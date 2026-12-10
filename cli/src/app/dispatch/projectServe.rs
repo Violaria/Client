@@ -1,5 +1,5 @@
 //! The project's tools as an MCP server on standard input and output.
-use super::project::fault;
+use super::folderFault as fault;
 use crate::transport::Result;
 use armillaryProject::{Decision, Project, definitions};
 use armillaryProtocol::{ModelCallTool, ToolCall};

@@ -3,6 +3,7 @@ import type { AttentionItem, SessionView } from '@armillary/protocol';
 import { supports, type Api } from '../api.ts';
 import { Worktrees } from '../features/worktrees/Worktrees.tsx';
 import { sessionActivity } from '../features/workbench/activity.ts';
+import { place } from '../features/folders/folders.ts';
 import { Icon, Menu } from './Menu.tsx';
 import { SessionRow } from './SessionIndex.tsx';
 import { conversationTitle } from './sessionTitle.ts';
@@ -53,6 +54,9 @@ export function SessionList({
   const projects = new Map<string, SessionView[]>();
   for (const session of sessions)
     projects.set(session.workspaceId, [...(projects.get(session.workspaceId) ?? []), session]);
+  // The last part of a folder's path names it.
+  const heading = ([first]: SessionView[]) =>
+    first!.folder?.folder.path.split(/[\\/]/).findLast(Boolean) ?? place(first!);
   // The project of the open Session is unfolded; with none open, that of the newest.
   const current = (sessions.find((session) => session.id === selected) ?? sessions[0])?.workspaceId;
   return (
@@ -110,7 +114,7 @@ export function SessionList({
         ) : (
           [...projects].map(([project, within]) => (
             <details key={`${project}:${project === current}`} className="session-project" open={project === current}>
-              <summary>{project}</summary>
+              <summary title={place(within[0]!)}>{heading(within)}</summary>
               {within.map(row)}
             </details>
           ))

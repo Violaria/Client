@@ -6,6 +6,7 @@ pub mod candidates;
 pub mod canvas;
 pub mod compactionWindow;
 pub mod composition;
+pub(crate) mod computer;
 pub mod context;
 pub mod crons;
 pub mod durable;

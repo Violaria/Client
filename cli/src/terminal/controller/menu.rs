@@ -34,6 +34,7 @@ impl App {
     }
 
     pub(super) fn openCreation(&mut self) {
+        self.firstMessage = None;
         self.dialog = Dialog::NewRecipe;
         self.selected = 0;
         self.creationRecipes.clear();
@@ -63,15 +64,22 @@ impl App {
             KeyCode::Up => self.selected = self.selected.saturating_sub(1),
             KeyCode::Down => self.selected = (self.selected + 1).min(count.saturating_sub(1)),
             KeyCode::Enter if !self.creating && self.selected < count => {
-                if let Some(recipe) = recipe {
-                    let workspace = self.creationWorkspaces[self.selected].clone();
+                let place = match recipe {
+                    Some(recipe) => Some((recipe, self.creationWorkspaces[self.selected].clone())),
+                    // A Session created in a folder works in that folder.
+                    None => self.folder.as_ref().map(|folder| {
+                        let recipe = self.creationRecipes[self.selected].clone();
+                        (recipe, folder.id.clone())
+                    }),
+                };
+                if let Some((recipe, workspaceId)) = place {
                     self.creating = true;
                     self.dialog = Dialog::None;
                     self.spawn(
                         Request::Create,
                         Command::Session(SessionCommand::Create(SessionCreate {
                             recipe,
-                            workspaceId: workspace,
+                            workspaceId,
                             model: None,
                             controls: None,
                             worktree: None,
@@ -170,12 +178,18 @@ impl App {
         if self.unresolvedRun().is_some() {
             add("/resolve", self.locale.t(M::RunResolve), true);
         }
+        if self.workingFolder().is_some() {
+            for (command, label) in crate::app::desk::COMMANDS {
+                add(command, self.locale.t(label), false);
+            }
+        }
         if self.session.is_some() {
             for (command, label) in [
                 ("/session context", M::TuiContextUsage),
                 ("/settings", M::SessionSettings),
                 ("/approve all", M::ApprovalModeApproveAll),
                 ("/approve ask", M::ApprovalModeAsk),
+                ("/plan", M::ApprovalModePlan),
                 ("/job list", M::Jobs),
                 ("/rename", M::SessionRename),
                 ("/tag", M::SessionTag),

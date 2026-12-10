@@ -9,6 +9,13 @@ const displayMessages = {
   'file.inspect': 'toolInspectFile',
   'file.write': 'toolWrite',
   'file.edit': 'toolEdit',
+  'dialogue.ask': 'toolAskUser',
+  'dialogue.enterPlan': 'toolEnterPlan',
+  'dialogue.exitPlan': 'toolExitPlan',
+  WebBrowser: 'toolBrowser',
+  EditorDiagnostics: 'toolEditor',
+  PushNotification: 'toolNotification',
+  NotebookEdit: 'toolEdit',
   command: 'toolExec',
   'capability.call': 'callCapability',
 } as const;
@@ -20,11 +27,10 @@ const displayMessages = {
  */
 export function toolLabel(definitions: readonly ToolDefinition[], name: string, t: Translate): string {
   const attributes = definitions.find((definition) => definition.name === name)?.attributes;
-  const displayKey = attributes?.displayKey;
-  const label =
-    displayKey !== undefined && Object.hasOwn(displayMessages, displayKey)
-      ? t(displayMessages[displayKey as keyof typeof displayMessages])
-      : name;
+  const displayKey = attributes?.displayKey ?? name;
+  const label = Object.hasOwn(displayMessages, displayKey)
+    ? t(displayMessages[displayKey as keyof typeof displayMessages])
+    : name;
   // A worker tool that runs as a plain process says so after its name.
   return attributes?.isolation === 'process' ? t('toolProcessIsolated', { tool: label }) : label;
 }

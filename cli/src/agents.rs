@@ -250,6 +250,7 @@ pub async fn execute(
                 decision: get("decision"),
                 previewDigest: arguments.get_one::<String>("digest").cloned(),
                 remember: None,
+                answers: None,
             },
         },
         _ => return Err(Failure::new("argument.command", "Unknown Agent operation")),
@@ -390,6 +391,7 @@ pub async fn handleApproval(
                     .as_ref()
                     .map(|preview| preview.digest().to_owned()),
                 remember: None,
+                answers: None,
             },
         })))
         .await?;

@@ -8,7 +8,7 @@ pub(super) enum Handled {
     Unmatched,
 }
 impl App {
-    fn submit(&mut self, retry: bool) -> Result<()> {
+    pub(super) fn submit(&mut self, retry: bool) -> Result<()> {
         if retry
             && let Some(session) = &self.session
             && self.candidatePending(session)?
@@ -39,6 +39,12 @@ impl App {
                 return Ok(());
             }
             return self.queueInput(armillaryProtocol::InputPriority::Next, Some(input));
+        }
+        if self.session.is_none() && self.folder.is_some() {
+            let message = self.editor.buffer.text.clone();
+            self.openCreation();
+            self.firstMessage = Some(message).filter(|text| !text.trim().is_empty());
+            return Ok(());
         }
         let session = self
             .session
@@ -383,6 +389,7 @@ impl App {
             ["/permissions", words @ ..] => self.permissionsCommand(words),
             ["/resolve", words @ ..] => self.resolveCommand(text, words),
             ["/approve", words @ ..] => self.approveCommand(words)?,
+            ["/plan"] => self.approveCommand(&["plan"])?,
             ["/instructions", ..] => self.instructionsCommand(text)?,
             ["/autocompact"] => {
                 self.notice = self.compactionWindowNotice();
@@ -468,8 +475,20 @@ impl App {
             }
             Handled::Keep => {}
             Handled::Unmatched => {
-                if args.first() != Some(&"/compact") {
-                    crate::skills::input(text.to_owned(), self.snapshot())?;
+                if args.first() != Some(&"/compact")
+                    && let Err(error) = crate::skills::input(text.to_owned(), self.snapshot())
+                {
+                    let Some(folder) = self.workingFolder() else {
+                        return Err(error);
+                    };
+                    if text.split_whitespace().next() == Some("/rewind")
+                        && self.activeRun().is_some()
+                    {
+                        self.notice = self.locale.t(M::DeskRunning);
+                        return Ok(false);
+                    }
+                    self.deskCommand(folder, text.to_owned());
+                    return Ok(false);
                 }
                 self.submit(false)?;
             }
@@ -979,6 +998,7 @@ impl App {
                 && !matches!(
                     self.dialog,
                     Dialog::Approval(_)
+                        | Dialog::Dialogue(_)
                         | Dialog::Resolution
                         | Dialog::Close
                         | Dialog::WorktreeRemove(_)
@@ -990,7 +1010,10 @@ impl App {
             }
             if matches!(self.dialog, Dialog::Menu) {
                 self.menuKey(key)?;
-            } else if key.modifiers.is_empty() {
+            } else if key.modifiers.is_empty()
+                || (key.modifiers == KeyModifiers::SHIFT
+                    && matches!(self.dialog, Dialog::Dialogue(_)))
+            {
                 self.dialogKey(key.code)?;
             }
             return Ok(false);
@@ -1154,6 +1177,7 @@ impl App {
                 KeyCode::Char('n') => self.resolve("notApplied", None),
                 _ => {}
             },
+            Dialog::Dialogue(_) => self.dialogueKey(code)?,
             Dialog::Approval(approval) => {
                 let remember = match code {
                     KeyCode::Char('s') => Some("session"),
@@ -1177,6 +1201,7 @@ impl App {
                             }
                             .into(),
                             remember: remember.map(str::to_owned),
+                            answers: None,
                         }),
                     );
                     self.dialog = Dialog::None;
@@ -1213,8 +1238,7 @@ impl App {
             KeyCode::F(7) => self.openTasks(),
             KeyCode::F(6) => {
                 if let Some(approval) = self.pendingApproval() {
-                    self.dialog = Dialog::Approval(approval);
-                    self.dialogScroll = 0;
+                    self.openApproval(approval);
                 } else if !self.openResolution() {
                     self.notice = self.locale.t(M::TuiNoApproval);
                 }

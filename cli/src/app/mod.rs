@@ -3,6 +3,7 @@ mod client;
 pub(crate) use client::RELEASE_NOTES;
 pub(crate) mod commands;
 mod completion;
+mod computer;
 pub(crate) mod configuration;
 mod dispatch;
 mod help;
@@ -23,7 +24,9 @@ use crate::{
 };
 use arguments::*;
 use clap::ArgMatches;
-use commands::{AutoModeOperation, ClientOperation, Operation, SessionOperation, StageOperation};
+use commands::{ClientOperation, Operation, SessionOperation, StageOperation};
+pub(crate) use dispatch::desk;
+pub(crate) use dispatch::projectEditor::diagnostics;
 pub(crate) use dispatch::resolveSession;
 use dispatch::{executeCommand, invoked};
 use serde_json::json;
@@ -128,10 +131,6 @@ pub async fn run() {
             presentFault(&locale, &error, server);
         }
         std::process::exit(FAULT_EXIT);
-    }
-    // A read of the terminal that Ctrl+C left waiting would hold the process open.
-    if invoked(&matches).is_ok_and(|(command, ..)| command.operation == Operation::ProjectOpen) {
-        std::process::exit(0);
     }
 }
 /// Whether a person is at both ends: input and output are terminals.
@@ -264,9 +263,6 @@ async fn execute(
     if operation == Operation::ProjectServe {
         return dispatch::projectServe::run(arguments.get_flag("changes")).await;
     }
-    if operation == Operation::ProjectSystem {
-        return dispatch::projectSystem(arguments.get_flag("brief"), arguments.get_flag("bare"));
-    }
     if let Operation::Plugin(operation) = operation {
         return dispatch::projectPlugins::execute(
             operation,
@@ -283,11 +279,6 @@ async fn execute(
             locale,
             matches.get_flag("json"),
         );
-    }
-    if let Operation::AutoMode(operation) = operation
-        && operation != AutoModeOperation::Critique
-    {
-        return dispatch::projectAuto::show(operation);
     }
     // The pictures of the elements are this client's own; the other stage
     // commands work on the settings, which the Host keeps.
@@ -322,20 +313,14 @@ async fn execute(
         let jsonMode = matches.get_flag("json");
         return client::execute(operation, arguments, locale, server, &keyFile, jsonMode).await;
     }
+    if let Operation::Computer(operation) = operation {
+        let jsonMode = matches.get_flag("json");
+        return computer::execute(operation, arguments, locale, server, &keyFile, jsonMode).await;
+    }
     if operation == Operation::ProjectSsh {
-        let mut options = Vec::new();
-        if let Some(model) = arguments.get_one::<String>("model") {
-            options.extend(["--model".into(), model.clone()]);
-        }
-        for name in ["auto", "brief", "bare"] {
-            if arguments.get_flag(name) {
-                options.push(format!("--{name}"));
-            }
-        }
         let opening = remote::Opening {
             host: value(arguments, "host")?,
             directory: value(arguments, "directory")?,
-            options,
         };
         return remote::open(opening, locale, server, &keyFile).await;
     }
@@ -390,7 +375,7 @@ async fn execute(
             settings.selectedSessions.insert(scope.clone(), previous);
             saveSettings(settings)?;
         }
-        if !matches.get_flag("json") && !terminal && operation != Operation::ProjectOpen {
+        if !matches.get_flag("json") && !terminal {
             crate::output::showNotice(&hostLine(
                 locale,
                 matches.get_one::<String>("local").map(String::as_str),
@@ -402,8 +387,8 @@ async fn execute(
         let submissionScope=if client.isLocal(){format!("local:{}",meta.serverInstanceId)}
             else{format!("remote:{}:{}",meta.serverInstanceId,principalOf(&client).await?)};
         tokio::select! {
-            result=executeCommand(matches,locale,settings,&client,server,&scope,&submissionScope)=>result,
-            _=interrupted(operation != Operation::ProjectOpen)=>{
+            result=executeCommand(matches,locale,settings,&client,&scope,&submissionScope)=>result,
+            _=interrupted()=>{
                 if !matches.get_flag("json") {crate::output::notice(locale.t(if client.isLocal(){M::LocalStopped}else{M::Disconnected}));}
                 Ok(())
             }
@@ -460,18 +445,15 @@ pub(crate) fn defaultServer() -> String {
 static SIGNED_IN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 const DEFAULT_SERVER: &str = "http://127.0.0.1:8642";
 /// Completes when the process is asked to stop, by Ctrl+C too when `keyboard` is set.
-async fn interrupted(keyboard: bool) {
+async fn interrupted() {
     #[cfg(unix)]
     {
         if let Ok(mut signal) =
             tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
         {
-            tokio::select! {_=tokio::signal::ctrl_c(),if keyboard=>{},_=signal.recv()=>{}}
+            tokio::select! {_=tokio::signal::ctrl_c()=>{},_=signal.recv()=>{}}
             return;
         }
-    }
-    if !keyboard {
-        return std::future::pending().await;
     }
     // A listener that cannot be installed completes this too, and the command
     // then stops as it does when interrupted.

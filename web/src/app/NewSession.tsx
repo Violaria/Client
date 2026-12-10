@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from 'react';
 import { supports, type Api } from '../api.ts';
 import { AttachedFiles, FilePicker, useAttaching } from '../features/conversation/Attaching.tsx';
 import { Controls } from '../features/models/Controls.tsx';
+import { folderName } from '../features/folders/folders.ts';
 import { Icon, Menu } from './Menu.tsx';
 import { Select } from './Select.tsx';
 import type { useController } from './useController.ts';
@@ -21,7 +22,8 @@ type Controller = ReturnType<typeof useController>;
 
 /** What a new Session runs with. */
 function Options({ api, app }: { api: Api; app: Controller }) {
-  const { t, chosenRecipe, sessionModelContract, worktree } = app;
+  const { t, chosenRecipe, sessionModelContract, worktree, folders } = app;
+  const inFolder = folders.some((folder) => folder.id === app.workspace);
   return (
     <div className="create-form">
       <label>
@@ -54,25 +56,32 @@ function Options({ api, app }: { api: Api; app: Controller }) {
           pinned={chosenRecipe?.pinnedControls}
         />
       )}
-      {app.workspaces.length > 1 && (
+      {app.workspaces.length + folders.length > 1 && (
         <label>
           {t('workspace')}
           <Select value={app.workspace} onChange={(event) => app.setWorkspace(event.target.value)}>
             {app.workspaces.map((id) => (
               <option key={id}>{id}</option>
             ))}
+            {folders.map((folder) => (
+              <option key={folder.id} value={folder.id}>
+                {folderName(folder)}
+              </option>
+            ))}
           </Select>
         </label>
       )}
-      <label className="checkbox">
-        <input
-          type="checkbox"
-          checked={worktree !== null}
-          onChange={(event) => app.setWorktree(event.target.checked ? '' : null)}
-        />
-        {t('worktreeNew')}
-      </label>
-      {worktree !== null && (
+      {!inFolder && (
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={worktree !== null}
+            onChange={(event) => app.setWorktree(event.target.checked ? '' : null)}
+          />
+          {t('worktreeNew')}
+        </label>
+      )}
+      {!inFolder && worktree !== null && (
         <label>
           {t('worktreeNameOptional')}
           <input value={worktree} onChange={(event) => app.setWorktree(event.target.value)} />
@@ -114,9 +123,10 @@ export function NewSession({ api, app }: { api: Api; app: Controller }) {
   );
   if (!api.holds('sessions:write')) return null;
   const ready = !app.busy && !!app.recipe && !!app.workspace && !!text.trim();
+  const folder = app.folders.find((folder) => folder.id === app.workspace);
   const marks = [
-    ...(app.workspaces.length > 1 ? [app.workspace] : []),
-    ...(app.worktree === null ? [] : [t('worktreeNew')]),
+    ...(folder ? [folderName(folder)] : app.workspaces.length + app.folders.length > 1 ? [app.workspace] : []),
+    ...(folder || app.worktree === null ? [] : [t('worktreeNew')]),
     ...(app.anonymous ? [t('anonymousSession')] : []),
     ...(app.approveAll ? [t('approvalModeApproveAll')] : []),
   ];

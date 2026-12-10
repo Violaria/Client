@@ -104,6 +104,10 @@ pub struct Opening<'a> {
     pub session: Option<&'a str>,
     /// The Session selected last on this Host.
     pub last: Option<&'a str>,
+    /// The folder of this computer the interface was started in.
+    pub folder: Option<armillaryProtocol::Folder>,
+    /// Whether this computer is connected to the Host.
+    pub connection: Option<tokio::sync::watch::Receiver<bool>>,
     /// The options the client was started with, which a command reopening the interface repeats.
     pub options: Vec<String>,
     /// The automatic updates of this client.
@@ -153,6 +157,13 @@ pub async fn run(
     app.stageSeed = Some(skyClock::systemClock().to_bits());
     app.herdr = herdr::Reporter::within(|name| std::env::var(name).ok(), opening.options);
     app.update = opening.update;
+    app.folder = opening.folder;
+    if app.folder.is_some()
+        && let Some(greeting) = crate::app::desk::greeting()
+    {
+        app.notice = greeting;
+    }
+    app.connection = opening.connection;
     let _guard = Guard::enter()?;
     app.run(session).await
 }

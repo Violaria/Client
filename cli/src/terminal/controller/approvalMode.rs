@@ -1,4 +1,4 @@
-//! The Session's approval mode: `/approve all`, `/approve ask`, Shift+Tab and
+//! The Session's approval mode: `/approve all`, `/approve ask`, `/plan`, Shift+Tab and
 //! the launch flag `--approveAll`. Under `approveAll` the Host approves each
 //! request of the Session as it is raised; the Recipe's tools and the
 //! Workspace's permissions stay the same.
@@ -12,6 +12,11 @@ impl App {
         self.snapshot()
             .is_some_and(|snapshot| snapshot["session"]["approvalMode"]["mode"] == "approveAll")
     }
+    /// Whether the Session shown plans.
+    pub(crate) fn planning(&self) -> bool {
+        self.snapshot()
+            .is_some_and(|snapshot| snapshot["session"]["approvalMode"]["mode"] == "plan")
+    }
     /// Asks the Host to put `session` in `mode`.
     pub(super) fn setApprovalMode(&mut self, session: String, mode: ApprovalMode) {
         self.spawn(
@@ -22,12 +27,14 @@ impl App {
             }),
         );
     }
-    /// Shift+Tab: switches the Session shown between asking and approving all.
+    /// Shift+Tab: asking, approving all, planning.
     pub(super) fn cycleApprovalMode(&mut self) {
         let Some(session) = self.session.clone() else {
             return;
         };
         let mode = if self.approvingAll() {
+            ApprovalMode::Plan
+        } else if self.planning() {
             ApprovalMode::Ask
         } else {
             ApprovalMode::ApproveAll
@@ -39,6 +46,7 @@ impl App {
         let mode = match words {
             ["all"] => ApprovalMode::ApproveAll,
             ["ask"] => ApprovalMode::Ask,
+            ["plan"] => ApprovalMode::Plan,
             _ => {
                 self.notice = self.locale.t(M::ApprovalModeHelp);
                 return Ok(Handled::Keep);
@@ -53,6 +61,7 @@ impl App {
         let name = self.locale.t(match mode {
             ApprovalMode::ApproveAll => M::ApprovalModeApproveAll,
             ApprovalMode::Ask => M::ApprovalModeAsk,
+            ApprovalMode::Plan => M::ApprovalModePlan,
         });
         self.notice = self.locale.t(M::ApprovalModeSet { mode: &name });
     }

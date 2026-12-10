@@ -122,6 +122,45 @@ impl App {
         });
         Ok(())
     }
+    /// The folder of this computer that the Session shown works in.
+    pub(super) fn workingFolder(&self) -> Option<String> {
+        let folder = self.folder.as_ref()?;
+        let here = match self.snapshot() {
+            Some(snapshot) => snapshot["session"]["workspaceId"] == folder.id.as_str(),
+            None => self.session.is_none(),
+        };
+        here.then(|| folder.path.clone())
+    }
+    /// Runs a command that works on the folder.
+    pub(super) fn deskCommand(&mut self, folder: String, line: String) {
+        let turns = crate::app::desk::turns(self.snapshot());
+        let host = self.host.clone();
+        self.jobs.spawn(async move {
+            let found = crate::app::desk::run(&host, &folder, &line, &turns).await;
+            let result = found.and_then(|found| {
+                found.ok_or_else(|| {
+                    Failure::new(
+                        "skill.notFound",
+                        "Skill is not available for user invocation in this Session",
+                    )
+                })
+            });
+            Reply {
+                request: Request::Desk(line),
+                result,
+            }
+        });
+    }
+    pub(super) fn deskReply(&mut self, line: &str, found: &Value) -> Result<()> {
+        if let Some(message) = found["message"].as_str() {
+            self.editor.replace(message.to_owned());
+            return self.submit(false);
+        }
+        self.consumeCommand(line)?;
+        let text = crate::app::desk::page(&self.locale, &found["shown"]);
+        self.openPage(line.to_owned(), text, None);
+        Ok(())
+    }
     fn openPage(&mut self, title: String, text: Text, told: Option<u64>) {
         self.page = Some(Page { title, text, told });
         self.dialog = Dialog::Page;
@@ -189,7 +228,7 @@ impl App {
                 )
                 .text(
                     self.locale.t(M::Workspace),
-                    crate::wire::optionalText(session, "workspaceId"),
+                    crate::views::place(session).unwrap_or_default(),
                 );
             if let Some(model) = snapshot["configSnapshot"]["binding"]["id"].as_str() {
                 detail.text(self.locale.t(M::StatisticsModel), model);

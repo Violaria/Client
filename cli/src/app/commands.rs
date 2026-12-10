@@ -103,20 +103,18 @@ impl Parameter {
 /// of operations one dispatch step accepts.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Operation {
-    ProjectOpen,
     /// The tools of the project as an MCP server; no Host is contacted.
     ProjectServe,
-    /// What the model is told before a project conversation; no Host is contacted.
-    ProjectSystem,
-    /// A project conversation on another computer.
+    /// The terminal interface in a folder of another computer.
     ProjectSsh,
     /// The plugins of project conversations; no Host is contacted.
     Plugin(PluginOperation),
     /// The task list of the project in the current directory; no Host is contacted.
     Task(TaskOperation),
-    AutoMode(AutoModeOperation),
     /// The enterprise identity for MCP servers; no Host is contacted.
     Identity(IdentityOperation),
+    /// This computer as a place Sessions work in.
+    Computer(ComputerOperation),
     /// This client itself; a check contacts the Host to report on it.
     Client(ClientOperation),
     Session(SessionOperation),
@@ -152,14 +150,6 @@ pub enum TaskOperation {
     Update,
     Path,
 }
-/// The rules by which a model approves actions in the operator's place.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum AutoModeOperation {
-    Defaults,
-    Config,
-    /// Asks a model of the Host.
-    Critique,
-}
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ClientOperation {
     Check,
@@ -169,6 +159,13 @@ pub enum ClientOperation {
     Review,
     ReleaseNotes,
     Update,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ComputerOperation {
+    Connect,
+    Startup,
+    List,
+    Forget,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum IdentityOperation {
@@ -343,11 +340,6 @@ pub const NOUNS: &[Noun] = &[
         group: Group::Conversation,
     },
     Noun {
-        name: "autoMode",
-        label: || M::AutoModeRules,
-        group: Group::Configuration,
-    },
-    Noun {
         name: "session",
         label: || M::Sessions,
         group: Group::Conversation,
@@ -503,6 +495,11 @@ pub const NOUNS: &[Noun] = &[
         group: Group::Access,
     },
     Noun {
+        name: "computer",
+        label: || M::ComputerNoun,
+        group: Group::Client,
+    },
+    Noun {
         name: "client",
         label: || M::ClientNoun,
         group: Group::Client,
@@ -607,15 +604,8 @@ pub const COMMANDS: &[CommandSpec] = &[
         "project",
         "open",
         || M::ProjectOpen,
-        &[
-            option("session", || M::SessionId),
-            option("model", || M::ModelId),
-            option("message", || M::Message),
-            flag("auto", || M::ProjectAuto),
-            flag("brief", || M::ProjectBrief),
-            flag("bare", || M::ProjectBare),
-        ],
-        Operation::ProjectOpen,
+        &[SELECTED_SESSION, option("keys", || M::TuiKeys)],
+        Operation::Session(SessionOperation::TerminalOpen),
     ),
     command(
         "project",
@@ -626,25 +616,11 @@ pub const COMMANDS: &[CommandSpec] = &[
     ),
     command(
         "project",
-        "system",
-        || M::ProjectSystem,
-        &[
-            flag("brief", || M::ProjectBrief),
-            flag("bare", || M::ProjectBare),
-        ],
-        Operation::ProjectSystem,
-    ),
-    command(
-        "project",
         "ssh",
         || M::ProjectSsh,
         &[
             positional("host", || M::ProjectSshHost).required(),
             positional("directory", || M::ProjectSshDirectory).default("~"),
-            option("model", || M::ModelId),
-            flag("auto", || M::ProjectAuto),
-            flag("brief", || M::ProjectBrief),
-            flag("bare", || M::ProjectBare),
         ],
         Operation::ProjectSsh,
     ),
@@ -744,27 +720,6 @@ pub const COMMANDS: &[CommandSpec] = &[
         || M::TaskPath,
         &[],
         Operation::Task(TaskOperation::Path),
-    ),
-    command(
-        "autoMode",
-        "defaults",
-        || M::AutoModeDefaults,
-        &[],
-        Operation::AutoMode(AutoModeOperation::Defaults),
-    ),
-    command(
-        "autoMode",
-        "config",
-        || M::AutoModeConfig,
-        &[],
-        Operation::AutoMode(AutoModeOperation::Config),
-    ),
-    command(
-        "autoMode",
-        "critique",
-        || M::AutoModeCritique,
-        &[option("model", || M::ModelId)],
-        Operation::AutoMode(AutoModeOperation::Critique),
     ),
     command("auth", "whoami", || M::AuthWhoami, &[], CLIENT_API),
     command(
@@ -1235,6 +1190,7 @@ pub const COMMANDS: &[CommandSpec] = &[
                 .choice(DECISIONS),
             option("digest", || M::PreviewDigest),
             option("remember", || M::ApprovalRemember).choice(RULE_SCOPES),
+            repeated("answer", || M::ApprovalAnswer),
         ],
         Operation::Session(SessionOperation::ApprovalDecide),
     ),
@@ -2218,6 +2174,36 @@ pub const COMMANDS: &[CommandSpec] = &[
         || M::Tui,
         &[SELECTED_SESSION, option("keys", || M::TuiKeys)],
         Operation::Session(SessionOperation::TerminalOpen),
+    ),
+    command(
+        "computer",
+        "connect",
+        || M::ComputerConnect,
+        &[],
+        Operation::Computer(ComputerOperation::Connect),
+    ),
+    command(
+        "computer",
+        "startup",
+        || M::ComputerStartup,
+        &[positional("state", || M::ComputerStartupState)
+            .required()
+            .choice(&["on", "off"])],
+        Operation::Computer(ComputerOperation::Startup),
+    ),
+    command(
+        "computer",
+        "list",
+        || M::ComputerList,
+        &[],
+        Operation::Computer(ComputerOperation::List),
+    ),
+    command(
+        "computer",
+        "forget",
+        || M::ComputerForget,
+        &[positional("computer", || M::ComputerReference).required()],
+        Operation::Computer(ComputerOperation::Forget),
     ),
     command(
         "client",

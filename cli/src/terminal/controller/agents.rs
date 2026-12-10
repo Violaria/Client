@@ -136,6 +136,7 @@ impl App {
                         decision: (*decision).into(),
                         previewDigest: args.get(5).map(|digest| (*digest).into()),
                         remember: None,
+                        answers: None,
                     },
                 }
             }

@@ -95,7 +95,7 @@ pub fn sessionTable<'a>(
         table.push(vec![
             titled(session)?,
             state(locale, text(session, "state")?),
-            cell(text(session, "workspaceId")?),
+            cell(&place(session)?),
             worktree(locale, session)?,
             cell(text(&session["recipe"], "id")?),
             vec![dim(date(text(session, "createdAt")?)?)],
@@ -114,6 +114,16 @@ pub fn sessions(locale: &Locale, list: &Value, limit: Option<usize>) -> Result<T
         M::ListEmpty,
         limit,
     ))
+}
+/// Where a Session works: a folder of a computer, or a workspace of the Host.
+pub(crate) fn place(session: &Value) -> Result<String> {
+    Ok(match session.get("folder") {
+        Some(place) => {
+            let folder = &place["folder"];
+            format!("{} · {}", text(folder, "computer")?, text(folder, "path")?)
+        }
+        None => text(session, "workspaceId")?.to_owned(),
+    })
 }
 fn sessionDetail(locale: &Locale, session: &Value) -> Result<Detail> {
     let mut detail = Detail::default();
@@ -137,7 +147,7 @@ fn sessionDetail(locale: &Locale, session: &Value) -> Result<Detail> {
     if let Some(model) = session.get("model") {
         detail.text(locale.t(M::ColumnModel), reference(model)?);
     }
-    detail.text(locale.t(M::ColumnWorkspace), text(session, "workspaceId")?);
+    detail.text(locale.t(M::ColumnWorkspace), place(session)?);
     if session.get("worktree").is_some() {
         detail.push(locale.t(M::ColumnWorktree), worktree(locale, session)?);
     }

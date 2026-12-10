@@ -14,6 +14,30 @@ use std::path::Path;
 fn fault(error: impl std::fmt::Display) -> Failure {
     Failure::new("project.plugin", error.to_string())
 }
+/// Runs `/plugin` and gives what it leaves to see.
+pub(super) async fn command(words: &[&str]) -> Result<Value> {
+    use crate::app::commands::PluginOperation as P;
+    let (operation, named) = match *words {
+        [] | ["list"] => (P::List, None),
+        ["validate", path] => (P::Validate, Some(path)),
+        ["install", source] => (P::Install, Some(source)),
+        ["uninstall", name] => (P::Uninstall, Some(name)),
+        ["enable", name] => (P::Enable, Some(name)),
+        ["disable", name] => (P::Disable, Some(name)),
+        ["disable"] => (P::Disable, None),
+        ["update", name] => (P::Update, Some(name)),
+        _ => {
+            return Err(fault(
+                "Usage: /plugin [list | validate PATH | install SOURCE | uninstall NAME | enable NAME | disable [NAME] | update NAME]",
+            ));
+        }
+    };
+    let mut result = run(operation, named).await?;
+    if changes(operation) {
+        result = run(P::List, None).await?;
+    }
+    Ok(result)
+}
 pub(in crate::app) async fn execute(
     operation: PluginOperation,
     arguments: &ArgMatches,

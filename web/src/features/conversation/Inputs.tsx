@@ -60,6 +60,7 @@ export function Inputs({
                     ? 'inputNext'
                     : 'inputLater',
               )}
+              {item.request.whenOnline && ` · ${t('inputWhenOnline')}`}
             </span>
             {item.source && <p>{sourceLabel(item.source, t)}</p>}
             <pre>{item.request.input}</pre>

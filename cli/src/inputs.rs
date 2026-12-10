@@ -130,6 +130,7 @@ pub async fn execute(
             let (input, skill) = crate::skills::input(input, Some(&snapshot))?;
             submission.prepare(
                 SessionInputRequest {
+                    whenOnline: None,
                     compactionWindow: None,
                     skill,
                     input,

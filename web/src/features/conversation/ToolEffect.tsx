@@ -87,26 +87,34 @@ export function ToolPreviewView({ preview, t }: { preview: ToolPreview; t: Trans
       </section>
     );
   const c = preview.command;
-  const fields: [string, string][] = [
-    [t('commandProgram'), `${c.programId} · ${c.program}`],
-    [t('commandArguments'), JSON.stringify(c.arguments, null, 2)],
-    [t('commandWorkspace'), `${c.workspaceId} · ${c.cwd}`],
-    [t('commandIsolation'), c.isolation],
-    [t('commandNetwork'), t('commandNetworkDisabled')],
-    [t('commandEnvironment'), JSON.stringify(c.environment, null, 2)],
-    [t('commandTimeout'), String(c.timeoutSeconds)],
-    [t('commandOutputLimit'), String(c.outputLimitBytes)],
-    [t('commandProgramHash'), c.programSha256],
-    [t('commandDirectoryHash'), c.directoryFingerprint],
-    [t('commandExecutorHash'), c.executorDigest],
-    [t('previewDigest'), preview.digest],
-  ];
+  // A command a computer runs as its operator.
+  const hosted = c.isolation === 'none';
+  const fields: [string, string][] = hosted
+    ? [
+        [t('commandProgram'), c.program],
+        [t('commandDirectory'), c.cwd],
+        [t('commandTimeout'), String(c.timeoutSeconds)],
+        [t('commandOutputLimit'), String(c.outputLimitBytes)],
+        [t('previewDigest'), preview.digest],
+      ]
+    : [
+        [t('commandProgram'), `${c.programId} · ${c.program}`],
+        [t('commandArguments'), JSON.stringify(c.arguments, null, 2)],
+        [t('commandWorkspace'), `${c.workspaceId} · ${c.cwd}`],
+        [t('commandIsolation'), c.isolation],
+        [t('commandNetwork'), t('commandNetworkDisabled')],
+        [t('commandEnvironment'), JSON.stringify(c.environment, null, 2)],
+        [t('commandTimeout'), String(c.timeoutSeconds)],
+        [t('commandOutputLimit'), String(c.outputLimitBytes)],
+        [t('commandProgramHash'), c.programSha256],
+        [t('commandDirectoryHash'), c.directoryFingerprint],
+        [t('commandExecutorHash'), c.executorDigest],
+        [t('previewDigest'), preview.digest],
+      ];
   return (
     <section className="command-preview" aria-label={t('commandPreview')}>
       <pre className="command-line">{commandLine(c.programId, c.arguments)}</pre>
-      <p className="muted">
-        {c.workspaceId} · {c.cwd}
-      </p>
+      <p className="muted">{hosted ? c.cwd : `${c.workspaceId} · ${c.cwd}`}</p>
       <details className="disclosure">
         <summary>{t('commandPreview')}</summary>
         <dl>

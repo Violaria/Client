@@ -202,6 +202,12 @@ impl Client {
             .with("after", after);
         self.stream(&endpoint).await
     }
+    /// The stream of the calls this computer is to run.
+    pub async fn computerCalls(&self, computer: &str) -> Result<reqwest::Response> {
+        let endpoint = Operation::ComputerCalls
+            .endpoint(&[("computerId", PathValue::Identifier(computer))])?;
+        self.stream(&endpoint).await
+    }
     async fn stream(&self, endpoint: &Endpoint) -> Result<reqwest::Response> {
         let response = self
             .request(endpoint)?

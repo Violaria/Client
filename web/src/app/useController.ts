@@ -5,6 +5,7 @@ import type { RefObject } from 'react';
 import { HEADERS } from '@armillary/protocol';
 import type {
   RunRequest,
+  Folder,
   SessionView,
   AgentRecipe,
   InputPriority,
@@ -15,6 +16,7 @@ import type {
 } from '@armillary/protocol';
 import { model as modelContract, recipes as recipeCatalog, controlValues } from '../features/models/client.ts';
 import { Api, supports } from '../api.ts';
+import { computers } from '../features/folders/folders.ts';
 import { route } from '../routes.ts';
 import { learnProviderTools } from '../features/conversation/nativeTools.ts';
 import type { Kind } from '../features/configuration/editor.ts';
@@ -128,6 +130,8 @@ function useHostLists(api: Api) {
   const [workspaces, setWorkspaces] = useState<string[]>([]);
   const [recipes, setRecipes] = useState<AgentRecipe[]>([]);
   const [catalog, setCatalog] = useState<RecipeContract[]>([]);
+  /** The folders of the principal's computers. */
+  const [folders, setFolders] = useState<Folder[]>([]);
   const [workspace, setWorkspace] = useState('');
   const [recipe, setRecipe] = useState('');
   const [sessionModel, setSessionModel] = useState('');
@@ -140,7 +144,7 @@ function useHostLists(api: Api) {
   const [modelContractOf, setModelContract] = useState<ModelContract | null>(null);
   const [controlFields, setControlFields] = useState<Record<string, string>>({});
   const refresh = useCallback(async () => {
-    const [ss, ws, rs, rc, archived] = await Promise.all([
+    const [ss, ws, rs, rc, archived, places] = await Promise.all([
       api.holds('sessions:read') ? api.request(route('listSessions')) : [],
       api.holds('sessions:read') ? api.request(route('listWorkspaces')) : { workspaces: [] },
       api.holds('configuration:read') ? api.request(route('listConfig', { kind: 'recipes' satisfies Kind })) : [],
@@ -148,6 +152,7 @@ function useHostLists(api: Api) {
       api.holds('sessions:read') && supports(api, 'sessionArchive')
         ? api.request(route('listSessions', {}, { archived: 'true' }))
         : [],
+      computers(api),
     ]);
     if (!Array.isArray(ss) || !Array.isArray(rs) || !Array.isArray(archived))
       throw new Failure('protocol.invalid', 'Invalid session or recipe list');
@@ -162,7 +167,11 @@ function useHostLists(api: Api) {
     if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string'))
       throw new Failure('protocol.invalid', 'Invalid workspace list');
     setWorkspaces(ids);
-    setWorkspace((old) => (ids.includes(old) ? old : (ids[0] ?? '')));
+    const within = places.flatMap((computer) => computer.folders);
+    setFolders(within);
+    setWorkspace((old) =>
+      ids.includes(old) || within.some((folder) => folder.id === old) ? old : (ids[0] ?? within[0]?.id ?? ''),
+    );
     setRecipe((old) => (rc.items.some((entry) => entry.recipe.id === old) ? old : (rc.items[0]?.recipe.id ?? '')));
   }, [api]);
   const chosenRecipe = catalog.find((entry) => entry.recipe.id === recipe);
@@ -191,6 +200,7 @@ function useHostLists(api: Api) {
     archivedSessions,
     sessions,
     workspaces,
+    folders,
     recipes,
     catalog,
     chosenRecipe,
@@ -520,7 +530,7 @@ function runCommands(context: Submitting) {
 function inputCommands(context: Submitting) {
   const { api, action, selected, selectedRef, snapshot, draft, state, inputSubmissions, inputPriority } = context;
   const { setDraft, setInputPending, setInputWithdrawals, loadInputs, attachmentsOf, clearAttachments } = context;
-  async function queueInput(retry = false) {
+  async function queueInput(retry = false, whenOnline = false) {
     if (!selected || (!retry && !draft.trim())) return;
     const session = selected,
       input = draft;
@@ -537,7 +547,8 @@ function inputCommands(context: Submitting) {
             ? undefined
             : {
                 ...skillInput(input, snapshot),
-                priority: inputPriority,
+                priority: whenOnline ? 'next' : inputPriority,
+                ...(whenOnline ? { whenOnline } : {}),
                 ...(attachments.length ? { attachments } : {}),
               },
         );
@@ -715,7 +726,9 @@ export function useController(api: Api) {
         workspaceId: workspace,
         ...(lists.sessionModel ? { model: lists.sessionModel } : {}),
         ...(Object.keys(controls).length ? { controls } : {}),
-        ...(lists.worktree === null ? {} : { worktree: lists.worktree ? { name: lists.worktree } : {} }),
+        ...(lists.worktree === null || lists.folders.some((folder) => folder.id === workspace)
+          ? {}
+          : { worktree: lists.worktree ? { name: lists.worktree } : {} }),
         ...(lists.approveAll ? { approvalMode: 'approveAll' } : {}),
         ...(lists.anonymous ? { anonymous: true } : {}),
       });
@@ -808,13 +821,14 @@ export function useController(api: Api) {
     action(async () => {
       await api.request(route('cancelRun', { runId: run }));
     });
-  const decide = (id: string, decision: string, previewDigest?: string, remember?: RuleScope) =>
+  const decide = (id: string, decision: string, previewDigest?: string, remember?: RuleScope, answers?: string[]) =>
     action(async () => {
       const session = selected;
       await api.request(route('decideApproval', { approvalId: id }), {
         decision,
         ...(previewDigest ? { previewDigest } : {}),
         ...(remember ? { remember } : {}),
+        ...(answers ? { answers } : {}),
       });
       await loadSnapshot(session);
     });
@@ -848,6 +862,7 @@ export function useController(api: Api) {
     setControlFields: lists.setControlFields,
     worktree: lists.worktree,
     setWorktree: lists.setWorktree,
+    folders: lists.folders,
     approveAll: lists.approveAll,
     setApproveAll: lists.setApproveAll,
     anonymous: lists.anonymous,

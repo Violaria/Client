@@ -25,18 +25,12 @@ pub(super) struct Settings {
     /// The server the stored key belongs to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) server: Option<String>,
-    /// The model of project conversations, as chosen last.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) projectModel: Option<String>,
     /// Whether a client that stays open updates itself; a client that saved none does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) automaticUpdate: Option<bool>,
     /// The enterprise identity for signing in to MCP servers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) mcpIdentity: Option<crate::app::identity::Identity>,
-    /// The operator's rules for approving actions in their place.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) autoMode: Option<crate::app::dispatch::projectAuto::Rules>,
 }
 impl Settings {
     /// The elements kept off the stage. Settings that were read name only elements there are.

@@ -232,8 +232,7 @@ impl App {
                         })
                         .map(|item| item["approval"].clone())
                     {
-                        self.dialog = Dialog::Approval(approval);
-                        self.dialogScroll = 0;
+                        self.openApproval(approval);
                     }
                 }
                 KeyCode::Char('r') => {

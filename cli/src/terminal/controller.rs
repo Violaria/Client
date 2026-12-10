@@ -3,6 +3,7 @@ mod agents;
 mod approvalMode;
 mod candidates;
 mod crons;
+mod dialogue;
 mod events;
 mod export;
 mod fork;
@@ -46,6 +47,7 @@ use armillaryProtocol::{
 use crossterm::event::{
     Event, EventStream, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
 };
+pub(crate) use dialogue::Dialogue;
 use futures_util::StreamExt;
 pub(crate) use projection::SessionProjection;
 use ratatui::{Terminal, backend::CrosstermBackend, layout::Rect};
@@ -103,6 +105,8 @@ enum Request {
     Title(String),
     Seen,
     Usage,
+    /// A command that works on the folder, as it was typed.
+    Desk(String),
     /// The statistics of a period, told as the review of a year when there is one.
     Statistics(Option<i32>),
     Tools,
@@ -176,6 +180,8 @@ pub(crate) enum Dialog {
     Job,
     Activity,
     Approval(Value),
+    /// A question or a plan that waits for the person.
+    Dialogue(Box<Dialogue>),
     /// The calls of unknown outcome of the Run that waits for them.
     Resolution,
     PermissionRules,
@@ -313,6 +319,8 @@ pub(crate) struct App {
     taskNext: Option<u64>,
     pub dialog: Dialog,
     pub dialogScroll: usize,
+    /// The question shown last without being asked for.
+    asked: Option<String>,
     pub scroll: usize,
     /// Whether conversations show reasoning and the details of tool work.
     pub details: bool,
@@ -341,6 +349,12 @@ pub(crate) struct App {
     pub lastSession: Option<String>,
     /// The address of the Host's web console, which links to pictures begin with.
     pub web: Option<String>,
+    /// The folder of this computer the interface was started in.
+    pub folder: Option<armillaryProtocol::Folder>,
+    pub(super) connection: Option<tokio::sync::watch::Receiver<bool>>,
+    /// The message that waits for the Session being created for it.
+    firstMessage: Option<String>,
+    createdSession: Option<String>,
     /// The automatic updates of this client.
     pub(super) update: Option<crate::app::Updates>,
     /// Reports the state of the interface to herdr inside one of its panes.
@@ -493,6 +507,7 @@ impl App {
             taskNext: None,
             dialog: Dialog::None,
             dialogScroll: 0,
+            asked: None,
             scroll: 0,
             details: false,
             pending: false,
@@ -511,6 +526,10 @@ impl App {
             stageWithout: Vec::new(),
             stageLimits: crate::sky::stage::Limits::default(),
             web: None,
+            folder: None,
+            connection: None,
+            firstMessage: None,
+            createdSession: None,
             update: None,
             lastSession: None,
             herdr: None,
@@ -522,6 +541,20 @@ impl App {
     /// The text a fault is shown with: its message and its code.
     pub(crate) fn faultText(&self, error: &Failure) -> String {
         format!("{} [{}]", self.locale.error(error, &self.host), error.code)
+    }
+    /// Whether the folder a Session works in is out of reach.
+    pub(crate) fn folderOffline(&self, session: &Value) -> bool {
+        let Some(place) = session.get("folder") else {
+            return false;
+        };
+        let here = self
+            .folder
+            .as_ref()
+            .is_some_and(|folder| place["folder"]["computerId"] == folder.computerId);
+        match &self.connection {
+            Some(connection) if here => !*connection.borrow(),
+            _ => place["online"] != true,
+        }
     }
     /// Says that this client was updated, or why it was not.
     fn tellUpdate(&mut self) {
@@ -737,6 +770,10 @@ impl App {
                         view: session.clone(),
                     });
                 }
+                if let Some(folder) = &self.folder {
+                    // The Sessions of this folder stand first.
+                    rows.sort_by_key(|row| row.view["workspaceId"] != folder.id);
+                }
                 self.sessions = rows;
                 self.selected = self.selected.min(self.sessions.len().saturating_sub(1));
             }
@@ -746,6 +783,12 @@ impl App {
                 validateSnapshot(&value, &id)?;
                 self.setSnapshot(value)?;
                 self.notice.clear();
+                if self.createdSession.take().as_ref() == Some(&id)
+                    && let Some(message) = self.firstMessage.take()
+                {
+                    self.editor.replace(message);
+                    self.submit(false)?;
+                }
             }
             Request::Selected(_, _) => {}
             Request::Snapshot(id) if self.session.as_ref() != Some(&id) => {}
@@ -773,6 +816,7 @@ impl App {
             Request::Seen => {
                 result?;
             }
+            Request::Desk(line) => self.deskReply(&line, &result?)?,
             Request::Statistics(year) => self.statisticsReply(year, result?)?,
             Request::Usage => self.usageView = Some(result?),
             Request::Tools => {
@@ -835,6 +879,7 @@ impl App {
                 validate("SessionView", &value)
                     .map_err(|error| Failure::new("protocol.invalid", error))?;
                 let id = crate::wire::text(&value, "id")?.to_string();
+                self.createdSession = Some(id.clone());
                 self.chooseSession(id);
             }
             Request::Worktrees => {
@@ -948,6 +993,9 @@ impl App {
         }
         self.listAttention(None);
         self.enter(session);
+        if session.is_none() && self.folder.is_some() {
+            self.openCreation();
+        }
         self.workbenchChanged()?;
         loop {
             if let Err(error) = self.rebuild() {
@@ -962,7 +1010,7 @@ impl App {
             terminal.draw(|frame| draw(frame, self)).map_err(ioError)?;
             frames.present()?;
             tokio::select! {
-                _=tick.tick()=>{self.tick=self.tick.wrapping_add(1);self.tellUpdate();if self.tick.is_multiple_of(10){self.refreshTasks();self.refreshInputs();self.refreshCrons();self.refreshAgents();self.refreshCandidates();self.refreshStatusLine();}self.workbenchTick();self.refreshTerminal();}
+                _=tick.tick()=>{self.tick=self.tick.wrapping_add(1);self.tellUpdate();if self.tick.is_multiple_of(10){self.refreshTasks();self.refreshInputs();self.refreshCrons();self.refreshAgents();self.refreshCandidates();self.refreshStatusLine();}self.workbenchTick();self.refreshTerminal();self.askPerson();}
                 event=events.next()=>match event {
                     Some(Ok(event))=>if self.receive(event,&mut events){break},
                     Some(Err(error))=>return Err(ioError(error)),None=>break,

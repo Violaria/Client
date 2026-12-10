@@ -334,7 +334,32 @@ export function Configuration({
   }, [c.notice]);
   const memberLabel = family && c.body ? `${String(c.body.id ?? '')}@${member}` : undefined;
   const title = memberLabel ?? (c.body && typeof c.body.id === 'string' && c.body.id ? c.body.id : t('configNew'));
-  const versions = c.body ? c.items.filter((item) => item.id === c.body?.id) : [];
+  // The ID the draft was opened with: its versions stay listed while the text is edited, renamed or invalid.
+  const openedId = (() => {
+    try {
+      const opened = c.draft?.base === undefined ? undefined : JSON.parse(c.draft.base);
+      return object(opened) && opened.id !== undefined ? opened.id : c.body?.id;
+    } catch {
+      return c.body?.id;
+    }
+  })();
+  const versions = openedId === undefined ? [] : c.items.filter((item) => item.id === openedId);
+  // A saved configuration keeps its ID; a different ID in its draft would be another configuration.
+  const renamed =
+    !!c.draft &&
+    c.draft.expected !== '0' &&
+    openedId !== undefined &&
+    c.body?.id !== undefined &&
+    c.body.id !== openedId;
+  // Leaves the draft for the newest saved version.
+  function abandon() {
+    const latest = versions.reduce<Data | undefined>(
+      (top, item) => (Number(item.revision) > Number(top?.revision ?? 0) ? item : top),
+      undefined,
+    );
+    c.discard();
+    if (latest) c.select(latest);
+  }
   // The name each instance shows: that of its newest revision.
   const newestNames = new Map<string, { label: string; badge?: string }>();
   if (c.kind === 'instances') {
@@ -349,7 +374,7 @@ export function Configuration({
     if (!draft) return false;
     if (Object.keys(draft.buffers).length) return true;
     // A draft compares with the saved version it extends; a draft of a new object, with the text it was opened with.
-    const saved = c.items.find((item) => item.id === c.body?.id && String(item.revision) === draft.expected);
+    const saved = c.items.find((item) => item.id === openedId && String(item.revision) === draft.expected);
     const base = saved ? JSON.stringify({ ...saved, revision: Number(saved.revision) + 1 }) : draft.base;
     if (base === undefined) return true;
     try {
@@ -674,7 +699,7 @@ export function Configuration({
                       {t('configDelete')}
                     </button>
                   )}
-                  {(versions.length > 1 || (edited && versions.length > 0)) && (
+                  {versions.length > 0 && (
                     <button
                       type="button"
                       className="quiet history-toggle"
@@ -692,6 +717,7 @@ export function Configuration({
                       !!c.draft.pending ||
                       c.errors.length > 0 ||
                       !!c.parseError ||
+                      renamed ||
                       (!edited && c.draft.expected !== '0')
                     }
                     onClick={() => void c.publish()}
@@ -714,8 +740,21 @@ export function Configuration({
               {c.conflict && (
                 <aside className="banner wait" role="status">
                   <p>{t('revisionConflict', { target: c.conflict })}</p>
-                  <button type="button" disabled={c.busy} onClick={() => void c.rebase()}>
-                    {t('rebaseDraft')}
+                  {!renamed && (
+                    <button type="button" disabled={c.busy} onClick={() => void c.rebase()}>
+                      {t('rebaseDraft')}
+                    </button>
+                  )}
+                  <button type="button" disabled={c.busy} onClick={abandon}>
+                    {t('configDiscard')}
+                  </button>
+                </aside>
+              )}
+              {renamed && (
+                <aside className="banner bad" role="status">
+                  <p>{t('configIdFixed', { id: String(openedId) })}</p>
+                  <button type="button" disabled={c.busy} onClick={() => c.set(['id'], openedId)}>
+                    {t('configRestoreId', { id: String(openedId) })}
                   </button>
                 </aside>
               )}
@@ -742,12 +781,12 @@ export function Configuration({
               >
                 <fieldset className="config-controls" disabled={c.busy}>
                   {c.draft.mode === 'json' ? (
-                    <CodeEditor
-                      className="config-raw"
+                    <JsonDraft
+                      key={c.key}
+                      stored={c.draft.text}
+                      opened={c.draft.base ?? c.draft.text}
+                      change={c.text}
                       label={title}
-                      value={withoutRevision(c.draft.text)}
-                      onChange={(text) => c.text(withRevision(text, c.draft!.text))}
-                      rows={24}
                       invalid={!!c.parseError}
                       t={t}
                     />
@@ -1087,5 +1126,45 @@ export function Configuration({
         )}
       </dialog>
     </main>
+  );
+}
+
+/**
+ * The JSON of a draft as the operator types it: the text is never reformatted while it is edited.
+ * The stored draft carries the revision of the version it was opened from; the panel leaves it out.
+ */
+function JsonDraft({
+  stored,
+  opened,
+  change,
+  label,
+  invalid,
+  t,
+}: {
+  stored: string;
+  opened: string;
+  change: (text: string) => void;
+  label: string;
+  invalid: boolean;
+  t: Translate;
+}) {
+  const [shown, setShown] = useState(() => ({ stored, text: withoutRevision(stored) }));
+  // A change made elsewhere, such as restoring a version, replaces the typed text.
+  const text = shown.stored === stored ? shown.text : withoutRevision(stored);
+  if (shown.stored !== stored) setShown({ stored, text });
+  return (
+    <CodeEditor
+      className="config-raw"
+      label={label}
+      value={text}
+      onChange={(typed) => {
+        const next = withRevision(typed, opened);
+        setShown({ stored: next, text: typed });
+        change(next);
+      }}
+      rows={24}
+      invalid={invalid}
+      t={t}
+    />
   );
 }

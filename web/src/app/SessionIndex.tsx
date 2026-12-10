@@ -2,6 +2,7 @@ import { useRef, useSyncExternalStore } from 'react';
 import type { AttentionKind, SessionView } from '@armillary/protocol';
 import type { Api } from '../api.ts';
 import { formatDate, stateText, type Translate } from '../l10n.ts';
+import { place } from '../features/folders/folders.ts';
 import { dragView } from '../features/workbench/hooks.ts';
 import { useSessionTitle } from './sessionTitle.ts';
 
@@ -43,7 +44,7 @@ export function SessionRow({
       draggable
       onDragStart={(event) => dragView(event, { kind: 'session', session: session.id })}
       onClick={() => choose(session.id)}
-      title={name + ' · ' + session.workspaceId + ' · ' + session.id + ' · ' + formatDate(session.createdAt)}
+      title={name + ' · ' + place(session) + ' · ' + session.id + ' · ' + formatDate(session.createdAt)}
     >
       <strong>
         {mark && (

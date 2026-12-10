@@ -39,6 +39,7 @@ impl App {
         self.pasteUntil = Some(Instant::now() + Duration::from_millis(200));
         match self.dialog {
             Dialog::GatewaySecret => self.secretPaste(text)?,
+            Dialog::Dialogue(_) => self.dialoguePaste(text),
             Dialog::Terminal => self.terminalPaste(text)?,
             Dialog::Menu => {
                 if self.menuQuery.len() + text.len() <= 256 && !text.chars().any(char::is_control) {

@@ -67,7 +67,14 @@ impl ToolCatalog {
             "file.grep" => M::ToolGrep,
             "command" => M::ToolExec,
             "file.write" => M::ToolWrite,
-            "file.edit" => M::ToolEdit,
+            "file.edit" | "NotebookEdit" => M::ToolEdit,
+            "dialogue.ask" => M::ToolAskUser,
+            "dialogue.enterPlan" => M::ToolEnterPlan,
+            "dialogue.exitPlan" => M::ToolExitPlan,
+            // The tools of folders are not in the list of the Host: their key is the name.
+            "WebBrowser" => M::ToolBrowser,
+            "EditorDiagnostics" => M::ToolEditor,
+            "PushNotification" => M::ToolNotification,
             _ => return name.into(),
         };
         locale.t(message)

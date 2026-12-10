@@ -1,8 +1,11 @@
 //! The operator's editor: what is open and selected in it, and the problems it marks.
 //!
 //! The Armillary extension of an editor listens on this machine and leaves a file that says where.
-use super::project::fault;
-use crate::{app::state::stateHome, transport::Result};
+use super::folderFault as fault;
+use crate::{
+    app::state::stateHome,
+    transport::{Failure, Result},
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -12,8 +15,6 @@ use std::{
 
 /// The longest answer read from an editor.
 const ANSWER: usize = 1 << 20;
-/// Characters of a selection the model reads.
-const SELECTED: usize = 16 * 1024;
 
 #[derive(Clone, Deserialize)]
 pub(super) struct Editor {
@@ -29,6 +30,37 @@ fn real(path: &Path) -> PathBuf {
         Ok(path) => path,
         Err(_) => path.to_owned(),
     }
+}
+/// Installs the extension the Host distributes in the editor that `program` starts.
+pub(super) async fn install(server: &str, program: &str) -> Result<()> {
+    let failed = |error: String| Failure::new("project.editorInstall", error);
+    let directory = tempfile::tempdir().map_err(fault)?;
+    let package = crate::app::update::offered(server, "vscode")
+        .await?
+        .fetch(server, directory.path())
+        .await?;
+    // The editor tells an extension by the ending of its name.
+    let file = directory.path().join("armillary.vsix");
+    package.persist(&file).map_err(fault)?;
+    let mut command = if cfg!(windows) {
+        let mut command = tokio::process::Command::new("cmd");
+        command.args(["/C", program]);
+        command
+    } else {
+        tokio::process::Command::new(program)
+    };
+    let said = command
+        .arg("--install-extension")
+        .arg(&file)
+        .output()
+        .await
+        .map_err(|error| failed(error.to_string()))?;
+    if !said.status.success() {
+        return Err(failed(
+            String::from_utf8_lossy(&said.stderr).trim().to_owned(),
+        ));
+    }
+    Ok(())
 }
 impl Editor {
     /// The editors that hold this directory open, the one opened last first.
@@ -86,23 +118,6 @@ impl Editor {
         }
         serde_json::from_slice(&bytes).map_err(fault)
     }
-    /// What the operator looks at, as the model reads it.
-    pub(super) async fn context(&self) -> Result<Option<String>> {
-        let state = self.request("GET", "/state", None).await?;
-        let Some(file) = state["file"].as_str() else {
-            return Ok(None);
-        };
-        let mut text = format!("The operator's editor shows {file}.");
-        let selected = &state["selection"];
-        if let Some(words) = selected["text"].as_str().filter(|words| !words.is_empty()) {
-            let words: String = words.chars().take(SELECTED).collect();
-            text.push_str(&format!(
-                " Lines {} to {} are selected:\n{words}",
-                selected["start"], selected["end"]
-            ));
-        }
-        Ok(Some(text))
-    }
     /// The problems the editor marks, in one file or in all that are open.
     pub(super) async fn diagnostics(&self, file: Option<&Path>) -> Result<Value> {
         self.request(
@@ -122,10 +137,12 @@ impl Editor {
         .await
     }
 }
-pub(super) fn definition() -> armillaryProtocol::ModelCallTool {
-    armillaryProtocol::ModelCallTool {
-        name: "EditorDiagnostics".into(),
-        description: "Read the errors and warnings the operator's editor marks, in one project file or in every open one.".into(),
-        inputSchema: json!({"type":"object","properties":{"path":{"type":"string"}},"additionalProperties":false}),
-    }
+/// The problems the editor marks in a folder of this computer, as a Session there reads them.
+pub(crate) async fn diagnostics(root: &Path, arguments: &Value) -> Result<Value> {
+    let editors = Editor::around(root).await?;
+    let editor = editors
+        .first()
+        .ok_or_else(|| fault("No editor holds this folder open"))?;
+    let file = arguments["path"].as_str().map(|path| root.join(path));
+    editor.diagnostics(file.as_deref()).await
 }

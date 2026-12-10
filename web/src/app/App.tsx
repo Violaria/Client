@@ -1,5 +1,7 @@
 import { SessionSettings } from '../features/conversation/SessionSettings.tsx';
 import { setApprovalMode } from '../features/conversation/approvalMode.ts';
+import { FolderBar, useOnline } from '../features/folders/FolderBar.tsx';
+import { place } from '../features/folders/folders.ts';
 import { Icon, Menu } from './Menu.tsx';
 import { NewSession, sends } from './NewSession.tsx';
 import { SessionList } from './SessionList.tsx';
@@ -53,7 +55,7 @@ import { WorkbenchView } from '../features/workbench/Workbench.tsx';
 import { useNarrowDesk } from './SessionIndex.tsx';
 import { SessionLabels } from './SessionLabels.tsx';
 import { conversationTitle } from './sessionTitle.ts';
-import type { AttentionItem, Message, RunView } from '@armillary/protocol';
+import type { ApprovalMode, AttentionItem, Message, RunView } from '@armillary/protocol';
 import { Select } from './Select.tsx';
 type Controller = ReturnType<typeof useController>;
 /** What every part of the page reads: the Host connection and the application controller. */
@@ -155,10 +157,14 @@ function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () 
   const [labels, setLabels] = useState(false);
   const approvesAll = session.approvalMode?.mode === 'approveAll';
   const setsApproval = supports(api, 'approvalModes') && api.holds('approvals:auto');
-  const approval = () =>
+  const planning = session.approvalMode?.mode === 'plan';
+  const plans = supports(api, 'approvalModes') && api.holds('approvals:write');
+  const setMode = (mode: ApprovalMode) =>
     void app.action(async () => {
-      await setApprovalMode(api, session.id, approvesAll ? 'ask' : 'approveAll');
+      await setApprovalMode(api, session.id, mode);
     });
+  const approval = () => setMode(approvesAll ? 'ask' : 'approveAll');
+  const plan = () => setMode(planning ? 'ask' : 'plan');
   return (
     <div className="session-header">
       <h1>{name}</h1>
@@ -172,6 +178,16 @@ function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () 
         ) : (
           <span className="approval-mode on">{t('approvalModeApproveAll')}</span>
         ))}
+      {planning && (
+        <button
+          className="approval-mode on"
+          title={t('approvalModePlanOff')}
+          disabled={app.busy || !setsApproval}
+          onClick={plan}
+        >
+          {t('approvalModePlan')}
+        </button>
+      )}
       <Menu
         icon="more"
         label={t('sessionActions')}
@@ -186,6 +202,11 @@ function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () 
             {setsApproval && !approvesAll && (
               <button title={t('approvalModeTurnOn')} disabled={app.busy} onClick={approval}>
                 {t('approvalModeApproveAll')}
+              </button>
+            )}
+            {plans && !planning && (
+              <button title={t('approvalModePlanOn')} disabled={app.busy} onClick={plan}>
+                {t('approvalModePlan')}
               </button>
             )}
             {supports(api, 'sessionArchive') && api.holds('sessions:write') && (
@@ -350,6 +371,7 @@ function SessionWork({ api, app, snapshot, selected }: Session) {
 function SessionContent(props: Session & { positions: ReadingPositions }) {
   const { api, app, snapshot, selected } = props;
   const { t, report, refresh } = app;
+  const online = useOnline(api, snapshot.session.folder);
   const scroller = useReadingPosition(selected, props.positions);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
@@ -429,8 +451,9 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
       </div>
       <div className="conversation-dock">
         <Decisions {...props} />
+        {snapshot.session.folder && <FolderBar folder={snapshot.session.folder.folder} online={online} t={t} />}
         <ChangesBar files={files} t={t} open={() => inspect('changes')} />
-        <Composer {...props} />
+        <Composer {...props} online={online} />
       </div>
       <dialog
         ref={dialog}
@@ -450,7 +473,7 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
         <div className="inspector-head">
           <div>
             <small>
-              {snapshot.session.workspaceId} · {selected.slice(0, 8)}
+              {place(snapshot.session)} · {selected.slice(0, 8)}
             </small>
             <h2 id={title}>
               {eventDetail
@@ -672,7 +695,7 @@ function ConversationActions({ api, app, snapshot }: Session) {
     </>
   );
 }
-function Composer({ api, app, snapshot }: Session) {
+function Composer({ api, app, snapshot, online }: Session & { online: boolean }) {
   const {
     inputPending,
     inputPriority,
@@ -753,6 +776,16 @@ function Composer({ api, app, snapshot }: Session) {
               </>
             }
           />
+          {supports(api, 'sessionInputQueue') && !online && !!draft.trim() && (
+            <button
+              type="button"
+              className="quiet"
+              disabled={busy || !!inputPending}
+              onClick={() => void queueInput(false, true)}
+            >
+              {t('inputWhenOnline')}
+            </button>
+          )}
           {supports(api, 'sessionInputQueue') && active && !!draft.trim() && (
             <Select
               aria-label={t('inputPriority')}

@@ -1,5 +1,5 @@
-//! A project conversation on another computer, over SSH. The other computer needs no key: the
-//! conversation there reaches the Host through this one, which adds the key to its requests.
+//! The terminal interface in a folder of another computer, over SSH. The other computer needs no key: the
+//! client there reaches the Host through this one, which adds the key to its requests.
 use crate::{
     Locale,
     app::update,
@@ -62,8 +62,6 @@ async fn run(host: &str, script: &str, input: &Path) -> Result<String> {
 pub(super) struct Opening<'a> {
     pub host: &'a str,
     pub directory: &'a str,
-    /// The words that follow `project open` there.
-    pub options: Vec<String>,
 }
 pub(super) async fn open(
     opening: Opening<'_>,
@@ -119,15 +117,12 @@ pub(super) async fn open(
     let here = listener.local_addr().map_err(fault)?.port();
     // High ports are seldom taken; ssh reports one that is.
     let there = 20000 + (uuid::Uuid::new_v4().as_u128() % 40000) as u16;
-    let mut words = vec![
+    let words = [
         "--lang".to_owned(),
         locale.language.to_owned(),
         "--server".into(),
         format!("http://127.0.0.1:{there}"),
-        "project".into(),
-        "open".into(),
     ];
-    words.extend(opening.options);
     let words: Vec<_> = words.iter().map(|word| quoted(word)).collect();
     let script = format!(
         "cd && k=\"$PWD/{tokenFile}\" && p=\"$PWD/{program}\" && trap 'rm -f \"$k\"' EXIT && cd {} && ARMILLARY_KEY_FILE=\"$k\" \"$p\" {}",

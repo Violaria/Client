@@ -141,8 +141,11 @@ fn header(app: &App, width: usize) -> Line<'static> {
         if let Some(name) = session["name"].as_str() {
             row.extend([dim(" · "), shown(name, Role::Strong)]);
         }
-        if let Some(workspace) = session["workspaceId"].as_str() {
-            row.extend([dim(" · "), shown(workspace, Role::Plain)]);
+        if let Ok(place) = crate::views::place(session) {
+            row.extend([dim(" · "), shown(place, Role::Plain)]);
+        }
+        if app.folderOffline(session) {
+            row.extend([dim(" · "), span(locale.t(M::ComputerOffline), Role::Warn)]);
         }
         if let Some(worktree) = session.get("worktree") {
             row.extend([
@@ -181,6 +184,12 @@ fn header(app: &App, width: usize) -> Line<'static> {
         row.extend([
             dim(" · "),
             span(locale.t(M::ApprovalModeApproveAll), Role::Warn),
+        ]);
+    }
+    if app.planning() {
+        row.extend([
+            dim(" · "),
+            span(locale.t(M::ApprovalModePlan), Role::Accent),
         ]);
     }
     let host = crate::app::hostLabel(locale, app.local.then_some(app.host.as_str()), &app.host);
@@ -544,6 +553,19 @@ fn content(app: &App, limit: usize) -> (String, String, Result<Body>) {
             }),
             approvalBody(app, approval),
         ),
+        Dialog::Dialogue(dialogue) => (
+            locale.t(if dialogue.question().is_some() {
+                M::ToolAskUser
+            } else {
+                M::ToolExitPlan
+            }),
+            keys(if dialogue.question().is_some() {
+                M::TuiQuestionKeys
+            } else {
+                M::TuiPlanKeys
+            }),
+            dialogueBody(app, dialogue),
+        ),
         Dialog::Resolution => (
             locale.t(M::RunResolve),
             keys(M::TuiResolveKeys),
@@ -906,6 +928,63 @@ fn resolutionBody(app: &App) -> Result<Body> {
         ..Body::default()
     })
 }
+/// The dialog of a question or a plan.
+fn dialogueBody(app: &App, dialogue: &super::controller::Dialogue) -> Result<Body> {
+    let locale = &app.locale;
+    let mut rows = Text::default();
+    if let Some(question) = dialogue.question() {
+        let total = dialogue.questions().len();
+        if total > 1 {
+            rows.row(vec![dim(format!("{}/{total}", dialogue.index + 1))]);
+        }
+        paragraph(
+            &mut rows,
+            crate::wire::text(question, "question")?,
+            Role::Strong,
+        );
+        rows.blank();
+        for (index, option) in question["options"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            let mark = if dialogue.chosen.contains(&index) {
+                "●"
+            } else {
+                " "
+            };
+            rows.row(vec![
+                span(format!("{mark} {}. ", index + 1), Role::Accent),
+                shown(crate::wire::text(option, "label")?, Role::Plain),
+            ]);
+            if let Some(description) = option["description"].as_str() {
+                paragraph(&mut rows, &format!("     {description}"), Role::Dim);
+            }
+        }
+    } else {
+        super::renderMarkdown(
+            &mut rows,
+            crate::wire::text(&dialogue.approval["call"]["arguments"], "plan")?,
+        );
+    }
+    rows.blank();
+    rows.row(vec![
+        dim(format!(
+            "{} ",
+            locale.t(if dialogue.question().is_some() {
+                M::DialogueOther
+            } else {
+                M::PlanFeedback
+            })
+        )),
+        shown(format!("{}▏", dialogue.text), Role::Plain),
+    ]);
+    Ok(Body {
+        rows,
+        ..Body::default()
+    })
+}
 // The dialog that asks for a decision on an `ApprovalView`.
 fn approvalBody(app: &App, approval: &serde_json::Value) -> Result<Body> {
     let locale = &app.locale;
@@ -914,10 +993,7 @@ fn approvalBody(app: &App, approval: &serde_json::Value) -> Result<Body> {
     // An approval is shown for the Session whose snapshot carries it.
     if let Some(snapshot) = app.snapshot() {
         place.push(shown(
-            format!(
-                " · {}",
-                crate::wire::text(&snapshot["session"], "workspaceId")?
-            ),
+            format!(" · {}", crate::views::place(&snapshot["session"])?),
             Role::Dim,
         ));
     }

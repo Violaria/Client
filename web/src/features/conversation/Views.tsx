@@ -5,6 +5,7 @@ import { Artifacts, Attachments } from '../capabilities/Artifacts.tsx';
 import { ruleLabel, type RuleScope } from '../permissions/client.ts';
 import type { Message, RunView, ApprovalView, ContentBlock, ToolDefinition, ToolResult } from '@armillary/protocol';
 import { toolLabel, toolSubject } from './tools.ts';
+import { Dialogue, personal } from './Dialogue.tsx';
 import { Markdown } from './Markdown.tsx';
 import { stateText } from '../../l10n.ts';
 import type { Translate } from '../../l10n.ts';
@@ -336,7 +337,7 @@ export function DecisionBank({
   approvals: readonly ApprovalView[];
   tools: readonly ToolDefinition[];
   t: Translate;
-  decide: (id: string, decision: string, digest?: string, remember?: RuleScope) => Promise<void>;
+  decide: (id: string, decision: string, digest?: string, remember?: RuleScope, answers?: string[]) => Promise<void>;
   /** Whether the caller may have a request's suggested rules kept. */
   remember: boolean;
   resolution?: ReactNode;
@@ -357,7 +358,7 @@ export function DecisionBank({
           tools={tools}
           t={t}
           remember={remember}
-          decide={(decision, scope) => decide(item.id, decision, item.preview?.digest, scope)}
+          decide={(decision, scope, answers) => decide(item.id, decision, item.preview?.digest, scope, answers)}
         />
       ))}
     </div>
@@ -377,7 +378,7 @@ export function Approval({
   following?: number;
   tools: readonly ToolDefinition[];
   t: Translate;
-  decide: (decision: string, remember?: RuleScope) => Promise<void>;
+  decide: (decision: string, remember?: RuleScope, answers?: string[]) => Promise<void>;
   remember: boolean;
 }) {
   const [deciding, setDeciding] = useState(false);
@@ -386,6 +387,16 @@ export function Approval({
     setDeciding(true);
     void decide(decision, scope).finally(() => setDeciding(false));
   };
+  if (personal(approval))
+    return (
+      <section className="approval tool-decision" aria-label={toolLabel(tools, approval.call.name, t)}>
+        <h3>
+          <span>{toolLabel(tools, approval.call.name, t)}</span>
+          {following > 0 && <small>{t('approvalFollowing', { count: following })}</small>}
+        </h3>
+        <Dialogue approval={approval} t={t} decide={(decision, answers) => decide(decision, undefined, answers)} />
+      </section>
+    );
   const call = JSON.stringify(approval.call.arguments, null, 2);
   // What the evidence below already names.
   const named = approval.preview?.kind === 'fileChange' || approval.preview?.kind === 'command';

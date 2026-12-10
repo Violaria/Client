@@ -302,6 +302,7 @@ impl Watch<'_> {
                     .as_str()
                     .map(str::to_owned),
                 remember: None,
+                answers: None,
             }))
             .await?;
         Ok(())

@@ -191,10 +191,13 @@ impl<'a> ToolWork<'a> {
                 .split_whitespace()
                 .collect::<Vec<_>>()
                 .join(" ");
-            text.row(vec![shown(
-                format!("{INDENT}{INDENT}{INDENT}{}", clipped(&words, PASSAGE)),
-                Role::Dim,
-            )]);
+            // Wrapped lines of a passage keep its indent.
+            let indent = || vec![shown(format!("{INDENT}{INDENT}{INDENT}"), Role::Dim)];
+            text.prefixed(
+                indent(),
+                indent(),
+                vec![shown(clipped(&words, PASSAGE), Role::Dim)],
+            );
         }
     }
 }
@@ -564,5 +567,33 @@ mod tests {
         assert!(text.contains("\n    +more\n") && text.contains("\n    cat: missing"));
         assert!(text.contains("JSON · record"));
         assert!(!text.contains("d1ge57"));
+    }
+    #[test]
+    fn aWrappedPassageKeepsItsIndent() {
+        let locale = Locale::new("en");
+        let tools = ToolCatalog::default();
+        let words = "word ".repeat(20);
+        let call =
+            json!({"id":"1","name":"KnowledgeSearch","arguments":{"base":"notes","query":"q"}});
+        let result = json!({"callId":"1","name":"KnowledgeSearch","isError":false,"content":{"base":"notes","passages":[
+            {"title":"Notes","location":"a.md","score":0.5,"text":words}]}});
+        let snapshot = json!({"session":{"id":"s"},"messages":[]});
+        let work = ToolWork::of(&snapshot, &locale, &tools, true);
+        let mut text = Text::default();
+        work.call(&mut text, &call).unwrap();
+        work.result(&mut text, &result).unwrap();
+        let rows: Vec<String> = text
+            .reflow(30)
+            .iter()
+            .map(|row| row.iter().map(|span| span.text.as_str()).collect())
+            .collect();
+        let passage = rows.iter().position(|row| row.contains("word")).unwrap();
+        assert!(rows.len() > passage + 1);
+        for row in &rows[passage..] {
+            assert!(
+                row.starts_with(&format!("{INDENT}{INDENT}{INDENT}word")),
+                "{row:?}"
+            );
+        }
     }
 }

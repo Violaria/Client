@@ -87,6 +87,7 @@ impl App {
             submission.prepare(
                 SessionInputRequest {
                     compactionWindow: None,
+                    whenOnline: None,
                     input,
                     priority,
                     skill,

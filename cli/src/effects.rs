@@ -91,6 +91,9 @@ pub fn preview(value: &Value, locale: &Locale) -> Result<Option<String>> {
     }
     if value["kind"] == "command" {
         let command = &value["command"];
+        if command["isolation"] == "none" {
+            return hostCommand(command, locale).map(Some);
+        }
         let fields = [
             (
                 M::CommandProgram,
@@ -160,6 +163,29 @@ pub fn preview(value: &Value, locale: &Locale) -> Result<Option<String>> {
     )))
 }
 /// The preview a receipt carries; every receipt kind requires one of its own kind.
+/// A command that a computer runs as its operator.
+fn hostCommand(command: &Value, locale: &Locale) -> Result<String> {
+    let mut line = vec![text(command, "program")?.to_owned()];
+    for argument in command["arguments"].as_array().into_iter().flatten() {
+        let argument = argument.as_str().unwrap_or_default();
+        line.push(
+            if argument.is_empty() || argument.contains(char::is_whitespace) {
+                format!("'{argument}'")
+            } else {
+                argument.to_owned()
+            },
+        );
+    }
+    Ok(format!(
+        "{}\n{}\n{}: {}\n{}: {}",
+        locale.t(M::CommandPreview),
+        line.join(" "),
+        locale.t(M::CommandDirectory),
+        text(command, "cwd")?,
+        locale.t(M::CommandTimeout),
+        command["timeoutSeconds"],
+    ))
+}
 fn receiptPreview(value: &Value, locale: &Locale) -> Result<String> {
     preview(value, locale)?.ok_or_else(|| {
         crate::transport::Failure::new("protocol.invalid", "Receipt carries no tool preview")

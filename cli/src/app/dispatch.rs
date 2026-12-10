@@ -2,19 +2,13 @@
 //! be printed, or nothing when it has written its own output.
 mod catalog;
 mod clientApi;
+pub(crate) mod desk;
 mod jobs;
-mod project;
-mod projectAsk;
-pub(super) mod projectAuto;
 mod projectBuddy;
-mod projectCommands;
-mod projectEditor;
-mod projectHost;
+pub(crate) mod projectEditor;
 pub(super) mod projectPlugins;
-mod projectPreview;
 pub(super) mod projectServe;
 pub(super) mod projectTasks;
-pub(super) use project::system as projectSystem;
 mod resources;
 mod sessions;
 use super::{
@@ -30,6 +24,11 @@ use crate::{
 use clap::ArgMatches;
 use serde_json::Value;
 
+/// A failure of what works on a folder of this computer.
+fn folderFault(error: impl std::fmt::Display) -> Failure {
+    Failure::new("project.failed", error.to_string())
+}
+
 /// One parsed command line and the Host it addresses.
 pub(super) struct Invocation<'a> {
     pub(super) root: &'a ArgMatches,
@@ -41,8 +40,6 @@ pub(super) struct Invocation<'a> {
     pub(super) command: &'static CommandSpec,
     pub(super) locale: &'a Locale,
     pub(super) client: &'a ClientPort,
-    /// The address of the Host.
-    pub(super) server: &'a str,
     pub(super) scope: &'a str,
     pub(super) submissionScope: &'a str,
     pub(super) jsonMode: bool,
@@ -99,7 +96,6 @@ pub(super) async fn executeCommand(
     locale: &Locale,
     settings: &mut Settings,
     client: &ClientPort,
-    server: &str,
     scope: &str,
     submissionScope: &str,
 ) -> Result<()> {
@@ -129,16 +125,11 @@ pub(super) async fn executeCommand(
         command,
         locale,
         client,
-        server,
         scope,
         submissionScope,
         jsonMode: matches.get_flag("json"),
     };
     let response = match command.operation {
-        Operation::ProjectOpen => {
-            project::run(&invocation, settings).await?;
-            None
-        }
         Operation::Session(operation) => {
             sessions::execute(&invocation, operation, settings).await?
         }
@@ -157,19 +148,14 @@ pub(super) async fn executeCommand(
             .await?;
             None
         }
-        Operation::AutoMode(crate::app::commands::AutoModeOperation::Critique) => {
-            projectAuto::critique(&invocation, settings.autoMode.as_ref()).await?;
-            None
-        }
         // These are complete before a Host is contacted.
         Operation::Task(_)
         | Operation::ProjectServe
-        | Operation::ProjectSystem
         | Operation::ProjectSsh
         | Operation::Plugin(_)
         | Operation::Identity(_)
         | Operation::Client(_)
-        | Operation::AutoMode(_)
+        | Operation::Computer(_)
         | Operation::LanguageSet
         | Operation::LocationSet
         | Operation::AuthLogin

@@ -56,22 +56,26 @@ export interface Storage {
 }
 const limit = LIMITS.requestBytes;
 export const object = (value: unknown): value is Data => !!value && typeof value === 'object' && !Array.isArray(value);
-export function parse(text: string): unknown {
+/** Parses configuration JSON; `field` names the form field the text came from. */
+export function parse(text: string, field?: Path): unknown {
+  const where = field?.length ? `${field.join('.')}: ` : '';
   if (new TextEncoder().encode(text).length > limit)
-    throw new Failure('config.input', 'Configuration exceeds the request size limit');
+    throw new Failure('config.input', `${where}Configuration exceeds the request size limit`);
   try {
-    return JSON.parse(text, (_key, value: unknown) => {
+    return JSON.parse(text, (key, value: unknown) => {
       if (
         typeof value === 'number' &&
         (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)))
       )
-        throw Error('Unsafe number');
+        throw new UnsafeNumber(`${key || 'value'} exceeds the exact integer range (±${Number.MAX_SAFE_INTEGER})`);
       return value;
     });
-  } catch {
-    throw new Failure('config.input', 'Invalid JSON or unsafe numeric value');
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'Invalid JSON';
+    throw new Failure('config.input', `${where}${error instanceof UnsafeNumber ? detail : `Invalid JSON: ${detail}`}`);
   }
 }
+class UnsafeNumber extends Error {}
 export function at(value: unknown, path: Path): unknown {
   for (const key of path) {
     if (!value || typeof value !== 'object' || !Object.hasOwn(value, key)) return undefined;
@@ -97,7 +101,7 @@ export function materialize(draft: Draft): Data {
   let body = parse(draft.text);
   for (const buffer of Object.values(draft.buffers)) {
     let value: unknown;
-    if (buffer.type === 'json') value = parse(buffer.text);
+    if (buffer.type === 'json') value = parse(buffer.text, buffer.path);
     else {
       if (!/^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/.test(buffer.text))
         throw new Failure('config.input', `Invalid number: ${buffer.path.join('.')}`);
@@ -546,11 +550,11 @@ export function withoutRevision(text: string): string {
     return text;
   }
 }
-/** Edited JSON with the revision of the draft it replaces put back after the ID; text that does not parse stays as typed. */
-export function withRevision(text: string, draft: string): string {
+/** Edited JSON with the revision of the text the draft was opened with put back after the ID; text that does not parse stays as typed. */
+export function withRevision(text: string, opened: string): string {
   let revision: unknown;
   try {
-    const before = parse(draft);
+    const before = parse(opened);
     revision = object(before) ? before.revision : undefined;
   } catch {
     return text;

@@ -8773,7 +8773,7 @@ dialog.artifact-full {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-.conversation-dock > :is(.decision-bank, .changes-bar) {
+.conversation-dock > :is(.decision-bank, .changes-bar, .folder-bar) {
   width: min(52rem, calc(100% - 1.6rem));
   margin: 0.45rem auto 0;
 }
@@ -8929,6 +8929,33 @@ dialog.artifact-full {
   font-variant-numeric: tabular-nums;
   font-weight: 400;
 }
+.folder-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.folder-bar > i {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--wait);
+}
+.folder-bar[data-online='true'] > i {
+  background: var(--good);
+}
+.folder-bar > code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folder-bar > :is(strong, span) {
+  flex: none;
+}
 .changes-bar {
   display: flex;
   align-items: center;
@@ -8987,4 +9014,52 @@ dialog.artifact-full {
   .workbench.single-conversation .attention-sidebar {
     display: none;
   }
+}
+
+/* A question or a plan that waits for the person. */
+.dialogue {
+  display: grid;
+  gap: 0.9rem;
+}
+.dialogue fieldset {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.dialogue legend {
+  padding: 0;
+  margin-block-end: 0.5rem;
+  font-weight: 600;
+}
+.dialogue-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.5rem;
+}
+.dialogue-options > button {
+  display: grid;
+  gap: 0.2rem;
+  justify-items: start;
+  align-content: start;
+  block-size: auto;
+  padding: 0.6rem 0.8rem;
+  text-align: start;
+  white-space: normal;
+}
+.dialogue-options > button > strong {
+  font-weight: 500;
+}
+.dialogue-options > button > small {
+  opacity: 0.75;
+}
+.dialogue-options > button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+}
+.dialogue-plan {
+  max-block-size: 55vh;
+  overflow: auto;
 }
