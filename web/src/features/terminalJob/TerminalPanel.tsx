@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import '@xterm/xterm/css/xterm.css';
-import { LIMITS } from '@armillary/protocol';
+import { ProtocolLimits } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { errorText, stateText } from '../../l10n.ts';
@@ -56,12 +56,12 @@ function Panel({ api, session, job, t }: { api: Api; session: string; job: strin
         <textarea
           aria-label={t('terminalDraft')}
           value={panel.draft}
-          maxLength={LIMITS.ptyInputBytes}
+          maxLength={ProtocolLimits.ptyInputBytes}
           onChange={(event) => panel.setDraft(event.target.value)}
         />
       </label>
       <p>
-        {new TextEncoder().encode(panel.draft).length} / {LIMITS.ptyInputBytes} {t('terminalBytes')}
+        {new TextEncoder().encode(panel.draft).length} / {ProtocolLimits.ptyInputBytes} {t('terminalBytes')}
       </p>
       <div className="actions">
         <button disabled={disabled || !panel.draft} onClick={() => panel.sendText(false)}>
@@ -96,7 +96,7 @@ function Panel({ api, session, job, t }: { api: Api; session: string; job: strin
           <input
             type="number"
             min={1}
-            max={LIMITS.ptyDimension}
+            max={ProtocolLimits.ptyDimension}
             value={rows}
             onChange={(event) => setRows(event.target.valueAsNumber)}
             required
@@ -107,7 +107,7 @@ function Panel({ api, session, job, t }: { api: Api; session: string; job: strin
           <input
             type="number"
             min={1}
-            max={LIMITS.ptyDimension}
+            max={ProtocolLimits.ptyDimension}
             value={columns}
             onChange={(event) => setColumns(event.target.valueAsNumber)}
             required

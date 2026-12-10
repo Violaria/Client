@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Terminal } from '@xterm/xterm';
-import { LIMITS } from '@armillary/protocol';
+import { ProtocolLimits } from '@armillary/protocol';
 import type { TerminalInteraction } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { route } from '../../routes.ts';
@@ -34,7 +34,7 @@ export function useTerminal(api: Api, session: string, job: string, screenLabel:
           route('interactJob', { sessionId: session, jobId: job }),
           p.mutation.request,
           {},
-          { bytes: LIMITS.jobObservationBytes + LIMITS.jobInteractionBytes },
+          { bytes: ProtocolLimits.jobObservationBytes + ProtocolLimits.jobInteractionBytes },
         ),
       ),
     [api, scope, session, job],
@@ -55,7 +55,7 @@ export function useTerminal(api: Api, session: string, job: string, screenLabel:
     loadPending();
     const terminal = new Terminal({
       disableStdin: true,
-      scrollback: LIMITS.terminalScrollbackLines,
+      scrollback: ProtocolLimits.terminalScrollbackLines,
       cols: 80,
       rows: 24,
       convertEol: false,
@@ -92,7 +92,7 @@ export function useTerminal(api: Api, session: string, job: string, screenLabel:
           route('observeJob', { sessionId: session, jobId: job }, { after: screen.current.cursor }),
           undefined,
           {},
-          { bytes: LIMITS.jobObservationBytes, signal: connection.signal },
+          { bytes: ProtocolLimits.jobObservationBytes, signal: connection.signal },
         );
         if (connection.signal.aborted) return;
         const frame = screen.current.accept(value, session, job),
@@ -110,7 +110,8 @@ export function useTerminal(api: Api, session: string, job: string, screenLabel:
             !frame.view.cancelRequested &&
             BigInt(frame.view.appliedSequence) >= acknowledged.current,
         );
-        if (frame.view.state === 'running') timer = setTimeout(() => void poll(), LIMITS.terminalPollMilliseconds);
+        if (frame.view.state === 'running')
+          timer = setTimeout(() => void poll(), ProtocolLimits.terminalPollMilliseconds);
       } catch (error) {
         if (!connection.signal.aborted) {
           stopped = true;

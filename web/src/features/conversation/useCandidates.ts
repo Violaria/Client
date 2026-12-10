@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { HEADERS } from '@armillary/protocol';
+import { ProtocolHeaders } from '@armillary/protocol';
 import type { ModelSelectionPage, ModelSelectionDetail } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { route } from '../../routes.ts';
@@ -31,7 +31,7 @@ export function useCandidates({ api, session, revision, report, changed }: Candi
         return api.request(
           request.target,
           request.body,
-          p.mutation.kind === 'recover' ? { [HEADERS.idempotencyKey]: p.key } : {},
+          p.mutation.kind === 'recover' ? { [ProtocolHeaders.idempotencyKey]: p.key } : {},
         );
       }),
     [api],

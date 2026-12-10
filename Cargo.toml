@@ -1,14 +1,15 @@
 [workspace]
-members = ["cli"]
+members = ["cli", "core"]
 exclude = ["vendor/armillaryProtocolRust", "vendor/armillaryRuntime"]
 resolver = "3"
 [workspace.lints.rust]
 non_snake_case = "allow"
+non_upper_case_globals = "allow"
 unsafe_code = "forbid"
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
 too_many_lines = { level = "deny", priority = 1 }
-# The lint looks for the name `is_empty`; first-party methods are camelCase.
+# The Clippy lint recognizes the standard spelling `is_empty`. Project methods use PascalCase.
 len_without_is_empty = "allow"
 # Terminal output goes through `output`, which filters control characters.
 print_stdout = "deny"

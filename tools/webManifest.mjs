@@ -1,5 +1,5 @@
 // Records the hash of every packaged file of the web release next to the Protocol version it was built against.
-import { PROTOCOL_VERSION } from '../vendor/armillaryProtocolTypescript/index.js';
+import { CurrentProtocolVersion } from '../vendor/armillaryProtocolTypescript/index.js';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -27,5 +27,5 @@ writeFileSync(
 );
 walk(root);
 const provenance = JSON.parse(readFileSync('vendor/armillaryProtocolTypescript/provenance.json', 'utf8'));
-const manifest = { protocolVersion: PROTOCOL_VERSION, protocolRevision: provenance.revision, files };
+const manifest = { protocolVersion: CurrentProtocolVersion, protocolRevision: provenance.revision, files };
 writeFileSync(resolve(root, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);

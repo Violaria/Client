@@ -1,6 +1,6 @@
 import { initial, initialConfig } from '../configuration/schema.ts';
 import { gatewayCatalogKinds, gatewayConfigTypes, configDefinitions } from '../../configSchemas.ts';
-import { GATEWAY_CONFIGURATION_KINDS, GATEWAY_OPERATIONS, LIMITS } from '@armillary/protocol';
+import { GatewayConfigurationKinds, GatewayOperations, ProtocolLimits } from '@armillary/protocol';
 import type { GatewayCatalogItem, GatewayConfiguration, GatewayCredentialReceipt } from '@armillary/protocol';
 import { supports } from '../../api.ts';
 import type { Api } from '../../api.ts';
@@ -16,9 +16,9 @@ const PAGE_LIMIT = 50;
 /** A registered configuration kind the gateway serves through its catalog. */
 type CatalogKind = (typeof gatewayCatalogKinds)[number];
 /** A configuration kind of the gateway's own, as the Protocol registers it. */
-type GatewayKind = (typeof GATEWAY_CONFIGURATION_KINDS)[number][0];
+type GatewayKind = (typeof GatewayConfigurationKinds)[number][0];
 /** Every kind the gateway page edits: the catalog kinds, then the gateway's own. */
-export const kinds: readonly Kind[] = [...gatewayCatalogKinds, ...GATEWAY_CONFIGURATION_KINDS.map(([kind]) => kind)];
+export const kinds: readonly Kind[] = [...gatewayCatalogKinds, ...GatewayConfigurationKinds.map(([kind]) => kind)];
 export type Kind = CatalogKind | GatewayKind;
 export type Configuration = GatewayCatalogItem | GatewayConfiguration;
 export interface Page {
@@ -26,7 +26,7 @@ export interface Page {
   nextId?: string;
 }
 /** The sub-path of a row of the Protocol gateway operation table. */
-export type Operation = (typeof GATEWAY_OPERATIONS)[number][0];
+export type Operation = (typeof GatewayOperations)[number][0];
 export interface Command {
   operation: Operation;
   input: Record<string, unknown>;
@@ -198,7 +198,7 @@ const identities: Record<Operation, Check> = {
 };
 
 export async function send<T>(api: Pick<Api, 'features' | 'request'>, command: Command): Promise<T> {
-  const operation = GATEWAY_OPERATIONS.find(([path]) => path === command.operation);
+  const operation = GatewayOperations.find(([path]) => path === command.operation);
   if (!operation) {
     throw new Failure('gateway.operationNotFound', 'Unknown gateway operation', true);
   }
@@ -208,7 +208,7 @@ export async function send<T>(api: Pick<Api, 'features' | 'request'>, command: C
   ) {
     throw new Failure('gateway.unsupported', 'Host does not support this operation', true);
   }
-  if (new TextEncoder().encode(JSON.stringify(command.input)).length > LIMITS.requestBytes) {
+  if (new TextEncoder().encode(JSON.stringify(command.input)).length > ProtocolLimits.requestBytes) {
     throw new Failure('request.tooLarge', 'Request exceeds its size limit', true);
   }
   try {

@@ -1,5 +1,5 @@
 import * as validators from './validators.js';
-import { LIMITS, faultClass } from '@armillary/protocol';
+import { ProtocolLimits, ClassifyFault } from '@armillary/protocol';
 import type {
   FaultClass,
   Event,
@@ -35,7 +35,7 @@ export class Failure extends Error {
     code: string,
     message: string,
     rejected = false,
-    classification: FaultClass = faultClass(code),
+    classification: FaultClass = ClassifyFault(code),
     params?: unknown,
   ) {
     super(message);
@@ -220,12 +220,12 @@ abstract class FrameDecoder<Item> {
       } else if (line.startsWith('id:')) {
         this.id = line.slice(3).trim();
       }
-      if (this.data.reduce((total, part) => total + part.length, 0) > LIMITS.eventFrameBytes) {
+      if (this.data.reduce((total, part) => total + part.length, 0) > ProtocolLimits.eventFrameBytes) {
         throw new Failure('protocol.limit', 'Event frame is too large');
       }
       end = this.pending.indexOf('\n');
     }
-    if (this.pending.length > LIMITS.eventFrameBytes) {
+    if (this.pending.length > ProtocolLimits.eventFrameBytes) {
       throw new Failure('protocol.limit', 'Event line is too large');
     }
     return events;

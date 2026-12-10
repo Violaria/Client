@@ -7,7 +7,7 @@ import type { Message, RunView, ApprovalView, ContentBlock, ToolDefinition, Tool
 import { toolLabel, toolSubject } from './tools.ts';
 import { Dialogue, personal } from './Dialogue.tsx';
 import { Markdown } from './Markdown.tsx';
-import { stateText } from '../../l10n.ts';
+import { errorText, stateText } from '../../l10n.ts';
 import type { Translate } from '../../l10n.ts';
 import { automaticCalls } from './approvalMode.ts';
 import { Passages, passagesOf } from './Passages.tsx';
@@ -309,7 +309,12 @@ export function MessageList({
   );
 }
 export function RunStatus({ run, t }: { run: RunView; t: Translate }) {
-  return <p className="run-status">{t('runEnded', { run: run.id.slice(0, 8), state: stateText(t, run.state) })}</p>;
+  return (
+    <p className="run-status">
+      {t('runEnded', { run: run.id.slice(0, 8), state: stateText(t, run.state) })}
+      {run.error && <> · {errorText(t, run.error, location.origin)}</>}
+    </p>
+  );
 }
 /** A pane's live transcript and its pending decisions, in the same reading order at every width. */
 export function TranscriptPanel({ children, decisions }: { children: ReactNode; decisions: ReactNode }) {
@@ -418,6 +423,7 @@ export function Approval({
         </p>
       )}
       <HookRequest notice={approval.hook} t={t} />
+      {approval.judgment && <p>{t('approvalJudgment', { reason: approval.judgment })}</p>}
       <div className="decision-evidence">
         {approval.preview ? (
           <ToolPreviewView preview={approval.preview} t={t} />

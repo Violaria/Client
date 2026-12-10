@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GATEWAY_CONFIGURATION_KINDS } from '@armillary/protocol';
+import { GatewayConfigurationKinds } from '@armillary/protocol';
 import { CredentialWriter, Publisher, send, list, publication, kinds } from '../src/features/gateway/client.ts';
 import { Failure } from '../src/protocol.ts';
 const features = ['modelGatewayManagement', 'managedModelCredentials'];
@@ -146,7 +146,7 @@ test('instance policies are listed, read back and published under their register
   assert.equal(requests.length, 3);
 });
 test('the page offers the catalog kinds and then every registered gateway kind', () => {
-  const registered = GATEWAY_CONFIGURATION_KINDS.map(([kind]) => kind);
+  const registered = GatewayConfigurationKinds.map(([kind]) => kind);
   assert.deepEqual(kinds.slice(-registered.length), registered);
   assert.deepEqual([...kinds.slice(0, -registered.length)].sort(), [
     'bindings',

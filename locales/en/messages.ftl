@@ -83,6 +83,7 @@ configError = Configuration is missing, invalid, or has a revision conflict.
 permissionError = This operation is not authorized.
 modelError = The model request failed or exceeded its limits.
 modelGenerationTimeoutError = The model did not finish generating within the time limit.
+modelOutputLimitError = The model used up the output limit of this turn without an answer.
 taskError = The execution task stopped unexpectedly. Its run was recorded as failed.
 budgetLegacyAttempt = This historical Run has no budget ledger and cannot be safely retried. Start a new Session; existing history is retained.
 storageError = Server storage is unavailable or inconsistent.
@@ -662,8 +663,14 @@ approvalModeTurnOff = Turn off Approve all: later approval requests wait for a d
 approvalAutomatic = Approved automatically
 approvalModeSet = Approval mode: { $mode }
 approvalModeAsk = Ask each time
-approvalModeHelp = /approve all turns on Approve all, /approve ask returns to asking, /plan turns on Plan mode; Shift+Tab goes through them
+approvalModeHelp = /approve auto turns on Auto mode, /approve all turns on Approve all, /approve ask returns to asking, /plan turns on Plan mode; Shift+Tab goes through them
 approvalModeOption = Approve all: the Session opened and the Sessions created by this launch approve their approval requests automatically
+autoModeOption = Auto mode: in the Session opened and the Sessions created by this launch, the model judges approval requests
+approvalModes = Approval mode
+approvalModeAuto = Auto mode
+approvalModeAutoOn = Turn on Auto mode: approval requests the model judges safe are approved; the others wait for a decision
+approvalModeAutoOff = Turn off Auto mode: later approval requests wait for a decision
+approvalJudgment = Auto mode left this to you: { $reason }
 anonymousSession = Anonymous
 anonymousSessionOption = Anonymous Session
 anonymousSessionHint = An anonymous Session is left out of Session lists and attention, writes no memory, and is deleted with its attachments when it closes; it closes after an hour without a connected client
@@ -1513,7 +1520,7 @@ attentionClear = Nothing needs attention.
 attentionKind = { $kind ->
     [approval] Approval
     [decision] Decision
-    [reconcile] Reconcile
+    [reconcile] To review
     [interrupted] Interrupted
     [failed] Failed
    *[completed] Completed
@@ -2158,16 +2165,9 @@ bindingToolUnsupported = The last probe reports that this model does not support
 bindingMediaUnsupported = The last probe reports that this model does not accept an input the binding declares. Remove that input type, then publish.
 nativeToolFailed = Failed
 nativeToolSources = Sources
-projectOpen = Open a local project conversation
+projectOpen = Open a Session in the current folder
 projectError = The local project operation failed.
 projectCommandError = The project command failed.
-projectJsonError = A project conversation does not support --json.
-projectModelError = The model is unavailable or does not support tools.
-projectNoModelError = The key is granted no model that supports tools.
-projectSelectModelError = Several models are available. Choose one with --model.
-projectTurnLimitError = The turn reached 32 model calls and was stopped.
-projectCancelError = Cancellation of the model call was not confirmed by the Host.
-projectUnknownCommand = Unknown project command. /help lists the commands.
 taskList = Project tasks
 taskCreate = Add a task
 taskGet = Show a task
@@ -2314,7 +2314,7 @@ runResolveHelp = /resolve unknown, /resolve applied or /resolve notApplied, then
 tuiApprovalRuleKeys = a: approve once · s: always in this session · w: always in this workspace · d: deny · Esc: back
 tuiResolveKeys = u: unknown, continue · a: it ran · n: it did not run · Esc: back
 permissionRuleDelete = Remove
-projectSsh = Open a project conversation on another computer over SSH
+projectSsh = Open a Session in a folder of another computer over SSH
 projectSshHost = SSH host
 projectSshDirectory = Directory on that computer
 projectSshConnecting = Connecting to { $host }
@@ -2322,9 +2322,8 @@ projectSshCopying = Copying the client to { $host }
 projectSshSystemError = The other computer does not run 64-bit Linux.
 projectEditorInstalled = The extension is installed. Open this folder in the editor.
 projectEditorInstallError = The editor extension could not be installed.
-projectEditorError = No editor with the Armillary extension has this project open.
 projectPluginError = The plugin operation failed.
-pluginList = Plugins of project conversations
+pluginList = Plugins
 pluginNone = No plugin is installed
 pluginValidate = Check a plugin directory
 pluginInstall = Install a plugin

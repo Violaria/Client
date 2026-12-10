@@ -1,4 +1,4 @@
-import { LIMITS } from '@armillary/protocol';
+import { ProtocolLimits } from '@armillary/protocol';
 import type {
   PtyView,
   PtyIdentity,
@@ -25,7 +25,7 @@ export function bytes(data: string, limit: number): Uint8Array {
 export function view(raw: unknown): { view: PtyView; bytes: Uint8Array } {
   validate('PtyView', raw);
   const view = raw as PtyView;
-  const data = bytes(view.data, LIMITS.ptyOutputBytes);
+  const data = bytes(view.data, ProtocolLimits.ptyOutputBytes);
   if (
     BigInt(view.nextCursor) - BigInt(view.firstCursor) !== BigInt(data.length) ||
     [view.nextCursor, view.firstCursor, view.appliedSequence].some((n) => BigInt(n) > 18446744073709551615n)
@@ -34,7 +34,7 @@ export function view(raw: unknown): { view: PtyView; bytes: Uint8Array } {
   return { view, bytes: data };
 }
 export function inputBytes(data: Uint8Array): TerminalInteraction {
-  if (!data.length || data.length > LIMITS.ptyInputBytes)
+  if (!data.length || data.length > ProtocolLimits.ptyInputBytes)
     throw new Failure('argument.invalid', 'Terminal input exceeds its byte limit');
   return { kind: 'input', data: btoa(String.fromCharCode(...data)) };
 }
@@ -48,7 +48,7 @@ export function request(view: PtyView, operation: TerminalInteraction): JobInter
     throw new Failure('job.interactionConflict', 'Terminal no longer accepts input');
   validate('TerminalInteraction', operation);
   const sequence = BigInt(view.appliedSequence) + 1n;
-  if (sequence > BigInt(LIMITS.jobInteractions))
+  if (sequence > BigInt(ProtocolLimits.jobInteractions))
     throw new Failure('job.interactionConflict', 'Terminal input limit reached');
   return { sequence: String(sequence), operation };
 }
@@ -65,7 +65,7 @@ export class Screen {
   }
   accept(raw: unknown, session: string, job: string): { reset: boolean; text: string; view: PtyView } {
     validate('JobObservation', raw);
-    if (new TextEncoder().encode(JSON.stringify(raw)).length > LIMITS.jobObservationBytes) throw identity();
+    if (new TextEncoder().encode(JSON.stringify(raw)).length > ProtocolLimits.jobObservationBytes) throw identity();
     const next = view((raw as JobObservation).value);
     if (next.view.identity.sessionId !== session || next.view.identity.jobId !== job) throw identity();
     if (this.view) {
@@ -75,7 +75,7 @@ export class Screen {
     const first = BigInt(next.view.firstCursor),
       cursor = BigInt(this.cursor);
     if (first < cursor || (first !== cursor) !== next.view.gap) throw identity();
-    const incomplete = next.view.gap || this.consumed + next.bytes.length > LIMITS.terminalRenderBytes;
+    const incomplete = next.view.gap || this.consumed + next.bytes.length > ProtocolLimits.terminalRenderBytes;
     const reset = !this.view || incomplete;
     if (reset) {
       this.filter = new Filter();

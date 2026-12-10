@@ -1,0 +1,24 @@
+[package]
+name = "ArmillaryClient"
+version = "0.1.0"
+edition = "2024"
+license-file = "../LICENSE.md"
+
+[features]
+embedded = ["dep:ArmillaryHost"]
+
+[dependencies]
+ArmillaryProject = { path = "../vendor/armillaryRuntime/crates/project", version = "=0.1.0" }
+uuid = { version = "1", features = ["v4"] }
+ArmillaryHost = { path = "../vendor/armillaryRuntime/crates/host", version = "=0.1.0", optional = true }
+percent-encoding = "2"
+ArmillaryProtocol = { path = "../vendor/armillaryProtocolRust", version = "=0.1.0" }
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+sha2 = "0.10"
+tempfile = "3"
+
+[lints]
+workspace = true

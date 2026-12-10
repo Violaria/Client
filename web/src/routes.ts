@@ -1,7 +1,7 @@
-import { ROUTES } from '@armillary/protocol';
-import type { GATEWAY_OPERATIONS, MEMORY_OPERATIONS } from '@armillary/protocol';
+import { HttpRoutes } from '@armillary/protocol';
+import type { GatewayOperations, MemoryOperations } from '@armillary/protocol';
 
-type Entry = (typeof ROUTES)[number];
+type Entry = (typeof HttpRoutes)[number];
 /** The name of an operation the Protocol registers. */
 export type Operation = Entry[2];
 type PathOf<Name extends Operation> = Extract<Entry, readonly [string, string, Name, ...unknown[]]>[0];
@@ -26,7 +26,7 @@ export interface Route {
 }
 
 // Operation names are unique in the registry.
-const entries = new Map<string, Entry>(ROUTES.map((entry) => [entry[2], entry]));
+const entries = new Map<string, Entry>(HttpRoutes.map((entry) => [entry[2], entry]));
 
 function registered(operation: Operation): Entry {
   const entry = entries.get(operation);
@@ -64,7 +64,7 @@ export function contract(operation: Operation): Pick<Route, 'request' | 'respons
 }
 
 /** One row of a Protocol operation table: sub-path, request type, response type, operation name. */
-export type TableOperation = (typeof MEMORY_OPERATIONS)[number] | (typeof GATEWAY_OPERATIONS)[number];
+export type TableOperation = (typeof MemoryOperations)[number] | (typeof GatewayOperations)[number];
 
 /** The route that serves a row of an operation table: the route registered under the row's operation name. */
 export function tableRoute(row: TableOperation): Route {

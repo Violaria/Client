@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import { HEADERS } from '@armillary/protocol';
+import { ProtocolHeaders } from '@armillary/protocol';
 import type {
   AgentView,
   AgentList,
@@ -87,7 +87,7 @@ function ownExecution(value: unknown, owner: ExecutionOwner, mismatch: string): 
 /** Sends one stored Agent mutation. An acceptance counts only after the execution it names has been read back. */
 async function dispatch(request: Request, session: string, pending: Pending): Promise<unknown> {
   const { target, body } = mutationRoute(session, pending.request);
-  const value = await request(target, body, { [HEADERS.idempotencyKey]: pending.key });
+  const value = await request(target, body, { [ProtocolHeaders.idempotencyKey]: pending.key });
   if (target.response === 'AgentAcceptance') {
     validate(target.response, value);
     const acceptance = value as AgentAcceptance;

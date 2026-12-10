@@ -1,4 +1,4 @@
-import { HEADERS } from '@armillary/protocol';
+import { ProtocolHeaders } from '@armillary/protocol';
 import type { ConfigDeletion, DriverCatalog, DriverManifest } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { supports } from '../../api.ts';
@@ -79,14 +79,16 @@ export async function loadKnowledge(api: Api): Promise<Knowledge> {
 async function publish(api: Api, kind: Kind, body: Data, current?: Data): Promise<Data> {
   const expected = Number(current?.revision ?? 0);
   const next = { ...body, revision: expected + 1 };
-  const result = await api.request(route('publishConfig', { kind }), next, { [HEADERS.ifMatch]: String(expected) });
+  const result = await api.request(route('publishConfig', { kind }), next, {
+    [ProtocolHeaders.ifMatch]: String(expected),
+  });
   validate(configTypes[kind], result);
   return next;
 }
 async function remove(api: Api, kind: Kind, item: Data) {
   const { id, revision } = refOf(item);
   const result = await api.request(route('deleteConfig', { kind, configId: id }), undefined, {
-    [HEADERS.ifMatch]: String(revision),
+    [ProtocolHeaders.ifMatch]: String(revision),
   });
   validate('ConfigDeletion', result);
   const deletion = result as ConfigDeletion;

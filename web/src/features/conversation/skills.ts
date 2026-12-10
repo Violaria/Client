@@ -1,4 +1,4 @@
-import { parseSkillCommand } from '@armillary/protocol';
+import { ParseSkillCommand } from '@armillary/protocol';
 import type { SkillDefinition, SkillInvocation, RunRequest, RunView } from '@armillary/protocol';
 import { Failure } from '../../protocol.ts';
 import type { Snapshot } from '../../protocol.ts';
@@ -16,7 +16,7 @@ export function skillInput(input: string, snapshot: SkillSource): { input: strin
     tail = input.slice(start);
   if (tail.startsWith('//')) return { input: input.slice(0, start) + tail.slice(1) };
   if (!tail.startsWith('/')) return { input };
-  const skill = parseSkillCommand(input),
+  const skill = ParseSkillCommand(input),
     catalog = skillCatalog(snapshot),
     definition = skill && Object.hasOwn(catalog, skill.skill) ? catalog[skill.skill] : undefined;
   if (!skill || !definition || definition.userInvocable === false)

@@ -1,4 +1,4 @@
-import { LIMITS } from '@armillary/protocol';
+import { ProtocolLimits } from '@armillary/protocol';
 import type { TriggerDefinition, TriggerView } from '@armillary/protocol';
 import { Failure, validate } from '../../protocol.ts';
 import { route } from '../../routes.ts';
@@ -245,7 +245,10 @@ export class TriggerState {
   save(next: Book) {
     try {
       const encoded = JSON.stringify(next);
-      if (new TextEncoder().encode(encoded).length > LIMITS.requestBytes || Object.keys(next.drafts).length > 64)
+      if (
+        new TextEncoder().encode(encoded).length > ProtocolLimits.requestBytes ||
+        Object.keys(next.drafts).length > 64
+      )
         throw Error('Draft limit');
       this.storage.setItem(this.key, encoded);
     } catch {

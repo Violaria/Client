@@ -1,10 +1,10 @@
-import { CONFIGURATION_KINDS, HEADERS, LIMITS } from '@armillary/protocol';
+import { ConfigurationKinds, ProtocolHeaders, ProtocolLimits } from '@armillary/protocol';
 import { Failure, validate } from '../../protocol.ts';
 import { route } from '../../routes.ts';
 import type { Route } from '../../routes.ts';
 import { configTypes } from '../../configSchemas.ts';
 /** A configuration kind the Protocol registers. */
-export type Kind = (typeof CONFIGURATION_KINDS)[number][0];
+export type Kind = (typeof ConfigurationKinds)[number][0];
 export type Path = Array<string | number>;
 export type Data = Record<string, unknown>;
 export type Position = { x: number; y: number };
@@ -54,7 +54,7 @@ export interface Storage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }
-const limit = LIMITS.requestBytes;
+const limit = ProtocolLimits.requestBytes;
 export const object = (value: unknown): value is Data => !!value && typeof value === 'object' && !Array.isArray(value);
 /** Parses configuration JSON; `field` names the form field the text came from. */
 export function parse(text: string, field?: Path): unknown {
@@ -459,7 +459,7 @@ export class Publisher {
       }
       try {
         const result = await this.request(route('publishConfig', { kind: d.kind }), pending.body, {
-          [HEADERS.ifMatch]: pending.expected,
+          [ProtocolHeaders.ifMatch]: pending.expected,
         });
         validate(configTypes[d.kind], result);
         if (!samePublication(d.kind, result, pending.body))

@@ -1,4 +1,4 @@
-import { LIMITS } from '@armillary/protocol';
+import { ProtocolLimits } from '@armillary/protocol';
 import type { PtyIdentity, JobInteractionRequest, JobInteractionReceipt } from '@armillary/protocol';
 import type { StoragePort, Exclusive } from '../../app/state.ts';
 import { MutationSubmissions } from '../../app/mutation.ts';
@@ -20,8 +20,9 @@ export function mutation(raw: unknown): Mutation {
   validate('JobInteractionRequest', m.request);
   validate('TerminalInteraction', m.request.operation);
   const op = m.request.operation as { kind: string; data: string };
-  if (op.kind === 'input' && !bytes(op.data, LIMITS.ptyInputBytes).length) throw identity();
-  if (BigInt(m.request.sequence) < 1n || BigInt(m.request.sequence) > BigInt(LIMITS.jobInteractions)) throw identity();
+  if (op.kind === 'input' && !bytes(op.data, ProtocolLimits.ptyInputBytes).length) throw identity();
+  if (BigInt(m.request.sequence) < 1n || BigInt(m.request.sequence) > BigInt(ProtocolLimits.jobInteractions))
+    throw identity();
   return m;
 }
 export function receipt(m: Mutation, raw: unknown, session: string) {
@@ -55,7 +56,7 @@ export class TerminalSubmissions extends MutationSubmissions<Mutation> {
       mutation,
       receipt,
       retainRejected: true,
-      pendingBytes: LIMITS.requestBytes,
+      pendingBytes: ProtocolLimits.requestBytes,
       request: (p) => {
         if (p.mutation.identity.sessionId !== p.session || p.mutation.identity.jobId !== job) throw identity();
         return request(p);

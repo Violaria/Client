@@ -3,7 +3,7 @@ import {chromium,expect} from '@playwright/test';
 import {readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {translator} from '../web/src/l10n.ts';
-import {GATEWAY_OPERATIONS,PROTOCOL_HEADER,PROTOCOL_VERSION} from '../vendor/armillaryProtocolTypescript/index.js';
+import {GatewayOperations,ProtocolHeader,CurrentProtocolVersion} from '../vendor/armillaryProtocolTypescript/index.js';
 import {route as apiRoute,tableRoute} from '../web/src/routes.ts';
 const url=process.env.GATEWAY_TEST_URL,token=readFileSync(process.env.GATEWAY_TEST_TOKEN,'utf8').trim(),evidence=process.env.GATEWAY_TEST_EVIDENCE;
 function fixtureConfig(context,url,headers) {
@@ -115,9 +115,9 @@ const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXEC
 try{for(const language of ['en','zh-Hans','la']){
  const t=translator(language),context=await browser.newContext({viewport:{width:language==='la'?640:1200,height:900}});
  await context.addInitScript(language=>localStorage.setItem('armillary.language',language),language);
- const auth=await context.request.post(url+apiRoute('browserLogin').path,{headers:{Authorization:`Bearer ${token}`,[PROTOCOL_HEADER]:PROTOCOL_VERSION}});assert(auth.ok());
+ const auth=await context.request.post(url+apiRoute('browserLogin').path,{headers:{Authorization:`Bearer ${token}`,[ProtocolHeader]:CurrentProtocolVersion}});assert(auth.ok());
  const {csrfToken}=await auth.json();
- const post=async(path,input)=>{const r=await context.request.post(url+tableRoute(GATEWAY_OPERATIONS.find(([subPath])=>subPath===path)).path,{headers:{[PROTOCOL_HEADER]:PROTOCOL_VERSION,'X-CSRF-Token':csrfToken},data:input});assert(r.ok(),`${path}: ${r.status()}`);return r.json();};
+ const post=async(path,input)=>{const r=await context.request.post(url+tableRoute(GatewayOperations.find(([subPath])=>subPath===path)).path,{headers:{[ProtocolHeader]:CurrentProtocolVersion,'X-CSRF-Token':csrfToken},data:input});assert(r.ok(),`${path}: ${r.status()}`);return r.json();};
  const page=await context.newPage(),errors=[],external=[];
  page.on('pageerror',e=>errors.push(String(e)));page.on('request',r=>{if(!r.url().startsWith(url))external.push(r.url());});
  await page.goto(url);await openModule(page,t('gatewayTitle'));
@@ -225,10 +225,10 @@ try{for(const language of ['en','zh-Hans','la']){
  // Returning to the opened route leaves nothing to publish.
  await expect(page.locator('.gateway .primary')).toBeDisabled();
  if(process.env.GATEWAY_TEST_INSPECTION==='1'){
-   await inspectConfiguration({context,page,url,headers:{[PROTOCOL_HEADER]:PROTOCOL_VERSION,'X-CSRF-Token':csrfToken},t,language,evidence});
+   await inspectConfiguration({context,page,url,headers:{[ProtocolHeader]:CurrentProtocolVersion,'X-CSRF-Token':csrfToken},t,language,evidence});
  }
  if(process.env.GATEWAY_TEST_COMPOSITION==='1'){
-   await inspectAgentComposition({context,page,url,headers:{[PROTOCOL_HEADER]:PROTOCOL_VERSION,'X-CSRF-Token':csrfToken},t,language,evidence});
+   await inspectAgentComposition({context,page,url,headers:{[ProtocolHeader]:CurrentProtocolVersion,'X-CSRF-Token':csrfToken},t,language,evidence});
  }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

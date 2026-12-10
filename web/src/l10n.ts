@@ -1,23 +1,23 @@
 import { FluentBundle, FluentResource } from '@fluent/bundle';
 import type { FluentVariable } from '@fluent/bundle';
-import { DEFAULT_LOCALE, LOCALES } from '@armillary/protocol';
+import { DefaultLocale, Locales } from '@armillary/protocol';
 import type { FaultClass, JobSummary, WorktreeState } from '@armillary/protocol';
 import { catalogs } from './catalogs.ts';
 import { Failure } from './protocol.ts';
 import type { MessageArgs } from './messages.ts';
 
 /** The tag of a language the Protocol registers. */
-export type Language = (typeof LOCALES)[number][0];
+export type Language = (typeof Locales)[number][0];
 /** Every registered language with its own name, in registry order. */
-export const languages: ReadonlyArray<{ tag: Language; name: string }> = LOCALES.map(([tag, name]) => ({ tag, name }));
+export const languages: ReadonlyArray<{ tag: Language; name: string }> = Locales.map(([tag, name]) => ({ tag, name }));
 const primarySubtag = (tag: string) => tag.split('-')[0];
 
 /** The registered language a BCP 47 tag selects: the same tag, else the first registered language with the same primary subtag, else the registered default. */
 export function normalize(value: string): Language {
   const requested = value.toLowerCase().replaceAll('_', '-');
-  const exact = LOCALES.find(([tag]) => tag.toLowerCase() === requested);
-  const related = LOCALES.find(([tag]) => primarySubtag(tag.toLowerCase()) === primarySubtag(requested));
-  return (exact ?? related)?.[0] ?? DEFAULT_LOCALE;
+  const exact = Locales.find(([tag]) => tag.toLowerCase() === requested);
+  const related = Locales.find(([tag]) => primarySubtag(tag.toLowerCase()) === primarySubtag(requested));
+  return (exact ?? related)?.[0] ?? DefaultLocale;
 }
 
 /** Decodes the stored language preference: a registered tag, or null when none is stored. Any other value is a fault of client storage. */
@@ -25,7 +25,7 @@ export function storedLanguage(stored: string | null): Language | null {
   if (stored === null) {
     return null;
   }
-  const registered = LOCALES.find(([tag]) => tag === stored);
+  const registered = Locales.find(([tag]) => tag === stored);
   if (!registered) {
     throw new Failure('submission.storage', 'Stored language is not a registered language');
   }
@@ -204,6 +204,7 @@ const codeMessages: Record<string, FaultMessage> = {
   'file.conflict': 'fileVersionConflict',
   'file.match': 'fileEditMatch',
   'model.generationTimeout': 'modelGenerationTimeoutError',
+  'model.outputLimit': 'modelOutputLimitError',
   'permission.execApproval': 'commandApprovalRequired',
   'search.pattern': 'searchPatternError',
   'workflow.signalConflict': 'workflowSignalError',

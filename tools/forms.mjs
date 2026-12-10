@@ -1,11 +1,11 @@
 // Protocol is the only source of configuration object shapes.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { CONFIGURATION_KINDS, GATEWAY_CONFIGURATION_KINDS } from '../vendor/armillaryProtocolTypescript/index.js';
+import { ConfigurationKinds, GatewayConfigurationKinds } from '../vendor/armillaryProtocolTypescript/index.js';
 
 const protocol = JSON.parse(readFileSync('vendor/armillaryProtocolTypescript/protocol.json', 'utf8'));
 // Configuration kinds and their wire types come from the two Protocol registries.
-const kinds = Object.fromEntries(CONFIGURATION_KINDS);
-const gatewayKinds = Object.fromEntries(GATEWAY_CONFIGURATION_KINDS);
+const kinds = Object.fromEntries(ConfigurationKinds);
+const gatewayKinds = Object.fromEntries(GatewayConfigurationKinds);
 // The registered kinds the gateway serves through its catalog are the kinds its catalog query accepts.
 const catalogKinds = protocol.$defs.GatewayCatalogQuery?.properties?.kind?.enum;
 if (!Array.isArray(catalogKinds) || catalogKinds.some((kind) => !Object.hasOwn(kinds, kind))) {

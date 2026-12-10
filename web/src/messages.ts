@@ -85,6 +85,7 @@ export interface MessageArgs {
   'permissionError': {  };
   'modelError': {  };
   'modelGenerationTimeoutError': {  };
+  'modelOutputLimitError': {  };
   'taskError': {  };
   'budgetLegacyAttempt': {  };
   'storageError': {  };
@@ -637,6 +638,12 @@ export interface MessageArgs {
   'approvalModeAsk': {  };
   'approvalModeHelp': {  };
   'approvalModeOption': {  };
+  'autoModeOption': {  };
+  'approvalModes': {  };
+  'approvalModeAuto': {  };
+  'approvalModeAutoOn': {  };
+  'approvalModeAutoOff': {  };
+  'approvalJudgment': { reason: string };
   'anonymousSession': {  };
   'anonymousSessionOption': {  };
   'anonymousSessionHint': {  };
@@ -1988,13 +1995,6 @@ export interface MessageArgs {
   'projectOpen': {  };
   'projectError': {  };
   'projectCommandError': {  };
-  'projectJsonError': {  };
-  'projectModelError': {  };
-  'projectNoModelError': {  };
-  'projectSelectModelError': {  };
-  'projectTurnLimitError': {  };
-  'projectCancelError': {  };
-  'projectUnknownCommand': {  };
   'taskList': {  };
   'taskCreate': {  };
   'taskGet': {  };
@@ -2149,7 +2149,6 @@ export interface MessageArgs {
   'projectSshSystemError': {  };
   'projectEditorInstalled': {  };
   'projectEditorInstallError': {  };
-  'projectEditorError': {  };
   'projectPluginError': {  };
   'pluginList': {  };
   'pluginNone': {  };

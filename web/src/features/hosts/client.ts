@@ -1,4 +1,4 @@
-import { LIMITS, PROTOCOL_HEADER, PROTOCOL_VERSION } from '@armillary/protocol';
+import { ProtocolLimits, ProtocolHeader, CurrentProtocolVersion } from '@armillary/protocol';
 import type { AttentionEvent, GatewayInstanceStatus, HostHealth, ProtocolMeta } from '@armillary/protocol';
 import { boundedJson, followAttention, REQUEST_TIMEOUT_MS, responseFailure, supports } from '../../api.ts';
 import type { Api } from '../../api.ts';
@@ -25,7 +25,7 @@ export function sessionUrl(origin: string, session: string): string {
 }
 
 export async function readHostHealth(api: Api): Promise<HostHealth> {
-  const value = await api.request(route('health'), undefined, {}, { bytes: LIMITS.eventFrameBytes });
+  const value = await api.request(route('health'), undefined, {}, { bytes: ProtocolLimits.eventFrameBytes });
   validate('HostHealth', value);
   return value as HostHealth;
 }
@@ -81,10 +81,10 @@ export class Peer implements AttentionSource {
   }
 
   async identify(signal: AbortSignal) {
-    const value = await this.read(route('discover'), signal, LIMITS.eventFrameBytes);
+    const value = await this.read(route('discover'), signal, ProtocolLimits.eventFrameBytes);
     validate('ProtocolMeta', value);
     const meta = value as ProtocolMeta;
-    if (!meta.supportedProtocols.includes(PROTOCOL_VERSION)) {
+    if (!meta.supportedProtocols.includes(CurrentProtocolVersion)) {
       throw new Failure('protocol.unsupportedVersion', 'Unsupported peer Protocol');
     }
     if (!supports(meta, 'attentionView')) {
@@ -132,7 +132,7 @@ export class Peer implements AttentionSource {
       credentials: 'omit',
       redirect: 'error',
       cache: 'no-store',
-      headers: { [PROTOCOL_HEADER]: PROTOCOL_VERSION, Authorization: `Bearer ${this.#key}` },
+      headers: { [ProtocolHeader]: CurrentProtocolVersion, Authorization: `Bearer ${this.#key}` },
       signal,
     });
   }

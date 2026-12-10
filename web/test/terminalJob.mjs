@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LIMITS } from '@armillary/protocol';
+import { ProtocolLimits } from '@armillary/protocol';
 import { Filter } from '../src/features/terminalJob/filter.ts';
 import { Screen, input, request, view } from '../src/features/terminalJob/model.ts';
 import { TerminalSubmissions, receipt } from '../src/features/terminalJob/intent.ts';
@@ -119,8 +119,8 @@ test('observations reject malformed bytes, owners, cursors and regressing sequen
   assert.throws(() =>
     view({
       ...base,
-      data: Buffer.alloc(LIMITS.ptyOutputBytes + 1).toString('base64'),
-      nextCursor: String(LIMITS.ptyOutputBytes + 1),
+      data: Buffer.alloc(ProtocolLimits.ptyOutputBytes + 1).toString('base64'),
+      nextCursor: String(ProtocolLimits.ptyOutputBytes + 1),
     }),
   );
 });
@@ -189,7 +189,7 @@ test('even a first 4xx retains intent; corrupt storage and failed persistence ne
   });
   await assert.rejects(journal.send('s', mutation));
   assert.ok(journal.pending('s'));
-  storage.setItem(journal.key('s'), ' '.repeat(LIMITS.requestBytes + 1));
+  storage.setItem(journal.key('s'), ' '.repeat(ProtocolLimits.requestBytes + 1));
   await assert.rejects(journal.send('s'));
   assert.equal(calls, 1);
   storage.setItem(journal.key('s'), 'corrupt');

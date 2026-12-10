@@ -215,7 +215,7 @@ with tempfile.TemporaryDirectory(prefix='armillary-local-') as temp:
             assert 'interrupted' in snapshot
     # Selection is scoped to a stable Host identity, never borrowed by a second Host.
     settings = json.loads((root / 'settings/armillary/client.json').read_text())
-    assert len(settings['selectedSessions']) == 1
+    assert len(settings['SelectedSessions']) == 1
     other = root / 'other.json'
     other.write_text(json.dumps({'dataDir': str(root / 'other'), 'workspaces': {}}))
     previous = base[:]

@@ -1,4 +1,4 @@
-import { SCOPES } from '@armillary/protocol';
+import { Scopes } from '@armillary/protocol';
 import type {
   KeyIssued,
   KeyList,
@@ -14,7 +14,7 @@ import { route } from '../../routes.ts';
 import { validate } from '../../protocol.ts';
 
 /** Every scope the Protocol registers, in registry order. */
-export const scopes = SCOPES as readonly Scope[];
+export const scopes = Scopes as readonly Scope[];
 /** The resource categories a grant names. */
 export const resources = ['models', 'recipes', 'workspaces'] as const;
 

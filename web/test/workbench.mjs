@@ -6,7 +6,7 @@ import { decide, Notices } from '../src/features/workbench/notification.ts';
 
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 
-/** Runs one shared workbench case, as cli/tests/workbench.rs does. */
+/** Runs one shared workbench case, as cli/tests/Workbench.rs does. */
 function play(entry) {
   const workbench = Workbench.create(entry.start);
   for (const step of entry.steps) {

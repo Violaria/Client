@@ -2,8 +2,9 @@ import type { RuleScope } from '../features/permissions/client.ts';
 import { bashScript, skillInput, runInput, inputDraft } from '../features/conversation/skills.ts';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import { HEADERS } from '@armillary/protocol';
+import { ProtocolHeaders } from '@armillary/protocol';
 import type {
+  ApprovalMode,
   RunRequest,
   Folder,
   SessionView,
@@ -103,10 +104,14 @@ function useClientState(api: Api) {
     submissions.current = new Submissions(clientState, browserExclusive, (session, p) => {
       if (p.request.compaction && !supports(api, 'contextCompaction'))
         return Promise.reject(new Failure('compaction.unsupported', 'Host does not support context compaction', true));
-      return api.request(route('createRun', { sessionId: session }), p.request, { [HEADERS.idempotencyKey]: p.key });
+      return api.request(route('createRun', { sessionId: session }), p.request, {
+        [ProtocolHeaders.idempotencyKey]: p.key,
+      });
     });
     inputSubmissions.current = new InputSubmissions(clientState, browserExclusive, (session, p) =>
-      api.request(route('enqueueSessionInput', { sessionId: session }), p.request, { [HEADERS.idempotencyKey]: p.key }),
+      api.request(route('enqueueSessionInput', { sessionId: session }), p.request, {
+        [ProtocolHeaders.idempotencyKey]: p.key,
+      }),
     );
     // Provider tool labels in the transcript follow the drivers' manifests; without them a call shows its tool's name.
     void api.request(route('listDrivers')).then(
@@ -137,8 +142,8 @@ function useHostLists(api: Api) {
   const [sessionModel, setSessionModel] = useState('');
   /** The worktree a new Session takes: null for none, empty for a name derived from the Session. */
   const [worktree, setWorktree] = useState<string | null>(null);
-  /** Whether a new Session starts in the approval mode `approveAll`. */
-  const [approveAll, setApproveAll] = useState(false);
+  /** The approval mode a new Session starts in. */
+  const [approvalMode, setApprovalMode] = useState<ApprovalMode>('ask');
   /** Whether a new Session is anonymous: unlisted, without memory writes, deleted when closed. */
   const [anonymous, setAnonymous] = useState(false);
   const [modelContractOf, setModelContract] = useState<ModelContract | null>(null);
@@ -212,8 +217,8 @@ function useHostLists(api: Api) {
     setSessionModel,
     worktree,
     setWorktree,
-    approveAll,
-    setApproveAll,
+    approvalMode,
+    setApprovalMode,
     anonymous,
     setAnonymous,
     sessionModelContract: modelContractOf,
@@ -357,7 +362,10 @@ function useSessionStream(
         );
       })
       .catch((e) => {
-        if (!controller.signal.aborted) report(e);
+        if (controller.signal.aborted) return;
+        // Closing an anonymous Session deletes it; its stream ends without a fault.
+        if (e instanceof Failure && e.code === 'session.notFound' && current.current?.session.anonymous) return;
+        report(e);
       });
     return () => {
       controller.abort();
@@ -665,16 +673,27 @@ export function useController(api: Api) {
   // An anonymous Session is closed, and with that deleted, once the console
   // leaves it; a closed browser leaves it to the Host's one-hour lease.
   const anonymousOpen = useRef('');
+  // The open anonymous Session is unlisted; panes keep showing it as a known Session.
+  const [anonymousShown, setAnonymousShown] = useState('');
   useEffect(() => {
-    if (snapshot?.session.anonymous && snapshot.session.state === 'active') anonymousOpen.current = snapshot.session.id;
+    if (snapshot?.session.anonymous && snapshot.session.state === 'active') {
+      anonymousOpen.current = snapshot.session.id;
+      setAnonymousShown(snapshot.session.id);
+    }
   }, [snapshot]);
   useEffect(() => {
     const open = anonymousOpen.current;
     if (open && open !== selected) {
       anonymousOpen.current = '';
+      setAnonymousShown('');
       api.request(route('closeSession', { sessionId: open })).catch(report);
     }
   }, [api, selected, report]);
+  const knownSessions = useMemo(
+    () =>
+      lists.knownSessions && anonymousShown ? new Set([...lists.knownSessions, anonymousShown]) : lists.knownSessions,
+    [lists.knownSessions, anonymousShown],
+  );
   const queue = useInputQueue(api, sessionReadable, selected, snapshot?.cursor, selectedRef, report);
   const { inputQueue, inputPriority, setInputPriority, loadInputs } = queue;
   async function action(fn: () => Promise<void>) {
@@ -729,11 +748,15 @@ export function useController(api: Api) {
         ...(lists.worktree === null || lists.folders.some((folder) => folder.id === workspace)
           ? {}
           : { worktree: lists.worktree ? { name: lists.worktree } : {} }),
-        ...(lists.approveAll ? { approvalMode: 'approveAll' } : {}),
+        ...(lists.approvalMode === 'ask' ? {} : { approvalMode: lists.approvalMode }),
         ...(lists.anonymous ? { anonymous: true } : {}),
       });
       validate('SessionView', value);
       const session = (value as SessionView).id;
+      if ((value as SessionView).anonymous) {
+        anonymousOpen.current = session;
+        setAnonymousShown(session);
+      }
       // A message that could not be sent is the draft of the Session made for it.
       signedIn(state).setDraft(session, text);
       setSelected(session);
@@ -790,8 +813,13 @@ export function useController(api: Api) {
   async function lifecycle(command: keyof typeof lifecycleOperations) {
     if (command === 'close' && !confirm(t('confirmClose'))) return;
     await action(async () => {
-      await api.request(route(lifecycleOperations[command], { sessionId: selected }));
-      await loadSnapshot(selected);
+      const view = (await api.request(route(lifecycleOperations[command], { sessionId: selected }))) as SessionView;
+      // A closed anonymous Session is already deleted.
+      if (view.anonymous && view.state === 'closed') {
+        anonymousOpen.current = '';
+        setAnonymousShown('');
+        setSelected('');
+      } else await loadSnapshot(selected);
       await refresh();
     });
   }
@@ -802,6 +830,14 @@ export function useController(api: Api) {
         let view = session;
         if (view.state !== 'closing') {
           view = (await api.request(route('closeSession', { sessionId }))) as SessionView;
+        }
+        // Closing deletes an anonymous Session.
+        if (session.anonymous) {
+          anonymousOpen.current = '';
+          setAnonymousShown('');
+          if (selectedRef.current === sessionId) setSelected('');
+          await refresh();
+          return;
         }
         const deadline = Date.now() + 15000;
         while (view.state === 'closing' && Date.now() < deadline) {
@@ -834,7 +870,7 @@ export function useController(api: Api) {
     });
   return {
     fileSession,
-    knownSessions: lists.knownSessions,
+    knownSessions,
     archivedSessions: lists.archivedSessions,
     sendContribution,
     sendWorkflow,
@@ -863,8 +899,8 @@ export function useController(api: Api) {
     worktree: lists.worktree,
     setWorktree: lists.setWorktree,
     folders: lists.folders,
-    approveAll: lists.approveAll,
-    setApproveAll: lists.setApproveAll,
+    approvalMode: lists.approvalMode,
+    setApprovalMode: lists.setApprovalMode,
     anonymous: lists.anonymous,
     setAnonymous: lists.setAnonymous,
     error,

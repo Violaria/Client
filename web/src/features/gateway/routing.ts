@@ -1,4 +1,4 @@
-import { HEADERS } from '@armillary/protocol';
+import { ProtocolHeaders } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { Failure } from '../../protocol.ts';
 import { route as path } from '../../routes.ts';
@@ -167,7 +167,7 @@ export function routing(api: Api): Routing {
       const route = (await all('routes')).find((item) => item.id === binding.id && serves(item, binding));
       if (!route) return undefined;
       await api.request(path('deleteConfig', { kind: 'routes', configId: binding.id }), undefined, {
-        [HEADERS.ifMatch]: String(route.revision),
+        [ProtocolHeaders.ifMatch]: String(route.revision),
       });
       return route;
     },
@@ -202,7 +202,7 @@ export function routing(api: Api): Routing {
             path('publishConfig', { kind }),
             { ...moved, revision: revision + 1 },
             {
-              [HEADERS.ifMatch]: String(revision),
+              [ProtocolHeaders.ifMatch]: String(revision),
             },
           );
         }
@@ -213,7 +213,7 @@ export function routing(api: Api): Routing {
         await send(api, publication('consumers', { ...moved, revision: revision + 1 }, revision, operationId()));
       }
       await api.request(path('deleteConfig', { kind: 'routes', configId: from }), undefined, {
-        [HEADERS.ifMatch]: String(route.revision),
+        [ProtocolHeaders.ifMatch]: String(route.revision),
       });
       return renamed;
     },

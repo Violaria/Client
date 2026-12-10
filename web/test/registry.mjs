@@ -3,17 +3,17 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  API_PREFIX,
-  CONFIGURATION_KINDS,
-  DEFAULT_LOCALE,
-  FAULTS,
-  FEATURES,
-  GATEWAY_OPERATIONS,
-  HEADERS,
-  LIMITS,
-  LOCALES,
-  MEMORY_OPERATIONS,
-  ROUTES,
+  ApiPrefix,
+  ConfigurationKinds,
+  DefaultLocale,
+  ProtocolFaults,
+  Features,
+  GatewayOperations,
+  ProtocolHeaders,
+  ProtocolLimits,
+  Locales,
+  MemoryOperations,
+  HttpRoutes,
 } from '@armillary/protocol';
 import { Api, supports } from '../src/api.ts';
 import { Failure } from '../src/protocol.ts';
@@ -35,7 +35,7 @@ function sources(directory) {
 }
 
 test('every registered operation resolves to its registered method and path', () => {
-  for (const [path, method, operation, request, response] of ROUTES) {
+  for (const [path, method, operation, request, response] of HttpRoutes) {
     const parameters = Object.fromEntries([...path.matchAll(/\{([^}]+)\}/g)].map(([, name]) => [name, name]));
     const resolved = route(operation, parameters);
     assert.deepEqual(resolved, {
@@ -67,13 +67,13 @@ test('path parameters are percent-encoded into their placeholders and the query 
 
 test('every memory and gateway table operation resolves to exactly one registered route', () => {
   for (const [area, table] of [
-    ['memory', MEMORY_OPERATIONS],
-    ['gateway', GATEWAY_OPERATIONS],
+    ['memory', MemoryOperations],
+    ['gateway', GatewayOperations],
   ]) {
     for (const row of table) {
       const resolved = tableRoute(row);
       assert.equal(resolved.operation, row[3]);
-      assert.equal(resolved.path, `${API_PREFIX}/${area}/${row[0]}`);
+      assert.equal(resolved.path, `${ApiPrefix}/${area}/${row[0]}`);
       assert.equal(resolved.method, 'POST');
       assert.deepEqual([resolved.request, resolved.response], [row[1], row[2]]);
     }
@@ -90,20 +90,24 @@ test('page sources hold no API path and no feature list of their own', () => {
 });
 
 test('page sources name registered headers, limits and the default language through the registry', () => {
-  const registered = [...Object.values(HEADERS), String(LIMITS.artifactBytes), String(LIMITS.eventFrameBytes)];
+  const registered = [
+    ...Object.values(ProtocolHeaders),
+    String(ProtocolLimits.artifactBytes),
+    String(ProtocolLimits.eventFrameBytes),
+  ];
   for (const path of sources(sourceRoot)) {
     const text = readFileSync(path, 'utf8');
     for (const literal of registered) assert.equal(text.includes(literal), false, `${path} writes ${literal}`);
   }
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(page, new RegExp(`<html lang="${DEFAULT_LOCALE}">`));
-  assert.equal(normalize('und'), DEFAULT_LOCALE);
+  assert.match(page, new RegExp(`<html lang="${DefaultLocale}">`));
+  assert.equal(normalize('und'), DefaultLocale);
 });
 
 test('feature checks read the Host announcement', () => {
   const host = { features: ['workflowWaits'] };
   assert.equal(supports(host, 'workflowWaits'), true);
-  for (const [feature] of FEATURES) if (feature !== 'workflowWaits') assert.equal(supports(host, feature), false);
+  for (const [feature] of Features) if (feature !== 'workflowWaits') assert.equal(supports(host, feature), false);
 });
 
 test('a failure carries the class the Host reported, and the registry class when the page raised it', async () => {
@@ -130,7 +134,7 @@ test('a failure carries the class the Host reported, and the registry class when
 });
 
 test('fault text is chosen by exact code, then by domain, then by class', () => {
-  for (const [language] of LOCALES) {
+  for (const [language] of Locales) {
     const t = translator(language);
     const text = (code, classification) => errorText(t, new Failure(code, 'fault', false, classification), 'host');
     // A code of a domain without text is presented by its class, and every registered class has text.
@@ -146,8 +150,8 @@ test('fault text is chosen by exact code, then by domain, then by class', () => 
     assert.equal(text(code, 'upstream'), t('modelError'));
     assert.equal(text(code, 'unavailable'), t('unavailableError', { code }));
     assert.equal(text(code, 'timeout'), t('timeoutError', { code }));
-    assert.equal(FAULTS.classes.length, 11);
-    for (const entry of FAULTS.classes) assert.ok(text(code, entry.class));
+    assert.equal(ProtocolFaults.classes.length, 11);
+    for (const entry of ProtocolFaults.classes) assert.ok(text(code, entry.class));
     // An exact code keeps its own text whatever its class.
     assert.equal(text('config.revisionConflict', 'internal'), t('configConflict'));
     assert.equal(text('research.unsupported'), t('researchUnsupported'));
@@ -210,19 +214,19 @@ test('a tool call is labelled by the display key of its pinned definition, not b
 test('configuration kinds are the registered kinds, each with a schema and a label', () => {
   assert.deepEqual(
     kinds,
-    CONFIGURATION_KINDS.map(([kind]) => kind),
+    ConfigurationKinds.map(([kind]) => kind),
   );
-  assert.deepEqual(configTypes, Object.fromEntries(CONFIGURATION_KINDS));
+  assert.deepEqual(configTypes, Object.fromEntries(ConfigurationKinds));
   const t = translator('en');
   for (const kind of kinds) assert.ok(t(kindLabels[kind]));
   assert.deepEqual(Object.keys(kindLabels).sort(), [...kinds].sort());
 });
 
 test('languages are the registered languages, each with a catalog and a locale directory', () => {
-  const tags = LOCALES.map(([tag]) => tag);
+  const tags = Locales.map(([tag]) => tag);
   assert.deepEqual(
     languages,
-    LOCALES.map(([tag, name]) => ({ tag, name })),
+    Locales.map(([tag, name]) => ({ tag, name })),
   );
   assert.deepEqual(Object.keys(catalogs), tags);
   const directories = readdirSync(new URL('../../locales/', import.meta.url), { withFileTypes: true })

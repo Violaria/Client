@@ -1,5 +1,5 @@
 import { SessionSettings } from '../features/conversation/SessionSettings.tsx';
-import { setApprovalMode } from '../features/conversation/approvalMode.ts';
+import { approvalModeName, setApprovalMode } from '../features/conversation/approvalMode.ts';
 import { FolderBar, useOnline } from '../features/folders/FolderBar.tsx';
 import { place } from '../features/folders/folders.ts';
 import { Icon, Menu } from './Menu.tsx';
@@ -155,39 +155,35 @@ function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () 
   const { session } = snapshot;
   const name = session.name || conversationTitle(snapshot) || session.worktree?.name || session.recipe.id;
   const [labels, setLabels] = useState(false);
-  const approvesAll = session.approvalMode?.mode === 'approveAll';
+  const mode = session.approvalMode?.mode ?? 'ask';
   const setsApproval = supports(api, 'approvalModes') && api.holds('approvals:auto');
-  const planning = session.approvalMode?.mode === 'plan';
   const plans = supports(api, 'approvalModes') && api.holds('approvals:write');
   const setMode = (mode: ApprovalMode) =>
     void app.action(async () => {
       await setApprovalMode(api, session.id, mode);
     });
-  const approval = () => setMode(approvesAll ? 'ask' : 'approveAll');
-  const plan = () => setMode(planning ? 'ask' : 'plan');
   return (
     <div className="session-header">
       <h1>{name}</h1>
       {session.anonymous && <span className="anonymous-mark">{t('anonymousSession')}</span>}
       {session.state !== 'active' && <small>{stateText(t, session.state)}</small>}
-      {approvesAll &&
+      {mode !== 'ask' &&
         (setsApproval ? (
-          <button className="approval-mode on" title={t('approvalModeTurnOff')} disabled={app.busy} onClick={approval}>
-            {t('approvalModeApproveAll')}
+          <button
+            className="approval-mode on"
+            title={t(
+              (
+                { plan: 'approvalModePlanOff', auto: 'approvalModeAutoOff', approveAll: 'approvalModeTurnOff' } as const
+              )[mode],
+            )}
+            disabled={app.busy}
+            onClick={() => setMode('ask')}
+          >
+            {t(approvalModeName[mode])}
           </button>
         ) : (
-          <span className="approval-mode on">{t('approvalModeApproveAll')}</span>
+          <span className="approval-mode on">{t(approvalModeName[mode])}</span>
         ))}
-      {planning && (
-        <button
-          className="approval-mode on"
-          title={t('approvalModePlanOff')}
-          disabled={app.busy || !setsApproval}
-          onClick={plan}
-        >
-          {t('approvalModePlan')}
-        </button>
-      )}
       <Menu
         icon="more"
         label={t('sessionActions')}
@@ -199,24 +195,33 @@ function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () 
             {supports(api, 'sessionLabels') && api.holds('sessions:write') && (
               <button onClick={() => setLabels(true)}>{t('sessionLabels')}</button>
             )}
-            {setsApproval && !approvesAll && (
-              <button title={t('approvalModeTurnOn')} disabled={app.busy} onClick={approval}>
+            {setsApproval && mode !== 'auto' && (
+              <button title={t('approvalModeAutoOn')} disabled={app.busy} onClick={() => setMode('auto')}>
+                {t('approvalModeAuto')}
+              </button>
+            )}
+            {setsApproval && mode !== 'approveAll' && (
+              <button title={t('approvalModeTurnOn')} disabled={app.busy} onClick={() => setMode('approveAll')}>
                 {t('approvalModeApproveAll')}
               </button>
             )}
-            {plans && !planning && (
-              <button title={t('approvalModePlanOn')} disabled={app.busy} onClick={plan}>
+            {plans && mode !== 'plan' && (
+              <button title={t('approvalModePlanOn')} disabled={app.busy} onClick={() => setMode('plan')}>
                 {t('approvalModePlan')}
               </button>
             )}
             {supports(api, 'sessionArchive') && api.holds('sessions:write') && (
               <>
-                <button
-                  disabled={app.busy}
-                  onClick={() => void app.fileSession(session.archived ? 'restoreSession' : 'archiveSession', session)}
-                >
-                  {session.archived ? t('restoreSession') : t('archiveSession')}
-                </button>
+                {!session.anonymous && (
+                  <button
+                    disabled={app.busy}
+                    onClick={() =>
+                      void app.fileSession(session.archived ? 'restoreSession' : 'archiveSession', session)
+                    }
+                  >
+                    {session.archived ? t('restoreSession') : t('archiveSession')}
+                  </button>
+                )}
                 <button
                   className="danger"
                   disabled={app.busy}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { PROTOCOL_VERSION } from '@armillary/protocol';
+import { CurrentProtocolVersion } from '@armillary/protocol';
 import type { AttentionItem, GatewayInstanceStatus, HostHealth } from '@armillary/protocol';
 import { pause, reconnectDelay, supports } from '../../api.ts';
 import type { Api } from '../../api.ts';
@@ -240,7 +240,7 @@ function HealthView({ api, t, report }: { api: Api; t: Translate; report: Report
           </dd>
           <dt>{t('hostProtocol')}</dt>
           <dd>
-            <code>{PROTOCOL_VERSION}</code>
+            <code>{CurrentProtocolVersion}</code>
           </dd>
         </dl>
       </details>

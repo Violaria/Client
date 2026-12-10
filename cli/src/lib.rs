@@ -1,44 +1,44 @@
-pub mod activity;
-pub mod agents;
-pub mod app;
-pub mod approvalMode;
-pub mod candidates;
-pub mod canvas;
-pub mod compactionWindow;
-pub mod composition;
-pub(crate) mod computer;
-pub mod context;
-pub mod crons;
-pub mod durable;
-pub mod effects;
-pub mod gateway;
-pub mod hooks;
-pub mod inputs;
-pub mod mcp;
-pub mod messages;
-pub mod modelEditor;
-pub mod output;
-pub mod permissionRules;
-pub mod ports;
-pub mod present;
-mod promptLanguages;
-pub mod registry;
-pub mod research;
-pub mod skills;
-pub mod sky;
-pub mod sourceMemory;
-pub mod statistics;
-pub mod terminal;
-pub mod terminalJob;
-pub mod tools;
-pub mod transcript;
-pub mod transport;
-pub mod views;
-pub mod wire;
-use armillaryProtocol::FaultClass;
+pub mod Activity;
+pub mod Agents;
+pub mod App;
+pub mod ApprovalMode;
+pub mod Candidates;
+pub mod Canvas;
+pub mod CompactionWindow;
+pub mod Composition;
+pub(crate) use ArmillaryClient::Computer;
+pub mod Context;
+pub mod Crons;
+pub use ArmillaryClient::Durable;
+pub mod Effects;
+pub mod Gateway;
+pub mod Hooks;
+pub mod Inputs;
+pub mod Mcp;
+pub mod Messages;
+pub mod ModelEditor;
+pub mod Output;
+pub mod PermissionRules;
+pub use ArmillaryClient::Ports;
+pub mod Present;
+use ArmillaryClient::PromptLanguages;
+pub use ArmillaryClient::Registry;
+pub mod Research;
+pub mod Skills;
+pub mod Sky;
+pub mod SourceMemory;
+pub mod UsageStatistics;
+pub mod Terminal;
+pub mod TerminalJob;
+pub mod Tools;
+pub mod Transcript;
+pub use ArmillaryClient::Transport;
+pub mod Views;
+pub use ArmillaryClient::Wire;
+use ArmillaryProtocol::FaultClass;
 use fluent_bundle::{FluentArgs, FluentBundle, FluentResource};
-use messages::Message;
-use registry::{DEFAULT_LANGUAGE_POSITION, LANGUAGES, languagePosition};
+use Messages::Message;
+use Registry::{DEFAULT_LANGUAGE_POSITION, LANGUAGES, languagePosition};
 
 pub struct Locale {
     pub language: &'static str,
@@ -128,7 +128,7 @@ impl Locale {
     /// The text of a fault: the text of its exact code, else of its domain
     /// in its class, else of its domain, else of its class, else the code
     /// itself as a diagnostic.
-    pub fn error(&self, error: &transport::Failure, server: &str) -> String {
+    pub fn error(&self, error: &Transport::Failure, server: &str) -> String {
         let code = error.code.as_str();
         let domain = code.split('.').next();
         let text = CODE_TEXT
@@ -207,17 +207,8 @@ const CODE_TEXT: &[(&str, FaultText)] = &[
     ("project.editorInstall", |_| {
         Message::ProjectEditorInstallError
     }),
-    ("project.editor", |_| Message::ProjectEditorError),
     ("project.plugin", |_| Message::ProjectPluginError),
     ("project.sshSystem", |_| Message::ProjectSshSystemError),
-    ("project.json", |_| Message::ProjectJsonError),
-    ("project.model", |_| Message::ProjectModelError),
-    ("project.noModel", |_| Message::ProjectNoModelError),
-    ("project.selectModel", |_| Message::ProjectSelectModelError),
-    ("project.turnLimit", |_| Message::ProjectTurnLimitError),
-    ("project.call", |_| Message::CallError),
-    ("project.cancel", |_| Message::ProjectCancelError),
-    ("project.unknownCommand", |_| Message::ProjectUnknownCommand),
     ("project.command", |_| Message::ProjectCommandError),
     ("research.command", |_| Message::ResearchTerminalHelp),
     ("exec.changed", |_| Message::CommandChanged),
@@ -231,6 +222,7 @@ const CODE_TEXT: &[(&str, FaultText)] = &[
     ("model.generationTimeout", |_| {
         Message::ModelGenerationTimeoutError
     }),
+    ("model.outputLimit", |_| Message::ModelOutputLimitError),
     ("workflow.signalConflict", |_| Message::WorkflowSignalError),
     ("workflow.signalKey", |_| Message::WorkflowSignalError),
     ("workflow.signalName", |_| Message::WorkflowSignalError),
@@ -373,17 +365,17 @@ pub fn formatDate(value: &str) -> Result<String, String> {
     ))
 }
 
-pub mod sessionLabels;
-pub mod triggers;
-mod waits;
-pub mod workbench;
-pub mod worktrees;
+pub mod SessionLabels;
+pub mod Triggers;
+mod Waits;
+pub mod Workbench;
+pub mod Worktrees;
 
 #[cfg(test)]
-mod errorText {
+mod ErrorText {
     use super::*;
-    use registry::DEFAULT_LANGUAGE;
-    use transport::Failure;
+    use Registry::DEFAULT_LANGUAGE;
+    use Transport::Failure;
     fn classed(code: &str, class: FaultClass) -> Failure {
         Failure {
             class,
@@ -484,7 +476,7 @@ mod errorText {
             locale.error(&classed("research.command", FaultClass::Internal), ""),
             locale.t(Message::ResearchTerminalHelp)
         );
-        for code in transport::CONNECTION_FAULTS {
+        for code in Transport::CONNECTION_FAULTS {
             assert_eq!(
                 locale.error(&Failure::new(code, ""), "host"),
                 locale.t(Message::ConnectionError { server: "host" })

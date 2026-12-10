@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LIMITS } from '@armillary/protocol';
+import { ProtocolLimits } from '@armillary/protocol';
 import { configDefinitions } from '../../configSchemas.ts';
 import { Fields, type Context } from './Fields.tsx';
 import { initial, type Schema } from './schema.ts';
@@ -31,7 +31,7 @@ export function WorkflowCanvas({
     !Array.isArray(body.nodes) ||
     !body.nodes.every((n) => object(n) && typeof n.id === 'string' && n.id.length > 0) ||
     new Set(body.nodes.map((n) => n.id)).size !== body.nodes.length ||
-    body.nodes.length > LIMITS.workflowExpandedNodes
+    body.nodes.length > ProtocolLimits.workflowExpandedNodes
   ) {
     return <p role="alert">{t('workflowCanvasInput')}</p>;
   }
@@ -52,7 +52,7 @@ export function WorkflowCanvas({
       config: initial(schema, schema) ?? {},
       input: null,
       dependsOn: [],
-      timeoutSeconds: Math.min(LIMITS.workflowLeafSeconds, Math.max(1, Number(body.timeoutSeconds) || 1)),
+      timeoutSeconds: Math.min(ProtocolLimits.workflowLeafSeconds, Math.max(1, Number(body.timeoutSeconds) || 1)),
       maxAttempts: 1,
     });
     select(id);
@@ -95,7 +95,11 @@ export function WorkflowCanvas({
               ))}
             </Select>
           </label>
-          <button type="button" disabled={!activeKind || nodes.length >= LIMITS.workflowExpandedNodes} onClick={add}>
+          <button
+            type="button"
+            disabled={!activeKind || nodes.length >= ProtocolLimits.workflowExpandedNodes}
+            onClick={add}
+          >
             {t('workflowAddNode')}
           </button>
         </div>

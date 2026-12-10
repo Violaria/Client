@@ -1,4 +1,4 @@
 #[tokio::main]
 async fn main() {
-    armillaryCli::app::run().await;
+    ArmillaryCli::App::run().await;
 }

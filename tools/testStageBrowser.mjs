@@ -5,7 +5,7 @@ import { chromium, expect } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { translator } from '../web/src/l10n.ts';
-import { PROTOCOL_HEADER, PROTOCOL_VERSION } from '../vendor/armillaryProtocolTypescript/index.js';
+import { ProtocolHeader, CurrentProtocolVersion } from '../vendor/armillaryProtocolTypescript/index.js';
 import { route } from '../web/src/routes.ts';
 import { cast } from '../web/src/features/stage/cast.ts';
 
@@ -26,7 +26,7 @@ async function call(key, operation, parameters, body) {
     method: target.method,
     headers: {
       Authorization: `Bearer ${key}`,
-      [PROTOCOL_HEADER]: PROTOCOL_VERSION,
+      [ProtocolHeader]: CurrentProtocolVersion,
       ...(body ? { 'content-type': 'application/json', 'Idempotency-Key': crypto.randomUUID() } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -40,7 +40,7 @@ async function open(key, language, width) {
   const context = await browser.newContext({ viewport: { width, height: 950 } });
   await context.addInitScript((chosen) => localStorage.setItem('armillary.language', chosen), language);
   const login = await context.request.post(url + route('browserLogin').path, {
-    headers: { Authorization: `Bearer ${key}`, [PROTOCOL_HEADER]: PROTOCOL_VERSION },
+    headers: { Authorization: `Bearer ${key}`, [ProtocolHeader]: CurrentProtocolVersion },
   });
   assert(login.ok(), `login ${login.status()}`);
   const page = await context.newPage();

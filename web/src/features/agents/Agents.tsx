@@ -223,6 +223,7 @@ function Activities({
             {item.preview && <ToolPreviewView preview={item.preview} t={t} />}
             <pre>{JSON.stringify(item.request, null, 2)}</pre>
             <HookRequest notice={item.approval?.hook} t={t} />
+            {item.approval?.judgment && <p>{t('approvalJudgment', { reason: item.approval.judgment })}</p>}
             {item.approval?.status === 'pending' && (
               <div className="actions">
                 <code>{item.approval.id}</code>

@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from '@fluent/syntax';
-import { LOCALES } from '../vendor/armillaryProtocolTypescript/index.js';
+import { Locales } from '../vendor/armillaryProtocolTypescript/index.js';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const catalogs={};
 function inspect(language){
@@ -26,7 +26,7 @@ function inspect(language){
 }
 // The Protocol registry lists the languages; each has a directory under locales/. Every catalog declares the same
 // messages, arguments and selectors in the same order, so any one of them gives the generated signatures.
-const [reference,...others]=LOCALES.map(([language])=>language);
+const [reference,...others]=Locales.map(([language])=>language);
 const signatures=inspect(reference);
 for(const language of others)if(JSON.stringify(inspect(language))!==JSON.stringify(signatures))throw Error(`${language}: key/argument/selector mismatch`);
 const pascal=s=>s[0].toUpperCase()+s.slice(1);
@@ -68,8 +68,8 @@ for(const [key,{params}] of Object.entries(signatures)){
 rust+='}\n';ts+='}\n';
 // Formatting uses the same pinned Rust toolchain as the client.
 const {spawnSync}=await import('node:child_process');const formatted=spawnSync('rustfmt',['--edition','2024'],{input:rust,encoding:'utf8'});if(formatted.status!==0)throw Error(formatted.stderr);
-const outputs={'cli/src/messages.rs':formatted.stdout,'web/src/messages.ts':ts,'web/src/catalogs.ts':`// Generated from the shared Fluent sources.\nexport const catalogs = ${JSON.stringify(catalogs,null,2)} as const;\n`};
+const outputs={'cli/src/Messages.rs':formatted.stdout,'web/src/messages.ts':ts,'web/src/catalogs.ts':`// Generated from the shared Fluent sources.\nexport const catalogs = ${JSON.stringify(catalogs,null,2)} as const;\n`};
 for(const [path,text]of Object.entries(outputs)){
   const target=resolve(root,path);if(process.argv.includes('--check')){if(readFileSync(target,'utf8')!==text)throw Error(`Stale generated file: ${path}`);}else{mkdirSync(dirname(target),{recursive:true});writeFileSync(target,text);}
 }
-console.log(`Verified ${Object.keys(signatures).length} shared messages in ${LOCALES.length} languages.`);
+console.log(`Verified ${Object.keys(signatures).length} shared messages in ${Locales.length} languages.`);

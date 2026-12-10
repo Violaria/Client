@@ -1,4 +1,4 @@
-import { LIMITS } from '@armillary/protocol';
+import { ProtocolLimits } from '@armillary/protocol';
 import { equal, object } from './editor.ts';
 import type { Data, Path, Layout, Position } from './editor.ts';
 
@@ -17,7 +17,7 @@ export function workflowEdges(nodes: Data[]): Edge[] {
     }
     for (const field of ['input', 'when'] as const) {
       function visit(value: unknown, path: Path) {
-        if (!value || typeof value !== 'object' || path.length > LIMITS.workflowMappingDepth) return;
+        if (!value || typeof value !== 'object' || path.length > ProtocolLimits.workflowMappingDepth) return;
         if (object(value)) {
           if (Object.hasOwn(value, '$literal') || Object.hasOwn(value, '$input')) return;
           if (typeof value.$step === 'string') {

@@ -1,4 +1,4 @@
-import { HEADERS } from '@armillary/protocol';
+import { ProtocolHeaders } from '@armillary/protocol';
 import type {
   ModelCall,
   ModelCallPage,
@@ -31,7 +31,9 @@ export async function model(api: Api, id: string): Promise<ModelContract> {
 /** Accepts a call under `key`; a repeated key returns the call it accepted. */
 export async function createCall(api: Api, id: string, key: string, request: ModelCallRequest): Promise<ModelCall> {
   validate('ModelCallRequest', request);
-  const value = await api.request(route('createModelCall', { model: id }), request, { [HEADERS.idempotencyKey]: key });
+  const value = await api.request(route('createModelCall', { model: id }), request, {
+    [ProtocolHeaders.idempotencyKey]: key,
+  });
   validate('ModelCall', value);
   return value as ModelCall;
 }

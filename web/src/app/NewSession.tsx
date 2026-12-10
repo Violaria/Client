@@ -1,10 +1,12 @@
 import { useState, type KeyboardEvent } from 'react';
 import { supports, type Api } from '../api.ts';
 import { AttachedFiles, FilePicker, useAttaching } from '../features/conversation/Attaching.tsx';
+import { approvalModeName } from '../features/conversation/approvalMode.ts';
 import { Controls } from '../features/models/Controls.tsx';
 import { folderName } from '../features/folders/folders.ts';
 import { Icon, Menu } from './Menu.tsx';
 import { Select } from './Select.tsx';
+import type { ApprovalMode } from '@armillary/protocol';
 import type { useController } from './useController.ts';
 
 /** Enter sends and Shift+Enter breaks the line, but not where Enter belongs to an input method or to a touch keyboard. */
@@ -94,13 +96,16 @@ function Options({ api, app }: { api: Api; app: Controller }) {
         </label>
       )}
       {supports(api, 'approvalModes') && api.holds('approvals:auto') && (
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={app.approveAll}
-            onChange={(event) => app.setApproveAll(event.target.checked)}
-          />
-          {t('approvalModeApproveAll')}
+        <label>
+          {t('approvalModes')}
+          <Select
+            value={app.approvalMode}
+            onChange={(event) => app.setApprovalMode(event.target.value as ApprovalMode)}
+          >
+            <option value="ask">{t('approvalModeAsk')}</option>
+            <option value="auto">{t('approvalModeAuto')}</option>
+            <option value="approveAll">{t('approvalModeApproveAll')}</option>
+          </Select>
         </label>
       )}
     </div>
@@ -128,7 +133,7 @@ export function NewSession({ api, app }: { api: Api; app: Controller }) {
     ...(folder ? [folderName(folder)] : app.workspaces.length + app.folders.length > 1 ? [app.workspace] : []),
     ...(folder || app.worktree === null ? [] : [t('worktreeNew')]),
     ...(app.anonymous ? [t('anonymousSession')] : []),
-    ...(app.approveAll ? [t('approvalModeApproveAll')] : []),
+    ...(app.approvalMode === 'ask' ? [] : [t(approvalModeName[app.approvalMode])]),
   ];
   return (
     <form

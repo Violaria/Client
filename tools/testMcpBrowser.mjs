@@ -3,15 +3,15 @@ import {chromium,expect} from '@playwright/test';
 import {readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {translator} from '../web/src/l10n.ts';
-import {PROTOCOL_HEADER,PROTOCOL_VERSION} from '../vendor/armillaryProtocolTypescript/index.js';
+import {ProtocolHeader,CurrentProtocolVersion} from '../vendor/armillaryProtocolTypescript/index.js';
 import {route as apiRoute} from '../web/src/routes.ts';
 const url=process.env.MCP_TEST_URL,token=readFileSync(process.env.MCP_TEST_TOKEN,'utf8').trim(),evidence=process.env.MCP_TEST_EVIDENCE;
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})}),reports=[];
 try{for(const language of ['en','zh-Hans','la']){
   const t=translator(language),context=await browser.newContext({viewport:{width:language==='la'?640:1200,height:950}});
   await context.addInitScript(language=>localStorage.setItem('armillary.language',language),language);
-  const auth=await context.request.post(url+apiRoute('browserLogin').path,{headers:{Authorization:`Bearer ${token}`,[PROTOCOL_HEADER]:PROTOCOL_VERSION}});assert(auth.ok());const {csrfToken}=await auth.json();
-  const api=async(path,body)=>{const r=await context.request[body?'post':'get'](url+path,{headers:{[PROTOCOL_HEADER]:PROTOCOL_VERSION,'X-CSRF-Token':csrfToken,'Idempotency-Key':crypto.randomUUID()},...(body?{data:body}:{})});assert(r.ok(),`${path}: ${r.status()}`);return r.json();};
+  const auth=await context.request.post(url+apiRoute('browserLogin').path,{headers:{Authorization:`Bearer ${token}`,[ProtocolHeader]:CurrentProtocolVersion}});assert(auth.ok());const {csrfToken}=await auth.json();
+  const api=async(path,body)=>{const r=await context.request[body?'post':'get'](url+path,{headers:{[ProtocolHeader]:CurrentProtocolVersion,'X-CSRF-Token':csrfToken,'Idempotency-Key':crypto.randomUUID()},...(body?{data:body}:{})});assert(r.ok(),`${path}: ${r.status()}`);return r.json();};
   const session=await api(apiRoute('createSession').path,{recipe:{id:'mcp-browser',revision:1},workspaceId:'work'});
   const page=await context.newPage(),errors=[],external=[];
   page.on('pageerror',e=>errors.push(String(e)));await context.route('**/*',r=>{if(new URL(r.request().url()).origin!==url){external.push(r.request().url());return r.abort();}return r.continue();});

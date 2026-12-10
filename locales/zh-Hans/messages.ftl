@@ -83,6 +83,7 @@ configError = 配置缺失、无效或存在版本冲突。
 permissionError = 此操作未获授权。
 modelError = 模型请求失败或超出限制。
 modelGenerationTimeoutError = 模型未在时限内完成生成。
+modelOutputLimitError = 模型用完本轮的输出上限，没有给出回答。
 taskError = 执行任务意外停止，对应的运行已记为失败。
 budgetLegacyAttempt = 此历史任务没有预算账本，无法安全重试。请新建会话；原有历史仍保留。
 storageError = 服务端存储不可用或状态不一致。
@@ -662,8 +663,14 @@ approvalModeTurnOff = 关闭全部批准：之后的审批请求逐个确认
 approvalAutomatic = 自动批准
 approvalModeSet = 审批模式：{ $mode }
 approvalModeAsk = 逐个确认
-approvalModeHelp = /approve all 开启全部批准，/approve ask 恢复逐个确认，/plan 进入计划模式；Shift+Tab 依次切换
+approvalModeHelp = /approve auto 开启自动模式，/approve all 开启全部批准，/approve ask 恢复逐个确认，/plan 进入计划模式；Shift+Tab 依次切换
 approvalModeOption = 全部批准：命令行打开的会话与本次新建的会话自动批准审批请求
+autoModeOption = 自动模式：命令行打开的会话与本次新建的会话由模型判断审批请求
+approvalModes = 审批模式
+approvalModeAuto = 自动模式
+approvalModeAutoOn = 自动模式：模型判断安全的审批请求自动批准，其余等待确认
+approvalModeAutoOff = 关闭自动模式：之后的审批请求逐个确认
+approvalJudgment = 自动模式留待确认：{ $reason }
 anonymousSession = 匿名
 anonymousSessionOption = 匿名会话
 anonymousSessionHint = 匿名会话不出现在会话列表与待办中，不写入记忆，关闭后连同附件一并删除；一小时没有客户端连接时自动关闭
@@ -1513,7 +1520,7 @@ attentionClear = 暂无会话动态。
 attentionKind = { $kind ->
     [approval] 待审批
     [decision] 待决定
-    [reconcile] 待对账
+    [reconcile] 待核实
     [interrupted] 已中断
     [failed] 已失败
    *[completed] 已完成
@@ -2158,16 +2165,9 @@ bindingToolUnsupported = 最近一次探测报告此模型不支持绑定声明�
 bindingMediaUnsupported = 最近一次探测报告此模型不接受绑定声明的某类输入。请去掉该输入类型后再发布。
 nativeToolFailed = 失败
 nativeToolSources = 来源
-projectOpen = 打开本机项目对话
+projectOpen = 在当前文件夹打开会话
 projectError = 本机项目操作失败。
 projectCommandError = 项目命令执行失败。
-projectJsonError = 本机项目对话不支持 --json。
-projectModelError = 所选模型不可用，或不支持工具调用。
-projectNoModelError = 当前密钥没有可用的、支持工具调用的模型。
-projectSelectModelError = 有多个模型可用，请用 --model 指定一个。
-projectTurnLimitError = 本轮对话已达到 32 次模型调用，已停止。
-projectCancelError = Host 未确认取消本次模型调用。
-projectUnknownCommand = 没有这个项目命令。输入 /help 查看全部命令。
 taskList = 项目的任务清单
 taskCreate = 新建任务
 taskGet = 查看任务
@@ -2314,7 +2314,7 @@ runResolveHelp = /resolve unknown、/resolve applied 或 /resolve notApplied，�
 tuiApprovalRuleKeys = a：批准一次 · s：本会话始终允许 · w：此工作区始终允许 · d：拒绝 · Esc：返回
 tuiResolveKeys = u：无法确认，继续会话 · a：已执行 · n：未执行 · Esc：返回
 permissionRuleDelete = 删除
-projectSsh = 通过 SSH 在另一台计算机上打开项目对话
+projectSsh = 通过 SSH 在另一台计算机的文件夹中打开会话
 projectSshHost = SSH 主机
 projectSshDirectory = 那台计算机上的目录
 projectSshConnecting = 正在连接 { $host }
@@ -2322,9 +2322,8 @@ projectSshCopying = 正在向 { $host } 传送客户端
 projectSshSystemError = 目标计算机不是 64 位 Linux 系统。
 projectEditorInstalled = 扩展已安装。请在编辑器中打开此文件夹。
 projectEditorInstallError = 编辑器扩展未能安装。
-projectEditorError = 没有找到打开了此项目、并装有 Armillary 扩展的编辑器。
 projectPluginError = 插件操作失败。
-pluginList = 项目对话的插件
+pluginList = 插件
 pluginNone = 尚未安装插件
 pluginValidate = 检查插件目录
 pluginInstall = 安装插件

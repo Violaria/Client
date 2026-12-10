@@ -326,7 +326,7 @@ try:
             assert stat.S_IMODE(stored.stat().st_mode) == 0o600
             reader = lambda *command: run('reader', *command)  # noqa: E731
             saved = json.loads((root / 'reader/config/armillary/client.json').read_text())
-            assert saved['server'] == url
+            assert saved['Server'] == url
 
             catalog = json.loads(reader('--json', 'model', 'list').stdout)
             assert [item['model'] for item in catalog['items']] == ['pool']

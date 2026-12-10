@@ -13,9 +13,9 @@ import { Drafts, Editors, draftKey, revisionIdentity, object, parse, materialize
 import type { Kind, Data, Path, Buffer, Draft, Position } from './editor.ts';
 import { base, initialConfig, configurationIssues } from './schema.ts';
 import type { Catalog } from './schema.ts';
-import { CONFIGURATION_KINDS, HEADERS } from '@armillary/protocol';
+import { ConfigurationKinds, ProtocolHeaders } from '@armillary/protocol';
 import type { ConfigDeletion, DriverCatalog, WorkflowNodeList, WorkflowCheckResult } from '@armillary/protocol';
-export const kinds: readonly Kind[] = CONFIGURATION_KINDS.map(([kind]) => kind);
+export const kinds: readonly Kind[] = ConfigurationKinds.map(([kind]) => kind);
 export const kindLabels = {
   researchScopes: 'researchScopes',
   searchInstances: 'researchInstances',
@@ -210,7 +210,7 @@ export function useConfiguration(
     /** Publishes a configuration made outside the drafts, as the revision after `expected`, then reloads the lists. */
     publishNew: async (kind: Kind, body: Data, expected = 0) => {
       const result = await api.request(route('publishConfig', { kind }), body, {
-        [HEADERS.ifMatch]: String(expected),
+        [ProtocolHeaders.ifMatch]: String(expected),
       });
       validate(configTypes[kind], result);
       await load();
@@ -219,7 +219,7 @@ export function useConfiguration(
     /** Deletes a saved configuration at its newest revision; an open draft of it is discarded. */
     deleteConfig: async (target: Kind, id: string, expected: number) => {
       const result = await api.request(route('deleteConfig', { kind: target, configId: id }), undefined, {
-        [HEADERS.ifMatch]: String(expected),
+        [ProtocolHeaders.ifMatch]: String(expected),
       });
       validate('ConfigDeletion', result);
       const deletion = result as ConfigDeletion;

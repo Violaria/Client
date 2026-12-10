@@ -5,13 +5,28 @@ import json
 import tomllib
 
 root = Path(__file__).resolve().parents[1]
-manifest = tomllib.loads((root / 'cli/Cargo.toml').read_text())
-for name, spec in manifest['dependencies'].items():
-    if name in {'armillaryCore', 'armillaryStore', 'armillaryTools', 'armillaryDrivers', 'armillarium'}:
-        raise SystemExit(f'Forbidden runtime dependency: {name}')
-    if isinstance(spec, dict) and 'path' in spec and not (root / 'cli' / spec['path']).resolve().is_relative_to(root):
-        raise SystemExit(f'External source path: {name}')
-for directory in ['cli/src', 'web/src']:
+for Member in ['cli', 'core']:
+    Manifest = tomllib.loads((root / Member / 'Cargo.toml').read_text())
+    Forbidden = {'ArmillaryCore', 'ArmillaryStore', 'ArmillaryTools', 'ArmillaryDrivers', 'Armillarium'}
+    if Member == 'core':
+        Forbidden.update({'ArmillaryCli', 'ratatui', 'crossterm', 'clap', 'qmetaobject', 'cxx-qt'})
+    for Table in [Manifest, *Manifest.get('target', {}).values()]:
+        for Kind in ['dependencies', 'build-dependencies', 'dev-dependencies']:
+            for Key, Spec in Table.get(Kind, {}).items():
+                Name = Spec.get('package', Key) if isinstance(Spec, dict) else Key
+                if Name in Forbidden:
+                    raise SystemExit(f'Forbidden dependency: {Member} -> {Name}')
+                if Name == 'ArmillaryHost' and Kind == 'dependencies':
+                    if (
+                        Member != 'core'
+                        or not Spec.get('optional')
+                        or 'dep:ArmillaryHost' not in Manifest['features']['embedded']
+                    ):
+                        raise SystemExit('Only the embedded adapter in ArmillaryClient may link the Host')
+                if isinstance(Spec, dict) and 'path' in Spec:
+                    if not (root / Member / Spec['path']).resolve().is_relative_to(root):
+                        raise SystemExit(f'External source path: {Name}')
+for directory in ['cli/src', 'core/src', 'web/src']:
     for path in (root / directory).rglob('*'):
         if path.is_file() and path.suffix in {'.rs', '.ts', '.tsx', '.js'}:
             text = path.read_text()
@@ -36,12 +51,13 @@ if len(revisions) != 1:
 runtime = json.loads((root / 'vendor/armillaryRuntime/provenance.json').read_text())
 if runtime['protocolRevision'] not in revisions:
     raise SystemExit('Runtime and Client Protocol revisions differ')
-for path in (root / 'cli/src').rglob('*.rs'):
-    if 'ports' not in path.parts and any(
-        term in path.read_text()
-        for term in ['armillaryHost::', 'armillaryStore::', 'armillaryDrivers::', 'armillaryCore::']
-    ):
-        raise SystemExit(f'UI bypasses the application port: {path}')
+for Directory in ['cli/src', 'core/src']:
+    for PathName in (root / Directory).rglob('*.rs'):
+        if 'Ports' not in PathName.parts and any(
+            Name in PathName.read_text()
+            for Name in ['ArmillaryHost::', 'ArmillaryStore::', 'ArmillaryDrivers::', 'ArmillaryCore::']
+        ):
+            raise SystemExit(f'Client bypasses the application port: {PathName}')
 print('Client boundaries and Protocol/Runtime provenance passed.')
 
 for path in [root / 'web/src/app/App.tsx', *(root / 'web/src/features').rglob('*.tsx')]:
@@ -50,8 +66,8 @@ for path in [root / 'web/src/app/App.tsx', *(root / 'web/src/features').rglob('*
 for path in [root / 'cli/src/main.rs', root / 'web/src/main.tsx']:
     if len(path.read_text().splitlines()) > 25:
         raise SystemExit(f'Entrypoint contains application behavior: {path}')
-for name in ['editor.rs', 'keys.rs', 'store.rs', 'view.rs']:
-    path = root / 'cli/src/terminal' / name
+for name in ['Editor.rs', 'Keys.rs', 'Store.rs', 'View.rs']:
+    path = root / 'cli/src/Terminal' / name
     product = path.read_text().split('#[cfg(test)]')[0]
-    if '.request(' in product or 'ports::' in product:
+    if '.request(' in product or 'Ports::' in product:
         raise SystemExit(f'Terminal view/input bypasses its controller: {path}')

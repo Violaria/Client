@@ -1,10 +1,10 @@
-import { MEMORY_OPERATIONS, LIMITS } from '@armillary/protocol';
+import { MemoryOperations, ProtocolLimits } from '@armillary/protocol';
 import type { MemoryArchiveAccess, MemorySourceRef, SourceMemoryContext } from '@armillary/protocol';
 import { Failure, validate } from '../../protocol.ts';
 import { supports } from '../../api.ts';
 import type { Api } from '../../api.ts';
 import { tableRoute } from '../../routes.ts';
-export type Operation = (typeof MEMORY_OPERATIONS)[number][0];
+export type Operation = (typeof MemoryOperations)[number][0];
 /** The Session and the submission key a transient transfer or grant delivers to. One that names neither cannot be submitted. */
 export function transientDelivery(target: { sessionId?: string; submissionKey?: string }): {
   session: string;
@@ -128,10 +128,10 @@ export class MemoryClient {
       (operation.startsWith('federation/') && !supports(this.api, 'sourceMemoryFederation'))
     )
       throw new Failure('memory.unsupported', 'Host does not support this memory operation', true);
-    const contract = MEMORY_OPERATIONS.find((r) => r[0] === operation);
+    const contract = MemoryOperations.find((r) => r[0] === operation);
     if (!contract) throw new Failure('memory.operationNotFound', 'Unknown operation', true);
     validate(contract[1], input);
-    if (new TextEncoder().encode(JSON.stringify(input)).length > LIMITS.memoryRequestBytes)
+    if (new TextEncoder().encode(JSON.stringify(input)).length > ProtocolLimits.memoryRequestBytes)
       throw new Failure('request.tooLarge', 'Memory request exceeds its size limit', true);
     const result = await this.api.request(tableRoute(contract), input);
     validate(contract[2], result);
@@ -150,10 +150,10 @@ export class MemoryMutation {
     if (this.busy) throw new Failure('memory.pending', 'A memory request is already in flight');
     if (this.pending && (!same(this.pending.input, input) || this.pending.operation !== operation))
       throw new Failure('memory.pending', 'Retry the unchanged memory request before editing');
-    const contract = MEMORY_OPERATIONS.find((r) => r[0] === operation);
+    const contract = MemoryOperations.find((r) => r[0] === operation);
     if (!contract) throw new Failure('memory.operationNotFound', 'Unknown operation', true);
     validate(contract[1], input);
-    if (new TextEncoder().encode(JSON.stringify(input)).length > LIMITS.memoryRequestBytes)
+    if (new TextEncoder().encode(JSON.stringify(input)).length > ProtocolLimits.memoryRequestBytes)
       throw new Failure('request.tooLarge', 'Memory request exceeds its size limit', true);
     this.pending ??= { operation, input: structuredClone(input), attempts: 0 };
     this.pending.attempts++;

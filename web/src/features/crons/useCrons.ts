@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { HEADERS } from '@armillary/protocol';
+import { ProtocolHeaders } from '@armillary/protocol';
 import type { SessionCronList, SessionCronFirePage, SessionCronView } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { route } from '../../routes.ts';
@@ -94,7 +94,9 @@ export function useCrons(api: Api, session: string, revision: string, report: (e
       const s = store.current;
       if (!s) throw new Failure('submission.storage', 'Schedule storage unavailable');
       const submissions = new CronSubmissions(s, browserExclusive, (sid, p) =>
-        api.request(route('createSessionCron', { sessionId: sid }), p.request, { [HEADERS.idempotencyKey]: p.key }),
+        api.request(route('createSessionCron', { sessionId: sid }), p.request, {
+          [ProtocolHeaders.idempotencyKey]: p.key,
+        }),
       );
       const v = await submissions.send(session, retry ? undefined : request(draft));
       setCurrent(v);

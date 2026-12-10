@@ -1,4 +1,4 @@
-import { FEATURES, HEADERS, LIMITS, PROTOCOL_VERSION, PROTOCOL_HEADER } from '@armillary/protocol';
+import { Features, ProtocolHeaders, ProtocolLimits, CurrentProtocolVersion, ProtocolHeader } from '@armillary/protocol';
 import type {
   ArtifactRef,
   AttentionEvent,
@@ -25,14 +25,14 @@ import { route } from './routes.ts';
 import type { Operation, Route } from './routes.ts';
 
 /** First delay before reconnecting an event stream; each further consecutive failure doubles it. */
-export const RECONNECT_INITIAL_MS = LIMITS.reconnectInitialMilliseconds;
+export const RECONNECT_INITIAL_MS = ProtocolLimits.reconnectInitialMilliseconds;
 /** Longest delay between reconnection attempts. */
-export const RECONNECT_LIMIT_MS = LIMITS.reconnectLimitMilliseconds;
+export const RECONNECT_LIMIT_MS = ProtocolLimits.reconnectLimitMilliseconds;
 /**
  * Longest silence accepted on an event stream, from the request to the response and between two frames. The Host
  * sends a keep-alive more often than this, so a stream silent for this long is a lost connection.
  */
-export const STREAM_IDLE_LIMIT_MS = LIMITS.eventIdleMilliseconds;
+export const STREAM_IDLE_LIMIT_MS = ProtocolLimits.eventIdleMilliseconds;
 /** Consecutive snapshot reloads without an accepted event before observation fails. */
 const RESET_LIMIT = 3;
 /** Longest wait for a response before a request counts as unreachable. */
@@ -55,7 +55,7 @@ export function reconnectDelay(failures: number, initial = RECONNECT_INITIAL_MS)
 }
 
 /** A feature identifier the Protocol registers. */
-export type Feature = (typeof FEATURES)[number][0];
+export type Feature = (typeof Features)[number][0];
 
 /** Whether the Host announced a registered feature. */
 export function supports(host: { features: readonly string[] }, feature: Feature): boolean {
@@ -117,7 +117,7 @@ async function artifactBytes(body: ReadableStream<Uint8Array>, ref: ArtifactRef)
         break;
       }
       size += next.value.length;
-      if (size > Number(ref.size) || size > LIMITS.artifactBytes) {
+      if (size > Number(ref.size) || size > ProtocolLimits.artifactBytes) {
         throw new Failure('artifact.limit', 'Artifact exceeds expected size');
       }
       chunks.push(new Uint8Array(next.value));
@@ -196,7 +196,10 @@ export async function followAttention(
       const response = await withinIdleLimit(request);
       if (!response.ok) {
         if (response.status >= 500) throw new Failure('connection.stream', 'Event endpoint unavailable');
-        throw responseFailure(await withinIdleLimit(boundedJson(response, LIMITS.eventFrameBytes)), response.status);
+        throw responseFailure(
+          await withinIdleLimit(boundedJson(response, ProtocolLimits.eventFrameBytes)),
+          response.status,
+        );
       }
       if (!response.body) throw new Failure('protocol.invalid', 'Missing response body');
       connectionChanged?.(true);
@@ -292,7 +295,7 @@ export class Api {
     signal.addEventListener('abort', disconnect, { once: true });
     try {
       const request = fetch(route('modelCallEvents', { callId: call }, { after }).path, {
-        headers: { [PROTOCOL_HEADER]: PROTOCOL_VERSION },
+        headers: { [ProtocolHeader]: CurrentProtocolVersion },
         credentials: 'same-origin',
         signal: connection.signal,
       }).catch(() => {
@@ -339,12 +342,12 @@ export class Api {
     if (skillOperations.has(target.operation) && namesSkill(body) && !supports(this, 'explicitSkillInput')) {
       throw new Failure('skill.unsupported', 'Host does not support explicit skill inputs', true);
     }
-    const headers: Record<string, string> = { [PROTOCOL_HEADER]: PROTOCOL_VERSION, ...extra };
+    const headers: Record<string, string> = { [ProtocolHeader]: CurrentProtocolVersion, ...extra };
     if (body !== undefined) {
       headers['Content-Type'] = body instanceof Blob ? 'application/octet-stream' : 'application/json';
     }
     if (target.method !== 'GET' && this.csrf) {
-      headers[HEADERS.csrfToken] = this.csrf;
+      headers[ProtocolHeaders.csrfToken] = this.csrf;
     }
     let response: Response;
     try {
@@ -375,7 +378,7 @@ export class Api {
   }
 
   async importMedia(session: string, file: File): Promise<ArtifactRef> {
-    if (file.size === 0 || file.size > LIMITS.mediaAttachmentBytes) {
+    if (file.size === 0 || file.size > ProtocolLimits.mediaAttachmentBytes) {
       throw new Failure('attachment.limit', 'Media attachment exceeds its byte limit');
     }
     const response = await this.request(route('importSessionAttachment', { sessionId: session }), file);
@@ -389,14 +392,14 @@ export class Api {
 
   async artifact(session: string, ref: ArtifactRef): Promise<Blob> {
     validate('ArtifactRef', ref);
-    if (!ownedBySession(ref, session) || BigInt(ref.size) > BigInt(LIMITS.artifactBytes)) {
+    if (!ownedBySession(ref, session) || BigInt(ref.size) > BigInt(ProtocolLimits.artifactBytes)) {
       throw new Failure('artifact.identity', 'Artifact owner or size differs');
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
       const response = await fetch(route('getArtifact', { artifactId: ref.id }, { sessionId: session }).path, {
-        headers: { [PROTOCOL_HEADER]: PROTOCOL_VERSION },
+        headers: { [ProtocolHeader]: CurrentProtocolVersion },
         credentials: 'same-origin',
         signal: controller.signal,
       });
@@ -404,8 +407,8 @@ export class Api {
         throw responseFailure(await response.json(), response.status);
       }
       if (
-        response.headers.get(HEADERS.artifactSession) !== session ||
-        response.headers.get(HEADERS.contentSha256) !== ref.sha256 ||
+        response.headers.get(ProtocolHeaders.artifactSession) !== session ||
+        response.headers.get(ProtocolHeaders.contentSha256) !== ref.sha256 ||
         !response.body
       ) {
         throw new Failure('artifact.identity', 'Artifact response differs');
@@ -445,7 +448,7 @@ export class Api {
     const meta = await this.request(route('discover'));
     validate('ProtocolMeta', meta);
     const value = meta as ProtocolMeta;
-    if (!value.supportedProtocols.includes(PROTOCOL_VERSION)) {
+    if (!value.supportedProtocols.includes(CurrentProtocolVersion)) {
       throw new Failure('protocol.unsupportedVersion', 'Unsupported server protocol');
     }
     this.hostId = value.serverInstanceId;
@@ -539,7 +542,7 @@ export class Api {
       onEvent,
       (target, signal) =>
         fetch(target.path, {
-          headers: { [PROTOCOL_HEADER]: PROTOCOL_VERSION },
+          headers: { [ProtocolHeader]: CurrentProtocolVersion },
           credentials: 'same-origin',
           signal,
         }),
@@ -558,7 +561,7 @@ export class Api {
     try {
       const target = route('sessionEvents', { sessionId: session }, { after: String(projection.cursor) });
       const request = fetch(target.path, {
-        headers: { [PROTOCOL_HEADER]: PROTOCOL_VERSION },
+        headers: { [ProtocolHeader]: CurrentProtocolVersion },
         credentials: 'same-origin',
         signal: connection.signal,
       }).catch(() => {

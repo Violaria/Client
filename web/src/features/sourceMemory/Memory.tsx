@@ -3,7 +3,7 @@ import { SidePanel } from '../../app/SidePanel.tsx';
 import { toast } from '../../app/Toast.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { MEMORY_OPERATIONS } from '@armillary/protocol';
+import { MemoryOperations } from '@armillary/protocol';
 import { stateText, stateTone } from '../../l10n.ts';
 import { supports } from '../../api.ts';
 import { sourceKey } from './client.ts';
@@ -601,7 +601,7 @@ function AdvancedCall({ t, archive, client }: Section & { client: ArchiveProps['
           onChange={(event) => setOperation(event.target.value as Operation)}
           disabled={disabled}
         >
-          {MEMORY_OPERATIONS.filter(
+          {MemoryOperations.filter(
             (row) => !row[0].startsWith('federation/') || supports(client.api, 'sourceMemoryFederation'),
           ).map((row) => (
             <option key={row[0]}>{row[0]}</option>
