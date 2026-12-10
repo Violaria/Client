@@ -1,0 +1,3112 @@
+{
+  "sceneSeconds": 1800.0,
+  "limits": {
+    "maxObjects": 2,
+    "emptyPercent": 33,
+    "mostObjects": 2,
+    "mostPercent": 100
+  },
+  "skies": {
+    "day": [
+      74,
+      112,
+      196
+    ],
+    "twilight": [
+      49,
+      72,
+      149
+    ],
+    "night": [
+      28,
+      40,
+      110
+    ]
+  },
+  "line": [
+    232,
+    232,
+    238
+  ],
+  "dimming": {
+    "airShare": 0.11999999731779099,
+    "nightShare": 0.6200000047683716,
+    "lightFrom": 130.0
+  },
+  "witch": {
+    "halloween": 0.8,
+    "walpurgis": 1.0
+  },
+  "tree": "tree",
+  "tones": [
+    {
+      "pixel": "#",
+      "colour": [
+        228,
+        228,
+        236
+      ],
+      "light": false
+    },
+    {
+      "pixel": "s",
+      "colour": [
+        175,
+        175,
+        215
+      ],
+      "light": false
+    },
+    {
+      "pixel": "k",
+      "colour": [
+        38,
+        38,
+        58
+      ],
+      "light": false
+    },
+    {
+      "pixel": "r",
+      "colour": [
+        205,
+        52,
+        56
+      ],
+      "light": false
+    },
+    {
+      "pixel": "R",
+      "colour": [
+        144,
+        42,
+        61
+      ],
+      "light": false
+    },
+    {
+      "pixel": "g",
+      "colour": [
+        70,
+        160,
+        90
+      ],
+      "light": false
+    },
+    {
+      "pixel": "G",
+      "colour": [
+        30,
+        110,
+        64
+      ],
+      "light": false
+    },
+    {
+      "pixel": "l",
+      "colour": [
+        125,
+        177,
+        97
+      ],
+      "light": false
+    },
+    {
+      "pixel": "t",
+      "colour": [
+        70,
+        164,
+        151
+      ],
+      "light": false
+    },
+    {
+      "pixel": "T",
+      "colour": [
+        43,
+        113,
+        117
+      ],
+      "light": false
+    },
+    {
+      "pixel": "b",
+      "colour": [
+        150,
+        104,
+        62
+      ],
+      "light": false
+    },
+    {
+      "pixel": "B",
+      "colour": [
+        100,
+        68,
+        44
+      ],
+      "light": false
+    },
+    {
+      "pixel": "*",
+      "colour": [
+        238,
+        198,
+        96
+      ],
+      "light": true
+    },
+    {
+      "pixel": "y",
+      "colour": [
+        214,
+        170,
+        80
+      ],
+      "light": false
+    },
+    {
+      "pixel": "o",
+      "colour": [
+        222,
+        135,
+        60
+      ],
+      "light": false
+    },
+    {
+      "pixel": "p",
+      "colour": [
+        238,
+        196,
+        164
+      ],
+      "light": false
+    },
+    {
+      "pixel": "a",
+      "colour": [
+        186,
+        143,
+        99
+      ],
+      "light": false
+    },
+    {
+      "pixel": "v",
+      "colour": [
+        135,
+        100,
+        205
+      ],
+      "light": false
+    },
+    {
+      "pixel": "V",
+      "colour": [
+        92,
+        64,
+        150
+      ],
+      "light": false
+    },
+    {
+      "pixel": "c",
+      "colour": [
+        150,
+        215,
+        225
+      ],
+      "light": true
+    },
+    {
+      "pixel": "!",
+      "colour": [
+        255,
+        80,
+        64
+      ],
+      "light": true
+    },
+    {
+      "pixel": "w",
+      "colour": [
+        30,
+        78,
+        168
+      ],
+      "light": true
+    },
+    {
+      "pixel": "W",
+      "colour": [
+        92,
+        136,
+        212
+      ],
+      "light": true
+    },
+    {
+      "pixel": "d",
+      "colour": [
+        16,
+        36,
+        120
+      ],
+      "light": true
+    },
+    {
+      "pixel": "e",
+      "colour": [
+        232,
+        240,
+        255
+      ],
+      "light": true
+    },
+    {
+      "pixel": "n",
+      "colour": [
+        82,
+        95,
+        117
+      ],
+      "light": false
+    },
+    {
+      "pixel": "m",
+      "colour": [
+        125,
+        143,
+        150
+      ],
+      "light": false
+    },
+    {
+      "pixel": "i",
+      "colour": [
+        102,
+        144,
+        135
+      ],
+      "light": false
+    },
+    {
+      "pixel": "j",
+      "colour": [
+        65,
+        97,
+        89
+      ],
+      "light": false
+    },
+    {
+      "pixel": "h",
+      "colour": [
+        170,
+        131,
+        92
+      ],
+      "light": false
+    },
+    {
+      "pixel": "u",
+      "colour": [
+        197,
+        164,
+        119
+      ],
+      "light": false
+    },
+    {
+      "pixel": "f",
+      "colour": [
+        153,
+        99,
+        97
+      ],
+      "light": false
+    },
+    {
+      "pixel": "q",
+      "colour": [
+        207,
+        194,
+        170
+      ],
+      "light": false
+    },
+    {
+      "pixel": "L",
+      "colour": [
+        227,
+        191,
+        132
+      ],
+      "light": true
+    },
+    {
+      "pixel": "N",
+      "colour": [
+        172,
+        191,
+        197
+      ],
+      "light": true
+    },
+    {
+      "pixel": "1",
+      "colour": [
+        238,
+        92,
+        84
+      ],
+      "light": false
+    },
+    {
+      "pixel": "2",
+      "colour": [
+        244,
+        200,
+        88
+      ],
+      "light": false
+    },
+    {
+      "pixel": "3",
+      "colour": [
+        112,
+        200,
+        128
+      ],
+      "light": false
+    },
+    {
+      "pixel": "4",
+      "colour": [
+        96,
+        150,
+        240
+      ],
+      "light": false
+    },
+    {
+      "pixel": "5",
+      "colour": [
+        150,
+        110,
+        220
+      ],
+      "light": false
+    }
+  ],
+  "figures": [
+    {
+      "name": "tree",
+      "place": "horizon",
+      "motion": "still",
+      "time": "always",
+      "group": "single",
+      "festival": null,
+      "weights": [
+        0.65,
+        0.65,
+        0.65
+      ],
+      "slot": null,
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            ".........lllllg.........",
+            ".......lllllllggg.......",
+            "....llllgggggggggggg....",
+            "...lllllggggggggggggg...",
+            "...gggggggggggggggggg...",
+            ".gggggggggggggggggggggG.",
+            "ggggggggggggggGGGGGGGGGG",
+            "ggggggggggggggGGGGGGGGGG",
+            ".gggggggGGGGGGGGGGGGGGG.",
+            "...gggggGGGGGGGGGGGGG...",
+            "..........bbBB..........",
+            "..........bbBB..........",
+            "..........bbBB..........",
+            "..........bbBB.........."
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "owl",
+      "place": "horizon",
+      "motion": "moving",
+      "time": "night",
+      "group": "single",
+      "festival": null,
+      "weights": [
+        0.0,
+        0.0,
+        0.7
+      ],
+      "slot": null,
+      "withoutTree": false,
+      "withTree": true,
+      "frames": [
+        {
+          "rows": [
+            ".........lllllg.........",
+            ".......lllllllggg.......",
+            "....llllgggggggggggg....",
+            "...lllllggggggggggggg...",
+            "...gggggggggaggggaggg...",
+            ".gggggggggggaaaaaaggggG.",
+            "gggggggggggga*aa*aGGGGGG",
+            "ggggggggggggaayyaaGGGGGG",
+            ".gggggggGGGGaaaaaaGGGGG.",
+            "...gggggGGGGGaaaaGGGG...",
+            "..........bbBB..........",
+            "..........bbBB..........",
+            "..........bbBB..........",
+            "..........bbBB.........."
+          ],
+          "detailed": false,
+          "seconds": 6.5
+        },
+        {
+          "rows": [
+            ".........lllllg.........",
+            ".......lllllllggg.......",
+            "....llllgggggggggggg....",
+            "...lllllggggggggggggg...",
+            "...gggggggggaggggaggg...",
+            ".gggggggggggaaaaaaggggG.",
+            "ggggggggggggaBaaBaGGGGGG",
+            "ggggggggggggaayyaaGGGGGG",
+            ".gggggggGGGGaaaaaaGGGGG.",
+            "...gggggGGGGGaaaaGGGG...",
+            "..........bbBB..........",
+            "..........bbBB..........",
+            "..........bbBB..........",
+            "..........bbBB.........."
+          ],
+          "detailed": false,
+          "seconds": 0.3
+        }
+      ]
+    },
+    {
+      "name": "rabbit",
+      "place": "horizon",
+      "motion": "moving",
+      "time": "always",
+      "group": "single",
+      "festival": null,
+      "weights": [
+        0.6,
+        0.6,
+        0.4
+      ],
+      "slot": null,
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "......#.#.",
+            "......#.#.",
+            ".....#####",
+            "..######k#",
+            "##########",
+            ".#########",
+            "..####..##",
+            "..####..##"
+          ],
+          "detailed": false,
+          "seconds": 3.7
+        },
+        {
+          "rows": [
+            "........#.",
+            "....##..#.",
+            ".....#####",
+            "..######k#",
+            "##########",
+            ".#########",
+            "..####..##",
+            "..####..##"
+          ],
+          "detailed": false,
+          "seconds": 0.3
+        },
+        {
+          "rows": [
+            "....#.....",
+            ".....##...",
+            "......####",
+            ".#######k#",
+            "##########",
+            ".##....##.",
+            "#.......#.",
+            ".........."
+          ],
+          "detailed": false,
+          "seconds": 0.5
+        }
+      ]
+    },
+    {
+      "name": "stargazer",
+      "place": "horizon",
+      "motion": "still",
+      "time": "dark",
+      "group": "performer",
+      "festival": null,
+      "weights": [
+        0.0,
+        1.0,
+        2.0
+      ],
+      "slot": {
+        "members": [
+          "stargazer",
+          "wizard"
+        ],
+        "none": 0.5
+      },
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "..........................",
+            "......nnnnn............LL.",
+            "......nnnnn.........uuuuuu",
+            "......qqqqn.......uuuuu...",
+            ".....nnqqq.....uuuuu......",
+            ".....nnnnqqqqquuuu........",
+            "....nnnnnnn...u.h.........",
+            "....nnnnnnnn...u.hh.......",
+            "...nnnnnnnn..hh....hh.....",
+            "...nnnnnnnn.h........h....",
+            "....nn..nn................",
+            "....nn..nn................"
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "wizard",
+      "place": "horizon",
+      "motion": "still",
+      "time": "always",
+      "group": "performer",
+      "festival": null,
+      "weights": [
+        0.5,
+        1.0,
+        1.5
+      ],
+      "slot": {
+        "members": [
+          "stargazer",
+          "wizard"
+        ],
+        "none": 0.5
+      },
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "...v....",
+            "..vv....",
+            "..vvv..*",
+            ".vvvvv.*",
+            "..pp#..b",
+            "..###..b",
+            ".vvvv..b",
+            "vvvvvv.b",
+            "vvvvvv..",
+            "vvvvvv.."
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "cloud",
+      "place": "sky",
+      "motion": "moving",
+      "time": "always",
+      "group": "single",
+      "festival": null,
+      "weights": [
+        0.7,
+        0.7,
+        0.7
+      ],
+      "slot": null,
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "..............#####...............",
+            "............#########....##.......",
+            "......###..###################....",
+            "...#############################..",
+            ".#################################",
+            "...###########################...."
+          ],
+          "detailed": false,
+          "seconds": 6.0
+        },
+        {
+          "rows": [
+            ".........#####..........",
+            "......##########..###...",
+            "...####################.",
+            ".#######################"
+          ],
+          "detailed": false,
+          "seconds": 6.0
+        }
+      ]
+    },
+    {
+      "name": "island",
+      "place": "sky",
+      "motion": "moving",
+      "time": "always",
+      "group": "wonder",
+      "festival": null,
+      "weights": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slot": {
+        "members": [
+          "island",
+          "ufo",
+          "dragon",
+          "whale",
+          "hotAirBalloon"
+        ],
+        "none": 0.55
+      },
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            ".......ggGG.............",
+            "......gGGGGG....rrrr....",
+            "......GGGGGG...rrrrrr...",
+            "........bb......##**....",
+            "gggggggggggggggggggggggg",
+            "gggggggggggggggggggggggg",
+            "bbbbbbbbbbbbbbbbbbbbbbbb",
+            "..bbbbbbbbbbbbbbbbbbbb..",
+            "....BBBBBBBBBBBBBBBB....",
+            "....BBBBBB..BBBBBBBB....",
+            "......BBBB....BBBB......",
+            "........BB.............."
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "ufo",
+      "place": "sky",
+      "motion": "moving",
+      "time": "always",
+      "group": "wonder",
+      "festival": null,
+      "weights": [
+        0.4,
+        1.0,
+        1.6
+      ],
+      "slot": {
+        "members": [
+          "island",
+          "ufo",
+          "dragon",
+          "whale",
+          "hotAirBalloon"
+        ],
+        "none": 0.55
+      },
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "..........................",
+            "..........mmmmmm..........",
+            "........mmmmmmmmmm........",
+            ".......mmmmmmmmmmmm.......",
+            "......iiiiiiiiiiiiii......",
+            "..iimmmmmmmmmmmmmmmmmmii..",
+            ".niiiiiiiiiiiiiiiiiiiiiin.",
+            ".nnnnniLiiiiLiiiiLiinnnnn.",
+            "...nnnnnnnnnnnnnnnnnnnn...",
+            "......nnnnnnnnnnnnnn......"
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "dragon",
+      "place": "sky",
+      "motion": "moving",
+      "time": "always",
+      "group": "wonder",
+      "festival": null,
+      "weights": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slot": {
+        "members": [
+          "island",
+          "ufo",
+          "dragon",
+          "whale",
+          "hotAirBalloon"
+        ],
+        "none": 0.55
+      },
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "..................R.................................",
+            "..................RR................................",
+            "..................RRR...............................",
+            "..................RRRR...............rr.............",
+            "...........RRRR...RRRRRR...............rrr..........",
+            ".............RRRRRRRRRRRR...............rrrr.*rr....",
+            "..............RRRRRRRRRRRR............rrrrrrrrrrrrr.",
+            "................RRRRRRRRRRR........rrrrrrrorrrrrrrrr",
+            ".rrrr......RRRRRRRRRRRRRRRRRR....rrrrrrooo..........",
+            "..rr.........RRRRRRRRRRRRRRRRRrrrrrrrooo............",
+            "..rr.............rrRRRrrrrrrrrrrrrrooo..............",
+            "...rr.........rrrrrrrrrrrrrrrrrrrooo................",
+            "....rrrrrrrrrrrrroooooooooooooooooo.................",
+            "......rrrrrrrrrrrrrrroooooooooorro..................",
+            "..........rr........rr.........rrr..................",
+            "...................rr...........rr..................",
+            "....................................................",
+            "....................................................",
+            "....................................................",
+            "...................................................."
+          ],
+          "detailed": false,
+          "seconds": 0.45
+        },
+        {
+          "rows": [
+            "....................................................",
+            "....................................................",
+            "....................................................",
+            "...........R.........................rr.............",
+            "............RRR........................rrr..........",
+            ".............RRRRR......................rrrr.*rr....",
+            ".............RRRRRRRR.................rrrrrrrrrrrrr.",
+            ".............RRRRRRRRRRR...........rrrrrrrorrrrrrrrr",
+            ".rrrr...RRRRRRRRRRRRRRRRRRR......rrrrrrooo..........",
+            "..rr........RRRRRRRRRRRRRRRRRRrrrrrrrooo............",
+            "..rr...........RRRRRRRrrrrrrrrrrrrrooo..............",
+            "...rr........RRRRRRrrrrrrrrrrrrrrooo................",
+            "....rrrrrrRRRRRrroooooooooooooooooo.................",
+            "......rrrrrrrrrrrrrrroooooooooorro..................",
+            "..........rr........rr.........rrr..................",
+            "...................rr...........rr..................",
+            "....................................................",
+            "....................................................",
+            "....................................................",
+            "...................................................."
+          ],
+          "detailed": false,
+          "seconds": 0.45
+        },
+        {
+          "rows": [
+            "....................................................",
+            "....................................................",
+            "....................................................",
+            ".....................................rr.............",
+            ".......................................rrr..........",
+            "........................................rrrr.*rr....",
+            "......................................rrrrrrrrrrrrr.",
+            "...................................rrrrrrrorrrrrrrrr",
+            ".rrrr..RRRRR.....................rrrrrrooo..........",
+            "..rr......RRRRRRRRRRRRRRRRRRRRrrrrrrrooo............",
+            "..rr........RRRRRRRRRRrrrrrrrrrrrrrooo..............",
+            "...rr.......RRRRRRRrrrrrrrrrrrrrrooo................",
+            "....rrrrrrRRRRRRRRRRRoooooooooooooo.................",
+            "......rrrrrrrrrrrRRRRRRoooooooorro..................",
+            "..........rr....RRRRRr.........rrr..................",
+            "................RRRrrr..........rr..................",
+            "....................................................",
+            "....................................................",
+            "....................................................",
+            "...................................................."
+          ],
+          "detailed": false,
+          "seconds": 0.45
+        },
+        {
+          "rows": [
+            "....................................................",
+            "....................................................",
+            "....................................................",
+            ".....................................rr.............",
+            ".......................................rrr..........",
+            "........................................rrrr.*rr....",
+            "......................................rrrrrrrrrrrrr.",
+            "...................................rrrrrrrorrrrrrrrr",
+            ".rrrr............................rrrrrrooo..........",
+            "..rr.................rrrrrrrrrrrrrrrrooo............",
+            "..rr.............rrrrrRRRRRrrrrrrrrooo..............",
+            "...rr.........rrrrrrRRRrrrrrrrrrrooo................",
+            "....rrrrrrrrrrrrRoooRRRRooooooooooo.................",
+            "......rrrrrrrrrrRRRRRRRRRRRRooorro..................",
+            "..........rr.RRRRRRRRRRRRRRRR..rrr..................",
+            ".........RRR......RRRRRRRRRR....rr..................",
+            "..................RRRRR..RRR........................",
+            "..................RR......RR........................",
+            "....................................................",
+            "...................................................."
+          ],
+          "detailed": false,
+          "seconds": 0.45
+        },
+        {
+          "rows": [
+            "....................................................",
+            "....................................................",
+            "....................................................",
+            ".....................................rr.............",
+            ".......................................rrr..........",
+            "........................................rrrr.*rr....",
+            "......................................rrrrrrrrrrrrr.",
+            "...................................rrrrrrrorrrrrrrrr",
+            ".rrrr..RRRRR.....................rrrrrrooo..........",
+            "..rr......RRRRRRRRRRRRRRRRRRRRrrrrrrrooo............",
+            "..rr........RRRRRRRRRRrrrrrrrrrrrrrooo..............",
+            "...rr.......RRRRRRRrrrrrrrrrrrrrrooo................",
+            "....rrrrrrRRRRRRRRRRRoooooooooooooo.................",
+            "......rrrrrrrrrrrRRRRRRoooooooorro..................",
+            "..........rr....RRRRRr.........rrr..................",
+            "................RRRrrr..........rr..................",
+            "....................................................",
+            "....................................................",
+            "....................................................",
+            "...................................................."
+          ],
+          "detailed": false,
+          "seconds": 0.45
+        },
+        {
+          "rows": [
+            "....................................................",
+            "....................................................",
+            "....................................................",
+            "...........R.........................rr.............",
+            "............RRR........................rrr..........",
+            ".............RRRRR......................rrrr.*rr....",
+            ".............RRRRRRRR.................rrrrrrrrrrrrr.",
+            ".............RRRRRRRRRRR...........rrrrrrrorrrrrrrrr",
+            ".rrrr...RRRRRRRRRRRRRRRRRRR......rrrrrrooo..........",
+            "..rr........RRRRRRRRRRRRRRRRRRrrrrrrrooo............",
+            "..rr...........RRRRRRRrrrrrrrrrrrrrooo..............",
+            "...rr........RRRRRRrrrrrrrrrrrrrrooo................",
+            "....rrrrrrRRRRRrroooooooooooooooooo.................",
+            "......rrrrrrrrrrrrrrroooooooooorro..................",
+            "..........rr........rr.........rrr..................",
+            "...................rr...........rr..................",
+            "....................................................",
+            "....................................................",
+            "....................................................",
+            "...................................................."
+          ],
+          "detailed": false,
+          "seconds": 0.45
+        }
+      ]
+    },
+    {
+      "name": "rainbow",
+      "place": "sky",
+      "motion": "still",
+      "time": "lowSun",
+      "group": "single",
+      "festival": null,
+      "weights": [
+        0.08,
+        0.0,
+        0.0
+      ],
+      "slot": null,
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            ".......................................................111111111111111111.......................................................",
+            "...............................................1111111122222222222222222211111111...............................................",
+            "..........................................11111222222223333333333333333332222222211111..........................................",
+            "......................................1111222222333333334444444444444444333333332222221111......................................",
+            "...................................1112222233333444444445555555555555555444444443333322222111...................................",
+            "................................111222233334444455555555................555555554444433332222111................................",
+            ".............................11122223333444455555..............................55555444433332222111.............................",
+            "...........................11122233344445555........................................55554444333222111...........................",
+            ".........................1112223334445555..............................................5555444333222111.........................",
+            ".......................111222333444555....................................................555444333222111.......................",
+            "......................1122233444555..........................................................5554443322211......................",
+            "....................1112233344555..............................................................5554433322111....................",
+            "...................112223344455..................................................................554443322211...................",
+            "..................112233344555....................................................................555443332211..................",
+            "................111223344455........................................................................554443322111................",
+            "...............111223344555..........................................................................555443322111...............",
+            "...............11223344555............................................................................55544332211...............",
+            "..............11223344555..............................................................................55544332211..............",
+            ".............11223344455................................................................................55444332211.............",
+            "............11222334455..................................................................................55443322211............",
+            "............1122334455....................................................................................5544332211............",
+            "...........11223334455....................................................................................55443332211...........",
+            "...........1122334455......................................................................................5544332211...........",
+            "...........1122334455......................................................................................5544332211...........",
+            "..........11223334455......................................................................................55443332211..........",
+            "..........1122334455........................................................................................5544332211..........",
+            "..........1122334455........................................................................................5544332211.........."
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "christmasTree",
+      "place": "horizon",
+      "motion": "still",
+      "time": "christmas",
+      "group": "single",
+      "festival": "christmas",
+      "weights": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slot": null,
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "..........L...........",
+            ".........jLL..........",
+            "........jjiij.........",
+            ".......jjiiijjj.......",
+            "......jjiLiijjjj......",
+            ".......jiiiijjjj......",
+            "......jjjiiijjjjj.....",
+            ".....jjiiiiijjLjjjj...",
+            "....jLiiiiiijjjjj.....",
+            "....jjjiiiiijjjjjj....",
+            "..jjiiiiiiiiLjjjjLjj..",
+            ".jjjjjjjjjhhjjjjjjjjj.",
+            "..........hh..........",
+            "..........hh.........."
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "santa",
+      "place": "sky",
+      "motion": "moving",
+      "time": "christmas",
+      "group": "single",
+      "festival": "christmas",
+      "weights": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slot": null,
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "...............................u..u........u..u.",
+            ".....f.........................u..u........u..u.",
+            "...fq.f........................huuhh.......huuhh",
+            "..f.qq.f.......................hhhh........hhhh.",
+            ".ffqqqqff..................hhhhhhhh....hhhhhhhh.",
+            "..ffqqffff...............hhhhhhhhh...hhhhhhhhh..",
+            "...ffffffff........uuuuuuuhhhhhhhh...hhhhhhhhh..",
+            "....ffffffffffffuuu........hhhhh.......hhhhh....",
+            ".....fffffffffffff........h.....h.....h.....h...",
+            "...u..ffffffffffff..u....h.......h...h.......h..",
+            "....uuuuuuuuuuuuuuuu............................",
+            "................................................"
+          ],
+          "detailed": false,
+          "seconds": 0.3
+        },
+        {
+          "rows": [
+            "...............................u..u........u..u.",
+            ".....f.........................u..u........u..u.",
+            "...fq.f........................huuhh.......huuhh",
+            "..f.qq.f.......................hhhh........hhhh.",
+            ".ffqqqqff..................hhhhhhhh....hhhhhhhh.",
+            "..ffqqffff...............hhhhhhhhh...hhhhhhhhh..",
+            "...ffffffff........uuuuuuuhhhhhhhh...hhhhhhhhh..",
+            "....ffffffffffffuuu........hhhhh.......hhhhh....",
+            ".....fffffffffffff..........h.h.........h.h.....",
+            "...u..ffffffffffff..u.......h.h.........h.h.....",
+            "....uuuuuuuuuuuuuuuu............................",
+            "................................................"
+          ],
+          "detailed": false,
+          "seconds": 0.3
+        }
+      ]
+    },
+    {
+      "name": "pumpkinLantern",
+      "place": "horizon",
+      "motion": "still",
+      "time": "halloween",
+      "group": "single",
+      "festival": "halloween",
+      "weights": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slot": null,
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            ".......GG.......",
+            "....oooooo......",
+            "..oooyyoooooo...",
+            ".oyy**oo**oyo...",
+            ".oyyoo*ooooyo...",
+            "..oy*******o....",
+            "....oorrRR......",
+            "....oorrRR......"
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "blackCat",
+      "place": "horizon",
+      "motion": "still",
+      "time": "halloween",
+      "group": "single",
+      "festival": "halloween",
+      "weights": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slot": null,
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "......................",
+            "...n..................",
+            "...nnn...n...........n",
+            "...nnnnnnn...........n",
+            "...nLnnnmmmmnn.......n",
+            "...nnnnnnnnnmmmm.....n",
+            "...nnnnnnnnnnnnnn...n.",
+            "......nnnnnnnnnnnnnn..",
+            "....nn..nnnnnn........",
+            "....nn..nnnnnn........"
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "bats",
+      "place": "sky",
+      "motion": "moving",
+      "time": "halloween",
+      "group": "wonder",
+      "festival": "halloween",
+      "weights": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slot": {
+        "members": [
+          "bats",
+          "ghost"
+        ],
+        "none": 0.55
+      },
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "..............................n...........n.",
+            "n...........n..................nnnn...nnnn..",
+            ".nnnn...nnnn...................nnnnmmnnnnn..",
+            ".nnnnnmmnnnn....................nnnmmnnnn...",
+            "..nnnnmnnnn....n...........n.......nnn......",
+            ".....nnn........nnnn...nnnn.........n.......",
+            "......n.........nnnnmmnnnnn.................",
+            ".................nnnmmnnnn..................",
+            "....................nnn.....................",
+            ".....................n......................"
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "ghost",
+      "place": "sky",
+      "motion": "moving",
+      "time": "halloween",
+      "group": "wonder",
+      "festival": "halloween",
+      "weights": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slot": {
+        "members": [
+          "bats",
+          "ghost"
+        ],
+        "none": 0.55
+      },
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "................",
+            "....mmmmm.......",
+            "...mqqqqqm......",
+            "..mmqqqqqqm.....",
+            ".mmqqnqqnqqm....",
+            ".mqqqqqqqqqm....",
+            "mmqqqqqqqqmm....",
+            ".mqqqqqqqqmm....",
+            "..mmmmmmqqqqmmmm",
+            "......m.....m..."
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "skeleton",
+      "place": "horizon",
+      "motion": "still",
+      "time": "halloween",
+      "group": "performer",
+      "festival": "halloween",
+      "weights": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slot": {
+        "members": [
+          "skeleton",
+          "vampire"
+        ],
+        "none": 0.2
+      },
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            ".....####.....",
+            "....######....",
+            "....#kk#k#....",
+            ".....####.....",
+            "......##......",
+            "..####ss####..",
+            ".#....##...s#.",
+            ".....#..#.....",
+            ".....ssss.....",
+            "....ss..ss....",
+            "....ss..ss....",
+            "....ss..ss...."
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "vampire",
+      "place": "horizon",
+      "motion": "still",
+      "time": "halloween",
+      "group": "performer",
+      "festival": "halloween",
+      "weights": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slot": {
+        "members": [
+          "skeleton",
+          "vampire"
+        ],
+        "none": 0.2
+      },
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            ".....kkkk.....",
+            "....kppppk....",
+            "....kp!ppk....",
+            ".....p##p.....",
+            "...rRRRRRr....",
+            "..VR##r#RV....",
+            "..VV#RR#VV....",
+            ".VVVVRRVVVV...",
+            ".VVVVVVVVVVV..",
+            ".VVVVVVVVVVV..",
+            "..VVkkVVkkVV..",
+            "..VVkkVVkkVV.."
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "witch",
+      "place": "sky",
+      "motion": "moving",
+      "time": "night",
+      "group": "single",
+      "festival": null,
+      "weights": [
+        0.0,
+        0.0,
+        0.03
+      ],
+      "slot": null,
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            ".................n..........",
+            "................nnn.........",
+            "................nnn.........",
+            "...............nnnnn........",
+            "...........nnnnnnnnnnnn.....",
+            "............nnnqqqn.........",
+            "..........nnnnnnnnn.........",
+            ".u.......nnnnnnnnnnnhhhhhhh.",
+            ".uuuuuuunnnnnnnnhhhh........",
+            "uuuuuuu.....................",
+            "uuuuuu......................",
+            "............................"
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "lighthouse",
+      "place": "horizon",
+      "motion": "still",
+      "time": "always",
+      "group": "single",
+      "festival": null,
+      "weights": [
+        0.6,
+        1.2,
+        1.8
+      ],
+      "slot": {
+        "members": [
+          "lighthouse",
+          "windmill"
+        ],
+        "none": 0.25
+      },
+      "withoutTree": true,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "......RR......",
+            ".....rrrr.....",
+            "....RRRRRR....",
+            "....#****#....",
+            "....#****#....",
+            "...rrrrrrrr...",
+            "....######....",
+            "....#ssss#....",
+            "....rrrrRR....",
+            "....rrrrRR....",
+            "....#ssss#....",
+            "....##ss##....",
+            "....##ss##....",
+            "....##ss##...."
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "windmill",
+      "place": "horizon",
+      "motion": "moving",
+      "time": "always",
+      "group": "single",
+      "festival": null,
+      "weights": [
+        1.8,
+        1.0,
+        0.4
+      ],
+      "slot": {
+        "members": [
+          "lighthouse",
+          "windmill"
+        ],
+        "none": 0.25
+      },
+      "withoutTree": true,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            ".........###........",
+            ".........###........",
+            "........R###........",
+            ".######.R##RR.......",
+            ".##################.",
+            "......aaa##bb######.",
+            ".......a###bb.......",
+            ".......a###bb.......",
+            "......aa###bbb......",
+            "......aaaabbbb......",
+            "......aaaabbbb......",
+            "......aaaBBbbb......",
+            "......aaaabbbb......",
+            "......aaaabbbb......"
+          ],
+          "detailed": false,
+          "seconds": 0.8
+        },
+        {
+          "rows": [
+            "............###.....",
+            "...........####.....",
+            "..####..RRR###......",
+            "..######RR##........",
+            ".......######.......",
+            "........##bb######..",
+            "......###abbb.####..",
+            ".....####abbb.......",
+            ".....###a**bbb......",
+            "......aaaabbbb......",
+            "......aaaabbbb......",
+            "......aaaBBbbb......",
+            "......aaaabbbb......",
+            "......aaaabbbb......"
+          ],
+          "detailed": false,
+          "seconds": 0.8
+        },
+        {
+          "rows": [
+            "....................",
+            "...####.......###...",
+            "....#####RRR#####...",
+            "......#########.....",
+            "........####........",
+            ".....#########......",
+            "...#####aab#####....",
+            "...###aaaabbb####...",
+            "......aaa**bbb......",
+            "......aaaabbbb......",
+            "......aaaabbbb......",
+            "......aaaBBbbb......",
+            "......aaaabbbb......",
+            "......aaaabbbb......"
+          ],
+          "detailed": false,
+          "seconds": 0.8
+        },
+        {
+          "rows": [
+            "......###...........",
+            "......####..........",
+            ".......###RR....##..",
+            "........##RR#######.",
+            "....############....",
+            ".#######aa##........",
+            "..##...aaa###.......",
+            ".......aaa####......",
+            "......aaa*b###......",
+            "......aaaabbbb......",
+            "......aaaabbbb......",
+            "......aaaBBbbb......",
+            "......aaaabbbb......",
+            "......aaaabbbb......"
+          ],
+          "detailed": false,
+          "seconds": 0.8
+        }
+      ]
+    },
+    {
+      "name": "whale",
+      "place": "sky",
+      "motion": "moving",
+      "time": "always",
+      "group": "wonder",
+      "festival": null,
+      "weights": [
+        0.6,
+        0.8,
+        0.7
+      ],
+      "slot": {
+        "members": [
+          "island",
+          "ufo",
+          "dragon",
+          "whale",
+          "hotAirBalloon"
+        ],
+        "none": 0.55
+      },
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            ".w......................................................................................................",
+            "..wwwwww................................................................................................",
+            ".....wwwwwww.............................................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww............",
+            "........wwwwww.....................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww......",
+            "...........wwwww........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwewwwwwwwwwwww",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+            "...........wwwww.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddddddddddddw.",
+            "........wwwwww............wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW...",
+            ".....wwwwwww........................wwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.....",
+            "..wwwwww.......................................wwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.........",
+            ".w...........................................................WWWwwwwwwwwwwwWWWWWWWWWWWWWWWW.............",
+            ".............................................................wwwwwwwwww.................................",
+            "..........................................................wwwwwww.......................................",
+            ".........................................................ww.............................................",
+            "........................................................................................................"
+          ],
+          "detailed": false,
+          "seconds": 0.4
+        },
+        {
+          "rows": [
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            ".ww......................................................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww............",
+            "...wwwwwww..........................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww......",
+            "......wwwwwwww.................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..",
+            "..........wwwwww.....wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwewwwwwwwwwwww",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddddddddddddw.",
+            "...........wwwww.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW...",
+            ".........wwwwww.................wwwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.....",
+            ".......wwwwww.................................wwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.........",
+            "....wwwwww...................................................WWWwwwwwwwwwwwWWWWWWWWWWWWWWWW.............",
+            "..wwww.......................................................wwwwwwwwww.................................",
+            ".w........................................................wwwwwww.......................................",
+            ".........................................................ww.............................................",
+            "........................................................................................................"
+          ],
+          "detailed": false,
+          "seconds": 0.4
+        },
+        {
+          "rows": [
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            ".........................................................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww............",
+            ".....................................wwww..wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww......",
+            ".wwwwwwwww.......................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..",
+            ".....wwwwwwwww............wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwewwwwwwwwwwww",
+            ".........wwwwwww...wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddddddddddddw.",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW...",
+            "...........wwwww........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.....",
+            ".........wwwwww..............................wwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.........",
+            ".......wwwww.................................................WWWwwwwwwwwwwwWWWWWWWWWWWWWWWW.............",
+            ".....wwwww...................................................wwwwwwwwww.................................",
+            "...wwww...................................................wwwwwww.......................................",
+            ".ww......................................................ww.............................................",
+            "........................................................................................................"
+          ],
+          "detailed": false,
+          "seconds": 0.4
+        },
+        {
+          "rows": [
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            ".........................................................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww............",
+            ".....................................wwww..wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww......",
+            ".wwwwww...........................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..",
+            "...wwwwwwwwww..............wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwewwwwwwwwwwww",
+            "........wwwwwwww....wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddddddddddddw.",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW...",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.....",
+            "..........wwwww..............................wwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.........",
+            "........wwwww................................................WWWwwwwwwwwwwwWWWWWWWWWWWWWWWW.............",
+            "......wwwww..................................................wwwwwwwwww.................................",
+            "....wwww..................................................wwwwwww.......................................",
+            "..www....................................................ww.............................................",
+            "........................................................................................................"
+          ],
+          "detailed": false,
+          "seconds": 0.4
+        },
+        {
+          "rows": [
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            ".........................................................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww............",
+            ".....................................wwww..wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww......",
+            ".wwwwwwwww.......................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..",
+            ".....wwwwwwwww............wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwewwwwwwwwwwww",
+            ".........wwwwwww...wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddddddddddddw.",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW...",
+            "...........wwwww........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.....",
+            ".........wwwwww..............................wwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.........",
+            ".......wwwww.................................................WWWwwwwwwwwwwwWWWWWWWWWWWWWWWW.............",
+            ".....wwwww...................................................wwwwwwwwww.................................",
+            "...wwww...................................................wwwwwww.......................................",
+            ".ww......................................................ww.............................................",
+            "........................................................................................................"
+          ],
+          "detailed": false,
+          "seconds": 0.4
+        },
+        {
+          "rows": [
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            ".ww......................................................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww............",
+            "...wwwwwww..........................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww......",
+            "......wwwwwwww.................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..",
+            "..........wwwwww.....wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwewwwwwwwwwwww",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddddddddddddw.",
+            "...........wwwww.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW...",
+            ".........wwwwww.................wwwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.....",
+            ".......wwwwww.................................wwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.........",
+            "....wwwwww...................................................WWWwwwwwwwwwwwWWWWWWWWWWWWWWWW.............",
+            "..wwww.......................................................wwwwwwwwww.................................",
+            ".w........................................................wwwwwww.......................................",
+            ".........................................................ww.............................................",
+            "........................................................................................................"
+          ],
+          "detailed": false,
+          "seconds": 0.4
+        },
+        {
+          "rows": [
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            ".w......................................................................................................",
+            "..wwwwww................................................................................................",
+            ".....wwwwwww.............................................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww............",
+            "........wwwwww.....................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww......",
+            "...........wwwww........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwewwwwwwwwwwww",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+            "...........wwwww.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddddddddddddw.",
+            "........wwwwww............wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW...",
+            ".....wwwwwww........................wwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.....",
+            "..wwwwww.......................................wwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.........",
+            ".w...........................................................WWWwwwwwwwwwwwWWWWWWWWWWWWWWWW.............",
+            ".............................................................wwwwwwwwww.................................",
+            "..........................................................wwwwwww.......................................",
+            ".........................................................ww.............................................",
+            "........................................................................................................"
+          ],
+          "detailed": false,
+          "seconds": 0.4
+        },
+        {
+          "rows": [
+            "........................................................................................................",
+            "........................................................................................................",
+            ".w......................................................................................................",
+            "..wwww..................................................................................................",
+            "....wwwwww..............................................................................................",
+            ".......wwwwww...........................................................................................",
+            ".........wwwwww......................ww..................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww............",
+            "...........wwwww.................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww......",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwewwwwwwwwwwww",
+            "..........wwwwww.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+            "......wwwwwwww..........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddddddddddddw.",
+            "...wwwwwww.....................wwwwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW...",
+            ".ww....................................wwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.....",
+            "................................................wwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.........",
+            ".............................................................WWWwwwwwwwwwwwWWWWWWWWWWWWWWWW.............",
+            ".............................................................wwwwwwwwww.................................",
+            "..........................................................wwwwwww.......................................",
+            ".........................................................ww.............................................",
+            "........................................................................................................"
+          ],
+          "detailed": false,
+          "seconds": 0.4
+        },
+        {
+          "rows": [
+            "........................................................................................................",
+            ".ww.....................................................................................................",
+            "...wwww.................................................................................................",
+            ".....wwwww..............................................................................................",
+            ".......wwwww............................................................................................",
+            ".........wwwwww.........................................................................................",
+            "...........wwwww.....................www.................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww............",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww......",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..",
+            ".........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwewwwwwwwwwwww",
+            ".....wwwwwwwww.......wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+            ".wwwwwwwww.................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddddddddddddw.",
+            ".................................wwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW...",
+            "........................................wwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.....",
+            ".................................................wwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.........",
+            ".............................................................WWWwwwwwwwwwwwWWWWWWWWWWWWWWWW.............",
+            ".............................................................wwwwwwwwww.................................",
+            "..........................................................wwwwwww.......................................",
+            ".........................................................ww.............................................",
+            "........................................................................................................"
+          ],
+          "detailed": false,
+          "seconds": 0.4
+        },
+        {
+          "rows": [
+            "........................................................................................................",
+            "..www...................................................................................................",
+            "....wwww................................................................................................",
+            "......wwwww.............................................................................................",
+            "........wwwww...........................................................................................",
+            "..........wwwww.........................................................................................",
+            "...........wwwww....................wwww.................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww............",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww......",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..",
+            "........wwwwwwww.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwewwwwwwwwwwww",
+            "...wwwwwwwwww.........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+            ".wwwwww.....................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddddddddddddw.",
+            "..................................wwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW...",
+            "........................................wwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.....",
+            ".................................................wwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.........",
+            ".............................................................WWWwwwwwwwwwwwWWWWWWWWWWWWWWWW.............",
+            ".............................................................wwwwwwwwww.................................",
+            "..........................................................wwwwwww.......................................",
+            ".........................................................ww.............................................",
+            "........................................................................................................"
+          ],
+          "detailed": false,
+          "seconds": 0.4
+        },
+        {
+          "rows": [
+            "........................................................................................................",
+            ".ww.....................................................................................................",
+            "...wwww.................................................................................................",
+            ".....wwwww..............................................................................................",
+            ".......wwwww............................................................................................",
+            ".........wwwwww.........................................................................................",
+            "...........wwwww.....................www.................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww............",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww......",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..",
+            ".........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwewwwwwwwwwwww",
+            ".....wwwwwwwww.......wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+            ".wwwwwwwww.................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddddddddddddw.",
+            ".................................wwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW...",
+            "........................................wwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.....",
+            ".................................................wwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.........",
+            ".............................................................WWWwwwwwwwwwwwWWWWWWWWWWWWWWWW.............",
+            ".............................................................wwwwwwwwww.................................",
+            "..........................................................wwwwwww.......................................",
+            ".........................................................ww.............................................",
+            "........................................................................................................"
+          ],
+          "detailed": false,
+          "seconds": 0.4
+        },
+        {
+          "rows": [
+            "........................................................................................................",
+            "........................................................................................................",
+            ".w......................................................................................................",
+            "..wwww..................................................................................................",
+            "....wwwwww..............................................................................................",
+            ".......wwwwww...........................................................................................",
+            ".........wwwwww......................ww..................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww............",
+            "...........wwwww.................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww......",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..",
+            "...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwewwwwwwwwwwww",
+            "..........wwwwww.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+            "......wwwwwwww..........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddddddddddddw.",
+            "...wwwwwww.....................wwwwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW...",
+            ".ww....................................wwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.....",
+            "................................................wwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.........",
+            ".............................................................WWWwwwwwwwwwwwWWWWWWWWWWWWWWWW.............",
+            ".............................................................wwwwwwwwww.................................",
+            "..........................................................wwwwwww.......................................",
+            ".........................................................ww.............................................",
+            "........................................................................................................"
+          ],
+          "detailed": false,
+          "seconds": 0.4
+        }
+      ]
+    },
+    {
+      "name": "hotAirBalloon",
+      "place": "sky",
+      "motion": "moving",
+      "time": "always",
+      "group": "wonder",
+      "festival": null,
+      "weights": [
+        1.7,
+        0.8,
+        0.0
+      ],
+      "slot": {
+        "members": [
+          "island",
+          "ufo",
+          "dragon",
+          "whale",
+          "hotAirBalloon"
+        ],
+        "none": 0.55
+      },
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "........................",
+            ".......fffuufffff.......",
+            "....fffuuuufffuuffff....",
+            "...fffuuuufffffuuffff...",
+            "..fffuuuuufffffuuuffff..",
+            ".ffffuuuuufffffuuufffff.",
+            ".ffffuuuuufffffuuufffff.",
+            "..fffuuuuufffffuuuffff..",
+            "...fffuuuufffffuuffff...",
+            "....fffuuuufffuuffff....",
+            "......hhffuufffff.h.....",
+            ".......h.........f......",
+            "........hhhhhhhhh.......",
+            ".........hhhhhhh........"
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "meteorShower",
+      "place": "sky",
+      "motion": "moving",
+      "time": "night",
+      "group": "single",
+      "festival": null,
+      "weights": [
+        0.0,
+        0.0,
+        0.12
+      ],
+      "slot": null,
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "....................nn..........",
+            "nn....................nn........",
+            "..nnnn..................mm......",
+            "......nnnnmm..............mm....",
+            "..........nnmm..............NN..",
+            ".............mNN................",
+            "..............nn................",
+            "...............nmm..............",
+            ".................mmm............",
+            "...................mN..........."
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "cat",
+      "place": "horizon",
+      "motion": "still",
+      "time": "always",
+      "group": "single",
+      "festival": null,
+      "weights": [
+        0.7,
+        1.2,
+        1.6
+      ],
+      "slot": {
+        "members": [
+          "cat",
+          "dog"
+        ],
+        "none": 0.68
+      },
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "......................",
+            "...h..................",
+            "...hhh...h...........h",
+            "...hhhhhhh...........h",
+            "...hLhhhuuuuhh.......h",
+            "...hhhhhhhhhuuuu.....h",
+            "...hhhhhhhhhhhhhh...h.",
+            "......hhhhhhhhhhhhhh..",
+            "....hh..hhhhhh........",
+            "....hh..hhhhhh........"
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "dog",
+      "place": "horizon",
+      "motion": "still",
+      "time": "always",
+      "group": "single",
+      "festival": null,
+      "weights": [
+        1.3,
+        0.9,
+        0.5
+      ],
+      "slot": {
+        "members": [
+          "cat",
+          "dog"
+        ],
+        "none": 0.68
+      },
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "........................",
+            "...............hh.......",
+            "..............hhhhu.....",
+            "..............hhhhuun...",
+            ".hhh....hhhhhhhhhhuuq...",
+            "....hhhhhhhhhhuhhuqqqqq.",
+            ".....hhhhhhhhhhhuuqqqqq.",
+            "......hhhhhhhhhhu.......",
+            "......hhhhhhhhhh........",
+            "......hhhhhhhhhh........"
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "name": "fireworks",
+      "place": "sky",
+      "motion": "moving",
+      "time": "newYear",
+      "group": "single",
+      "festival": "newYear",
+      "weights": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slot": null,
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "........................",
+            "........................",
+            ".........L.L.L..........",
+            "....m..f.L...L.f..m.....",
+            "........................",
+            ".....m.....L.....m......",
+            "........................",
+            "....m..f.f...f.f..m.....",
+            ".........L.L.L..........",
+            "........................",
+            "........................",
+            "........................"
+          ],
+          "detailed": false,
+          "seconds": 1.6
+        },
+        {
+          "rows": [
+            "..................................",
+            "..................................",
+            "..................................",
+            "............L..uLL..L.............",
+            ".........fu...........uu..........",
+            "....m.......f.......f.......m.....",
+            "..................................",
+            "..................................",
+            ".......mu.......L.......uu........",
+            "..................................",
+            "..................................",
+            "....m.......f.......f.......m.....",
+            ".........fu...........uu..........",
+            "............L..uLL..L.............",
+            "..................................",
+            "..................................",
+            "..................................",
+            ".................................."
+          ],
+          "detailed": false,
+          "seconds": 3.9
+        }
+      ]
+    },
+    {
+      "name": "easterRabbit",
+      "place": "horizon",
+      "motion": "moving",
+      "time": "easter",
+      "group": "single",
+      "festival": "easter",
+      "weights": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slot": null,
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "......#.#.",
+            "......#.#.",
+            ".....#####",
+            "..######k#",
+            "########vv",
+            ".#######yy",
+            "..####..##",
+            "..####..##"
+          ],
+          "detailed": false,
+          "seconds": 3.7
+        },
+        {
+          "rows": [
+            "........#.",
+            "....##..#.",
+            ".....#####",
+            "..######k#",
+            "########vv",
+            ".#######yy",
+            "..####..##",
+            "..####..##"
+          ],
+          "detailed": false,
+          "seconds": 0.3
+        },
+        {
+          "rows": [
+            "....#.....",
+            ".....##...",
+            "......####",
+            ".#######k#",
+            "##########",
+            ".##.vv.##.",
+            "#...yy..#.",
+            ".........."
+          ],
+          "detailed": false,
+          "seconds": 0.5
+        }
+      ]
+    },
+    {
+      "name": "clown",
+      "place": "horizon",
+      "motion": "still",
+      "time": "aprilFools",
+      "group": "performer",
+      "festival": "aprilFools",
+      "weights": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slot": null,
+      "withoutTree": false,
+      "withTree": false,
+      "frames": [
+        {
+          "rows": [
+            "...........nnn......",
+            ".........nnnnn......",
+            ".......nnnnnnnn.....",
+            "....nnnnnnnnnnn.....",
+            ".....qqqqqfqqqq.....",
+            "......qqqqqqqq......",
+            "......mqqqqqqm......",
+            ".....mmmmmmmmmm.....",
+            "..mmffmmmmmmmmffmm..",
+            "..mmffmmmmmmmmffmm.."
+          ],
+          "detailed": false,
+          "seconds": 0.0
+        }
+      ]
+    }
+  ],
+  "samples": [
+    {
+      "without": [],
+      "chances": {
+        "tree": [
+          0.65,
+          0.65,
+          0.65
+        ],
+        "owl": [
+          0.0,
+          0.0,
+          0.45499999999999996
+        ],
+        "rabbit": [
+          0.6,
+          0.6,
+          0.4
+        ],
+        "stargazer": [
+          0.0,
+          0.25,
+          0.2857142857142857
+        ],
+        "wizard": [
+          0.5,
+          0.25,
+          0.21428571428571427
+        ],
+        "cloud": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "island": [
+          0.09574468085106382,
+          0.09782608695652174,
+          0.10465116279069767
+        ],
+        "ufo": [
+          0.03829787234042553,
+          0.09782608695652174,
+          0.16744186046511628
+        ],
+        "dragon": [
+          0.09574468085106382,
+          0.09782608695652174,
+          0.10465116279069767
+        ],
+        "rainbow": [
+          0.08,
+          0.0,
+          0.0
+        ],
+        "christmasTree": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "santa": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "pumpkinLantern": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "blackCat": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "bats": [
+          0.22499999999999998,
+          0.22499999999999998,
+          0.22499999999999998
+        ],
+        "ghost": [
+          0.22499999999999998,
+          0.22499999999999998,
+          0.22499999999999998
+        ],
+        "skeleton": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "vampire": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "witch": [
+          0.0,
+          0.0,
+          0.03
+        ],
+        "lighthouse": [
+          0.06562499999999999,
+          0.14318181818181813,
+          0.21477272727272725
+        ],
+        "windmill": [
+          0.19687500000000002,
+          0.1193181818181818,
+          0.04772727272727273
+        ],
+        "whale": [
+          0.05744680851063829,
+          0.0782608695652174,
+          0.07325581395348836
+        ],
+        "hotAirBalloon": [
+          0.1627659574468085,
+          0.0782608695652174,
+          0.0
+        ],
+        "meteorShower": [
+          0.0,
+          0.0,
+          0.12
+        ],
+        "cat": [
+          0.11199999999999997,
+          0.18285714285714283,
+          0.24380952380952375
+        ],
+        "dog": [
+          0.20799999999999996,
+          0.13714285714285712,
+          0.07619047619047617
+        ],
+        "fireworks": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "easterRabbit": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "clown": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "witch": {
+        "halloween": 0.8,
+        "walpurgis": 1.0
+      }
+    },
+    {
+      "without": [
+        "dragon"
+      ],
+      "chances": {
+        "tree": [
+          0.65,
+          0.65,
+          0.65
+        ],
+        "owl": [
+          0.0,
+          0.0,
+          0.45499999999999996
+        ],
+        "rabbit": [
+          0.6,
+          0.6,
+          0.4
+        ],
+        "stargazer": [
+          0.0,
+          0.25,
+          0.2857142857142857
+        ],
+        "wizard": [
+          0.5,
+          0.25,
+          0.21428571428571427
+        ],
+        "cloud": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "island": [
+          0.1216216216216216,
+          0.125,
+          0.13636363636363635
+        ],
+        "ufo": [
+          0.048648648648648644,
+          0.125,
+          0.2181818181818182
+        ],
+        "dragon": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rainbow": [
+          0.08,
+          0.0,
+          0.0
+        ],
+        "christmasTree": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "santa": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "pumpkinLantern": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "blackCat": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "bats": [
+          0.22499999999999998,
+          0.22499999999999998,
+          0.22499999999999998
+        ],
+        "ghost": [
+          0.22499999999999998,
+          0.22499999999999998,
+          0.22499999999999998
+        ],
+        "skeleton": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "vampire": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "witch": [
+          0.0,
+          0.0,
+          0.03
+        ],
+        "lighthouse": [
+          0.06562499999999999,
+          0.14318181818181813,
+          0.21477272727272725
+        ],
+        "windmill": [
+          0.19687500000000002,
+          0.1193181818181818,
+          0.04772727272727273
+        ],
+        "whale": [
+          0.07297297297297296,
+          0.1,
+          0.09545454545454544
+        ],
+        "hotAirBalloon": [
+          0.20675675675675673,
+          0.1,
+          0.0
+        ],
+        "meteorShower": [
+          0.0,
+          0.0,
+          0.12
+        ],
+        "cat": [
+          0.11199999999999997,
+          0.18285714285714283,
+          0.24380952380952375
+        ],
+        "dog": [
+          0.20799999999999996,
+          0.13714285714285712,
+          0.07619047619047617
+        ],
+        "fireworks": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "easterRabbit": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "clown": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "witch": {
+        "halloween": 0.8,
+        "walpurgis": 1.0
+      }
+    },
+    {
+      "without": [
+        "tree"
+      ],
+      "chances": {
+        "tree": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "owl": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rabbit": [
+          0.6,
+          0.6,
+          0.4
+        ],
+        "stargazer": [
+          0.0,
+          0.25,
+          0.2857142857142857
+        ],
+        "wizard": [
+          0.5,
+          0.25,
+          0.21428571428571427
+        ],
+        "cloud": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "island": [
+          0.09574468085106382,
+          0.09782608695652174,
+          0.10465116279069767
+        ],
+        "ufo": [
+          0.03829787234042553,
+          0.09782608695652174,
+          0.16744186046511628
+        ],
+        "dragon": [
+          0.09574468085106382,
+          0.09782608695652174,
+          0.10465116279069767
+        ],
+        "rainbow": [
+          0.08,
+          0.0,
+          0.0
+        ],
+        "christmasTree": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "santa": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "pumpkinLantern": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "blackCat": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "bats": [
+          0.22499999999999998,
+          0.22499999999999998,
+          0.22499999999999998
+        ],
+        "ghost": [
+          0.22499999999999998,
+          0.22499999999999998,
+          0.22499999999999998
+        ],
+        "skeleton": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "vampire": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "witch": [
+          0.0,
+          0.0,
+          0.03
+        ],
+        "lighthouse": [
+          0.1875,
+          0.409090909090909,
+          0.6136363636363636
+        ],
+        "windmill": [
+          0.5625000000000001,
+          0.3409090909090909,
+          0.13636363636363638
+        ],
+        "whale": [
+          0.05744680851063829,
+          0.0782608695652174,
+          0.07325581395348836
+        ],
+        "hotAirBalloon": [
+          0.1627659574468085,
+          0.0782608695652174,
+          0.0
+        ],
+        "meteorShower": [
+          0.0,
+          0.0,
+          0.12
+        ],
+        "cat": [
+          0.11199999999999997,
+          0.18285714285714283,
+          0.24380952380952375
+        ],
+        "dog": [
+          0.20799999999999996,
+          0.13714285714285712,
+          0.07619047619047617
+        ],
+        "fireworks": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "easterRabbit": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "clown": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "witch": {
+        "halloween": 0.8,
+        "walpurgis": 1.0
+      }
+    },
+    {
+      "without": [
+        "stargazer",
+        "wizard"
+      ],
+      "chances": {
+        "tree": [
+          0.65,
+          0.65,
+          0.65
+        ],
+        "owl": [
+          0.0,
+          0.0,
+          0.45499999999999996
+        ],
+        "rabbit": [
+          0.6,
+          0.6,
+          0.4
+        ],
+        "stargazer": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "wizard": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cloud": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "island": [
+          0.09574468085106382,
+          0.09782608695652174,
+          0.10465116279069767
+        ],
+        "ufo": [
+          0.03829787234042553,
+          0.09782608695652174,
+          0.16744186046511628
+        ],
+        "dragon": [
+          0.09574468085106382,
+          0.09782608695652174,
+          0.10465116279069767
+        ],
+        "rainbow": [
+          0.08,
+          0.0,
+          0.0
+        ],
+        "christmasTree": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "santa": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "pumpkinLantern": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "blackCat": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "bats": [
+          0.22499999999999998,
+          0.22499999999999998,
+          0.22499999999999998
+        ],
+        "ghost": [
+          0.22499999999999998,
+          0.22499999999999998,
+          0.22499999999999998
+        ],
+        "skeleton": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "vampire": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "witch": [
+          0.0,
+          0.0,
+          0.03
+        ],
+        "lighthouse": [
+          0.06562499999999999,
+          0.14318181818181813,
+          0.21477272727272725
+        ],
+        "windmill": [
+          0.19687500000000002,
+          0.1193181818181818,
+          0.04772727272727273
+        ],
+        "whale": [
+          0.05744680851063829,
+          0.0782608695652174,
+          0.07325581395348836
+        ],
+        "hotAirBalloon": [
+          0.1627659574468085,
+          0.0782608695652174,
+          0.0
+        ],
+        "meteorShower": [
+          0.0,
+          0.0,
+          0.12
+        ],
+        "cat": [
+          0.11199999999999997,
+          0.18285714285714283,
+          0.24380952380952375
+        ],
+        "dog": [
+          0.20799999999999996,
+          0.13714285714285712,
+          0.07619047619047617
+        ],
+        "fireworks": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "easterRabbit": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "clown": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "witch": {
+        "halloween": 0.8,
+        "walpurgis": 1.0
+      }
+    },
+    {
+      "without": [
+        "stargazer",
+        "lighthouse",
+        "cat",
+        "bats",
+        "skeleton",
+        "witch"
+      ],
+      "chances": {
+        "tree": [
+          0.65,
+          0.65,
+          0.65
+        ],
+        "owl": [
+          0.0,
+          0.0,
+          0.45499999999999996
+        ],
+        "rabbit": [
+          0.6,
+          0.6,
+          0.4
+        ],
+        "stargazer": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "wizard": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "cloud": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "island": [
+          0.09574468085106382,
+          0.09782608695652174,
+          0.10465116279069767
+        ],
+        "ufo": [
+          0.03829787234042553,
+          0.09782608695652174,
+          0.16744186046511628
+        ],
+        "dragon": [
+          0.09574468085106382,
+          0.09782608695652174,
+          0.10465116279069767
+        ],
+        "rainbow": [
+          0.08,
+          0.0,
+          0.0
+        ],
+        "christmasTree": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "santa": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "pumpkinLantern": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "blackCat": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "bats": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ghost": [
+          0.44999999999999996,
+          0.44999999999999996,
+          0.44999999999999996
+        ],
+        "skeleton": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "vampire": [
+          0.8,
+          0.8,
+          0.8
+        ],
+        "witch": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lighthouse": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "windmill": [
+          0.26249999999999996,
+          0.26249999999999996,
+          0.2625
+        ],
+        "whale": [
+          0.05744680851063829,
+          0.0782608695652174,
+          0.07325581395348836
+        ],
+        "hotAirBalloon": [
+          0.1627659574468085,
+          0.0782608695652174,
+          0.0
+        ],
+        "meteorShower": [
+          0.0,
+          0.0,
+          0.12
+        ],
+        "cat": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "dog": [
+          0.31999999999999995,
+          0.31999999999999995,
+          0.31999999999999995
+        ],
+        "fireworks": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "easterRabbit": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "clown": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "witch": {
+        "halloween": 0.0,
+        "walpurgis": 0.0
+      }
+    },
+    {
+      "without": [
+        "windmill",
+        "tree",
+        "ufo",
+        "island",
+        "whale",
+        "hotAirBalloon"
+      ],
+      "chances": {
+        "tree": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "owl": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rabbit": [
+          0.6,
+          0.6,
+          0.4
+        ],
+        "stargazer": [
+          0.0,
+          0.25,
+          0.2857142857142857
+        ],
+        "wizard": [
+          0.5,
+          0.25,
+          0.21428571428571427
+        ],
+        "cloud": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "island": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ufo": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "dragon": [
+          0.44999999999999996,
+          0.44999999999999996,
+          0.44999999999999996
+        ],
+        "rainbow": [
+          0.08,
+          0.0,
+          0.0
+        ],
+        "christmasTree": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "santa": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "pumpkinLantern": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "blackCat": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "bats": [
+          0.22499999999999998,
+          0.22499999999999998,
+          0.22499999999999998
+        ],
+        "ghost": [
+          0.22499999999999998,
+          0.22499999999999998,
+          0.22499999999999998
+        ],
+        "skeleton": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "vampire": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "witch": [
+          0.0,
+          0.0,
+          0.03
+        ],
+        "lighthouse": [
+          0.75,
+          0.75,
+          0.75
+        ],
+        "windmill": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "whale": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "hotAirBalloon": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "meteorShower": [
+          0.0,
+          0.0,
+          0.12
+        ],
+        "cat": [
+          0.11199999999999997,
+          0.18285714285714283,
+          0.24380952380952375
+        ],
+        "dog": [
+          0.20799999999999996,
+          0.13714285714285712,
+          0.07619047619047617
+        ],
+        "fireworks": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "easterRabbit": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "clown": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "witch": {
+        "halloween": 0.8,
+        "walpurgis": 1.0
+      }
+    }
+  ]
+}

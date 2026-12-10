@@ -1,0 +1,143 @@
+import { useState, type KeyboardEvent } from 'react';
+import { supports, type Api } from '../api.ts';
+import { Controls } from '../features/models/Controls.tsx';
+import { Icon, Menu } from './Menu.tsx';
+import { Select } from './Select.tsx';
+import type { useController } from './useController.ts';
+
+/** Enter sends and Shift+Enter breaks the line, but not where Enter belongs to an input method or to a touch keyboard. */
+export function sends(event: KeyboardEvent<HTMLTextAreaElement>) {
+  return (
+    event.key === 'Enter' &&
+    !event.shiftKey &&
+    !event.defaultPrevented &&
+    !event.nativeEvent.isComposing &&
+    matchMedia('(pointer: fine)').matches
+  );
+}
+
+type Controller = ReturnType<typeof useController>;
+
+/** What a new Session runs with. */
+function Options({ api, app }: { api: Api; app: Controller }) {
+  const { t, chosenRecipe, sessionModelContract, worktree } = app;
+  return (
+    <div className="create-form">
+      <label>
+        {t('recipe')}
+        <Select value={app.recipe} onChange={(event) => app.setRecipe(event.target.value)}>
+          {app.catalog.map(({ recipe }) => (
+            <option key={recipe.id} value={recipe.id}>
+              {recipe.id}
+            </option>
+          ))}
+        </Select>
+      </label>
+      {chosenRecipe && chosenRecipe.selectableModels.length > 0 && (
+        <label>
+          {t('conversationModel')}
+          <Select value={app.sessionModel} onChange={(event) => app.setSessionModel(event.target.value)}>
+            <option value="">{t('sessionModelDefault')}</option>
+            {chosenRecipe.selectableModels.map((id) => (
+              <option key={id}>{id}</option>
+            ))}
+          </Select>
+        </label>
+      )}
+      {sessionModelContract && (
+        <Controls
+          t={t}
+          controls={sessionModelContract.controls}
+          fields={app.controlFields}
+          setFields={app.setControlFields}
+          pinned={chosenRecipe?.pinnedControls}
+        />
+      )}
+      {app.workspaces.length > 1 && (
+        <label>
+          {t('workspace')}
+          <Select value={app.workspace} onChange={(event) => app.setWorkspace(event.target.value)}>
+            {app.workspaces.map((id) => (
+              <option key={id}>{id}</option>
+            ))}
+          </Select>
+        </label>
+      )}
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={worktree !== null}
+          onChange={(event) => app.setWorktree(event.target.checked ? '' : null)}
+        />
+        {t('worktreeNew')}
+      </label>
+      {worktree !== null && (
+        <label>
+          {t('worktreeNameOptional')}
+          <input value={worktree} onChange={(event) => app.setWorktree(event.target.value)} />
+        </label>
+      )}
+      {supports(api, 'anonymousSessions') && (
+        <label className="checkbox" title={t('anonymousSessionHint')}>
+          <input type="checkbox" checked={app.anonymous} onChange={(event) => app.setAnonymous(event.target.checked)} />
+          {t('anonymousSessionOption')}
+        </label>
+      )}
+      {supports(api, 'approvalModes') && api.holds('approvals:auto') && (
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={app.approveAll}
+            onChange={(event) => app.setApproveAll(event.target.checked)}
+          />
+          {t('approvalModeApproveAll')}
+        </label>
+      )}
+    </div>
+  );
+}
+
+/** Writing the first message creates the Session that answers it. */
+export function NewSession({ api, app }: { api: Api; app: Controller }) {
+  const { t } = app;
+  const [text, setText] = useState('');
+  if (!api.holds('sessions:write')) return null;
+  const ready = !app.busy && !!app.recipe && !!app.workspace && !!text.trim();
+  const marks = [
+    ...(app.workspaces.length > 1 ? [app.workspace] : []),
+    ...(app.worktree === null ? [] : [t('worktreeNew')]),
+    ...(app.anonymous ? [t('anonymousSession')] : []),
+    ...(app.approveAll ? [t('approvalModeApproveAll')] : []),
+  ];
+  return (
+    <form
+      className="composer new-session"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ready) void app.begin(text);
+      }}
+    >
+      <textarea
+        autoFocus
+        aria-label={t('message')}
+        placeholder={t('message')}
+        rows={2}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (!sends(event)) return;
+          event.preventDefault();
+          if (ready) event.currentTarget.form?.requestSubmit();
+        }}
+      />
+      <div className="composer-row">
+        <Menu panel label={t('options')} content={<Options api={api} app={app} />}>
+          <span>{[app.recipe, ...marks].join(' · ')}</span>
+        </Menu>
+        <button className="icon-button primary" disabled={!ready} aria-label={t('send')} title={t('send')}>
+          <Icon name="send" />
+        </button>
+      </div>
+    </form>
+  );
+}

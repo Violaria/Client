@@ -1,0 +1,8 @@
+[
+  {"name":"next event", "cursor":"0", "sequence":"1", "type":"session.state", "result":"accepted"},
+  {"name":"duplicate", "cursor":"2", "sequence":"2", "type":"run.state", "result":"duplicate"},
+  {"name":"gap", "cursor":"2", "sequence":"4", "type":"run.state", "result":"error"},
+  {"name":"unknown critical", "cursor":"0", "sequence":"1", "type":"future.critical", "result":"error"},
+  {"name":"optional extension", "cursor":"0", "sequence":"1", "type":"extension.example", "result":"accepted"},
+  {"name":"above JavaScript integer range", "cursor":"9007199254740992", "sequence":"9007199254740993", "type":"run.state", "result":"accepted"}
+]

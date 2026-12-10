@@ -1,0 +1,117 @@
+import { useEffect, useRef } from 'react';
+import { Api, supports } from '../api.ts';
+import type { Translate } from '../l10n.ts';
+import type { Tab } from './useController.ts';
+
+const groups = [
+  { label: 'workbenchToolbar', tabs: ['hosts', 'sessions', 'memory'] },
+  { label: 'hostService', tabs: ['gateway', 'models', 'mcp', 'hooks', 'permissions', 'research', 'knowledge'] },
+  { label: 'configuration', tabs: ['configuration', 'triggers', 'access', 'stage'] },
+] as const;
+
+const labels = {
+  hosts: 'hostTitle',
+  sessions: 'sessions',
+  memory: 'sourceMemoryTitle',
+  models: 'modelsTitle',
+  gateway: 'gatewayTitle',
+  mcp: 'mcpTitle',
+  hooks: 'hookTitle',
+  permissions: 'permissionRuleTitle',
+  research: 'researchTitle',
+  knowledge: 'knowledgeTitle',
+  configuration: 'configuration',
+  triggers: 'triggers',
+  access: 'accessTitle',
+  stage: 'stageTitle',
+} as const;
+
+const symbols: Record<Tab, string> = {
+  hosts: 'M3 4h14v5H3z M3 12h14v5H3z M5 6.5h2 M5 14.5h2',
+  sessions: 'M3 3h14v11H8l-5 3z M6 7h8 M6 10h5',
+  memory: 'M3 4q4-2 7 1 3-3 7-1v12q-4-2-7 1-3-3-7-1z M10 5v12',
+  models: 'M10 2l7 4v8l-7 4-7-4V6z M3 6l7 4 7-4 M10 10v8',
+  gateway: 'M3 10h4c4 0 2-6 7-6h3 M7 10c4 0 2 6 7 6h3 M14 2l3 2-3 2 M14 14l3 2-3 2',
+  mcp: 'M6 3v4m7-4v4 M4 7h11v2a5.5 5.5 0 0 1-11 0z M9.5 15v3',
+  permissions: 'M10 2l7 3v5q0 5-7 8-7-3-7-8V5z M7 10l2 2 4-4',
+  hooks: 'M11 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z M11 6v7a4 4 0 0 1-8 0v-2 M1 13l2-2 2 2',
+  knowledge: 'M4 4a2 2 0 0 1 2-2h10v16H6a2 2 0 0 1-2-2z M4 16a2 2 0 0 1 2-2h10 M8 6h5',
+  research: 'M14 8a6 6 0 1 1-12 0 6 6 0 0 1 12 0z M13 13l5 5',
+  configuration: 'M3 5h5m4 0h5 M3 10h9m4 0h1 M3 15h2m4 0h8 M8 3v4 M13 8v4 M6 13v4',
+  triggers: 'M11 2L4 11h5l-1 7 8-10h-6z',
+  access: 'M10 2l7 3v5q0 4-7 8-7-4-7-8V5z M7 10l2 2 4-5',
+  stage: 'M2 16h16 M3 13l4-5 5 6 M12 11l2-2 3 4 M14 2v4 M12 4h4',
+};
+
+export function tabFromLocation(): Tab {
+  const params = new URLSearchParams(location.search),
+    value = params.get('tab');
+  // Earlier links opened the research catalog as a configuration view.
+  if (value === 'configuration' && params.get('view') === 'research') return 'research';
+  return value && Object.hasOwn(labels, value) ? (value as Tab) : 'sessions';
+}
+
+function availableTabs(api: Api): Record<Tab, boolean> {
+  return {
+    hosts: true,
+    sessions: api.holds('sessions:read'),
+    memory: api.holds('memory:read'),
+    models: api.holds('models:read'),
+    configuration: api.holds('configuration:read'),
+    triggers: api.holds('triggers:read'),
+    access: true,
+    gateway: supports(api, 'modelGatewayManagement') && api.holds('gateway:read'),
+    mcp: supports(api, 'mcpTools') && api.holds('configuration:read'),
+    permissions: supports(api, 'permissionRules') && api.holds('sessions:read'),
+    hooks: supports(api, 'agentHooks') && api.holds('configuration:read'),
+    research: supports(api, 'researchProviders') && api.holds('configuration:read'),
+    knowledge: supports(api, 'modelGatewayManagement') && api.holds('configuration:read') && api.holds('gateway:read'),
+    stage: supports(api, 'stageSettings') && api.holds('configuration:read'),
+  };
+}
+
+export function activeTab(api: Api, tab: Tab): Tab {
+  const available = availableTabs(api);
+  if (available[tab]) return tab;
+  return available.sessions ? 'sessions' : available.models ? 'models' : 'access';
+}
+
+export function Navigation({ api, tab, select, t }: { api: Api; tab: Tab; select: (tab: Tab) => void; t: Translate }) {
+  const rail = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const strip = rail.current;
+    const item = strip?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!strip || !item) return;
+    const reveal = () => {
+      const bounds = strip.getBoundingClientRect();
+      const current = item.getBoundingClientRect();
+      if (current.left < bounds.left) strip.scrollLeft += current.left - bounds.left;
+      else if (current.right > bounds.right) strip.scrollLeft += current.right - bounds.right;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(strip);
+    observer.observe(item);
+    return () => observer.disconnect();
+  }, [tab]);
+  const available = availableTabs(api);
+  return (
+    <nav ref={rail} className="rail" aria-label={t('workbenchToolbar')}>
+      {groups.map((group) => {
+        const items = group.tabs.filter((item) => available[item]);
+        return items.length ? (
+          <div className="nav-group" key={group.label}>
+            {items.map((item) => (
+              <button key={item} aria-current={item === tab ? 'page' : undefined} onClick={() => select(item)}>
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d={symbols[item]} />
+                </svg>
+                {t(labels[item])}
+              </button>
+            ))}
+          </div>
+        ) : null;
+      })}
+    </nav>
+  );
+}

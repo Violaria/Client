@@ -1,0 +1,66 @@
+[
+  {
+    "name": "unicode",
+    "chunks": [
+      "5A==",
+      "uK0=",
+      "5paHIGXMgQ=="
+    ],
+    "filtered": "中文 é",
+    "screen": "中文 é"
+  },
+  {
+    "name": "cursor",
+    "chunks": [
+      "aGVsbG8bWw==",
+      "MTsxSFg="
+    ],
+    "filtered": "hello\u001b[1;1HX",
+    "screen": "Xello"
+  },
+  {
+    "name": "color",
+    "chunks": [
+      "G1szMW1yZWQbWzBt"
+    ],
+    "filtered": "\u001b[31mred\u001b[0m",
+    "screen": "red"
+  },
+  {
+    "name": "alternate",
+    "chunks": [
+      "bWFpbhtbPzEwNDlob3RoZXI=",
+      "G1s/MTA0OWw="
+    ],
+    "filtered": "main\u001b[?1049hother\u001b[?1049l",
+    "screen": "main"
+  },
+  {
+    "name": "strings",
+    "chunks": [
+      "QRtdNTI7Yzs=",
+      "U0VDUkVUB0IbUGdyYXBoaWNz",
+      "G1xDG19oaWRkZW4bXEQbXnByaXZhdGUbXEUbWHNlY3JldBtcRgc="
+    ],
+    "filtered": "ABCDEF",
+    "screen": "ABCDEF"
+  },
+  {
+    "name": "c1",
+    "chunks": [
+      "QcKdNTI7YztzZWNyZXQ=",
+      "wpxCwpBwYXlsb2FkwpxD"
+    ],
+    "filtered": "ABC",
+    "screen": "ABC"
+  },
+  {
+    "name": "escapeControls",
+    "chunks": [
+      "QRsH",
+      "XTUyO2M7cHJpdmF0ZQdCGwpdMDt0aXRsZQdD"
+    ],
+    "filtered": "ABC",
+    "screen": "ABC"
+  }
+]

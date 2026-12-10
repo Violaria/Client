@@ -1,0 +1,12 @@
+target/
+node_modules/
+dist/
+coverage/
+*.log
+.env
+
+__pycache__/
+
+# Build products of tools/validators.mjs
+web/src/validators.js
+web/src/validators.d.ts

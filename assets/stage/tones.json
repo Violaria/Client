@@ -1,0 +1,352 @@
+[
+  {
+    "pixel": "#",
+    "colour": [
+      228,
+      228,
+      236
+    ],
+    "entry": 254,
+    "light": false
+  },
+  {
+    "pixel": "s",
+    "colour": [
+      175,
+      175,
+      215
+    ],
+    "entry": 146,
+    "light": false
+  },
+  {
+    "pixel": "k",
+    "colour": [
+      38,
+      38,
+      58
+    ],
+    "entry": 236,
+    "light": false
+  },
+  {
+    "pixel": "r",
+    "colour": [
+      205,
+      52,
+      56
+    ],
+    "entry": 160,
+    "light": false
+  },
+  {
+    "pixel": "R",
+    "colour": [
+      144,
+      42,
+      61
+    ],
+    "entry": 124,
+    "light": false
+  },
+  {
+    "pixel": "g",
+    "colour": [
+      70,
+      160,
+      90
+    ],
+    "entry": 71,
+    "light": false
+  },
+  {
+    "pixel": "G",
+    "colour": [
+      30,
+      110,
+      64
+    ],
+    "entry": 65,
+    "light": false
+  },
+  {
+    "pixel": "l",
+    "colour": [
+      125,
+      177,
+      97
+    ],
+    "entry": 107,
+    "light": false
+  },
+  {
+    "pixel": "t",
+    "colour": [
+      70,
+      164,
+      151
+    ],
+    "entry": 73,
+    "light": false
+  },
+  {
+    "pixel": "T",
+    "colour": [
+      43,
+      113,
+      117
+    ],
+    "entry": 66,
+    "light": false
+  },
+  {
+    "pixel": "b",
+    "colour": [
+      150,
+      104,
+      62
+    ],
+    "entry": 130,
+    "light": false
+  },
+  {
+    "pixel": "B",
+    "colour": [
+      100,
+      68,
+      44
+    ],
+    "entry": 94,
+    "light": false
+  },
+  {
+    "pixel": "*",
+    "colour": [
+      238,
+      198,
+      96
+    ],
+    "entry": 221,
+    "light": true
+  },
+  {
+    "pixel": "y",
+    "colour": [
+      214,
+      170,
+      80
+    ],
+    "entry": 179,
+    "light": false
+  },
+  {
+    "pixel": "o",
+    "colour": [
+      222,
+      135,
+      60
+    ],
+    "entry": 172,
+    "light": false
+  },
+  {
+    "pixel": "p",
+    "colour": [
+      238,
+      196,
+      164
+    ],
+    "entry": 223,
+    "light": false
+  },
+  {
+    "pixel": "a",
+    "colour": [
+      186,
+      143,
+      99
+    ],
+    "entry": 137,
+    "light": false
+  },
+  {
+    "pixel": "v",
+    "colour": [
+      135,
+      100,
+      205
+    ],
+    "entry": 98,
+    "light": false
+  },
+  {
+    "pixel": "V",
+    "colour": [
+      92,
+      64,
+      150
+    ],
+    "entry": 61,
+    "light": false
+  },
+  {
+    "pixel": "c",
+    "colour": [
+      150,
+      215,
+      225
+    ],
+    "entry": 152,
+    "light": true
+  },
+  {
+    "pixel": "!",
+    "colour": [
+      255,
+      80,
+      64
+    ],
+    "entry": 196,
+    "light": true
+  },
+  {
+    "pixel": "w",
+    "colour": [
+      30,
+      78,
+      168
+    ],
+    "entry": 25,
+    "light": true
+  },
+  {
+    "pixel": "W",
+    "colour": [
+      92,
+      136,
+      212
+    ],
+    "entry": 68,
+    "light": true
+  },
+  {
+    "pixel": "d",
+    "colour": [
+      16,
+      36,
+      120
+    ],
+    "entry": 19,
+    "light": true
+  },
+  {
+    "pixel": "e",
+    "colour": [
+      232,
+      240,
+      255
+    ],
+    "entry": 189,
+    "light": true
+  },
+  {
+    "pixel": "n",
+    "colour": [
+      82,
+      95,
+      117
+    ],
+    "entry": 60,
+    "light": false
+  },
+  {
+    "pixel": "m",
+    "colour": [
+      125,
+      143,
+      150
+    ],
+    "entry": 109,
+    "light": false
+  },
+  {
+    "pixel": "i",
+    "colour": [
+      102,
+      144,
+      135
+    ],
+    "entry": 72,
+    "light": false
+  },
+  {
+    "pixel": "j",
+    "colour": [
+      65,
+      97,
+      89
+    ],
+    "entry": 65,
+    "light": false
+  },
+  {
+    "pixel": "h",
+    "colour": [
+      170,
+      131,
+      92
+    ],
+    "entry": 137,
+    "light": false
+  },
+  {
+    "pixel": "u",
+    "colour": [
+      197,
+      164,
+      119
+    ],
+    "entry": 180,
+    "light": false
+  },
+  {
+    "pixel": "f",
+    "colour": [
+      153,
+      99,
+      97
+    ],
+    "entry": 131,
+    "light": false
+  },
+  {
+    "pixel": "q",
+    "colour": [
+      207,
+      194,
+      170
+    ],
+    "entry": 187,
+    "light": false
+  },
+  {
+    "pixel": "L",
+    "colour": [
+      227,
+      191,
+      132
+    ],
+    "entry": 222,
+    "light": true
+  },
+  {
+    "pixel": "N",
+    "colour": [
+      172,
+      191,
+      197
+    ],
+    "entry": 152,
+    "light": true
+  }
+]

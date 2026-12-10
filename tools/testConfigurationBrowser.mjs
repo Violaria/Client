@@ -1,0 +1,50 @@
+import { openModule, chooseConfig, pick, editCode, addOptional, removeOptional, saved, failureCode, dismissFailures } from './sessionBrowser.mjs';
+import {chromium,expect} from '@playwright/test';
+import {readFileSync,writeFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {translator} from '../web/src/l10n.ts';
+import {route as apiRoute} from '../web/src/routes.ts';
+const url=process.env.CAP_TEST_URL,token=readFileSync(process.env.CAP_TEST_TOKEN,'utf8').trim(),session=process.env.CAP_TEST_SESSION,evidence=process.env.CAP_TEST_EVIDENCE;
+async function api(path,body,expected='0'){
+ const r=await fetch(url+path,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${token}`,'Armillary-Protocol':"2.0",'Content-Type':'application/json','If-Match':expected},body:body?JSON.stringify(body):undefined});assert(r.ok,`${path}: ${r.status}`);return r.json();
+}
+const before=await api(apiRoute('sessionSnapshot',{sessionId:session}).path),source=await api(apiRoute('getConfig',{kind:'instances',configId:'embed',revision:'1'}).path);
+const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})}),reports=[];
+try{for(const language of ['en','zh-Hans','la']){
+ const t=translator(language),context=await browser.newContext({viewport:{width:language==='la'?390:1360,height:950}}),page=await context.newPage(),errors=[],external=[];
+ page.on('pageerror',error=>errors.push(error.message));await context.route('**/*',route=>{const u=new URL(route.request().url());if(['http:','https:'].includes(u.protocol)&&u.origin!==url){external.push(u.origin);return route.abort();}return route.continue();});
+ await page.goto(url);await page.locator('.login-switch').click();await page.getByLabel('Key',{exact:true}).fill(token);await page.locator('.login form .primary').click();await pick(page,page.locator('header .language .select-trigger'),language);await openModule(page,t('configuration'));
+ const field=p=>page.locator(`[data-field="${p}"]`),input=p=>field(p).locator('>input'),select=p=>field(p).locator(':scope > .select-trigger, :scope > label > .select-trigger').first();
+ const kind=async value=>{await pick(page,page.locator('.config-navigation > label .select-trigger'),value);};
+ const fresh=async value=>{await kind(value);await page.locator('.config-navigation>button:not(.select-trigger)').click();await input('id').waitFor();};
+ const publish=async()=>{await expect(page.locator('.config-editor .primary')).toBeEnabled();await page.locator('.config-editor .primary').click();await expect(saved(page)).toContainText(t('configPublished'));};
+ // A second instance and a binding, with no model-specific client branch.
+ await fresh('instances');await input('id').fill(`form-${language}`);await pick(page,select('driver'),'openaiEmbeddings');await input('endpoint').fill(source.endpoint);await input('resourceGroup').fill('form-test');await expect(page.locator('.config-editor .api-key')).toContainText(t('apiKey'));await expect(field('secretRef')).toHaveCount(0);await publish();
+ // A native binding reaches typed parameters through its driver's catalog; adding aliases pins that catalog revision.
+ await kind('bindings');await chooseConfig(page,'brain · 1');await expect(page.locator('.driver-strip .banner')).toHaveCount(0);await addOptional(page,'recipe/aliases');await addOptional(page,'recipe/aliases/temperature');await input('recipe/aliases/temperature').fill('0.25');await pick(page,page.locator('header .language .select-trigger'),language==='en'?'zh-Hans':'en');await expect(input('recipe/aliases/temperature')).toHaveValue('0.25');await pick(page,page.locator('header .language .select-trigger'),language);await page.locator('.config-mode button').nth(1).click();{const pinned=JSON.parse(await page.locator('.config-raw').inputValue()).recipe;assert.equal(pinned.aliases.temperature,0.25);assert.equal(typeof pinned.catalogRevision,'string');}
+ await fresh('capabilityBindings');await input('id').fill(`form-${language}`);await pick(page,select('capability'),JSON.stringify({id:'text.embedding',revision:1}));await pick(page,select('instance'),JSON.stringify({id:`form-${language}`,revision:1}));await addOptional(page,'model');await input('model').fill(source.driver==='openaiEmbeddings'?'bge-m3':'fixture');await input('maxOutputBytes').fill('1048576');await input('timeoutSeconds').fill('30');
+ await addOptional(page,'parameters/dimensions');await input('parameters/dimensions').fill('-');await expect(page.locator('.config-editor .primary')).toBeDisabled();
+ await kind('instances');await kind('capabilityBindings');await expect(input('parameters/dimensions')).toHaveValue('-');await openModule(page,t('sessions'));await openModule(page,t('configuration'));await expect(input('parameters/dimensions')).toHaveValue('-');await page.reload();await openModule(page,t('configuration'));await expect(input('parameters/dimensions')).toHaveValue('-');
+ await input('parameters/dimensions').fill('2');await publish();
+ // Copy a recipe, select a new alias binding, and verify new-session pinning.
+ await kind('recipes');await chooseConfig(page,'capabilities · 1');await pick(page,select('capabilityBindings/embed'),JSON.stringify({id:`form-${language}`,revision:1}));
+ await page.locator('.config-mode button').nth(1).click();const recipe=JSON.parse(await page.locator('.config-raw').inputValue());assert.equal(recipe.capabilityBindings.embed.id,`form-${language}`);
+ await page.locator('.config-mode button').first().click();await expect(select('capabilityBindings/embed')).toHaveAttribute('data-value',JSON.stringify({id:`form-${language}`,revision:1}));
+ // New configuration gets an independent draft and explicit base 0.
+ await page.locator('.config-navigation>button:not(.select-trigger)').click();await page.locator('.config-mode button').nth(1).click();await editCode(page.locator('.code-editor:has(.config-raw)'),JSON.stringify({...recipe,id:`form-${language}`,revision:1}));await publish();
+ const created=await api(apiRoute('createSession').path,{recipe:{id:`form-${language}`,revision:1},workspaceId:'work'});const pinned=await api(apiRoute('sessionCapabilities',{sessionId:created.id}).path);assert.equal(pinned.bindings.embed.instance.id,`form-${language}`);
+ // Complex schema and future JSON properties remain data on form/JSON round trips.
+ await kind('capabilities');await chooseConfig(page,'text.embedding · 1');const schema=field('parametersSchema').locator('textarea');const future={type:'object',properties:{choice:{oneOf:[{type:'string'},{type:'integer'}]}},'x-future':{value:'ē 星'}};await editCode(field('parametersSchema'),JSON.stringify(future));await page.locator('.config-mode button').nth(1).click();assert.deepEqual(JSON.parse(await page.locator('.config-raw').inputValue()).parametersSchema,future);await page.locator('.config-mode button').first().click();assert.deepEqual(JSON.parse(await schema.inputValue()),future);
+ // Conflict preserves content and expected version. No hidden rebasing.
+ await fresh('prompts');await input('id').fill(`conflict-${language}`);await field('content').locator('textarea').fill('local 草稿 ē');await api(apiRoute('publishConfig',{kind:'prompts'}).path,{id:`conflict-${language}`,revision:1,content:'other editor',variables:[]});await page.locator('.config-editor .primary').click();await expect(page.locator('.config-editor .banner.wait')).toBeVisible();await expect(field('content').locator('textarea')).toHaveValue('local 草稿 ē');await page.locator('.config-mode button').nth(1).click();assert.equal(JSON.parse(await page.locator('.config-raw').inputValue()).revision,1);await page.locator('.config-mode button').first().click();
+ // The server accepts, but the response and first readback are lost. Reload then check without reposting.
+ await page.locator('.config-editor .editor-actions .quiet').click();await fresh('prompts');await input('id').fill(`lost-${language}`);await field('content').locator('textarea').fill('exact immutable revision');let posts=0,blockRead=true;
+ await page.route('**'+apiRoute('getConfig',{kind:'prompts',configId:`lost-${language}`,revision:'1'}).path,r=>blockRead?r.abort():r.continue());
+ await page.route('**'+apiRoute('publishConfig',{kind:'prompts'}).path,async r=>{if(r.request().method()!=='POST')return r.continue();posts++;await r.fetch();await r.abort();});
+ await page.locator('.config-editor .primary').click();await expect(failureCode(page)).toHaveText('config.uncertain');await expect(page.locator('.config-editor .banner')).toBeVisible();await page.reload();await openModule(page,t('configuration'));await expect(page.locator('.config-editor .banner')).toBeVisible();blockRead=false;await page.locator('.config-editor .banner button').first().click();await expect(saved(page)).toContainText(t('configPublished'));assert.equal(posts,1);await page.unroute('**'+apiRoute('publishConfig',{kind:'prompts'}).path);
+ assert.deepEqual(await api(apiRoute('sessionSnapshot',{sessionId:session}).path),before);
+ await kind('capabilityBindings');await expect(input('parameters/dimensions')).toHaveValue('2');await expect(page.locator('.config-editor')).toContainText({en:'Existing sessions keep the settings','zh-Hans':'已有会话','la':'praecepta creationis'}[language]);
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);await page.screenshot({path:`${evidence}/configuration-${language}.png`,fullPage:true});
+ reports.push({language,passed:true,newInstanceAndBinding:true,recipeReferences:true,partialInputSurvivesReload:true,unknownSchemaRoundtrip:true,conflictPreservesDraft:true,lostResponseRecoveredWithoutRepost:true,oldSnapshotUnchanged:true,offlineResources:true,narrowViewport:language==='la'});await context.close();
+}}finally{await browser.close();}
+writeFileSync(evidence+'/configuration-browser-acceptance.json',JSON.stringify(reports,null,2)+'\n');console.log(JSON.stringify(reports,null,2));
