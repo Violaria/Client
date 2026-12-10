@@ -5,6 +5,8 @@ import type { GatewayCatalogItem, GatewayConfiguration, GatewayCredentialReceipt
 import { supports } from '../../api.ts';
 import type { Api } from '../../api.ts';
 import { tableRoute } from '../../routes.ts';
+import { errorText } from '../../l10n.ts';
+import type { Translate } from '../../l10n.ts';
 import { Failure, validate } from '../../protocol.ts';
 import { equal, object } from '../configuration/editor.ts';
 
@@ -43,6 +45,28 @@ export function initialConfiguration(kind: Kind): unknown {
 /** The group of gateway operations that serves a kind. The kind itself is the wire value in both groups. */
 export function namespace(kind: Kind): 'catalog' | 'configurations' {
   return servedByCatalog(kind) ? 'catalog' : 'configurations';
+}
+/** The Host tests an instance at most once in this many milliseconds. */
+export const TEST_GAP = 10_500;
+/** Asks the Host to test an instance; a test that comes too soon is made when it is due. */
+export async function testInstance(api: Api, instance: { id: string; revision: number }): Promise<unknown> {
+  for (let attempt = 0; ; attempt++)
+    try {
+      return await send(api, { operation: 'instances/probe', input: { instance } });
+    } catch (error) {
+      if (attempt >= 2 || !(error instanceof Failure) || error.code !== 'gateway.probeInterval') throw error;
+      await new Promise((resolve) => setTimeout(resolve, TEST_GAP));
+    }
+}
+/** Why a test of an instance failed. */
+export function testFault(t: Translate, error: unknown): string {
+  if (!(error instanceof Failure)) return t('gatewayTestUnreachable');
+  const status = object(error.params) ? error.params.status : undefined;
+  if (typeof status === 'number')
+    return t(status === 401 || status === 403 ? 'gatewayTestDenied' : 'gatewayTestRefused', { status: String(status) });
+  if (/^(model|capability)\.(unavailable|transport)$/.test(error.code)) return t('gatewayTestUnreachable');
+  if (/^(model|capability)\.(invalidJson|invalidOutput|output)$/.test(error.code)) return t('gatewayTestAnswer');
+  return errorText(t, error, location.origin);
 }
 export function list(kind: Kind, afterId?: string): Command {
   return {

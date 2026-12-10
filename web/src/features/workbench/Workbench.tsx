@@ -9,7 +9,7 @@ import type { AttentionItem, AttentionKind } from '@armillary/protocol';
 import { PolarChart } from '../../app/PolarChart.tsx';
 import { Api, supports } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
-import { MessageList, RunStatus, TranscriptPanel } from '../conversation/Views.tsx';
+import { DecisionBank, MessageList, RunStatus, TranscriptPanel } from '../conversation/Views.tsx';
 import { Markdown } from '../conversation/Markdown.tsx';
 import { Jobs } from '../jobs/Jobs.tsx';
 import { Agents } from '../agents/Agents.tsx';
@@ -115,17 +115,21 @@ function SessionFeed({ api, t, report, view }: Shared & { view: View }) {
   const lastRun = run === undefined ? snapshot.runs.at(-1) : snapshot.runs.find((entry) => entry.id === run);
   return (
     <TranscriptPanel
-      approvals={snapshot.approvals}
-      tools={tools}
-      t={t}
-      decide={decide}
-      remember={grants(api)}
-      resolution={
-        lastRun?.state === 'reconcileRequired' && supports(api, 'runResolution') ? (
-          <RunResolutionView api={api} run={lastRun} tools={tools} t={t} report={report} />
-        ) : undefined
+      decisions={
+        <DecisionBank
+          approvals={snapshot.approvals}
+          tools={tools}
+          t={t}
+          decide={decide}
+          remember={grants(api)}
+          resolution={
+            lastRun?.state === 'reconcileRequired' && supports(api, 'runResolution') ? (
+              <RunResolutionView api={api} run={lastRun} tools={tools} t={t} report={report} />
+            ) : undefined
+          }
+          run={run}
+        />
       }
-      run={run}
     >
       {snapshot.messages.length === 0 && <p className="muted">{t('emptyMessages')}</p>}
       <MessageList
@@ -508,7 +512,7 @@ export function WorkbenchView({
           </aside>
         )}
       </div>
-      {attention.notice && (
+      {attention.notice && attention.notice.subject.sessionId !== selected && (
         <aside className={`notice priority-${priority(attention.notice.kind)}`} role="status">
           <button className="link" onClick={() => jump(attention.notice!)}>
             {mark(attention.notice.kind)} {t('attentionKind', { kind: attention.notice.kind })}

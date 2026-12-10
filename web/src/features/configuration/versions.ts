@@ -1,3 +1,5 @@
+import type { SidebarItem } from '../../app/Sidebar.tsx';
+
 /** One selectable item: a revision of a configuration, or an entry such as a catalog that has no revision. */
 export interface Entry {
   key: string;
@@ -24,4 +26,18 @@ export function groupEntries(entries: Entry[]): Group[] {
     id,
     entries: items.toSorted((a, b) => (a.revision ?? 0) - (b.revision ?? 0)),
   }));
+}
+
+/** The latest revision of each configuration, listed once by name. Older revisions are reached from the history. */
+export function latestItems(entries: Entry[]): SidebarItem[] {
+  return groupEntries(entries).map((group) => {
+    const latest = group.entries.at(-1)!;
+    return {
+      key: group.id,
+      label: latest.label ?? group.id,
+      ...(latest.badge ? { badge: latest.badge } : {}),
+      current: group.entries.some((entry) => entry.current),
+      select: latest.select,
+    };
+  });
 }

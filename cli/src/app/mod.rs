@@ -9,6 +9,7 @@ mod help;
 mod identity;
 pub mod observation;
 pub(crate) mod observe;
+mod remote;
 mod stage;
 pub(crate) mod state;
 pub mod submission;
@@ -263,6 +264,18 @@ async fn execute(
     if operation == Operation::ProjectServe {
         return dispatch::projectServe::run(arguments.get_flag("changes")).await;
     }
+    if operation == Operation::ProjectSystem {
+        return dispatch::projectSystem(arguments.get_flag("brief"), arguments.get_flag("bare"));
+    }
+    if let Operation::Plugin(operation) = operation {
+        return dispatch::projectPlugins::execute(
+            operation,
+            arguments,
+            locale,
+            matches.get_flag("json"),
+        )
+        .await;
+    }
     if let Operation::Task(operation) = operation {
         return dispatch::projectTasks::execute(
             operation,
@@ -308,6 +321,23 @@ async fn execute(
     if let Operation::Client(operation) = operation {
         let jsonMode = matches.get_flag("json");
         return client::execute(operation, arguments, locale, server, &keyFile, jsonMode).await;
+    }
+    if operation == Operation::ProjectSsh {
+        let mut options = Vec::new();
+        if let Some(model) = arguments.get_one::<String>("model") {
+            options.extend(["--model".into(), model.clone()]);
+        }
+        for name in ["auto", "brief", "bare"] {
+            if arguments.get_flag(name) {
+                options.push(format!("--{name}"));
+            }
+        }
+        let opening = remote::Opening {
+            host: value(arguments, "host")?,
+            directory: value(arguments, "directory")?,
+            options,
+        };
+        return remote::open(opening, locale, server, &keyFile).await;
     }
     if operation == Operation::AuthLogin {
         login(arguments, locale, server, &keyFile).await?;
@@ -372,7 +402,7 @@ async fn execute(
         let submissionScope=if client.isLocal(){format!("local:{}",meta.serverInstanceId)}
             else{format!("remote:{}:{}",meta.serverInstanceId,principalOf(&client).await?)};
         tokio::select! {
-            result=executeCommand(matches,locale,settings,&client,&scope,&submissionScope)=>result,
+            result=executeCommand(matches,locale,settings,&client,server,&scope,&submissionScope)=>result,
             _=interrupted(operation != Operation::ProjectOpen)=>{
                 if !matches.get_flag("json") {crate::output::notice(locale.t(if client.isLocal(){M::LocalStopped}else{M::Disconnected}));}
                 Ok(())

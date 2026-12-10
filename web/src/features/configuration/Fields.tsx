@@ -1,14 +1,16 @@
 import { PromptLanguageChoice, promptSelection } from './PromptLanguages.tsx';
 import { CodeEditor } from '../../app/CodeEditor.tsx';
-import { nativeToolKey, PROVIDER_TOOLS } from '../conversation/nativeTools.ts';
-import { Fragment, useId, useState } from 'react';
+import { KIND_LABELS, declaredToolName, providerTools } from '../conversation/nativeTools.ts';
+import { Fragment, useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Translate } from '../../l10n.ts';
 import type { Kind, Data, Path, Buffer } from './editor.ts';
 import { object, at, equal } from './editor.ts';
-import { resolve, shape, specialized, reference, initial } from './schema.ts';
+import { resolve, shape, specialized, reference, initial, newest, modelRouteChoices } from './schema.ts';
+export { newest } from './schema.ts';
 import type { Schemas, Schema, Catalog } from './schema.ts';
 import { aliasRule, knownProfiles, modelDriver, profileName } from './model.ts';
+import { primaryRoute } from '../gateway/recipe.ts';
 import { Select } from '../../app/Select.tsx';
 import { RETRIEVAL } from './knowledge.ts';
 const labels = {
@@ -190,13 +192,11 @@ const gatewayLabels = {
   target: 'gatewayFieldTarget',
   priority: 'gatewayFieldPriority',
   weight: 'gatewayFieldWeight',
-  maximumLocality: 'gatewayFieldMaximumLocality',
   retry: 'gatewayFieldRetry',
   allowFallback: 'gatewayFieldAllowFallback',
   backoffMs: 'gatewayFieldBackoffMs',
   maxQueueMs: 'gatewayFieldMaxQueueMs',
   maxQueued: 'gatewayFieldMaxQueued',
-  locality: 'gatewayFieldLocality',
   quotaGroup: 'gatewayFieldQuotaGroup',
   circuit: 'gatewayFieldCircuit',
   windowSeconds: 'gatewayFieldWindowSeconds',
@@ -373,6 +373,8 @@ export interface Context {
   append: (path: Path, value: unknown) => void;
   /** A branch of a recipe family: whether the field is set by the branch, and restoring the root's value. */
   override?: { at: (path: Path) => boolean; inherit: (path: Path) => void };
+  /** The provider tools and media the last probe of an instance reported per model, when the page can read it. */
+  probed?: (instance: Data) => Promise<Data | undefined>;
 }
 /** A field resolved against its schema: what the editors of every shape read. */
 interface Resolved {
@@ -522,7 +524,9 @@ function ShapeFields({
   );
   if (type === 'object' && object(value)) {
     const properties = object(descriptor.properties) ? descriptor.properties : {},
-      required = Array.isArray(descriptor.required) ? descriptor.required : [];
+      required = new Set(Array.isArray(descriptor.required) ? descriptor.required : []);
+    const needsModelRoute = !path.length && (context.kind === 'recipes' || context.kind === 'agents');
+    if (needsModelRoute) required.add('modelRoute');
     // The revision a draft publishes follows from the revision it was opened from; the JSON view still shows it.
     const keys = [
       ...Object.keys(properties),
@@ -534,7 +538,7 @@ function ShapeFields({
         <legend>{name}</legend>
         {keys.map((key) => {
           const present = Object.hasOwn(value, key),
-            needed = required.includes(key),
+            needed = required.has(key),
             field = Object.hasOwn(properties, key)
               ? (properties[key] as Schema)
               : ((descriptor.additionalProperties ?? {}) as Schema);
@@ -543,6 +547,8 @@ function ShapeFields({
           const bases =
             context.kind === 'recipes' && !path.length && key === 'capabilityBindings' ? (
               <KnowledgeBases context={context} />
+            ) : context.kind === 'bindings' && !path.length && key === 'parameters' ? (
+              <ProviderTools context={context} />
             ) : null;
           if (!present && !needed) return bases && <Fragment key={key}>{bases}</Fragment>;
           const name = fieldLabel(key, t, context.kind);
@@ -565,7 +571,7 @@ function ShapeFields({
                   </svg>
                 </button>
               )}
-              {present && child([...path, key], field)}
+              {(present || (needsModelRoute && key === 'modelRoute')) && child([...path, key], field)}
               {aliasRule(context.kind, context.body, context.catalog, [...path, key]) !== undefined && (
                 <details className="model-alias-rule">
                   <summary>{t('modelCatalogRule')}</summary>
@@ -574,7 +580,7 @@ function ShapeFields({
                   </pre>
                 </details>
               )}
-              {needed && !present && (
+              {needed && !present && !(needsModelRoute && key === 'modelRoute') && (
                 <button type="button" onClick={() => context.set([...path, key], initial(field, root))}>
                   {t('configAdd')} · {fieldLabel(key, t, context.kind)} · {t('configRequired')}
                 </button>
@@ -590,11 +596,11 @@ function ShapeFields({
             property
           );
         })}
-        {keys.some((key) => !Object.hasOwn(value, key) && !required.includes(key)) && (
+        {keys.some((key) => !Object.hasOwn(value, key) && !required.has(key)) && (
           <div className="config-optional-tray" role="group" aria-label={t('configOptionalMore')}>
             <span>{t('configOptionalMore')}</span>
             {keys
-              .filter((key) => !Object.hasOwn(value, key) && !required.includes(key))
+              .filter((key) => !Object.hasOwn(value, key) && !required.has(key))
               .map((key) => (
                 <button
                   type="button"
@@ -664,7 +670,7 @@ function ShapeFields({
           (context.kind as string) === 'gateway' && path.join('/') === 'requirements/profiles'
             ? knownProfiles.map((p) => ({ value: p, label: profileName(context.t, p) }))
             : context.kind === 'recipes' && path.join('/') === 'modelSelection/routes'
-              ? newest(context.catalog.routes ?? [])
+              ? modelRouteChoices(context.catalog.routes ?? [])
                   .map((r) => String(r.id))
                   .filter((id) => !object(context.body.modelRoute) || context.body.modelRoute.id !== id)
                   .sort()
@@ -839,16 +845,77 @@ function KnowledgeBases({ context }: { context: Context }) {
   );
 }
 
-/** The newest revision of each configuration, in the order the list first names them. */
-export function newest(items: readonly Data[]): Data[] {
-  const latest = new Map<unknown, Data>();
-  for (const item of items) {
-    const top = latest.get(item.id);
-    if (!top || Number(item.revision) > Number(top.revision)) latest.set(item.id, item);
+/**
+ * The provider tools a binding declares under the `nativeTools` profile, one checkbox for each tool its driver
+ * offers. A checked tool shows its settings; a tool the last probe reports unsupported for the model is left out.
+ */
+function ProviderTools({ context }: { context: Context }) {
+  const { t, body, catalog } = context;
+  const driver =
+    (typeof body.driver === 'string' && catalog.drivers.find((item) => item.id === body.driver)) ||
+    modelDriver(context.kind, body, catalog);
+  const instance = object(body.instance) ? body.instance : undefined;
+  const model = typeof body.providerModel === 'string' ? body.providerModel : '';
+  const [reported, setReported] = useState<Data | undefined>();
+  useEffect(() => {
+    setReported(undefined);
+    if (!instance || !context.probed) return;
+    let live = true;
+    void context.probed(instance).then((capabilities) => {
+      const own = capabilities?.[model];
+      if (live) setReported(object(own) ? own : undefined);
+    });
+    return () => {
+      live = false;
+    };
+  }, [instance?.id, instance?.revision, model]);
+  const recipe = at(body, ['recipe']);
+  if (!driver?.nativeTools?.length || !object(recipe) || recipe.profile !== 'nativeTools') return null;
+  const listed = at(body, ['parameters', 'tools']);
+  const declared = Array.isArray(listed) ? listed : [];
+  const index = (name: string) => declared.findIndex((tool) => declaredToolName(tool) === name);
+  const unsupported = (name: string) => object(reported?.nativeTools) && reported.nativeTools[name] === false;
+  const offered = driver.nativeTools.filter((tool) => !unsupported(tool.name) || index(tool.name) >= 0);
+  function toggle(tool: (typeof offered)[number]) {
+    const at = index(tool.name);
+    if (at >= 0) context.remove(['parameters', 'tools', at]);
+    else if (Array.isArray(listed)) context.append(['parameters', 'tools'], structuredClone(tool.declaration));
+    else context.set(['parameters', 'tools'], [structuredClone(tool.declaration)]);
   }
-  return [...latest.values()];
+  return (
+    <div className="config-property provider-tools" data-property="providerTools">
+      <fieldset className="config-group">
+        <legend>{t('providerTools')}</legend>
+        {offered.map((tool) => {
+          const at = index(tool.name);
+          const settings = object(tool.parameters) && object(tool.parameters.properties) ? tool.parameters : undefined;
+          const written = object(tool.declaration) ? Object.keys(tool.declaration) : [];
+          return (
+            <div key={tool.name} className="provider-tool">
+              <label className="config-check">
+                <input type="checkbox" checked={at >= 0} onChange={() => toggle(tool)} />
+                <span>{t(KIND_LABELS[tool.kind])}</span>
+                <code>{tool.name}</code>
+                {unsupported(tool.name) && <span className="field-warning">{t('providerToolUnsupported')}</span>}
+              </label>
+              {at >= 0 && settings && Object.keys(settings.properties as Data).length > 0 && (
+                <Fields
+                  context={context}
+                  path={['parameters', 'tools', at]}
+                  schema={{ ...settings, additionalProperties: {} } as Schema}
+                  root={settings as Schema}
+                  omit={written}
+                />
+              )}
+            </div>
+          );
+        })}
+      </fieldset>
+    </div>
+  );
 }
 
+/** The newest revision of each configuration, in the order the list first names them. */
 /** Says when a reference points at settings that have since been saved again, and offers the newest. */
 function Stale({
   value,
@@ -1058,16 +1125,30 @@ export function Fields({
     );
   }
   if (ref) {
-    const choices = newest(
-      ref === 'routes'
-        ? (context.catalog.routes ?? [])
-        : ref === 'policies'
-          ? (context.catalog.policies ?? [])
-          : (context.catalog.configs[ref] ?? []),
-    );
+    const choices =
+      ref === 'routes' && (context.kind === 'recipes' || context.kind === 'agents')
+        ? modelRouteChoices(context.catalog.routes ?? [])
+        : newest(
+            ref === 'routes'
+              ? (context.catalog.routes ?? [])
+              : ref === 'policies'
+                ? (context.catalog.policies ?? [])
+                : (context.catalog.configs[ref] ?? []),
+          );
     const chosen = object(value) && value.id !== undefined ? value : undefined;
     const base = ref === 'prompts' && chosen ? { id: chosen.id, revision: chosen.revision } : value;
-    const encoded = JSON.stringify(base);
+    const encoded = JSON.stringify(base) ?? '';
+    function selectReference(reference: Data) {
+      if (path.length === 1 && path[0] === 'modelRoute' && Object.hasOwn(context.body, 'modelBinding')) {
+        const migrated = primaryRoute(context.body, { id: String(reference.id), revision: Number(reference.revision) });
+        context.remove(['modelBinding']);
+        if (!equal(context.body.modelRoutes, migrated.modelRoutes)) {
+          if (migrated.modelRoutes === undefined) context.remove(['modelRoutes']);
+          else context.set(['modelRoutes'], migrated.modelRoutes);
+        }
+      }
+      context.set(path, reference);
+    }
     // Options carry the exact reference they set; each shows only the configuration's name.
     return (
       <div className="config-field" data-field={path.join('/')}>
@@ -1079,9 +1160,7 @@ export function Fields({
             onChange={(event) => {
               const next = JSON.parse(event.target.value);
               const prompt = ref === 'prompts' && choices.find((p) => p.id === next.id && p.revision === next.revision);
-              context.set(path, prompt ? promptSelection(prompt, chosen) : next);
-              // A recipe that names its route no longer names a binding.
-              if (ref === 'routes' && path.length === 1) context.remove(['modelBinding']);
+              selectReference(prompt ? promptSelection(prompt, chosen) : next);
             }}
           >
             {!choices.some((c) => equal({ id: c.id, revision: c.revision }, base)) && (
@@ -1097,9 +1176,7 @@ export function Fields({
           </Select>
         </label>
         {ref === 'prompts' && <PromptLanguageChoice context={context} path={path} reference={chosen} />}
-        {ref !== 'prompts' && (
-          <Stale value={chosen} choices={choices} t={t} update={(latest) => context.set(path, latest)} />
-        )}
+        {ref !== 'prompts' && <Stale value={chosen} choices={choices} t={t} update={selectReference} />}
       </div>
     );
   }
@@ -1108,14 +1185,15 @@ export function Fields({
     const grant = at(context.body, path.slice(0, 3));
     const driver = object(grant) && typeof grant.driver === 'string' ? grant.driver : '';
     const field = path[3];
+    const tools = providerTools(context.catalog.drivers);
     const choices =
       field === 'driver'
-        ? Object.keys(PROVIDER_TOOLS).map((id) => ({ value: id, label: id }))
+        ? Object.keys(tools).map((id) => ({ value: id, label: id }))
         : field === 'tool'
-          ? (PROVIDER_TOOLS[driver] ?? []).map((id) => {
-              const key = nativeToolKey(id);
-              return { value: id, label: key ? `${t(key)} · ${id}` : id };
-            })
+          ? (tools[driver] ?? []).map((tool) => ({
+              value: tool.name,
+              label: `${t(KIND_LABELS[tool.kind])} · ${tool.name}`,
+            }))
           : undefined;
     if (choices)
       return (
@@ -1130,7 +1208,7 @@ export function Fields({
                 context.set(path.slice(0, 3), {
                   ...grant,
                   driver: next,
-                  tool: (PROVIDER_TOOLS[next] ?? []).includes(String(grant.tool)) ? grant.tool : '',
+                  tool: (tools[next] ?? []).some((tool) => tool.name === grant.tool) ? grant.tool : '',
                 });
               else context.set(path, next);
             }}

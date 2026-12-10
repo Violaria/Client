@@ -1,6 +1,6 @@
 /** The page's workbench state: the layout kept in this browser, the attention list and stream, and live Session panes. */
 import type { RuleScope } from '../permissions/client.ts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AttentionEvent, AttentionItem } from '@armillary/protocol';
 import { Api, supports } from '../../api.ts';
 import { route } from '../../routes.ts';
@@ -8,6 +8,7 @@ import { Failure, validateSnapshot } from '../../protocol.ts';
 import type { Snapshot } from '../../protocol.ts';
 import { eventEffect, modelDelta } from '../../app/events.ts';
 import { coalesced } from '../../app/coalesce.ts';
+import { committed, extended, held, streamedText, type Streams } from '../conversation/streaming.ts';
 import { Workbench, decode, encode, priority } from './model.ts';
 import type { View } from './model.ts';
 import { Notices, decide } from './notification.ts';
@@ -170,16 +171,15 @@ export function useAttention(
   return { available, items, notice: notices.visible(), waiting: notices.waiting(), dismiss, seeAll };
 }
 
-/** Streamed text of a Run until its message commits. */
-export type Partial = Record<string, { text: string; reasoning: string }>;
 /** A Session a pane shows: its snapshot, kept current by its event stream, and the text still streaming. */
 export function useSessionFeed(api: Api, session: string | undefined, report: Report) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  const [partial, setPartial] = useState<Partial>({});
+  const [streams, setStreams] = useState<Streams>({});
+  const partial = useMemo(() => streamedText(streams), [streams]);
   const [jobRevision, setJobRevision] = useState(0);
   useEffect(() => {
     setSnapshot(null);
-    setPartial({});
+    setStreams({});
     if (session === undefined) return;
     const controller = new AbortController();
     let cursor: string | undefined;
@@ -188,10 +188,8 @@ export function useSessionFeed(api: Api, session: string | undefined, report: Re
       if (controller.signal.aborted || (cursor !== undefined && BigInt(cursor) > BigInt(next.cursor))) return next;
       cursor = next.cursor;
       setSnapshot(next);
-      setPartial((old) =>
-        Object.fromEntries(
-          Object.entries(old).filter(([id]) => !next.runs.some((run) => run.id === id && terminal.has(run.state))),
-        ),
+      setStreams((old) =>
+        held(old, next.cursor, (id) => next.runs.some((run) => run.id === id && terminal.has(run.state))),
       );
       return next;
     };
@@ -204,20 +202,19 @@ export function useSessionFeed(api: Api, session: string | undefined, report: Re
           initial.cursor,
           controller.signal,
           (event) => {
+            if (event.type === 'message.committed' && event.runId)
+              setStreams((previous) => committed(previous, event.runId!, event.sequence, cursor));
             const effect = eventEffect(event, cursor);
             if (effect === 'delta') {
               const delta = modelDelta(event);
-              setPartial((previous) => {
-                const old = previous[delta.run] ?? { text: '', reasoning: '' };
-                return { ...previous, [delta.run]: { ...old, [delta.field]: old[delta.field] + delta.text } };
-              });
+              setStreams((previous) => extended(previous, delta));
             } else if (effect === 'jobs') setJobRevision((revision) => revision + 1);
             else if (effect !== 'none') reload();
           },
           (next) => {
             cursor = next.cursor;
             setSnapshot(next);
-            setPartial({});
+            setStreams({});
           },
         );
       })

@@ -207,7 +207,7 @@ mod tests {
         let host = armillaryHost::Host::open(config, armillaryHost::HostExtensions::default())
             .await
             .unwrap();
-        host.publishConfig("memoryArchives",0,json!({"id":"archive","identity":{"authority":host.hostId,"spaceId":"project"},"revision":1,"scope":{"kind":"project","key":"p"},"workspaceIds":["w"],"maxSourceBytes":4096,"maxTotalBytes":65536,"maxVersions":100})).await.unwrap();
+        host.publishConfig(super::OWNER, "memoryArchives",0,json!({"id":"archive","identity":{"authority":host.hostId,"spaceId":"project"},"revision":1,"scope":{"kind":"project","key":"p"},"workspaceIds":["w"],"maxSourceBytes":4096,"maxTotalBytes":65536,"maxVersions":100})).await.unwrap();
         let port = ClientPort::Embedded(host);
         let base = json!({"archive":{"id":"archive","revision":1},"workspaceId":"w"});
         let mut input = base.clone();

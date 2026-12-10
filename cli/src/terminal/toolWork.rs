@@ -18,6 +18,8 @@ const INDENT: &str = "  ";
 const DETAIL_ROWS: usize = 40;
 /// The characters of the text that says what a call works on.
 const SUBJECT: usize = 100;
+/// The characters of a passage the details show.
+const PASSAGE: usize = 240;
 /// Arguments that say what a call works on, in the order a row prefers them.
 const SUBJECTS: [&str; 11] = [
     "path",
@@ -37,7 +39,7 @@ pub(super) struct ToolWork<'a> {
     locale: &'a Locale,
     tools: &'a ToolCatalog,
     details: bool,
-    /// The calls the Session's approval mode approved.
+    /// The calls the Session's approval mode or a permission rule approved.
     automatic: HashSet<&'a str>,
     results: HashMap<&'a str, &'a Value>,
     calls: HashSet<&'a str>,
@@ -55,7 +57,12 @@ impl<'a> ToolWork<'a> {
             tools,
             details,
             automatic: array(&snapshot["approvals"])
-                .filter(|approval| approval.get("decider").is_some_and(|d| !d.is_null()))
+                .filter(|approval| {
+                    matches!(
+                        approval["decider"]["kind"].as_str(),
+                        Some("approvalMode" | "permissionRule")
+                    )
+                })
                 .filter_map(|approval| approval["call"]["id"].as_str())
                 .collect(),
             results: HashMap::new(),
@@ -152,6 +159,10 @@ impl<'a> ToolWork<'a> {
             Some(progress) => Some(progress),
             None => crate::effects::receipt(receipt, self.locale)?,
         };
+        if let Some(passages) = passages(result) {
+            self.passages(text, passages);
+            return Ok(());
+        }
         match (shown, &result["content"]) {
             (Some(body), _) => lines(text, &body),
             (None, Value::String(body)) => lines(text, body),
@@ -160,6 +171,38 @@ impl<'a> ToolWork<'a> {
         }
         Ok(())
     }
+    /// Each passage under its document.
+    fn passages(&self, text: &mut Text, passages: &[Value]) {
+        for passage in passages {
+            let place = |name: &str| passage[name].as_str().filter(|value| !value.is_empty());
+            let title = place("title").or(place("location")).unwrap_or("—");
+            let mut head = vec![shown(format!("{INDENT}{INDENT}{title}"), Role::Plain)];
+            let source = place("url")
+                .or(place("location"))
+                .filter(|source| *source != title);
+            if let Some(source) = source {
+                head.push(shown(format!(" · {source}"), Role::Dim));
+            }
+            if let Some(score) = passage["score"].as_f64() {
+                head.push(shown(format!(" · {score:.2}"), Role::Dim));
+            }
+            text.row(head);
+            let words = optionalText(passage, "text")
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            text.row(vec![shown(
+                format!("{INDENT}{INDENT}{INDENT}{}", clipped(&words, PASSAGE)),
+                Role::Dim,
+            )]);
+        }
+    }
+}
+/// The passages a search of a knowledge base found.
+fn passages(result: &Value) -> Option<&Vec<Value>> {
+    let content = &result["content"];
+    content["base"].as_str()?;
+    content["passages"].as_array()
 }
 fn array(value: &Value) -> impl Iterator<Item = &Value> {
     value.as_array().into_iter().flatten()
@@ -236,6 +279,40 @@ pub(super) fn artifact(text: &mut Text, artifact: &Value) {
     }
     description.push_str(&format!(" · {}", optionalText(artifact, "id")));
     text.row(vec![shown(description, Role::Dim)]);
+}
+/// The row of a file a person attached to a message: its type, dimensions or
+/// length, size and the identifier that saves it.
+pub(super) fn attachment(text: &mut Text, artifact: &Value, locale: &Locale) {
+    let kind = optionalText(artifact, "mediaType");
+    let kind = kind.rsplit_once('/').map_or(kind, |(_, kind)| kind);
+    let metadata = &artifact["metadata"];
+    let mut parts = vec![kind.to_uppercase()];
+    if let (Some(width), Some(height)) = (metadata["width"].as_u64(), metadata["height"].as_u64()) {
+        parts.push(format!("{width}×{height}"));
+    }
+    if let Some(duration) = metadata["durationMs"].as_u64() {
+        let seconds = (duration + 500) / 1000;
+        parts.push(format!("{}:{:02}", seconds / 60, seconds % 60));
+    }
+    if let Ok(bytes) = optionalText(artifact, "size").parse::<u64>() {
+        parts.push(byteSize(bytes));
+    }
+    parts.push(optionalText(artifact, "id").to_owned());
+    text.row(vec![shown(
+        format!(
+            "{INDENT}{} {}",
+            locale.t(M::MessageAttachment),
+            parts.join(" · ")
+        ),
+        Role::Dim,
+    )]);
+}
+fn byteSize(bytes: u64) -> String {
+    match bytes {
+        0..1024 => format!("{bytes} B"),
+        1024..1_048_576 => format!("{} KB", (bytes + 512) / 1024),
+        _ => format!("{:.1} MB", bytes as f64 / 1_048_576.0),
+    }
 }
 /// The name a provider tool is shown under.
 fn nativeToolLabel(tool: &str, locale: &Locale) -> String {
@@ -345,6 +422,11 @@ fn outcome(result: &Value, locale: &Locale) -> Option<crate::present::Span> {
                 .count()
         };
         format!("+{} -{}", changed("+", "+++ "), changed("-", "--- "))
+    } else if let Some(passages) = passages(result) {
+        locale.t(M::KnowledgeFound {
+            base: optionalText(&result["content"], "base"),
+            count: passages.len() as u64,
+        })
     } else {
         let code = exitCode(result).filter(|code| *code != 0)?;
         format!("{} {code}", locale.t(M::CommandExit))
@@ -369,10 +451,15 @@ fn reason(result: &Value) -> Option<String> {
     .map(short)
 }
 fn short(text: &str) -> String {
-    let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    match words.char_indices().nth(SUBJECT) {
-        Some((end, _)) => format!("{}…", &words[..end]),
-        None => words,
+    clipped(
+        &text.split_whitespace().collect::<Vec<_>>().join(" "),
+        SUBJECT,
+    )
+}
+fn clipped(text: &str, characters: usize) -> String {
+    match text.char_indices().nth(characters) {
+        Some((end, _)) => format!("{}…", &text[..end]),
+        None => text.into(),
     }
 }
 /// One line naming what a call works on, such as the file it reads or the

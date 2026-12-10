@@ -10,7 +10,11 @@ export async function setApprovalMode(api: Api, session: string, mode: ApprovalM
   return value as SessionApprovalMode;
 }
 
-/** The calls the Session's approval mode approved. */
+/** The calls the Session's approval mode or a permission rule approved. */
 export function automaticCalls(approvals: readonly ApprovalView[]): ReadonlySet<string> {
-  return new Set(approvals.filter((approval) => approval.decider).map((approval) => approval.call.id));
+  return new Set(
+    approvals
+      .filter(({ decider }) => decider?.kind === 'approvalMode' || decider?.kind === 'permissionRule')
+      .map((approval) => approval.call.id),
+  );
 }

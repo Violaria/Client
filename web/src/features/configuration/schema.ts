@@ -1,9 +1,9 @@
 import type { DriverManifest, WorkflowNodeManifest, ResearchCapabilities } from '@armillary/protocol';
 import { configTypes, configDefinitions } from '../../configSchemas.ts';
 import { object, at } from './editor.ts';
+import { effective, memberBase, members } from './family.ts';
 import { layerPath, modelDriver, modelSchema } from './model.ts';
 import type { Data, Kind, Path } from './editor.ts';
-import { effective } from './family.ts';
 import { knowledgeSchema } from './knowledge.ts';
 export type Schema = boolean | Data;
 export interface Schemas {
@@ -290,6 +290,14 @@ export function issues(schema: Schema, root: Schema, value: unknown, path: Path 
 export function configurationIssues(kind: Kind, body: Data, catalog: Catalog): Path[] {
   const s = base(kind),
     errors = issues(s.schema, s.root, body);
+  function requireRoute(recipe: Data, path: Path) {
+    if (!object(recipe.modelRoute)) errors.push([...path, 'modelRoute']);
+    if (Object.hasOwn(recipe, 'modelBinding')) errors.push([...path, 'modelBinding']);
+  }
+  if (kind === 'recipes' || kind === 'agents') requireRoute(body, []);
+  if (kind === 'recipeFamilies') {
+    for (const { name } of members(body)) requireRoute(effective(body, name), memberBase(name));
+  }
   if (kind === 'prompts' && object(body.variants)) {
     const tags = Object.keys(body.variants);
     if (
@@ -332,6 +340,31 @@ export function configurationIssues(kind: Kind, body: Data, catalog: Catalog): P
       }
     });
   return errors;
+}
+
+export function newest(items: readonly Data[]): Data[] {
+  const latest = new Map<unknown, Data>();
+  for (const item of items) {
+    const top = latest.get(item.id);
+    if (!top || Number(item.revision) > Number(top.revision)) latest.set(item.id, item);
+  }
+  return [...latest.values()];
+}
+
+/** A later disabled revision withdraws a route from new recipe choices. */
+export function modelRouteChoices(routes: readonly Data[]) {
+  return newest(routes).filter(
+    (route) =>
+      route.enabled === true &&
+      object(route.requirements) &&
+      Array.isArray(route.requirements.capabilities) &&
+      route.requirements.capabilities.includes('chat') &&
+      Array.isArray(route.candidates) &&
+      route.candidates.length > 0 &&
+      route.candidates.every(
+        (candidate) => object(candidate) && object(candidate.target) && candidate.target.kind === 'model',
+      ),
+  );
 }
 
 function promptReferenceIssues(kind: Kind, body: Data, catalog: Catalog): Path[] {

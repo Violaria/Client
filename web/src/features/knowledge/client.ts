@@ -6,7 +6,7 @@ import { route } from '../../routes.ts';
 import { Failure, validate } from '../../protocol.ts';
 import { configTypes } from '../../configSchemas.ts';
 import { equal, object, type Data, type Kind } from '../configuration/editor.ts';
-import { newest } from '../configuration/Fields.tsx';
+import { newest } from '../configuration/schema.ts';
 import { RETRIEVAL, knowledgeLimits } from '../configuration/knowledge.ts';
 import { naturalOrder } from '../configuration/roster.ts';
 import { listAll } from '../gateway/routing.ts';
@@ -165,30 +165,10 @@ export async function addService(
     revision: 1,
     instance: refOf(saved),
     enabled: true,
-    locality: locality(service.endpoint),
     probe: { enabled: true, intervalSeconds: 3600 },
   };
   await send(api, publication('instancePolicies', policy, 0, operationId()));
   return saved;
-}
-/** Where an address is, for the gateway's rules about what may leave this machine or this network. */
-export function locality(endpoint: string): 'local' | 'lan' | 'external' {
-  if (endpoint.startsWith('file:')) return 'local';
-  let host = '';
-  try {
-    host = new URL(endpoint).hostname.replace(/^\[|\]$/g, '');
-  } catch {
-    return 'external';
-  }
-  if (host === 'localhost' || host === '::1' || /^127\./.test(host)) return 'local';
-  if (
-    /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) ||
-    /^f[cd]/i.test(host.includes(':') ? host : '') ||
-    /\.(local|lan|internal)$/.test(host) ||
-    !/[.:]/.test(host)
-  )
-    return 'lan';
-  return 'external';
 }
 /** Saves a service; its bases follow to the new revision, and the recipes to theirs. */
 export async function saveService(api: Api, knowledge: Knowledge, body: Data) {
@@ -203,12 +183,11 @@ export async function saveService(api: Api, knowledge: Knowledge, body: Data) {
 }
 export const deleteService = (api: Api, service: Data) => remove(api, 'instances', service);
 
-/** Saves a base and which recipes may search it. */
+/** Saves a base; the recipes that search it follow to its new revision. */
 export async function saveBase(
   api: Api,
   knowledge: Knowledge,
   base: { id: string; service: string; parameters: Data },
-  wanted: ReadonlySet<string>,
 ) {
   const current = knowledge.bases.find((item) => item.id === base.id);
   const service = knowledge.services.find((item) => item.id === base.service);
@@ -225,7 +204,7 @@ export async function saveBase(
     current && equal({ ...body, revision: current.revision }, current)
       ? current
       : await publish(api, 'capabilityBindings', body, current);
-  await publishGrants(api, knowledge, [{ base: refOf(saved), wanted }]);
+  await publishGrants(api, knowledge, [{ base: refOf(saved), wanted: grantedTo(knowledge, base.id) }]);
 }
 /** Deletes a base after the recipes that search it have given it up. */
 export async function deleteBase(api: Api, knowledge: Knowledge, base: Data) {
@@ -280,4 +259,3 @@ export function folderOf(address: string): string {
   }
 }
 export const isFolder = (path: string) => /^\/[^/]/.test(path) && !path.split('/').includes('..');
-export const probe = (api: Api, instance: Ref) => send(api, { operation: 'instances/probe', input: { instance } });

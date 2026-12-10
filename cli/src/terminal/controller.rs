@@ -108,6 +108,8 @@ enum Request {
     Tools,
     Create,
     Fork,
+    /// The name, tags or worktree of a Session changed.
+    Labelled,
     Submit(String, String),
     /// A file imported for the next message of a Session, with its file name.
     Attached(String, String),
@@ -723,6 +725,11 @@ impl App {
                     .ok_or_else(|| Failure::new("protocol.invalid", "Invalid session list"))?;
                 let mut rows = Vec::new();
                 for session in sessions {
+                    if let (Some(id), Some(name)) =
+                        (session["id"].as_str(), session["name"].as_str())
+                    {
+                        self.titles.insert(id.into(), name.into());
+                    }
                     validate("SessionView", session)
                         .map_err(|error| Failure::new("protocol.invalid", error))?;
                     rows.push(SessionRow {
@@ -759,7 +766,8 @@ impl App {
             // A title is optional: without one the list shows the Session's Recipe.
             Request::Title(session) => {
                 if let Some(title) = result.ok().as_ref().and_then(workbench::titleOf) {
-                    self.titles.insert(session, title);
+                    // A name the person gave stands before it.
+                    self.titles.entry(session).or_insert(title);
                 }
             }
             Request::Seen => {
@@ -782,6 +790,36 @@ impl App {
                     self.creationRecipes = recipes;
                     self.creationWorkspaces = workspaces;
                 }
+            }
+            Request::Labelled => {
+                let view = result?;
+                let id = crate::wire::text(&view, "id")?;
+                match view["name"].as_str() {
+                    Some(name) => {
+                        self.titles.insert(id.into(), name.into());
+                    }
+                    None => {
+                        self.titles.remove(id);
+                    }
+                }
+                let directory = view["worktree"]["name"]
+                    .as_str()
+                    .map_or_else(|| view["workspaceId"].as_str(), Some);
+                let tags: Vec<_> = view["tags"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(|tag| format!("#{tag}"))
+                    .collect();
+                let named = self.titles.get(id).map(String::as_str);
+                self.notice = named
+                    .into_iter()
+                    .chain(tags.iter().map(String::as_str))
+                    .chain(directory)
+                    .collect::<Vec<_>>()
+                    .join(" · ");
+                self.refreshSnapshot();
             }
             Request::Fork => {
                 let reply = result?;

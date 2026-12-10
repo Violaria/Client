@@ -116,7 +116,7 @@ test('bounded lists reject wrong kind, foreign roster, repeated cursor and unsor
 test('instance policies are listed, read back and published under their registered kind', async () => {
   const policy = {
     kind: 'instancePolicies',
-    value: { id: 'a', revision: 1, instance: { id: 'a', revision: 1 }, enabled: true, locality: 'local' },
+    value: { id: 'a', revision: 1, instance: { id: 'a', revision: 1 }, enabled: true },
   };
   const requests = [];
   let answer = { items: [policy] };
@@ -188,18 +188,12 @@ test('recipe route selection preserves auxiliary targets and full native data', 
     extension: { nested: [false, null, 0] },
   };
   const next = primaryRoute(body, { id: 'pool', revision: 4 });
-  assert.deepEqual(next.modelRoutes, [
-    body.modelRoutes[1],
-    { modelBinding: body.modelBinding, route: { id: 'pool', revision: 4 } },
-  ]);
+  assert.deepEqual(next.modelRoutes, [body.modelRoutes[1]]);
+  assert.deepEqual(next.modelRoute, { id: 'pool', revision: 4 });
+  assert.equal(Object.hasOwn(next, 'modelBinding'), false);
   assert.deepEqual(next.extension, body.extension);
   assert.equal(body.modelRoutes[0].route.id, 'old');
-  assert.deepEqual(primaryRoute(next).modelRoutes, [body.modelRoutes[1]]);
-  assert(
-    !Object.hasOwn(
-      primaryRoute({ modelBinding: body.modelBinding, modelRoutes: [body.modelRoutes[0]] }),
-      'modelRoutes',
-    ),
-  );
-  assert.throws(() => primaryRoute({ modelRoutes: [] }), { code: 'config.input' });
+  assert.deepEqual(primaryRoute(next, { id: 'other', revision: 1 }).modelRoutes, [body.modelRoutes[1]]);
+  const shared = { ...body, modelBindings: { reviewer: body.modelBinding } };
+  assert.deepEqual(primaryRoute(shared, { id: 'pool', revision: 4 }).modelRoutes, body.modelRoutes);
 });

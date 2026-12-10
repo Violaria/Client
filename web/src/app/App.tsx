@@ -17,6 +17,7 @@ import { InstanceSettings } from '../features/gateway/InstanceSettings.tsx';
 import { Memory } from '../features/sourceMemory/Memory.tsx';
 import { SourceContext } from '../features/sourceMemory/SourceContext.tsx';
 import { MemoryView } from '../features/conversation/Memory.tsx';
+import { TaskMemoView } from '../features/conversation/TaskMemo.tsx';
 import { CompactionView, CompactionControls, AutomaticCompactionView } from '../features/conversation/Compaction.tsx';
 import { ContextMeasurementView } from '../features/conversation/Context.tsx';
 import { SlashMenu, useSlashMenu } from '../features/conversation/Skills.tsx';
@@ -38,8 +39,11 @@ import { stateText, errorText, languages } from '../l10n.ts';
 import type { Language } from '../l10n.ts';
 import { useReadingPosition, type ReadingPositions } from '../features/conversation/useReadingPosition.ts';
 import { RunDetail } from '../features/conversation/RunDetail.tsx';
-import { MessageList, MessageView, Reasoning, TranscriptPanel } from '../features/conversation/Views.tsx';
+import { DecisionBank, MessageList, MessageView, Reasoning } from '../features/conversation/Views.tsx';
 import { Markdown } from '../features/conversation/Markdown.tsx';
+import { Changes, ChangesBar } from '../features/conversation/Changes.tsx';
+import { changedFiles } from '../features/conversation/changes.ts';
+import { AttachedFiles, FilePicker, useAttaching } from '../features/conversation/Attaching.tsx';
 import { Configuration } from '../features/configuration/Configuration.tsx';
 import { Triggers } from '../features/triggers/Triggers.tsx';
 import { Models } from '../features/models/Models.tsx';
@@ -47,6 +51,7 @@ import { SessionMedia } from '../features/capabilities/SessionMedia.tsx';
 import { Access } from '../features/access/Access.tsx';
 import { WorkbenchView } from '../features/workbench/Workbench.tsx';
 import { useNarrowDesk } from './SessionIndex.tsx';
+import { SessionLabels } from './SessionLabels.tsx';
 import { conversationTitle } from './sessionTitle.ts';
 import type { AttentionItem, Message, RunView } from '@armillary/protocol';
 import { Select } from './Select.tsx';
@@ -146,7 +151,8 @@ function Login({ app }: Part) {
 function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () => void }) {
   const { t } = app;
   const { session } = snapshot;
-  const name = conversationTitle(snapshot) || session.worktree?.name || session.recipe.id;
+  const name = session.name || conversationTitle(snapshot) || session.worktree?.name || session.recipe.id;
+  const [labels, setLabels] = useState(false);
   const approvesAll = session.approvalMode?.mode === 'approveAll';
   const setsApproval = supports(api, 'approvalModes') && api.holds('approvals:auto');
   const approval = () =>
@@ -174,6 +180,9 @@ function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () 
             <button className="open-inspector" onClick={inspect} aria-haspopup="dialog">
               {t('sessionDetails')}
             </button>
+            {supports(api, 'sessionLabels') && api.holds('sessions:write') && (
+              <button onClick={() => setLabels(true)}>{t('sessionLabels')}</button>
+            )}
             {setsApproval && !approvesAll && (
               <button title={t('approvalModeTurnOn')} disabled={app.busy} onClick={approval}>
                 {t('approvalModeApproveAll')}
@@ -206,13 +215,15 @@ function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () 
           </>
         }
       />
+      {labels && <SessionLabels api={api} app={app} session={session} close={() => setLabels(false)} />}
     </div>
   );
 }
 
-type Inspection = 'history' | 'configuration' | 'work' | 'settings';
+type Inspection = 'changes' | 'history' | 'configuration' | 'work' | 'settings';
 type EventDetail = { run: RunView } | { message: Message };
 const inspectionLabels = {
+  changes: 'changesTitle',
   history: 'sessionHistory',
   configuration: 'configuration',
   work: 'groupSessionWork',
@@ -286,6 +297,7 @@ function SessionWork({ api, app, snapshot, selected }: Session) {
   const { t, report, jobRevision, busy, lifecycle } = app;
   return (
     <>
+      {snapshot.taskMemo && <TaskMemoView value={snapshot.taskMemo} t={t} />}
       <SessionMedia key={`media-${selected}`} api={api} session={selected} t={t} report={report} />
       <Jobs
         standalone
@@ -356,6 +368,7 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
   const [eventDetail, setEventDetail] = useState<EventDetail>();
   const [opened, setOpened] = useState(false);
   const origin = useRef<HTMLElement | null>(null);
+  const files = useMemo(() => changedFiles(snapshot.messages), [snapshot.messages]);
   const shownRun =
     eventDetail && 'run' in eventDetail
       ? (snapshot.runs.find((run) => run.id === eventDetail.run.id) ?? eventDetail.run)
@@ -414,7 +427,11 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
         )}
         <ConversationActions {...props} />
       </div>
-      <Composer {...props} />
+      <div className="conversation-dock">
+        <Decisions {...props} />
+        <ChangesBar files={files} t={t} open={() => inspect('changes')} />
+        <Composer {...props} />
+      </div>
       <dialog
         ref={dialog}
         className="session-inspector"
@@ -448,7 +465,8 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
           </button>
         </div>
         <div className="inspect-tabs" role="group" aria-label={t('snapshotScope')}>
-          {(['history', 'configuration', 'work', 'settings'] as const)
+          {(['changes', 'history', 'configuration', 'work', 'settings'] as const)
+            .filter((item) => item !== 'changes' || files.length > 0)
             .filter((item) => item !== 'history' || supports(api, 'sessionHistory'))
             .filter((item) => item !== 'settings' || supports(api, 'compactionSettings'))
             .map((item) => (
@@ -487,6 +505,9 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
             )}
           </div>
         )}
+        <div className="inspector-body" hidden={!!eventDetail || area !== 'changes'}>
+          <Changes files={files} t={t} />
+        </div>
         <div className="inspector-body" hidden={!!eventDetail || area !== 'history'}>
           {visited.history && (
             <>
@@ -530,7 +551,7 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
     </>
   );
 }
-/** Committed messages, the text still streaming, the state of the last Run and the approvals awaiting a decision. */
+/** Committed messages, the text still streaming and the state of the last Run. */
 function Transcript({
   api,
   app,
@@ -538,30 +559,13 @@ function Transcript({
   selected,
   inspectEvent,
 }: Session & { inspectEvent: (value: EventDetail) => void }) {
-  const { t, partial, report, decide } = app;
+  const { t, partial, report } = app;
   const speaker = snapshot.session.recipe.id;
   // Streamed text goes on with the turn when its last message is not the person's.
   const going = (snapshot.messages.at(-1)?.role ?? 'user') !== 'user';
   const last = snapshot.runs.at(-1);
   return (
-    <TranscriptPanel
-      approvals={snapshot.approvals}
-      tools={snapshot.configSnapshot.toolDefinitions}
-      t={t}
-      decide={decide}
-      remember={grants(api)}
-      resolution={
-        last?.state === 'reconcileRequired' && supports(api, 'runResolution') ? (
-          <RunResolutionView
-            api={api}
-            run={last}
-            tools={snapshot.configSnapshot.toolDefinitions}
-            t={t}
-            report={report}
-          />
-        ) : undefined
-      }
-    >
+    <div className="messages" aria-live="polite">
       {snapshot.messages.length === 0 && <p className="muted">{t('emptyMessages')}</p>}
       <MessageList
         messages={snapshot.messages}
@@ -589,7 +593,29 @@ function Transcript({
           <span className="tool-state">{stateText(t, last.state)}</span>
         </button>
       )}
-    </TranscriptPanel>
+    </div>
+  );
+}
+
+/** What the Session waits for a person to decide, beside the composer. */
+function Decisions({ api, app, snapshot }: Session) {
+  const { t, report, decide } = app;
+  const last = snapshot.runs.at(-1);
+  const tools = snapshot.configSnapshot.toolDefinitions;
+  return (
+    <DecisionBank
+      single
+      approvals={snapshot.approvals}
+      tools={tools}
+      t={t}
+      decide={decide}
+      remember={grants(api)}
+      resolution={
+        last?.state === 'reconcileRequired' && supports(api, 'runResolution') ? (
+          <RunResolutionView api={api} run={last} tools={tools} t={t} report={report} />
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -663,10 +689,8 @@ function Composer({ api, app, snapshot }: Session) {
     attach,
     detach,
   } = app;
-  const picker = useRef<HTMLInputElement>(null);
-  const [dragging, setDragging] = useState(false);
   const attachable = snapshot.session.state !== 'closed';
-  const files = (list: FileList | null | undefined) => Array.from(list ?? []).filter((file) => file.size > 0);
+  const attaching = useAttaching(attachable, (files) => void attach(files));
   const sendable =
     !busy &&
     !pending &&
@@ -678,46 +702,9 @@ function Composer({ api, app, snapshot }: Session) {
   const slash = useSlashMenu(supports(api, 'explicitSkillInput') ? snapshot : null, draft, editDraft);
   return (
     <>
-      <form
-        className={dragging ? 'composer dragging' : 'composer'}
-        onSubmit={send}
-        onDragOver={(event) => {
-          if (!attachable || !event.dataTransfer.types.includes('Files')) return;
-          event.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(event) => {
-          setDragging(false);
-          const dropped = files(event.dataTransfer.files);
-          if (!attachable || !dropped.length) return;
-          event.preventDefault();
-          void attach(dropped);
-        }}
-      >
+      <form className={attaching.dragging ? 'composer dragging' : 'composer'} onSubmit={send} {...attaching.dropping}>
         <SlashMenu menu={slash} />
-        {attachments.length > 0 && (
-          <ul className="attachments" aria-label={t('attachFile')}>
-            {attachments.map((item) => (
-              <li key={item.reference.id}>
-                {item.preview ? (
-                  <img src={item.preview} alt="" />
-                ) : (
-                  <span aria-hidden="true">{fileBadge(item.reference.mediaType)}</span>
-                )}
-                <span title={item.name}>{item.name}</span>
-                <button
-                  type="button"
-                  aria-label={t('attachRemove')}
-                  title={t('attachRemove')}
-                  onClick={() => detach(item.reference.id)}
-                >
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <AttachedFiles files={attachments} remove={detach} t={t} />
         <label className="sr-only" htmlFor="message">
           {t('message')}
         </label>
@@ -731,12 +718,7 @@ function Composer({ api, app, snapshot }: Session) {
             event.preventDefault();
             if (sendable) event.currentTarget.form?.requestSubmit();
           }}
-          onPaste={(event) => {
-            const pasted = files(event.clipboardData.files);
-            if (!attachable || !pasted.length) return;
-            event.preventDefault();
-            void attach(pasted);
-          }}
+          onPaste={attaching.onPaste}
           aria-controls={slash.open ? slash.id : undefined}
           aria-expanded={slash.open}
           disabled={snapshot.session.state === 'closed'}
@@ -744,25 +726,14 @@ function Composer({ api, app, snapshot }: Session) {
           rows={2}
         />
         <div className="composer-row">
-          <input
-            ref={picker}
-            type="file"
-            hidden
-            multiple
-            accept="image/png,image/jpeg,application/pdf,audio/wav,.wav"
-            onChange={(event) => {
-              const chosen = files(event.target.files);
-              event.target.value = '';
-              if (chosen.length) void attach(chosen);
-            }}
-          />
+          <FilePicker picker={attaching.picker} picked={attaching.picked} />
           <Menu
             icon="plus"
             label={t('composerAdd')}
             disabled={!attachable}
             content={
               <>
-                <button type="button" className="attach" disabled={busy} onClick={() => picker.current?.click()}>
+                <button type="button" className="attach" disabled={busy} onClick={attaching.pick}>
                   {t('attachFile')}
                 </button>
                 {supports(api, 'sessionInputQueue') && !active && (
@@ -813,11 +784,6 @@ function Composer({ api, app, snapshot }: Session) {
       </form>
     </>
   );
-}
-
-/** The short label of an attached file that has no preview. */
-function fileBadge(mediaType: string): string {
-  return mediaType === 'application/pdf' ? 'PDF' : mediaType.startsWith('audio/') ? 'WAV' : 'IMG';
 }
 
 /** The selected Session and its loading state. */

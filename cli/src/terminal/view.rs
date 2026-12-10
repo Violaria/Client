@@ -138,6 +138,9 @@ fn header(app: &App, width: usize) -> Line<'static> {
     }
     // No snapshot is loaded until a Session is selected.
     if let Some(session) = app.snapshot().map(|snapshot| &snapshot["session"]) {
+        if let Some(name) = session["name"].as_str() {
+            row.extend([dim(" · "), shown(name, Role::Strong)]);
+        }
         if let Some(workspace) = session["workspaceId"].as_str() {
             row.extend([dim(" · "), shown(workspace, Role::Plain)]);
         }

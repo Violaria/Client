@@ -1,4 +1,4 @@
-import type { DriverManifest } from '@armillary/protocol';
+import type { DriverManifest, GatewayDiscoveredModel } from '@armillary/protocol';
 import type { Data, Kind } from './editor.ts';
 import type { Translate } from '../../l10n.ts';
 import type { Catalog } from './schema.ts';
@@ -19,6 +19,7 @@ export interface Bound {
 /** What an instance's driver can serve and what is bound on the instance, for connecting listed models. */
 export interface Roster {
   driver?: DriverManifest;
+  modelDetails?: Record<string, GatewayDiscoveredModel> | undefined;
   /** The drivers of the instance driver's server family, the instance driver among them. */
   family: DriverManifest[];
   bound: Bound[];
@@ -93,12 +94,19 @@ export function rosterTags(roster: Roster): string[] {
 
 /**
  * The tags a model starts with: every capability of a capability driver, the conversation tags for a chat model, or
- * the capability its name points to when a driver of the family serves it.
+ * the capability its name points to when a driver of the family serves it. A chat model leaves out the media its
+ * instance's last probe reports it does not accept (`reported`, the probe's entry for the model).
  */
-export function suggestedTags(roster: Roster, model: string): string[] {
+export function suggestedTags(roster: Roster, model: string, reported?: unknown): string[] {
   const driver = roster.driver!;
+  if (roster.modelDetails) {
+    const supported = rosterTags(roster);
+    return (roster.modelDetails[model]?.capabilities ?? []).filter((tag) => supported.includes(tag));
+  }
   if (!servesModels(driver)) return [...driver.capabilities];
-  if (!special.test(model)) return [...driver.capabilities];
+  const media =
+    reported && typeof reported === 'object' && 'media' in reported ? (reported.media as Record<string, unknown>) : {};
+  if (!special.test(model)) return driver.capabilities.filter((tag) => media[tag] !== false);
   const tag = named.find(([pattern]) => pattern.test(model))?.[1];
   return tag && rosterTags(roster).includes(tag) ? [tag] : [];
 }
@@ -184,8 +192,12 @@ export function bindingFor(
         ...own,
         providerModel: model,
         capabilities: tags,
-        contextTokens: 131072,
-        maxOutputTokens: 8192,
+        contextTokens: roster.modelDetails?.[model]?.contextTokens ?? 131072,
+        maxOutputTokens: Math.min(
+          8192,
+          roster.modelDetails?.[model]?.contextTokens ?? 131072,
+          roster.modelDetails?.[model]?.maxOutputTokens ?? 8192,
+        ),
         parameters: {},
         recipe: { version: '1', profile: 'agent' },
       },

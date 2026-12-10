@@ -17,6 +17,7 @@ import {
   shape,
   resolve,
   configurationIssues,
+  modelRouteChoices,
   issues,
   reference,
 } from '../src/features/configuration/schema.ts';
@@ -401,6 +402,48 @@ test('a conflicted draft rebases onto the latest revision with its edits and unf
   assert.equal(parse(store.get(moved).text).content, 'Edited');
   assert.equal(Object.values(store.get(moved).buffers)[0].text, '[');
   assert.throws(() => store.rebase(moved, { ...prompt, id: 'other', revision: 5 }), { code: 'config.input' });
+});
+
+test('recipe choices come from the newest enabled chat routes with enrolled model candidates', () => {
+  const route = {
+    id: 'pool',
+    revision: 1,
+    enabled: true,
+    requirements: { capabilities: ['chat'] },
+    candidates: [{ target: { kind: 'model' } }],
+  };
+  assert.deepEqual(
+    modelRouteChoices([
+      { id: 'enrolled', revision: 1, providerModel: 'upstream' },
+      { ...route, id: 'retired', revision: 2, enabled: false },
+      { ...route, id: 'retired' },
+      { ...route, id: 'empty', candidates: [] },
+      { ...route, id: 'image', requirements: { capabilities: ['image'] } },
+      { ...route, id: 'mixed', candidates: [...route.candidates, { target: { kind: 'capability' } }] },
+      route,
+    ]),
+    [route],
+  );
+});
+
+test('a family branch may inherit its route but cannot replace it with a direct binding', () => {
+  const catalog = { configs: {}, drivers: [] };
+  const root = { modelRoute: { id: 'Chat', revision: 1 } };
+  const errors = configurationIssues(
+    'recipeFamilies',
+    {
+      id: 'Family',
+      revision: 1,
+      root,
+      branches: {
+        Inherits: {},
+        Legacy: { modelRoute: null, modelBinding: { id: 'enrolled', revision: 1 } },
+      },
+    },
+    catalog,
+  );
+  assert(errors.some((path) => equal(path, ['branches', 'Legacy', 'modelRoute'])));
+  assert(!errors.some((path) => equal(path, ['branches', 'Inherits', 'modelRoute'])));
 });
 
 test('language drafts rebase independent edits and recognize normalized publication receipts', async () => {

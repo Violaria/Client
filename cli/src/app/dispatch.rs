@@ -8,10 +8,13 @@ mod projectAsk;
 pub(super) mod projectAuto;
 mod projectBuddy;
 mod projectCommands;
+mod projectEditor;
 mod projectHost;
+pub(super) mod projectPlugins;
 mod projectPreview;
 pub(super) mod projectServe;
 pub(super) mod projectTasks;
+pub(super) use project::system as projectSystem;
 mod resources;
 mod sessions;
 use super::{
@@ -38,6 +41,8 @@ pub(super) struct Invocation<'a> {
     pub(super) command: &'static CommandSpec,
     pub(super) locale: &'a Locale,
     pub(super) client: &'a ClientPort,
+    /// The address of the Host.
+    pub(super) server: &'a str,
     pub(super) scope: &'a str,
     pub(super) submissionScope: &'a str,
     pub(super) jsonMode: bool,
@@ -94,6 +99,7 @@ pub(super) async fn executeCommand(
     locale: &Locale,
     settings: &mut Settings,
     client: &ClientPort,
+    server: &str,
     scope: &str,
     submissionScope: &str,
 ) -> Result<()> {
@@ -123,6 +129,7 @@ pub(super) async fn executeCommand(
         command,
         locale,
         client,
+        server,
         scope,
         submissionScope,
         jsonMode: matches.get_flag("json"),
@@ -157,6 +164,9 @@ pub(super) async fn executeCommand(
         // These are complete before a Host is contacted.
         Operation::Task(_)
         | Operation::ProjectServe
+        | Operation::ProjectSystem
+        | Operation::ProjectSsh
+        | Operation::Plugin(_)
         | Operation::Identity(_)
         | Operation::Client(_)
         | Operation::AutoMode(_)

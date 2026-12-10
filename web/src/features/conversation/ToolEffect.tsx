@@ -3,6 +3,13 @@ import type { Translate } from '../../l10n.ts';
 import type { Api } from '../../api.ts';
 import { ResearchEvidence } from '../research/Evidence.tsx';
 import { FileChange, FileReceipt } from './FileChange.tsx';
+import { quoted } from '../permissions/client.ts';
+
+/** The command as one would type it; a script given to a shell stands alone. */
+function commandLine(program: string, words: readonly string[]) {
+  if ((words[0] === '-c' || words[0] === '-lc') && words[1]) return words[1];
+  return [program, ...words.map(quoted)].join(' ');
+}
 
 export function ToolPreviewView({ preview, t }: { preview: ToolPreview; t: Translate }) {
   if (preview.kind === 'jobInteraction')
@@ -96,17 +103,23 @@ export function ToolPreviewView({ preview, t }: { preview: ToolPreview; t: Trans
   ];
   return (
     <section className="command-preview" aria-label={t('commandPreview')}>
-      <h4>{t('commandPreview')}</h4>
-      <dl>
-        {fields.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>
-              <pre>{value}</pre>
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <pre className="command-line">{commandLine(c.programId, c.arguments)}</pre>
+      <p className="muted">
+        {c.workspaceId} · {c.cwd}
+      </p>
+      <details className="disclosure">
+        <summary>{t('commandPreview')}</summary>
+        <dl>
+          {fields.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>
+                <pre>{value}</pre>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </details>
     </section>
   );
 }

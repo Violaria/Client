@@ -63,6 +63,18 @@ fn worktree(locale: &Locale, session: &Value) -> Result<Row> {
     })
 }
 
+/// A Session by its short identifier, with its name and tags.
+fn titled(session: &Value) -> Result<Row> {
+    let mut row = vec![span(shortId(text(session, "id")?), Role::Strong)];
+    if let Some(name) = session["name"].as_str() {
+        row.push(plain(format!("  {name}")));
+    }
+    for tag in session["tags"].as_array().into_iter().flatten() {
+        row.push(dim(format!(" #{}", tag.as_str().unwrap_or_default())));
+    }
+    Ok(row)
+}
+
 /// The Sessions of a Host as a table.
 pub fn sessionTable<'a>(
     locale: &Locale,
@@ -81,7 +93,7 @@ pub fn sessionTable<'a>(
     );
     for session in sessions {
         table.push(vec![
-            vec![span(shortId(text(session, "id")?), Role::Strong)],
+            titled(session)?,
             state(locale, text(session, "state")?),
             cell(text(session, "workspaceId")?),
             worktree(locale, session)?,
@@ -115,6 +127,12 @@ fn sessionDetail(locale: &Locale, session: &Value) -> Result<Detail> {
         locale.state(text(session, "activity")?)
     )));
     detail.push(locale.t(M::ColumnState), status);
+    if let Some(name) = session["name"].as_str() {
+        detail.text(locale.t(M::ColumnName), name);
+    }
+    if let Some(tags) = session["tags"].as_array() {
+        detail.text(locale.t(M::SessionTags), words(tags));
+    }
     detail.text(locale.t(M::ColumnRecipe), text(&session["recipe"], "id")?);
     if let Some(model) = session.get("model") {
         detail.text(locale.t(M::ColumnModel), reference(model)?);
@@ -187,6 +205,70 @@ pub fn snapshot(locale: &Locale, snapshot: &Value, limit: Option<usize>) -> Resu
         shown.rows(approvals.rows(limit));
     }
     Ok(shown)
+}
+/// The task memo of a Session's workspace: original words, summary, plan,
+/// and the tasks with their state marks, open ones first.
+pub fn taskMemo(locale: &Locale, memo: &Value) -> Text {
+    let mut shown = Text::default();
+    if !memo.is_object() {
+        shown.row(vec![dim(locale.t(M::TaskMemoEmpty))]);
+        return shown;
+    }
+    let revision = memo["revision"].to_string();
+    shown.row(vec![
+        span(locale.t(M::TaskMemoTitle), Role::Strong),
+        dim(format!(
+            "  {}",
+            locale.t(M::TaskMemoRevision {
+                revision: &revision
+            })
+        )),
+    ]);
+    let quotes = memo["quotes"].as_array().cloned().unwrap_or_default();
+    if !quotes.is_empty() {
+        shown.heading(locale.t(M::TaskMemoQuotes));
+        for quote in &quotes {
+            for line in quote["text"].as_str().unwrap_or_default().lines() {
+                shown.row(vec![dim("│ "), plain(line.to_owned())]);
+            }
+            if quote["truncated"] == true {
+                let message = quote["messageId"].as_str().unwrap_or_default();
+                shown.row(vec![dim(locale.t(M::TaskMemoQuoteTruncated { message }))]);
+            }
+        }
+    }
+    for (key, heading) in [("summary", M::TaskMemoSummary), ("plan", M::TaskMemoPlan)] {
+        if let Some(text) = memo[key].as_str().filter(|text| !text.is_empty()) {
+            shown.heading(locale.t(heading));
+            for line in text.lines() {
+                shown.row(vec![plain(line.to_owned())]);
+            }
+        }
+    }
+    let tasks = memo["tasks"].as_array().cloned().unwrap_or_default();
+    if !tasks.is_empty() {
+        shown.heading(locale.t(M::TaskMemoTasks));
+        let open = |task: &&Value| matches!(task["state"].as_str(), Some("pending" | "inProgress"));
+        let ordered = tasks
+            .iter()
+            .filter(open)
+            .chain(tasks.iter().filter(|task| !open(task)));
+        for task in ordered {
+            let (mark, role, state) = match task["state"].as_str().unwrap_or_default() {
+                "inProgress" => ("◐", Role::Accent, M::TaskStateInProgress),
+                "done" => ("●", Role::Dim, M::TaskStateDone),
+                "dropped" => ("×", Role::Dim, M::TaskStateDropped),
+                _ => ("○", Role::Plain, M::TaskStatePending),
+            };
+            let title = task["title"].as_str().unwrap_or_default().to_owned();
+            shown.row(vec![
+                span(format!("{mark} "), role),
+                span(title, role),
+                dim(format!("  {}", locale.t(state))),
+            ]);
+        }
+    }
+    shown
 }
 /// One Run, as a cancellation or a detached submission answers.
 pub fn run(locale: &Locale, run: &Value) -> Result<Text> {
@@ -561,8 +643,11 @@ pub fn response(
     Ok(match (command.noun, command.verb) {
         ("session", "list") => sessions(locale, value, limit)?,
         ("session", "get") => snapshot(locale, value, limit)?,
+        ("session", "tasks") => taskMemo(locale, value),
         ("session", "history") => history(locale, value)?,
-        ("session", "pause" | "resume" | "close") => session(locale, value)?,
+        ("session", "pause" | "resume" | "close" | "rename" | "tag" | "move") => {
+            session(locale, value)?
+        }
         ("run", _) | ("session", "compact") | ("workflow", "start") => run(locale, value)?,
         ("driver", "list") => drivers(locale, value, limit)?,
         ("config", "get" | "publish") => document(value),

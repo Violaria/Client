@@ -182,7 +182,6 @@ try:
                             'revision': 1,
                             'instance': {'id': name, 'revision': 1},
                             'enabled': True,
-                            'locality': 'local',
                             'probe': {'enabled': True, 'intervalSeconds': 60},
                         },
                     )
@@ -225,7 +224,6 @@ try:
                     {
                         'id': 'session-policy',
                         'revision': 1,
-                        'maximumLocality': 'local',
                         'retry': {'maxAttempts': 1, 'allowFallback': False},
                         'maxQueueMs': 1000,
                         'maxQueued': 16,

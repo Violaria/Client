@@ -106,6 +106,12 @@ pub enum Operation {
     ProjectOpen,
     /// The tools of the project as an MCP server; no Host is contacted.
     ProjectServe,
+    /// What the model is told before a project conversation; no Host is contacted.
+    ProjectSystem,
+    /// A project conversation on another computer.
+    ProjectSsh,
+    /// The plugins of project conversations; no Host is contacted.
+    Plugin(PluginOperation),
     /// The task list of the project in the current directory; no Host is contacted.
     Task(TaskOperation),
     AutoMode(AutoModeOperation),
@@ -127,6 +133,16 @@ pub enum Operation {
     AuthLogin,
     /// Removes the stored key; no Host is contacted.
     AuthLogout,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PluginOperation {
+    List,
+    Validate,
+    Install,
+    Uninstall,
+    Enable,
+    Disable,
+    Update,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TaskOperation {
@@ -177,11 +193,15 @@ pub enum SessionOperation {
     Create,
     Select,
     Get,
+    Tasks,
     History,
     Language,
     Branch,
     ImportHistory,
     Lifecycle,
+    Rename,
+    Tag,
+    Move,
     Watch,
     Compact,
     RunStart,
@@ -310,6 +330,11 @@ pub const NOUNS: &[Noun] = &[
     Noun {
         name: "project",
         label: || M::ProjectOpen,
+        group: Group::Conversation,
+    },
+    Noun {
+        name: "plugin",
+        label: || M::PluginList,
         group: Group::Conversation,
     },
     Noun {
@@ -574,6 +599,7 @@ const MODEL_KIND: Parameter = positional("kind", || M::Kind)
     .choice(&crate::modelEditor::KIND_NAMES);
 const POINTER: Parameter = positional("pointer", || M::RecipeEditorPointer).required();
 
+const PLUGIN: Parameter = positional("plugin", || M::PluginName).required();
 const CLIENT_API: Operation = Operation::Module(Module::ClientApi);
 
 pub const COMMANDS: &[CommandSpec] = &[
@@ -597,6 +623,79 @@ pub const COMMANDS: &[CommandSpec] = &[
         || M::ProjectServe,
         &[flag("changes", || M::ProjectServeChanges)],
         Operation::ProjectServe,
+    ),
+    command(
+        "project",
+        "system",
+        || M::ProjectSystem,
+        &[
+            flag("brief", || M::ProjectBrief),
+            flag("bare", || M::ProjectBare),
+        ],
+        Operation::ProjectSystem,
+    ),
+    command(
+        "project",
+        "ssh",
+        || M::ProjectSsh,
+        &[
+            positional("host", || M::ProjectSshHost).required(),
+            positional("directory", || M::ProjectSshDirectory).default("~"),
+            option("model", || M::ModelId),
+            flag("auto", || M::ProjectAuto),
+            flag("brief", || M::ProjectBrief),
+            flag("bare", || M::ProjectBare),
+        ],
+        Operation::ProjectSsh,
+    ),
+    command(
+        "plugin",
+        "list",
+        || M::PluginList,
+        &[],
+        Operation::Plugin(PluginOperation::List),
+    ),
+    command(
+        "plugin",
+        "validate",
+        || M::PluginValidate,
+        &[positional("path", || M::PluginPath).required()],
+        Operation::Plugin(PluginOperation::Validate),
+    ),
+    command(
+        "plugin",
+        "install",
+        || M::PluginInstall,
+        &[positional("source", || M::PluginSource).required()],
+        Operation::Plugin(PluginOperation::Install),
+    ),
+    command(
+        "plugin",
+        "uninstall",
+        || M::PluginUninstall,
+        &[PLUGIN],
+        Operation::Plugin(PluginOperation::Uninstall),
+    ),
+    command(
+        "plugin",
+        "enable",
+        || M::PluginEnable,
+        &[PLUGIN],
+        Operation::Plugin(PluginOperation::Enable),
+    ),
+    command(
+        "plugin",
+        "disable",
+        || M::PluginDisable,
+        &[positional("plugin", || M::PluginName)],
+        Operation::Plugin(PluginOperation::Disable),
+    ),
+    command(
+        "plugin",
+        "update",
+        || M::PluginUpdate,
+        &[PLUGIN],
+        Operation::Plugin(PluginOperation::Update),
     ),
     command(
         "task",
@@ -916,6 +1015,13 @@ pub const COMMANDS: &[CommandSpec] = &[
     ),
     command(
         "session",
+        "tasks",
+        || M::SessionTasks,
+        &[SELECTED_SESSION],
+        Operation::Session(SessionOperation::Tasks),
+    ),
+    command(
+        "session",
         "history",
         || M::SessionHistory,
         &[
@@ -964,6 +1070,30 @@ pub const COMMANDS: &[CommandSpec] = &[
         || M::HistoryImport,
         &[SELECTED_SESSION, FILE, option("agent", || M::HistoryAgent)],
         Operation::Session(SessionOperation::ImportHistory),
+    ),
+    command(
+        "session",
+        "rename",
+        || M::SessionRename,
+        &[SELECTED_SESSION, option("name", || M::SessionNameOption)],
+        Operation::Session(SessionOperation::Rename),
+    ),
+    command(
+        "session",
+        "tag",
+        || M::SessionTag,
+        &[SELECTED_SESSION, repeated("tag", || M::SessionTagOption)],
+        Operation::Session(SessionOperation::Tag),
+    ),
+    command(
+        "session",
+        "move",
+        || M::SessionMove,
+        &[
+            SELECTED_SESSION,
+            option("worktree", || M::SessionMoveOption),
+        ],
+        Operation::Session(SessionOperation::Move),
     ),
     command(
         "session",

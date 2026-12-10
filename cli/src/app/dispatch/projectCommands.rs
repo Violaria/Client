@@ -3,7 +3,7 @@ use super::{Invocation, project::Conversation, projectHost, projectPreview};
 use crate::{
     messages::Message as M,
     output,
-    present::{self, Role, Text, plain, span},
+    present::{self, Role, Text, dim, plain, span},
     transport::{Failure, Result},
 };
 use armillaryProject::{Decision, Project, tasks::Tasks};
@@ -24,16 +24,21 @@ const COMMANDS: &[&str] = &[
     "/files",
     "/force-snip",
     "/help",
+    "/ide",
     "/init",
     "/init-verifiers",
     "/model",
     "/peers",
     "/plan",
+    "/plugin",
     "/pr_comments",
+    "/reload-plugins",
     "/rewind",
+    "/skills",
     "/subscribe-pr",
     "/tasks",
     "/torch",
+    "/worktree",
     "/workflows",
 ];
 fn fault(e: impl std::fmt::Display) -> Failure {
@@ -84,14 +89,14 @@ fn announce(inv: &Invocation<'_>, mode: M<'static>, on: bool) -> Outcome {
     }));
     Outcome::Done
 }
-/// A line that starts like a command: a slash and one lowercase word.
+/// A line that starts like a command: a slash and one word.
 fn commandName(line: &str) -> Option<&str> {
     let name = line.split_whitespace().next()?;
     let rest = name.strip_prefix('/')?;
     (!rest.is_empty()
         && rest
             .chars()
-            .all(|letter| letter.is_ascii_lowercase() || matches!(letter, '-' | '_')))
+            .all(|letter| letter.is_alphanumeric() || matches!(letter, '-' | '_' | ':' | '.')))
     .then_some(name)
 }
 
@@ -130,6 +135,31 @@ pub(super) async fn command(
         }
         "/help" => {
             output::line(COMMANDS.join("  "));
+            let own: Vec<_> = project
+                .library
+                .commands()
+                .map(|(name, _)| format!("/{name}"))
+                .collect();
+            if !own.is_empty() {
+                output::line(own.join("  "));
+            }
+            Ok(Outcome::Done)
+        }
+        "/skills" if words.is_empty() => {
+            skills(project);
+            Ok(Outcome::Done)
+        }
+        "/plugin" => {
+            plugin(inv, project, &words).await?;
+            Ok(Outcome::Done)
+        }
+        "/reload-plugins" if words.is_empty() => {
+            project.reload();
+            skills(project);
+            Ok(Outcome::Done)
+        }
+        "/ide" => {
+            editor(inv, project, state, &words).await?;
             Ok(Outcome::Done)
         }
         "/torch" if words.is_empty() => {
@@ -138,7 +168,7 @@ pub(super) async fn command(
             show(&found)
         }
         "/tasks" => {
-            let tasks = Tasks::of(&crate::app::state::stateHome()?, &project.root)
+            let tasks = Tasks::of(&crate::app::state::stateHome()?, project.origin())
                 .list()
                 .map_err(fault)?;
             output::show(&super::projectTasks::rows(inv.locale, &tasks));
@@ -177,6 +207,7 @@ async fn report(
             };
             project.rewind(turn).map_err(fault)
         }
+        ("/worktree", words) => worktree(inv, project, words).await,
         ("/force-snip", [keep]) => {
             let keep = keep
                 .parse::<usize>()
@@ -208,10 +239,43 @@ async fn subscribe(inv: &Invocation<'_>, project: &mut Project, words: &[&str]) 
             ));
         }
     };
+    act(inv, project, "SubscribePR", arguments).await
+}
+
+/// Enters a worktree, or leaves the one the conversation is in.
+async fn worktree(inv: &Invocation<'_>, project: &mut Project, words: &[&str]) -> Result<Value> {
+    let (name, arguments) = match *words {
+        [] if project.worktree().is_some() => {
+            return Ok(json!({"worktree":project.root,"project":project.origin()}));
+        }
+        [] => ("EnterWorktree", json!({})),
+        ["leave"] | ["leave", "keep"] => ("ExitWorktree", json!({"action":"keep"})),
+        ["leave", "remove"] => ("ExitWorktree", json!({"action":"remove"})),
+        ["leave", "remove", "discard"] => (
+            "ExitWorktree",
+            json!({"action":"remove","discardChanges":true}),
+        ),
+        [name] => ("EnterWorktree", json!({"name":name})),
+        _ => {
+            return Err(fault(
+                "Usage: /worktree [NAME] | leave [keep | remove [discard]]",
+            ));
+        }
+    };
+    act(inv, project, name, arguments).await
+}
+
+/// Calls a project tool in the operator's name.
+async fn act(
+    inv: &Invocation<'_>,
+    project: &mut Project,
+    name: &str,
+    arguments: Value,
+) -> Result<Value> {
     let id = uuid::Uuid::new_v4().to_string();
     let call = ToolCall {
         id: id.clone(),
-        name: "SubscribePR".into(),
+        name: name.into(),
         arguments,
     };
     let action = project.prepare(&call).map_err(fault)?;
@@ -226,6 +290,138 @@ async fn subscribe(inv: &Invocation<'_>, project: &mut Project, words: &[&str]) 
         )
         .await
         .map_err(fault)
+}
+
+/// Shows the skills and commands of the conversation, and those that could not be read.
+fn skills(project: &Project) {
+    let mut text = Text::default();
+    for (name, skill) in project.library.commands() {
+        let mut row = vec![span(format!("/{name}"), Role::Accent)];
+        if let Some(hint) = &skill.argumentHint {
+            row.push(plain(format!(" {hint}")));
+        }
+        row.push(dim(format!("  {}", skill.description)));
+        text.row(row);
+    }
+    for problem in &project.library.problems {
+        text.row(vec![span("✗ ", Role::Bad), plain(problem)]);
+    }
+    output::show(&text);
+}
+
+async fn plugin(inv: &Invocation<'_>, project: &mut Project, words: &[&str]) -> Result<()> {
+    use crate::app::commands::PluginOperation as P;
+    let (operation, named) = match *words {
+        [] | ["list"] => (P::List, None),
+        ["validate", path] => (P::Validate, Some(path)),
+        ["install", source] => (P::Install, Some(source)),
+        ["uninstall", name] => (P::Uninstall, Some(name)),
+        ["enable", name] => (P::Enable, Some(name)),
+        ["disable", name] => (P::Disable, Some(name)),
+        ["disable"] => (P::Disable, None),
+        ["update", name] => (P::Update, Some(name)),
+        _ => {
+            return Err(fault(
+                "Usage: /plugin [list | validate PATH | install SOURCE | uninstall NAME | enable NAME | disable [NAME] | update NAME]",
+            ));
+        }
+    };
+    let mut result = super::projectPlugins::run(operation, named).await?;
+    if super::projectPlugins::changes(operation) {
+        project.reload();
+        result = super::projectPlugins::run(P::List, None).await?;
+    }
+    output::show(&super::projectPlugins::shown(inv.locale, &result));
+    Ok(())
+}
+
+/// Installs the extension the Host distributes in the editor that `program` starts.
+async fn install(inv: &Invocation<'_>, program: &str) -> Result<()> {
+    let failed = |error: String| Failure::new("project.editorInstall", error);
+    let directory = tempfile::tempdir().map_err(fault)?;
+    let package = crate::app::update::offered(inv.server, "vscode")
+        .await?
+        .fetch(inv.server, directory.path())
+        .await?;
+    // The editor tells an extension by the ending of its name.
+    let file = directory.path().join("armillary.vsix");
+    package.persist(&file).map_err(fault)?;
+    let mut command = if cfg!(windows) {
+        let mut command = tokio::process::Command::new("cmd");
+        command.args(["/C", program]);
+        command
+    } else {
+        tokio::process::Command::new(program)
+    };
+    let said = command
+        .arg("--install-extension")
+        .arg(&file)
+        .output()
+        .await
+        .map_err(|error| failed(error.to_string()))?;
+    if !said.status.success() {
+        return Err(failed(
+            String::from_utf8_lossy(&said.stderr).trim().to_owned(),
+        ));
+    }
+    output::notice(inv.locale.t(M::ProjectEditorInstalled));
+    Ok(())
+}
+/// Connects the conversation to the operator's editor, or shows a file in it.
+async fn editor(
+    inv: &Invocation<'_>,
+    project: &Project,
+    state: &mut Conversation<'_>,
+    words: &[&str],
+) -> Result<()> {
+    use super::projectEditor::Editor;
+    match *words {
+        ["off"] => {
+            state.editor = None;
+            output::notice(inv.locale.t(M::ProjectEditorOff));
+        }
+        ["install"] => install(inv, "code").await?,
+        ["install", program] => install(inv, program).await?,
+        ["open", place] => {
+            let editor = state
+                .editor
+                .as_ref()
+                .ok_or_else(|| fault("Connect an editor with /ide first"))?;
+            let (file, line) = match place.rsplit_once(':') {
+                Some((file, line)) if line.parse::<u64>().is_ok() => (file, line.parse().ok()),
+                _ => (place, None),
+            };
+            editor.open(&project.root.join(file), line).await?;
+        }
+        [] | [_] => {
+            let found = Editor::around(&project.root).await?;
+            let chosen = found.iter().find(|editor| {
+                words
+                    .first()
+                    .is_none_or(|name| editor.editor.eq_ignore_ascii_case(name))
+            });
+            let chosen = chosen.ok_or_else(|| {
+                Failure::new(
+                    "project.editor",
+                    found
+                        .iter()
+                        .map(|editor| editor.editor.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                )
+            })?;
+            output::notice(inv.locale.t(M::ProjectEditorOn {
+                editor: &chosen.editor,
+            }));
+            state.editor = Some(chosen.clone());
+        }
+        _ => {
+            return Err(fault(
+                "Usage: /ide [NAME | off | open FILE[:LINE] | install [PROGRAM]]",
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Shows the uncommitted changes, or with `turns` those of each turn of the conversation.
@@ -269,6 +465,56 @@ async fn difference(inv: &Invocation<'_>, project: &Project, words: &[&str]) -> 
     Ok(())
 }
 
+/// What a watch found, as one line.
+fn watched(locale: &crate::Locale, event: &Value) -> String {
+    let source = &event["source"];
+    let place = match source["repository"].as_str() {
+        Some(repository) => format!("{repository}#{}", source["pullRequest"]),
+        None => source
+            .as_object()
+            .and_then(|source| source.values().find_map(Value::as_str))
+            .unwrap_or_default()
+            .to_owned(),
+    };
+    if let Some(error) = event["error"].as_str() {
+        return format!("{place}  {error}");
+    }
+    if event["status"] == "expired" {
+        return locale.t(M::ProjectWatchEnded { place: &place });
+    }
+    let found = &event["changed"];
+    let Some(checks) = found["checks"].as_array() else {
+        return locale.t(M::ProjectWatchChanged { place: &place });
+    };
+    // A check run says when it is over; a commit status says what it is.
+    let over = checks
+        .iter()
+        .filter(|check| {
+            check["status"] == "COMPLETED"
+                || check["state"]
+                    .as_str()
+                    .is_some_and(|state| !["PENDING", "EXPECTED"].contains(&state))
+        })
+        .count();
+    let failed = checks
+        .iter()
+        .filter(|check| {
+            ["FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE"]
+                .iter()
+                .any(|word| check["conclusion"] == *word || check["state"] == *word)
+        })
+        .count();
+    locale.t(M::ProjectWatchPull {
+        place: &place,
+        state: found["state"].as_str().unwrap_or_default(),
+        over: &over.to_string(),
+        checks: &checks.len().to_string(),
+        failed: &failed.to_string(),
+        reviews: &found["reviews"].to_string(),
+        comments: &found["comments"].to_string(),
+    })
+}
+
 pub(super) async fn input(
     inv: &Invocation<'_>,
     reader: &mut super::project::Input,
@@ -276,10 +522,13 @@ pub(super) async fn input(
     updates: &mut Vec<Value>,
 ) -> Result<String> {
     use tokio::io::AsyncBufReadExt;
-    output::prompt(format!(
-        "{}> ",
-        inv.locale.t(crate::messages::Message::ProjectMessage)
-    ));
+    let prompt = || {
+        output::prompt(format!(
+            "{}> ",
+            inv.locale.t(crate::messages::Message::ProjectMessage)
+        ))
+    };
+    prompt();
     let mut bytes = Vec::new();
     loop {
         tokio::select! {
@@ -289,8 +538,9 @@ pub(super) async fn input(
                 return Ok(text.trim_end_matches(['\r','\n']).to_owned());
             }
             Some(event)=project.watches.event()=>{
-                output::notice(&event);
+                output::notice(format!("\n{}", watched(inv.locale, &event)));
                 observe(updates, event);
+                prompt();
             }
         }
     }

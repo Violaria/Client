@@ -5,17 +5,18 @@ import type { RefObject } from 'react';
 import { HEADERS } from '@armillary/protocol';
 import type {
   RunRequest,
-  ArtifactRef,
   SessionView,
   AgentRecipe,
   InputPriority,
   SessionInputList,
   ModelContract,
   RecipeContract,
+  DriverCatalog,
 } from '@armillary/protocol';
 import { model as modelContract, recipes as recipeCatalog, controlValues } from '../features/models/client.ts';
 import { Api, supports } from '../api.ts';
 import { route } from '../routes.ts';
+import { learnProviderTools } from '../features/conversation/nativeTools.ts';
 import type { Kind } from '../features/configuration/editor.ts';
 import { Failure, validate, validateSnapshot } from '../protocol.ts';
 import type { Snapshot } from '../protocol.ts';
@@ -24,7 +25,9 @@ import type { Language } from '../l10n.ts';
 import { ClientState, Submissions, browserExclusive, browserTabId } from './state.ts';
 import type { Pending, InputPending } from './state.ts';
 import { InputSubmissions, withdrawnHuman } from '../features/conversation/inputState.ts';
+import type { AttachedFile } from '../features/conversation/Attaching.tsx';
 import { activeTab, tabFromLocation } from './Navigation.tsx';
+import { committed, extended, held, streamedText, type Streams } from '../features/conversation/streaming.ts';
 import { coalesced } from './coalesce.ts';
 import { eventEffect, modelDelta, sessionLost, loginRefused } from './events.ts';
 export const terminal = new Set(['completed', 'cancelled', 'failed', 'interrupted', 'reconcileRequired']);
@@ -102,6 +105,11 @@ function useClientState(api: Api) {
     });
     inputSubmissions.current = new InputSubmissions(clientState, browserExclusive, (session, p) =>
       api.request(route('enqueueSessionInput', { sessionId: session }), p.request, { [HEADERS.idempotencyKey]: p.key }),
+    );
+    // Provider tool labels in the transcript follow the drivers' manifests; without them a call shows its tool's name.
+    void api.request(route('listDrivers')).then(
+      (drivers) => learnProviderTools((drivers as DriverCatalog).items),
+      () => undefined,
     );
   }
   return { state, submissions, inputSubmissions, initialize };
@@ -258,7 +266,8 @@ function useSessionStream(
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const current = useRef<Snapshot | null>(null);
   const selectedRef = useRef('');
-  const [partial, setPartial] = useState<Record<string, { text: string; reasoning: string }>>({});
+  const [streams, setStreams] = useState<Streams>({});
+  const partial = useMemo(() => streamedText(streams), [streams]);
   const [recovering, setRecovering] = useState(false);
   const [jobRevision, setJobRevision] = useState(0);
   const loadSnapshot = useCallback(
@@ -268,10 +277,8 @@ function useSessionStream(
       if (current.current?.session.id === session && BigInt(current.current.cursor) > BigInt(next.cursor)) return next;
       current.current = next;
       setSnapshot(next);
-      setPartial((old) =>
-        Object.fromEntries(
-          Object.entries(old).filter(([id]) => !next.runs.some((r) => r.id === id && terminal.has(r.state))),
-        ),
+      setStreams((old) =>
+        held(old, next.cursor, (id) => next.runs.some((run) => run.id === id && terminal.has(run.state))),
       );
       return next;
     },
@@ -287,7 +294,7 @@ function useSessionStream(
     const controller = new AbortController();
     current.current = null;
     setSnapshot(null);
-    setPartial({});
+    setStreams({});
     try {
       stored.restore(selected);
     } catch (error) {
@@ -313,15 +320,15 @@ function useSessionStream(
           controller.signal,
           (event) => {
             if (selectedRef.current !== selected) return;
-            const effect = eventEffect(event, current.current?.cursor);
+            const cursor = current.current?.cursor;
+            if (event.type === 'message.committed' && event.runId)
+              setStreams((previous) => committed(previous, event.runId!, event.sequence, cursor));
+            const effect = eventEffect(event, cursor);
             if (effect === 'none') return;
             setRecovering(false);
             if (effect === 'delta') {
               const delta = modelDelta(event);
-              setPartial((previous) => {
-                const old = previous[delta.run] ?? { text: '', reasoning: '' };
-                return { ...previous, [delta.run]: { ...old, [delta.field]: old[delta.field] + delta.text } };
-              });
+              setStreams((previous) => extended(previous, delta));
             } else if (effect === 'jobs') {
               setJobRevision((n) => n + 1);
             } else {
@@ -333,7 +340,7 @@ function useSessionStream(
             if (selectedRef.current !== selected) return;
             current.current = next;
             setSnapshot(next);
-            setPartial({});
+            setStreams({});
             setRecovering(true);
             setJobRevision((n) => n + 1);
           },
@@ -403,33 +410,30 @@ interface Submitting extends Client, Stored {
   clearAttachments: (session: string) => void;
 }
 
-/** A file imported into a Session for its next message, with a preview URL for an image. */
-export interface Attachment {
-  name: string;
-  reference: ArtifactRef;
-  preview?: string;
-}
-
 /** The files staged for the next message of each Session. */
 function useAttachments(api: Api, action: Action) {
-  const [attachments, setAttachments] = useState<Record<string, Attachment[]>>({});
+  const [attachments, setAttachments] = useState<Record<string, AttachedFile[]>>({});
+  /** Imports the files into the Session for its next message. */
+  async function stage(session: string, files: readonly File[]) {
+    const ids: string[] = [];
+    for (const file of files) {
+      const { id, mediaType } = await api.importMedia(session, file);
+      const preview = mediaType.startsWith('image/') ? URL.createObjectURL(file) : undefined;
+      setAttachments((previous) => ({
+        ...previous,
+        [session]: [...(previous[session] ?? []), { id, name: file.name || id, mediaType, preview }],
+      }));
+      ids.push(id);
+    }
+    return ids;
+  }
   async function attach(session: string, files: readonly File[]) {
-    if (!session || !files.length) return;
-    await action(async () => {
-      for (const file of files) {
-        const reference = await api.importMedia(session, file);
-        const preview = reference.mediaType.startsWith('image/') ? URL.createObjectURL(file) : undefined;
-        setAttachments((previous) => ({
-          ...previous,
-          [session]: [...(previous[session] ?? []), { name: file.name || reference.id, reference, preview }],
-        }));
-      }
-    });
+    if (session && files.length) await action(async () => void (await stage(session, files)));
   }
   function detach(session: string, id?: string) {
     setAttachments((previous) => {
       const kept = (previous[session] ?? []).filter((item) => {
-        const removed = id === undefined || item.reference.id === id;
+        const removed = id === undefined || item.id === id;
         if (removed && item.preview) URL.revokeObjectURL(item.preview);
         return !removed;
       });
@@ -438,9 +442,10 @@ function useAttachments(api: Api, action: Action) {
   }
   return {
     attachments,
+    stage,
     attach,
     detach,
-    attachmentsOf: (session: string) => (attachments[session] ?? []).map((item) => item.reference.id),
+    attachmentsOf: (session: string) => (attachments[session] ?? []).map((item) => item.id),
     clearAttachments: (session: string) => detach(session),
   };
 }
@@ -696,8 +701,8 @@ export function useController(api: Api) {
       setAuthenticated(false);
     });
   }
-  /** Creates a Session as chosen and sends it the first message. */
-  async function begin(text: string) {
+  /** Creates a Session as chosen and sends it the first message, with its files. */
+  async function begin(text: string, files: readonly File[]) {
     await action(async () => {
       if (!client.submissions.current) throw new Failure('submission.storage', 'Client state unavailable');
       const choice = lists.chosenRecipe;
@@ -720,7 +725,12 @@ export function useController(api: Api) {
       signedIn(state).setDraft(session, text);
       setSelected(session);
       try {
-        await client.submissions.current.send(session, runInput(text, null, undefined));
+        const attachments = await staged.stage(session, files);
+        await client.submissions.current.send(session, {
+          ...runInput(text, null, undefined),
+          ...(attachments.length ? { attachments } : {}),
+        });
+        staged.clearAttachments(session);
       } finally {
         await refresh();
         setDraft(signedIn(state).draft(session));

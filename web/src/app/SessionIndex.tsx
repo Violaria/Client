@@ -51,6 +51,9 @@ export function SessionRow({
         )}
         {name}
       </strong>
+      {session.tags?.map((tag) => (
+        <span key={tag}>#{tag}</span>
+      ))}
       {session.state !== 'active' && <span>{stateText(t, session.state)}</span>}
     </button>
   );

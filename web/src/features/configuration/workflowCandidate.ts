@@ -4,9 +4,13 @@ import type {
   WorkflowCandidate,
   WorkflowDefinition,
   WorkflowNodeManifest,
+  WorkflowRunInput,
+  WorkflowSubmissionPreview,
 } from '@armillary/protocol';
+import type { Api } from '../../api.ts';
+import { route } from '../../routes.ts';
 import { Failure, validate } from '../../protocol.ts';
-import { materialize, object, parse, type Draft, type Data } from './editor.ts';
+import { equal, materialize, object, parse, type Draft, type Data } from './editor.ts';
 
 /** A candidate belongs to its immutable assistant message in a Host-validated Session snapshot. */
 export function messageCandidate(message: Message): WorkflowCandidate | undefined {
@@ -64,6 +68,26 @@ export function candidatePrompt(instructions: string, nodes: WorkflowNodeManifes
     base: baseline,
     ...(draft ? { currentDraft: materialize(draft) } : {}),
   });
+}
+
+export type PreviewTrial = (
+  session: string,
+  workspace: string,
+  selector: WorkflowRunInput,
+) => Promise<WorkflowSubmissionPreview>;
+
+export function workflowTrialPreview(api: Api): PreviewTrial {
+  return async (session, workspace, selector) => {
+    const body = await api.request(route('previewWorkflowSubmission', { sessionId: session }), selector);
+    validate('WorkflowSubmissionPreview', body);
+    const preview = body as WorkflowSubmissionPreview;
+    if (
+      preview.workspaceId !== workspace ||
+      !equal(preview.plan.job.input, { workflow: selector.workflow, input: selector.input })
+    )
+      throw new Failure('protocol.identity', 'Workflow preview differs from the requested workspace or input');
+    return preview;
+  };
 }
 
 /** Snapshot job summaries are bounded. Older trials are found by the same Session's descending Job pages. */

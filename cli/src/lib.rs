@@ -202,6 +202,13 @@ const CODE_TEXT: &[(&str, FaultText)] = &[
     ("client.updateRunning", |_| Message::UpdateRunningError),
     ("identity.login", |_| Message::IdentityLoginError),
     ("identity.unset", |_| Message::IdentityUnsetError),
+    ("session.busy", |_| Message::SessionBusyError),
+    ("project.editorInstall", |_| {
+        Message::ProjectEditorInstallError
+    }),
+    ("project.editor", |_| Message::ProjectEditorError),
+    ("project.plugin", |_| Message::ProjectPluginError),
+    ("project.sshSystem", |_| Message::ProjectSshSystemError),
     ("project.json", |_| Message::ProjectJsonError),
     ("project.model", |_| Message::ProjectModelError),
     ("project.noModel", |_| Message::ProjectNoModelError),
@@ -365,6 +372,7 @@ pub fn formatDate(value: &str) -> Result<String, String> {
     ))
 }
 
+pub mod sessionLabels;
 pub mod triggers;
 mod waits;
 pub mod workbench;

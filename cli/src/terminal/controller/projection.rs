@@ -366,7 +366,9 @@ impl SessionProjection {
                         continue;
                     }
                     let mut rows = Text::default();
-                    if role == Some("assistant") && block["kind"] == "text" {
+                    if given && block["kind"] == "artifact" {
+                        toolWork::attachment(&mut rows, &block["artifact"], locale);
+                    } else if role == Some("assistant") && block["kind"] == "text" {
                         crate::terminal::markdown::render(&mut rows, optionalText(block, "text"));
                     } else {
                         blockRows(&mut rows, block, locale, &work, details)?;

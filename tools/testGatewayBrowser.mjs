@@ -199,7 +199,7 @@ try{for(const language of ['en','zh-Hans','la']){
  // Retry a lost gateway publication with exactly its original conditional intent.
  await pick(page,page.locator('.gateway .config-navigation > label .select-trigger'),'policies');
  await page.getByRole('button',{name:t('configNew'),exact:true}).click();
- const policy={id:`browser-${language}`,revision:1,maximumLocality:'local',retry:{maxAttempts:1,allowFallback:false},maxQueueMs:30000,maxQueued:32};
+ const policy={id:`browser-${language}`,revision:1,retry:{maxAttempts:1,allowFallback:false},maxQueueMs:30000,maxQueued:32};
  await editCode(page.locator('.gateway .code-editor:has(.config-raw)'),JSON.stringify(policy));
  const publications=[];lose=true;
  await page.route('**'+apiRoute('gatewayConfigurationsPublish').path,async route=>{

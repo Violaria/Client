@@ -98,11 +98,10 @@ export function routing(api: Api): Routing {
   return {
     lastRevision,
     async unrouted() {
-      const [saved, routes, policies, instancePolicies] = await Promise.all([
+      const [saved, routes, policies] = await Promise.all([
         api.request(path('listConfig', { kind: 'bindings' })),
         all('routes'),
         all('policies'),
-        all('instancePolicies'),
       ]);
       const newest = new Map<string, Data>();
       for (const item of Array.isArray(saved) ? saved : [])
@@ -118,7 +117,7 @@ export function routing(api: Api): Routing {
           ),
         ),
       );
-      const ordered = [...policies].sort((a, b) => naturalOrder(String(a.id), String(b.id)));
+      const [policy] = [...policies].sort((a, b) => naturalOrder(String(a.id), String(b.id)));
       const waiting = [...newest.values()]
         .filter(
           (binding) =>
@@ -143,10 +142,6 @@ export function routing(api: Api): Routing {
       }));
       const drafts = await Promise.all(
         waiting.map(async (binding) => {
-          const instance = object(binding.instance) ? binding.instance.id : undefined;
-          const own = instancePolicies.find((item) => object(item.instance) && item.instance.id === instance);
-          const locality = typeof own?.locality === 'string' ? own.locality : 'local';
-          const policy = ordered.find((item) => item.maximumLocality === locality) ?? ordered[0];
           const expected = await lastRevision(String(binding.id));
           const reference = { id: String(binding.id), revision: Number(binding.revision) };
           return {

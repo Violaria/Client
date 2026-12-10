@@ -52,6 +52,10 @@ pub(super) fn settingsPath() -> Result<PathBuf> {
         .join("armillary")
         .join("client.json"))
 }
+/// The directory of this client's configuration, with the operator's skills and plugins.
+pub(crate) fn configHome() -> Result<PathBuf> {
+    Ok(baseDirectory("XDG_CONFIG_HOME", ".config")?.join("armillary"))
+}
 /// The file this client keeps its key in.
 pub(super) fn keyPath() -> Result<PathBuf> {
     Ok(baseDirectory("XDG_CONFIG_HOME", ".config")?

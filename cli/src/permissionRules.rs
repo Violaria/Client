@@ -113,7 +113,7 @@ mod tests {
 
     #[test]
     fn rulesReadAsWhatTheyCover() {
-        let locale = Locale::new("zh-Hans").unwrap();
+        let locale = Locale::new("zh-Hans");
         for (value, text) in [
             (
                 serde_json::json!({"tool":"Exec","program":"cargo","arguments":["test"],"more":true}),

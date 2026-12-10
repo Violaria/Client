@@ -55,6 +55,29 @@ async fn embeddedHostManagesPrincipalsAndKeysAsItsLocalOwner() {
     .await
     .unwrap();
     let port = ClientPort::Embedded(host.clone());
+    let catalog = port
+        .request(Command::Host(armillaryCli::ports::HostCommand::Drivers))
+        .await
+        .unwrap();
+    let seed: Vec<_> = catalog["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|manifest| manifest["family"] == "seed")
+        .collect();
+    for (id, capability) in [
+        ("Seed", "chat"),
+        ("Seed-Images", "image.generate"),
+        ("Seed-Video", "video.generate"),
+    ] {
+        assert!(seed.iter().any(|driver| {
+            driver["id"] == id
+                && driver["capabilities"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!(capability))
+        }));
+    }
     let request = |command: ClientApiCommand| port.request(Command::ClientApi(Box::new(command)));
     let identity = request(ClientApiCommand::Identity).await.unwrap();
     assert_eq!(identity["credential"]["kind"], "localOwner");

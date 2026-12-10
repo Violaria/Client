@@ -115,7 +115,6 @@ const candidateStates = {
 const rejectionReasons = {
   disabled: 'gatewayRejectionDisabled',
   unauthorized: 'gatewayRejectionUnauthorized',
-  locality: 'gatewayRejectionLocality',
   capability: 'gatewayRejectionCapability',
   nativeProfile: 'gatewayRejectionNativeProfile',
   parameters: 'gatewayRejectionParameters',

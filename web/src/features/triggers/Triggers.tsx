@@ -1,3 +1,4 @@
+import { Sidebar } from '../../app/Sidebar.tsx';
 import { CodeEditor } from '../../app/CodeEditor.tsx';
 import type { AgentRecipe, TriggerView } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
@@ -375,36 +376,25 @@ export function Triggers({
     );
   return (
     <main className="trigger-page">
-      <aside className="trigger-index">
-        <div className="section-head">
-          <h1>{t('triggers')}</h1>
-          <button disabled={triggers.busy} onClick={() => void triggers.refresh()}>
-            {t('refresh')}
-          </button>
-        </div>
-
-        <label>
-          {t('triggers')}
-          <Select
-            value={triggers.book?.active ?? 'new'}
-            disabled={blocked}
-            onChange={(event) => void triggers.select(event.target.value)}
-          >
-            <option value="new">{t('triggerNew')}</option>
-            {triggers.items.map((item) => (
-              <option key={item.definition.id} value={item.definition.id}>
-                {item.definition.id} · {stateText(t, item.state)}
-              </option>
-            ))}
-            {triggers.current &&
-              !triggers.items.some((item) => item.definition.id === triggers.current!.definition.id) && (
-                <option value={triggers.current.definition.id}>
-                  {triggers.current.definition.id} · {stateText(t, triggers.current.state)}
-                </option>
-              )}
-          </Select>
-        </label>
-      </aside>
+      <Sidebar
+        t={t}
+        title={t('triggers')}
+        disabled={blocked}
+        refresh={() => void triggers.refresh()}
+        add={{ label: t('triggerNew'), select: () => void triggers.select('new') }}
+        rows={[
+          ...triggers.items,
+          ...(triggers.current && !triggers.items.some((item) => item.definition.id === triggers.current!.definition.id)
+            ? [triggers.current]
+            : []),
+        ].map((item) => ({
+          key: item.definition.id,
+          label: item.definition.id,
+          badge: stateText(t, item.state),
+          current: triggers.book?.active === item.definition.id,
+          select: () => void triggers.select(item.definition.id),
+        }))}
+      />
       <div className="trigger-editor">
         {triggers.book?.pending && (
           <aside className="approval" role="status">

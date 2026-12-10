@@ -397,14 +397,6 @@ nav {
   font-family: ui-monospace, monospace;
   font-size: 0.85rem;
 }
-.config-list {
-  display: grid;
-  gap: 0.5rem;
-  margin-top: 1rem;
-}
-.config-list button {
-  text-align: left;
-}
 footer {
   padding: 0.75rem 2rem;
   color: var(--muted);
@@ -693,9 +685,6 @@ summary:focus-visible {
 
 .config-editor {
   min-width: 0;
-}
-.config-navigation > button {
-  margin: 12px 0;
 }
 .config-effect {
   font-size: 0.9rem;
@@ -1334,6 +1323,7 @@ nav button {
   min-height: 0;
 }
 .workbench-body:not(:has(.attention-sidebar)),
+.workbench-body:has(.session-inspector[open]:not(:modal)),
 .workbench-body:has(> .attention-sidebar .attention-empty) {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -2630,107 +2620,26 @@ textarea,
   flex: none;
   box-shadow: none;
 }
-/* Object indexes share the page surface with the selected detail. */
-.models,
-.configuration:has(> .config-navigation),
-.trigger-page {
+/* An index shares the page surface with the selected detail. */
+:has(> .side-index) {
   display: grid;
   align-items: start;
-  grid-template-columns: clamp(12rem, 18vw, 15rem) minmax(0, 1fr);
+  grid-template-columns: clamp(14rem, 23vw, 20.5rem) minmax(0, 1fr);
   gap: clamp(1.25rem, 3vw, 3rem);
 }
-.model-index {
-  min-width: 0;
-  align-self: start;
-}
-.model-index .section-head {
-  min-height: 2.75rem;
-  margin-bottom: 0.35rem;
-  padding-inline-start: 0.7rem;
-}
-.model-refresh,
-:is(.model-list, .config-list) button {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-}
-.model-refresh {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0;
-}
-.model-refresh svg {
-  width: 1.1rem;
-  height: 1.1rem;
-}
-.model-list,
-.config-list {
-  display: grid;
-  gap: 2px;
-}
-:is(.model-list, .config-list) button {
-  min-height: 2.75rem;
-  padding: 0.55rem 0.7rem;
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-.model-refresh:hover,
-:is(.model-list, .config-list) button:hover {
-  color: var(--ink);
-  background: var(--hover);
-}
-:is(.model-list, .config-list) button[aria-current] {
-  color: var(--accent);
-  font-weight: 600;
-}
-:is(.model-list, .config-list) button[aria-current] span {
-  padding-block-end: 0.25rem;
-  border-bottom: 2px solid currentColor;
-}
-:is(.model-list, .config-list) button:focus-visible {
-  outline-offset: -2px;
-}
 @media (max-width: 850px) {
-  .models,
-  .configuration:has(> .config-navigation),
-  .trigger-page {
+  :has(> .side-index) {
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
   }
-  .model-list {
-    display: flex;
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-  .model-list button {
-    flex: none;
-    max-width: 100%;
-  }
 }
-.config-list {
-  max-block-size: 55dvh;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-.config-navigation,
-.trigger-index,
 .trigger-editor,
 .access-overview > section {
   min-width: 0;
 }
-.config-navigation > h1,
-.trigger-index h1,
 .mcp h1,
 .access > h1 {
   margin-block: 0 0.8rem;
-}
-.config-navigation > button {
-  margin: 0.65rem 0.4rem 0 0;
-}
-.version-picker {
-  display: none;
 }
 .mcp-connections,
 .access-overview {
@@ -2789,9 +2698,6 @@ textarea,
 .principal-create-panel form {
   margin-top: 1rem;
 }
-.trigger-index .section-head {
-  flex-wrap: wrap;
-}
 .trigger-page fieldset {
   min-width: 0;
   margin-top: 0;
@@ -2803,15 +2709,6 @@ textarea,
 .trigger-page label input[type='checkbox'] {
   align-self: center;
   box-shadow: none;
-}
-@media (max-width: 850px) {
-  .config-navigation .config-list {
-    display: none;
-  }
-  .version-picker {
-    display: flex;
-    margin-block-start: 0.7rem;
-  }
 }
 .hosts .health-indicators {
   overflow: hidden;
@@ -4172,20 +4069,6 @@ dialog::backdrop {
   color: var(--accent-bright);
   box-shadow: inset 3px 0 var(--accent);
 }
-.model-refresh,
-:is(.model-list, .config-list) button {
-  background: transparent;
-  border-color: transparent;
-  color: var(--ink);
-}
-:is(.model-list, .config-list) button:hover {
-  background: var(--hover);
-}
-:is(.model-list, .config-list) button:is([aria-current], .chosen, [aria-pressed='true']) {
-  background: var(--raised);
-  color: var(--accent-bright);
-  box-shadow: none;
-}
 .session-list .session {
   border-radius: 10px;
   border: 1px solid transparent;
@@ -5090,6 +4973,21 @@ textarea {
   flex: 1 1 16rem;
   margin: 0;
 }
+.banner.trial-review {
+  display: grid;
+  align-items: start;
+  min-width: 0;
+}
+.trial-review dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.3rem 1rem;
+  margin: 0;
+}
+.trial-review dd,
+.trial-review dd pre {
+  margin: 0;
+}
 .banner.wait {
   background: var(--tint-wait);
   border-color: #f2a65a55;
@@ -5858,12 +5756,6 @@ header.editor-head {
   margin: 0;
   font-size: 1.25rem;
 }
-.config-list {
-  max-block-size: calc(100dvh - 20rem);
-  padding-bottom: 1.25rem;
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
-}
-
 /* MCP connections are cards; a probe opens the remote tool list in a dialog. */
 .mcp-grid {
   display: grid;
@@ -6620,109 +6512,38 @@ dialog.memory-confirm {
   color: var(--bad);
 }
 
-/* Configuration index: one row per configuration; a recipe family's name heads its root and branches. */
-.config-list .config-family {
+/* The index beside a page's detail: what can be opened, by name. A group's name folds its items. */
+.side-index {
+  position: sticky;
+  top: 1rem;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-block-size: calc(100dvh - 2rem);
+}
+.side-index-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin: 0.7rem 0 0.15rem;
-  padding: 0 0.25rem 0 0.75rem;
-  color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-.config-list .config-family-add {
-  display: grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0.35rem;
-  background: none;
-  box-shadow: none;
-  color: var(--muted);
-}
-.config-list .config-family-add svg {
-  width: 0.9rem;
-  height: 0.9rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-}
-.config-list .config-family-add:hover:not(:disabled) {
-  color: var(--accent);
-  background: var(--hover);
-}
-.config-list .config-badge {
-  flex: none;
-  white-space: nowrap;
-  margin-inline-start: 0.5rem;
-  padding: 0.05rem 0.4rem;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius: 999px;
-  color: var(--accent);
-  font-size: 0.72rem;
-  font-weight: 500;
-  vertical-align: 0.1em;
-}
-.config-list .config-family:first-child {
-  margin-top: 0.2rem;
-}
-.config-list button.config-member {
-  padding-inline-start: 1.6rem;
-  font-weight: 400;
-}
-.config-list button.config-add {
-  padding-inline-start: 1.6rem;
-  color: var(--faint);
-  font-weight: 400;
-  font-size: 0.86rem;
-}
-.config-list button.config-add:hover {
-  color: var(--accent);
-}
-.config-list button.config-create {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.35rem;
-  padding-inline-start: 0.75rem;
-}
-.config-list button.config-create svg {
-  width: 0.95rem;
-  height: 0.95rem;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-}
-/* The sidebar's first row: the page title or kind picker, and the plus that starts a new configuration. */
-.config-nav-head {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.5rem;
+  gap: 0.25rem;
+  min-height: 2.5rem;
   margin-bottom: 0.8rem;
+  padding-inline-end: 0.35rem;
 }
-.config-nav-head > h1 {
-  margin: 0;
-}
-.config-nav-head > :not(.add-button) {
+.side-index-head > :first-child {
   flex: 1 1 auto;
   min-width: 0;
 }
-.add-button {
+.side-index-head > h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.side-index-icon {
   display: grid;
   place-items: center;
   flex: none;
-  width: 2.1rem;
-  height: 2.1rem;
+  width: 2rem;
+  height: 2rem;
   min-height: 0;
   padding: 0;
   border: 0;
@@ -6731,17 +6552,146 @@ dialog.memory-confirm {
   box-shadow: none;
   color: var(--muted);
 }
-.add-button svg {
-  width: 1.05rem;
-  height: 1.05rem;
+:is(.side-index-icon, .side-index-fold, .side-index-add) svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.6;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.add-button:hover:not(:disabled) {
+.side-index-icon:hover:not(:disabled) {
   color: var(--accent);
   background: var(--hover);
+}
+.side-index-add {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  margin-bottom: 0.4rem;
+  padding: 0.4rem 0.7rem;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  text-align: start;
+}
+.side-index-add:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--hover);
+}
+.side-index-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  min-block-size: 0;
+  margin-top: 0.6rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.side-index-head + .side-index-list {
+  margin-top: 0;
+}
+:is(.side-index-item, .side-index-fold) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.7rem;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 400;
+  text-align: start;
+}
+:is(.side-index-item, .side-index-fold):focus-visible {
+  outline-offset: -2px;
+}
+.side-index-member {
+  padding-inline-start: 1.6rem;
+}
+:is(.side-index-item, .side-index-group-head):hover {
+  background: var(--hover);
+}
+.side-index-item[aria-current] {
+  background: var(--raised);
+  color: var(--accent-bright);
+  font-weight: 600;
+}
+.side-index-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side-index-badge {
+  flex: none;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.side-index-group-head {
+  display: flex;
+  align-items: center;
+  padding-inline-end: 0.35rem;
+  border-radius: var(--control-radius);
+}
+.side-index-fold {
+  flex: 1 1 auto;
+  font-weight: 600;
+}
+.side-index-fold:hover {
+  background: none;
+}
+.side-index-fold svg {
+  margin-inline-start: auto;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.side-index-fold[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+/* A folded group still shows that it holds what is open. */
+.side-index-group-head[data-current]:has([aria-expanded='false']) .side-index-label {
+  color: var(--accent-bright);
+}
+.side-index-members:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding-block: 2px 0.4rem;
+}
+.side-index-picker {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .side-index-fold svg {
+    transition: none;
+  }
+}
+@media (max-width: 850px) {
+  .side-index {
+    position: static;
+    max-block-size: none;
+  }
+  .side-index-list {
+    display: none;
+  }
+  .side-index-picker {
+    display: flex;
+    margin-block-start: 0.7rem;
+  }
 }
 
 /* A field a recipe branch sets for itself; clicking the mark restores the root's setting. */
@@ -7018,34 +6968,6 @@ dialog.memory-confirm {
   margin-inline-start: auto;
   padding: 0.3rem 0.8rem;
   font-size: 0.85rem;
-}
-/* Conversation models that no route serves yet, under the route list. */
-.unrouted {
-  display: grid;
-  gap: 0.2rem;
-  margin-top: 1rem;
-  padding-top: 0.8rem;
-  border-top: 1px solid var(--line);
-}
-.unrouted h4 {
-  margin: 0 0 0.3rem;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-.unrouted button {
-  display: grid;
-  justify-items: start;
-  gap: 0.1rem;
-  padding: 0.45rem 0.7rem;
-  border: 0;
-  background: none;
-  text-align: start;
-}
-.unrouted button:hover {
-  background: #aabeeb10;
-}
-.unrouted button .muted {
-  font-size: 0.78rem;
 }
 /* Choosing models of an instance: the listed models under a filter. */
 .model-picker {
@@ -7551,6 +7473,11 @@ dialog.memory-confirm {
   padding: 0.15rem 0.6rem;
   font-size: 0.82rem;
 }
+.instance-facts .connection-fault {
+  margin-top: 0.3rem;
+  color: var(--bad);
+  font-size: 0.85rem;
+}
 .instance-facts .connection-time {
   margin-top: 0.3rem;
   font-size: 0.78rem;
@@ -7611,23 +7538,6 @@ dialog.memory-confirm {
 }
 .catalog-dialog .catalog-head h3 {
   margin: 0;
-}
-
-/* Instance names carry a driver tag, so the gateway's index is wider; a tag stays on one line and a long name
-   is cut short instead. */
-.gateway .configuration:has(> .config-navigation) {
-  grid-template-columns: clamp(14rem, 22vw, 19rem) minmax(0, 1fr);
-}
-.config-list button:has(> .config-badge) {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-.config-list button:has(> .config-badge) > span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Skill commands open above the message box while the draft starts with `/`. */
@@ -8218,6 +8128,90 @@ dialog.artifact-full {
   border-radius: 12px;
 }
 
+/* A binding's provider tools: one checkbox each, settings under a checked one. */
+.provider-tools .provider-tool {
+  display: grid;
+  gap: 0.35rem;
+}
+.provider-tools .config-check code {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.provider-tools .field-warning {
+  color: var(--wait);
+  font-size: 0.8rem;
+}
+
+/* What a person attached to a message: thumbnails and file chips under its text. */
+.message-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.message-attachments > li {
+  display: flex;
+  min-width: 0;
+}
+.attachment-thumbnail {
+  display: block;
+  height: 96px;
+  min-width: 4rem;
+  max-width: 16rem;
+  padding: 0;
+  overflow: hidden;
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: zoom-in;
+}
+.attachment-thumbnail img {
+  display: block;
+  height: 100%;
+  width: auto;
+  max-width: 16rem;
+  object-fit: cover;
+}
+.attachment-thumbnail.waiting {
+  width: 96px;
+}
+.attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: 18rem;
+  min-height: 0;
+  padding: 0.3rem 0.55rem 0.3rem 0.3rem;
+  font-size: 0.85rem;
+  color: var(--ink);
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.attachment-chip > span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.attachment-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: 0.7rem;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.message-attachments-more {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 /* Principals beside the keys and access of the one chosen. */
 .access-desk {
   display: grid;
@@ -8653,28 +8647,344 @@ dialog.artifact-full {
   margin-inline-start: 0.4rem;
   color: var(--faint);
 }
-.knowledge-recipes {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.6rem 1rem;
-  align-items: center;
-}
 .knowledge-index {
   margin: 0 0 1rem;
 }
 .knowledge-index.bad {
   color: var(--bad);
 }
-.knowledge-recipes > div {
-  display: contents;
-}
 .knowledge-dialog form {
   display: grid;
   gap: 0.8rem;
 }
-@media (max-width: 480px) {
-  .knowledge-recipes {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.35rem;
+
+/* What a search of a knowledge base found: one row for each passage. */
+.passages > p {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+}
+.passages ol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.passages li + li {
+  border-top: 1px solid var(--line);
+}
+.passages details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.passages summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 0.7rem;
+  padding: 0.5rem 0.6rem;
+  border: 0;
+  list-style: none;
+  cursor: pointer;
+}
+.passages summary::-webkit-details-marker {
+  display: none;
+}
+.passages summary:hover {
+  background: var(--hover);
+}
+.passages summary > * {
+  overflow-wrap: anywhere;
+}
+.passage-location {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  color: var(--faint);
+  font-size: 0.8rem;
+}
+.passage-score {
+  grid-row: 1;
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.passages details > a {
+  display: inline-block;
+  margin: 0 0.6rem 0.3rem;
+  font-size: 0.85rem;
+}
+.passages pre {
+  margin: 0 0.6rem 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.task-memo header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.task-memo header small,
+.task-memo blockquote small {
+  color: var(--muted, #888);
+}
+.task-memo h4 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted, #888);
+}
+.task-memo blockquote {
+  margin: 0.25rem 0;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--accent, #c9a54a);
+  white-space: pre-wrap;
+}
+.task-memo blockquote small {
+  display: block;
+}
+.task-memo-plan {
+  white-space: pre-wrap;
+}
+.task-memo-tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.task-memo-tasks li {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+}
+.task-memo-tasks li[data-state='inProgress'] > span:first-child {
+  color: var(--accent, #c9a54a);
+}
+.task-memo-tasks li[data-state='done'],
+.task-memo-tasks li[data-state='dropped'] {
+  color: var(--muted, #888);
+  text-decoration: line-through;
+}
+
+/* Beside the composer: what waits for a decision, and what the Session changed. */
+.conversation-dock {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.conversation-dock > :is(.decision-bank, .changes-bar) {
+  width: min(52rem, calc(100% - 1.6rem));
+  margin: 0.45rem auto 0;
+}
+.conversation-dock > .decision-bank {
+  max-height: 60dvh;
+  overflow: auto;
+}
+.tool-decision {
+  padding: 0.8rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--wait) 55%, transparent);
+  border-radius: 16px;
+  background: var(--raised);
+}
+.decision-bank > .approval {
+  margin: 0;
+}
+.tool-decision > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+.tool-decision > h3::before {
+  flex: none;
+  margin: 0;
+  align-self: center;
+}
+.tool-decision > h3 > code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-weight: 400;
+}
+.tool-decision > h3 > small {
+  margin-inline-start: auto;
+  flex: none;
+  color: var(--wait);
+  font-weight: 400;
+}
+.tool-decision > p {
+  margin: 0.5rem 0 0;
+}
+.decision-evidence {
+  max-height: min(20rem, 34dvh);
+  margin-block: 0.6rem 0;
+  overflow: auto;
+}
+.decision-evidence pre {
+  max-height: none;
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+}
+.disclosure {
+  margin-top: 0.4rem;
+}
+.disclosure > summary,
+.conversation-scroll .message details.disclosure > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.1rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.disclosure > summary::after {
+  content: '';
+  width: 0.38rem;
+  height: 0.38rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translate(-0.1rem, -0.1rem);
+}
+.disclosure[open] > summary::after {
+  transform: rotate(225deg) translate(-0.1rem, -0.1rem);
+}
+.disclosure > summary:hover {
+  color: var(--ink);
+}
+.tool-decision .actions {
+  margin-top: 0.7rem;
+}
+.tool-decision .actions > button {
+  min-height: 2.2rem;
+  padding-block: 0.3rem;
+}
+.tool-decision .actions > .chip {
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.menu-box > .approval-rules {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 24rem;
+  margin: 0;
+  padding: 0.4rem 0.7rem 0.6rem;
+  border: 0;
+  font-size: 0.82rem;
+}
+.command-preview > h4,
+.file-change > h4 {
+  margin: 0 0 0.35rem;
+}
+.command-preview > p {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+}
+.file-change > h4 {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  font-size: 0.85rem;
+}
+.file-diff > span {
+  display: block;
+  padding-inline: 0.7rem;
+  min-height: 1lh;
+}
+:is(.file-change, .changed-files > details) > .file-diff {
+  margin: 0;
+  padding: 0.4rem 0;
+  border-radius: 9px;
+  background: var(--well);
+  font-size: 0.84rem;
+}
+.file-diff > .diff-file {
+  display: none;
+}
+.decision-evidence .command-line {
+  border-radius: 9px;
+  background: var(--well);
+}
+.file-diff > .diff-add {
+  background: var(--tint-good);
+}
+.file-diff > .diff-remove {
+  background: var(--tint-bad);
+}
+.file-diff > .diff-hunk {
+  color: var(--faint);
+}
+.line-counts {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+.changes-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: fit-content;
+  min-height: 0;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.changes-bar:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+.changes-bar > .line-counts {
+  margin-inline-start: auto;
+}
+.changed-files {
+  display: grid;
+  gap: 0.4rem;
+}
+.changed-files > details > summary {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--control-radius);
+  background: var(--raised);
+  cursor: pointer;
+}
+.changed-files > details > summary > code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.changed-files > details > summary > .line-counts {
+  margin-inline-start: auto;
+}
+.changed-files > details > .file-diff {
+  margin: 0.4rem 0 0.6rem;
+}
+.session-home .new-session:has(.attachments) .attachments {
+  margin-bottom: 0.25rem;
+}
+.workbench-body:has(.session-inspector[open]:not(:modal)) > .attention-sidebar {
+  display: none;
+}
+@media (max-width: 800px) {
+  .workbench.single-conversation > .workbench-body {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .workbench.single-conversation .attention-sidebar {
+    display: none;
   }
 }

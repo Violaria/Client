@@ -238,10 +238,30 @@ async fn persistentLocalPortRecoversCandidatesAndRunsOnlyTheChosenToolBranch() {
         ),
         (
             "recipes",
-            json!({"id":"r","revision":1,"modelBinding":{"id":"brain","revision":1},"prompts":{"system":{"mode":"none"}},"permissions":{"allowedTools":["Read"],"requireApproval":[]},"budget":{"maxTurns":2,"maxOutputTokens":256,"timeoutSeconds":30}}),
+            json!({"id":"r","revision":1,"modelRoute":{"id":"chat","revision":1},"prompts":{"system":{"mode":"none"}},"permissions":{"allowedTools":["Read"],"requireApproval":[]},"budget":{"maxTurns":2,"maxOutputTokens":256,"timeoutSeconds":30}}),
         ),
     ] {
-        host.publishConfig(kind, 0, body).await.unwrap();
+        if kind == "recipes" {
+            for (kind, value) in [
+                (
+                    "instancePolicies",
+                    json!({"id":"local","revision":1,"instance":{"id":"local","revision":1},"enabled":true,"locality":"local"}),
+                ),
+                (
+                    "policies",
+                    json!({"id":"local","revision":1,"maximumLocality":"local","retry":{"maxAttempts":1,"allowFallback":false},"maxQueueMs":1000,"maxQueued":16}),
+                ),
+                (
+                    "routes",
+                    json!({"id":"chat","revision":1,"enabled":true,"aliases":[],"strategy":"priority","policy":{"id":"local","revision":1},"requirements":{"capabilities":["chat"],"profiles":["candidates"],"continuationFormats":[]},"candidates":[{"id":"brain","target":{"kind":"model","reference":{"id":"brain","revision":1}},"priority":0,"weight":1}]}),
+                ),
+            ] {
+                host.gatewayOperation(&armillaryHost::Caller::LocalOwner,"configurations/publish",json!({"operationId":kind,"expectedRevision":0,"configuration":{"kind":kind,"value":value}})).await.unwrap();
+            }
+        }
+        host.publishConfig(&armillaryHost::Caller::LocalOwner, kind, 0, body)
+            .await
+            .unwrap();
     }
     let port = ClientPort::Embedded(host.clone());
     let session = port

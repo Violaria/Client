@@ -21,6 +21,7 @@ const INLINE_CHOICES: usize = 6;
 pub(super) const SHORTCUTS: &[(&str, [&str; 2])] = &[
     ("update", ["client", "update"]),
     ("upgrade", ["client", "update"]),
+    ("ssh", ["project", "ssh"]),
 ];
 /// The positions of the words of a command line that are neither options nor
 /// the values of global options. Arguments after `--` are values.

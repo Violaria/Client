@@ -100,3 +100,45 @@ test('an image model on a cloud instance connects as image generation with the f
   // A moderation model matches no driver of the family.
   assert.deepEqual(suggestedTags(cloud, 'omni-moderation-latest'), []);
 });
+
+test('Seed model discovery keeps native IDs, capabilities and limits on the selected instance', () => {
+  const seed = manifest('Seed', 'seed', ['chat', 'tools', 'reasoning', 'imageInput'], true);
+  const image = 'dola-seedream-5-5-261028';
+  const video = 'dreamina-seedance-2-5-260628';
+  const chat = 'dola-seed-2-1-turbo-260628';
+  const discovered = {
+    ...roster,
+    driver: seed,
+    family: [
+      seed,
+      manifest('Seed-Images', 'seed', ['image.generate']),
+      manifest('Seed-Video', 'seed', ['video.generate']),
+    ],
+    definitions: [
+      { id: 'image.generate', revision: 1 },
+      { id: 'video.generate', revision: 1 },
+    ],
+    modelDetails: {
+      [image]: { capabilities: ['image.generate'] },
+      [video]: { capabilities: ['video.generate'] },
+      [chat]: { capabilities: ['chat', 'tools'], contextTokens: 16000, maxOutputTokens: 4000 },
+    },
+  };
+  const instance = { id: 'Seed@Johor', revision: 2 };
+  for (const [model, tag, driver] of [
+    [image, 'image.generate', 'Seed-Images'],
+    [video, 'video.generate', 'Seed-Video'],
+  ]) {
+    const tags = suggestedTags(discovered, model);
+    assert.deepEqual(tags, [tag]);
+    const result = bindingFor(discovered, instance, model, 'binding', tags, proposedDriver(discovered, tags));
+    assert.equal(result.body.driver, driver);
+    assert.equal(result.body.model, model);
+    assert.deepEqual(result.body.instance, instance);
+  }
+  assert.deepEqual(suggestedTags(discovered, 'unknown'), []);
+  const model = bindingFor(discovered, instance, chat, 'chat', ['chat', 'tools'], seed).body;
+  assert.equal(model.providerModel, chat);
+  assert.equal(model.contextTokens, 16000);
+  assert.equal(model.maxOutputTokens, 4000);
+});

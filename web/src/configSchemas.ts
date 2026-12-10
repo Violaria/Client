@@ -911,6 +911,15 @@ export const configDefinitions: Record<string, unknown> = {
         },
         "uniqueItems": true,
         "maxItems": 32
+      },
+      "deferredTools": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "uniqueItems": true,
+        "maxItems": 256,
+        "description": "Allowed tools whose definitions the model reads only after ToolSearch finds them."
       }
     },
     "required": [
@@ -3385,9 +3394,6 @@ export const configDefinitions: Record<string, unknown> = {
         "minimum": 1,
         "maximum": 9007199254740991
       },
-      "maximumLocality": {
-        "$ref": "#/$defs/GatewayLocality"
-      },
       "retry": {
         "$ref": "#/$defs/GatewayRetryPolicy"
       },
@@ -3405,20 +3411,11 @@ export const configDefinitions: Record<string, unknown> = {
     "required": [
       "id",
       "revision",
-      "maximumLocality",
       "retry",
       "maxQueueMs",
       "maxQueued"
     ],
     "additionalProperties": false
-  },
-  "GatewayLocality": {
-    "type": "string",
-    "enum": [
-      "local",
-      "lan",
-      "external"
-    ]
   },
   "GatewayRetryPolicy": {
     "type": "object",
@@ -3747,9 +3744,6 @@ export const configDefinitions: Record<string, unknown> = {
       "enabled": {
         "type": "boolean"
       },
-      "locality": {
-        "$ref": "#/$defs/GatewayLocality"
-      },
       "quotaGroup": {
         "$ref": "#/$defs/VersionRef"
       },
@@ -3764,8 +3758,7 @@ export const configDefinitions: Record<string, unknown> = {
       "id",
       "revision",
       "instance",
-      "enabled",
-      "locality"
+      "enabled"
     ],
     "additionalProperties": false
   },

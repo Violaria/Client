@@ -283,7 +283,10 @@ impl ClientApiCommand {
                 json!(host.setPrincipalAccess(OWNER, &principal, access).await?)
             }
             Self::SetStatus { principal, status } => {
-                json!(host.setPrincipalStatus(&principal, status).await?)
+                json!(
+                    host.setPrincipalStatus(super::OWNER, &principal, status)
+                        .await?
+                )
             }
             Self::Keys { principal, after } => {
                 json!(host.keys(&principal, after.as_deref(), PAGE).await?)
@@ -292,7 +295,9 @@ impl ClientApiCommand {
             Self::CreateKey { principal, request } => {
                 json!(host.createKey(OWNER, &principal, request).await?)
             }
-            Self::RevokeKey { principal, key } => json!(host.revokeKey(&principal, &key).await?),
+            Self::RevokeKey { principal, key } => {
+                json!(host.revokeKey(super::OWNER, &principal, &key).await?)
+            }
             Self::Models { after } => json!(host.models(OWNER, after.as_deref()).await?),
             Self::Model(model) => json!(host.model(OWNER, &model).await?),
             Self::CreateCall {

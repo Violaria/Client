@@ -11,9 +11,13 @@ export function useReadingPosition(session: string, positions: ReadingPositions)
     const previous = positions.get(session) ?? 'latest';
     let follow = previous === 'latest';
     element.scrollTop = typeof previous === 'number' ? previous : element.scrollHeight;
+    let last = element.scrollTop;
     function remember() {
       if (!element || !element.clientHeight) return;
-      follow = element.scrollHeight - element.scrollTop - element.clientHeight < 8;
+      // Only the reader scrolls back: content that grows before this event leaves the position where it was.
+      if (element.scrollHeight - element.scrollTop - element.clientHeight < 8) follow = true;
+      else if (element.scrollTop < last) follow = false;
+      last = element.scrollTop;
       positions.set(session, follow ? 'latest' : element.scrollTop);
     }
     const resize = new ResizeObserver(() => {

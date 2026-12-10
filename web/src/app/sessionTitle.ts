@@ -15,6 +15,10 @@ export function conversationTitle(snapshot: Snapshot) {
   const first = snapshot.messages.find((message) => message.role === 'user' && !message.source);
   return excerpt(first?.blocks.find((block) => block.kind === 'text')?.text);
 }
+/** Reads the title again after the name of the Session changed. */
+export function forgetTitle(api: Api, session: string) {
+  known.delete(`${api.hostId}/${session}`);
+}
 /** The title of a Session; `current` is the title its open conversation gives. Read once `row` is in sight. */
 export function useSessionTitle(
   api: Api | undefined,

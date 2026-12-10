@@ -1,6 +1,6 @@
 //! Foreground project conversation using the authenticated Host's model calls.
 use super::Invocation;
-use crate::app::state::{Settings, saveSettings};
+use crate::app::state::{Settings, configHome, saveSettings};
 use crate::{
     messages::Message as M,
     output,
@@ -159,6 +159,16 @@ async fn execute(
             .await
             .map_err(other);
     }
+    if call.name == "EditorDiagnostics" {
+        let editor = state
+            .editor
+            .as_ref()
+            .ok_or_else(|| io::Error::other("No editor is connected"))?;
+        let file = call.arguments["path"]
+            .as_str()
+            .map(|path| project.root.join(path));
+        return editor.diagnostics(file.as_deref()).await.map_err(other);
+    }
     if call.name == "Workflow" {
         return workflow(inv, project, input, modelCall, call).await;
     }
@@ -289,6 +299,9 @@ fn offered(
 ) -> Vec<armillaryProtocol::ModelCallTool> {
     let mut tools = armillaryProject::definitions();
     tools.extend(super::projectAsk::definitions(state.brief));
+    if state.editor.is_some() {
+        tools.push(super::projectEditor::definition());
+    }
     if super::projectHost::selected(inv).is_ok() {
         tools.push(super::projectHost::definition());
     }
@@ -419,6 +432,8 @@ pub(super) struct Conversation<'a> {
     pub(super) auto: bool,
     /// Whether the model reads the project's instruction files.
     instructions: bool,
+    /// The editor the conversation is connected to.
+    pub(super) editor: Option<super::projectEditor::Editor>,
 }
 impl Conversation<'_> {
     /// The model of the conversation, chosen when it is first needed.
@@ -443,12 +458,24 @@ impl Conversation<'_> {
         Ok(model)
     }
     fn system(&self, project: &Project) -> String {
-        let mut text = project.system(self.instructions);
-        if self.brief {
-            text.push_str("\n\nBrief mode is on: the operator reads only what SendUserMessage sends. Send every reply with it. Before work that takes a while, acknowledge in one line; during it, report decisions and surprises; then send the result.");
-        }
-        text
+        systemText(project, self.instructions, self.brief)
     }
+}
+fn systemText(project: &Project, instructions: bool, brief: bool) -> String {
+    let mut text = project.system(instructions);
+    if brief {
+        text.push_str("\n\nBrief mode is on: the operator reads only what SendUserMessage sends. Send every reply with it. Before work that takes a while, acknowledge in one line; during it, report decisions and surprises; then send the result.");
+    }
+    text
+}
+/// Shows what the model is told before a conversation in this directory.
+pub(in crate::app) fn system(brief: bool, bare: bool) -> Result<()> {
+    let mut project = Project::open(&std::env::current_dir().map_err(fault)?).map_err(fault)?;
+    if !bare {
+        project.loadSkills(&configHome()?);
+    }
+    output::line(systemText(&project, !bare, brief));
+    Ok(())
 }
 
 /// Runs the operator's line: a project command, or a turn of the model.
@@ -472,6 +499,15 @@ async fn respond(
         Outcome::Prompt(texts) => texts,
         Outcome::Message => vec![message],
     };
+    if let Some(editor) = &state.editor {
+        match editor.context().await {
+            Ok(context) => texts.extend(context),
+            Err(error) => {
+                report(inv, &error);
+                state.editor = None;
+            }
+        }
+    }
     if !state.updates.is_empty() {
         texts.push(format!(
             "Project observations:\n{}",
@@ -517,6 +553,9 @@ pub(super) async fn run(inv: &Invocation<'_>, settings: &mut Settings) -> Result
     project
         .join(&crate::app::state::stateHome()?, inv.submissionScope)
         .map_err(fault)?;
+    if !inv.arguments.get_flag("bare") {
+        project.loadSkills(&configHome()?);
+    }
     output::notice(inv.locale.t(M::ProjectRoot {
         path: &shown(&project.root),
     }));
@@ -535,8 +574,9 @@ pub(super) async fn run(inv: &Invocation<'_>, settings: &mut Settings) -> Result
         messaged: false,
         auto: inv.arguments.get_flag("auto"),
         instructions: !inv.arguments.get_flag("bare"),
+        editor: None,
     };
-    let mut initial = inv.optional("message").map(str::to_owned);
+    let initial = inv.optional("message").map(str::to_owned);
     let once = initial.is_some();
     if !once
         && let Some(buddy) =
@@ -544,6 +584,32 @@ pub(super) async fn run(inv: &Invocation<'_>, settings: &mut Settings) -> Result
     {
         output::notice(buddy);
     }
+    let result = converse(
+        inv,
+        &mut project,
+        &mut input,
+        &mut state,
+        &mut update,
+        initial,
+    )
+    .await;
+    if let Some(worktree) = project.worktree() {
+        output::notice(inv.locale.t(M::ProjectWorktreeKept {
+            path: &shown(worktree.path()),
+        }));
+    }
+    result
+}
+/// Takes the operator's lines until they end the conversation; with a message, that one only.
+async fn converse(
+    inv: &Invocation<'_>,
+    project: &mut Project,
+    input: &mut Input,
+    state: &mut Conversation<'_>,
+    update: &mut Option<crate::app::Updates>,
+    mut initial: Option<String>,
+) -> Result<()> {
+    let once = initial.is_some();
     loop {
         match update.as_mut().and_then(crate::app::Updates::news) {
             Some(Ok(release)) => {
@@ -555,7 +621,7 @@ pub(super) async fn run(inv: &Invocation<'_>, settings: &mut Settings) -> Result
         let message = match initial.take() {
             Some(value) => value,
             None => tokio::select! {
-                line = super::projectCommands::input(inv, &mut input, &mut project, &mut state.updates) => line?,
+                line = super::projectCommands::input(inv, input, project, &mut state.updates) => line?,
                 () = interruption() => {
                     output::notice("");
                     return Ok(());
@@ -566,7 +632,7 @@ pub(super) async fn run(inv: &Invocation<'_>, settings: &mut Settings) -> Result
             return Ok(());
         }
         let answered = tokio::select! {
-            result = respond(inv, &mut project, &mut input, &mut state, message) => Some(result),
+            result = respond(inv, project, input, state, message) => Some(result),
             () = interruption() => None,
         };
         match answered {

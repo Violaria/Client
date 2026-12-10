@@ -5,7 +5,7 @@ import { route } from '../../routes.ts';
 import { list, send, type Page } from '../gateway/client.ts';
 import type { MessageArgs } from '../../messages.ts';
 import { digest } from '../../digest.ts';
-import { candidateBase, messageCandidate, trialJob } from './workflowCandidate.ts';
+import { candidateBase, messageCandidate, trialJob, workflowTrialPreview } from './workflowCandidate.ts';
 import { Failure, conflicted, validate, validateSnapshot } from '../../protocol.ts';
 import { configTypes } from '../../configSchemas.ts';
 import { capabilities } from '../research/client.ts';
@@ -310,6 +310,7 @@ export function useConfiguration(
         store.change(key, { layout: { ...layout, [id]: at } });
       }),
     discard: () => update((s, k) => s.discard(k)),
+    previewTrial: workflowTrialPreview(api),
     findTrialJob: (session: string, run: string) =>
       trialJob(session, run, (before) =>
         api.request(route('listJobs', { sessionId: session }, before ? { before } : undefined)),

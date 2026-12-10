@@ -12,6 +12,7 @@ import type {
   ContextMeasurement,
   ContextCompaction,
   AutomaticCompactionState,
+  TaskMemo,
   MemoryContext,
   SessionSnapshot,
   SessionSettings,
@@ -62,6 +63,7 @@ export interface Snapshot {
   contextInputComposition?: ContextInputComposition;
   compaction?: ContextCompaction;
   automaticCompaction?: AutomaticCompactionState;
+  taskMemo?: TaskMemo;
   configSnapshot: SessionSnapshot;
   settings?: SessionSettings;
 }
@@ -136,6 +138,7 @@ function validateSnapshotContext(snapshot: Snapshot): void {
       throw new Failure('protocol.identity', 'Automatic attempt belongs to another session');
     }
   }
+  if (snapshot.taskMemo !== undefined) validate('TaskMemo', snapshot.taskMemo);
   const memory = snapshot.memoryContext;
   if (memory !== undefined) {
     validate('MemoryContext', memory);

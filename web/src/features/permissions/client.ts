@@ -25,7 +25,7 @@ export async function resolveRun(api: Api, run: string, outcome: RunResolution['
   await api.request(route('resolveRun', { runId: run }), { outcome });
 }
 
-function quoted(word: string): string {
+export function quoted(word: string): string {
   return /^[\p{L}\p{N}\-_./:=@%+,]+$/u.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
 }
 /** What a rule covers, in words. */

@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { supports, type Api } from '../api.ts';
+import { AttachedFiles, FilePicker, useAttaching } from '../features/conversation/Attaching.tsx';
 import { Controls } from '../features/models/Controls.tsx';
 import { Icon, Menu } from './Menu.tsx';
 import { Select } from './Select.tsx';
@@ -101,6 +102,16 @@ function Options({ api, app }: { api: Api; app: Controller }) {
 export function NewSession({ api, app }: { api: Api; app: Controller }) {
   const { t } = app;
   const [text, setText] = useState('');
+  const [files, setFiles] = useState<{ file: File; preview?: string }[]>([]);
+  const attaching = useAttaching(true, (added) =>
+    setFiles((previous) => [
+      ...previous,
+      ...added.map((file) => ({
+        file,
+        preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined,
+      })),
+    ]),
+  );
   if (!api.holds('sessions:write')) return null;
   const ready = !app.busy && !!app.recipe && !!app.workspace && !!text.trim();
   const marks = [
@@ -111,13 +122,29 @@ export function NewSession({ api, app }: { api: Api; app: Controller }) {
   ];
   return (
     <form
-      className="composer new-session"
+      className={attaching.dragging ? 'composer new-session dragging' : 'composer new-session'}
+      {...attaching.dropping}
       onSubmit={(event) => {
         event.preventDefault();
-        if (ready) void app.begin(text);
+        if (ready)
+          void app.begin(
+            text,
+            files.map(({ file }) => file),
+          );
       }}
     >
+      <AttachedFiles
+        t={t}
+        files={files.map(({ file, preview }, index) => ({
+          id: String(index),
+          name: file.name,
+          mediaType: file.type,
+          preview,
+        }))}
+        remove={(id) => setFiles(files.filter((_, index) => String(index) !== id))}
+      />
       <textarea
+        onPaste={attaching.onPaste}
         autoFocus
         aria-label={t('message')}
         placeholder={t('message')}
@@ -131,6 +158,16 @@ export function NewSession({ api, app }: { api: Api; app: Controller }) {
         }}
       />
       <div className="composer-row">
+        <FilePicker picker={attaching.picker} picked={attaching.picked} />
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={t('attachFile')}
+          title={t('attachFile')}
+          onClick={attaching.pick}
+        >
+          <Icon name="plus" />
+        </button>
         <Menu panel label={t('options')} content={<Options api={api} app={app} />}>
           <span>{[app.recipe, ...marks].join(' · ')}</span>
         </Menu>

@@ -1,6 +1,6 @@
 import { CodeEditor } from '../../app/CodeEditor.tsx';
 import { digest } from '../../digest.ts';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type {
   JobSummary,
   RunRequest,
@@ -9,12 +9,19 @@ import type {
   WorkflowDefinition,
   WorkflowNodeManifest,
 } from '@armillary/protocol';
-import type { Api } from '../../api.ts';
+import { supports, type Api } from '../../api.ts';
 import type { Snapshot } from '../../protocol.ts';
 import { stateText, type Translate } from '../../l10n.ts';
 import { Jobs } from '../jobs/Jobs.tsx';
-import { candidatePrompt, messageCandidate, trialDefinition, trialEffects } from './workflowCandidate.ts';
-import { equal, parse, type Draft } from './editor.ts';
+import {
+  candidatePrompt,
+  messageCandidate,
+  trialDefinition,
+  trialEffects,
+  type PreviewTrial,
+} from './workflowCandidate.ts';
+import { equal, type Draft } from './editor.ts';
+import { WorkflowTrial } from './WorkflowTrial.tsx';
 import { Select } from '../../app/Select.tsx';
 
 export interface WorkflowSessionProps {
@@ -32,6 +39,7 @@ export function WorkflowSession({
   report,
   openCandidate,
   findJob,
+  previewTrial,
   draft,
   nodes,
   session,
@@ -45,6 +53,7 @@ export function WorkflowSession({
   api: Api;
   t: Translate;
   report: (e: unknown) => void;
+  previewTrial: PreviewTrial;
   findJob: (session: string, run: string) => Promise<JobSummary | undefined>;
   openCandidate: (session: string, message: string) => Promise<void>;
   draft?: Draft;
@@ -63,24 +72,26 @@ export function WorkflowSession({
   }
   const effects =
     definition && snapshot ? trialEffects(definition, snapshot.configSnapshot.workflowDefinitions ?? {}, nodes) : [];
-  const writable = api.holds('sessions:write') && !!snapshot && snapshot.session.state === 'active';
-  async function submit(trial: boolean) {
-    if (!snapshot || busy) return;
+  const writable =
+    api.holds('sessions:write') && snapshot?.session.id === session && snapshot.session.state === 'active';
+  const canPreview = supports(api, 'workflowSubmissionPreview');
+  const submitting = useRef(false);
+  async function perform(action: () => Promise<unknown>) {
+    if (!writable || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     try {
-      if (trial && draft) {
-        const candidate = trialDefinition(draft);
-        let alias = 'trial';
-        for (let n = 1; Object.hasOwn(snapshot.configSnapshot.workflowDefinitions ?? {}, alias); n++)
-          alias = 'trial' + n;
-        await send(session, { input: alias, workflow: { workflow: alias, input: parse(input), candidate } });
-      } else await send(session, { input: candidatePrompt(instructions, nodes, draft) });
+      await action();
     } catch (e) {
       report(e);
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
+  const bindings = snapshot?.configSnapshot.workflowDefinitions ?? {};
+  let alias = 'trial';
+  for (let n = 1; Object.hasOwn(bindings, alias); n++) alias = 'trial' + n;
   return (
     <section className="workflow-session" aria-label={t('workflowSessionReview')}>
       <label>
@@ -101,7 +112,11 @@ export function WorkflowSession({
             {t('workflowAgentInstructions')}
             <textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} />
           </label>
-          <button type="button" disabled={!instructions.trim() || busy || !writable} onClick={() => void submit(false)}>
+          <button
+            type="button"
+            disabled={!instructions.trim() || busy || !writable}
+            onClick={() => void perform(() => send(session, { input: candidatePrompt(instructions, nodes, draft) }))}
+          >
             {t('workflowAskAgent')}
           </button>
           {snapshot.messages.map((message) => {
@@ -135,9 +150,32 @@ export function WorkflowSession({
                   ))}
                 </ul>
               )}
-              <button type="button" disabled={!definition || !writable || busy} onClick={() => void submit(true)}>
-                {t('workflowTrial')}
-              </button>
+              <WorkflowTrial
+                key={JSON.stringify([
+                  api.hostId,
+                  api.identity?.principal.id,
+                  api.identity?.credential,
+                  api.identity?.access,
+                  session,
+                  snapshot.session.workspaceId,
+                  writable,
+                  alias,
+                  input,
+                  definition,
+                  canPreview,
+                ])}
+                canPreview={canPreview}
+                previewTrial={previewTrial}
+                t={t}
+                session={session}
+                workspace={snapshot.session.workspaceId}
+                alias={alias}
+                input={input}
+                definition={definition}
+                disabled={!writable || busy}
+                perform={perform}
+                send={send}
+              />
             </>
           )}
           {snapshot.runs

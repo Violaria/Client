@@ -39,7 +39,7 @@ async fn cliImportRebuildSearchReadAndDeleteUseEmbeddedArchiveWorkers() {
     )
     .await
     .unwrap();
-    host.publishConfig("memoryArchives",0,json!({"id":"archive","revision":1,"identity":{"authority":host.hostId,"spaceId":"personal"},"scope":{"kind":"personal","key":"owner"},"workspaceIds":["w"],"maxSourceBytes":4096,"maxTotalBytes":65536,"maxVersions":100})).await.unwrap();
+    host.publishConfig(&armillaryHost::Caller::LocalOwner,"memoryArchives",0,json!({"id":"archive","revision":1,"identity":{"authority":host.hostId,"spaceId":"personal"},"scope":{"kind":"personal","key":"owner"},"workspaceIds":["w"],"maxSourceBytes":4096,"maxTotalBytes":65536,"maxVersions":100})).await.unwrap();
     let port = ClientPort::Embedded(host);
     let original = "观测原文：port 41871; numerus Saturni 63925.";
     std::fs::write(dir.path().join("note.txt"), original).unwrap();

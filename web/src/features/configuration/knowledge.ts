@@ -3,7 +3,7 @@ import type { Data } from './editor.ts';
 /** The capability a knowledge base serves. */
 export const RETRIEVAL = 'text.retrieve';
 /** The setting every knowledge base needs to answer within a conversation, in seconds and bytes. */
-export const knowledgeLimits = { timeoutSeconds: 30, maxOutputBytes: 2 ** 20 };
+export const knowledgeLimits = { timeoutSeconds: 30, maxOutputBytes: 2 ** 23 };
 
 const text = (maxLength: number) => ({ type: 'string', minLength: 1, maxLength });
 const list = (maxItems: number) => ({ type: 'array', items: { type: 'string' }, minItems: 1, maxItems });
@@ -26,6 +26,9 @@ const parameters = (required: string[], properties: Data): Data => ({
   additionalProperties: false,
 });
 
+// Notes the Host indexes itself.
+const notes = parameters([], { folders: list(64), embedding: reference, rerank: reference });
+
 /** The parameters of a knowledge base, by the driver of its instance. */
 const schemas: Record<string, Data> = {
   RAGFlow: parameters(['datasets'], {
@@ -46,7 +49,9 @@ const schemas: Record<string, Data> = {
   MediaWiki: parameters([], {
     namespaces: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 65535 }, minItems: 1, maxItems: 64 },
   }),
-  Markdown: parameters([], { folders: list(64), embedding: reference, rerank: reference }),
+  Confluence: parameters([], { spaces: list(64) }),
+  Markdown: notes,
+  Notion: notes,
 };
 export const knowledgeSchema = (driver: unknown): Data | undefined =>
   typeof driver === 'string' && Object.hasOwn(schemas, driver) ? schemas[driver] : undefined;

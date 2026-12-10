@@ -1,19 +1,30 @@
+import type { DriverManifest, DriverNativeTool } from '@armillary/protocol';
 import type { MessageArgs } from '../../messages.ts';
 
-/** The label of each provider tool, by the name its grant and its activity record use. */
-const LABELS: Record<string, keyof MessageArgs> = {
-  web_search: 'nativeToolWebSearch',
-  googleSearch: 'nativeToolWebSearch',
-  deepseek_web_search: 'nativeToolWebSearch',
-  web_fetch: 'nativeToolWebFetch',
-  urlContext: 'nativeToolWebFetch',
-  deepseek_read_url: 'nativeToolWebFetch',
-  file_search: 'nativeToolFileSearch',
-  code_execution: 'nativeToolCodeExecution',
+/** The label of each kind of provider tool the drivers declare. */
+export const KIND_LABELS: Record<DriverNativeTool['kind'], keyof MessageArgs> = {
+  webSearch: 'nativeToolWebSearch',
+  webFetch: 'nativeToolWebFetch',
+  fileSearch: 'nativeToolFileSearch',
   codeExecution: 'nativeToolCodeExecution',
-  code_interpreter: 'nativeToolCodeExecution',
+  imageGeneration: 'nativeToolImageGeneration',
 };
-export const nativeToolKey = (tool: string): keyof MessageArgs | undefined => LABELS[tool];
+/**
+ * Names a provider's activity record uses for a call, by the grant name of the tool that made it, where the two
+ * differ.
+ */
+const ACTIVITY: Record<string, string> = { google_search: 'googleSearch' };
+/** The kind of each provider tool the drivers declare, by grant name. */
+let KINDS: Record<string, DriverNativeTool['kind']> = {};
+/** Takes the provider tools of the drivers the Host serves, so labels follow their manifests. */
+export function learnProviderTools(drivers: readonly DriverManifest[]) {
+  KINDS = {};
+  for (const driver of drivers) for (const tool of driver.nativeTools ?? []) KINDS[tool.name] = tool.kind;
+}
+export const nativeToolKey = (tool: string): keyof MessageArgs | undefined => {
+  const kind = KINDS[ACTIVITY[tool] ?? tool];
+  return kind && KIND_LABELS[kind];
+};
 
 export function declaredToolName(tool: unknown): string | undefined {
   if (!tool || typeof tool !== 'object' || Array.isArray(tool)) return undefined;
@@ -23,9 +34,9 @@ export function declaredToolName(tool: unknown): string | undefined {
   return Object.keys(fields)[0];
 }
 
-/** The provider tools each driver may declare, as the Runtime's whitelists name them for grants. */
-export const PROVIDER_TOOLS: Record<string, readonly string[]> = {
-  Gemini: ['googleSearch', 'urlContext', 'codeExecution'],
-  OpenAI: ['web_search', 'web_search_preview', 'file_search', 'code_interpreter', 'image_generation'],
-  DeepSeek: ['deepseek_web_search', 'deepseek_read_url'],
-};
+/** The drivers that declare provider tools, with their tools. */
+export function providerTools(drivers: readonly DriverManifest[]): Record<string, readonly DriverNativeTool[]> {
+  return Object.fromEntries(
+    drivers.filter((driver) => driver.nativeTools?.length).map((driver) => [driver.id, driver.nativeTools!]),
+  );
+}

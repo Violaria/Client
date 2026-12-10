@@ -163,6 +163,7 @@ mod tests {
             Preferences::default()
         );
         let saved = Preferences {
+            colorMode: None,
             vim: true,
             inputColor: Some("cyan".into()),
             statusLine: Some("date".into()),

@@ -57,7 +57,7 @@ impl GatewayCommand {
     }
     #[cfg(feature = "embedded")]
     pub(super) async fn embedded(self, host: &armillaryHost::Host) -> armillaryHost::Result<Value> {
-        host.gatewayOperation(self.operation.name(), self.input)
+        host.gatewayOperation(super::OWNER, self.operation.name(), self.input)
             .await
     }
 }

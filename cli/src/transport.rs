@@ -89,19 +89,9 @@ impl Client {
     }
     /// A client of `server` that sends `key`.
     pub fn withKey(server: &str, key: &str) -> Result<Self> {
-        let (base, local) = channel(server)?;
-        let mut builder = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .connect_timeout(Duration::from_secs(5));
-        if local {
-            builder = builder.no_proxy();
-        }
-        let client = builder
-            .build()
-            .map_err(|_| Failure::new("connection.client", "Could not initialize transport"))?;
         Ok(Self {
-            client,
-            base,
+            client: streaming(server)?,
+            base: address(server)?,
             key: key.into(),
         })
     }
@@ -328,8 +318,6 @@ impl Client {
         Ok(bytes)
     }
 }
-/// The address of a server and whether it is on this machine. Every request
-/// carries the key, so a key is sent only over TLS or to a loopback address.
 /// A file the server publishes beside its console. The key is not sent.
 pub async fn published(server: &str, path: &str) -> Result<reqwest::Response> {
     let (base, local) = channel(server)?;
@@ -356,6 +344,24 @@ pub async fn published(server: &str, path: &str) -> Result<reqwest::Response> {
         status => Err(Failure::new("connection.failed", status.to_string())),
     }
 }
+/// An HTTP client for requests to a server that may last.
+pub fn streaming(server: &str) -> Result<reqwest::Client> {
+    let mut builder = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(5));
+    if channel(server)?.1 {
+        builder = builder.no_proxy();
+    }
+    builder
+        .build()
+        .map_err(|_| Failure::new("connection.client", "Could not initialize transport"))
+}
+/// The address of a server.
+pub fn address(server: &str) -> Result<reqwest::Url> {
+    Ok(channel(server)?.0)
+}
+/// The address of a server and whether it is on this machine. Every request
+/// carries the key, so a key is sent only over TLS or to a loopback address.
 fn channel(server: &str) -> Result<(reqwest::Url, bool)> {
     let base = reqwest::Url::parse(server)
         .map_err(|_| Failure::new("argument.server", "Invalid server URL"))?;
@@ -389,7 +395,7 @@ fn channel(server: &str) -> Result<(reqwest::Url, bool)> {
 }
 /// The key file is a credential: it is accepted only while no one but its
 /// owner can read or write it.
-async fn readKey(path: &Path) -> Result<String> {
+pub async fn readKey(path: &Path) -> Result<String> {
     let unavailable = || Failure::new("file.key", "Key file is unavailable");
     #[cfg(unix)]
     {

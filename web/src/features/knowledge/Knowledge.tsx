@@ -2,17 +2,16 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { supports, type Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
-import { Failure } from '../../protocol.ts';
 import { Select } from '../../app/Select.tsx';
 import { toast } from '../../app/Toast.tsx';
 import { ApiKey } from '../configuration/ApiKey.tsx';
-import { AddButton, VersionIndex, type IndexRow } from '../configuration/VersionIndex.tsx';
+import { Sidebar, type SidebarRow } from '../../app/Sidebar.tsx';
 import { equal, object, type Data } from '../configuration/editor.ts';
-import { memberName, members } from '../configuration/family.ts';
 import { fieldLabel } from '../configuration/Fields.tsx';
-import { instanceName } from '../configuration/instanceName.ts';
+import { driverName, instanceName } from '../configuration/instanceName.ts';
 import { newParameters } from '../configuration/knowledge.ts';
 import { inUseMessage } from '../configuration/deletion.ts';
+import { TEST_GAP, testInstance } from '../gateway/client.ts';
 import { InstanceStatus } from '../gateway/Gateway.tsx';
 import {
   addressOf,
@@ -27,7 +26,6 @@ import {
   isFolder,
   loadKnowledge,
   noteIndexes,
-  probe,
   refOf,
   saveBase,
   saveService,
@@ -52,10 +50,22 @@ const addresses: Record<string, string> = {
   RAGFlow: 'http://127.0.0.1:9380',
   Elasticsearch: 'http://127.0.0.1:9200',
   MediaWiki: 'http://127.0.0.1/api.php',
+  Confluence: 'https://example.atlassian.net/wiki',
+  Notion: 'https://api.notion.com',
 };
 /** The driver whose services are folders of the Host. */
 const FOLDERS = 'Markdown';
-const FOLDER_EXAMPLE = '/srv/knowledge';
+const FOLDER_EXAMPLE = '/home/user/notes';
+/** The driver whose services have one address. */
+const HOSTED = 'Notion';
+/** The drivers whose notes the Host indexes itself. */
+const INDEXED: readonly string[] = [FOLDERS, HOSTED];
+/** What to give as the API key of a service. */
+const keyNotes = {
+  Elasticsearch: 'knowledgeElasticsearchKey',
+  Confluence: 'knowledgeConfluenceKey',
+  Notion: 'knowledgeNotionKey',
+} as const;
 /** What a test of a service found. */
 interface Found {
   collections: Collection[];
@@ -65,14 +75,22 @@ interface Found {
 const scopes: Record<string, string> = {
   RAGFlow: 'datasets',
   MediaWiki: 'namespaces',
+  Confluence: 'spaces',
   Markdown: 'folders',
+  Notion: 'folders',
 };
+/** What those parts are called. */
+const scopeNames = {
+  RAGFlow: 'knowledgeDatasets',
+  MediaWiki: 'knowledgeNamespaces',
+  Confluence: 'knowledgeSpaces',
+  Markdown: 'knowledgeFolders',
+  Notion: 'knowledgePages',
+} as const;
 /** The namespace of a wiki's articles, which a base of a wiki searches unless told otherwise. */
 const ARTICLES = 0;
-/** The Host tests a service at most this often, in milliseconds. */
-const PROBE_GAP = 10_500;
 
-/** The knowledge bases of the Host: the services they are on, what each searches, and the recipes that may. */
+/** The knowledge bases of the Host: the services they are on, and what each searches. */
 export function Knowledge({ api, t, report, changed }: Props & { changed: () => Promise<void> }) {
   const [knowledge, setKnowledge] = useState<Loaded | null>(null),
     [chosen, setChosen] = useState<Selection | null>(null),
@@ -128,47 +146,43 @@ export function Knowledge({ api, t, report, changed }: Props & { changed: () => 
       ? undefined
       : (services.find((item) => chosen && 'service' in chosen && item.id === chosen.service) ?? services[0]);
   const host = base ? services.find((item) => item.id === instanceOf(base)) : newIn;
-  const rows: IndexRow[] = services.flatMap((item) => {
+  const rows: SidebarRow[] = services.map((item) => {
     const id = String(item.id);
-    return [
-      {
-        key: id,
-        ...instanceName(item),
-        current: service?.id === id,
-        select: () => setChosen({ service: id }),
-      },
-      ...basesOf(knowledge!, id).map((own) => ({
-        key: `${id}\u0000${String(own.id)}`,
-        label: String(own.id),
-        depth: 1 as const,
-        current: base?.id === own.id,
-        select: () => setChosen({ base: String(own.id) }),
-      })),
-      ...(writable
-        ? [
-            {
-              key: `${id}\u0000new`,
-              label: `+ ${t('knowledgeBaseAdd')}`,
-              depth: 1 as const,
-              action: true,
-              current: newIn?.id === id,
-              select: () => setChosen({ newIn: id }),
-            },
-          ]
-        : []),
-    ];
+    return {
+      key: id,
+      ...instanceName(item),
+      ...(writable && {
+        add: { label: t('knowledgeBaseAdd'), disabled: busy, select: () => setChosen({ newIn: id }) },
+      }),
+      items: [
+        {
+          key: `${id}\u0000service`,
+          label: t('knowledgeServiceSettings'),
+          current: service?.id === id,
+          select: () => setChosen({ service: id }),
+        },
+        ...basesOf(knowledge!, id).map((own) => ({
+          key: `${id}\u0000base\u0000${String(own.id)}`,
+          label: String(own.id),
+          current: base?.id === own.id,
+          select: () => setChosen({ base: String(own.id) }),
+        })),
+        ...(newIn?.id === id
+          ? [{ key: `${id}\u0000new`, label: t('knowledgeBaseNew'), current: true, select: () => {} }]
+          : []),
+      ],
+    };
   });
   return (
     <main className="configuration knowledge">
-      <aside className="config-navigation">
-        <div className="config-nav-head">
-          <h1>{t('knowledgeTitle')}</h1>
-          {writable && (
-            <AddButton label={t('knowledgeServiceAdd')} disabled={!knowledge || busy} onClick={() => setAdding(true)} />
-          )}
-        </div>
-        <VersionIndex t={t} rows={rows} />
-      </aside>
+      <Sidebar
+        t={t}
+        title={t('knowledgeTitle')}
+        {...(writable && {
+          add: { label: t('knowledgeServiceAdd'), disabled: !knowledge || busy, select: () => setAdding(true) },
+        })}
+        rows={rows}
+      />
       {!knowledge ? (
         <section className="config-editor" aria-busy="true" />
       ) : host && (base || newIn) ? (
@@ -255,10 +269,16 @@ function NewService({
         <h3>{t('knowledgeServiceAdd')}</h3>
         <label>
           {t('knowledgeServiceType')}
-          <Select value={driver} onChange={(event) => setDriver(event.target.value)}>
+          <Select
+            value={driver}
+            onChange={(event) => {
+              setDriver(event.target.value);
+              setEndpoint(event.target.value === HOSTED ? addresses[HOSTED]! : '');
+            }}
+          >
             {knowledge.drivers.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.id === FOLDERS ? t('knowledgeMarkdown') : item.id}
+                {driverName(item.id)}
               </option>
             ))}
           </Select>
@@ -401,7 +421,7 @@ function ServiceEditor({ api, t, report, knowledge, service, busy, observe, chan
           change={(value) => set('endpoint', folder ? addressOf(value) : value.trim())}
         />
       </div>
-      {driver === 'Elasticsearch' && <p className="muted">{t('knowledgeElasticsearchKey')}</p>}
+      {driver in keyNotes && <p className="muted">{t(keyNotes[driver as keyof typeof keyNotes])}</p>}
     </section>
   );
 }
@@ -420,12 +440,10 @@ function BaseEditor({
 }: EditorProps & { base: Data | undefined; found: Found | undefined }) {
   const driver = String(service.driver);
   const serviceId = String(service.id);
-  const notes = driver === FOLDERS;
+  const notes = INDEXED.includes(driver);
   const saved = object(base?.parameters) ? base.parameters : startingParameters(driver, knowledge);
-  const granted = base ? grantedTo(knowledge, String(base.id)) : new Set<string>();
   const [name, setName] = useState(base ? String(base.id) : ''),
     [draft, setDraft] = useState<Data>(saved),
-    [recipes, setRecipes] = useState<ReadonlySet<string>>(granted),
     [filter, setFilter] = useState<string | null>(null),
     [failed, setFailed] = useState(false);
   const writable = api.holds('configuration:write');
@@ -433,18 +451,12 @@ function BaseEditor({
   async function read() {
     setFailed(false);
     const instance = refOf(service);
-    for (let attempt = 0; ; attempt++)
-      try {
-        return observe(serviceId, await probe(api, instance));
-      } catch (error) {
-        // The Host spaces its tests; one that came too soon is made again.
-        if (attempt < 2 && error instanceof Failure && error.code === 'gateway.probeInterval')
-          await new Promise((resolve) => setTimeout(resolve, PROBE_GAP));
-        else {
-          setFailed(true);
-          return report(error);
-        }
-      }
+    try {
+      observe(serviceId, await testInstance(api, instance));
+    } catch (error) {
+      setFailed(true);
+      report(error);
+    }
   }
   const index = base && found?.indexes.find((item) => item.base === base.id);
   const building = notes && !!base && !!found && !failed && (!index || index.waiting > 0 || index.notes === undefined);
@@ -454,7 +466,7 @@ function BaseEditor({
   // An index being built is looked at again until it is whole.
   useEffect(() => {
     if (!building || !writable) return;
-    const timer = setTimeout(() => void read(), PROBE_GAP);
+    const timer = setTimeout(() => void read(), TEST_GAP);
     return () => clearTimeout(timer);
   }, [building, found]);
   const set = (key: string, value: unknown) =>
@@ -489,7 +501,7 @@ function BaseEditor({
     (driver !== 'RAGFlow' || listOf('datasets').length > 0) &&
     (!notes || draft.folders === undefined || listOf('folders').length > 0) &&
     (driver !== 'Elasticsearch' || (!!draft.index && listOf('textFields').length > 0));
-  const same = !!base && equal(parameters, saved) && equal([...recipes].sort(), [...granted].sort());
+  const same = !!base && equal(parameters, saved);
   const label = (key: string) => fieldLabel(key, t, 'capabilityBindings');
   const text = (key: string, placeholder?: string) => (
     <TextField
@@ -545,7 +557,7 @@ function BaseEditor({
       <header className="editor-head">
         <div className="editor-title">
           <h2>{base ? name : t('knowledgeBaseNew')}</h2>
-          <span className="tag">{driver}</span>
+          <span className="tag">{driverName(driver)}</span>
         </div>
         {writable && (
           <div className="editor-actions">
@@ -555,7 +567,11 @@ function BaseEditor({
                 className="danger"
                 disabled={busy}
                 onClick={() => {
-                  if (confirm(t('knowledgeBaseDeleteConfirm', { name, count: granted.size })))
+                  if (
+                    confirm(
+                      t('knowledgeBaseDeleteConfirm', { name, count: grantedTo(knowledge, String(base.id)).size }),
+                    )
+                  )
                     void change(() => deleteBase(api, knowledge, base), { service: serviceId });
                 }}
               >
@@ -568,8 +584,7 @@ function BaseEditor({
               disabled={busy || !complete || same}
               onClick={async () => {
                 const saving = { id: name, service: serviceId, parameters };
-                if (await change(() => saveBase(api, knowledge, saving, recipes), { base: name }))
-                  toast(t('configPublished'));
+                if (await change(() => saveBase(api, knowledge, saving), { base: name })) toast(t('configPublished'));
               }}
             >
               {t('save')}
@@ -600,7 +615,9 @@ function BaseEditor({
       {notes && base && found && (
         <p className={index?.error ? 'knowledge-index bad' : 'knowledge-index muted'}>
           {index?.error
-            ? t('knowledgeIndexFailed', { code: index.error })
+            ? index.error === 'notes.unreadable'
+              ? t('notesUnreadable')
+              : t('knowledgeIndexFailed', { code: index.error })
             : index && !building
               ? t('knowledgeIndexed', { notes: String(index.notes), passages: String(index.passages) })
               : index?.passages
@@ -614,13 +631,13 @@ function BaseEditor({
       {scope && !(notes && found && !items.length) && (
         <Choices
           t={t}
-          title={t(notes ? 'knowledgeFolders' : driver === 'RAGFlow' ? 'knowledgeDatasets' : 'knowledgeNamespaces')}
+          title={t(scopeNames[driver as keyof typeof scopeNames])}
           busy={!found && !failed}
           failed={failed}
           retry={() => void read()}
           choices={items.map((item) => ({
             value: item.id,
-            label: item.name || t('knowledgeArticles'),
+            label: item.name || (driver === 'MediaWiki' ? t('knowledgeArticles') : String(item.id)),
             ...(item.documents !== undefined ? { count: item.documents } : {}),
           }))}
           chosen={
@@ -668,34 +685,6 @@ function BaseEditor({
         </div>
       )}
       <section className="overview-block">
-        <h3>{t('knowledgeRecipes')}</h3>
-        <div className="knowledge-recipes">
-          {knowledge.families.map((family) => (
-            <div key={String(family.id)}>
-              <span>{String(family.id)}</span>
-              <div className="chip-choices">
-                {members(family).map((member) => (
-                  <button
-                    type="button"
-                    key={member.name}
-                    className="chip-choice"
-                    disabled={!writable}
-                    aria-pressed={recipes.has(member.label)}
-                    onClick={() => {
-                      const next = new Set(recipes);
-                      if (!next.delete(member.label)) next.add(member.label);
-                      setRecipes(next);
-                    }}
-                  >
-                    {memberName(member.name)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-      <section className="overview-block">
         <h3>{t('knowledgeSettings')}</h3>
         <div className="knowledge-fields">
           {number('limit', 1, 50, true, '5')}
@@ -736,7 +725,7 @@ function BaseEditor({
 /** The parameters a new base starts with; one of notes takes the models the Host has for them. */
 function startingParameters(driver: string, knowledge: Loaded): Data {
   const parameters = newParameters(driver);
-  if (driver !== FOLDERS) return parameters;
+  if (!INDEXED.includes(driver)) return parameters;
   const [embedding] = knowledge.embeddings,
     [reranker] = knowledge.rerankers;
   return {

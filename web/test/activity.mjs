@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { automaticCalls } from '../src/features/conversation/approvalMode.ts';
 import { activityPage, nodeArtifacts } from '../src/features/jobs/activity.ts';
 import { reference } from '../src/features/configuration/schema.ts';
 test('activity pages retain exact large cursors, path ownership and ordering', () => {
@@ -65,4 +66,10 @@ test('activity approval identity cannot cross paths or attempts', () => {
   assert.throws(() => activityPage({ ...page, items: [{ ...item, result: { receipt: {} } }] }, 'write', '0'), {
     code: 'protocol.invalid',
   });
+});
+
+test('a manual decision or a historical approval never labels a call as automatically approved', () => {
+  const decisions = ['operator', 'approvalMode', 'permissionRule', undefined];
+  const approvals = decisions.map((kind, i) => ({ call: { id: String(i) }, decider: kind && { kind } }));
+  assert.deepEqual([...automaticCalls(approvals)], ['1', '2']);
 });

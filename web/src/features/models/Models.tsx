@@ -1,3 +1,4 @@
+import { Sidebar } from '../../app/Sidebar.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { ModelCall, ModelCallPreview, ModelContract } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
@@ -183,62 +184,40 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
 
   return (
     <main className="configuration models">
-      <aside className="model-index" aria-labelledby="model-index-title">
-        <div className="section-head">
-          <h2 id="model-index-title">{t('modelsTitle')}</h2>
-          <button
-            className="model-refresh"
-            aria-label={t('refresh')}
-            title={t('refresh')}
-            onClick={() => void load().catch(report)}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M20 10a8 8 0 1 0-1.5 7.1M20 4v6h-6" />
-            </svg>
-          </button>
-        </div>
-        {!catalog.length && <p>{t('modelsEmpty')}</p>}
-        <div className="model-list">
-          {catalog
+      <Sidebar
+        t={t}
+        title={t('modelsTitle')}
+        refresh={() => void load().catch(report)}
+        rows={[
+          ...catalog
             .filter((entry) => entry.enabled)
-            .map((entry) => (
-              <button
-                key={entry.model}
-                aria-current={chosen?.model === entry.model || undefined}
-                onClick={() => void choose(entry.model)}
-              >
-                <span>{entry.model}</span>
-              </button>
-            ))}
-        </div>
-        {unrouted.length > 0 && (
-          <div className="unrouted">
-            <h4>{t('gatewayUnrouted', { count: unrouted.length })}</h4>
-            {unrouted.map((item) => (
-              <button
-                type="button"
-                key={String(item.route.id)}
-                aria-current={drafting?.route.id === item.route.id || undefined}
-                onClick={() => {
-                  setChosen(null);
-                  setDrafting(item);
-                }}
-              >
-                <span>{String(item.route.id)}</span>
-                <span className="muted">{String((item.binding.instance as Data | undefined)?.id ?? '')}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </aside>
+            .map((entry) => ({
+              key: entry.model,
+              label: entry.model,
+              current: chosen?.model === entry.model,
+              select: () => void choose(entry.model),
+            })),
+          ...(unrouted.length
+            ? [
+                {
+                  key: '\u0000unrouted',
+                  label: t('gatewayUnrouted', { count: unrouted.length }),
+                  items: unrouted.map((item) => ({
+                    key: `\u0000${String(item.route.id)}`,
+                    label: String(item.route.id),
+                    current: drafting?.route.id === item.route.id,
+                    select: () => {
+                      setChosen(null);
+                      setDrafting(item);
+                    },
+                  })),
+                },
+              ]
+            : []),
+        ]}
+      >
+        {!catalog.length && <p>{t('modelsEmpty')}</p>}
+      </Sidebar>
       <section className="config-editor">
         {drafting && gateway ? (
           <>

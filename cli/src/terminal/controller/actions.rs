@@ -270,6 +270,27 @@ impl App {
                 Handled::Clear
             }
 
+            ["/rename", ..] => {
+                let name = remainder(text, &["/rename"]);
+                let name = (!name.is_empty()).then(|| name.to_owned());
+                if name.is_none() {
+                    self.notice = self.locale.t(M::SessionNaming);
+                }
+                self.relabel(move |client, session| async move {
+                    crate::sessionLabels::rename(&client, session, name).await
+                })?;
+                Handled::Clear
+            }
+            ["/tag", tags @ ..] => {
+                let tags = tags
+                    .iter()
+                    .map(|tag| tag.trim_start_matches('#').to_owned())
+                    .collect();
+                self.relabel(move |client, session| async move {
+                    crate::sessionLabels::tag(&client, session, tags).await
+                })?;
+                Handled::Clear
+            }
             ["/fork", ..] => {
                 self.forkSession(remainder(text, &["/fork"]).to_owned())?;
                 Handled::Clear
@@ -562,6 +583,21 @@ impl App {
         );
         Ok(())
     }
+    /// Changes the name, the tags or the worktree of the Session shown.
+    fn relabel<F, Fut>(&mut self, change: F) -> Result<()>
+    where
+        F: FnOnce(ClientPort, String) -> Fut,
+        Fut: Future<Output = Result<Value>> + Send + 'static,
+    {
+        let changed = change(self.client.clone(), self.selectedSession()?);
+        self.jobs.spawn(async move {
+            Reply {
+                request: Request::Labelled,
+                result: changed.await,
+            }
+        });
+        Ok(())
+    }
     fn worktreeCommand(&mut self, args: &[&str]) -> Result<Handled> {
         match args {
             ["list", workspace @ ..] if workspace.len() <= 1 => {
@@ -584,6 +620,15 @@ impl App {
                 self.dialog = Dialog::Worktrees;
                 self.listWorktrees();
             }
+            ["use", name] => {
+                let name = Some((*name).to_owned());
+                self.relabel(move |client, session| async move {
+                    crate::sessionLabels::relocate(&client, session, name).await
+                })?;
+            }
+            ["leave"] => self.relabel(move |client, session| async move {
+                crate::sessionLabels::relocate(&client, session, None).await
+            })?,
             ["remove", id] => self.removeWorktree((*id).into(), false),
             ["remove", id, "--discard"] => self.removeWorktree((*id).into(), true),
             _ => return Err(Failure::new("terminal.command", "Invalid terminal command")),

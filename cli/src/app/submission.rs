@@ -80,6 +80,7 @@ pub fn runRequest(
                 ));
             }
             Ok(armillaryProtocol::WorkflowRunInput {
+                    confirmationDigest: None,
                 candidate: None,
                 workflow: "bash".into(),
                 input: serde_json::json!({"script":script}),

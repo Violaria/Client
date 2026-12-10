@@ -1,6 +1,7 @@
-import { Fragment, useMemo, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Menu } from '../../app/Menu.tsx';
 import type { Api } from '../../api.ts';
-import { Artifacts } from '../capabilities/Artifacts.tsx';
+import { Artifacts, Attachments } from '../capabilities/Artifacts.tsx';
 import { ruleLabel, type RuleScope } from '../permissions/client.ts';
 import type { Message, RunView, ApprovalView, ContentBlock, ToolDefinition, ToolResult } from '@armillary/protocol';
 import { toolLabel, toolSubject } from './tools.ts';
@@ -8,6 +9,7 @@ import { Markdown } from './Markdown.tsx';
 import { stateText } from '../../l10n.ts';
 import type { Translate } from '../../l10n.ts';
 import { automaticCalls } from './approvalMode.ts';
+import { Passages, passagesOf } from './Passages.tsx';
 import { ToolPreviewView, ToolReceiptView } from './ToolEffect.tsx';
 import { nativeToolKey } from './nativeTools.ts';
 import { sourceLabel } from './source.ts';
@@ -144,7 +146,10 @@ export function MessageView({
   const visible = message.blocks.filter((b) => !shown(b) && !b.artifact);
   if (!visible.length && !artifacts.length) return null;
   const outcome = (b: ContentBlock) => b.toolResult ?? (b.toolCall && calls?.results.get(b.toolCall.id));
-  const ordered = [...visible.filter((b) => b.kind === 'reasoning'), ...visible.filter((b) => b.kind !== 'reasoning')];
+  const ordered = joined([
+    ...visible.filter((b) => b.kind === 'reasoning'),
+    ...visible.filter((b) => b.kind !== 'reasoning'),
+  ]);
   const heading =
     message.role === 'user' ? t('roleUser') : message.role === 'tool' ? t('roleTool') : (speaker ?? t('roleAssistant'));
   return (
@@ -186,6 +191,8 @@ export function MessageView({
                 session={session}
                 report={report}
               />
+            ) : passagesOf(outcome(b)?.content) ? (
+              <Passages found={passagesOf(outcome(b)!.content)!} t={t} />
             ) : (
               <pre>{JSON.stringify(outcome(b)?.content ?? b.toolCall?.arguments, null, 2)}</pre>
             )}
@@ -210,6 +217,8 @@ export function MessageView({
             session={session}
             report={report}
           />
+        ) : passagesOf(b.toolResult?.content) ? (
+          <Passages key={i} found={passagesOf(b.toolResult!.content)!} t={t} />
         ) : (
           <details key={i} open={expanded || undefined}>
             <summary>{blockLabel(b, tools, t)}</summary>
@@ -217,9 +226,24 @@ export function MessageView({
           </details>
         ),
       )}
-      <Artifacts api={api} session={session} items={artifacts} t={t} report={report} />
+      {message.role === 'user' ? (
+        <Attachments api={api} session={session} items={artifacts} t={t} report={report} />
+      ) : (
+        <Artifacts api={api} session={session} items={artifacts} t={t} report={report} />
+      )}
     </article>
   );
+}
+/** The blocks with neighbouring text as one: a provider may cut a sentence into several. */
+function joined(blocks: readonly ContentBlock[]) {
+  const result: ContentBlock[] = [];
+  for (const block of blocks) {
+    const before = result.at(-1);
+    if (before?.kind === 'text' && block.kind === 'text')
+      result[result.length - 1] = { ...before, text: (before.text ?? '') + (block.text ?? '') };
+    else result.push(block);
+  }
+  return result;
 }
 /** The pictures and files a message holds. */
 function madeBy(message: Message) {
@@ -286,9 +310,20 @@ export function MessageList({
 export function RunStatus({ run, t }: { run: RunView; t: Translate }) {
   return <p className="run-status">{t('runEnded', { run: run.id.slice(0, 8), state: stateText(t, run.state) })}</p>;
 }
-/** Keep each pane's live transcript and pending decisions in the same reading order at every width. */
-export function TranscriptPanel({
-  children,
+/** A pane's live transcript and its pending decisions, in the same reading order at every width. */
+export function TranscriptPanel({ children, decisions }: { children: ReactNode; decisions: ReactNode }) {
+  return (
+    <div className="transcript-panel">
+      <div className="messages" aria-live="polite">
+        {children}
+      </div>
+      {decisions}
+    </div>
+  );
+}
+
+/** The approvals awaiting a decision, and what a Run of unknown outcome asks. */
+export function DecisionBank({
   approvals,
   tools,
   t,
@@ -296,60 +331,72 @@ export function TranscriptPanel({
   remember,
   resolution,
   run,
+  single = false,
 }: {
-  children: ReactNode;
   approvals: readonly ApprovalView[];
   tools: readonly ToolDefinition[];
   t: Translate;
   decide: (id: string, decision: string, digest?: string, remember?: RuleScope) => Promise<void>;
   /** Whether the caller may have a request's suggested rules kept. */
   remember: boolean;
-  /** What a Run of unknown outcome asks. */
   resolution?: ReactNode;
   run?: string;
+  /** Shows the first approval and how many follow it. */
+  single?: boolean;
 }) {
   const pending = approvals.filter((item) => item.status === 'pending' && (run === undefined || item.runId === run));
+  if (!pending.length && !resolution) return null;
   return (
-    <div className="transcript-panel">
-      <div className="messages" aria-live="polite">
-        {children}
-      </div>
-      {(pending.length > 0 || resolution) && (
-        <div className="decision-bank">
-          {resolution}
-          {pending.map((item) => (
-            <Approval
-              key={item.id}
-              approval={item}
-              tools={tools}
-              t={t}
-              remember={remember}
-              decide={(decision, scope) => decide(item.id, decision, item.preview?.digest, scope)}
-            />
-          ))}
-        </div>
-      )}
+    <div className="decision-bank">
+      {resolution}
+      {(single ? pending.slice(0, 1) : pending).map((item) => (
+        <Approval
+          key={item.id}
+          approval={item}
+          following={single ? pending.length - 1 : 0}
+          tools={tools}
+          t={t}
+          remember={remember}
+          decide={(decision, scope) => decide(item.id, decision, item.preview?.digest, scope)}
+        />
+      ))}
     </div>
   );
 }
 
 export function Approval({
   approval,
+  following = 0,
   tools,
   t,
   decide,
   remember,
 }: {
   approval: ApprovalView;
+  /** How many approvals wait behind this one. */
+  following?: number;
   tools: readonly ToolDefinition[];
   t: Translate;
   decide: (decision: string, remember?: RuleScope) => Promise<void>;
   remember: boolean;
 }) {
+  const [deciding, setDeciding] = useState(false);
   const rules = remember ? approval.suggestedRules : undefined;
+  const settle = (decision: string, scope?: RuleScope) => {
+    setDeciding(true);
+    void decide(decision, scope).finally(() => setDeciding(false));
+  };
+  const call = JSON.stringify(approval.call.arguments, null, 2);
+  // What the evidence below already names.
+  const named = approval.preview?.kind === 'fileChange' || approval.preview?.kind === 'command';
+  const subject = named ? undefined : toolSubject(approval.call.arguments);
   return (
     <section className="approval tool-decision" aria-label={t('approve')}>
-      <h3>{t('approvalPending', { approval: approval.id.slice(0, 8) })}</h3>
+      <h3>
+        <span>{toolLabel(tools, approval.call.name, t)}</span>
+        {subject && <code>{subject}</code>}
+        {following > 0 && <small>{t('approvalFollowing', { count: following })}</small>}
+      </h3>
       {approval.workflow && (
         <p>
           {t('workflowApprovalScope', {
@@ -359,39 +406,47 @@ export function Approval({
           })}
         </p>
       )}
-      <strong>{toolLabel(tools, approval.call.name, t)}</strong>
       <HookRequest notice={approval.hook} t={t} />
-      {approval.preview ? (
-        <>
+      <div className="decision-evidence">
+        {approval.preview ? (
           <ToolPreviewView preview={approval.preview} t={t} />
-          <details>
+        ) : (
+          <pre aria-label={t('toolArguments')}>{call}</pre>
+        )}
+        {approval.preview && !named && (
+          <details className="disclosure">
             <summary>{t('toolArguments')}</summary>
-            <pre>{JSON.stringify(approval.call.arguments, null, 2)}</pre>
+            <pre>{call}</pre>
           </details>
-        </>
-      ) : (
-        <pre aria-label={t('toolArguments')}>{JSON.stringify(approval.call.arguments, null, 2)}</pre>
-      )}
+        )}
+      </div>
       <div className="actions">
-        <button className="primary" onClick={() => void decide('approve')}>
+        <button className="primary" disabled={deciding} onClick={() => settle('approve')}>
           {t('allow')}
         </button>
-        <button onClick={() => void decide('deny')}>{t('deny')}</button>
+        <button disabled={deciding} onClick={() => settle('deny')}>
+          {t('deny')}
+        </button>
+        {rules && (
+          <Menu
+            label={t('approvalAlways')}
+            disabled={deciding}
+            content={
+              <>
+                <p className="approval-rules">
+                  {rules.map((rule, index) => (
+                    <code key={index}>{ruleLabel(rule, t)}</code>
+                  ))}
+                </p>
+                <button onClick={() => settle('approve', 'session')}>{t('approvalRememberSession')}</button>
+                <button onClick={() => settle('approve', 'workspace')}>{t('approvalRememberWorkspace')}</button>
+              </>
+            }
+          >
+            <span>{t('approvalAlways')}</span>
+          </Menu>
+        )}
       </div>
-      {rules && (
-        <div className="approval-rules">
-          <p>
-            {t('approvalSuggestedRules')}
-            {rules.map((rule, index) => (
-              <code key={index}>{ruleLabel(rule, t)}</code>
-            ))}
-          </p>
-          <div className="actions">
-            <button onClick={() => void decide('approve', 'session')}>{t('approvalRememberSession')}</button>
-            <button onClick={() => void decide('approve', 'workspace')}>{t('approvalRememberWorkspace')}</button>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

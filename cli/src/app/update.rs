@@ -36,6 +36,25 @@ struct Manifest {
     release: String,
     packages: BTreeMap<String, Package>,
 }
+impl Manifest {
+    /// The package for a platform.
+    fn take(&mut self, platform: &str) -> Result<Package> {
+        let package = self
+            .packages
+            .remove(platform)
+            .ok_or_else(|| Failure::new("client.updateAbsent", platform))?;
+        let plain = |name: &str| {
+            !name.starts_with('.')
+                && name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
+        };
+        if !plain(&package.file) {
+            return Err(invalid("The manifest names no plain file"));
+        }
+        Ok(package)
+    }
+}
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Package {
@@ -133,26 +152,32 @@ async fn manifest(server: &str) -> Result<Manifest> {
     serde_json::from_slice(&bytes).map_err(|error| invalid(&error.to_string()))
 }
 
+/// A client the server distributes for one platform.
+pub(super) struct Offered(Package);
+impl Offered {
+    /// The SHA-256 of the program.
+    pub fn program(&self) -> &str {
+        &self.0.program
+    }
+    pub async fn fetch(&self, server: &str, directory: &Path) -> Result<tempfile::NamedTempFile> {
+        download(server, &self.0, directory, "").await
+    }
+}
+pub(super) async fn offered(server: &str, platform: &str) -> Result<Offered> {
+    let package = manifest(server).await?.take(platform)?;
+    if !package.program.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(invalid("The manifest names no digest"));
+    }
+    Ok(Offered(package))
+}
+
 /// Looks at the client `server` distributes, and installs it when `install` is set and
 /// it differs from the installed one.
 pub(super) async fn check(server: &str, install: bool) -> Result<Found> {
     let program = installed()?;
-    let Manifest {
-        release,
-        mut packages,
-    } = manifest(server).await?;
-    let package = packages
-        .remove(PLATFORM)
-        .ok_or_else(|| Failure::new("client.updateAbsent", PLATFORM))?;
-    let plain = |name: &str| {
-        !name.starts_with('.')
-            && name
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
-    };
-    if !plain(&package.file) {
-        return Err(invalid("The manifest names no plain file"));
-    }
+    let mut offered = manifest(server).await?;
+    let package = offered.take(PLATFORM)?;
+    let release = offered.release;
     let found = |standing| Found {
         release: release.clone(),
         standing,

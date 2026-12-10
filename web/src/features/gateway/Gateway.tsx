@@ -1,4 +1,5 @@
-import { VersionIndex } from '../configuration/VersionIndex.tsx';
+import { Sidebar } from '../../app/Sidebar.tsx';
+import { latestItems } from '../configuration/versions.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { GatewayInstanceStatus, GatewayHealthView } from '@armillary/protocol';
@@ -8,7 +9,7 @@ import { Failure } from '../../protocol.ts';
 import { parse, object, withoutRevision, type Data } from '../configuration/editor.ts';
 import { Usage } from './Usage.tsx';
 import { timestamp } from './usage.ts';
-import { kinds, list, send, initialConfiguration } from './client.ts';
+import { kinds, list, send, initialConfiguration, testFault, testInstance } from './client.ts';
 import type { Kind, Configuration, Page } from './client.ts';
 import { Select } from '../../app/Select.tsx';
 import { toast } from '../../app/Toast.tsx';
@@ -73,6 +74,7 @@ export function InstanceStatus({
   const [status, setStatus] = useState<GatewayInstanceStatus | null>(null),
     [health, setHealth] = useState<GatewayHealthView | null>(null),
     [busy, setBusy] = useState(false),
+    [fault, setFault] = useState(''),
     [picking, setPicking] = useState(false),
     [filter, setFilter] = useState('');
   const picker = useRef<HTMLDialogElement>(null);
@@ -82,14 +84,17 @@ export function InstanceStatus({
   }, [picking]);
   const routes = useMemo(() => routing(api), [api]);
   // A test asks the instance for its model list, which the Host keeps for this revision.
-  async function load(test: 'quiet' | 'shown' | false = false) {
+  async function load(test = false) {
     setBusy(true);
     try {
       if (test)
-        await send(api, { operation: 'instances/probe', input: { instance } }).then(observed, (error: unknown) => {
-          // What a test the page starts by itself finds is shown by the connection's state alone.
-          if (test === 'shown') report(error);
-        });
+        await testInstance(api, instance).then(
+          (result) => {
+            setFault('');
+            observed?.(result);
+          },
+          (error: unknown) => setFault(testFault(t, error)),
+        );
       const [state, view] = await Promise.all([
         send<GatewayInstanceStatus>(api, { operation: 'instances/status', input: { instance } }),
         send<GatewayHealthView>(api, { operation: 'health/read', input: { instance } }),
@@ -107,7 +112,7 @@ export function InstanceStatus({
   useEffect(() => {
     // A revision without a model list, such as a new or changed instance, is tested once.
     void load().then((read) => {
-      if (read && read.state.ready && !read.view.models) void load('quiet');
+      if (read && read.state.ready && !read.view.models) void load(true);
     });
   }, [instance.id, instance.revision]);
   // Reasons the Host cannot use the instance, from its own configuration.
@@ -149,10 +154,11 @@ export function InstanceStatus({
                 )}
               </span>
             )}
-            <button className="quiet" disabled={busy || !!problems.length} onClick={() => void load('shown')}>
+            <button className="quiet" disabled={busy || !!problems.length} onClick={() => void load(true)}>
               {busy ? t('gatewayTesting') : t('gatewayTestConnection')}
             </button>
           </dd>
+          {fault && !busy && state !== 'reachable' && <dd className="connection-fault">{fault}</dd>}
           {health?.lastProbeAtUnixMs !== undefined && (
             <dd className="muted connection-time">
               {t('gatewayLastTest', { time: timestamp(health.lastProbeAtUnixMs, t) })}
@@ -191,8 +197,9 @@ export function InstanceStatus({
                       report={report}
                       model={model}
                       instance={instance}
-                      roster={roster}
+                      roster={roster && { ...roster, modelDetails: health.modelDetails }}
                       routes={routes}
+                      reported={health?.modelCapabilities}
                       connectable={false}
                     />
                   ))}
@@ -241,8 +248,9 @@ export function InstanceStatus({
                     report={report}
                     model={model}
                     instance={instance}
-                    roster={roster}
+                    roster={roster && { ...roster, modelDetails: health.modelDetails }}
                     routes={routes}
+                    reported={health?.modelCapabilities}
                     connectable
                   />
                 ))}
@@ -273,6 +281,7 @@ function ModelRow({
   instance,
   roster,
   routes,
+  reported,
   connectable,
 }: {
   api: Api;
@@ -282,8 +291,11 @@ function ModelRow({
   instance: { id: string; revision: number };
   roster?: Roster | undefined;
   routes: Routing;
+  /** The provider tools and media the instance's last probe reported, by model. */
+  reported?: unknown;
   connectable: boolean;
 }) {
+  const own = reported && typeof reported === 'object' ? (reported as Record<string, unknown>)[model] : undefined;
   const [open, setOpen] = useState<{ name: string; tags: string[]; driver: string } | null>(null),
     [editing, setEditing] = useState<string | null>(null),
     [busy, setBusy] = useState(false);
@@ -369,15 +381,15 @@ function ModelRow({
             )}
           </span>
         ))}
-        {driver && connectable && !open && !suggestedTags(roster, model).length && (
+        {driver && connectable && !open && !suggestedTags(roster, model, own).length && (
           <span className="muted model-unserved">{t('gatewayModelNoDriver')}</span>
         )}
-        {driver && connectable && !open && suggestedTags(roster, model).length > 0 && (
+        {driver && connectable && !open && suggestedTags(roster, model, own).length > 0 && (
           <button
             type="button"
             className="quiet model-connect"
             onClick={() => {
-              const tags = suggestedTags(roster, model);
+              const tags = suggestedTags(roster, model, own);
               setOpen({
                 name: suggestedName(model, roster.names),
                 tags,
@@ -432,7 +444,7 @@ function ModelRow({
             />
           </label>
           <div className="model-tags" role="group" aria-label={t('gatewayModelTags')}>
-            {rosterTags(roster).map((tag) => (
+            {(roster.modelDetails ? suggestedTags(roster, model) : rosterTags(roster)).map((tag) => (
               <button
                 key={tag}
                 type="button"
@@ -497,38 +509,41 @@ interface Navigation {
 function KindNavigation({ t, navigation }: { t: Translate; navigation: Navigation }) {
   const { kind, page, busy, pending, choose, create, load, select } = navigation;
   return (
-    <aside className="config-navigation">
-      <Select
-        aria-label={t('kind')}
-        value={kind}
-        disabled={busy || pending}
-        onChange={(event) => choose(event.target.value as Kind)}
-      >
-        {accessKinds.map((option) => (
-          <option key={option} value={option}>
-            {t(labels[option] ?? 'configuration')}
-          </option>
-        ))}
-      </Select>
-      <VersionIndex
-        t={t}
-        disabled={busy || pending}
-        create={{ label: t('configNewKind', { kind: t(labels[kind] ?? 'configuration') }), select: create }}
-        entries={(page?.items ?? []).map((item) => ({
+    <Sidebar
+      t={t}
+      disabled={busy || pending}
+      picker={
+        <Select
+          aria-label={t('kind')}
+          value={kind}
+          disabled={busy || pending}
+          onChange={(event) => choose(event.target.value as Kind)}
+        >
+          {accessKinds.map((option) => (
+            <option key={option} value={option}>
+              {t(labels[option] ?? 'configuration')}
+            </option>
+          ))}
+        </Select>
+      }
+      add={{ label: t('configNewKind', { kind: t(labels[kind] ?? 'configuration') }), select: create }}
+      rows={latestItems(
+        (page?.items ?? []).map((item) => ({
           key: identity(item),
           id: item.value.id,
           revision: item.value.revision,
           current: navigation.selected?.value.id === item.value.id,
           select: () => select(latestOf(page?.items ?? [], item.value.id) ?? item),
-        }))}
-      />
+        })),
+      )}
+    >
       {page?.items.length === 0 && <p className="muted">{t('listEmpty')}</p>}
       {page?.nextId && (
         <button disabled={busy} onClick={() => load(page.nextId)}>
           {t('gatewayNext')}
         </button>
       )}
-    </aside>
+    </Sidebar>
   );
 }
 

@@ -45,7 +45,7 @@ export function SessionList({
       session={session}
       selected={selected === session.id}
       mark={marks.get(session.id)}
-      currentTitle={app.snapshot?.session.id === session.id ? conversationTitle(app.snapshot) : ''}
+      currentTitle={session.name ?? (app.snapshot?.session.id === session.id ? conversationTitle(app.snapshot) : '')}
       t={t}
       choose={choose}
     />

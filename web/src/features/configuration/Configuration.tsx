@@ -2,7 +2,8 @@ import { PromptHistory } from './PromptHistory.tsx';
 import { PromptBodies } from './PromptLanguages.tsx';
 import { RETRIEVAL } from './knowledge.ts';
 import { CodeEditor } from '../../app/CodeEditor.tsx';
-import { AddButton, VersionIndex, type IndexRow } from './VersionIndex.tsx';
+import { Sidebar, type SidebarRow } from '../../app/Sidebar.tsx';
+import { latestItems } from './versions.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { History } from './History.tsx';
 import { ApiKey } from './ApiKey.tsx';
@@ -38,6 +39,8 @@ import type { Bound, Roster } from './roster.ts';
 import { Select } from '../../app/Select.tsx';
 import { SidePanel, type Panel } from '../../app/SidePanel.tsx';
 import { toast } from '../../app/Toast.tsx';
+import { send } from '../gateway/client.ts';
+import type { GatewayHealthView } from '@armillary/protocol';
 /** The configuration kinds of web research, in the order they reference each other. */
 export const researchKinds = ['researchScopes', 'searchInstances', 'searchRecipes'] as const satisfies readonly Kind[];
 /** The configuration kinds the model gateway page edits: where models are reached and with which key. */
@@ -127,6 +130,11 @@ export function Configuration({
           buffers: c.draft.buffers,
           t,
           errors: c.errors,
+          probed: (instance: Data) =>
+            send<GatewayHealthView>(api, { operation: 'health/read', input: { instance } }).then(
+              (view) => (object(view.modelCapabilities) ? view.modelCapabilities : undefined),
+              () => undefined,
+            ),
           // Editing aliases of a model layer pins the parameter catalog they are written against.
           set: (path: Path, value: unknown) => {
             const pin = c.body && c.catalog ? catalogPin(c.kind, c.body, c.catalog, path) : undefined;
@@ -271,7 +279,7 @@ export function Configuration({
     });
     setMemberOf({ family: String(item.id), name });
   }
-  let rows: IndexRow[] | undefined;
+  let rows: SidebarRow[] | undefined;
   if (!research && shownKind === 'recipes' && families && c.catalog) {
     const familyItems = latestOf(c.catalog.configs.recipeFamilies as Data[]);
     const memberIds = new Set(familyItems.flatMap((item) => [String(item.id), ...members(item).map((m) => m.label)]));
@@ -283,27 +291,21 @@ export function Configuration({
       rows.push({
         key: `${String(item.id)}\u0000family`,
         label: String(item.id),
-        heading: true,
-        current: false,
-        select: () => {},
         add: {
-          label: t('recipeNewBranch'),
-          title: t('recipeNewBranchTitle', { family: String(item.id) }),
+          label: t('recipeNewBranchTitle', { family: String(item.id) }),
           select: () => {
             if (!(family && String(c.body?.id) === String(item.id))) openMember(item, ROOT);
             setNaming({ family: String(item.id), name: '' });
           },
         },
-      });
-      for (const m of members(shown))
-        rows.push({
+        items: members(shown).map((m) => ({
           key: m.label,
           label: memberName(m.name),
-          depth: 1,
           ...(m.name === ROOT ? { badge: t('recipeFamilyRoot') } : {}),
           current: open && member === m.name,
           select: () => openMember(item, m.name),
-        });
+        })),
+      });
     }
     for (const item of latestOf(c.catalog.configs.recipes as Data[]).filter((item) => !memberIds.has(String(item.id))))
       rows.push({
@@ -496,6 +498,7 @@ export function Configuration({
           report={report}
           openCandidate={c.openCandidate}
           findJob={c.findTrialJob}
+          previewTrial={c.previewTrial}
           draft={c.draft}
           nodes={c.catalog.nodes ?? []}
         />
@@ -503,61 +506,57 @@ export function Configuration({
     });
   return (
     <main className="configuration">
-      <aside className="config-navigation">
-        {!backends && (
-          <div className="config-nav-head">
-            <h1>{t(research ? 'researchTitle' : 'configuration')}</h1>
-            <AddButton
-              label={t(family ? 'recipeNewFamily' : 'configNew')}
-              disabled={!c.store}
-              onClick={() => (family ? setCreating('') : edit(() => c.create()))}
-            />
-          </div>
-        )}
-        {!backends && (
-          <Select aria-label={t('kind')} value={shownKind} onChange={(e) => selectKind(e.target.value as Kind)}>
-            {scopeKinds.length
-              ? scopeKinds.map((k) => (
-                  <option key={k} value={k}>
-                    {t(kindLabels[k])}
-                  </option>
-                ))
-              : [
-                  ...kindGroups.map((group) => (
-                    <optgroup key={group.label} label={t(group.label)}>
-                      {group.kinds.map((k) => (
-                        <option key={k} value={k}>
-                          {t(kindLabels[k])}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )),
-                  ...ungrouped.map((k) => (
+      <Sidebar
+        t={t}
+        title={backends ? undefined : t(research ? 'researchTitle' : 'configuration')}
+        add={{
+          label: family
+            ? t('recipeNewFamily')
+            : backends
+              ? t('configNewKind', { kind: t(kindLabels[c.kind]) })
+              : t('configNew'),
+          disabled: !c.store,
+          select: () =>
+            family
+              ? setCreating('')
+              : c.kind === 'instances'
+                ? setInstancing({
+                    driver: c.catalog?.drivers.find((driver) => !searching.has(driver.id))?.id ?? '',
+                    label: '',
+                  })
+                : edit(() => c.create()),
+        }}
+        picker={
+          backends ? undefined : (
+            <Select aria-label={t('kind')} value={shownKind} onChange={(e) => selectKind(e.target.value as Kind)}>
+              {scopeKinds.length
+                ? scopeKinds.map((k) => (
                     <option key={k} value={k}>
                       {t(kindLabels[k])}
                     </option>
-                  )),
-                ]}
-          </Select>
-        )}
-        <VersionIndex
-          t={t}
-          rows={rows}
-          {...(backends && c.store
-            ? {
-                create: {
-                  label: t('configNewKind', { kind: t(kindLabels[c.kind]) }),
-                  select: () =>
-                    c.kind === 'instances'
-                      ? setInstancing({
-                          driver: c.catalog?.drivers.find((driver) => !searching.has(driver.id))?.id ?? '',
-                          label: '',
-                        })
-                      : edit(() => c.create()),
-                },
-              }
-            : {})}
-          entries={[
+                  ))
+                : [
+                    ...kindGroups.map((group) => (
+                      <optgroup key={group.label} label={t(group.label)}>
+                        {group.kinds.map((k) => (
+                          <option key={k} value={k}>
+                            {t(kindLabels[k])}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )),
+                    ...ungrouped.map((k) => (
+                      <option key={k} value={k}>
+                        {t(kindLabels[k])}
+                      </option>
+                    )),
+                  ]}
+            </Select>
+          )
+        }
+        rows={
+          rows ??
+          latestItems([
             ...(research && supported
               ? [
                   {
@@ -585,9 +584,9 @@ export function Configuration({
                   y = newestNames.get(b.id) ?? { label: b.id };
                 return naturalOrder(x.label, y.label) || naturalOrder(x.badge ?? '', y.badge ?? '');
               }),
-          ]}
-        />
-      </aside>
+          ])
+        }
+      />
       {catalogOpen ? (
         <ResearchCatalog catalog={c.catalog?.research} refresh={c.refreshResearch} report={report} t={t} />
       ) : (
@@ -784,11 +783,7 @@ export function Configuration({
                         schema={recipeSchema.schema}
                         root={recipeSchema.root}
                         context={memberContext}
-                        omit={
-                          memberContext.body.modelRoute
-                            ? ['id', 'modelBinding', 'modelBindings', 'modelRoutes']
-                            : ['id']
-                        }
+                        omit={['id', 'modelBinding', 'modelBindings', 'modelRoutes']}
                       />
                     </>
                   ) : (
@@ -836,7 +831,7 @@ export function Configuration({
                             ? ['variants', 'content']
                             : c.kind === 'instances'
                               ? ['secretRef', 'id', ...(savedInstance ? ['driver'] : [])]
-                              : c.kind === 'recipes' && context.body.modelRoute
+                              : c.kind === 'recipes'
                                 ? ['modelBinding', 'modelBindings', 'modelRoutes']
                                 : c.kind === 'agents'
                                   ? ['modelBinding']

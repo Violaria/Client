@@ -260,7 +260,6 @@ try:
                 {
                     'id': 'p',
                     'revision': 1,
-                    'maximumLocality': 'local',
                     'retry': {'maxAttempts': 1, 'allowFallback': False},
                     'maxQueueMs': 1000,
                     'maxQueued': 16,
@@ -273,7 +272,6 @@ try:
                     'revision': 1,
                     'instance': {'id': 'local', 'revision': 1},
                     'enabled': True,
-                    'locality': 'local',
                 },
             )
             gateway(
