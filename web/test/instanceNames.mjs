@@ -4,16 +4,16 @@ import { instanceName, instanceNameProblem, instanceText } from '../src/features
 
 const id = '0b5c1d8e-4f1a-4c2b-9e3d-7a6f5e4d3c2b';
 const saved = [
-  { id, revision: 1, driver: 'Seed', displayName: 'Johor' },
-  { id, revision: 2, driver: 'Seed', displayName: 'Platform' },
-  { id: 'DeepSeek@Platform', revision: 1, driver: 'DeepSeek' },
+  { Id: id, Revision: 1, Driver: 'Seed', DisplayName: 'Johor' },
+  { Id: id, Revision: 2, Driver: 'Seed', DisplayName: 'Platform' },
+  { Id: 'DeepSeek@Platform', Revision: 1, Driver: 'DeepSeek' },
 ];
 
 test('an instance shows its newest name with its driver, whatever revision a reference pins', () => {
   assert.equal(instanceText(id, saved), 'Platform · Seed');
   assert.equal(instanceText('DeepSeek@Platform', saved), 'Platform · DeepSeek');
   assert.equal(instanceText('missing', saved), 'missing');
-  assert.deepEqual(instanceName({ id }), { label: id });
+  assert.deepEqual(instanceName({ Id: id }), { label: id });
 });
 
 test('a new instance needs a name that no instance of its driver has', () => {

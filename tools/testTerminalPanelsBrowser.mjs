@@ -35,7 +35,7 @@ try { for(const language of ['en','zh-Hans','la']) {
   await until(async()=> (await api(apiRoute('sessionSnapshot',{sessionId:session.id}))).runs.at(-1)?.state === 'completed');
   await page.locator('#message').fill('conversation draft 草稿');
   await inspectSession(page,'work');
-  await page.locator('.job-list>button').filter({hasText:job.slice(0,8)}).click();
+  await page.locator(`[data-job-id^="${job.slice(0,8)}"]`).click();
   const title=await page.title();
   await page.evaluate(()=>navigator.clipboard.writeText('sentinel'));
   await page.getByRole('button',{name:t('terminalPanel'),exact:true}).click();

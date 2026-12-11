@@ -38,9 +38,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
                         'type': 'function',
                         'function': {
                             'name': 'StartJob',
-                            'arguments': json.dumps(
-                                {'kind': 'escapement', 'input': {'workflow': 'main', 'input': {}}}
-                            ),
+                            'arguments': json.dumps({'kind': 'escapement', 'input': {'workflow': 'main', 'input': {}}}),
                         },
                     }
                 ]

@@ -28,6 +28,10 @@ use tokio::{
 const BeatInterval: Duration = Duration::from_secs(30);
 /// Between two attempts to connect, or to look whether another process is connected.
 const Retry: Duration = Duration::from_secs(3);
+/// How long the background process is waited for before this process connects the computer itself.
+const BackgroundStart: Duration = Duration::from_secs(5);
+/// Between two looks for the connection of the background process while it starts.
+const BackgroundPoll: Duration = Duration::from_millis(300);
 /// How long an answer is offered to a Host that cannot be reached.
 const Answer: Duration = Duration::from_secs(300);
 
@@ -100,7 +104,7 @@ pub fn Allow(Path: &str) -> Result<()> {
     })
 }
 /// The path of the directory this process was started in, unless that is the
-/// home directory or the root of a file system.
+/// home directory, the root of a file system or inside the Windows directory.
 pub fn CurrentFolder() -> Result<Option<String>> {
     let Current = std::env::current_dir().map_err(Fault)?;
     let Path = Folder::Open(&Current).map_err(Fault)?.Path();
@@ -110,7 +114,11 @@ pub fn CurrentFolder() -> Result<Option<String>> {
             .is_some_and(|Home| Home.Path() == Path)
     });
     let Root = Path::new(&Path).parent().is_none();
-    Ok((!Home && !Root).then_some(Path))
+    let System = cfg!(windows)
+        && std::env::var_os("SystemRoot")
+            .and_then(|System| Folder::Open(Path::new(&System)).ok())
+            .is_some_and(|System| Path::new(&Path).starts_with(System.Path()));
+    Ok((!Home && !Root && !System).then_some(Path))
 }
 fn Name() -> String {
     let Named = if cfg!(windows) {
@@ -189,34 +197,61 @@ pub async fn Forget(Client: &Client, Id: &str) -> Result<()> {
 pub struct Connection {
     /// Whether this computer is connected, by this process or another.
     pub Online: watch::Receiver<bool>,
+    Worker: Arc<Worker>,
     Task: JoinHandle<()>,
+}
+impl Connection {
+    /// Whether no call runs in this process.
+    pub fn Idle(&self) -> bool {
+        self.Worker.Running().is_empty()
+    }
 }
 impl Drop for Connection {
     fn drop(&mut self) {
         self.Task.abort();
     }
 }
-pub fn Connect(Client: Client, Server: &str) -> Result<Connection> {
+/// The file in `State` that stands for a right concerning the connection to `Server`.
+fn LockPath(State: &Path, Server: &str, Kind: &str) -> PathBuf {
+    State.join(format!(
+        "computer-{:.16}.{Kind}",
+        format!("{:x}", sha2::Sha256::digest(Server.as_bytes()))
+    ))
+}
+/// The right of one process to be the background process that connects this computer to a Host.
+pub struct Background {
+    _Lease: std::fs::File,
+}
+impl Background {
+    /// Takes the right, unless another process has it.
+    pub fn Take(Server: &str) -> Result<Option<Self>> {
+        let State = StateHome()?;
+        std::fs::create_dir_all(&State).map_err(Fault)?;
+        Ok(Lease(&LockPath(&State, Server, "background")).map(|_Lease| Self { _Lease }))
+    }
+}
+/// Connects this computer. With a background process starting, that one is given the time to connect it first.
+pub fn Connect(Client: Client, Server: &str, AfterBackground: bool) -> Result<Connection> {
     let Id = Identity()?;
     let State = StateHome()?;
     let Config = ConfigHome()?;
-    let Lock = State.join(format!(
-        "computer-{:.16}.lock",
-        format!("{:x}", sha2::Sha256::digest(Server.as_bytes()))
-    ));
+    let Lock = LockPath(&State, Server, "lock");
     let Ledger = Arc::new(Ledger::Open(&State).map_err(Fault)?);
     let (Told, Online) = watch::channel(false);
+    let Worker = Arc::new(Worker {
+        Client,
+        Id,
+        Ledger,
+        Config,
+        State,
+        Running: Mutex::default(),
+    });
+    let Kept = Worker.clone();
+    let Since = tokio::time::Instant::now();
     let Task = tokio::spawn(async move {
-        let Worker = Arc::new(Worker {
-            Client,
-            Id,
-            Ledger,
-            Config,
-            State,
-            Running: Mutex::default(),
-        });
         loop {
-            if let Some(_Lease) = Lease(&Lock) {
+            let Waiting = AfterBackground && Since.elapsed() < BackgroundStart;
+            if !Waiting && let Some(_Lease) = Lease(&Lock) {
                 // This process connects from here on.
                 loop {
                     // A connection that ended is made again.
@@ -232,10 +267,19 @@ pub fn Connect(Client: Client, Server: &str) -> Result<Connection> {
                     .any(|Computer| Computer.Id == Worker.Id && Computer.Online)
             });
             Told.send_replace(Connected);
-            tokio::time::sleep(Retry).await;
+            tokio::time::sleep(if Waiting && !Connected {
+                BackgroundPoll
+            } else {
+                Retry
+            })
+            .await;
         }
     });
-    Ok(Connection { Online, Task })
+    Ok(Connection {
+        Online,
+        Worker: Kept,
+        Task,
+    })
 }
 /// The right of one process to connect this computer.
 fn Lease(Path: &Path) -> Option<std::fs::File> {

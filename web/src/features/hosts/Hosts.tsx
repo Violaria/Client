@@ -281,8 +281,8 @@ function HealthView({ api, t, report }: { api: Api; t: Translate; report: Report
       {gateway && (
         <>
           <h3>{t('hostInstances')}</h3>
-          {busy && !instances.length && <p>{t('loading')}</p>}
-          {!busy && !shown.length && <p>{t('hostNoInstances')}</p>}
+          {busy && !instances.length && <p className="late">{t('loading')}</p>}
+          {!busy && !shown.length && <p className="late">{t('hostNoInstances')}</p>}
           {shown.length > 0 && (
             <table>
               <thead>

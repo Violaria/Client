@@ -1,70 +1,34 @@
-import { useState } from 'react';
 import type { ContextCompaction, AutomaticCompactionState } from '@armillary/protocol';
-import type { Snapshot } from '../../protocol.ts';
 import type { Translate } from '../../l10n.ts';
+import { Fact, Group } from '../inspector/parts.tsx';
+import { tokenLabel } from './compactionWindow.ts';
+import { Markdown } from './Markdown.tsx';
+
+const origins = { Automatic: 'automaticCompactOrigin', Idle: 'idleCompactOrigin' } as const;
+
+/** The last time the context was shortened, and the summary that stands for it. */
 export function CompactionView({ value, t }: { value: ContextCompaction; t: Translate }) {
+  const origin = value.Trigger as string | undefined;
   return (
-    <aside className="compaction" aria-label={t(compactionOrigin(value.Trigger))}>
-      <strong>{t(compactionOrigin(value.Trigger))}</strong>
-      <p>
-        {t('compactDetail', {
-          Before: String(value.Before.InputTokens),
-          After: String(value.After.InputTokens),
-          Retained: String(value.RetainedMessages),
-        })}
+    <section className="compaction">
+      <p className="context-figure">
+        <strong>
+          {tokenLabel(value.Before.InputTokens)} → {tokenLabel(value.After.InputTokens)}
+        </strong>
+        <span
+          title={t(origin && Object.hasOwn(origins, origin) ? origins[origin as keyof typeof origins] : 'compactDone')}
+        >
+          {value.SummaryBinding?.Id}
+        </span>
       </p>
-      {value.Chunking && (
-        <p className="chunked-detail">
-          {t('chunkedDetail', {
-            Count: value.Chunking.Steps.length,
-            Bytes: String(value.Chunking.SourceBytes),
-            Tokens: String(value.SummaryOutputTokens),
-          })}
-        </p>
-      )}
-      {value.SummaryBinding && <p>{t('compactSummaryModel', { Model: value.SummaryBinding.Id })}</p>}
-      <p>{t('compactHistory')}</p>
-      <details>
-        <summary>{t('details')}</summary>
-        <pre>{value.Summary}</pre>
-        <code>
-          {value.Id} · {value.Prompt.Id}@{value.Prompt.Revision}
-        </code>
-      </details>
-    </aside>
-  );
-}
-export function CompactionControls({
-  snapshot,
-  disabled,
-  t,
-  submit,
-}: {
-  snapshot: Snapshot;
-  disabled: boolean;
-  t: Translate;
-  submit: (instructions: string) => Promise<void>;
-}) {
-  const [instructions, setInstructions] = useState('');
-  if (!snapshot.ConfigSnapshot.Recipe.Compaction) return null;
-  return (
-    <details className="compaction-controls">
-      <summary>{t('compact')}</summary>
-      <p>{t('compactHelp')}</p>
-      <label>
-        {t('compactInstructions')}
-        <textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={4096} />
-      </label>
-      {snapshot.Runs.at(-1)?.State === 'Interrupted' && snapshot.Runs.at(-1)?.Compaction && <p>{t('compactRetry')}</p>}
-      <button type="button" disabled={disabled} onClick={() => void submit(instructions)}>
-        {t('compact')}
-      </button>
-    </details>
+      <Markdown text={value.Summary} />
+    </section>
   );
 }
 
+/** How the last automatic attempt ended. */
 export function AutomaticCompactionView({ value, t }: { value: AutomaticCompactionState; t: Translate }) {
-  const a = value.LastAttempt;
+  const { LastAttempt: attempt } = value;
   const states = {
     Started: 'automaticCompactStarted',
     Committed: 'automaticCompactCommitted',
@@ -72,25 +36,12 @@ export function AutomaticCompactionView({ value, t }: { value: AutomaticCompacti
     Interrupted: 'automaticCompactInterrupted',
   } as const;
   return (
-    <aside className="automatic-compaction" aria-label={t('automaticCompact')}>
-      <strong>{t('automaticCompact')}</strong>
-      <p>{t(states[a.State])}</p>
-      <p>
-        {t('automaticCompactDetail', {
-          Input: String(a.InputTokens),
-          Threshold: String(a.ThresholdTokens),
-          Reserved: String(a.ReservedOutputTokens),
-          Charged: String(a.ChargedOutputTokens),
-          Failures: String(value.ConsecutiveFailures),
-        })}
-      </p>
-      <p>{t('automaticCompactReset')}</p>
-    </aside>
+    <Group>
+      <Fact label={t('automaticCompact')}>{t(states[attempt.State])}</Fact>
+      <Fact label={t('inspectInput')}>
+        {tokenLabel(attempt.InputTokens)} / {tokenLabel(attempt.ThresholdTokens)}
+      </Fact>
+      {value.ConsecutiveFailures > 0 && <Fact label={t('automaticCompactFailures')}>{value.ConsecutiveFailures}</Fact>}
+    </Group>
   );
-}
-
-function compactionOrigin(trigger: string | undefined) {
-  if (trigger === 'Automatic') return 'automaticCompactOrigin';
-  if (trigger === 'Idle') return 'idleCompactOrigin';
-  return 'compactDone';
 }

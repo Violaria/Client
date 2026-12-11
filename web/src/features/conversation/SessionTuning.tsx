@@ -4,7 +4,9 @@ import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { publishSessionSettings, readSessionSettings } from './sessionTuning.ts';
 import { toast } from '../../app/Toast.tsx';
+import { Menu } from '../../app/Menu.tsx';
 import { Select } from '../../app/Select.tsx';
+import { Segments } from '../inspector/parts.tsx';
 
 type Value = SessionSettings['Controls'][string];
 type Controls = Record<string, ModelControlContract>;
@@ -111,73 +113,62 @@ export function SessionTuning({
   return (
     <>
       <section className="settings-group" aria-labelledby={`${session}-controls`}>
-        <h3 id={`${session}-controls`}>
-          {t('settingsModelControls')}
-          {tuned > 0 && <span className="settings-count">{t('settingsTunedCount', { Count: tuned })}</span>}
-          {tuned > 0 && (
-            <button
-              type="button"
-              className="settings-reset"
-              disabled={busy}
-              onClick={() => void save({ Controls: {} })}
-            >
-              {t('settingsControlsReset')}
-            </button>
-          )}
-        </h3>
-        {shown.map((name) => (
-          <ControlRow
-            key={name}
-            name={name}
-            control={controls[name]}
-            value={settings.Controls[name]}
-            busy={busy}
-            t={t}
-            save={(value) => setControl(name, value)}
-            reset={() =>
-              Object.hasOwn(settings.Controls, name)
-                ? void setControl(name, undefined)
-                : setDrafts((drafts) => drafts.filter((draft) => draft !== name))
+        <div className="part-head">
+          <h3 id={`${session}-controls`}>{t('settingsModelControls')}</h3>
+          <Menu
+            icon="plus"
+            label={t('inspectAdd')}
+            disabled={busy}
+            content={
+              <>
+                {unset.map((name) => (
+                  <button key={name} onClick={() => setDrafts((drafts) => [...drafts, name])}>
+                    {controlName(name, t)}
+                  </button>
+                ))}
+                {tuned > 0 && (
+                  <>
+                    <hr />
+                    <button onClick={() => void save({ Controls: {} })}>{t('settingsControlsReset')}</button>
+                  </>
+                )}
+              </>
             }
           />
-        ))}
-        {unset.length > 0 && (
-          <div className="config-optional-tray" role="group" aria-label={t('settingsControlsDefault')}>
-            <span>{t('settingsControlsDefault')}</span>
-            {unset.map((name) => (
-              <button
-                type="button"
-                key={name}
-                className="add-chip"
-                disabled={busy}
-                onClick={() => setDrafts((drafts) => [...drafts, name])}
-              >
-                <svg viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M8 3v10M3 8h10" />
-                </svg>
-                {controlName(name, t)}
-              </button>
-            ))}
-          </div>
-        )}
+        </div>
+        <div className="info-rows">
+          {shown.map((name) => (
+            <ControlRow
+              key={name}
+              name={name}
+              control={controls[name]}
+              value={settings.Controls[name]}
+              busy={busy}
+              t={t}
+              save={(value) => setControl(name, value)}
+              reset={() =>
+                Object.hasOwn(settings.Controls, name)
+                  ? void setControl(name, undefined)
+                  : setDrafts((drafts) => drafts.filter((draft) => draft !== name))
+              }
+            />
+          ))}
+        </div>
       </section>
       <Instructions settings={settings} busy={busy} t={t} save={save} />
-      <div className="settings-row">
-        <span>{t('settingsSessionIdle')}</span>
-        <Select
-          aria-label={t('settingsSessionIdle')}
+      <section className="settings-group">
+        <h3>{t('settingsSessionIdle')}</h3>
+        <Segments
+          label={t('settingsSessionIdle')}
+          items={[
+            ['follow', t('settingsControlDefault')],
+            ['on', t('settingsIdleOn')],
+            ['off', t('settingsIdleOff')],
+          ]}
           value={settings.IdleCompaction === undefined ? 'follow' : settings.IdleCompaction ? 'on' : 'off'}
-          disabled={busy}
-          onChange={(event) => {
-            const choice = event.target.value;
-            void save({ IdleCompaction: choice === 'follow' ? undefined : choice === 'on' });
-          }}
-        >
-          <option value="follow">{t('settingsIdleFollow')}</option>
-          <option value="on">{t('settingsIdleOn')}</option>
-          <option value="off">{t('settingsIdleOff')}</option>
-        </Select>
-      </div>
+          choose={(choice) => void save({ IdleCompaction: choice === 'follow' ? undefined : choice === 'on' })}
+        />
+      </section>
     </>
   );
 }
@@ -391,33 +382,30 @@ function Instructions({
         onChange={(event) => setText(event.target.value)}
       />
       <div className="instructions-actions">
-        <Select
-          aria-label={t('settingsInstructionsMode')}
+        <Segments
+          label={t('settingsInstructionsMode')}
+          items={[
+            ['Append', t('inspectAppend')],
+            ['Replace', t('inspectReplace')],
+          ]}
           value={settings.InstructionsMode}
-          disabled={busy}
-          onChange={(event) =>
-            void save({ InstructionsMode: event.target.value as SessionSettings['InstructionsMode'] })
-          }
-        >
-          <option value="append">{t('settingsInstructionsAppend')}</option>
-          <option value="replace">{t('settingsInstructionsReplace')}</option>
-        </Select>
-        <small className="muted">
-          {t('settingsInstructionsCount', { Count: length, Maximum: String(INSTRUCTIONS_CHARACTERS) })}
-        </small>
-        {settings.Instructions !== undefined && (
-          <button type="button" disabled={busy} onClick={() => void save({ Instructions: undefined })}>
-            {t('settingsInstructionsClear')}
+          choose={(mode) => void save({ InstructionsMode: mode })}
+        />
+        {length > INSTRUCTIONS_CHARACTERS && (
+          <small className="info-error">
+            {t('settingsInstructionsCount', { Count: length, Maximum: String(INSTRUCTIONS_CHARACTERS) })}
+          </small>
+        )}
+        {changed && (
+          <button
+            type="button"
+            className="primary"
+            disabled={busy || length > INSTRUCTIONS_CHARACTERS}
+            onClick={() => void save({ Instructions: text.trim() || undefined })}
+          >
+            {t('save')}
           </button>
         )}
-        <button
-          type="button"
-          className="primary"
-          disabled={busy || !changed || length > INSTRUCTIONS_CHARACTERS}
-          onClick={() => void save({ Instructions: text.trim() || undefined })}
-        >
-          {t('save')}
-        </button>
       </div>
     </section>
   );

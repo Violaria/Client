@@ -11,31 +11,31 @@ class Memory {
     this.data.set(k, v);
   }
 }
-const draft = { ...blank(), id: 'daily', recipe: 'r', workspace: 'work', input: 'look', schedule: 'event' };
+const draft = { ...blank(), id: 'daily', recipe: 'r', workspace: 'work', input: 'look', schedule: 'Event' };
 const d = definition(draft),
   view = {
-    definition: d,
-    version: 1,
-    state: 'paused',
-    createdAt: '2026-11-07T00:00:00Z',
-    updatedAt: '2026-11-07T00:00:00Z',
-    dependencyDigest: 'a'.repeat(64),
-    timezoneDatabaseVersion: '2026b',
+    Definition: d,
+    Version: 1,
+    State: 'Paused',
+    CreatedAt: '2026-11-07T00:00:00Z',
+    UpdatedAt: '2026-11-07T00:00:00Z',
+    DependencyDigest: 'a'.repeat(64),
+    TimezoneDatabaseVersion: '2026b',
   };
 const event = {
-  operation: 'deliverTriggerEvent',
+  operation: 'DeliverTriggerEvent',
   triggerId: 'daily',
-  body: { revision: 1, name: 'ready', idempotencyKey: 'same-key', payload: { x: 1 } },
+  body: { Revision: 1, Name: 'ready', IdempotencyKey: 'same-key', Payload: { x: 1 } },
 };
 const receipt = {
-  id: 'fire',
-  triggerId: 'daily',
-  revision: 1,
-  occurrenceKey: 'event:same-key',
-  state: 'pending',
-  nominalUnixMs: 1000,
-  createdAt: '2026-11-07T00:00:00Z',
-  updatedAt: '2026-11-07T00:00:00Z',
+  Id: 'fire',
+  TriggerId: 'daily',
+  Revision: 1,
+  OccurrenceKey: 'event:same-key',
+  State: 'Pending',
+  NominalUnixMs: 1000,
+  CreatedAt: '2026-11-07T00:00:00Z',
+  UpdatedAt: '2026-11-07T00:00:00Z',
 };
 test('trigger draft fields survive switching and reload; invalid numbers are not coerced', () => {
   const storage = new Memory(),
@@ -58,20 +58,20 @@ test('lost event receipt survives reload and retries exactly the original body',
   await assert.rejects(
     s.submit(async (target, body) => {
       seen.push([target, body]);
-      throw new Failure('connection.failed', 'lost');
+      throw new Failure('Connection.Failed', 'lost');
     }, event),
   );
   s = new TriggerState(storage, 'host');
   await assert.rejects(
-    s.submit(async () => receipt, { ...event, body: { ...event.body, payload: { x: 2 } } }),
-    { code: 'trigger.uncertain' },
+    s.submit(async () => receipt, { ...event, body: { ...event.body, Payload: { x: 2 } } }),
+    { code: 'Trigger.Uncertain' },
   );
   await s.submit(async (target, body) => {
     seen.push([target, body]);
     return receipt;
   });
   assert.deepEqual(seen[0], seen[1]);
-  assert.deepEqual([seen[0][0].method, seen[0][0].path], ['POST', '/api/v2/triggers/daily/events']);
+  assert.deepEqual([seen[0][0].method, seen[0][0].path], ['POST', '/Api/V3/Triggers/daily/Events']);
   assert.equal(s.book.pending, undefined);
 });
 test('wrong identity and storage failure preserve intent before another event can be sent', async () => {
@@ -86,37 +86,37 @@ test('wrong identity and storage failure preserve intent before another event ca
       calls++;
       return receipt;
     }, event),
-    { code: 'config.storage' },
+    { code: 'Config.Storage' },
   );
   assert.equal(calls, 0);
   storage.setItem = Memory.prototype.setItem;
   await assert.rejects(
-    s.submit(async () => ({ ...receipt, triggerId: 'foreign' }), event),
-    { code: 'protocol.identity' },
+    s.submit(async () => ({ ...receipt, TriggerId: 'foreign' }), event),
+    { code: 'Protocol.Identity' },
   );
   assert(s.book.pending);
   await assert.rejects(
     s.submit(async () => {
-      throw new Failure('auth.required', 'expired', true);
+      throw new Failure('Auth.Required', 'expired', true);
     }),
-    { code: 'auth.required' },
+    { code: 'Auth.Required' },
   );
   assert.equal(s.book.pending.attempts, 2);
 });
 test('publication with lost response is reconciled against exact saved definition', async () => {
   const s = new TriggerState(new Memory(), 'host');
-  const publish = { operation: 'publishTrigger', body: { expectedVersion: 0, definition: d } };
+  const publish = { operation: 'PublishTrigger', body: { ExpectedVersion: 0, Definition: d } };
   const result = await s.submit(async (target) => {
-    if (target.method === 'POST') throw new Failure('connection.failed', 'lost');
-    assert.equal(target.path, '/api/v2/triggers/daily');
+    if (target.method === 'POST') throw new Failure('Connection.Failed', 'lost');
+    assert.equal(target.path, '/Api/V3/Triggers/daily');
     return view;
   }, publish);
   assert.deepEqual(result, view);
   assert.equal(s.book.pending, undefined);
   await assert.rejects(
     s.submit(async (target) => {
-      if (target.method === 'POST') throw new Failure('connection.failed', 'lost');
-      return { ...view, definition: { ...d, workspaceId: 'other' } };
+      if (target.method === 'POST') throw new Failure('Connection.Failed', 'lost');
+      return { ...view, Definition: { ...d, WorkspaceId: 'other' } };
     }, publish),
   );
   assert(s.book.pending);

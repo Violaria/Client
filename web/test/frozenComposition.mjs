@@ -5,33 +5,39 @@ import { sessionSnapshot } from './support/sessionSnapshot.mjs';
 
 test('a snapshot without child definitions retains its primary bindings', () => {
   const snapshot = structuredClone(sessionSnapshot);
-  snapshot.recipe.skillBindings = { guide: { id: 'guide', revision: 3 } };
+  snapshot.Recipe.SkillBindings = { guide: { Id: 'guide' } };
+  snapshot.ConfigurationRevisions = { Skills: { guide: 3 } };
   const { primary, children } = frozenComposition(snapshot);
   assert.equal(children.size, 0);
-  assert.deepEqual(primary.model, { binding: snapshot.binding, instance: snapshot.instance });
-  assert.deepEqual(primary.skills, snapshot.recipe.skillBindings);
+  assert.deepEqual(primary.model, { Binding: snapshot.Binding, Instance: snapshot.Instance });
+  assert.deepEqual(primary.skills, { guide: { Id: 'guide', Revision: 3 } });
 });
 
 test('each frozen alias has its own node and only its own tools and delegation targets', () => {
   const snapshot = structuredClone(sessionSnapshot);
-  const reference = { id: 'support', revision: 2 };
-  const reviewer = { id: 'reviewer', revision: 1 };
+  const reference = { Id: 'support' };
+  const reviewer = { Id: 'reviewer' };
   const definition = {
     ...reference,
-    modelBinding: { id: snapshot.binding.id, revision: snapshot.binding.revision },
-    prompt: { mode: 'none' },
-    tools: ['Read'],
-    delegates: ['review'],
+    Revision: 2,
+    ModelBinding: { Id: snapshot.Binding.Id },
+    Prompt: { Mode: 'None' },
+    Tools: ['Read'],
+    Delegates: ['review'],
   };
-  const model = { binding: snapshot.binding, instance: snapshot.instance };
-  snapshot.recipe.agents = { bindings: { research: reference, backup: reference, review: reviewer } };
-  snapshot.recipe.permissions = { allowedTools: ['Read', 'Grep'], requireApproval: ['Read'] };
-  snapshot.recipe.skillBindings = { guide: { id: 'guide', revision: 3 } };
-  snapshot.toolDefinitions = [{ name: 'Read' }, { name: 'Grep' }];
-  snapshot.agentDefinitions = {
-    research: { definition, model },
-    backup: { definition, model },
-    review: { definition: { ...definition, ...reviewer, tools: [], delegates: ['research'] }, model },
+  const model = { Binding: snapshot.Binding, Instance: snapshot.Instance };
+  snapshot.Recipe.Agents = { Bindings: { research: reference, backup: reference, review: reviewer } };
+  snapshot.Recipe.Permissions = { AllowedTools: ['Read', 'Grep'], RequireApproval: ['Read'] };
+  snapshot.Recipe.SkillBindings = { guide: { Id: 'guide' } };
+  snapshot.ConfigurationRevisions = { Skills: { guide: 3 }, Agents: { support: 2, reviewer: 1 } };
+  snapshot.ToolDefinitions = [{ Name: 'Read' }, { Name: 'Grep' }];
+  snapshot.AgentDefinitions = {
+    research: { Definition: definition, Model: model },
+    backup: { Definition: definition, Model: model },
+    review: {
+      Definition: { ...definition, ...reviewer, Revision: 1, Tools: [], Delegates: ['research'] },
+      Model: model,
+    },
   };
   const { primary, children } = frozenComposition(snapshot);
   assert.deepEqual([...children.keys()], ['research', 'backup', 'review']);
@@ -41,7 +47,7 @@ test('each frozen alias has its own node and only its own tools and delegation t
   assert.deepEqual(children.get('review').agent.delegates, ['research']);
   assert.deepEqual(children.get('review').agent.tools, []);
   assert.deepEqual(children.get('research').agent.tools, [
-    { name: 'Read', definition: { name: 'Read' }, approval: true },
+    { name: 'Read', definition: { Name: 'Read' }, approval: true },
   ]);
   assert.deepEqual(children.get('research').agent.skills, {});
 });

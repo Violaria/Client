@@ -235,9 +235,9 @@ fn Play(Case: &Value) -> Workbench {
 /// What both clients must agree on after a case: the saved layout, the focused view and the listed tabs.
 fn Outcome(Workbench: &Workbench) -> Value {
     json!({
-        "saved": serde_json::from_slice::<Value>(&Store::Encode(Workbench).unwrap()).unwrap(),
-        "focused": Workbench.FocusedView(),
-        "listed": Workbench.ListedTabs().iter().map(|Tab| Tab.Id.clone()).collect::<Vec<_>>(),
+        "Saved": serde_json::from_slice::<Value>(&Store::Encode(Workbench).unwrap()).unwrap(),
+        "Focused": Workbench.FocusedView(),
+        "Listed": Workbench.ListedTabs().iter().map(|Tab| Tab.Id.clone()).collect::<Vec<_>>(),
     })
 }
 #[test]

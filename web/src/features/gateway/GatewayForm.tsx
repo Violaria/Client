@@ -3,6 +3,7 @@ import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { configDefinitions, gatewayConfigTypes } from '../../configSchemas.ts';
 import { CodeEditor } from '../../app/CodeEditor.tsx';
+import { EditorActions, type EditorAction } from '../../app/EditorActions.tsx';
 import { toast } from '../../app/Toast.tsx';
 import { Fields, type Context } from '../configuration/Fields.tsx';
 import { RouteFields } from './RouteFields.tsx';
@@ -32,7 +33,8 @@ export function GatewayForm({
   catalog,
   saved,
   heading,
-  actions,
+  items = [],
+  cancel,
   omit = [],
   fresh = false,
   submit,
@@ -47,7 +49,10 @@ export function GatewayForm({
   catalog: Catalog;
   saved: (value: Data) => void;
   heading?: ReactNode;
-  actions?: ReactNode;
+  /** What else can be done with the configuration. */
+  items?: readonly EditorAction[];
+  /** Leaves the form, in a dialog: its buttons then stand at the end. */
+  cancel?: () => void;
   /** Fields the page shows elsewhere, such as the instance a policy belongs to. */
   omit?: string[];
   /** A configuration not yet saved, which may be saved as it was opened. */
@@ -148,18 +153,36 @@ export function GatewayForm({
   }
   return (
     <section className="gateway-form">
-      <header>
-        {heading}
-        <div className="gateway-form-actions">
-          <button type="button" className="quiet" aria-pressed={json} onClick={() => setJson(!json)}>
-            {t('configJson')}
-          </button>
-          {actions}
-          <button type="button" className="primary" disabled={busy || !changed || !body} onClick={() => void save()}>
-            {t('save')}
-          </button>
-        </div>
-      </header>
+      {!cancel && (
+        <header>
+          {heading}
+          <EditorActions
+            t={t}
+            items={[
+              ...items,
+              {
+                label: t(json ? 'configForm' : 'configJson'),
+                icon: json ? 'list' : 'code',
+                select: () => setJson(!json),
+              },
+              ...(changed && !fresh
+                ? [
+                    {
+                      label: t('configDiscard'),
+                      icon: 'undo' as const,
+                      disabled: busy,
+                      select: () => {
+                        setText(opened);
+                        setBuffers({});
+                      },
+                    },
+                  ]
+                : []),
+            ]}
+            save={{ disabled: busy || !changed || !body, select: () => void save() }}
+          />
+        </header>
+      )}
       {json || !context ? (
         <CodeEditor value={text} onChange={setText} t={t} />
       ) : kind === 'Routes' ? (
@@ -171,6 +194,16 @@ export function GatewayForm({
           root={root}
           omit={[...(expected > 0 ? ['Id'] : []), ...omit]}
         />
+      )}
+      {cancel && (
+        <div className="actions">
+          <button type="button" className="quiet" onClick={cancel}>
+            {t('apiKeyCancel')}
+          </button>
+          <button type="button" className="primary" disabled={busy || !changed || !body} onClick={() => void save()}>
+            {t('save')}
+          </button>
+        </div>
       )}
     </section>
   );

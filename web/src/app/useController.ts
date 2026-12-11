@@ -33,6 +33,7 @@ import { activeTab, tabFromLocation } from './Navigation.tsx';
 import { committed, extended, held, streamedText, type Streams } from '../features/conversation/streaming.ts';
 import { coalesced } from './coalesce.ts';
 import { eventEffect, modelDelta, sessionLost, loginRefused } from './events.ts';
+import { confirmAction } from './Confirm.tsx';
 export const terminal = new Set(['Completed', 'Cancelled', 'Failed', 'Interrupted', 'ReconcileRequired']);
 // Session lifecycle command to the operation that performs it.
 const lifecycleOperations = { pause: 'PauseSession', resume: 'ResumeSession', close: 'CloseSession' } as const;
@@ -612,6 +613,8 @@ function sessionFromLocation() {
 
 export function useController(api: Api) {
   const [authenticated, setAuthenticated] = useState(false);
+  // The browser may still be signed in; until the Host has said so, there is nothing to sign in to.
+  const [loginNeeded, setLoginNeeded] = useState(false);
   const [key, setKey] = useState('');
   const [error, setError] = useState<Failure | null>(null);
   const [destination, setDestination] = useState(() => ({ tab: tabFromLocation(), visit: 0 }));
@@ -646,7 +649,10 @@ export function useController(api: Api) {
     return () => window.removeEventListener('popstate', restore);
   }, []);
   const report = useCallback((value: unknown) => {
-    if (sessionLost(value)) setAuthenticated(false);
+    if (sessionLost(value)) {
+      setLoginNeeded(true);
+      setAuthenticated(false);
+    }
     setError(value instanceof Failure ? value : new Failure('Connection.Failed', String(value)));
   }, []);
   const { language, setLanguage, t } = useLanguage(report);
@@ -665,6 +671,7 @@ export function useController(api: Api) {
         return refresh();
       })
       .catch((e) => {
+        setLoginNeeded(true);
         if (!loginRefused(e)) report(e);
       });
   }, [refresh, report]);
@@ -729,6 +736,7 @@ export function useController(api: Api) {
   async function logout() {
     await action(async () => {
       await api.logout();
+      setLoginNeeded(true);
       setAuthenticated(false);
     });
   }
@@ -812,7 +820,7 @@ export function useController(api: Api) {
   }
   const retrySubmission = () => submit(true);
   async function lifecycle(command: keyof typeof lifecycleOperations) {
-    if (command === 'close' && !confirm(t('confirmClose'))) return;
+    if (command === 'close' && !(await confirmAction(t('confirmClose'), t('close')))) return;
     await action(async () => {
       const view = (await api.request(route(lifecycleOperations[command], { SessionId: selected }))) as SessionView;
       // A closed anonymous Session is already deleted.
@@ -887,6 +895,7 @@ export function useController(api: Api) {
     setLanguage,
     t,
     authenticated,
+    loginNeeded,
     key,
     setKey,
     logout,

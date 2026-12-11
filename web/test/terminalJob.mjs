@@ -9,38 +9,38 @@ import { digest } from '../src/digest.ts';
 import { Failure } from '../src/protocol.ts';
 import { Api } from '../src/api.ts';
 import { route } from '../src/routes.ts';
-const identity = { version: '1', instanceId: 'holder', sessionId: 's', jobId: 'j', launchDigest: 'a'.repeat(64) };
+const identity = { Version: '1', InstanceId: 'holder', SessionId: 's', JobId: 'j', LaunchDigest: 'a'.repeat(64) };
 const base = {
-  identity,
-  state: 'running',
-  size: { rows: 24, columns: 80 },
-  firstCursor: '0',
-  nextCursor: '0',
-  data: '',
-  gap: false,
-  appliedSequence: '0',
-  cancelRequested: false,
+  Identity: identity,
+  State: 'Running',
+  Size: { Rows: 24, Columns: 80 },
+  FirstCursor: '0',
+  NextCursor: '0',
+  Data: '',
+  Gap: false,
+  AppliedSequence: '0',
+  CancelRequested: false,
 };
 function observation(text, after = 0, extra = {}) {
   const data = Buffer.from(text);
   return {
-    value: {
+    Value: {
       ...base,
-      firstCursor: String(after),
-      nextCursor: String(after + data.length),
-      data: data.toString('base64'),
+      FirstCursor: String(after),
+      NextCursor: String(after + data.length),
+      Data: data.toString('base64'),
       ...extra,
     },
-    text: '',
-    truncated: false,
+    Text: '',
+    Truncated: false,
   };
 }
 const mutation = { identity, request: request(base, input('星月', true)) };
 function acknowledgement(m = mutation) {
-  const plan = { jobId: 'j', bindingDigest: 'b'.repeat(64), request: m.request };
+  const plan = { JobId: 'j', BindingDigest: 'b'.repeat(64), Request: m.request };
   return {
-    preview: { kind: 'jobInteraction', digest: digest(plan), jobInteraction: plan },
-    value: { ...base, appliedSequence: m.request.sequence },
+    Preview: { Kind: 'JobInteraction', Digest: digest(plan), JobInteraction: plan },
+    Value: { ...base, AppliedSequence: m.request.Sequence },
   };
 }
 class Memory {
@@ -73,8 +73,8 @@ test('terminal transport bounds streamed JSON before parsing it', async () => {
       );
     const api = new Api();
     await assert.rejects(
-      api.request(route('observeJob', { sessionId: 's', jobId: 'j' }), undefined, {}, { bytes: 128 }),
-      (error) => error.code === 'protocol.invalid',
+      api.request(route('ObserveJob', { SessionId: 's', JobId: 'j' }), undefined, {}, { bytes: 128 }),
+      (error) => error.code === 'Protocol.Invalid',
     );
     assert.equal(cancelled, true);
   } finally {
@@ -90,7 +90,7 @@ test('shared terminal controls and split Unicode never leak external control str
         .map((data, index) => filter.push(Buffer.from(data, 'base64'), index === fixture.chunks.length - 1))
         .join(''),
       fixture.filtered,
-      fixture.name,
+      fixture.Name,
     );
   }
   const filter = new Filter();
@@ -102,31 +102,31 @@ test('observations reject malformed bytes, owners, cursors and regressing sequen
   const screen = new Screen();
   screen.accept(observation('abc'), 's', 'j');
   for (const extra of [
-    { firstCursor: '2' },
-    { gap: true },
-    { identity: { ...identity, instanceId: 'other' } },
-    { data: 'YQ==' },
-    { data: 'YQ' },
-    { size: { rows: 501, columns: 80 } },
+    { FirstCursor: '2' },
+    { Gap: true },
+    { Identity: { ...identity, InstanceId: 'other' } },
+    { Data: 'YQ==' },
+    { Data: 'YQ' },
+    { Size: { Rows: 501, Columns: 80 } },
     { extra: true },
   ]) {
     assert.throws(() => screen.accept(observation('', 3, extra), 's', 'j'));
     assert.equal(screen.cursor, '3');
   }
   assert.throws(() => screen.accept(observation('', 3), 'other', 'j'));
-  screen.accept(observation('', 3, { appliedSequence: '2' }), 's', 'j');
-  assert.throws(() => screen.accept(observation('', 3, { appliedSequence: '1' }), 's', 'j'));
+  screen.accept(observation('', 3, { AppliedSequence: '2' }), 's', 'j');
+  assert.throws(() => screen.accept(observation('', 3, { AppliedSequence: '1' }), 's', 'j'));
   assert.throws(() =>
     view({
       ...base,
-      data: Buffer.alloc(ProtocolLimits.ptyOutputBytes + 1).toString('base64'),
-      nextCursor: String(ProtocolLimits.ptyOutputBytes + 1),
+      Data: Buffer.alloc(ProtocolLimits.PtyOutputBytes + 1).toString('base64'),
+      NextCursor: String(ProtocolLimits.PtyOutputBytes + 1),
     }),
   );
 });
 test('gaps and the cumulative parser budget reset and mark incomplete output', () => {
   const screen = new Screen();
-  assert.equal(screen.accept(observation('tail', 100, { gap: true }), 's', 'j').reset, true);
+  assert.equal(screen.accept(observation('tail', 100, { Gap: true }), 's', 'j').reset, true);
   assert.equal(screen.incomplete, true);
   const bounded = new Screen();
   for (let n = 0; n < 16; n++) bounded.accept(observation('x'.repeat(65536), n * 65536), 's', 'j');
@@ -137,23 +137,23 @@ test('gaps and the cumulative parser budget reset and mark incomplete output', (
 test('composed input uses byte limits and requires named control actions', () => {
   assert.throws(() => input('x\x1b[2J'));
   assert.throws(() => input('中'.repeat(1366)));
-  assert.equal(Buffer.from(input('中文', true).data, 'base64').toString(), '中文\n');
-  assert.throws(() => request({ ...base, state: 'exited' }, input('x')));
-  assert.throws(() => request({ ...base, appliedSequence: '4096' }, input('x')));
+  assert.equal(Buffer.from(input('中文', true).Data, 'base64').toString(), '中文\n');
+  assert.throws(() => request({ ...base, State: 'Exited' }, input('x')));
+  assert.throws(() => request({ ...base, AppliedSequence: '4096' }, input('x')));
 });
 test('terminal receipt binds exact request, holder, sequence, preview digest and resize dimensions', () => {
   receipt(mutation, acknowledgement(), 's');
   for (const change of [
-    (ack) => (ack.value.identity = { ...identity, jobId: 'other' }),
-    (ack) => (ack.value.appliedSequence = '2'),
-    (ack) => (ack.preview.digest = 'c'.repeat(64)),
-    (ack) => (ack.preview.jobInteraction.request.operation = input('other')),
+    (ack) => (ack.Value.Identity = { ...identity, JobId: 'other' }),
+    (ack) => (ack.Value.AppliedSequence = '2'),
+    (ack) => (ack.Preview.Digest = 'c'.repeat(64)),
+    (ack) => (ack.Preview.JobInteraction.Request.Operation = input('other')),
   ]) {
     const ack = acknowledgement();
     change(ack);
     assert.throws(() => receipt(mutation, ack, 's'));
   }
-  const resized = { identity, request: request(base, { kind: 'resize', size: { rows: 20, columns: 60 } }) };
+  const resized = { identity, request: request(base, { Kind: 'Resize', Size: { Rows: 20, Columns: 60 } }) };
   assert.throws(() => receipt(resized, acknowledgement(resized), 's'));
 });
 test('lost, rejected and malformed replies retain exactly one original terminal intent across reopening', async () => {
@@ -164,9 +164,9 @@ test('lost, rejected and malformed replies retain exactly one original terminal 
     new TerminalSubmissions(storage, 'host:actor', exclusive, 'j', async (p) => {
       assert.ok(storage.getItem(make().key('s')));
       calls.push(structuredClone(p.mutation));
-      if (round++ === 0) throw new Failure('connection.failed', 'lost');
-      if (round === 2) throw new Failure('job.interactionConflict', 'after effect', true);
-      if (round === 3) return { ...acknowledgement(), value: { ...base, appliedSequence: '9' } };
+      if (round++ === 0) throw new Failure('Connection.Failed', 'lost');
+      if (round === 2) throw new Failure('Job.InteractionConflict', 'after effect', true);
+      if (round === 3) return { ...acknowledgement(), Value: { ...base, AppliedSequence: '9' } };
       return acknowledgement();
     });
   await assert.rejects(make().send('s', mutation));
@@ -185,11 +185,11 @@ test('even a first 4xx retains intent; corrupt storage and failed persistence ne
   let calls = 0;
   const journal = new TerminalSubmissions(storage, 'host', exclusive, 'j', async () => {
     calls++;
-    throw new Failure('job.interactionConflict', 'conflict', true);
+    throw new Failure('Job.InteractionConflict', 'conflict', true);
   });
   await assert.rejects(journal.send('s', mutation));
   assert.ok(journal.pending('s'));
-  storage.setItem(journal.key('s'), ' '.repeat(ProtocolLimits.requestBytes + 1));
+  storage.setItem(journal.key('s'), ' '.repeat(ProtocolLimits.RequestBytes + 1));
   await assert.rejects(journal.send('s'));
   assert.equal(calls, 1);
   storage.setItem(journal.key('s'), 'corrupt');

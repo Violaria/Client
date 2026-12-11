@@ -203,7 +203,7 @@ pub(crate) fn Page(Locale: &Locale, Shown: &Value) -> Text {
     } else if let Some(Editors) = Shown["Editors"].as_array() {
         if Editors.is_empty() {
             Text.Row(vec![Dim(Locale.T(M::ProjectNoEditor))]);
-            Text.Row(vec![Span("/ide Install", Role::Accent)]);
+            Text.Row(vec![Span("/ide install", Role::Accent)]);
         }
         for Editor in Editors.iter().filter_map(Value::as_str) {
             Text.Row(vec![Plain(Editor)]);

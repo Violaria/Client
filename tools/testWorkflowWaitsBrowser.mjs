@@ -19,7 +19,7 @@ try{for(const language of ['en','zh-Hans','la']){
  const jobs=await until(()=>api(apiRoute('listJobs',{sessionId:sid}).path),v=>v.items.length&&v.items[0].state==='waiting'),jid=jobs.items[0].id;
  await until(()=>api(apiRoute('sessionSnapshot',{sessionId:sid}).path),v=>v.runs.some(r=>r.state==='completed'));
  const snapshot=await api(apiRoute('sessionSnapshot',{sessionId:sid}).path);await page.locator('#message').fill('unsent 草稿 ē');
- await inspectSession(page,'work');await page.locator('.job-list>button').filter({hasText:jid.slice(0,8)}).click();
+ await inspectSession(page,'work');await page.locator(`[data-job-id^="${jid.slice(0,8)}"]`).click();
  const wait=page.locator('.workflow-wait[aria-label="child/gate"]');await expect(wait.locator('form')).toHaveCount(1);
  const request={stepPath:'child/gate',signal:'continue',idempotencyKey:crypto.randomUUID(),payload:{answer:language,marker:'browser-wait'}};
  await wait.locator('input').fill(request.idempotencyKey);await wait.locator('textarea').fill('{invalid');await wait.locator('button').click();await expect(wait.locator('textarea')).toHaveValue('{invalid');
@@ -42,7 +42,7 @@ try{for(const language of ['en','zh-Hans','la']){
  await api(apiRoute('resumeSession',{sessionId:sid}).path,'POST');const done=await until(()=>api(apiRoute('getJob',{sessionId:sid,jobId:jid}).path),v=>v.summary.state==='completed');assert(done.workflowSteps.every(s=>s.attempt===1));
  if(language==='en'){
    await page.goto(url);await chooseSession(page,sid);await inspectSession(page,'work');
-   await page.locator('.job-list>button').filter({hasText:jid.slice(0,8)}).click();
+   await page.locator(`[data-job-id^="${jid.slice(0,8)}"]`).click();
    const graph=page.getByRole('region',{name:t('workflowExecutionGraph')});
    await pick(page,graph.getByRole('combobox'),'child');
    await expect(graph).toContainText('child@1');

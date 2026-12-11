@@ -1,5 +1,5 @@
 import type { AttentionItem } from '@armillary/protocol';
-import { priority } from './model.ts';
+import { priority } from './priority.ts';
 import type { Translate } from '../../l10n.ts';
 
 const later = (left: AttentionItem, right: AttentionItem) => BigInt(left.Sequence) > BigInt(right.Sequence);

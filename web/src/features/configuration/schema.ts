@@ -1,6 +1,6 @@
 import type { DriverManifest, WorkflowNodeManifest, ResearchCapabilities } from '@armillary/protocol';
 import { configTypes, configDefinitions } from '../../configSchemas.ts';
-import { object, at } from './editor.ts';
+import { object, at, referenced } from './editor.ts';
 import { effective, memberBase, members } from './family.ts';
 import { layerPath, modelDriver, modelSchema } from './model.ts';
 import type { Data, Kind, Path } from './editor.ts';
@@ -30,7 +30,7 @@ export function resolve(schema: Schema, root: Schema): Schema {
   while (object(schema) && typeof schema.$ref === 'string') {
     if (!schema.$ref.startsWith('#/') || seen.has(schema.$ref) || seen.size > 12) return {};
     // Sibling constraints may materially change the shape: preserve JSON fallback.
-    if (Object.keys(schema).some((k) => !['$ref', '$defs', '$schema', 'Title', 'Description'].includes(k))) return {};
+    if (Object.keys(schema).some((k) => !['$ref', '$defs', '$schema', 'title', 'description'].includes(k))) return {};
     seen.add(schema.$ref);
     const path = schema.$ref
       .slice(2)
@@ -57,9 +57,7 @@ export function specialized(kind: Kind, body: Data, catalog: Catalog, path: Path
     return object(schema) || typeof schema === 'boolean' ? { schema, root: schema } : current;
   }
   if (kind === 'SearchRecipes' && path.length === 1 && path[0] === 'NativeParameters' && object(body.Instance)) {
-    const instance = catalog.configs.SearchInstances.find(
-      (v) => v.Id === (body.Instance as Data).Id && v.Revision === (body.Instance as Data).Revision,
-    );
+    const instance = referenced(catalog.configs.SearchInstances, body.Instance);
     const schema = catalog.research?.Providers.find((p) => p.Id === instance?.Provider)?.ParametersSchema;
     return object(schema) || typeof schema === 'boolean' ? { schema, root: schema } : current;
   }
@@ -70,9 +68,7 @@ export function specialized(kind: Kind, body: Data, catalog: Catalog, path: Path
     const instance = catalog.configs.Instances.find((v) => v.Id === named);
     schema =
       knowledgeSchema(body.Driver ?? instance?.Driver) ??
-      catalog.configs.Capabilities.find(
-        (v) => v.Id === (body.Capability as Data).Id && v.Revision === (body.Capability as Data).Revision,
-      )?.ParametersSchema;
+      referenced(catalog.configs.Capabilities, body.Capability)?.ParametersSchema;
   }
   if (kind === 'Instances') schema = modelDriver(kind, body, catalog)?.InstanceParametersSchema;
   if (kind === 'Bindings') schema = modelDriver(kind, body, catalog)?.ModelParametersSchema;
@@ -383,12 +379,16 @@ function promptReferenceIssues(kind: Kind, body: Data, catalog: Catalog): Path[]
     .filter((path) => {
       const ref = at(body, path);
       if (!object(ref)) return false;
-      const prompt = catalog.configs.Prompts?.find((p) => p.Id === ref.Id && p.Revision === ref.Revision);
-      if (object(prompt?.Variants))
+      // A reference names its prompt by ID: the newest revision, or the one a frozen copy names.
+      const prompt = referenced(catalog.configs.Prompts, ref);
+      if (object(prompt?.Variants)) {
+        const tags = Object.keys(prompt.Variants);
+        if (ref.Language === undefined) return tags.length !== 1;
         return (
           !catalog.promptLanguageVariants ||
-          !Object.keys(prompt.Variants).some((tag) => tag.toLowerCase() === String(ref.Language ?? '').toLowerCase())
+          !tags.some((tag) => tag.toLowerCase() === String(ref.Language).toLowerCase())
         );
+      }
       return ref.Language !== undefined;
     })
     .map((path) => [...path, 'Language']);

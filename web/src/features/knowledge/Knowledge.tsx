@@ -1,3 +1,4 @@
+import { EditorActions } from '../../app/EditorActions.tsx';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { supports, type Api } from '../../api.ts';
@@ -35,6 +36,7 @@ import {
   type Knowledge as Loaded,
   type NoteIndex,
 } from './client.ts';
+import { confirmAction } from '../../app/Confirm.tsx';
 
 interface Props {
   api: Api;
@@ -357,37 +359,32 @@ function ServiceEditor({ api, t, report, knowledge, service, busy, observe, chan
           {badge && <span className="tag">{badge}</span>}
         </div>
         {writable && (
-          <div className="editor-actions">
-            {!bases.length && supports(api, 'ConfigDeletion') && (
-              <button
-                type="button"
-                className="danger"
-                disabled={busy}
-                onClick={() => {
-                  if (!confirm(t('knowledgeServiceDeleteConfirm', { Name: label }))) return;
-                  void change(
-                    () =>
-                      deleteService(api, service).catch((error: unknown) => {
-                        const refused = inUseMessage(t, error, label);
-                        if (!refused) throw error;
-                        toast(refused, 'bad');
-                      }),
-                    null,
-                  );
-                }}
-              >
-                {t('configDelete')}
-              </button>
-            )}
-            <button
-              type="button"
-              className="primary"
-              disabled={busy || !valid || equal(draft, service)}
-              onClick={() => void save(draft)}
-            >
-              {t('save')}
-            </button>
-          </div>
+          <EditorActions
+            t={t}
+            items={[
+              !bases.length &&
+                supports(api, 'ConfigDeletion') && {
+                  label: t('configDelete'),
+                  icon: 'trash',
+                  danger: true,
+                  disabled: busy,
+                  select: async () => {
+                    if (!(await confirmAction(t('knowledgeServiceDeleteConfirm', { Name: label }), t('configDelete'))))
+                      return;
+                    void change(
+                      () =>
+                        deleteService(api, service).catch((error: unknown) => {
+                          const refused = inUseMessage(t, error, label);
+                          if (!refused) throw error;
+                          toast(refused, 'bad');
+                        }),
+                      null,
+                    );
+                  },
+                },
+            ]}
+            save={{ disabled: busy || !valid || equal(draft, service), select: () => void save(draft) }}
+          />
         )}
       </header>
       <InstanceStatus
@@ -565,39 +562,37 @@ function BaseEditor({
           <span className="tag">{driverName(driver)}</span>
         </div>
         {writable && (
-          <div className="editor-actions">
-            {base && supports(api, 'ConfigDeletion') && (
-              <button
-                type="button"
-                className="danger"
-                disabled={busy}
-                onClick={() => {
-                  if (
-                    confirm(
-                      t('knowledgeBaseDeleteConfirm', {
-                        Name: name,
-                        Count: grantedTo(knowledge, String(base.Id)).size,
-                      }),
+          <EditorActions
+            t={t}
+            items={[
+              base &&
+                supports(api, 'ConfigDeletion') && {
+                  label: t('configDelete'),
+                  icon: 'trash',
+                  danger: true,
+                  disabled: busy,
+                  select: async () => {
+                    if (
+                      await confirmAction(
+                        t('knowledgeBaseDeleteConfirm', {
+                          Name: name,
+                          Count: grantedTo(knowledge, String(base.Id)).size,
+                        }),
+                        t('configDelete'),
+                      )
                     )
-                  )
-                    void change(() => deleteBase(api, knowledge, base), { service: serviceId });
-                }}
-              >
-                {t('configDelete')}
-              </button>
-            )}
-            <button
-              type="button"
-              className="primary"
-              disabled={busy || !complete || same}
-              onClick={async () => {
+                      void change(() => deleteBase(api, knowledge, base), { service: serviceId });
+                  },
+                },
+            ]}
+            save={{
+              disabled: busy || !complete || same,
+              select: async () => {
                 const saving = { id: name, service: serviceId, parameters };
                 if (await change(() => saveBase(api, knowledge, saving), { base: name })) toast(t('configPublished'));
-              }}
-            >
-              {t('save')}
-            </button>
-          </div>
+              },
+            }}
+          />
         )}
       </header>
       <div className="knowledge-fields">
@@ -782,7 +777,7 @@ function Choices({
         )}
       </h3>
       {busy ? (
-        <p className="muted">{t('loading')}</p>
+        <p className="muted late">{t('loading')}</p>
       ) : failed ? (
         <p className="muted">{t('knowledgeListFailed')}</p>
       ) : (

@@ -46,14 +46,20 @@ fn Degrees(Limit: f64) -> clap::builder::ValueParser {
             .ok_or("Invalid number of degrees")
     })
 }
-/// One of the declared values, however its capitals are written.
-fn Choice(Values: &'static [&'static str]) -> clap::builder::ValueParser {
+/// One of the declared values, however its capitals and hyphens are written.
+fn Choice(
+    Values: &'static [&'static str],
+    Shown: fn(&str) -> String,
+) -> clap::builder::ValueParser {
     clap::builder::ValueParser::new(move |Text: &str| {
         Values
             .iter()
-            .find(|Value| Value.eq_ignore_ascii_case(Text))
+            .find(|Value| super::Spelling::Same(Value, Text))
             .map(|Value| (*Value).to_owned())
-            .ok_or_else(|| format!("expected one of: {}", Values.join(", ")))
+            .ok_or_else(|| {
+                let Shown: Vec<_> = Values.iter().map(|Value| Shown(Value)).collect();
+                format!("expected one of: {}", Shown.join(", "))
+            })
     })
 }
 fn ParameterArgument(Locale: &Locale, Parameter: &Parameter) -> Arg {
@@ -72,7 +78,8 @@ fn ParameterArgument(Locale: &Locale, Parameter: &Parameter) -> Arg {
     Argument = match Parameter.Accepts {
         Accepts::Text => Argument,
         Accepts::Number(Least) => Argument.value_parser(Decimal(Least)),
-        Accepts::Choice(Values) => Argument.value_parser(Choice(Values)),
+        Accepts::Choice(Values) => Argument.value_parser(Choice(Values, super::Spelling::Shown)),
+        Accepts::Name(Values) => Argument.value_parser(Choice(Values, str::to_owned)),
         // A southern latitude or a western longitude begins with a minus sign.
         Accepts::Degrees(Limit) => Argument
             .value_parser(Degrees(Limit))
@@ -254,18 +261,29 @@ pub(super) fn UsageFault(Error: &clap::Error) -> Failure {
         .next()
         .map(|Line| Line.trim_start_matches("error: "))
         .unwrap_or_default();
-    let mut Fault = Failure::New("Argument.Usage", Message);
+    let mut Fault = Failure::New("Argument.Usage", super::Spelling::Message(Message));
     for (Kind, Name) in [
         (ContextKind::InvalidArg, "Argument"),
         (ContextKind::InvalidValue, "Value"),
         (ContextKind::InvalidSubcommand, "Command"),
     ] {
         match Error.get(Kind) {
-            Some(ContextValue::String(Text)) => Fault.Params[Name] = Text.clone().into(),
+            Some(ContextValue::String(Text)) => {
+                Fault.Params[Name] = match Kind {
+                    // What was typed stays as it was typed.
+                    ContextKind::InvalidArg => super::Spelling::Message(Text),
+                    _ => Text.clone(),
+                }
+                .into()
+            }
             // The parser lists several arguments on the lines after its first.
             Some(ContextValue::Strings(Texts)) => {
+                let Texts: Vec<_> = Texts
+                    .iter()
+                    .map(|Text| super::Spelling::Message(Text))
+                    .collect();
                 Fault.Details = format!("{} {}", Fault.Details, Texts.join(", "));
-                Fault.Params[Name] = Texts.clone().into();
+                Fault.Params[Name] = Texts.into();
             }
             _ => {}
         }

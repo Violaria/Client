@@ -18,33 +18,33 @@ class Storage {
   }
 }
 const body = () => ({
-  id: 'brain',
-  revision: 1,
-  instance: { id: 'local', revision: 1 },
-  providerModel: 'user-selected-model',
-  contextTokens: 32768,
-  maxOutputTokens: 256,
-  capabilities: ['chat'],
-  parameters: {},
-  recipe: { version: '1', profile: 'agent', catalogRevision: 'pinned', aliases: {} },
+  Id: 'brain',
+  Revision: 1,
+  Instance: { Id: 'local' },
+  ProviderModel: 'user-selected-model',
+  ContextTokens: 32768,
+  MaxOutputTokens: 256,
+  Capabilities: ['Chat'],
+  Parameters: {},
+  Recipe: { Version: '1', Profile: 'Agent', CatalogRevision: 'pinned', Aliases: {} },
 });
 function catalog(id, rules = source.apis[id].parameters) {
   return {
     configs: {
-      instances: [
-        { id: 'local', revision: 1, driver: id },
-        { id: 'local', revision: 2, driver: 'unrelated' },
+      Instances: [
+        { Id: 'local', Revision: 1, Driver: 'unrelated' },
+        { Id: 'local', Revision: 2, Driver: id },
       ],
     },
     drivers: [
       {
-        id,
-        version: '1',
-        protocol: 'native',
-        capabilities: ['chat'],
-        remoteCancellation: false,
-        modelRecipes: { version: '1', profiles: ['agent'], catalog: { id, revision: 'pinned', parameters: rules } },
-        modelParametersSchema: { type: 'object', additionalProperties: true },
+        Id: id,
+        Version: '1',
+        Protocol: 'native',
+        Capabilities: ['Chat'],
+        RemoteCancellation: false,
+        ModelRecipes: { Version: '1', Profiles: ['Agent'], Catalog: { Id: id, Revision: 'pinned', Parameters: rules } },
+        ModelParametersSchema: { type: 'object', additionalProperties: true },
       },
     ],
   };
@@ -52,18 +52,18 @@ function catalog(id, rules = source.apis[id].parameters) {
 
 test('an instance draft selects its driver and parameter schema; an unknown driver ID selects none', () => {
   const c = catalog('Gemini');
-  assert.equal(modelDriver('instances', { driver: 'Gemini' }, c).id, 'Gemini');
-  assert.equal(modelDriver('instances', { driver: 'geminiGenerateContent' }, c), undefined);
-  assert.equal(modelDriver('bindings', body(), c).id, 'Gemini');
+  assert.equal(modelDriver('Instances', { Driver: 'Gemini' }, c).Id, 'Gemini');
+  assert.equal(modelDriver('Instances', { Driver: 'geminiGenerateContent' }, c), undefined);
+  assert.equal(modelDriver('Bindings', body(), c).Id, 'Gemini');
 });
 
 test('all seven native catalogs produce optional typed aliases without enforcing advisory bounds', () => {
   for (const [id, api] of Object.entries(source.apis)) {
     const b = body(),
       c = catalog(id);
-    validate('DriverCatalog', { items: c.drivers });
-    assert.equal(modelDriver('bindings', b, c).id, id);
-    const s = specialized('bindings', b, c, ['recipe', 'aliases'], { schema: {}, root: {} }).schema;
+    validate('DriverCatalog', { Items: c.drivers });
+    assert.equal(modelDriver('Bindings', b, c).Id, id);
+    const s = specialized('Bindings', b, c, ['Recipe', 'Aliases'], { schema: {}, root: {} }).schema;
     assert.equal(Object.keys(s.properties).length, Object.keys(api.parameters).length);
     assert.equal(s.required, undefined);
     for (const [name, rule] of Object.entries(api.parameters)) {
@@ -74,10 +74,10 @@ test('all seven native catalogs produce optional typed aliases without enforcing
       );
       assert.deepEqual(issues(field, field, rule.initial), [], `${id}/${name}`);
     }
-    b.recipe.aliases = { temperature: 100, future_alias: { nullable: null, disabled: false, empty: [], zero: 0 } };
-    assert.deepEqual(configurationIssues('bindings', b, c), []);
+    b.Recipe.Aliases = { temperature: 100, future_alias: { nullable: null, disabled: false, empty: [], zero: 0 } };
+    assert.deepEqual(configurationIssues('Bindings', b, c), []);
     assert.equal(
-      shape(specialized('bindings', b, c, ['parameters'], { schema: { type: 'object' }, root: {} }).schema),
+      shape(specialized('Bindings', b, c, ['Parameters'], { schema: { type: 'object' }, root: {} }).schema),
       'json',
     );
   }
@@ -86,44 +86,44 @@ test('all seven native catalogs produce optional typed aliases without enforcing
 test('catalog drift and unknown drivers preserve old aliases without reinterpreting their types', () => {
   const b = body(),
     c = catalog('vLLM');
-  b.recipe.aliases = { temperature: 'old representation' };
-  assert.deepEqual(configurationIssues('bindings', b, c), [['recipe', 'aliases', 'temperature']]);
-  b.recipe.catalogRevision = 'older';
-  assert.equal(aliasCatalog('bindings', b, c), undefined);
-  assert.deepEqual(configurationIssues('bindings', b, c), []);
-  b.instance.revision = 2;
-  assert.equal(modelDriver('bindings', b, c), undefined);
-  assert.deepEqual(b.recipe.aliases, { temperature: 'old representation' });
+  b.Recipe.Aliases = { temperature: 'old representation' };
+  assert.deepEqual(configurationIssues('Bindings', b, c), [['Recipe', 'Aliases', 'temperature']]);
+  b.Recipe.CatalogRevision = 'older';
+  assert.equal(aliasCatalog('Bindings', b, c), undefined);
+  assert.deepEqual(configurationIssues('Bindings', b, c), []);
+  b.Instance = { Id: 'unregistered' };
+  assert.equal(modelDriver('Bindings', b, c), undefined);
+  assert.deepEqual(b.Recipe.Aliases, { temperature: 'old representation' });
   const future = catalog('futureEngine', {
     mode: { kind: 'enum', values: ['old'], initial: 'old' },
     opaque: { kind: 'future', initial: {} },
   });
-  b.instance.revision = 1;
-  b.recipe.catalogRevision = 'pinned';
-  b.recipe.aliases = { mode: 'new-value', opaque: { new: false } };
-  assert.equal(modelDriver('bindings', b, future).id, 'futureEngine');
-  assert.deepEqual(configurationIssues('bindings', b, future), []);
+  b.Instance = { Id: 'local' };
+  b.Recipe.CatalogRevision = 'pinned';
+  b.Recipe.Aliases = { mode: 'new-value', opaque: { new: false } };
+  assert.equal(modelDriver('Bindings', b, future).Id, 'futureEngine');
+  assert.deepEqual(configurationIssues('Bindings', b, future), []);
 });
 
 test('native JSON, default layers, ordered duplicate queries and secret references round-trip without rewriting', async () => {
   const b = body();
-  b.parameters = { reasoning: { future: null, enabled: false }, temperature: 0, empty: [], object: {}, future: '星 ē' };
-  b.recipe = {
-    ...b.recipe,
-    aliases: { temperature: 0.5 },
-    remove: ['/inherited/field'],
-    requestOptions: {
-      headers: { 'X-Future': { value: 'opaque' }, 'X-Auth': { secretRef: 'account/private', prefix: 'Bearer ' } },
-      removeHeaders: ['X-Inherited'],
-      query: [
-        { name: 'mode', value: { value: 'a' } },
-        { name: 'mode', value: { value: 'b' } },
+  b.Parameters = { reasoning: { future: null, enabled: false }, temperature: 0, empty: [], object: {}, future: '星 ē' };
+  b.Recipe = {
+    ...b.Recipe,
+    Aliases: { temperature: 0.5 },
+    Remove: ['/inherited/field'],
+    RequestOptions: {
+      Headers: { 'X-Future': { Value: 'opaque' }, 'X-Auth': { SecretRef: 'account/private', Prefix: 'Bearer ' } },
+      RemoveHeaders: ['X-Inherited'],
+      Query: [
+        { Name: 'mode', Value: { Value: 'a' } },
+        { Name: 'mode', Value: { Value: 'b' } },
       ],
     },
   };
   const storage = new Storage(),
     store = new Drafts(storage, 'host'),
-    key = store.select('bindings', b, '0', 'new');
+    key = store.select('Bindings', b, '0', 'new');
   store.mode(key, 'json');
   store.mode(key, 'form');
   const reopened = new Drafts(storage, 'host');
@@ -132,97 +132,97 @@ test('native JSON, default layers, ordered duplicate queries and secret referenc
   let sent;
   await new Publisher(reopened, async ({ method, path }, value) => {
     assert.equal(method, 'POST');
-    assert.equal(path, '/api/v2/config/bindings');
+    assert.equal(path, '/Api/V3/Config/Bindings');
     sent = structuredClone(value);
     return value;
   }).publish(key);
   assert.deepEqual(sent, b);
   const defaults = {
-    id: 'local',
-    revision: 1,
-    driver: 'vLLM',
-    endpoint: 'http://localhost:8000',
-    resourceGroup: 'gpu',
-    maxConcurrency: 1,
-    parameters: { contextMeter: 'utf8Estimate' },
-    modelDefaults: {
-      parameters: b.parameters,
-      aliases: b.recipe.aliases,
-      catalogRevision: 'pinned',
-      requestOptions: b.recipe.requestOptions,
+    Id: 'local',
+    Revision: 1,
+    Driver: 'vLLM',
+    Endpoint: 'http://localhost:8000',
+    ResourceGroup: 'gpu',
+    MaxConcurrency: 1,
+    Parameters: { ContextMeter: 'Utf8Estimate' },
+    ModelDefaults: {
+      Parameters: b.Parameters,
+      Aliases: b.Recipe.Aliases,
+      CatalogRevision: 'pinned',
+      RequestOptions: b.Recipe.RequestOptions,
     },
   };
   validate('BackendInstance', defaults);
   const c = catalog('vLLM');
-  assert.deepEqual(configurationIssues('instances', defaults, c), []);
-  assert(aliasCatalog('instances', defaults, c));
+  assert.deepEqual(configurationIssues('Instances', defaults, c), []);
+  assert(aliasCatalog('Instances', defaults, c));
 });
 
 test('partial alias input survives reload and cannot publish; fixing it retains native precedence and unknown fields', async () => {
   const b = body();
-  b.parameters = { temperature: 0, future: false };
-  b.recipe.aliases = { temperature: 0.7 };
+  b.Parameters = { temperature: 0, future: false };
+  b.Recipe.Aliases = { temperature: 0.7 };
   const storage = new Storage(),
     store = new Drafts(storage, 'host'),
-    key = store.select('bindings', b, '0', 'new');
-  store.buffer(key, ['recipe', 'aliases', 'temperature'], '-', 'number');
+    key = store.select('Bindings', b, '0', 'new');
+  store.buffer(key, ['Recipe', 'Aliases', 'temperature'], '-', 'number');
   const restored = new Drafts(storage, 'host');
   let sent = 0;
   await assert.rejects(
     new Publisher(restored, async () => {
       sent++;
     }).publish(key),
-    { code: 'config.input' },
+    { code: 'Config.Input' },
   );
   assert.equal(sent, 0);
-  assert.equal(restored.get(key).buffers['["recipe","aliases","temperature"]'].text, '-');
-  restored.buffer(key, ['recipe', 'aliases', 'temperature'], '-0.5', 'number');
+  assert.equal(restored.get(key).buffers['["Recipe","Aliases","temperature"]'].text, '-');
+  restored.buffer(key, ['Recipe', 'Aliases', 'temperature'], '-0.5', 'number');
   restored.mode(key, 'json');
   restored.mode(key, 'form');
-  assert.equal(materialize(restored.get(key)).recipe.aliases.temperature, -0.5);
-  assert.deepEqual(materialize(restored.get(key)).parameters, { temperature: 0, future: false });
+  assert.equal(materialize(restored.get(key)).Recipe.Aliases.temperature, -0.5);
+  assert.deepEqual(materialize(restored.get(key)).Parameters, { temperature: 0, future: false });
 });
 
 test('lost model Recipe publication reuses exact native body and retains later draft edits', async () => {
   const b = body();
-  b.parameters = { future: { n: 0, on: false } };
+  b.Parameters = { future: { n: 0, on: false } };
   const storage = new Storage(),
     store = new Drafts(storage, 'host'),
-    key = store.select('bindings', b, '0', 'new'),
+    key = store.select('Bindings', b, '0', 'new'),
     posts = [];
   await assert.rejects(
     new Publisher(store, async ({ method }, v) => {
       if (method === 'POST') posts.push(structuredClone(v));
-      throw new Failure('connection.failed', 'lost');
+      throw new Failure('Connection.Failed', 'lost');
     }).publish(key),
-    { code: 'config.uncertain' },
+    { code: 'Config.Uncertain' },
   );
   const reopened = new Drafts(storage, 'host');
-  reopened.buffer(key, ['parameters'], '{"future":{"n":1}}', 'json');
+  reopened.buffer(key, ['Parameters'], '{"future":{"n":1}}', 'json');
   await new Publisher(reopened, async ({ method }, v) => {
     if (method === 'POST') {
       posts.push(structuredClone(v));
       return v;
     }
-    throw new Failure('config.missing', 'missing', true);
+    throw new Failure('Config.Missing', 'missing', true);
   }).publish(key, true);
   assert.deepEqual(posts, [b, b]);
-  assert.deepEqual(materialize(reopened.get(key)).parameters, { future: { n: 1 } });
+  assert.deepEqual(materialize(reopened.get(key)).Parameters, { future: { n: 1 } });
 });
 
 test('recover a pending instance publication from the saved receipt', async () => {
   const storage = new Storage();
   const drafts = new Drafts(storage, 'local');
   const instance = {
-    id: 'local',
-    revision: 1,
-    driver: 'Gemini',
-    endpoint: 'http://localhost',
-    resourceGroup: 'gpu',
-    maxConcurrency: 1,
-    parameters: { contextMeter: 'utf8Estimate' },
+    Id: 'local',
+    Revision: 1,
+    Driver: 'Gemini',
+    Endpoint: 'http://localhost',
+    ResourceGroup: 'gpu',
+    MaxConcurrency: 1,
+    Parameters: { ContextMeter: 'Utf8Estimate' },
   };
-  const key = drafts.select('instances', instance, '0', 'new');
+  const key = drafts.select('Instances', instance, '0', 'new');
   drafts.change(key, { pending: { expected: '0', body: instance } });
   const reopened = new Drafts(storage, 'local');
   await new Publisher(reopened, async ({ method }) => {
@@ -230,5 +230,5 @@ test('recover a pending instance publication from the saved receipt', async () =
     return instance;
   }).publish(key);
   assert.equal(reopened.get(key).pending, undefined);
-  assert.deepEqual(materialize(reopened.get(key)), { ...instance, revision: 2 });
+  assert.deepEqual(materialize(reopened.get(key)), { ...instance, Revision: 2 });
 });

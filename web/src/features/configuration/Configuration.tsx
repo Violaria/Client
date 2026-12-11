@@ -34,6 +34,7 @@ import { useConfiguration, kinds, kindLabels } from './useConfiguration.ts';
 import { inUseMessage } from './deletion.ts';
 import { Fields } from './Fields.tsx';
 import { ModelRecipeGuide } from './ModelRecipe.tsx';
+import { RecipeEditor } from './RecipeEditor.tsx';
 import { CompositionMap } from './CompositionMap.tsx';
 import { catalogPin } from './model.ts';
 import type { Bound, Roster } from './roster.ts';
@@ -42,6 +43,10 @@ import { SidePanel, type Panel } from '../../app/SidePanel.tsx';
 import { toast } from '../../app/Toast.tsx';
 import { send } from '../gateway/client.ts';
 import type { GatewayHealthView } from '@armillary/protocol';
+import { confirmAction } from '../../app/Confirm.tsx';
+import { InstanceGallery } from '../gateway/InstanceGallery.tsx';
+import { Segments } from '../inspector/parts.tsx';
+import { EditorActions } from '../../app/EditorActions.tsx';
 /** The configuration kinds of web research, in the order they reference each other. */
 export const researchKinds = ['ResearchScopes', 'SearchInstances', 'SearchRecipes'] as const satisfies readonly Kind[];
 /** The configuration kinds the model gateway page edits: where models are reached and with which key. */
@@ -61,7 +66,10 @@ const kindGroups = [
 ] as const satisfies readonly { label: string; kinds: readonly Kind[] }[];
 
 // Kinds the Host deletes outright; a recipe family member is deleted with its family.
-const DELETABLE = new Set<Kind>(['Recipes', 'Bindings', 'CapabilityBindings', 'Instances']);
+const DELETABLE = new Set<Kind>(['Recipes', 'Bindings', 'CapabilityBindings', 'Instances', 'Prompts']);
+
+/** The parts of a backend instance, one shown at a time. */
+export type InstancePart = 'models' | 'settings' | 'policy' | 'prices';
 
 export function Configuration({
   api,
@@ -84,18 +92,28 @@ export function Configuration({
   scope?: 'general' | 'research' | 'backends';
   recipeChoices?: readonly string[];
   /** Connection status of a saved backend instance, shown beneath its form. */
-  instanceStatus?: (instance: { Id: string; Revision: number }, roster?: Roster, tiles?: ReactNode) => ReactNode;
-  /** The gateway settings of a saved instance, after its own fields. */
-  instanceSettings?: (instance: { Id: string; Revision: number }, catalog: Catalog) => ReactNode;
+  instanceStatus?: (
+    instance: { Id: string; Revision: number },
+    shown: { roster?: Roster | undefined; tiles?: ReactNode; parts?: ReactNode; models?: boolean },
+  ) => ReactNode;
+  /** The gateway's settings of a saved instance. */
+  instanceSettings?: (
+    instance: { Id: string; Revision: number },
+    part: 'policy' | 'prices',
+    catalog: Catalog,
+  ) => ReactNode;
 }) {
   const research = scope === 'research';
   const backends = scope === 'backends';
   const scopeKinds: readonly Kind[] = research ? researchKinds : backends ? backendKinds : [];
   const supported = supports(api, 'ResearchProviders');
   const [researchKind, setResearchKind] = useState<Kind>(scopeKinds[0] ?? 'ResearchScopes'),
-    [overview, setOverview] = useState(research);
+    [overview, setOverview] = useState(research || backends),
+    [instancePart, setInstancePart] = useState<InstancePart>('models');
   const c = useConfiguration(api, editors, report, changed, scopeKinds.length ? researchKind : undefined);
   const catalogOpen = research && supported && overview;
+  // Backend instances open on all of them.
+  const galleryOpen = backends && overview;
   // Services that answer searches have their own page.
   const searching = new Set(
     backends ? (c.catalog?.drivers ?? []).filter((d) => d.Capabilities.includes(RETRIEVAL)).map((d) => d.Id) : [],
@@ -118,6 +136,7 @@ export function Configuration({
       !isResearch(k) &&
       !isBackend(k) &&
       k !== 'RecipeFamilies' &&
+      k !== 'Hooks' &&
       !kindGroups.some((g) => (g.kinds as readonly Kind[]).includes(k)),
   );
   const context =
@@ -228,12 +247,8 @@ export function Configuration({
     const on = (item: Data) => object(item.Instance) && item.Instance.Id === savedInstance.Id;
     const models = latestOf(c.catalog.configs.Bindings as Data[]);
     const services = latestOf(c.catalog.configs.CapabilityBindings as Data[]);
-    const ownDriver = (item: Data) => (typeof item.Driver === 'string' ? { driver: item.Driver } : {});
     return {
       driver,
-      family: driver
-        ? c.catalog.drivers.filter((item) => item === driver || (!!driver.Family && item.Family === driver.Family))
-        : [],
       bound: [
         ...models.filter(on).map((item) => ({
           kind: 'Bindings' as const,
@@ -241,7 +256,6 @@ export function Configuration({
           Revision: Number(item.Revision),
           model: String(item.ProviderModel),
           tags: Array.isArray(item.Capabilities) ? item.Capabilities.map(String) : [],
-          ...ownDriver(item),
           body: item,
         })),
         ...services.filter(on).map((item) => ({
@@ -251,7 +265,6 @@ export function Configuration({
           // A knowledge base is served by no model and goes by its own name.
           model: String(item.Model ?? item.Id),
           tags: object(item.Capability) ? [String(item.Capability.Id)] : [],
-          ...ownDriver(item),
           body: item,
         })),
       ],
@@ -269,6 +282,12 @@ export function Configuration({
         : {}),
     };
   })();
+  function newInstance() {
+    setInstancing({
+      driver: c.catalog?.drivers.find((driver) => !searching.has(driver.Id))?.Id ?? '',
+      name: '',
+    });
+  }
   function selectKind(kind: Kind) {
     edit(() =>
       scopeKinds.length ? setResearchKind(kind) : c.setKind(kind === 'Recipes' && families ? 'RecipeFamilies' : kind),
@@ -320,7 +339,7 @@ export function Configuration({
   const canvas = c.kind === 'Workflows' && supports(api, 'WorkflowDraftCheck');
   // A kind without an open draft opens the latest revision of its first configuration.
   const first = items[0];
-  const opening = !catalogOpen && !c.draft && c.store && first ? first : undefined;
+  const opening = !catalogOpen && !galleryOpen && !c.draft && c.store && first ? first : undefined;
   useEffect(() => {
     if (!opening) return;
     // Recipes of a Host with families open the first family at its root.
@@ -412,6 +431,9 @@ export function Configuration({
     ? instanceNameProblem(instancing.name, instancing.driver, c.catalog?.configs.Instances ?? [])
     : undefined;
   // The saved configuration the open draft deletes: a recipe family from its root, or a standalone item.
+  // The parts of an instance other than its own settings save by themselves.
+  const shownPart: InstancePart = savedInstance ? instancePart : 'settings';
+  const saves = c.kind !== 'Instances' || shownPart === 'settings' || c.draft?.mode === 'json' || edited;
   const deletable = (() => {
     const id = c.body?.Id;
     if (typeof id !== 'string' || !supports(api, 'ConfigDeletion')) return undefined;
@@ -431,9 +453,10 @@ export function Configuration({
       : c.kind === 'Instances'
         ? t('instanceDeleteConfirm', { Name: name })
         : t('configDeleteConfirm', { Kind: t(kindLabels[c.kind]), Name: name });
-    if (!confirm(question)) return;
+    if (!(await confirmAction(question, t('configDelete')))) return;
     try {
       await c.deleteConfig(deletable.kind, deletable.id, deletable.revision);
+      if (backends) setOverview(true);
       setHistory(false);
       toast(t('configDeleted', { Name: name }));
     } catch (error) {
@@ -442,9 +465,20 @@ export function Configuration({
       else report(error);
     }
   }
+  async function deleteBranch() {
+    // The family is saved at once without the branch, with any change still open in it.
+    const question = edited
+      ? t('recipeBranchDeleteEdited', { Name: member, Family: String(c.body?.Id ?? '') })
+      : t('recipeBranchDeleteConfirm', { Name: member });
+    if (!(await confirmAction(question, t('recipeBranchDelete')))) return;
+    c.remove(['Branches', member]);
+    setMemberOf(undefined);
+    void c.publish();
+  }
   function renameProblem(target: { family: string; branch?: string; name: string }) {
     if (target.branch) return c.body ? branchNameProblem(c.body, target.name) : 'recipeBranchNameInvalid';
-    if (!BRANCH_NAME.test(target.name) || target.name.toLowerCase() === ROOT) return 'recipeBranchNameInvalid';
+    if (!BRANCH_NAME.test(target.name) || target.name.toLowerCase() === ROOT.toLowerCase())
+      return 'recipeBranchNameInvalid';
     const taken = [
       ...((c.catalog?.configs.RecipeFamilies ?? []) as Data[]),
       ...((c.catalog?.configs.Recipes ?? []) as Data[]),
@@ -526,23 +560,11 @@ export function Configuration({
     <main className="configuration">
       <Sidebar
         t={t}
-        title={backends ? undefined : t(research ? 'researchTitle' : 'configuration')}
+        title={t(backends ? 'gatewayBackends' : research ? 'researchTitle' : 'configuration')}
         add={{
-          label: family
-            ? t('recipeNewFamily')
-            : backends
-              ? t('configNewKind', { Kind: t(kindLabels[c.kind]) })
-              : t('configNew'),
+          label: family ? t('recipeNewFamily') : backends ? t('instanceNew') : t('configNew'),
           disabled: !c.store,
-          select: () =>
-            family
-              ? setCreating('')
-              : c.kind === 'Instances'
-                ? setInstancing({
-                    driver: c.catalog?.drivers.find((driver) => !searching.has(driver.Id))?.Id ?? '',
-                    name: '',
-                  })
-                : edit(() => c.create()),
+          select: () => (family ? setCreating('') : c.kind === 'Instances' ? newInstance() : edit(() => c.create())),
         }}
         picker={
           backends ? undefined : (
@@ -575,6 +597,17 @@ export function Configuration({
         rows={
           rows ??
           latestItems([
+            ...(backends
+              ? [
+                  {
+                    key: '\u0000all',
+                    id: '\u0000all',
+                    label: t('instancesAll'),
+                    current: galleryOpen,
+                    select: () => setOverview(true),
+                  },
+                ]
+              : []),
             ...(research && supported
               ? [
                   {
@@ -592,7 +625,7 @@ export function Configuration({
                 id: String(item.Id),
                 ...(c.kind === 'Instances' ? instanceName(item) : {}),
                 revision: Number(item.Revision),
-                current: !catalogOpen && c.isSelected(item),
+                current: !catalogOpen && !galleryOpen && c.isSelected(item),
                 select: () => edit(() => c.select(item)),
               }))
               // Instances read by the name of their newest revision, so they are ordered by it, then by driver.
@@ -607,12 +640,30 @@ export function Configuration({
       />
       {catalogOpen ? (
         <ResearchCatalog catalog={c.catalog?.research} refresh={c.refreshResearch} report={report} t={t} />
+      ) : galleryOpen ? (
+        <section className="config-editor">
+          {c.catalog && (
+            <InstanceGallery
+              api={api}
+              t={t}
+              instances={latestOf(items).toSorted((a, b) =>
+                naturalOrder(instanceText(a.Id, [a]), instanceText(b.Id, [b])),
+              )}
+              bindings={[
+                ...latestOf(c.catalog.configs.Bindings as Data[]),
+                ...latestOf(c.catalog.configs.CapabilityBindings as Data[]),
+              ]}
+              choose={(item) => edit(() => c.select(item))}
+              create={newInstance}
+            />
+          )}
+        </section>
       ) : (
         <section className="config-editor" aria-label={t('draft')}>
           {!c.store ? (
             <p>{t('configStorage')}</p>
           ) : !c.draft ? (
-            <p>{t('configSelect')}</p>
+            <p className="late">{t('configSelect')}</p>
           ) : (
             <>
               <header className="editor-head">
@@ -628,96 +679,84 @@ export function Configuration({
                   {c.kind === 'Instances' && c.body?.Id ? (
                     <span className="tag">{instanceName(c.body).badge}</span>
                   ) : null}
-                  <div className="actions config-mode" role="group" aria-label={t('draft')}>
-                    <button
-                      type="button"
-                      aria-pressed={c.draft.mode === 'form' || (c.draft.mode === 'canvas' && !canvas)}
-                      onClick={() => c.mode('form')}
-                    >
-                      {t('configForm')}
-                    </button>
-                    <button type="button" aria-pressed={c.draft.mode === 'json'} onClick={() => c.mode('json')}>
-                      {t('configJson')}
-                    </button>
-                    {canvas && (
+                  {canvas && (
+                    <div className="actions config-mode" role="group" aria-label={t('draft')}>
+                      <button type="button" aria-pressed={c.draft.mode === 'form'} onClick={() => c.mode('form')}>
+                        {t('configForm')}
+                      </button>
+                      <button type="button" aria-pressed={c.draft.mode === 'json'} onClick={() => c.mode('json')}>
+                        {t('configJson')}
+                      </button>
                       <button type="button" aria-pressed={c.draft.mode === 'canvas'} onClick={() => c.mode('canvas')}>
                         {t('workflowCanvas')}
                       </button>
-                    )}
-                  </div>
+                    </div>
+                  )}
                   {edited && <span className="tag wait">{t('configUnsaved')}</span>}
                 </div>
-                <div className="editor-actions">
-                  {family && c.body && supports(api, 'RecipeRename') && (
-                    <button
-                      type="button"
-                      className="quiet"
-                      disabled={c.busy || !!c.draft.pending}
-                      onClick={() => {
-                        const id = String(c.body?.Id ?? '');
-                        setRenaming(
-                          member === ROOT ? { family: id, name: id } : { family: id, branch: member, name: member },
-                        );
-                      }}
-                    >
-                      {t('recipeRename')}
-                    </button>
-                  )}
-                  {family && member !== ROOT && (
-                    <button
-                      type="button"
-                      className="danger"
-                      disabled={c.busy || !!c.draft.pending}
-                      onClick={() => {
-                        // The family is saved at once without the branch, with any change still open in it.
-                        const question = edited
-                          ? t('recipeBranchDeleteEdited', { Name: member, Family: String(c.body?.Id ?? '') })
-                          : t('recipeBranchDeleteConfirm', { Name: member });
-                        if (!confirm(question)) return;
-                        c.remove(['Branches', member]);
-                        setMemberOf(undefined);
-                        void c.publish();
-                      }}
-                    >
-                      {t('recipeBranchDelete')}
-                    </button>
-                  )}
-                  {deletable && (
-                    <button
-                      type="button"
-                      className="danger"
-                      disabled={c.busy || !!c.draft.pending}
-                      onClick={() => void deleteOpen()}
-                    >
-                      {t('configDelete')}
-                    </button>
-                  )}
-                  {versions.length > 0 && (
-                    <button
-                      type="button"
-                      className="quiet history-toggle"
-                      aria-pressed={history}
-                      onClick={() => setHistory(!history)}
-                    >
-                      {t('configVersions')}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={
-                      c.busy ||
-                      !!c.draft.pending ||
-                      c.errors.length > 0 ||
-                      !!c.parseError ||
-                      renamed ||
-                      (!edited && c.draft.expected !== '0')
-                    }
-                    onClick={() => void c.publish()}
-                  >
-                    {t('save')}
-                  </button>
-                </div>
+                <EditorActions
+                  t={t}
+                  items={[
+                    family &&
+                      !!c.body &&
+                      supports(api, 'RecipeRename') && {
+                        label: t('recipeRename'),
+                        icon: 'write',
+                        disabled: c.busy || !!c.draft.pending,
+                        select: () => {
+                          const id = String(c.body?.Id ?? '');
+                          setRenaming(
+                            member === ROOT ? { family: id, name: id } : { family: id, branch: member, name: member },
+                          );
+                        },
+                      },
+                    versions.length > 0 && {
+                      label: t('configVersions'),
+                      icon: 'clock',
+                      select: () => setHistory(!history),
+                    },
+                    !canvas &&
+                      (c.draft.mode === 'json'
+                        ? { label: t('configForm'), icon: 'list', disabled: !c.body, select: () => c.mode('form') }
+                        : { label: t('configJson'), icon: 'code', select: () => c.mode('json') }),
+                    edited &&
+                      versions.length > 0 && {
+                        label: t('configDiscard'),
+                        icon: 'undo',
+                        disabled: c.busy || !!c.draft.pending,
+                        select: abandon,
+                      },
+                    family &&
+                      member !== ROOT && {
+                        label: t('recipeBranchDelete'),
+                        icon: 'trash',
+                        danger: true,
+                        disabled: c.busy || !!c.draft.pending,
+                        select: () => void deleteBranch(),
+                      },
+                    !!deletable && {
+                      label: t('configDelete'),
+                      icon: 'trash',
+                      danger: true,
+                      disabled: c.busy || !!c.draft.pending,
+                      select: () => void deleteOpen(),
+                    },
+                  ]}
+                  save={
+                    saves
+                      ? {
+                          disabled:
+                            c.busy ||
+                            !!c.draft.pending ||
+                            c.errors.length > 0 ||
+                            !!c.parseError ||
+                            renamed ||
+                            (!edited && c.draft.expected !== '0'),
+                          select: () => void c.publish(),
+                        }
+                      : undefined
+                  }
+                />
               </header>
               {stale && edited && !c.conflict && newest && (
                 <aside className="banner wait" role="status">
@@ -772,7 +811,10 @@ export function Configuration({
                   (panels.length && c.draft.mode !== 'canvas') || history ? 'editor-body with-side' : 'editor-body'
                 }
               >
-                <fieldset className="config-controls" disabled={c.busy}>
+                <fieldset
+                  className={c.kind === 'Instances' ? 'config-controls instance-view' : 'config-controls'}
+                  disabled={c.busy}
+                >
                   {c.draft.mode === 'json' ? (
                     <JsonDraft
                       key={c.key}
@@ -786,7 +828,7 @@ export function Configuration({
                   ) : c.parseError || !c.body ? (
                     <p className="banner bad">{t('configInput')}</p>
                   ) : !context ? (
-                    <p>{t('loading')}</p>
+                    <p className="late">{t('loading')}</p>
                   ) : c.draft.mode === 'canvas' && canvas ? (
                     <WorkflowCanvas
                       key={c.key}
@@ -796,28 +838,26 @@ export function Configuration({
                       panels={panels}
                     />
                   ) : memberContext ? (
-                    <>
-                      <CompositionMap
-                        api={api}
-                        t={t}
-                        recipe={memberContext.body}
-                        configs={{ ...memberContext.catalog.configs, Routes: memberContext.catalog.routes ?? [] }}
-                        open={(ref) => {
-                          const kind = ref.kind as Kind;
-                          const item = latestOf((c.catalog?.configs[kind] ?? []) as Data[]).find(
-                            (x) => x.Id === ref.id,
-                          );
-                          if (item && !isResearch(kind) && !isBackend(kind)) c.open(kind, item);
-                        }}
-                      />
-                      <Fields
-                        key={`${c.key}\u0000${member}`}
-                        schema={recipeSchema.schema}
-                        root={recipeSchema.root}
-                        context={memberContext}
-                        omit={['Id', 'ModelBinding', 'ModelBindings', 'ModelRoutes']}
-                      />
-                    </>
+                    <RecipeEditor
+                      context={memberContext}
+                      schema={recipeSchema}
+                      t={t}
+                      map={
+                        <CompositionMap
+                          api={api}
+                          t={t}
+                          recipe={memberContext.body}
+                          configs={{ ...memberContext.catalog.configs, Routes: memberContext.catalog.routes ?? [] }}
+                          open={(ref) => {
+                            const kind = ref.kind as Kind;
+                            const item = latestOf((c.catalog?.configs[kind] ?? []) as Data[]).find(
+                              (x) => x.Id === ref.id,
+                            );
+                            if (item && !isResearch(kind) && !isBackend(kind)) c.open(kind, item);
+                          }}
+                        />
+                      }
+                    />
                   ) : (
                     <>
                       {c.kind === 'Instances' ? (
@@ -839,59 +879,65 @@ export function Configuration({
                               />
                             </>
                           );
-                          // The name comes first: the ID never changes, and the name is how people tell instances apart.
-                          const name = typeof context.body.DisplayName === 'string' ? context.body.DisplayName : '';
-                          return (
-                            <>
-                              <div className="config-field instance-name" data-field="displayName">
-                                <label>
-                                  {t('fieldDisplayName')}
-                                  <input
-                                    value={name}
-                                    maxLength={64}
-                                    aria-invalid={!!name && !/^\S(.*\S)?$/.test(name)}
-                                    onChange={(event) =>
-                                      event.target.value
-                                        ? c.set(['DisplayName'], event.target.value)
-                                        : c.remove(['DisplayName'])
-                                    }
-                                  />
-                                </label>
-                              </div>
-                              {instanceStatus && savedInstance ? (
-                                instanceStatus(savedInstance, roster, tiles)
-                              ) : (
-                                <dl className="health-indicators instance-facts">{tiles}</dl>
-                              )}
-                            </>
+                          const parts = savedInstance && (
+                            <Segments
+                              label={t('instance')}
+                              items={[
+                                ['models', t('instanceModels', { Count: roster?.bound.length ?? 0 })],
+                                ['settings', t('inspectSettings')],
+                                ['policy', t('gatewayAccess')],
+                                ['prices', t('instancePrices')],
+                              ]}
+                              value={shownPart}
+                              choose={setInstancePart}
+                            />
+                          );
+                          return instanceStatus && savedInstance ? (
+                            instanceStatus(savedInstance, { roster, tiles, parts, models: shownPart === 'models' })
+                          ) : (
+                            <dl className="health-indicators instance-facts">{tiles}</dl>
                           );
                         })()
                       ) : (
                         <ModelRecipeGuide context={context} />
                       )}
-                      {c.kind === 'Prompts' && <PromptBodies key={`${c.key}\u0000bodies`} context={context} />}
-                      <Fields
-                        key={c.key}
-                        schema={c.schema.schema}
-                        root={c.schema.root}
-                        context={context}
-                        omit={
-                          c.kind === 'Prompts'
-                            ? ['Variants', 'Content', 'Variables']
-                            : c.kind === 'Instances'
-                              ? ['SecretRef', 'Id', 'DisplayName', ...(savedInstance ? ['Driver'] : [])]
-                              : c.kind === 'Recipes'
-                                ? ['ModelBinding', 'ModelBindings', 'ModelRoutes']
-                                : c.kind === 'Agents'
-                                  ? ['ModelBinding']
-                                  : []
-                        }
-                      />
-                      {c.kind === 'Instances' &&
+                      {(c.kind !== 'Instances' || shownPart === 'settings') &&
+                        (() => {
+                          const fields = (
+                            <Fields
+                              key={c.key}
+                              schema={c.schema.schema}
+                              root={c.schema.root}
+                              context={context}
+                              omit={
+                                c.kind === 'Prompts'
+                                  ? ['Variants', 'Content', 'Variables']
+                                  : c.kind === 'Instances'
+                                    ? ['SecretRef', 'Id', ...(savedInstance ? ['Driver'] : [])]
+                                    : c.kind === 'Recipes'
+                                      ? ['ModelBinding', 'ModelBindings', 'ModelRoutes']
+                                      : c.kind === 'Agents'
+                                        ? ['ModelBinding']
+                                        : []
+                              }
+                            />
+                          );
+                          // A saved prompt shows its ID in the title; a new one asks for it before the text.
+                          return c.kind === 'Prompts' ? (
+                            <>
+                              {!versions.length && fields}
+                              <PromptBodies key={`${c.key}\u0000bodies`} context={context} />
+                            </>
+                          ) : (
+                            fields
+                          );
+                        })()}
+                      {(shownPart === 'policy' || shownPart === 'prices') &&
+                        c.kind === 'Instances' &&
                         instanceSettings &&
                         savedInstance &&
                         c.catalog &&
-                        instanceSettings(savedInstance, c.catalog)}
+                        instanceSettings(savedInstance, shownPart, c.catalog)}
                     </>
                   )}
                 </fieldset>
@@ -1029,6 +1075,7 @@ export function Configuration({
                 return;
               }
               const { driver, name } = instancing;
+              setInstancePart('settings');
               edit(() => c.create(randomId(), { Driver: driver, DisplayName: name }));
             }}
           >

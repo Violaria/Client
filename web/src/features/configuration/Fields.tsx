@@ -996,6 +996,7 @@ export function Fields({
     const options = bindings.filter((c) => !bases.has(c.Id));
     const aliasOf = (id: unknown) =>
       Object.keys(current).find((alias) => object(current[alias]) && (current[alias] as Data).Id === id);
+    const capabilityOf = (c: { capability: unknown }) => (object(c.capability) ? String(c.capability.Id) : '');
     const listed = [
       ...options.map((c) => ({ id: String(c.Id), capability: c.Capability })),
       ...Object.values(current)
@@ -1005,26 +1006,37 @@ export function Fields({
     return (
       <div className="config-field config-tags" data-field="capabilityBindings">
         <label htmlFor="capability-choices">{label}</label>
-        <div className="chip-choices" role="group" id="capability-choices">
-          {listed.map((c) => {
-            const alias = aliasOf(c.id);
-            return (
-              <button
-                type="button"
-                key={c.id}
-                className="chip-choice"
-                aria-pressed={!!alias}
-                title={object(c.capability) ? String(c.capability.Id) : c.id}
-                onClick={() =>
-                  alias
-                    ? context.remove([...path, alias])
-                    : context.set([...path, freeAlias(c.id, current)], { Id: c.id })
-                }
-              >
-                {c.id}
-              </button>
-            );
-          })}
+        <div className="chip-groups" role="group" id="capability-choices">
+          {[...new Set(listed.map(capabilityOf))]
+            .toSorted((left, right) => left.localeCompare(right))
+            .map((capability) => (
+              <Fragment key={capability}>
+                <code>{capability}</code>
+                <div className="chip-choices">
+                  {listed
+                    .filter((c) => capabilityOf(c) === capability)
+                    .map((c) => {
+                      const alias = aliasOf(c.id);
+                      return (
+                        <button
+                          type="button"
+                          key={c.id}
+                          className="chip-choice"
+                          aria-pressed={!!alias}
+                          title={object(c.capability) ? String(c.capability.Id) : c.id}
+                          onClick={() =>
+                            alias
+                              ? context.remove([...path, alias])
+                              : context.set([...path, freeAlias(c.id, current)], { Id: c.id })
+                          }
+                        >
+                          {c.id}
+                        </button>
+                      );
+                    })}
+                </div>
+              </Fragment>
+            ))}
         </div>
       </div>
     );

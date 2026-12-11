@@ -7,18 +7,18 @@ import '../../src/style.css';
 const api = new Api();
 api.hostId = 'fixture-host';
 api.csrf = 'fixture-csrf';
-api.features = ['modelCandidateSelection'];
+api.features = ['ModelCandidateSelection'];
 const query = new URLSearchParams(location.search),
   t = translator(normalize(query.get('language') ?? 'en'));
 function Fixture() {
   const [revision, setRevision] = useState(1),
-    [state, setState] = useState<'running' | 'interrupted'>(
-      query.get('mode') === 'recover' ? 'interrupted' : 'running',
+    [state, setState] = useState<'Running' | 'Interrupted'>(
+      query.get('mode') === 'recover' ? 'Interrupted' : 'Running',
     ),
     [error, setError] = useState('');
   const report = useCallback((e: unknown) => setError(String((e as { code?: string }).code ?? e)), []);
   const changed = useCallback(async () => {
-    setState('running');
+    setState('Running');
     setRevision((v) => v + 1);
   }, []);
   return (
@@ -27,7 +27,7 @@ function Fixture() {
         api={api}
         session="s"
         revision={String(revision)}
-        runs={[{ id: 'run', sessionId: 's', state, createdAt: '2026-11-10T00:00:00Z' }]}
+        runs={[{ Id: 'run', SessionId: 's', State: state, CreatedAt: '2026-11-10T00:00:00Z' }]}
         active={true}
         t={t}
         report={report}

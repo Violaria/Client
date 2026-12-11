@@ -18,7 +18,9 @@ export function toast(
   options: { detail?: ReactNode; sticky?: boolean } = {},
 ) {
   const id = next++;
-  entries = [...entries.slice(-4), { id, tone, text, ...options }];
+  // What is said again takes the place of what was said, instead of piling up.
+  const others = entries.filter((entry) => typeof text !== 'string' || entry.text !== text || entry.tone !== tone);
+  entries = [...others.slice(-4), { id, tone, text, ...options }];
   emit();
   return id;
 }

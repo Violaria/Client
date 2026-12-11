@@ -39,8 +39,6 @@ export interface Arm {
   opens?: Reference;
   /** The binding the arm calls through the gateway, with its configuration. */
   binding?: Reference & { model?: string };
-  /** The driver the binding names when it is not its instance's driver. */
-  driver?: string;
   target?: Target;
   /** The backend instance serving the binding. */
   instance?: string;
@@ -68,8 +66,6 @@ export interface Body {
   binding?: string;
   model?: string;
   instance?: string;
-  /** The driver the primary binding names when it is not its instance's driver. */
-  driver?: string;
   target?: Target;
   missing: boolean;
   /** The route the recipe calls its primary model through. */
@@ -101,11 +97,7 @@ export function resolve(configs: Configs, kind: string, ref: unknown): Data | un
   if (typeof id !== 'string') return undefined;
   const versions = (configs[kind] ?? []).filter((item): item is Data => object(item) && item.Id === id);
   if (!versions.length) return undefined;
-  const revision = object(ref) ? ref.Revision : undefined;
-  return (
-    versions.find((item) => item.Revision === revision) ??
-    versions.reduce((top, item) => (Number(item.Revision) > Number(top.Revision) ? item : top))
-  );
+  return versions.reduce((top, item) => (Number(item.Revision) > Number(top.Revision) ? item : top));
 }
 const idOf = (ref: unknown): string | undefined =>
   object(ref) && typeof ref.Id === 'string' ? ref.Id : typeof ref === 'string' ? ref : undefined;
@@ -125,9 +117,9 @@ export type ToolGroup = (typeof TOOL_GROUPS)[number];
 export function toolGroup(name: string): ToolGroup {
   if (['Read', 'InspectFile', 'Write', 'Edit', 'Glob', 'Grep'].includes(name)) return 'Files';
   if (name === 'Exec' || /Job$/.test(name)) return 'Execution';
-  if (name === 'CallCapability') return 'Capabilities';
+  if (name === 'CallCapability' || name === 'Skill') return 'Capabilities';
   if (name.startsWith('Memory')) return 'Memory';
-  if (name.startsWith('Agent')) return 'Agents';
+  if (/^(Agent|Team)/.test(name)) return 'Agents';
   if (name.startsWith('Cron')) return 'Schedule';
   if (name.startsWith('Web')) return 'Web';
   return 'Other';
@@ -168,7 +160,6 @@ const instanceOf = (binding: Data | undefined) => {
   const id = idOf(binding?.Instance);
   return {
     ...(id ? { instance: id } : {}),
-    ...(typeof binding?.Driver === 'string' ? { driver: binding.Driver } : {}),
   };
 };
 
@@ -196,7 +187,6 @@ export function compose(recipe: Data, configs: Configs): Composition {
     ...(main.binding ? { binding: main.binding.id, target: main.target } : {}),
     ...(main.binding?.model ? { model: main.binding.model } : {}),
     ...(main.instance ? { instance: main.instance } : {}),
-    ...(main.driver ? { driver: main.driver } : {}),
   };
   body.alternatives = body.switchable.map((route) => {
     const b = modelBinding(configs, firstModel(resolve(configs, 'Routes', route)));
@@ -236,7 +226,6 @@ export function compose(recipe: Data, configs: Configs): Composition {
       missing: !resolve(configs, 'MemoryArchives', binding.Archive) || !!rerank?.missing,
       ...(rerank?.binding ? { binding: rerank.binding, target: rerank.target! } : {}),
       ...(rerank?.instance ? { instance: rerank.instance } : {}),
-      ...(rerank?.driver ? { driver: rerank.driver } : {}),
     });
   }
   const spaces = object(recipe.Memory) ? recipe.Memory.Bindings : undefined;
@@ -268,7 +257,6 @@ export function compose(recipe: Data, configs: Configs): Composition {
       ...(id ? { detail: id, opens: { kind: 'Agents', id } } : {}),
       ...(b?.binding ? { binding: b.binding } : {}),
       ...(b?.instance ? { instance: b.instance } : {}),
-      ...(b?.driver ? { driver: b.driver } : {}),
     });
   }
   const named = (field: unknown, kind: ArmKind, configKind: string) => {
@@ -309,8 +297,7 @@ export function compose(recipe: Data, configs: Configs): Composition {
     .map(declaredToolName)
     .filter((name): name is string => !!name);
   if (declared.length) {
-    const driver =
-      typeof primary?.Driver === 'string' ? primary.Driver : resolve(configs, 'Instances', primary?.Instance)?.Driver;
+    const driver = resolve(configs, 'Instances', primary?.Instance)?.Driver;
     const grants =
       object(recipe.Permissions) && Array.isArray(recipe.Permissions.NativeTools) ? recipe.Permissions.NativeTools : [];
     const providerTools = declared.map((name) => ({

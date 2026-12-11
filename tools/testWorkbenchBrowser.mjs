@@ -99,7 +99,7 @@ try {
       await dialog.locator(`[data-inspect="${area}"]`).click();
       await dialog.locator(content).waitFor();
       assert.equal(await dialog.evaluate(node => node.matches(':modal')), width===390);
-      if(width===1280){await focused.locator('#message').fill('unsubmitted navigation draft');await dialog.locator('.inspector-head button').focus();}
+      if(width===1280){await focused.locator('#message').fill('unsubmitted navigation draft');await dialog.locator('.inspector-close').focus();}
       if (area === 'history') await dialog.locator('input').first().fill('saved query');
       if (evidence && area === 'configuration') await page.screenshot({ path: `${evidence}/session-configuration-${width}.png` });
       await page.keyboard.press('Escape');
@@ -109,7 +109,7 @@ try {
     await focused.locator('.open-inspector').click();
     await focused.locator('[data-inspect="history"]').click();
     assert.equal(await page.locator('.session-inspector[open] .session-history input').first().inputValue(), 'saved query');
-    await page.locator('.session-inspector[open] .inspector-head button').click();
+    await page.locator('.session-inspector[open] .inspector-close').click();
     if(width===390){
     await switcher.click();
     await page.locator('.sidebar .session.chosen').waitFor();

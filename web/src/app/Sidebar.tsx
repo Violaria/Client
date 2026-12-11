@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Translate } from '../l10n.ts';
 import { Select } from './Select.tsx';
 
@@ -27,6 +27,9 @@ export interface SidebarGroup {
 }
 export type SidebarRow = SidebarItem | SidebarGroup;
 
+/** Whether the list is put away beside the page. */
+const FOLDED = 'armillary.sidebarFolded';
+
 const isGroup = (row: SidebarRow): row is SidebarGroup => 'items' in row;
 
 function Icon({ path }: { path: string }) {
@@ -37,6 +40,7 @@ function Icon({ path }: { path: string }) {
   );
 }
 const PLUS = 'M8 3v10M3 8h10';
+const PANEL = 'M2.5 3.5h11v9h-11z M6.5 3.5v9';
 const REFRESH = 'M13.2 6.6A5.4 5.4 0 1 0 13 10M13.4 2.8v3.9H9.5';
 
 function IconButton({ path, label, disabled, select }: SidebarAdd & { path: string }) {
@@ -64,7 +68,7 @@ function Label({ label, badge }: { label: string; badge?: string }) {
 
 /**
  * The index beside a page's detail: what can be opened, by name, in groups where things belong together. Groups start
- * folded; choosing an item elsewhere unfolds its group. Phones use a picker instead of the list.
+ * folded, but for that of the item the page shows. Phones use a picker instead of the list.
  */
 export function Sidebar({
   t,
@@ -91,6 +95,11 @@ export function Sidebar({
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [folded, setFolded] = useState(() => localStorage.getItem(FOLDED) === 'true');
+  const fold = (value: boolean) => {
+    localStorage.setItem(FOLDED, String(value));
+    setFolded(value);
+  };
   const items = rows.flatMap((row) => (isGroup(row) ? row.items : [row]));
   const current = items.find((item) => item.current);
   const home = rows.find((row) => isGroup(row) && row.items.some((item) => item.current));
@@ -101,13 +110,10 @@ export function Sidebar({
       if (!next.delete(key)) next.add(key);
       return next;
     });
-  const last = useRef<string>(undefined);
-  useEffect(() => {
-    const before = last.current;
-    last.current = current?.key;
-    // What the page opens by itself leaves its group folded; what is chosen after it does not.
-    if (home && before !== current?.key && items.some((item) => item.key === before)) unfold(home.key);
-  }, [current?.key]);
+  // What the page shows is always in sight in the list.
+  useLayoutEffect(() => {
+    if (home) unfold(home.key);
+  }, [home?.key, current?.key]);
   useLayoutEffect(() => {
     const index = list.current;
     const row = index?.querySelector<HTMLButtonElement>('button[aria-current]');
@@ -143,7 +149,7 @@ export function Sidebar({
     </option>
   );
   return (
-    <aside className="side-index">
+    <aside className={folded && (title || picker) ? 'side-index folded' : 'side-index'}>
       {!title && !picker && add && (
         <button type="button" className="side-index-add" disabled={disabled || add.disabled} onClick={add.select}>
           <Icon path={PLUS} />
@@ -155,6 +161,9 @@ export function Sidebar({
           {title ? <h1>{title}</h1> : picker}
           {refresh && <IconButton path={REFRESH} label={t('refresh')} select={refresh} />}
           {add && <IconButton path={PLUS} {...add} disabled={disabled || add.disabled} />}
+          <span className="side-index-hide">
+            <IconButton path={PANEL} label={t(folded ? 'sidebarUnfold' : 'sidebarFold')} select={() => fold(!folded)} />
+          </span>
         </div>
       )}
       {title && picker}

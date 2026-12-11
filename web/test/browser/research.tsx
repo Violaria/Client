@@ -7,54 +7,54 @@ import type { Api } from '../../src/api.ts';
 import { route } from '../../src/routes.ts';
 import type { Route } from '../../src/routes.ts';
 import fixtures from '../../../vendor/armillaryProtocolRust/fixtures.json';
-const page = structuredClone(fixtures.find((f) => f.valid && f.type === 'ResearchPageEvidence')!.value) as any;
+const page = structuredClone(fixtures.find((f) => f.Valid && f.Type === 'ResearchPageEvidence')!.Value) as any;
 const receipt = structuredClone(
-  fixtures.find((f) => f.valid && f.type === 'EffectReceipt' && (f.value as any).kind === 'research')!.value,
+  fixtures.find((f) => f.Valid && f.Type === 'EffectReceipt' && (f.Value as any).Kind === 'Research')!.Value,
 ) as any;
-receipt.research.preview = structuredClone(
-  fixtures.find((f) => f.valid && f.type === 'ToolPreview' && (f.value as any).research?.action.kind === 'fetch')!
-    .value,
+receipt.Research.Preview = structuredClone(
+  fixtures.find((f) => f.Valid && f.Type === 'ToolPreview' && (f.Value as any).Research?.Action.Kind === 'Fetch')!
+    .Value,
 );
-receipt.research.requestId = page.id;
-receipt.research.evidence.owner = { kind: 'session', id: page.sessionId };
-page.text.text = '<script>window.injected=true</script><img src="https://external.invalid/track"> exact source 星月';
-page.unsupportedReason = undefined;
-page.status = 200;
-page.textArtifact ??= { ...page.raw, id: 'text' };
-const collect = route('collectResearchPage');
+receipt.Research.RequestId = page.Id;
+receipt.Research.Evidence.Owner = { Kind: 'Session', Id: page.SessionId };
+page.Text.Text = '<script>window.injected=true</script><img src="https://external.invalid/track"> exact source 星月';
+page.UnsupportedReason = undefined;
+page.Status = 200;
+page.TextArtifact ??= { ...page.Raw, Id: 'text' };
+const collect = route('CollectResearchPage');
 const api = {
   hostId: 'host',
-  features: ['researchCollection'],
+  features: ['ResearchCollection'],
   artifact: async () => new Blob([JSON.stringify(page)]),
   request: async ({ path, method }: Route, input: any) => {
-    if (path === route('listConfig', { kind: 'memoryArchives' }).path)
+    if (path === route('ListConfig', { Kind: 'MemoryArchives' }).path)
       return [
         {
-          id: 'pages',
-          revision: 1,
-          identity: { authority: 'host', spaceId: 'web' },
-          scope: { kind: 'project', key: 'w' },
-          workspaceIds: ['w'],
-          maxSourceBytes: 8192,
-          maxTotalBytes: 65536,
-          maxVersions: 10,
+          Id: 'pages',
+          Revision: 1,
+          Identity: { Authority: 'host', SpaceId: 'web' },
+          Scope: { Kind: 'Project', Key: 'w' },
+          WorkspaceIds: ['w'],
+          MaxSourceBytes: 8192,
+          MaxTotalBytes: 65536,
+          MaxVersions: 10,
         },
       ];
     if (path !== collect.path || method !== collect.method) throw Error('Unexpected request');
     const requests = JSON.parse(sessionStorage.getItem('test.requests') ?? '[]');
     requests.push(input);
     sessionStorage.setItem('test.requests', JSON.stringify(requests));
-    if (requests.length === 1) throw new Failure('connection.failed', 'Lost response');
+    if (requests.length === 1) throw new Failure('Connection.Failed', 'Lost response');
     return {
-      operationId: input.operationId,
-      sessionId: input.sessionId,
-      evidenceArtifactId: input.evidenceArtifactId,
-      source: {
-        space: { authority: 'host', spaceId: 'web' },
-        sourceId: 'page-source',
-        revision: 1,
-        epoch: 1,
-        digest: '0'.repeat(64),
+      OperationId: input.OperationId,
+      SessionId: input.SessionId,
+      EvidenceArtifactId: input.EvidenceArtifactId,
+      Source: {
+        Space: { Authority: 'host', SpaceId: 'web' },
+        SourceId: 'page-source',
+        Revision: 1,
+        Epoch: 1,
+        Digest: '0'.repeat(64),
       },
     };
   },
@@ -62,8 +62,8 @@ const api = {
 createRoot(document.getElementById('root')!).render(
   <ResearchEvidence
     api={api}
-    session={page.sessionId}
-    receipt={receipt.research}
+    session={page.SessionId}
+    receipt={receipt.Research}
     t={translator('zh-Hans')}
     report={(e) => {
       document.getElementById('error')!.textContent = (e as Error).message;

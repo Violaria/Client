@@ -83,6 +83,16 @@ export function at(value: unknown, path: Path): unknown {
   }
   return value;
 }
+/** The configuration a reference names: the newest revision of its ID. */
+export function referenced<T extends Data>(items: readonly T[] | undefined, ref: unknown): T | undefined {
+  if (!object(ref)) return undefined;
+  return (items ?? [])
+    .filter((item) => item.Id === ref.Id)
+    .reduce<T | undefined>(
+      (top, item) => (!top || Number(item.Revision) > Number(top.Revision) ? item : top),
+      undefined,
+    );
+}
 export function put(value: unknown, path: Path, next: unknown): unknown {
   if (path.length === 0) return next;
   const [key, ...rest] = path;

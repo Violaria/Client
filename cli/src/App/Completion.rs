@@ -1,7 +1,8 @@
 //! Shell completion, generated from the command table.
 use super::{
     Arguments::Globals,
-    Commands::{Accepts, CommandSpec, Commands, Form, NounTable},
+    Commands::{CommandSpec, Commands, Form, NounTable},
+    Spelling::Shown,
 };
 use std::fmt::Write;
 
@@ -10,7 +11,7 @@ pub(super) const Shells: [&str; 4] = ["bash", "zsh", "fish", "powershell"];
 fn GlobalWords() -> Vec<String> {
     Globals
         .iter()
-        .map(|Global| format!("--{}", Global.Name))
+        .map(|Global| format!("--{}", Shown(Global.Name)))
         .collect()
 }
 fn Options(Command: &CommandSpec) -> Vec<String> {
@@ -18,7 +19,7 @@ fn Options(Command: &CommandSpec) -> Vec<String> {
         .Parameters
         .iter()
         .filter(|Parameter| !matches!(Parameter.Form, Form::Positional))
-        .map(|Parameter| format!("--{}", Parameter.Name))
+        .map(|Parameter| format!("--{}", Shown(Parameter.Name)))
         .collect()
 }
 /// The values of the positional parameters that have a fixed set of them.
@@ -27,11 +28,8 @@ fn Values(Command: &CommandSpec) -> Vec<String> {
         .Parameters
         .iter()
         .filter(|Parameter| matches!(Parameter.Form, Form::Positional))
-        .flat_map(|Parameter| match Parameter.Accepts {
-            Accepts::Choice(Values) => Values,
-            _ => &[],
-        })
-        .map(|Value| (*Value).to_owned())
+        .filter_map(super::Help::Accepted)
+        .flatten()
         .collect()
 }
 fn Verbs(Noun: &str) -> impl Iterator<Item = &'static CommandSpec> {
@@ -39,7 +37,7 @@ fn Verbs(Noun: &str) -> impl Iterator<Item = &'static CommandSpec> {
 }
 /// What may follow the words typed so far, by those words: none, a noun, or a noun and a verb.
 fn Table() -> Vec<(String, Vec<String>)> {
-    let Nouns = NounTable.iter().map(|Noun| Noun.Name.to_owned());
+    let Nouns = NounTable.iter().map(|Noun| Shown(Noun.Name));
     let Shortcuts = super::Help::ShortcutRows.iter().map(|Row| Row.0.to_owned());
     let mut Rows = vec![(
         String::new(),
@@ -47,16 +45,19 @@ fn Table() -> Vec<(String, Vec<String>)> {
     )];
     for Noun in NounTable {
         Rows.push((
-            Noun.Name.into(),
+            Shown(Noun.Name),
             Verbs(Noun.Name)
-                .map(|Command| Command.Verb.to_owned())
+                .map(|Command| Shown(Command.Verb))
                 .collect(),
         ));
         for Command in Verbs(Noun.Name) {
             let mut Choices = Values(Command);
             Choices.extend(Options(Command));
             Choices.extend(GlobalWords());
-            Rows.push((format!("{} {}", Command.Noun, Command.Verb), Choices));
+            Rows.push((
+                format!("{} {}", Shown(Command.Noun), Shown(Command.Verb)),
+                Choices,
+            ));
         }
     }
     Rows
@@ -66,7 +67,7 @@ fn Valued() -> Vec<String> {
     Globals
         .iter()
         .filter(|Global| Global.Value)
-        .map(|Global| format!("--{}", Global.Name))
+        .map(|Global| format!("--{}", Shown(Global.Name)))
         .collect()
 }
 
@@ -82,7 +83,7 @@ pub(super) fn Script(Shell: &str) -> String {
 fn Bash() -> String {
     let mut Cases = String::new();
     for (Typed, Choices) in Table() {
-        writeln!(Cases, "    '{}') choices='{}' ;;", Typed.to_lowercase(), Choices.join(" "))
+        writeln!(Cases, "    '{}') choices='{}' ;;", Typed, Choices.join(" "))
             .expect("Writing to a string");
     }
     format!(

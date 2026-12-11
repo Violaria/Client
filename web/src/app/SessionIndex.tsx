@@ -3,7 +3,6 @@ import type { AttentionKind, SessionView } from '@armillary/protocol';
 import type { Api } from '../api.ts';
 import { formatDate, stateText, type Translate } from '../l10n.ts';
 import { place } from '../features/folders/folders.ts';
-import { dragView } from '../features/workbench/hooks.ts';
 import { useSessionTitle } from './sessionTitle.ts';
 
 const narrow = '(max-width: 800px)';
@@ -31,7 +30,8 @@ export function SessionRow({
   mark?: AttentionKind;
   currentTitle: string;
   t: Translate;
-  choose: (id: string) => void;
+  /** Shows the Session; `apart` in a tab of its own. */
+  choose: (id: string, apart?: boolean) => void;
 }) {
   const row = useRef<HTMLButtonElement>(null);
   const title = useSessionTitle(api, session.Id, row, currentTitle);
@@ -41,9 +41,10 @@ export function SessionRow({
       ref={row}
       className={selected ? 'session chosen' : 'session'}
       aria-current={selected ? 'page' : undefined}
-      draggable
-      onDragStart={(event) => dragView(event, { kind: 'session', session: session.Id })}
-      onClick={() => choose(session.Id)}
+      onClick={(event) => choose(session.Id, event.ctrlKey || event.metaKey)}
+      onAuxClick={(event) => {
+        if (event.button === 1) choose(session.Id, true);
+      }}
       title={name + ' · ' + place(session) + ' · ' + session.Id + ' · ' + formatDate(session.CreatedAt)}
     >
       <strong>

@@ -239,7 +239,7 @@ async fn ListMedia(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
     let mut Output = crate::Present::Text::default();
     Output.Rows(Table.Rows(None));
     if let Some(Cursor) = Page.NextBefore {
-        Output.Line(format!("--Before {Cursor}"));
+        Output.Line(format!("--before {Cursor}"));
     }
     crate::Output::Show(&Output);
     Ok(None)

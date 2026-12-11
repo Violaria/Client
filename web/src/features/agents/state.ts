@@ -16,12 +16,12 @@ import { route, contract } from '../../routes.ts';
 import type { Route } from '../../routes.ts';
 import { equal } from '../configuration/editor.ts';
 export type Mutation =
-  | { operation: 'start'; Request: AgentStartRequest }
-  | { operation: 'continue'; agent: string; Request: AgentContinueRequest }
-  | { operation: 'send'; agent: string; Request: AgentMessageRequest }
+  | { operation: 'start'; request: AgentStartRequest }
+  | { operation: 'continue'; agent: string; request: AgentContinueRequest }
+  | { operation: 'send'; agent: string; request: AgentMessageRequest }
   | { operation: 'stop'; agent: string }
   | { operation: 'recover'; agent: string; execution: string }
-  | { operation: 'reconcile'; agent: string; execution: string; Request: AgentReconcileRequest };
+  | { operation: 'reconcile'; agent: string; execution: string; request: AgentReconcileRequest };
 export interface Pending {
   schemaVersion: 1;
   scope: string;
@@ -44,17 +44,17 @@ export function mutation(value: unknown): Mutation {
   const v = value as Mutation;
   const allowed =
     v.operation === 'start'
-      ? ['Operation', 'request']
+      ? ['operation', 'request']
       : v.operation === 'recover'
-        ? ['Operation', 'Agent', 'Execution']
+        ? ['operation', 'agent', 'execution']
         : v.operation === 'stop'
-          ? ['Operation', 'Agent']
+          ? ['operation', 'agent']
           : v.operation === 'reconcile'
-            ? ['Operation', 'Agent', 'Execution', 'request']
-            : ['Operation', 'Agent', 'request'];
+            ? ['operation', 'agent', 'execution', 'request']
+            : ['operation', 'agent', 'request'];
   if (Object.keys(v).some((k) => !allowed.includes(k)))
     throw new Failure('Agent.Invalid', 'Unknown Agent operation field');
-  if (!['start', 'Continue', 'send', 'stop', 'recover', 'Reconcile'].includes(v.operation))
+  if (!['start', 'continue', 'send', 'stop', 'recover', 'reconcile'].includes(v.operation))
     throw new Failure('Agent.Invalid', 'Unknown Agent operation');
   if (v.operation !== 'start' && (typeof v.agent !== 'string' || !v.agent || v.agent.length > 128))
     throw new Failure('Agent.Invalid', 'Invalid Agent identity');
@@ -64,7 +64,7 @@ export function mutation(value: unknown): Mutation {
   )
     throw new Failure('Agent.Invalid', 'Invalid execution identity');
   const request = contract(operations[v.operation]).request;
-  if (request) validate(request, (v as { Request: unknown }).Request);
+  if (request) validate(request, (v as { request: unknown }).request);
   return v;
 }
 /** The request that performs a mutation in a Session. The target names the receipt type in `response`. */
@@ -72,12 +72,12 @@ export function mutationRoute(session: string, change: Mutation): { target: Rout
   mutation(change);
   switch (change.operation) {
     case 'start':
-      return { target: route(operations[change.operation], { SessionId: session }), body: change.Request };
+      return { target: route(operations[change.operation], { SessionId: session }), body: change.request };
     case 'continue':
     case 'send':
       return {
         target: route(operations[change.operation], { SessionId: session, AgentId: change.agent }),
-        body: change.Request,
+        body: change.request,
       };
     case 'stop':
       return { target: route(operations[change.operation], { SessionId: session, AgentId: change.agent }) };
@@ -96,16 +96,20 @@ export function mutationRoute(session: string, change: Mutation): { target: Rout
           AgentId: change.agent,
           ExecutionId: change.execution,
         }),
-        body: change.Request,
+        body: change.request,
       };
   }
 }
-// Protocol request identities use SHA-256 over recursively sorted JSON. This
+// The Host identifies an acceptance by the SHA-256 of its operation over recursively sorted JSON. This
 // implementation also works on offline HTTP LAN origins without SubtleCrypto.
 export function requestDigest(m: Mutation): string {
   if (m.operation !== 'start' && m.operation !== 'continue')
     throw new Failure('Agent.Invalid', 'Only acceptance has a request digest');
-  return sha256(JSON.stringify(canonical(m)));
+  const intent =
+    m.operation === 'start'
+      ? { Operation: 'Start', Request: m.request }
+      : { Operation: 'Continue', Agent: m.agent, Request: m.request };
+  return sha256(JSON.stringify(canonical(intent)));
 }
 export function receipt(m: Mutation, value: unknown, session: string): void {
   validate(contract(operations[m.operation]).response!, value);
@@ -126,7 +130,7 @@ export function receipt(m: Mutation, value: unknown, session: string): void {
     if (
       v.SessionId !== session ||
       v.AgentId !== m.agent ||
-      (m.operation === 'send' ? (v as AgentInboxMessage).Input !== m.Request.Input : v.Id !== m.execution)
+      (m.operation === 'send' ? (v as AgentInboxMessage).Input !== m.request.Input : v.Id !== m.execution)
     )
       throw new Failure('Protocol.Identity', 'Agent response belongs to another request');
   }

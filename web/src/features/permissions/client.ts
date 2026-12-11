@@ -1,4 +1,4 @@
-import type { PermissionRule, PermissionRuleList, RunResolution } from '@armillary/protocol';
+import type { PermissionRule, PermissionRuleCreate, PermissionRuleList, RunResolution } from '@armillary/protocol';
 import { supports } from '../../api.ts';
 import type { Api } from '../../api.ts';
 import { route } from '../../routes.ts';
@@ -16,6 +16,10 @@ export async function permissionRules(api: Api): Promise<PermissionRuleList> {
   const value = await api.request(route('ListPermissionRules'));
   validate('PermissionRuleList', value);
   return value as PermissionRuleList;
+}
+export async function addPermissionRule(api: Api, rule: PermissionRule, workspace: string): Promise<void> {
+  const create: PermissionRuleCreate = { Rule: rule, WorkspaceId: workspace };
+  await api.request(route('CreatePermissionRule'), create);
 }
 export async function removePermissionRule(api: Api, rule: string): Promise<void> {
   await api.request(route('DeletePermissionRule', { RuleId: rule }));

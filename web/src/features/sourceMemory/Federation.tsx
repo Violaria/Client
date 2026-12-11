@@ -27,8 +27,6 @@ export function Federation(props: FederationProps) {
   } = useFederation(props);
   return (
     <div className="memory-federation">
-      <p className="muted">{t('sourceMemoryDurable')}</p>
-      <p className="muted">{t('sourceMemoryTransient')}</p>
       <button disabled={disabled} onClick={() => void refresh().catch(report)}>
         {t('refresh')}
       </button>

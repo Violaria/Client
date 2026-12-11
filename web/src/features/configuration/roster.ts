@@ -10,18 +10,15 @@ export interface Bound {
   Revision: number;
   model: string;
   tags: string[];
-  /** The driver the binding names when it is not the instance driver. */
-  driver?: string;
   /** The binding as published. */
   body: Data;
 }
 
 /** What an instance's driver can serve and what is bound on the instance, for connecting listed models. */
 export interface Roster {
+  /** The instance driver, with every capability it serves. */
   driver?: DriverManifest;
   modelDetails?: Record<string, GatewayDiscoveredModel> | undefined;
-  /** The drivers of the instance driver's server family, the instance driver among them. */
-  family: DriverManifest[];
   bound: Bound[];
   /** Every binding name in use, of either kind. */
   names: Set<string>;
@@ -79,36 +76,29 @@ const named: [RegExp, string][] = [
   [/omni|veo|sora|video/i, 'Video.Generate'],
 ];
 
-/** A tag served by a capability binding: no model driver of the family declares it. */
+/** A tag served by a capability binding: a published capability, or any tag of a driver that binds no models. */
 const capabilityTag = (roster: Roster, tag: string) =>
-  !roster.family.some((driver) => servesModels(driver) && driver.Capabilities.includes(tag));
+  !roster.driver || !servesModels(roster.driver) || roster.definitions.some((item) => item.Id === tag);
 
-/** The tags a model on this instance can take: its driver's, then each capability another driver of its family serves. */
+/** The tags a model on this instance can take: every capability its driver serves. */
 export function rosterTags(roster: Roster): string[] {
-  const own = roster.driver?.Capabilities ?? [];
-  const others = roster.family
-    .filter((driver) => driver !== roster.driver && !servesModels(driver))
-    .flatMap((driver) => driver.Capabilities);
-  return [...new Set([...own, ...others])];
+  return [...(roster.driver?.Capabilities ?? [])];
 }
 
 /**
- * The tags a model starts with: every capability of a capability driver, the conversation tags for a chat model, or
- * the capability its name points to when a driver of the family serves it. A chat model leaves out the media its
- * instance's last probe reports it does not accept (`reported`, the probe's entry for the model).
+ * The tags a model starts with: the conversation tags for a chat model, or the one capability its name points to, else
+ * the first capability of a driver that binds no models. A chat model leaves out the media its instance's last probe
+ * reports it does not accept (`reported`, the probe's entry for the model).
  */
 export function suggestedTags(roster: Roster, model: string, reported?: unknown): string[] {
-  const driver = roster.driver!;
-  if (roster.modelDetails) {
-    const supported = rosterTags(roster);
-    return (roster.modelDetails[model]?.Capabilities ?? []).filter((tag) => supported.includes(tag));
-  }
-  if (!servesModels(driver)) return [...driver.Capabilities];
+  const tags = rosterTags(roster);
+  if (roster.modelDetails) return (roster.modelDetails[model]?.Capabilities ?? []).filter((tag) => tags.includes(tag));
+  const pointed = named.find(([pattern, capability]) => pattern.test(model) && tags.includes(capability))?.[1];
+  if (!servesModels(roster.driver!)) return pointed ? [pointed] : tags.slice(0, 1);
   const media =
     reported && typeof reported === 'object' && 'Media' in reported ? (reported.Media as Record<string, unknown>) : {};
-  if (!special.test(model)) return driver.Capabilities.filter((tag) => media[tag] !== false);
-  const tag = named.find(([pattern]) => pattern.test(model))?.[1];
-  return tag && rosterTags(roster).includes(tag) ? [tag] : [];
+  if (!special.test(model)) return tags.filter((tag) => !capabilityTag(roster, tag) && media[tag] !== false);
+  return pointed ? [pointed] : [];
 }
 
 /** The tags after toggling `tag`: a capability binding serves one capability, a model binding any model tags. */
@@ -116,21 +106,6 @@ export function toggledTags(roster: Roster, tags: string[], tag: string): string
   if (tags.includes(tag)) return tags.filter((item) => item !== tag);
   if (capabilityTag(roster, tag)) return [tag];
   return [...tags.filter((item) => !capabilityTag(roster, item)), tag];
-}
-
-/** The drivers of the family that serve every tag, of the binding kind the tags make. */
-export function driversFor(roster: Roster, tags: string[]): DriverManifest[] {
-  if (!tags.length) return [];
-  const models = !capabilityTag(roster, tags[0]!);
-  return roster.family.filter(
-    (driver) => servesModels(driver) === models && tags.every((tag) => driver.Capabilities.includes(tag)),
-  );
-}
-
-/** The driver a connection proposes for its tags: the instance driver when it serves them, else the first of the family. */
-export function proposedDriver(roster: Roster, tags: string[]): DriverManifest | undefined {
-  const candidates = driversFor(roster, tags);
-  return candidates.find((driver) => driver === roster.driver) ?? candidates[0];
 }
 
 // Words a suggested name writes in their own spelling.
@@ -172,24 +147,21 @@ export function suggestedName(model: string, taken: Set<string>): string {
 export const naturalOrder = (a: string, b: string) =>
   a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }) || a.localeCompare(b);
 
-/** The binding a connected model is published as; it names its driver when that is not the instance driver. */
+/** The binding a connected model is published as: a model binding for conversation tags, else a capability binding. */
 export function bindingFor(
   roster: Roster,
   instance: { Id: string; Revision: number },
   model: string,
   name: string,
   tags: string[],
-  driver: DriverManifest = roster.driver!,
 ): { kind: Kind; body: Data } | { missing: string } {
-  const own = driver.Id === roster.driver?.Id ? {} : { Driver: driver.Id };
-  if (servesModels(driver))
+  if (tags.length && !capabilityTag(roster, tags[0]!))
     return {
       kind: 'Bindings',
       body: {
         Id: name,
         Revision: 1,
-        Instance: instance,
-        ...own,
+        Instance: { Id: instance.Id },
         ProviderModel: model,
         Capabilities: tags,
         ContextTokens: roster.modelDetails?.[model]?.ContextTokens ?? 131072,
@@ -211,8 +183,7 @@ export function bindingFor(
       Id: name,
       Revision: 1,
       Capability: { Id: capability },
-      Instance: instance,
-      ...own,
+      Instance: { Id: instance.Id },
       Model: model,
       Parameters: {},
       // Generated media arrive as base64 in the response; a video takes minutes.

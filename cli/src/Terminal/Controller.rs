@@ -324,7 +324,10 @@ pub(crate) struct App {
     pub Scroll: usize,
     /// Whether conversations show reasoning and the details of tool work.
     pub Details: bool,
+    /// A submission is recorded that the Host has not confirmed.
     pub Pending: bool,
+    /// That submission is on its way, so its outcome is still to come.
+    pub Submitting: bool,
     pub Notice: String,
     pub Tick: u64,
     /// The sky clock: where it is observed from, the colour depth it is drawn in, the clock it reads,
@@ -506,6 +509,7 @@ impl App {
             Scroll: 0,
             Details: false,
             Pending: false,
+            Submitting: false,
             Notice: String::new(),
             Attachments: Vec::new(),
             Tick: 0,
@@ -625,6 +629,16 @@ impl App {
     }
     fn Reply(&mut self, Reply: Reply) -> Result<()> {
         let Result = Reply.Result;
+        if matches!(
+            Reply.Request,
+            Request::Submit(..)
+                | Request::Input(InputRequest::Sent(..))
+                | Request::CronCreated(..)
+                | Request::AgentChanged(..)
+                | Request::Candidate(CandidateRequest::Changed(..))
+        ) {
+            self.Submitting = false;
+        }
         if matches!(Reply.Request, Request::ModelEditor) {
             self.ModelEditorBusy = false;
         }

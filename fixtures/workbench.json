@@ -1,455 +1,455 @@
 {
-  "description": "Workbench cases both clients run: each starts with one space showing its start view, applies its steps, and must leave the saved layout, the focused view and the listed tabs given in expected. The saved layout is the one the terminal writes; the page stores the same form.",
-  "cases": [
+  "Description": "Workbench cases of the terminal: each starts with one space showing its start view, applies its steps, and must leave the saved layout, the focused view and the listed tabs given in Expected. The saved layout is the one the terminal writes.",
+  "Cases": [
     {
-      "name": "Splitting nests panes and closing returns focus to the pane it came from",
-      "start": {
-        "kind": "session",
-        "session": "a"
+      "Name": "Splitting nests panes and closing returns focus to the pane it came from",
+      "Start": {
+        "Kind": "Session",
+        "Session": "a"
       },
-      "steps": [
+      "Steps": [
         {
-          "op": "split",
-          "direction": "horizontal",
-          "view": {
-            "kind": "session",
-            "session": "b"
+          "Op": "Split",
+          "Direction": "Horizontal",
+          "View": {
+            "Kind": "Session",
+            "Session": "b"
           }
         },
         {
-          "op": "split",
-          "direction": "vertical",
-          "view": {
-            "kind": "job",
-            "session": "b",
-            "job": "j"
+          "Op": "Split",
+          "Direction": "Vertical",
+          "View": {
+            "Kind": "Job",
+            "Session": "b",
+            "Job": "j"
           }
         },
         {
-          "op": "reveal",
-          "view": {
-            "kind": "session",
-            "session": "a"
+          "Op": "Reveal",
+          "View": {
+            "Kind": "Session",
+            "Session": "a"
           }
         },
         {
-          "op": "closePane"
+          "Op": "ClosePane"
         },
         {
-          "op": "show",
-          "view": {
-            "kind": "gatewayUsage"
+          "Op": "Show",
+          "View": {
+            "Kind": "GatewayUsage"
           }
         }
       ],
-      "expected": {
-        "saved": {
-          "version": 1,
-          "spaces": [
+      "Expected": {
+        "Saved": {
+          "Version": 1,
+          "Spaces": [
             {
-              "id": "s1",
-              "name": "1",
-              "active": "t2",
-              "tabs": [
+              "Id": "s1",
+              "Name": "1",
+              "Active": "t2",
+              "Tabs": [
                 {
-                  "id": "t2",
-                  "name": "1",
-                  "settled": null,
-                  "focus": 3,
-                  "root": {
-                    "direction": "vertical",
-                    "ratio": 0.5,
-                    "first": {
-                      "pane": 2
+                  "Id": "t2",
+                  "Name": "1",
+                  "Settled": null,
+                  "Focus": 3,
+                  "Root": {
+                    "Direction": "Vertical",
+                    "Ratio": 0.5,
+                    "First": {
+                      "Pane": 2
                     },
-                    "second": {
-                      "pane": 3
+                    "Second": {
+                      "Pane": 3
                     }
                   },
-                  "views": {
+                  "Views": {
                     "2": {
-                      "kind": "session",
-                      "session": "b"
+                      "Kind": "Session",
+                      "Session": "b"
                     },
                     "3": {
-                      "kind": "gatewayUsage"
+                      "Kind": "GatewayUsage"
                     }
                   }
                 }
               ]
             }
           ],
-          "active": "s1",
-          "next": 3
+          "Active": "s1",
+          "Next": 3
         },
-        "focused": {
-          "kind": "gatewayUsage"
+        "Focused": {
+          "Kind": "GatewayUsage"
         },
-        "listed": [
+        "Listed": [
           "t2"
         ]
       }
     },
     {
-      "name": "Tabs and spaces close views only and the last one leaves a fresh space",
-      "start": {
-        "kind": "session",
-        "session": "a"
+      "Name": "Tabs and spaces close views only and the last one leaves a fresh space",
+      "Start": {
+        "Kind": "Session",
+        "Session": "a"
       },
-      "steps": [
+      "Steps": [
         {
-          "op": "addTab",
-          "view": {
-            "kind": "attention"
+          "Op": "AddTab",
+          "View": {
+            "Kind": "Attention"
           }
         },
         {
-          "op": "addTab",
-          "view": {
-            "kind": "session",
-            "session": "b"
+          "Op": "AddTab",
+          "View": {
+            "Kind": "Session",
+            "Session": "b"
           }
         },
         {
-          "op": "cycleTab",
-          "offset": 1
+          "Op": "CycleTab",
+          "Offset": 1
         },
         {
-          "op": "closeTab",
-          "tab": "t2"
+          "Op": "CloseTab",
+          "Tab": "t2"
         },
         {
-          "op": "addSpace",
-          "view": {
-            "kind": "run",
-            "session": "c",
-            "run": "r"
+          "Op": "AddSpace",
+          "View": {
+            "Kind": "Run",
+            "Session": "c",
+            "Run": "r"
           }
         },
         {
-          "op": "cycleSpace",
-          "offset": -1
+          "Op": "CycleSpace",
+          "Offset": -1
         },
         {
-          "op": "selectTab",
-          "tab": "t6"
+          "Op": "SelectTab",
+          "Tab": "t6"
         },
         {
-          "op": "closeSpace",
-          "space": "s1"
+          "Op": "CloseSpace",
+          "Space": "s1"
         },
         {
-          "op": "closePane"
+          "Op": "ClosePane"
         }
       ],
-      "expected": {
-        "saved": {
-          "version": 1,
-          "spaces": [
+      "Expected": {
+        "Saved": {
+          "Version": 1,
+          "Spaces": [
             {
-              "id": "s7",
-              "name": "1",
-              "active": "t8",
-              "tabs": [
+              "Id": "s7",
+              "Name": "1",
+              "Active": "t8",
+              "Tabs": [
                 {
-                  "id": "t8",
-                  "name": "1",
-                  "settled": null,
-                  "focus": 1,
-                  "root": {
-                    "pane": 1
+                  "Id": "t8",
+                  "Name": "1",
+                  "Settled": null,
+                  "Focus": 1,
+                  "Root": {
+                    "Pane": 1
                   },
-                  "views": {
+                  "Views": {
                     "1": {
-                      "kind": "attention"
+                      "Kind": "Attention"
                     }
                   }
                 }
               ]
             }
           ],
-          "active": "s7",
-          "next": 9
+          "Active": "s7",
+          "Next": 9
         },
-        "focused": {
-          "kind": "attention"
+        "Focused": {
+          "Kind": "Attention"
         },
-        "listed": [
+        "Listed": [
           "t8"
         ]
       }
     },
     {
-      "name": "A settled tab hands over and returns only for what needs the person",
-      "start": {
-        "kind": "session",
-        "session": "a"
+      "Name": "A settled tab hands over and returns only for what needs the person",
+      "Start": {
+        "Kind": "Session",
+        "Session": "a"
       },
-      "steps": [
+      "Steps": [
         {
-          "op": "addTab",
-          "view": {
-            "kind": "session",
-            "session": "b"
+          "Op": "AddTab",
+          "View": {
+            "Kind": "Session",
+            "Session": "b"
           }
         },
         {
-          "op": "addTab",
-          "view": {
-            "kind": "attention"
+          "Op": "AddTab",
+          "View": {
+            "Kind": "Attention"
           }
         },
         {
-          "op": "selectTab",
-          "tab": "t3"
+          "Op": "SelectTab",
+          "Tab": "t3"
         },
         {
-          "op": "settle",
-          "tab": "t3",
-          "now": 7
+          "Op": "Settle",
+          "Tab": "t3",
+          "Now": 7
         },
         {
-          "op": "settle",
-          "tab": "t2",
-          "now": 8
+          "Op": "Settle",
+          "Tab": "t2",
+          "Now": 8
         },
         {
-          "op": "cycleTab",
-          "offset": 1
+          "Op": "CycleTab",
+          "Offset": 1
         },
         {
-          "op": "recall",
-          "items": [
+          "Op": "Recall",
+          "Items": [
             {
-              "id": "run:r",
-              "sequence": "3",
-              "kind": "completed",
-              "subject": {
-                "kind": "run",
-                "sessionId": "b",
-                "runId": "r"
+              "Id": "run:r",
+              "Sequence": "3",
+              "Kind": "Completed",
+              "Subject": {
+                "Kind": "Run",
+                "SessionId": "b",
+                "RunId": "r"
               },
-              "reason": "run.completed",
-              "sessionSequence": "9",
-              "createdAt": "2026-11-13T00:00:00Z"
+              "Reason": "Run.Completed",
+              "SessionSequence": "9",
+              "CreatedAt": "2026-11-13T00:00:00Z"
             }
           ]
         },
         {
-          "op": "recall",
-          "items": [
+          "Op": "Recall",
+          "Items": [
             {
-              "id": "approval:p",
-              "sequence": "4",
-              "kind": "approval",
-              "subject": {
-                "kind": "approval",
-                "sessionId": "b",
-                "approvalId": "p",
-                "runId": "r"
+              "Id": "approval:p",
+              "Sequence": "4",
+              "Kind": "Approval",
+              "Subject": {
+                "Kind": "Approval",
+                "SessionId": "b",
+                "ApprovalId": "p",
+                "RunId": "r"
               },
-              "reason": "approval.requested",
-              "sessionSequence": "10",
-              "createdAt": "2026-11-13T00:00:00Z"
+              "Reason": "Approval.Requested",
+              "SessionSequence": "10",
+              "CreatedAt": "2026-11-13T00:00:00Z"
             }
           ]
         }
       ],
-      "expected": {
-        "saved": {
-          "version": 1,
-          "spaces": [
+      "Expected": {
+        "Saved": {
+          "Version": 1,
+          "Spaces": [
             {
-              "id": "s1",
-              "name": "1",
-              "active": "t4",
-              "tabs": [
+              "Id": "s1",
+              "Name": "1",
+              "Active": "t4",
+              "Tabs": [
                 {
-                  "id": "t2",
-                  "name": "1",
-                  "settled": 8,
-                  "focus": 1,
-                  "root": {
-                    "pane": 1
+                  "Id": "t2",
+                  "Name": "1",
+                  "Settled": 8,
+                  "Focus": 1,
+                  "Root": {
+                    "Pane": 1
                   },
-                  "views": {
+                  "Views": {
                     "1": {
-                      "kind": "session",
-                      "session": "a"
+                      "Kind": "Session",
+                      "Session": "a"
                     }
                   }
                 },
                 {
-                  "id": "t3",
-                  "name": "2",
-                  "settled": null,
-                  "focus": 1,
-                  "root": {
-                    "pane": 1
+                  "Id": "t3",
+                  "Name": "2",
+                  "Settled": null,
+                  "Focus": 1,
+                  "Root": {
+                    "Pane": 1
                   },
-                  "views": {
+                  "Views": {
                     "1": {
-                      "kind": "session",
-                      "session": "b"
+                      "Kind": "Session",
+                      "Session": "b"
                     }
                   }
                 },
                 {
-                  "id": "t4",
-                  "name": "3",
-                  "settled": null,
-                  "focus": 1,
-                  "root": {
-                    "pane": 1
+                  "Id": "t4",
+                  "Name": "3",
+                  "Settled": null,
+                  "Focus": 1,
+                  "Root": {
+                    "Pane": 1
                   },
-                  "views": {
+                  "Views": {
                     "1": {
-                      "kind": "attention"
+                      "Kind": "Attention"
                     }
                   }
                 }
               ]
             }
           ],
-          "active": "s1",
-          "next": 5
+          "Active": "s1",
+          "Next": 5
         },
-        "focused": {
-          "kind": "attention"
+        "Focused": {
+          "Kind": "Attention"
         },
-        "listed": [
+        "Listed": [
           "t3",
           "t4"
         ]
       }
     },
     {
-      "name": "A jump focuses the pane showing the subject, else a new pane shows it",
-      "start": {
-        "kind": "session",
-        "session": "a"
+      "Name": "A jump focuses the pane showing the subject, else a new pane shows it",
+      "Start": {
+        "Kind": "Session",
+        "Session": "a"
       },
-      "steps": [
+      "Steps": [
         {
-          "op": "addTab",
-          "view": {
-            "kind": "attention"
+          "Op": "AddTab",
+          "View": {
+            "Kind": "Attention"
           }
         },
         {
-          "op": "jump",
-          "subject": {
-            "kind": "approval",
-            "sessionId": "a",
-            "approvalId": "p",
-            "runId": "r"
+          "Op": "Jump",
+          "Subject": {
+            "Kind": "Approval",
+            "SessionId": "a",
+            "ApprovalId": "p",
+            "RunId": "r"
           }
         },
         {
-          "op": "selectTab",
-          "tab": "t3"
+          "Op": "SelectTab",
+          "Tab": "t3"
         },
         {
-          "op": "jump",
-          "subject": {
-            "kind": "job",
-            "sessionId": "c",
-            "jobId": "j"
+          "Op": "Jump",
+          "Subject": {
+            "Kind": "Job",
+            "SessionId": "c",
+            "JobId": "j"
           }
         },
         {
-          "op": "jump",
-          "subject": {
-            "kind": "agentExecution",
-            "sessionId": "c",
-            "agentId": "g",
-            "executionId": "e"
+          "Op": "Jump",
+          "Subject": {
+            "Kind": "AgentExecution",
+            "SessionId": "c",
+            "AgentId": "g",
+            "ExecutionId": "e"
           }
         },
         {
-          "op": "jump",
-          "subject": {
-            "kind": "job",
-            "sessionId": "c",
-            "jobId": "j"
+          "Op": "Jump",
+          "Subject": {
+            "Kind": "Job",
+            "SessionId": "c",
+            "JobId": "j"
           }
         }
       ],
-      "expected": {
-        "saved": {
-          "version": 1,
-          "spaces": [
+      "Expected": {
+        "Saved": {
+          "Version": 1,
+          "Spaces": [
             {
-              "id": "s1",
-              "name": "1",
-              "active": "t3",
-              "tabs": [
+              "Id": "s1",
+              "Name": "1",
+              "Active": "t3",
+              "Tabs": [
                 {
-                  "id": "t2",
-                  "name": "1",
-                  "settled": null,
-                  "focus": 1,
-                  "root": {
-                    "pane": 1
+                  "Id": "t2",
+                  "Name": "1",
+                  "Settled": null,
+                  "Focus": 1,
+                  "Root": {
+                    "Pane": 1
                   },
-                  "views": {
+                  "Views": {
                     "1": {
-                      "kind": "session",
-                      "session": "a"
+                      "Kind": "Session",
+                      "Session": "a"
                     }
                   }
                 },
                 {
-                  "id": "t3",
-                  "name": "2",
-                  "settled": null,
-                  "focus": 2,
-                  "root": {
-                    "direction": "horizontal",
-                    "ratio": 0.5,
-                    "first": {
-                      "pane": 1
+                  "Id": "t3",
+                  "Name": "2",
+                  "Settled": null,
+                  "Focus": 2,
+                  "Root": {
+                    "Direction": "Horizontal",
+                    "Ratio": 0.5,
+                    "First": {
+                      "Pane": 1
                     },
-                    "second": {
-                      "direction": "horizontal",
-                      "ratio": 0.5,
-                      "first": {
-                        "pane": 2
+                    "Second": {
+                      "Direction": "Horizontal",
+                      "Ratio": 0.5,
+                      "First": {
+                        "Pane": 2
                       },
-                      "second": {
-                        "pane": 3
+                      "Second": {
+                        "Pane": 3
                       }
                     }
                   },
-                  "views": {
+                  "Views": {
                     "1": {
-                      "kind": "attention"
+                      "Kind": "Attention"
                     },
                     "2": {
-                      "kind": "job",
-                      "session": "c",
-                      "job": "j"
+                      "Kind": "Job",
+                      "Session": "c",
+                      "Job": "j"
                     },
                     "3": {
-                      "kind": "agentExecution",
-                      "session": "c",
-                      "agent": "g",
-                      "execution": "e"
+                      "Kind": "AgentExecution",
+                      "Session": "c",
+                      "Agent": "g",
+                      "Execution": "e"
                     }
                   }
                 }
               ]
             }
           ],
-          "active": "s1",
-          "next": 4
+          "Active": "s1",
+          "Next": 4
         },
-        "focused": {
-          "kind": "job",
-          "session": "c",
-          "job": "j"
+        "Focused": {
+          "Kind": "Job",
+          "Session": "c",
+          "Job": "j"
         },
-        "listed": [
+        "Listed": [
           "t2",
           "t3"
         ]

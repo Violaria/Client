@@ -222,10 +222,8 @@ export function WorkflowSession({
               report={report}
               session={session}
               tools={snapshot.ConfigSnapshot.ToolDefinitions}
-              initialJob={job}
+              job={job}
               revision={revision}
-              fixedJob
-              standalone
             />
           )}
         </>

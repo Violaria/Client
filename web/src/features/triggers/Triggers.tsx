@@ -7,6 +7,7 @@ import { useTriggers } from './useTriggers.ts';
 import { expiryInput, expiryValue } from './state.ts';
 import type { Form } from './state.ts';
 import { Select } from '../../app/Select.tsx';
+import { confirmAction } from '../../app/Confirm.tsx';
 
 /** Longest delivery key the page accepts. */
 const EVENT_KEY_LENGTH = 128;
@@ -50,8 +51,8 @@ function TriggerState({ t, triggers, blocked, current }: Shared & { current: Tri
         </button>
         <button
           disabled={blocked || current.State === 'Deleted'}
-          onClick={() => {
-            if (confirm(t('triggerDeleteConfirm'))) void triggers.change('Deleted');
+          onClick={async () => {
+            if (await confirmAction(t('triggerDeleteConfirm'), t('triggerDelete'))) void triggers.change('Deleted');
           }}
         >
           {t('triggerDelete')}
@@ -114,17 +115,11 @@ function DefinitionForm({
           {text('id', t('identifier'))}
           <label>
             {t('recipe')}
-            <Select
-              value={`${draft.recipe}:${draft.recipeRevision}`}
-              onChange={(event) => {
-                const recipe = recipes.find((item) => `${item.Id}:${item.Revision}` === event.target.value);
-                if (recipe) triggers.edit({ ...draft, recipe: recipe.Id, recipeRevision: String(recipe.Revision) });
-              }}
-            >
-              <option value=":1">—</option>
-              {recipes.map((recipe) => (
-                <option key={`${recipe.Id}:${recipe.Revision}`} value={`${recipe.Id}:${recipe.Revision}`}>
-                  {recipe.Id} · {recipe.Revision}
+            <Select value={draft.recipe} onChange={(event) => triggers.edit({ ...draft, recipe: event.target.value })}>
+              <option value="">—</option>
+              {[...new Set(recipes.map((recipe) => recipe.Id))].map((id) => (
+                <option key={id} value={id}>
+                  {id}
                 </option>
               ))}
             </Select>
@@ -145,9 +140,9 @@ function DefinitionForm({
             <label>
               {t('triggerFold')}
               <Select value={draft.fold} onChange={(event) => triggers.edit({ ...draft, fold: event.target.value })}>
-                <option value="first">{t('triggerFoldFirst')}</option>
-                <option value="second">{t('triggerFoldSecond')}</option>
-                <option value="both">{t('triggerFoldBoth')}</option>
+                <option value="First">{t('triggerFoldFirst')}</option>
+                <option value="Second">{t('triggerFoldSecond')}</option>
+                <option value="Both">{t('triggerFoldBoth')}</option>
               </Select>
               <small>{t('triggerGap')}</small>
             </label>

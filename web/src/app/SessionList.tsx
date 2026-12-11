@@ -4,6 +4,7 @@ import { supports, type Api } from '../api.ts';
 import { Worktrees } from '../features/worktrees/Worktrees.tsx';
 import { sessionActivity } from '../features/workbench/activity.ts';
 import { place } from '../features/folders/folders.ts';
+import { Place } from '../features/folders/Place.tsx';
 import { Icon, Menu } from './Menu.tsx';
 import { SessionRow } from './SessionIndex.tsx';
 import { conversationTitle } from './sessionTitle.ts';
@@ -15,18 +16,15 @@ export function SessionList({
   app,
   choose,
   fold,
-  arrange,
   hidden,
   id,
   activity,
 }: {
   api: Api;
   app: ReturnType<typeof useController>;
-  choose: (id: string) => void;
+  choose: (id: string, apart?: boolean) => void;
   /** Puts the list away, where it stands beside the conversation. */
   fold?: () => void;
-  /** Shows the spaces, tabs and panes of the workbench. */
-  arrange: () => void;
   hidden: boolean;
   id: string;
   activity: AttentionItem[];
@@ -54,9 +52,6 @@ export function SessionList({
   const projects = new Map<string, SessionView[]>();
   for (const session of sessions)
     projects.set(session.WorkspaceId, [...(projects.get(session.WorkspaceId) ?? []), session]);
-  // The last part of a folder's path names it.
-  const heading = ([first]: SessionView[]) =>
-    first!.Folder?.Folder.Path.split(/[\\/]/).findLast(Boolean) ?? place(first!);
   // The project of the open Session is unfolded; with none open, that of the newest.
   const current = (sessions.find((session) => session.Id === selected) ?? sessions[0])?.WorkspaceId;
   return (
@@ -88,7 +83,7 @@ export function SessionList({
                 {workspace && api.holds('Sessions:Read') && (
                   <button onClick={() => setTrees(true)}>{t('worktrees')}</button>
                 )}
-                {supports(api, 'AttentionView') && <button onClick={arrange}>{t('workbenchToolbar')}</button>}
+                <button onClick={() => choose('', true)}>{t('workbenchNewTab')}</button>
                 <button onClick={() => void app.action(app.refresh)}>{t('refresh')}</button>
               </>
             }
@@ -108,13 +103,19 @@ export function SessionList({
       </div>
       <div className="session-list">
         {sessions.length === 0 ? (
-          <p className="muted">{t('emptySessions')}</p>
-        ) : projects.size === 1 ? (
-          sessions.map(row)
+          <p className="muted late">{t('emptySessions')}</p>
         ) : (
           [...projects].map(([project, within]) => (
             <details key={`${project}:${project === current}`} className="session-project" open={project === current}>
-              <summary title={place(within[0]!)}>{heading(within)}</summary>
+              <summary title={place(within[0]!)}>
+                <Place
+                  folder={within[0]!.Folder?.Folder}
+                  workspace={project}
+                  online={within[0]!.Folder?.Online}
+                  t={t}
+                />
+                <span className="session-count">{within.length}</span>
+              </summary>
               {within.map(row)}
             </details>
           ))

@@ -1,5 +1,5 @@
 /** The Session activity list: one row for each Session, saying what it is about, how it stands and when. */
-import { useRef, useState, type DragEvent } from 'react';
+import { useRef, useState } from 'react';
 import type { AttentionItem } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
@@ -17,9 +17,8 @@ interface Row {
   t: Translate;
   open?: () => void;
   href?: string;
-  onDragStart?: (event: DragEvent<HTMLElement>) => void;
 }
-function ActivityRow({ item, api, t, open, href, onDragStart }: Row) {
+function ActivityRow({ item, api, t, open, href }: Row) {
   const row = useRef<HTMLElement>(null);
   const session = item.Subject.SessionId;
   const title = useSessionTitle(api, session, row);
@@ -45,13 +44,7 @@ function ActivityRow({ item, api, t, open, href, onDragStart }: Row) {
       {content}
     </a>
   ) : (
-    <button
-      {...common}
-      ref={(element) => void (row.current = element)}
-      draggable={!!onDragStart}
-      onDragStart={onDragStart}
-      onClick={open}
-    >
+    <button {...common} ref={(element) => void (row.current = element)} onClick={open}>
       {content}
     </button>
   );
@@ -63,7 +56,6 @@ export function Activity({
   t,
   open,
   href,
-  drag,
   seen,
 }: {
   items: readonly AttentionItem[];
@@ -71,7 +63,6 @@ export function Activity({
   t: Translate;
   open?: (item: AttentionItem) => void;
   href?: (item: AttentionItem) => string | undefined;
-  drag?: (event: DragEvent<HTMLElement>, item: AttentionItem) => void;
   /** Marks every outcome seen. */
   seen?: () => void;
 }) {
@@ -90,7 +81,6 @@ export function Activity({
           t={t}
           open={open && (() => open(item))}
           href={href?.(item)}
-          onDragStart={drag && ((event) => drag(event, item))}
         />
       ))}
       {(left > 0 || (seen && outcomes)) && (

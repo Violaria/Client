@@ -14,7 +14,8 @@ export const configTypes = {
   "ResearchScopes": "ResearchScope",
   "SearchInstances": "WebSearchInstance",
   "SearchRecipes": "WebSearchRecipe",
-  "RecipeFamilies": "RecipeFamily"
+  "RecipeFamilies": "RecipeFamily",
+  "Hooks": "HookDefinition"
 } as const;
 export const gatewayConfigTypes = {
   "Routes": "GatewayRoute",
@@ -253,11 +254,6 @@ export const configDefinitions: Record<string, unknown> = {
         "minimum": 100000,
         "maximum": 9007199254740991,
         "description": "Automatic compaction window of this model when the user sets none; absent means auto: 400,000 tokens for windows of 1,000,000 or more, otherwise the model window."
-      },
-      "Driver": {
-        "type": "string",
-        "minLength": 1,
-        "description": "Driver that serves this binding on its instance; it must declare the instance driver's family. Absent: the instance driver."
       }
     },
     "required": [
@@ -274,14 +270,10 @@ export const configDefinitions: Record<string, unknown> = {
   },
   "ConfigRef": {
     "type": "object",
-    "description": "A reference from one configuration to another by ID. The Host resolves it to the newest revision when a Session is created and freezes that revision in the Session snapshot, where `Revision` is present. A configuration is stored without `Revision`; one given on publication is removed.",
+    "description": "A reference from one configuration to another by ID. It has no revision: the Host resolves the ID to its newest revision when a Session is created and records that revision in the Session snapshot's `ConfigurationRevisions` and in the configuration the snapshot embeds. A reference that carries `Revision` is refused.",
     "properties": {
       "Id": {
         "type": "string"
-      },
-      "Revision": {
-        "type": "integer",
-        "minimum": 1
       }
     },
     "required": [
@@ -424,10 +416,6 @@ export const configDefinitions: Record<string, unknown> = {
       "Id": {
         "type": "string"
       },
-      "Revision": {
-        "type": "integer",
-        "minimum": 1
-      },
       "Language": {
         "type": "string",
         "minLength": 1,
@@ -438,7 +426,7 @@ export const configDefinitions: Record<string, unknown> = {
       "Id"
     ],
     "additionalProperties": false,
-    "description": "A prompt reference by ID, with the language to use. `Revision` follows ConfigRef."
+    "description": "A prompt reference by ID, with the language to use. Like ConfigRef it has no revision."
   },
   "ModelControl": {
     "oneOf": [
@@ -697,11 +685,6 @@ export const configDefinitions: Record<string, unknown> = {
         "type": "integer",
         "minimum": 1024,
         "maximum": 16777216
-      },
-      "Driver": {
-        "type": "string",
-        "minLength": 1,
-        "description": "Driver that serves this binding on its instance; it must declare the instance driver's family. Absent: the instance driver."
       }
     },
     "required": [
@@ -3159,6 +3142,105 @@ export const configDefinitions: Record<string, unknown> = {
       "Budget"
     ],
     "additionalProperties": false
+  },
+  "HookDefinition": {
+    "type": "object",
+    "description": "A hook published as configuration. Its script reads one HookInput on standard input and prints nothing or one HookOutput. Without `Tools` it applies to every tool, without `Workspaces` to every Workspace.",
+    "properties": {
+      "Id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "Revision": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "Enabled": {
+        "type": "boolean"
+      },
+      "Event": {
+        "$ref": "#/$defs/HookEvent"
+      },
+      "Tools": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "minItems": 1,
+        "maxItems": 64
+      },
+      "Workspaces": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "minItems": 1,
+        "maxItems": 128
+      },
+      "Script": {
+        "$ref": "#/$defs/HookScript"
+      },
+      "ReadsWorkspace": {
+        "type": "boolean"
+      },
+      "TimeoutSeconds": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 300
+      }
+    },
+    "required": [
+      "Id",
+      "Revision",
+      "Enabled",
+      "Event",
+      "Script",
+      "ReadsWorkspace",
+      "TimeoutSeconds"
+    ],
+    "additionalProperties": false
+  },
+  "HookEvent": {
+    "type": "string",
+    "enum": [
+      "PreToolUse",
+      "PostToolUse",
+      "Stop",
+      "SessionStart",
+      "SessionPause",
+      "SessionResume",
+      "SessionClose"
+    ]
+  },
+  "HookScript": {
+    "type": "object",
+    "properties": {
+      "Language": {
+        "$ref": "#/$defs/HookLanguage"
+      },
+      "Source": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 16384
+      }
+    },
+    "required": [
+      "Language",
+      "Source"
+    ],
+    "additionalProperties": false
+  },
+  "HookLanguage": {
+    "type": "string",
+    "enum": [
+      "Python",
+      "Shell"
+    ]
   },
   "GatewayRoute": {
     "type": "object",

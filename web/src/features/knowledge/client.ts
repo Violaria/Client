@@ -1,14 +1,11 @@
-import { ProtocolHeaders } from '@armillary/protocol';
-import type { ConfigDeletion, DriverCatalog, DriverManifest } from '@armillary/protocol';
+import type { DriverCatalog, DriverManifest } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { supports } from '../../api.ts';
 import { route } from '../../routes.ts';
 import { Failure, validate } from '../../protocol.ts';
-import { configTypes } from '../../configSchemas.ts';
-import { equal, object, type Data, type Kind } from '../configuration/editor.ts';
-import { newest } from '../configuration/schema.ts';
+import { equal, object, type Data } from '../configuration/editor.ts';
+import { listed, publish, remove } from '../configuration/publishing.ts';
 import { RETRIEVAL, knowledgeLimits } from '../configuration/knowledge.ts';
-import { naturalOrder } from '../configuration/roster.ts';
 import { listAll } from '../gateway/routing.ts';
 import { operationId, publication, send } from '../gateway/client.ts';
 import { granted, withGrants, type Ref } from './grants.ts';
@@ -42,13 +39,6 @@ export const basesOf = (knowledge: Knowledge, service: string) =>
 export const grantedTo = (knowledge: Knowledge, base: string) =>
   new Set(knowledge.families.flatMap((family) => granted(family, base)));
 
-const listed = async (api: Api, kind: Kind) => {
-  const items = await api.request(route('ListConfig', { Kind: kind }));
-  if (!Array.isArray(items)) throw new Failure('Protocol.Invalid', 'Invalid configuration list');
-  items.forEach((item) => validate(configTypes[kind], item));
-  return newest(items as Data[]).sort((a, b) => naturalOrder(String(a.Id), String(b.Id)));
-};
-
 const bindingsOf = (bindings: Data[], capability: string) =>
   bindings.filter((binding) => object(binding.Capability) && binding.Capability.Id === capability);
 
@@ -76,28 +66,6 @@ export async function loadKnowledge(api: Api): Promise<Knowledge> {
     instances,
     bindingIds: new Set(bindings.map((binding) => String(binding.Id))),
   };
-}
-
-/** Publishes `body` as the revision after the newest one, and returns it. */
-async function publish(api: Api, kind: Kind, body: Data, current?: Data): Promise<Data> {
-  const expected = Number(current?.Revision ?? 0);
-  const next = { ...body, Revision: expected + 1 };
-  const result = await api.request(route('PublishConfig', { Kind: kind }), next, {
-    [ProtocolHeaders.IfMatch]: String(expected),
-  });
-  validate(configTypes[kind], result);
-  return next;
-}
-async function remove(api: Api, kind: Kind, item: Data) {
-  const id = String(item.Id);
-  const revision = Number(item.Revision);
-  const result = await api.request(route('DeleteConfig', { Kind: kind, ConfigId: id }), undefined, {
-    [ProtocolHeaders.IfMatch]: String(revision),
-  });
-  validate('ConfigDeletion', result);
-  const deletion = result as ConfigDeletion;
-  if (deletion.Kind !== kind || deletion.Id !== id || deletion.Revision !== revision)
-    throw new Failure('Protocol.Identity', 'Deletion belongs to another configuration');
 }
 
 /** Publishes the families whose recipes a change of grants changes. */

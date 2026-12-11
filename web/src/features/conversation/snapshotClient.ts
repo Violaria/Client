@@ -1,4 +1,4 @@
-import type { ConfigRef, PromptDefinition, SessionSnapshot } from '@armillary/protocol';
+import type { PromptDefinition, SessionSnapshot, VersionRef } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { Failure, validate } from '../../protocol.ts';
 import { route } from '../../routes.ts';
@@ -9,9 +9,8 @@ export async function readRunSnapshot(api: Api, runId: string): Promise<SessionS
   return value as SessionSnapshot;
 }
 
-/** The prompt a Session snapshot names; the snapshot holds the revision it resolved to. */
-export async function readPrompt(api: Api, reference: ConfigRef): Promise<PromptDefinition> {
-  if (reference.Revision === undefined) throw new Failure('Protocol.Identity', 'A frozen reference names its revision');
+/** One stored revision of a prompt, such as the revision a Session snapshot froze. */
+export async function readPrompt(api: Api, reference: VersionRef): Promise<PromptDefinition> {
   const value = await api.request(
     route('GetConfig', { Kind: 'Prompts', ConfigId: reference.Id, Revision: String(reference.Revision) }),
   );

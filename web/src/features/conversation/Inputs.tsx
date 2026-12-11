@@ -1,9 +1,12 @@
 import type { SessionInputList } from '@armillary/protocol';
+import { Icon } from '../../app/Menu.tsx';
 import type { InputPending } from '../../app/state.ts';
 import type { Translate } from '../../l10n.ts';
-import { stateText } from '../../l10n.ts';
 import { sourceLabel } from './source.ts';
 
+const priorities = { Now: 'inputNow', Next: 'inputNext', Later: 'inputLater' } as const;
+
+/** The messages that wait their turn, above the composer. */
 export function Inputs({
   withdrawals,
   list,
@@ -21,73 +24,51 @@ export function Inputs({
   retry: () => void;
   withdraw: (id: string) => void;
 }) {
+  const waiting = list?.Pending ?? [];
   return (
     <section className="input-queue" aria-label={t('inputs')}>
-      <details open={!!pending || !!list?.Pending.length || !!list?.BlockedReason}>
-        <summary>
-          {t('inputs')}
-          {list ? ` · ${list.Pending.length}` : ''}
-        </summary>
-        {pending && (
-          <aside role="status">
-            <p>{t('inputPending')}</p>
-            <pre>{pending.Request.Input}</pre>
-            <button disabled={busy} onClick={retry}>
-              {t('inputRetry')}
-            </button>
-          </aside>
-        )}
-        {withdrawals.map((id) => (
-          <p key={id} role="status">
-            <code>{id}</code>{' '}
-            <button disabled={busy} onClick={() => withdraw(id)}>
-              {t('inputRestore')}
-            </button>
-          </p>
+      {/* Until the request ends, whether it was accepted is still to come. */}
+      {pending && !busy && (
+        <div className="info-notice" role="status">
+          <span>{t('submissionUncertain')}</span>
+          <q>{pending.Request.Input}</q>
+          <button onClick={retry}>{t('inputRetry')}</button>
+        </div>
+      )}
+      {!busy &&
+        withdrawals.map((id) => (
+          <div key={id} className="info-notice" role="status">
+            <span>{t('inputRestore')}</span>
+            <button onClick={() => withdraw(id)}>{t('retry')}</button>
+          </div>
         ))}
-        {list?.BlockedReason && <p role="status">{t('inputHold', { Code: list.BlockedReason })}</p>}
-        {list?.Pending.length === 0 && <p>{t('inputEmpty')}</p>}
-        {list?.Pending.map((item) => (
-          <article key={item.Id} data-input-id={item.Id}>
-            <code>{item.Id}</code>
-            <span>
-              {' '}
-              ·{' '}
-              {t(
-                item.Request.Priority === 'Now'
-                  ? 'inputNow'
-                  : item.Request.Priority === 'Next'
-                    ? 'inputNext'
-                    : 'inputLater',
+      {waiting.length > 0 && (
+        <ul>
+          {waiting.map((item) => (
+            <li key={item.Id} data-input-id={item.Id}>
+              <p>{item.Request.Input}</p>
+              <small>
+                {item.Source
+                  ? sourceLabel(item.Source, t)
+                  : t(item.Request.WhenOnline ? 'inputWhenOnline' : priorities[item.Request.Priority])}
+              </small>
+              {!item.Source && (
+                <button
+                  type="button"
+                  className="icon-button"
+                  disabled={busy}
+                  aria-label={t('inputRestore')}
+                  title={t('inputRestore')}
+                  onClick={() => withdraw(item.Id)}
+                >
+                  <Icon name="close" />
+                </button>
               )}
-              {item.Request.WhenOnline && ` · ${t('inputWhenOnline')}`}
-            </span>
-            {item.Source && <p>{sourceLabel(item.Source, t)}</p>}
-            <pre>{item.Request.Input}</pre>
-            {!item.Source && (
-              <button disabled={busy} onClick={() => withdraw(item.Id)}>
-                {t('inputRestore')}
-              </button>
-            )}
-          </article>
-        ))}
-        {!!list?.Recent.length && (
-          <details>
-            <summary>{t('details')}</summary>
-            {list.Recent.map((item) => (
-              <p key={item.Id}>
-                <code>{item.Id}</code> · {stateText(t, item.State)}
-                {item.RunId && (
-                  <>
-                    {' '}
-                    · {t('runId')}: <code>{item.RunId}</code>
-                  </>
-                )}
-              </p>
-            ))}
-          </details>
-        )}
-      </details>
+            </li>
+          ))}
+        </ul>
+      )}
+      {waiting.length > 0 && list?.BlockedReason && <p role="status">{t('inputHold', { Code: list.BlockedReason })}</p>}
     </section>
   );
 }

@@ -15,17 +15,15 @@ export function useJobs(
   session: string,
   revision: number,
   report: (error: unknown) => void,
-  initialJob = '',
-  standalone = false,
-  fixedJob = false,
+  { job: initialJob = '', listed = false, live = true }: { job?: string; listed?: boolean; live?: boolean } = {},
 ) {
-  const [open, setOpen] = useState(standalone || Boolean(initialJob)),
-    [list, setList] = useState<JobList>({ Items: [] }),
+  const [list, setList] = useState<JobList>({ Items: [] }),
     [selected, setSelected] = useState(initialJob),
     [job, setJob] = useState<JobView | null>(null),
     [chunks, setChunks] = useState<JobOutputChunk[]>([]),
     [page, setPage] = useState<JobOutputPage | null>(null),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [paged, setPaged] = useState(false);
   const [note, setNote] = useState(''),
     [outcome, setOutcome] = useState(''),
     [notice, setNotice] = useState<SessionInput | null>(null);
@@ -35,7 +33,7 @@ export function useJobs(
     before = useRef<string | undefined>(undefined),
     reload = useRef(() => {});
   useEffect(() => {
-    if (!open) return;
+    if (!live) return;
     let alive = true,
       loading = false;
     async function refresh() {
@@ -43,7 +41,7 @@ export function useJobs(
       loading = true;
       const listCursor = before.current;
       try {
-        if (!fixedJob) {
+        if (listed) {
           const value = await api.request(
             route('ListJobs', { SessionId: session }, listCursor ? { Before: listCursor } : undefined),
           );
@@ -100,11 +98,12 @@ export function useJobs(
       clearInterval(timer);
       reload.current = () => {};
     };
-  }, [api, session, open, report, fixedJob]);
+  }, [api, session, live, report, listed]);
   useEffect(() => {
     reload.current();
   }, [revision]);
   function select(id: string) {
+    if (id === idRef.current) return;
     selectionEpoch.current++;
     idRef.current = id;
     cursor.current = '0';
@@ -119,10 +118,12 @@ export function useJobs(
   }
   function older() {
     before.current = list.NextCursor;
+    setPaged(true);
     reload.current();
   }
   function latest() {
     before.current = undefined;
+    setPaged(false);
     reload.current();
   }
   async function resume() {
@@ -194,8 +195,6 @@ export function useJobs(
   }
   return {
     refresh: () => reload.current(),
-    open,
-    setOpen,
     list,
     selected,
     select,
@@ -207,6 +206,7 @@ export function useJobs(
     busy,
     older,
     latest,
+    paged,
     cancel,
     resume,
     reconcile,

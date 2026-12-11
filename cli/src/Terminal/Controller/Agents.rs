@@ -48,6 +48,7 @@ impl App {
                 .ok_or_else(|| Failure::New("Submission.Empty", "No pending Agent operation"))?
         };
         self.Pending = true;
+        self.Submitting = true;
         let Client = self.Client.clone();
         self.Jobs.spawn(async move {
             Reply {

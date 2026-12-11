@@ -41,10 +41,10 @@ try {
         assert.equal(readFileSync(work+'/'+path,'utf8'),'Armillary 星月 ē');
         const result=after.messages.flatMap(m=>m.blocks).filter(b=>b.toolResult?.name==='Exec').at(-1).toolResult;
         assert.equal(result.receipt.command.exitCode,action==='nonzero'?7:0);assert.equal(result.isError,action==='nonzero');
-        await page.locator('.tool-event[data-receipt="command"]').last().click();await page.locator('.command-receipt').first().waitFor();await page.locator('.session-inspector[open] .inspector-head button').click();
+        await page.locator('.tool-event[data-receipt="command"]').last().click();await page.locator('.command-receipt').first().waitFor();await page.locator('.session-inspector[open] .inspector-close').click();
       }
     }
-    await page.reload();await chooseSession(page,session.id);await page.locator('.tool-event[data-receipt="command"]').last().click();await page.locator('.command-receipt').first().waitFor();await page.locator('.session-inspector[open] .inspector-head button').click();
+    await page.reload();await chooseSession(page,session.id);await page.locator('.tool-event[data-receipt="command"]').last().click();await page.locator('.command-receipt').first().waitFor();await page.locator('.session-inspector[open] .inspector-close').click();
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
     await page.screenshot({path:evidence+`/command-receipt-${language}.png`,fullPage:true});
     reports.push({language,passed:true,approveNonzeroDeny:true,digestBound:true,missingOrWrongDigestRejected:true,receiptSurvivesReload:true,offlineResources:true});await context.close();

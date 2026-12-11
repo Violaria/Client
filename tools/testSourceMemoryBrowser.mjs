@@ -30,7 +30,7 @@ try{
   await page.reload();await openModule(page,t('sourceMemoryTitle'));await pick(page,page.getByRole('combobox',{name:t('sourceMemoryArchives'),exact:true}),'browser@1');
   await expect(item).toHaveCount(1);await item.getByRole('button',{name:t('sourceMemoryDelete'),exact:true}).click();await page.locator('dialog.memory-confirm').getByRole('button',{name:t('sourceMemoryDelete'),exact:true}).click();await expect(item).toContainText(t('stateDeleted'));
   await openModule(page,t('sessions'));await chooseSession(page,session);
-  await inspectSession(page,'configuration');
+  await inspectSession(page,'overview');
   const selection=page.locator('.conversation details.context-measurement').filter({has:page.locator('summary').filter({hasText:t('sourceMemoryTitle')})});await selection.locator('summary').click();await expect(selection).toContainText(t('sourceMemoryTransient'));
   const overflow=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,items:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(e=>({tag:e.tagName,cls:e.className,width:e.getBoundingClientRect().width}))}));await page.screenshot({path:evidence+`/source-memory-context-${language}.png`,fullPage:true});assert(overflow.scroll<=overflow.width+1,JSON.stringify(overflow));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
   reports.push({language,importReadDelete:true,indexProgress:true,lexicalSearch:true,reload:true,frozenContributionVisible:true,noExternalResources:true,randomUuidFallback:true});await context.close();

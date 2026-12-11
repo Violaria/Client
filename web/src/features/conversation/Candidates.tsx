@@ -44,7 +44,7 @@ export function Candidates({
     (s.Owner.Kind !== 'Run' ||
       runs.some((r) => s.Owner.Kind === 'Run' && r.Id === s.Owner.RunId && r.State === 'Running'));
   const waiting = page?.Items.some((s) => !s.CandidateId) ?? false;
-  if (page && !page.Items.length && !pending && !after && !attempt) return null;
+  if (!page?.Items.length && !pending && !after && !attempt) return null;
   return (
     <section className="model-candidates" aria-label={t('candidates')}>
       <details open={opened || waiting || !!pending} onToggle={(e) => setOpened(e.currentTarget.open)}>
@@ -89,7 +89,7 @@ export function Candidates({
           )}
         </div>
         {!page ? (
-          <p>{t('loading')}</p>
+          <p className="late">{t('loading')}</p>
         ) : !page.Items.length ? (
           <p>{t('candidateEmpty')}</p>
         ) : (
@@ -138,7 +138,7 @@ export function Candidates({
             </article>
           ))
         )}
-        {attempt && !detail && <p>{t('loading')}</p>}
+        {attempt && !detail && <p className="late">{t('loading')}</p>}
         {detail && (
           <section aria-label={t('candidateShow')}>
             <h3>{t('candidateShow')}</h3>

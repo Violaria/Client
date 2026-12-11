@@ -1,3 +1,4 @@
+import { Icon } from '../../app/Menu.tsx';
 import { useState } from 'react';
 import type { ResearchCapabilities } from '@armillary/protocol';
 import type { Translate } from '../../l10n.ts';
@@ -31,8 +32,16 @@ export function ResearchCatalog({
           <h2>{t('researchOverview')}</h2>
         </div>
         <div className="editor-actions">
-          <button type="button" disabled={busy} onClick={() => void reload()}>
-            {t('refresh')}
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={t('refresh')}
+            title={t('refresh')}
+            aria-busy={busy}
+            disabled={busy}
+            onClick={() => void reload()}
+          >
+            <Icon name="refresh" />
           </button>
         </div>
       </header>

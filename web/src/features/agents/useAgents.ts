@@ -189,12 +189,12 @@ function draftMutation(operation: 'start' | 'continue' | 'send', draft: Draft, a
     WaitMs: draft.mode === 'Foreground' ? FOREGROUND_WAIT_MS : 0,
   };
   if (operation === 'start') {
-    return { operation, Request: { ...common, Agent: draft.alias, ContextMode: draft.contextMode } };
+    return { operation, request: { ...common, Agent: draft.alias, ContextMode: draft.contextMode } };
   }
   if (operation === 'continue') {
-    return { operation, agent, Request: common };
+    return { operation, agent, request: common };
   }
-  return { operation, agent, Request: { Input: draft.input } };
+  return { operation, agent, request: { Input: draft.input } };
 }
 
 /** A page of activities with one approval replaced by its decided state. */
@@ -273,20 +273,22 @@ function useAgentStore(api: Api, session: string, snapshot: SessionSnapshot, rep
   return { state, alive, ready, pending, draft, definitions, aliases, edit, syncPending };
 }
 
-/** Runs one command at a time. A command started while another runs is dropped; a failure is reported; `settled` runs after either outcome. */
+/** Runs one command at a time. A command started while another runs is dropped; a failure is reported; `settled` runs after either outcome. Answers whether it succeeded. */
 function useExclusive(alive: RefObject<boolean>, report: Report, settled: () => void) {
   const gate = useRef(false);
   const [busy, setBusy] = useState(false);
-  async function guard(action: () => Promise<void>) {
+  async function guard(action: () => Promise<void>): Promise<boolean> {
     if (gate.current) {
-      return;
+      return false;
     }
     gate.current = true;
     setBusy(true);
     try {
       await action();
+      return true;
     } catch (error) {
       report(error);
+      return false;
     } finally {
       try {
         settled();
@@ -456,7 +458,7 @@ export function useAgents(api: Api, session: string, revision: string, snapshot:
         operation: 'reconcile',
         agent,
         execution: execution.Id,
-        Request: { ActivityId: item.Id, Note: entry.note, Result: investigationResult(entry.result) },
+        request: { ActivityId: item.Id, Note: entry.note, Result: investigationResult(entry.result) },
       });
     });
   return {

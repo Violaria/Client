@@ -302,7 +302,10 @@ pub fn Hooks(Value: &Value, Locale: &Locale, Limit: Option<usize>) -> Result<Tex
                 (HookEvent::PreToolUse | HookEvent::PostToolUse, None) => Locale.T(M::HookAllTools),
                 _ => "—".into(),
             }),
-            Cell(Item.Workspaces.join(", ")),
+            Cell(match Item.Workspaces {
+                Some(Workspaces) => Workspaces.join(", "),
+                None => Locale.T(M::HookAllWorkspaces),
+            }),
             Cell(Item.TimeoutSeconds.to_string()),
         ]);
     }
@@ -560,7 +563,7 @@ pub fn Candidates(Value: &Value, Locale: &Locale, Limit: Option<usize>) -> Resul
         }
     }
     if let Some(Next) = Value["NextSequence"].as_u64() {
-        Output.Row(vec![Dim(format!("/candidate List {Next}"))]);
+        Output.Row(vec![Dim(format!("/candidate list {Next}"))]);
     }
     Ok(Output)
 }

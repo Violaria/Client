@@ -1,3 +1,4 @@
+import { Icon } from '../../app/Menu.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { McpConnectionView, McpDiscovery } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
@@ -48,12 +49,20 @@ export function Mcp({ api, t, report }: { api: Api; t: Translate; report: (error
             <h1>{t('mcpTitle')}</h1>
           </div>
           <div className="editor-actions">
-            <button type="button" disabled={busy} onClick={() => void load()}>
-              {t('refresh')}
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t('refresh')}
+              title={t('refresh')}
+              aria-busy={busy}
+              disabled={busy}
+              onClick={() => void load()}
+            >
+              <Icon name="refresh" />
             </button>
           </div>
         </header>
-        {!busy && !items.length && <p className="muted">{t('mcpEmpty')}</p>}
+        {!busy && !items.length && <p className="muted late">{t('mcpEmpty')}</p>}
         <div className="mcp-grid" aria-busy={busy}>
           {items.map((item) => (
             <article className="mcp-card" key={item.Id}>

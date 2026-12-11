@@ -125,9 +125,10 @@ pub(super) async fn Open(
     ];
     let Words: Vec<_> = Words.iter().map(|Word| Quoted(Word)).collect();
     let Script = format!(
-        "cd && k=\"$PWD/{TokenFile}\" && p=\"$PWD/{Program}\" && trap 'rm -f \"$k\"' EXIT && cd {} && ARMILLARY_KEY_FILE=\"$k\" \"$p\" {}",
+        "cd && k=\"$PWD/{TokenFile}\" && p=\"$PWD/{Program}\" && trap 'rm -f \"$k\"' EXIT && cd {} && {BackgroundVariable}=Off ARMILLARY_KEY_FILE=\"$k\" \"$p\" {}",
         Directory(Opening.Directory),
-        Words.join(" ")
+        Words.join(" "),
+        BackgroundVariable = super::Computer::BackgroundVariable,
     );
     let mut Child = Command::new("ssh")
         .args([

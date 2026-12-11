@@ -1,4 +1,6 @@
+import { Icon } from '../../app/Menu.tsx';
 import { Select } from '../../app/Select.tsx';
+import { Fold } from '../inspector/parts.tsx';
 import { useEffect, useState } from 'react';
 import type { PromptDefinition, PromptSnapshot } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
@@ -106,7 +108,11 @@ export function PromptComparison({ api, report, reference, t }: Props & { refere
         </label>
         <button disabled={!valid || busy}>{t('promptCompare')}</button>
       </form>
-      {busy && <p role="status">{t('loading')}</p>}
+      {busy && (
+        <p className="late" role="status">
+          {t('loading')}
+        </p>
+      )}
       {failed && <p role="status">{t('promptComparisonUnavailable')}</p>}
       {pair && (
         <section>
@@ -140,23 +146,23 @@ export function PromptComparison({ api, report, reference, t }: Props & { refere
 export function FrozenPrompt({ api, t, report, purpose, prompt }: Props & { purpose: string; prompt: PromptSnapshot }) {
   const { Reference: reference } = prompt;
   return (
-    <article className="frozen-prompt">
-      <h4>
-        <code>{purpose}</code> ·{' '}
-        <code>
-          {reference.Id}@{reference.Revision} · {reference.Language ?? t('promptUnlabelled')}
-        </code>
-      </h4>
-      <p className="prompt-hash">
-        SHA-256 · <code>{prompt.Sha256}</code>
-      </p>
-      <details>
-        <summary>{t('promptRendered')}</summary>
-        <pre>{displayPrompt(prompt.Content)}</pre>
-      </details>
+    <details className="frozen-prompt" name="frozen-prompt">
+      <summary>
+        <span className="info-text">
+          <span className="info-title">{purpose}</span>
+          <small>
+            {reference.Id}@{reference.Revision}
+          </small>
+        </span>
+        {reference.Language && <span className="tag">{reference.Language}</span>}
+        <Icon name="next" />
+      </summary>
+      <pre>{displayPrompt(prompt.Content)}</pre>
       {api.holds('Configuration:Read') && (
-        <PromptComparison key={JSON.stringify(reference)} api={api} t={t} report={report} reference={reference} />
+        <Fold label={t('promptCompare')}>
+          <PromptComparison key={JSON.stringify(reference)} api={api} t={t} report={report} reference={reference} />
+        </Fold>
       )}
-    </article>
+    </details>
   );
 }

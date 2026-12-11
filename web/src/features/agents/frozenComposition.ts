@@ -9,19 +9,30 @@ import type {
   ConfigRef,
 } from '@armillary/protocol';
 
+/** A configuration as a snapshot froze it: its ID and, when the snapshot recorded it, its revision. */
+export interface Frozen {
+  Id: string;
+  Revision?: number;
+}
+
 export interface FrozenAgent {
-  reference: ConfigRef;
+  reference: Frozen;
   model: ResolvedModel;
   route?: GatewayRouteSnapshot;
   prompts: ReadonlyArray<{ purpose: string; binding: PromptBinding; saved?: PromptSnapshot }>;
   tools: ReadonlyArray<{ name: string; definition?: ToolDefinition; approval: boolean }>;
   nativeTools: readonly NativeToolPermission[];
-  skills: Readonly<Record<string, ConfigRef>>;
+  skills: Readonly<Record<string, Frozen>>;
   delegates: readonly string[];
 }
 
-export function frozenVersion(reference: ConfigRef): string {
-  return `${reference.Id}@${reference.Revision}`;
+export function frozenVersion(reference: Frozen): string {
+  return reference.Revision === undefined ? reference.Id : `${reference.Id}@${reference.Revision}`;
+}
+
+/** A reference of a snapshot's configurations with the revision the snapshot recorded for it. */
+export function frozen(snapshot: SessionSnapshot, kind: string, reference: ConfigRef): Frozen {
+  return { Id: reference.Id, Revision: snapshot.ConfigurationRevisions?.[kind]?.[reference.Id] };
 }
 
 export function frozenComposition(snapshot: SessionSnapshot) {
@@ -32,7 +43,7 @@ export function frozenComposition(snapshot: SessionSnapshot) {
   const approval = new Set(recipe.Permissions.RequireApproval);
   const tools = (names: readonly string[]) =>
     names.map((name) => ({ name, definition: toolDefinitions.get(name), approval: approval.has(name) }));
-  const route = (binding: ConfigRef) => snapshot.GatewayRoutes?.[frozenVersion(binding)];
+  const route = (binding: Frozen) => snapshot.GatewayRoutes?.[frozenVersion(binding)];
   const primary: FrozenAgent = {
     reference: recipe,
     model: { Binding: snapshot.Binding, Instance: snapshot.Instance },
@@ -44,11 +55,17 @@ export function frozenComposition(snapshot: SessionSnapshot) {
     })),
     tools: tools(recipe.Permissions.AllowedTools),
     nativeTools: recipe.Permissions.NativeTools ?? [],
-    skills: recipe.SkillBindings ?? {},
+    skills: Object.fromEntries(
+      Object.entries(recipe.SkillBindings ?? {}).map(([alias, reference]) => [
+        alias,
+        frozen(snapshot, 'Skills', reference),
+      ]),
+    ),
     delegates: [...roles.keys()],
   };
-  const children = new Map<string, { reference: ConfigRef; agent?: FrozenAgent }>();
-  for (const [alias, reference] of roles) {
+  const children = new Map<string, { reference: Frozen; agent?: FrozenAgent }>();
+  for (const [alias, role] of roles) {
+    const reference = frozen(snapshot, 'Agents', role);
     const resolved = definitions.get(alias);
     if (!resolved) {
       children.set(alias, { reference });

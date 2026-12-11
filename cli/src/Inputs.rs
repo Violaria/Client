@@ -10,7 +10,11 @@ use ArmillaryProtocol::{InputPriority, SessionInputRequest};
 use serde_json::{Value, json};
 
 pub fn Priority(Text: &str) -> Result<InputPriority> {
-    serde_json::from_value(json!(Text))
+    let Declared = ["Now", "Next", "Later"]
+        .into_iter()
+        .find(|Name| Name.eq_ignore_ascii_case(Text))
+        .unwrap_or(Text);
+    serde_json::from_value(json!(Declared))
         .map_err(|_| Failure::New("Input.Priority", "Expected now, next or later"))
 }
 pub fn SourceLabel(Source: &Value) -> Option<M<'_>> {

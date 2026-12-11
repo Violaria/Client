@@ -40,7 +40,7 @@ function ModelNode({ agent, t }: { agent: FrozenAgent } & Props) {
                 {agent.route.Route.Candidates.map((candidate) => (
                   <li key={candidate.Id}>
                     <code>
-                      {candidate.Id} · {frozenVersion(candidate.Target.Reference)}
+                      {candidate.Id} · {candidate.Target.Reference.Id}
                     </code>
                   </li>
                 ))}
@@ -67,7 +67,7 @@ function BindingNodes({ agent, t }: { agent: FrozenAgent } & Props) {
           ) : (
             binding.Reference && (
               <p>
-                <code>{frozenVersion(binding.Reference)}</code>
+                <code>{saved ? frozenVersion(saved.Reference) : binding.Reference.Id}</code>
               </p>
             )
           )}
@@ -126,8 +126,7 @@ export function CompositionGraph({ snapshot, t }: { snapshot: SessionSnapshot } 
   const selected = alias !== null && children.has(alias) ? alias : null;
   const agent = selected === null ? primary : children.get(selected)?.agent;
   return (
-    <details className="agent-graph">
-      <summary>{t('agentGraphTitle')}</summary>
+    <section className="agent-graph" aria-label={t('agentGraphTitle')}>
       <div className="agent-graph-primary">
         <button type="button" aria-pressed={selected === null} onClick={() => choose(null)}>
           <strong>Deferent</strong> <code>{frozenVersion(primary.reference)}</code>
@@ -147,11 +146,8 @@ export function CompositionGraph({ snapshot, t }: { snapshot: SessionSnapshot } 
           </ul>
         </div>
       )}
-      <section
-        className="agent-graph-selection"
-        aria-label={t('agentGraphBindings', { Agent: selected ?? 'Deferent' })}
-      >
-        <h4>{t('agentGraphBindings', { Agent: selected ?? 'Deferent' })}</h4>
+      <section className="agent-graph-selection" aria-label={t('agentGraphBindings')}>
+        <h4>{t('agentGraphBindings')}</h4>
         {agent ? (
           <>
             {selected !== null && agent.delegates.length > 0 && (
@@ -174,6 +170,6 @@ export function CompositionGraph({ snapshot, t }: { snapshot: SessionSnapshot } 
           <p>{t('agentGraphMissing')}</p>
         )}
       </section>
-    </details>
+    </section>
   );
 }

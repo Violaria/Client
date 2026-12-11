@@ -18,6 +18,7 @@ import {
   setAccess,
   setEnabled,
 } from './client.ts';
+import { confirmAction } from '../../app/Confirm.tsx';
 
 type Grants = Record<(typeof resources)[number], string>;
 const noGrants: Grants = { Models: '', Recipes: '', Workspaces: '' };
@@ -392,9 +393,9 @@ export function Access({ api, t, report }: { api: Api; t: Translate; report: (er
     const shown = items.find((principal) => principal.Id === id) ?? items[0];
     if (shown) await open(shown);
   }
-  function revoke(principal: PrincipalView, key: KeyView) {
+  async function revoke(principal: PrincipalView, key: KeyView) {
     const question = key.KeyId === currentKey ? 'keyRevokeCurrent' : 'keyRevokeConfirm';
-    if (!confirm(t(question, { Key: key.Name }))) return;
+    if (!(await confirmAction(t(question, { Key: key.Name }), t('keyRevoke')))) return;
     void act(async () => {
       await revokeKey(api, principal.Id, key.KeyId);
       toast(t('keyRevoked', { Name: key.Name }));

@@ -8,66 +8,68 @@ import { storedLanguage } from '../src/l10n.ts';
 import { SseDecoder, validateSnapshot } from '../src/protocol.ts';
 
 const snapshot = {
-  session: {
-    id: 's',
-    state: 'active',
-    recipe: { id: 'recipe', revision: 1 },
-    workspaceId: 'w',
-    createdAt: '2026-11-05T00:00:00Z',
-    cursor: '1',
-    lifetime: 'persistent',
-    activity: 'idle',
+  Session: {
+    Id: 's',
+    State: 'Active',
+    Recipe: { Id: 'recipe', Revision: 1 },
+    WorkspaceId: 'w',
+    CreatedAt: '2026-11-05T00:00:00Z',
+    Cursor: '1',
+    Lifetime: 'Persistent',
+    Activity: 'Idle',
   },
-  cursor: '1',
-  messages: [],
-  runs: [],
-  approvals: [],
-  configSnapshot: sessionSnapshot,
+  Cursor: '1',
+  Messages: [],
+  Runs: [],
+  Approvals: [],
+  ConfigSnapshot: sessionSnapshot,
 };
 const frame = (kind, data) => new TextEncoder().encode(`event: ${kind}\ndata: ${JSON.stringify(data)}\n\n`);
 
 test('a snapshot whose pinned configuration misses a required member is invalid', () => {
-  assert.equal(validateSnapshot(structuredClone(snapshot)).configSnapshot.recipe.id, 'recipe');
-  const { toolDefinitions: _toolDefinitions, ...withoutTools } = sessionSnapshot;
-  const { recipe: _recipe, ...withoutRecipe } = sessionSnapshot;
+  assert.equal(validateSnapshot(structuredClone(snapshot)).ConfigSnapshot.Recipe.Id, 'recipe');
+  const { ToolDefinitions: _toolDefinitions, ...withoutTools } = sessionSnapshot;
+  const { Recipe: _recipe, ...withoutRecipe } = sessionSnapshot;
   for (const configSnapshot of [undefined, null, {}, withoutTools, withoutRecipe]) {
-    assert.throws(() => validateSnapshot({ ...snapshot, configSnapshot }), { code: 'protocol.invalid' });
+    assert.throws(() => validateSnapshot({ ...snapshot, ConfigSnapshot: configSnapshot }), {
+      code: 'Protocol.Invalid',
+    });
   }
 });
 
 test('a stream fault frame without a code is invalid and never takes a substitute code', () => {
-  assert.throws(() => new SseDecoder().push(frame('protocol.error', { code: 'events.gap', params: {} })), {
-    code: 'events.gap',
+  assert.throws(() => new SseDecoder().push(frame('Protocol.Error', { Code: 'Events.Gap', Params: {} })), {
+    code: 'Events.Gap',
   });
-  for (const data of [{}, { code: 7 }, { params: {} }, null, 'events.gap']) {
-    assert.throws(() => new SseDecoder().push(frame('protocol.error', data)), { code: 'protocol.invalid' });
+  for (const data of [{}, { Code: 7 }, { Params: {} }, null, 'Events.Gap']) {
+    assert.throws(() => new SseDecoder().push(frame('Protocol.Error', data)), { code: 'Protocol.Invalid' });
   }
 });
 
 test('a model delta carries text and is keyed by its Run', () => {
-  assert.deepEqual(modelDelta({ type: 'model.text', runId: 'r', payload: { text: 'a' } }), {
+  assert.deepEqual(modelDelta({ Type: 'Model.Text', RunId: 'r', Payload: { Text: 'a' } }), {
     run: 'r',
     field: 'text',
     text: 'a',
   });
-  assert.equal(modelDelta({ type: 'model.reasoning', runId: 'r', payload: { text: 'a' } }).field, 'reasoning');
-  assert.equal(modelDelta({ type: 'model.text', payload: { text: 'a' } }).run, '');
-  assert.throws(() => modelDelta({ type: 'model.text', runId: 'r', payload: {} }), { code: 'protocol.invalid' });
-  assert.throws(() => modelDelta({ type: 'model.text', runId: 'r', payload: null }), { code: 'protocol.invalid' });
+  assert.equal(modelDelta({ Type: 'Model.Reasoning', RunId: 'r', Payload: { Text: 'a' } }).field, 'reasoning');
+  assert.equal(modelDelta({ Type: 'Model.Text', Payload: { Text: 'a' } }).run, '');
+  assert.throws(() => modelDelta({ Type: 'Model.Text', RunId: 'r', Payload: {} }), { code: 'Protocol.Invalid' });
+  assert.throws(() => modelDelta({ Type: 'Model.Text', RunId: 'r', Payload: null }), { code: 'Protocol.Invalid' });
 });
 
 test('a stored language preference is a registered tag or absent', () => {
   assert.equal(storedLanguage(null), null);
   assert.equal(storedLanguage('zh-Hans'), 'zh-Hans');
   for (const stored of ['', 'EN', 'zh', 'xx', '{}']) {
-    assert.throws(() => storedLanguage(stored), { code: 'submission.storage' });
+    assert.throws(() => storedLanguage(stored), { code: 'Submission.Storage' });
   }
 });
 
 test('a transient transfer without a Session or a submission key cannot be submitted', () => {
-  assert.deepEqual(transientDelivery({ sessionId: 's', submissionKey: 'k' }), { session: 's', key: 'k' });
-  assert.throws(() => transientDelivery({ sessionId: 's' }), { code: 'protocol.invalid' });
-  assert.throws(() => transientDelivery({ submissionKey: 'k' }), { code: 'protocol.invalid' });
+  assert.deepEqual(transientDelivery({ SessionId: 's', SubmissionKey: 'k' }), { session: 's', key: 'k' });
+  assert.throws(() => transientDelivery({ SessionId: 's' }), { code: 'Protocol.Invalid' });
+  assert.throws(() => transientDelivery({ SubmissionKey: 'k' }), { code: 'Protocol.Invalid' });
 });
 
 test('a stored queue or Cron intent without a numeric attempt count is corrupt', () => {
@@ -78,11 +80,14 @@ test('a stored queue or Cron intent without a numeric attempt count is corrupt',
     removeItem: (key) => values.delete(key),
   };
   const state = new ClientState(storage, 'host', 'tab');
-  const intent = { schemaVersion: 1, scope: 'host', session: 's', key: 'k' };
+  const intent = { SchemaVersion: 1, Scope: 'host', Session: 's', Key: 'k' };
   for (const attempts of [undefined, '1', -1, 1.5]) {
-    storage.setItem(state.key('input-pending', 's'), JSON.stringify({ ...intent, attempts, request: { input: 'a' } }));
-    assert.throws(() => state.inputPending('s'), { code: 'submission.storage' });
-    storage.setItem(state.key('cron-pending', 's'), JSON.stringify({ ...intent, attempts, request: {} }));
-    assert.throws(() => state.cronPending('s'), { code: 'submission.storage' });
+    storage.setItem(
+      state.key('input-pending', 's'),
+      JSON.stringify({ ...intent, Attempts: attempts, Request: { Input: 'a' } }),
+    );
+    assert.throws(() => state.inputPending('s'), { code: 'Submission.Storage' });
+    storage.setItem(state.key('cron-pending', 's'), JSON.stringify({ ...intent, Attempts: attempts, Request: {} }));
+    assert.throws(() => state.cronPending('s'), { code: 'Submission.Storage' });
   }
 });

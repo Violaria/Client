@@ -31,14 +31,17 @@ export function useCrons(api: Api, session: string, revision: string, report: (e
       setCurrent((old) => (old ? ([...v.Items, ...v.Recent].find((t) => t.Id === old.Id) ?? old) : null));
     }
   }
-  async function guard(fn: () => Promise<void>) {
-    if (gate.current) return;
+  /** Runs one command at a time; answers whether it succeeded. */
+  async function guard(fn: () => Promise<void>): Promise<boolean> {
+    if (gate.current) return false;
     gate.current = true;
     setBusy(true);
     try {
       await fn();
+      return true;
     } catch (e) {
       report(e);
+      return false;
     } finally {
       try {
         // The store exists once the tab identity resolves, and its pending intent is read then; before that none is shown.
@@ -102,11 +105,11 @@ export function useCrons(api: Api, session: string, revision: string, report: (e
       setCurrent(v);
       await refresh();
     });
-  const mutate = (item: SessionCronView, op: 'delete' | 'run' | 'skip') =>
+  const mutate = (item: SessionCronView, op: 'Delete' | 'Run' | 'Skip') =>
     guard(async () => {
       const owner = { SessionId: session, CronId: item.Id };
       const value =
-        op === 'delete'
+        op === 'Delete'
           ? await api.request(route('DeleteSessionCron', owner))
           : await api.request(route('DecideSessionCron', owner), { Action: op });
       const v = receipt(value, session, item.Id);

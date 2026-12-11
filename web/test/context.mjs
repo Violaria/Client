@@ -5,46 +5,46 @@ import { validateSnapshot, Projection } from '../src/protocol.ts';
 import { translator } from '../src/l10n.ts';
 import { eventEffect } from '../src/app/events.ts';
 const measurement = {
-  requestId: 'r',
-  binding: { id: 'b', revision: 1 },
-  source: 'vllmTokenize',
-  inputTokens: 80,
-  reservedOutputTokens: 20,
-  configuredContextTokens: 128,
-  effectiveContextTokens: 100,
-  remainingInputTokens: 0,
-  fits: true,
+  RequestId: 'r',
+  Binding: { Id: 'b', Revision: 1 },
+  Source: 'VllmTokenize',
+  InputTokens: 80,
+  ReservedOutputTokens: 20,
+  ConfiguredContextTokens: 128,
+  EffectiveContextTokens: 100,
+  RemainingInputTokens: 0,
+  Fits: true,
 };
 const snapshot = {
-  cursor: '1',
-  session: {
-    id: 's',
-    state: 'active',
-    recipe: { id: 'a', revision: 1 },
-    workspaceId: 'w',
-    createdAt: 'x',
-    cursor: '1',
-    lifetime: 'persistent',
-    activity: 'idle',
+  Cursor: '1',
+  Session: {
+    Id: 's',
+    State: 'Active',
+    Recipe: { Id: 'a', Revision: 1 },
+    WorkspaceId: 'w',
+    CreatedAt: 'x',
+    Cursor: '1',
+    Lifetime: 'Persistent',
+    Activity: 'Idle',
   },
-  runs: [],
-  messages: [],
-  approvals: [],
-  configSnapshot: sessionSnapshot,
+  Runs: [],
+  Messages: [],
+  Approvals: [],
+  ConfigSnapshot: sessionSnapshot,
 };
 test('optional observation survives snapshot validation; malformed source and counts fail', () => {
-  assert.equal(validateSnapshot(snapshot).contextMeasurement, undefined);
-  assert.deepEqual(validateSnapshot({ ...snapshot, contextMeasurement: measurement }).contextMeasurement, measurement);
-  assert.throws(() => validateSnapshot({ ...snapshot, contextMeasurement: { ...measurement, inputTokens: -1 } }));
-  assert.throws(() => validateSnapshot({ ...snapshot, contextMeasurement: { ...measurement, source: 'unknown' } }));
+  assert.equal(validateSnapshot(snapshot).ContextMeasurement, undefined);
+  assert.deepEqual(validateSnapshot({ ...snapshot, ContextMeasurement: measurement }).ContextMeasurement, measurement);
+  assert.throws(() => validateSnapshot({ ...snapshot, ContextMeasurement: { ...measurement, InputTokens: -1 } }));
+  assert.throws(() => validateSnapshot({ ...snapshot, ContextMeasurement: { ...measurement, Source: 'unknown' } }));
   const event = {
-    protocolVersion: '2.0',
-    sessionId: 's',
-    runId: 'r',
-    sequence: '2',
-    eventId: 's:2',
-    type: 'extension.context.measured',
-    payload: measurement,
+    ProtocolVersion: '3.0',
+    SessionId: 's',
+    RunId: 'r',
+    Sequence: '2',
+    EventId: 's:2',
+    Type: 'Extension.Context.Measured',
+    Payload: measurement,
   };
   assert.equal(new Projection('s', '1').accept(event), true);
   assert.throws(() => new Projection('other', '1').accept(event));
@@ -52,12 +52,12 @@ test('optional observation survives snapshot validation; malformed source and co
 
 test('a settings event advances the projection and reloads the snapshot', () => {
   const event = {
-    protocolVersion: '2.0',
-    sessionId: 's',
-    sequence: '2',
-    eventId: 's:2',
-    type: 'session.settings',
-    payload: { revision: 1, controls: { temperature: 0.4 }, instructionsMode: 'append' },
+    ProtocolVersion: '3.0',
+    SessionId: 's',
+    Sequence: '2',
+    EventId: 's:2',
+    Type: 'Session.Settings',
+    Payload: { Revision: 1, Controls: { temperature: 0.4 }, InstructionsMode: 'Append' },
   };
   assert.equal(new Projection('s', '1').accept(event), true);
   assert.equal(eventEffect(event, '1'), 'snapshot');
@@ -70,37 +70,37 @@ test('all languages identify previous request, tokenizer and estimate independen
     assert(t('contextSourceEstimate').includes('UTF-8'));
     assert(t('contextSourceVllmRender').includes('vLLM'));
     assert(t('contextSourceVllmLowerBound').includes('vLLM'));
-    const detail = t('contextDetail', { input: '80', output: '20', limit: '100', remaining: '0' });
+    const detail = t('contextDetail', { Input: '80', Output: '20', Limit: '100', Remaining: '0' });
     for (const number of ['80', '20', '100', '0']) assert(detail.includes(number));
   }
 });
 test('native renderer overflow remains a non-fitting lower bound after reconnect', () => {
-  const lower = { ...measurement, source: 'vllmRenderLowerBound', inputTokens: 129, fits: false };
-  assert.deepEqual(validateSnapshot({ ...snapshot, contextMeasurement: lower }).contextMeasurement, lower);
-  assert.throws(() => validateSnapshot({ ...snapshot, contextMeasurement: { ...lower, fits: true } }));
-  assert.throws(() => validateSnapshot({ ...snapshot, contextMeasurement: { ...lower, remainingInputTokens: 1 } }));
+  const lower = { ...measurement, Source: 'VllmRenderLowerBound', InputTokens: 129, Fits: false };
+  assert.deepEqual(validateSnapshot({ ...snapshot, ContextMeasurement: lower }).ContextMeasurement, lower);
+  assert.throws(() => validateSnapshot({ ...snapshot, ContextMeasurement: { ...lower, Fits: true } }));
+  assert.throws(() => validateSnapshot({ ...snapshot, ContextMeasurement: { ...lower, RemainingInputTokens: 1 } }));
   assert.equal(
-    validateSnapshot({ ...snapshot, contextMeasurement: { ...measurement, source: 'vllmRender' } }).contextMeasurement
-      .source,
-    'vllmRender',
+    validateSnapshot({ ...snapshot, ContextMeasurement: { ...measurement, Source: 'VllmRender' } }).ContextMeasurement
+      .Source,
+    'VllmRender',
   );
 });
 
 test('parallel candidate context retains sequence and aggregate bounds after reconnect', () => {
-  const parallel = { ...measurement, reservedOutputTokens: 200, sequenceOutputTokens: 20 };
-  assert.deepEqual(validateSnapshot({ ...snapshot, contextMeasurement: parallel }).contextMeasurement, parallel);
-  assert.throws(() => validateSnapshot({ ...snapshot, contextMeasurement: { ...parallel, sequenceOutputTokens: 0 } }));
+  const parallel = { ...measurement, ReservedOutputTokens: 200, SequenceOutputTokens: 20 };
+  assert.deepEqual(validateSnapshot({ ...snapshot, ContextMeasurement: parallel }).ContextMeasurement, parallel);
+  assert.throws(() => validateSnapshot({ ...snapshot, ContextMeasurement: { ...parallel, SequenceOutputTokens: 0 } }));
   for (const language of ['en', 'zh-Hans', 'la'])
-    assert(translator(language)('contextAggregate', { tokens: '200' }).includes('200'));
+    assert(translator(language)('contextAggregate', { Tokens: '200' }).includes('200'));
 });
 
 test('logical input sizes must belong to the displayed measurement and are optional for old records', () => {
-  const composition = { requestId: 'r', systemBytes: 6, messageBytes: 3, toolExchangeBytes: 0, toolDefinitionBytes: 9 };
-  const composed = { ...snapshot, contextMeasurement: measurement, contextInputComposition: composition };
-  assert.deepEqual(validateSnapshot(composed).contextInputComposition, composition);
-  assert.throws(() => validateSnapshot({ ...composed, contextMeasurement: { ...measurement, requestId: 'other' } }));
+  const composition = { RequestId: 'r', SystemBytes: 6, MessageBytes: 3, ToolExchangeBytes: 0, ToolDefinitionBytes: 9 };
+  const composed = { ...snapshot, ContextMeasurement: measurement, ContextInputComposition: composition };
+  assert.deepEqual(validateSnapshot(composed).ContextInputComposition, composition);
+  assert.throws(() => validateSnapshot({ ...composed, ContextMeasurement: { ...measurement, RequestId: 'other' } }));
   assert.throws(() =>
-    validateSnapshot({ ...composed, contextInputComposition: { ...composition, toolExchangeBytes: -1 } }),
+    validateSnapshot({ ...composed, ContextInputComposition: { ...composition, ToolExchangeBytes: -1 } }),
   );
-  assert.throws(() => validateSnapshot({ ...snapshot, contextInputComposition: composition }));
+  assert.throws(() => validateSnapshot({ ...snapshot, ContextInputComposition: composition }));
 });

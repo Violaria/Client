@@ -3,14 +3,14 @@
     {"language":"en","key":"appName","args":{},"text":"Armillary CLI"},
     {"language":"zh-Hans","key":"appName","args":{},"text":"Armillary CLI"},
     {"language":"la","key":"appName","args":{},"text":"Armillary CLI"},
-    {"language":"en","key":"sessionCount","args":{"count":1,"countText":"1"},"text":"1 session"},
-    {"language":"la","key":"sessionCount","args":{"count":1,"countText":"1"},"text":"1 sessio"},
-    {"language":"la","key":"sessionCount","args":{"count":1000,"countText":"1000"},"text":"1000 sessiones"},
-    {"language":"zh-Hans","key":"sessionCount","args":{"count":1000,"countText":"1000"},"text":"1000 个会话"},
-    {"language":"en","key":"runEnded","args":{"run":"abc","state":"Completed"},"text":"Run abc: Completed"},
-    {"language":"zh-Hans","key":"runEnded","args":{"run":"abc","state":"已完成"},"text":"运行 abc：已完成"},
-    {"language":"la","key":"runEnded","args":{"run":"abc","state":"Perfecta"},"text":"Exsecutio abc: Perfecta"},
-    {"language":"la","key":"unknownError","args":{"code":"future.error"},"text":"Operatio defecit. Signum diagnosticum: future.error"}
+    {"language":"en","key":"sessionCount","args":{"Count":1,"CountText":"1"},"text":"1 session"},
+    {"language":"la","key":"sessionCount","args":{"Count":1,"CountText":"1"},"text":"1 sessio"},
+    {"language":"la","key":"sessionCount","args":{"Count":1000,"CountText":"1000"},"text":"1000 sessiones"},
+    {"language":"zh-Hans","key":"sessionCount","args":{"Count":1000,"CountText":"1000"},"text":"1000 个会话"},
+    {"language":"en","key":"runEnded","args":{"Run":"abc","State":"Completed"},"text":"Run abc: Completed"},
+    {"language":"zh-Hans","key":"runEnded","args":{"Run":"abc","State":"已完成"},"text":"运行 abc：已完成"},
+    {"language":"la","key":"runEnded","args":{"Run":"abc","State":"Perfecta"},"text":"Exsecutio abc: Perfecta"},
+    {"language":"la","key":"unknownError","args":{"Code":"Future.Error"},"text":"Operatio defecit. Signum diagnosticum: Future.Error"}
   ],
   "dates":[
     {"input":"2026-11-05T15:04:00Z","text":"2026-11-05 15:04 UTC"},

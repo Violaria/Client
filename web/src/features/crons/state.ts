@@ -1,5 +1,6 @@
 import { randomId } from '../../id.ts';
 import type { SessionCronRequest, SessionCronView } from '@armillary/protocol';
+import { formatDate } from '../../l10n.ts';
 import { ClientState } from '../../app/state.ts';
 import type { Exclusive, CronPending } from '../../app/state.ts';
 import { Failure, validate } from '../../protocol.ts';
@@ -14,7 +15,20 @@ export interface Form {
   expiry: string;
 }
 export function blank(): Form {
-  return { cron: '* * * * *', prompt: '', timezone: 'UTC', recurring: true, durable: false, fold: 'First', expiry: '' };
+  const { timeZone: timezone } = Intl.DateTimeFormat().resolvedOptions();
+  return { cron: '0 9 * * *', prompt: '', timezone, recurring: true, durable: false, fold: 'First', expiry: '' };
+}
+/** The expiry of a draft as it is typed: an instant, `0` for none, empty for the default. */
+export function expiryText(milliseconds: string): string {
+  return /^[1-9][0-9]*$/.test(milliseconds) ? formatDate(Number(milliseconds)) : milliseconds;
+}
+/** The milliseconds a typed expiry names; undefined when it names no instant. */
+export function expiryInstant(text: string): string | undefined {
+  const value = text.trim();
+  if (value === '' || value === '0') return value;
+  const parts = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?: ?UTC)?$/.exec(value);
+  const instant = parts ? Date.parse(`${parts[1]}T${parts[2]}Z`) : NaN;
+  return Number.isNaN(instant) ? undefined : String(instant);
 }
 export function stored(value: unknown): Form {
   if (value === null) return blank();

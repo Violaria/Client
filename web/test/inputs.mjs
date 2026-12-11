@@ -17,11 +17,11 @@ class Memory {
 }
 const exclusive = async (_key, fn) => fn();
 const receipt = (p) => ({
-  id: 'input',
-  sessionId: 's',
-  request: p.request,
-  state: 'pending',
-  createdAt: '2026-11-07T00:00:00Z',
+  Id: 'input',
+  SessionId: 's',
+  Request: p.Request,
+  State: 'Pending',
+  CreatedAt: '2026-11-07T00:00:00Z',
 });
 test('queued intent survives response loss and reload with frozen timing and text', async () => {
   const storage = new Memory();
@@ -30,19 +30,19 @@ test('queued intent survives response loss and reload with frozen timing and tex
   const seen = [];
   let submit = new InputSubmissions(state, exclusive, async (s, p) => {
     seen.push(structuredClone(p));
-    throw new Failure('connection.failed', 'Accepted response lost');
+    throw new Failure('Connection.Failed', 'Accepted response lost');
   });
-  await assert.rejects(submit.send('s', { input: 'original', priority: 'now' }));
+  await assert.rejects(submit.send('s', { Input: 'original', Priority: 'Now' }));
   state = new ClientState(storage, 'host', 'tab');
   state.setDraft('s', 'edited');
   submit = new InputSubmissions(state, exclusive, async (s, p) => {
     seen.push(structuredClone(p));
-    return { ...receipt(p), state: 'consumed', runId: 'run', messageId: 'input' };
+    return { ...receipt(p), State: 'Consumed', RunId: 'run', MessageId: 'input' };
   });
-  await assert.rejects(submit.send('s', { input: 'original', priority: 'later' }), { code: 'submission.pending' });
-  assert.equal((await submit.send('s')).id, 'input');
-  assert.deepEqual(seen[0].request, seen[1].request);
-  assert.equal(seen[0].key, seen[1].key);
+  await assert.rejects(submit.send('s', { Input: 'original', Priority: 'Later' }), { code: 'Submission.Pending' });
+  assert.equal((await submit.send('s')).Id, 'input');
+  assert.deepEqual(seen[0].Request, seen[1].Request);
+  assert.equal(seen[0].Key, seen[1].Key);
   assert.equal(state.inputPending('s'), null);
   assert.equal(state.draft('s'), 'edited');
   assert.equal(new ClientState(storage, 'other-host', 'tab').draft('s'), '');
@@ -51,14 +51,14 @@ test('input receipt mismatch or retry rejection never discards unknown acceptanc
   const state = new ClientState(new Memory(), 'h', 't');
   let submit = new InputSubmissions(state, exclusive, async (s, p) => ({
     ...receipt(p),
-    request: { input: 'wrong', priority: 'next' },
+    Request: { Input: 'wrong', Priority: 'Next' },
   }));
-  await assert.rejects(submit.send('s', { input: 'correct', priority: 'next' }), { code: 'protocol.identity' });
+  await assert.rejects(submit.send('s', { Input: 'correct', Priority: 'Next' }), { code: 'Protocol.Identity' });
   submit = new InputSubmissions(state, exclusive, async () => {
-    throw new Failure('auth.required', 'expired', true);
+    throw new Failure('Auth.Required', 'expired', true);
   });
   await assert.rejects(submit.send('s'));
-  assert.equal(state.inputPending('s').attempts, 2);
+  assert.equal(state.inputPending('s').Attempts, 2);
 });
 test('withdrawal restoration is atomic, once per draft, and survives response-loss retry', () => {
   const memory = new Memory();
@@ -72,7 +72,7 @@ test('withdrawal restoration is atomic, once per draft, and survives response-lo
   memory.setItem = () => {
     throw Error('quota');
   };
-  assert.throws(() => state.restoreInput('s', 'id', 'restored'), { code: 'submission.storage' });
+  assert.throws(() => state.restoreInput('s', 'id', 'restored'), { code: 'Submission.Storage' });
   memory.setItem = write;
   assert.equal(state.draft('s'), 'existing');
   state.restoreInput('s', 'id', 'restored');
@@ -86,14 +86,14 @@ test('withdrawal restoration is atomic, once per draft, and survives response-lo
 
 test('producer notifications never become human drafts even with a withdrawn receipt', () => {
   const value = {
-    id: 'i',
-    sessionId: 's',
-    state: 'withdrawn',
-    createdAt: '2026-11-07T00:00:00Z',
-    request: { input: 'notification', priority: 'later' },
-    source: { kind: 'sessionCron', taskId: 'c', nominalUnixMs: 0 },
+    Id: 'i',
+    SessionId: 's',
+    State: 'Withdrawn',
+    CreatedAt: '2026-11-07T00:00:00Z',
+    Request: { Input: 'notification', Priority: 'Later' },
+    Source: { Kind: 'SessionCron', TaskId: 'c', NominalUnixMs: 0 },
   };
-  assert.throws(() => withdrawnHuman(value, 's', 'i'), { code: 'protocol.invalid' });
-  delete value.source;
-  assert.equal(withdrawnHuman(value, 's', 'i').request.input, 'notification');
+  assert.throws(() => withdrawnHuman(value, 's', 'i'), { code: 'Protocol.Invalid' });
+  delete value.Source;
+  assert.equal(withdrawnHuman(value, 's', 'i').Request.Input, 'notification');
 });

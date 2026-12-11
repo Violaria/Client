@@ -17,24 +17,24 @@ class Memory {
 }
 const exclusive = async (_, fn) => fn();
 const receipt = (p) => ({
-  id: 'cron',
-  sessionId: 's',
-  request: p.request,
-  state: 'scheduled',
-  recurring: true,
-  durable: true,
-  fold: 'first',
-  expiresAtUnixMs: 0,
-  createdAtUnixMs: 1,
-  nextDueUnixMs: 60000,
-  timezoneDatabaseVersion: 'fixture',
+  Id: 'cron',
+  SessionId: 's',
+  Request: p.Request,
+  State: 'Scheduled',
+  Recurring: true,
+  Durable: true,
+  Fold: 'First',
+  ExpiresAtUnixMs: 0,
+  CreatedAtUnixMs: 1,
+  NextDueUnixMs: 60000,
+  TimezoneDatabaseVersion: 'fixture',
 });
 const body = {
-  cron: '* * * * *',
-  prompt: '原文 /literal ē',
-  timezone: 'Europe/London',
-  durable: true,
-  expiresAtUnixMs: 0,
+  Cron: '* * * * *',
+  Prompt: '原文 /literal ē',
+  Timezone: 'Europe/London',
+  Durable: true,
+  ExpiresAtUnixMs: 0,
 };
 test('schedule retry after reload preserves key, optional defaults, request, and edited form', async () => {
   const storage = new Memory(),
@@ -43,18 +43,18 @@ test('schedule retry after reload preserves key, optional defaults, request, and
   state.setCronDraft('s', { ...blank(), prompt: 'edited' });
   let submissions = new CronSubmissions(state, exclusive, async (s, p) => {
     seen.push(structuredClone(p));
-    throw new Failure('connection.lost', 'Accepted response lost');
+    throw new Failure('Connection.Lost', 'Accepted response lost');
   });
   await assert.rejects(submissions.send('s', body));
   state = new ClientState(storage, 'host', 'tab');
   submissions = new CronSubmissions(state, exclusive, async (s, p) => {
     seen.push(structuredClone(p));
-    return { ...receipt(p), request: Object.fromEntries(Object.entries(p.request).reverse()) };
+    return { ...receipt(p), Request: Object.fromEntries(Object.entries(p.Request).reverse()) };
   });
-  await assert.rejects(submissions.send('s', { ...body, timezone: 'UTC' }), { code: 'submission.pending' });
-  assert.equal((await submissions.send('s')).id, 'cron');
-  assert.equal(seen[0].key, seen[1].key);
-  assert.deepEqual(seen[0].request, seen[1].request);
+  await assert.rejects(submissions.send('s', { ...body, Timezone: 'UTC' }), { code: 'Submission.Pending' });
+  assert.equal((await submissions.send('s')).Id, 'cron');
+  assert.equal(seen[0].Key, seen[1].Key);
+  assert.deepEqual(seen[0].Request, seen[1].Request);
   assert.equal(state.cronPending('s'), null);
   assert.equal(stored(state.cronDraft('s')).prompt, 'edited');
   assert.equal(new ClientState(storage, 'other', 'tab').cronPending('s'), null);
@@ -64,14 +64,14 @@ test('wrong receipts and definitive rejection on retry retain unresolved creatio
   const state = new ClientState(new Memory(), 'host', 'tab');
   let submissions = new CronSubmissions(state, exclusive, async (s, p) => ({
     ...receipt(p),
-    request: { ...p.request, prompt: 'changed' },
+    Request: { ...p.Request, Prompt: 'changed' },
   }));
-  await assert.rejects(submissions.send('s', body), { code: 'protocol.identity' });
+  await assert.rejects(submissions.send('s', body), { code: 'Protocol.Identity' });
   submissions = new CronSubmissions(state, exclusive, async () => {
-    throw new Failure('auth.required', 'No token', true);
+    throw new Failure('Auth.Required', 'No token', true);
   });
   await assert.rejects(submissions.send('s'));
-  assert.equal(state.cronPending('s').attempts, 2);
+  assert.equal(state.cronPending('s').Attempts, 2);
 });
 test('storage failure prevents transport; corrupt form and invalid expiry never silently reset', async () => {
   const memory = new Memory(),
@@ -83,9 +83,9 @@ test('storage failure prevents transport; corrupt form and invalid expiry never 
   const submissions = new CronSubmissions(state, exclusive, async () => {
     calls++;
   });
-  await assert.rejects(submissions.send('s', body), { code: 'submission.storage' });
+  await assert.rejects(submissions.send('s', body), { code: 'Submission.Storage' });
   assert.equal(calls, 0);
-  assert.throws(() => stored({}), { code: 'submission.storage' });
-  assert.throws(() => request({ ...blank(), expiry: '-1' }), { code: 'cron.expiry' });
-  assert.equal(request({ ...blank(), prompt: 'x', fold: 'second' }).fold, 'second');
+  assert.throws(() => stored({}), { code: 'Submission.Storage' });
+  assert.throws(() => request({ ...blank(), expiry: '-1' }), { code: 'Cron.Expiry' });
+  assert.equal(request({ ...blank(), prompt: 'x', fold: 'Second' }).Fold, 'Second');
 });

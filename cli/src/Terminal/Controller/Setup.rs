@@ -64,6 +64,36 @@ impl App {
         self.Invalidate();
         self.Notice = self.Locale.T(M::LanguageSaved);
     }
+    /// `/location [LATITUDE LONGITUDE]`
+    pub(super) fn LocationCommand(&mut self, Words: &[&str]) -> Result<()> {
+        let Words = Words.strip_prefix(&["Set"]).unwrap_or(Words);
+        if Words.is_empty() {
+            self.Notice = self.Locale.T(M::LocationCurrent {
+                Latitude: &self.Location.Latitude.to_string(),
+                Longitude: &self.Location.Longitude.to_string(),
+            });
+            return Ok(());
+        }
+        let Degrees = |Word: &str| Word.trim_end_matches([',', '，']).parse().ok();
+        let Location = match Words {
+            [Latitude, Longitude] => Degrees(Latitude)
+                .zip(Degrees(Longitude))
+                .map(|(Latitude, Longitude)| crate::Sky::Location {
+                    Latitude,
+                    Longitude,
+                })
+                .filter(crate::Sky::Location::OnEarth),
+            _ => None,
+        }
+        .ok_or_else(|| Failure::New("Argument.Location", self.Locale.T(M::LocationInvalid)))?;
+        ArmillaryClient::ClientSettings::UpdateSettings(&mut Default::default(), |Fresh| {
+            Fresh.Location = Some(Location)
+        })?;
+        self.Location = Location;
+        self.Sky = Default::default();
+        self.Notice = self.Locale.T(M::LocationSaved);
+        Ok(())
+    }
     /// `/color-mode [NAME]`
     pub(super) fn ColorModeCommand(&mut self, Words: &[&str]) -> Result<()> {
         let Names = || ColorModes.map(|Mode| Mode.0).join(", ");

@@ -98,6 +98,10 @@ pub(super) fn Remember() {
         ProgramPath.set(Path).ok();
     }
 }
+/// Where this program is, or its successor once it is replaced.
+pub(super) fn Program() -> Option<&'static Path> {
+    ProgramPath.get().map(PathBuf::as_path)
+}
 fn Failed(Error: impl std::fmt::Display) -> Failure {
     Failure::New("Client.UpdateFailed", Error.to_string())
 }

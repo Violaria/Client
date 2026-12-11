@@ -42,7 +42,7 @@ export function Activity({
             </button>
           </div>
           {!c.page ? (
-            <p>{t('loading')}</p>
+            <p className="late">{t('loading')}</p>
           ) : (
             <>
               <p>

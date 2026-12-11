@@ -1,21 +1,55 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PermissionRuleView } from '@armillary/protocol';
+import type { Folder, PermissionRule, PermissionRuleView } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
+import { Icon } from '../../app/Menu.tsx';
+import { Sidebar } from '../../app/Sidebar.tsx';
+import { toast } from '../../app/Toast.tsx';
 import { formatDate, type Translate } from '../../l10n.ts';
-import { permissionRules, removePermissionRule, ruleLabel } from './client.ts';
+import { folderName } from '../folders/folders.ts';
+import { Place } from '../folders/Place.tsx';
+import { FormDialog, Segments } from '../inspector/parts.tsx';
+import { addPermissionRule, grants, permissionRules, removePermissionRule, ruleLabel } from './client.ts';
+import { common, ruleIcons, ruleKind, rulesOf, sameRule, type RuleKind } from './rules.ts';
 
-/** The rules by which the Host approves requests on its own, by Workspace. */
-export function PermissionRules({ api, t, report }: { api: Api; t: Translate; report: (error: unknown) => void }) {
+const kinds = [
+  ['command', 'permissionRuleKindCommand'],
+  ['path', 'permissionRuleKindPath'],
+  ['readOnly', 'permissionRuleKindReadOnly'],
+  ['tool', 'permissionRuleKindTool'],
+] as const;
+
+/** The rules by which the Host approves requests on its own, one Workspace at a time. */
+export function PermissionRules({
+  api,
+  t,
+  report,
+  workspaces,
+  folders,
+  first,
+}: {
+  api: Api;
+  t: Translate;
+  report: (error: unknown) => void;
+  workspaces: string[];
+  folders: Folder[];
+  /** The Workspace the page opens with. */
+  first: string;
+}) {
   const [items, setItems] = useState<PermissionRuleView[]>([]),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [chosen, setChosen] = useState<string>(),
+    [adding, setAdding] = useState(false);
   const current = useRef(api);
   const load = useCallback(
-    async (change?: () => Promise<void>) => {
+    async (change?: () => Promise<unknown>) => {
       setBusy(true);
       try {
-        await change?.();
-        const value = await permissionRules(api);
-        if (current.current === api) setItems(value.Items);
+        try {
+          await change?.();
+        } finally {
+          const value = await permissionRules(api);
+          if (current.current === api) setItems(value.Items);
+        }
       } catch (error) {
         if (current.current === api) report(error);
       } finally {
@@ -29,60 +63,197 @@ export function PermissionRules({ api, t, report }: { api: Api; t: Translate; re
     setItems([]);
     void load();
   }, [api, load]);
-  const workspaces = [...new Set(items.map((item) => item.WorkspaceId))];
+  // A rule may outlive its folder.
+  const places = [
+    ...new Set([...workspaces, ...folders.map((folder) => folder.Id), ...items.map((item) => item.WorkspaceId)]),
+  ];
+  const workspace = chosen ?? (places.includes(first) ? first : places[0]);
+  const folder = folders.find((item) => item.Id === workspace);
+  const within = items.filter((item) => item.WorkspaceId === workspace);
+  const allowed = grants(api) && !!workspace;
+  const missing = (rules: PermissionRule[]) =>
+    rules.filter((rule) => !within.some((item) => !item.SessionId && sameRule(item.Rule, rule)));
+  const add = (rules: PermissionRule[]) =>
+    load(async () => {
+      for (const rule of missing(rules)) await addPermissionRule(api, rule, workspace!);
+      toast(t('permissionRuleAdded'));
+    });
+  const offered = allowed
+    ? common
+        .map((entry) => ({ ...entry, rules: rulesOf(entry.kind, entry.text, true) }))
+        .filter((entry) => missing(entry.rules).length)
+    : [];
   return (
-    <main className="mcp">
-      <section className="config-editor">
-        <header className="editor-head">
-          <div className="editor-title">
-            <h1>{t('permissionRuleTitle')}</h1>
+    <main className="configuration permission-rules">
+      <Sidebar
+        t={t}
+        title={t('permissionRuleTitle')}
+        refresh={() => void load()}
+        rows={places.map((id) => {
+          const at = folders.find((item) => item.Id === id);
+          const count = items.filter((item) => item.WorkspaceId === id).length;
+          return {
+            key: id,
+            label: at ? folderName(at) : id,
+            ...(count ? { badge: String(count) } : {}),
+            current: id === workspace,
+            select: () => setChosen(id),
+          };
+        })}
+      />
+      <section className="config-editor" aria-busy={busy}>
+        {workspace && (
+          <header className="rule-head">
+            <Place folder={folder} workspace={workspace} t={t} />
+            {allowed && (
+              <button type="button" className="primary" onClick={() => setAdding(true)}>
+                <Icon name="plus" />
+                {t('permissionRuleNew')}
+              </button>
+            )}
+          </header>
+        )}
+        {within.length > 0 && (
+          <div className="info-rows">
+            {within.map((item) => {
+              const kind = ruleKind(item.Rule);
+              return (
+                <div
+                  key={item.Id}
+                  className="info-row"
+                  title={t('permissionRuleGrantedBy', { Who: item.CreatedBy, Time: formatDate(item.CreatedAtUnixMs) })}
+                >
+                  <Icon name={ruleIcons[kind]} />
+                  <span className="info-text">
+                    {kind === 'command' || kind === 'path' ? (
+                      <code className="info-title">{ruleLabel(item.Rule, t)}</code>
+                    ) : (
+                      <span className="info-title">{ruleLabel(item.Rule, t)}</span>
+                    )}
+                  </span>
+                  {item.SessionId && (
+                    <span className="tag">{t('permissionRuleSession', { Session: item.SessionId.slice(0, 8) })}</span>
+                  )}
+                  {api.holds('Approvals:Write') && (
+                    <button
+                      type="button"
+                      className="icon-button"
+                      title={t('permissionRuleDelete')}
+                      aria-label={t('permissionRuleDelete')}
+                      disabled={busy}
+                      onClick={() => void load(() => removePermissionRule(api, item.Id))}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
-          <div className="editor-actions">
-            <button type="button" disabled={busy} onClick={() => void load()}>
-              {t('refresh')}
-            </button>
-          </div>
-        </header>
-        {!busy && !items.length && <p className="muted">{t('permissionRuleEmpty')}</p>}
-        <div className="rule-groups" aria-busy={busy}>
-          {workspaces.map((workspace) => (
-            <section key={workspace}>
-              <h2>{workspace}</h2>
-              <ul className="rule-list">
-                {items
-                  .filter((item) => item.WorkspaceId === workspace)
-                  .map((item) => (
-                    <li key={item.Id}>
-                      <div>
-                        <code>{ruleLabel(item.Rule, t)}</code>
-                        <small>
-                          {item.SessionId && (
-                            <span className="tag">
-                              {t('permissionRuleSession', { Session: item.SessionId.slice(0, 8) })}
-                            </span>
-                          )}
-                          {t('permissionRuleGrantedBy', {
-                            Who: item.CreatedBy,
-                            Time: formatDate(item.CreatedAtUnixMs),
-                          })}
-                        </small>
-                      </div>
-                      {api.holds('Approvals:Write') && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void load(() => removePermissionRule(api, item.Id))}
-                        >
-                          {t('permissionRuleDelete')}
-                        </button>
-                      )}
-                    </li>
-                  ))}
-              </ul>
-            </section>
-          ))}
-        </div>
+        )}
+        {offered.length > 0 && (
+          <section className="rule-common" aria-label={t('permissionRuleCommon')}>
+            <h2>{t('permissionRuleCommon')}</h2>
+            <div className="rule-cards">
+              {offered.map(({ kind, text, rules }) => (
+                <button
+                  key={kind + text}
+                  type="button"
+                  className="rule-card"
+                  disabled={busy}
+                  onClick={() => void add(rules)}
+                >
+                  <Icon name={ruleIcons[kind]} />
+                  <span className="info-text">
+                    <strong>
+                      {kind === 'readOnly'
+                        ? t('permissionRuleReadOnly')
+                        : kind === 'path'
+                          ? t('permissionRuleEdits')
+                          : t('permissionRuleRun')}
+                    </strong>
+                    <code>{kind === 'readOnly' ? 'ls · cat · git status' : kind === 'path' ? text : `${text} …`}</code>
+                  </span>
+                  <Icon name="plus" />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+        {!busy && !within.length && !offered.length && <p className="muted late">{t('permissionRuleEmpty')}</p>}
       </section>
+      {adding && (
+        <RuleForm
+          t={t}
+          close={() => setAdding(false)}
+          add={(rules) => {
+            setAdding(false);
+            void add(rules);
+          }}
+        />
+      )}
     </main>
+  );
+}
+
+function RuleForm({ t, close, add }: { t: Translate; close: () => void; add: (rules: PermissionRule[]) => void }) {
+  const [kind, setKind] = useState<RuleKind>('command'),
+    [text, setText] = useState(''),
+    [more, setMore] = useState(true);
+  const rules = rulesOf(kind, text, more);
+  return (
+    <FormDialog label={t('permissionRuleNew')} close={close}>
+      <form
+        className="rule-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (rules.length) add(rules);
+        }}
+      >
+        <Segments
+          label={t('permissionRuleCovers')}
+          items={kinds.map(([key, label]) => [key, t(label)] as const)}
+          value={kind}
+          choose={(next) => {
+            setKind(next);
+            setText('');
+          }}
+        />
+        {kind !== 'readOnly' && (
+          <input
+            key={kind}
+            autoFocus
+            spellCheck={false}
+            value={text}
+            aria-label={t('permissionRuleCovers')}
+            placeholder={kind === 'command' ? 'git commit' : kind === 'path' ? 'src/**' : 'Edit'}
+            onChange={(event) => setText(event.target.value)}
+          />
+        )}
+        {kind === 'command' && (
+          <label className="check">
+            <input type="checkbox" checked={more} onChange={(event) => setMore(event.target.checked)} />
+            {t('permissionRuleMore')}
+          </label>
+        )}
+        {rules.length > 0 && (
+          <ul className="rule-preview">
+            {rules.map((rule) => (
+              <li key={rule.Tool}>
+                <code>{ruleLabel(rule, t)}</code>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="actions">
+          <button type="button" className="quiet" onClick={close}>
+            {t('apiKeyCancel')}
+          </button>
+          <button className="primary" disabled={!rules.length}>
+            {t('permissionRuleNew')}
+          </button>
+        </div>
+      </form>
+    </FormDialog>
   );
 }

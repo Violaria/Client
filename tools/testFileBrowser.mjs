@@ -53,9 +53,9 @@ try {
    for(let n=0;n<100;n++){const s=await api(apiRoute('sessionSnapshot',{sessionId:session.id}).path);if(s.runs.at(-1)?.state==='completed')break;await new Promise(r=>setTimeout(r,50));}
    const after=await api(apiRoute('sessionSnapshot',{sessionId:session.id}).path);assert.equal(after.runs.at(-1).state,'completed');assert.equal(decisions.at(-1).previewDigest,pending.preview.digest);
    const expected=action==='create'||action==='deny'?'Armillary 星月 ē':action==='edit'?'Armillary 星环 ē':'external browser edit\n';assert.equal(readFileSync(work+'/'+path,'utf8'),expected);
-   if(['create','edit'].includes(action)){await page.locator('.tool-event[data-receipt="fileChange"]').last().click();await page.locator('.file-receipt').first().waitFor();await page.locator('.session-inspector[open] .inspector-head button').click();}
+   if(['create','edit'].includes(action)){await page.locator('.tool-event[data-receipt="fileChange"]').last().click();await page.locator('.file-receipt').first().waitFor();await page.locator('.session-inspector[open] .inspector-close').click();}
   }
-  await page.reload();await chooseSession(page,session.id);await page.locator('.tool-event[data-receipt="fileChange"]').last().click();await page.locator('.file-receipt').first().waitFor();await page.locator('.session-inspector[open] .inspector-head button').click();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  await page.reload();await chooseSession(page,session.id);await page.locator('.tool-event[data-receipt="fileChange"]').last().click();await page.locator('.file-receipt').first().waitFor();await page.locator('.session-inspector[open] .inspector-close').click();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);reports.push({language,passed:true,digestBoundApproval:true,missingOrWrongDigestRejected:true,createEditStaleDeny:true,receiptSurvivesReload:true,offlineResources:true});await context.close();
  }
 } finally {await browser.close();}

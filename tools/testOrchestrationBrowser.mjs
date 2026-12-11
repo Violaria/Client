@@ -13,7 +13,7 @@ try{for(const language of ['en','zh-Hans','la']){
  await context.route('**/*',route=>{const target=new URL(route.request().url());if(['http:','https:'].includes(target.protocol)&&target.origin!==url){external.push(target.origin);return route.abort();}return route.continue();});
  await page.goto(url);await page.locator('.login-switch').click();await page.getByLabel('Key',{exact:true}).fill(token);await page.locator('.login form .primary').click();await pick(page,page.locator('header .language .select-trigger'),language);
  await chooseSession(page,session);await page.locator('#message').fill('Escapement 草稿 ē');
- await inspectSession(page,'work');await page.locator('.job-list>button').filter({hasText:job.slice(0,8)}).click();
+ await inspectSession(page,'work');await page.locator(`[data-job-id^="${job.slice(0,8)}"]`).click();
  const label={en:'Shared Workflow Budget','zh-Hans':'工作流共同预算',la:'Sumptus Communes Ordinis Operum'}[language];
  await expect(page.getByRole('region',{name:label,exact:true})).toContainText('6 / 10');
  const steps=page.getByRole('region',{name:{en:'Workflow steps','zh-Hans':'流程步骤',la:'Gradūs ordinis operum'}[language],exact:true});

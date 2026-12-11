@@ -290,10 +290,9 @@ export function CompositionMap({
       select(ref);
     }
   };
-  // A binding's own driver replaces its instance's driver in the line.
-  const instanceLine = (id?: string, driver?: string) => {
+  const instanceLine = (id?: string) => {
     const node = instances.find((x) => x.id === id);
-    return node ? `${node.name} · ${driver ?? node.driver}` : id === undefined ? id : instanceText(id, savedInstances);
+    return node ? `${node.name} · ${node.driver}` : id === undefined ? id : instanceText(id, savedInstances);
   };
   // Instances off the shelves (a switchable route's) show their saved name.
   const nameOf = (id: string) =>
@@ -316,7 +315,7 @@ export function CompositionMap({
         map.body.switchable.length ? `${t('mapRouteSwitchable')} ${map.body.switchable.join(', ')}` : undefined,
         map.body.binding,
         map.body.model,
-        instanceLine(map.body.instance, map.body.driver),
+        instanceLine(map.body.instance),
         callText(map.body.target),
         map.body.missing ? t('mapMissing') : undefined,
       ];
@@ -327,7 +326,7 @@ export function CompositionMap({
         described.detail,
         described.binding && described.binding.id !== described.detail ? described.binding.id : undefined,
         described.binding?.model,
-        instanceLine(described.instance, described.driver),
+        instanceLine(described.instance),
         described.kind === 'agent' ? undefined : callText(described.target),
         ...(described.tools ?? []).map((g) => `${t(groupKeys[g.group])} ${g.names.join(', ')}`),
         ...(described.providerTools ?? []).map(

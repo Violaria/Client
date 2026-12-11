@@ -11,7 +11,7 @@ import '../../src/style.css';
 const query = new URLSearchParams(location.search);
 const t = translator(normalize(query.get('language') ?? 'en'));
 const api = new Api();
-api.features = query.has('legacy') ? [] : ['workflowSubmissionPreview'];
+api.features = query.has('legacy') ? [] : ['WorkflowSubmissionPreview'];
 api.csrf = 'fixture';
 api.holds = () => true;
 function start({
@@ -26,13 +26,13 @@ function start({
   function Fixture() {
     const [session, selectSession] = useState('s'),
       [error, setError] = useState(''),
-      [revision, setRevision] = useState(definition.revision);
+      [revision, setRevision] = useState(definition.Revision);
     const sessions = ['s', 'other'].map((id) => ({
       ...sessionView,
-      id,
-      workspaceId: id + '-ws',
+      Id: id,
+      WorkspaceId: id + '-ws',
     }));
-    const selected = sessions.find((s) => s.id === session)!;
+    const selected = sessions.find((s) => s.Id === session)!;
     return (
       <>
         <button onClick={() => setRevision(revision + 1)}>Edit draft revision</button>
@@ -50,21 +50,21 @@ function start({
           previewTrial={workflowTrialPreview(api)}
           nodes={[]}
           draft={{
-            kind: 'workflows',
-            text: JSON.stringify({ ...definition, revision }),
+            kind: 'Workflows',
+            text: JSON.stringify({ ...definition, Revision: revision }),
             expected: '0',
             mode: 'canvas',
             buffers: {},
           }}
           snapshot={{
-            session: selected,
-            cursor: '0',
-            messages: [],
-            runs: [],
-            approvals: [],
-            configSnapshot: { ...config, workflowDefinitions: { trial: definition } },
+            Session: selected,
+            Cursor: '0',
+            Messages: [],
+            Runs: [],
+            Approvals: [],
+            ConfigSnapshot: { ...config, WorkflowDefinitions: { trial: definition } },
           }}
-          send={async (id, request) => (await api.request(route('createRun', { sessionId: id }), request)) as RunView}
+          send={async (id, request) => (await api.request(route('CreateRun', { SessionId: id }), request)) as RunView}
         />
         <output>{error}</output>
       </>

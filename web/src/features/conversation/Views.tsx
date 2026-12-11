@@ -3,11 +3,11 @@ import { Menu } from '../../app/Menu.tsx';
 import type { Api } from '../../api.ts';
 import { Artifacts, Attachments } from '../capabilities/Artifacts.tsx';
 import { ruleLabel, type RuleScope } from '../permissions/client.ts';
-import type { Message, RunView, ApprovalView, ContentBlock, ToolDefinition, ToolResult } from '@armillary/protocol';
+import type { Message, ApprovalView, ContentBlock, ToolDefinition, ToolResult } from '@armillary/protocol';
 import { toolLabel, toolSubject } from './tools.ts';
 import { Dialogue, personal } from './Dialogue.tsx';
 import { Markdown } from './Markdown.tsx';
-import { errorText, stateText } from '../../l10n.ts';
+import { stateText } from '../../l10n.ts';
 import type { Translate } from '../../l10n.ts';
 import { automaticCalls } from './approvalMode.ts';
 import { Passages, passagesOf } from './Passages.tsx';
@@ -306,25 +306,6 @@ export function MessageList({
       })}
       {groups.length === 0 && children}
     </>
-  );
-}
-export function RunStatus({ run, t }: { run: RunView; t: Translate }) {
-  return (
-    <p className="run-status">
-      {t('runEnded', { Run: run.Id.slice(0, 8), State: stateText(t, run.State) })}
-      {run.Error && <> · {errorText(t, { code: run.Error.Code, class: run.Error.Class }, location.origin)}</>}
-    </p>
-  );
-}
-/** A pane's live transcript and its pending decisions, in the same reading order at every width. */
-export function TranscriptPanel({ children, decisions }: { children: ReactNode; decisions: ReactNode }) {
-  return (
-    <div className="transcript-panel">
-      <div className="messages" aria-live="polite">
-        {children}
-      </div>
-      {decisions}
-    </div>
   );
 }
 

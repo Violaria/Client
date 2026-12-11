@@ -19,15 +19,15 @@ const exclusive = async (_, fn) => fn();
 const body = {
   operation: 'start',
   request: {
-    agent: 'research',
-    input: '原文 ē 星',
-    origin: { kind: 'host' },
-    contextMode: 'empty',
-    mode: 'background',
-    budget: { maxTurns: 8, maxOutputTokens: 2048, maxTokensPerTurn: 256, timeoutSeconds: 30 },
+    Agent: 'research',
+    Input: '原文 ē 星',
+    Origin: { Kind: 'Host' },
+    ContextMode: 'Empty',
+    Mode: 'Background',
+    Budget: { MaxTurns: 8, MaxOutputTokens: 2048, MaxTokensPerTurn: 256, TimeoutSeconds: 30 },
   },
 };
-const accepted = (p) => ({ agentId: 'a', executionId: 'e', requestDigest: requestDigest(p.request) });
+const accepted = (p) => ({ AgentId: 'a', ExecutionId: 'e', RequestDigest: requestDigest(p.request) });
 test('offline receipt hashing matches SHA-256 for UTF-8, multi-block input and sorted requests', () => {
   for (const text of ['', 'abc', '原文 ē 星', 'x'.repeat(55), 'a'.repeat(64), 'a'.repeat(10000)])
     assert.equal(sha256(text), createHash('sha256').update(text).digest('hex'));
@@ -37,11 +37,11 @@ test('offline receipt hashing matches SHA-256 for UTF-8, multi-block input and s
 test('reload retries the original Agent mutation and keeps edited draft', async () => {
   const storage = new Memory();
   let state = new AgentState(storage, 'host', 'tab');
-  state.saveDraft('s', { input: 'edited' });
+  state.saveDraft('s', { Input: 'edited' });
   const seen = [];
   let submissions = new AgentSubmissions(state, exclusive, async (s, p) => {
     seen.push(structuredClone(p));
-    throw new Failure('connection.lost', 'Accepted response lost');
+    throw new Failure('Connection.Lost', 'Accepted response lost');
   });
   await assert.rejects(submissions.send('s', body));
   state = new AgentState(storage, 'host', 'tab');
@@ -49,14 +49,14 @@ test('reload retries the original Agent mutation and keeps edited draft', async 
     seen.push(structuredClone(p));
     return accepted(p);
   });
-  await assert.rejects(submissions.send('s', { ...body, request: { ...body.request, input: 'different' } }), {
-    code: 'submission.pending',
+  await assert.rejects(submissions.send('s', { ...body, request: { ...body.request, Input: 'different' } }), {
+    code: 'Submission.Pending',
   });
-  assert.equal((await submissions.send('s')).agentId, 'a');
+  assert.equal((await submissions.send('s')).AgentId, 'a');
   assert.deepEqual(seen[0].request, seen[1].request);
   assert.equal(seen[0].key, seen[1].key);
   assert.equal(state.pending('s'), null);
-  assert.equal(state.draft('s').input, 'edited');
+  assert.equal(state.draft('s').Input, 'edited');
   assert.equal(new AgentState(storage, 'other', 'tab').pending('s'), null);
   assert.equal(new AgentState(storage, 'host', 'other').draft('s'), null);
 });
@@ -64,11 +64,11 @@ test('changed acceptance or rejected retry cannot clear an earlier uncertain ope
   const state = new AgentState(new Memory(), 'host', 'tab');
   let submissions = new AgentSubmissions(state, exclusive, async (s, p) => ({
     ...accepted(p),
-    requestDigest: '0'.repeat(64),
+    RequestDigest: '0'.repeat(64),
   }));
-  await assert.rejects(submissions.send('s', body), { code: 'protocol.identity' });
+  await assert.rejects(submissions.send('s', body), { code: 'Protocol.Identity' });
   submissions = new AgentSubmissions(state, exclusive, async () => {
-    throw new Failure('auth.required', 'No token', true);
+    throw new Failure('Auth.Required', 'No token', true);
   });
   await assert.rejects(submissions.send('s'));
   assert.equal(state.pending('s').attempts, 2);
@@ -83,13 +83,13 @@ test('storage failure prevents dispatch and wrong continuation target keeps inte
   let submissions = new AgentSubmissions(state, exclusive, async () => {
     calls++;
   });
-  await assert.rejects(submissions.send('s', body), { code: 'submission.storage' });
+  await assert.rejects(submissions.send('s', body), { code: 'Submission.Storage' });
   assert.equal(calls, 0);
   const good = new AgentState(new Memory(), 'host', 'tab');
-  const { agent, contextMode, ...request } = body.request;
+  const { Agent: agent, ContextMode: contextMode, ...request } = body.request;
   submissions = new AgentSubmissions(good, exclusive, async (s, p) => accepted(p));
   await assert.rejects(submissions.send('s', { operation: 'continue', agent: 'wrong', request }), {
-    code: 'protocol.identity',
+    code: 'Protocol.Identity',
   });
   assert.ok(good.pending('s'));
 });

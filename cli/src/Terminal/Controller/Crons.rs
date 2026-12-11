@@ -47,6 +47,7 @@ impl App {
         };
         let Original = self.Editor.Buffer.Text.clone();
         self.Pending = true;
+        self.Submitting = true;
         let Client = self.Client.clone();
         self.Jobs.spawn(async move {
             Reply {

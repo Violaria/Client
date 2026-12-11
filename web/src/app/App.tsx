@@ -1,8 +1,7 @@
-import { SessionSettings } from '../features/conversation/SessionSettings.tsx';
 import { approvalModeName, setApprovalMode } from '../features/conversation/approvalMode.ts';
 import { FolderBar, useOnline } from '../features/folders/FolderBar.tsx';
-import { place } from '../features/folders/folders.ts';
 import { Icon, Menu } from './Menu.tsx';
+import { Boundary } from './Boundary.tsx';
 import { NewSession, sends } from './NewSession.tsx';
 import { SessionList } from './SessionList.tsx';
 import { PolarChart } from './PolarChart.tsx';
@@ -15,48 +14,40 @@ import { Hooks } from '../features/hooks/Hooks.tsx';
 import { Mcp } from '../features/mcp/Mcp.tsx';
 import { Stage } from '../features/stage/Stage.tsx';
 import { Gateway, InstanceStatus } from '../features/gateway/Gateway.tsx';
-import { InstanceSettings } from '../features/gateway/InstanceSettings.tsx';
+import { InstancePolicy, InstancePrices } from '../features/gateway/InstanceSettings.tsx';
 import { Memory } from '../features/sourceMemory/Memory.tsx';
-import { SourceContext } from '../features/sourceMemory/SourceContext.tsx';
-import { MemoryView } from '../features/conversation/Memory.tsx';
-import { TaskMemoView } from '../features/conversation/TaskMemo.tsx';
-import { CompactionView, CompactionControls, AutomaticCompactionView } from '../features/conversation/Compaction.tsx';
-import { ContextMeasurementView } from '../features/conversation/Context.tsx';
 import { SlashMenu, useSlashMenu } from '../features/conversation/Skills.tsx';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Toaster, toast } from './Toast.tsx';
+import { ConfirmHost, confirmAction } from './Confirm.tsx';
 import { Hosts } from '../features/hosts/Hosts.tsx';
-import { History } from '../features/history/History.tsx';
 import { Editors } from '../features/configuration/editor.ts';
-import { Composition } from '../features/capabilities/Composition.tsx';
-import { ConfigurationSnapshot } from '../features/conversation/ConfigurationSnapshot.tsx';
-import { Agents } from '../features/agents/Agents.tsx';
-import { Crons } from '../features/crons/Crons.tsx';
 import { Inputs } from '../features/conversation/Inputs.tsx';
 import { Candidates } from '../features/conversation/Candidates.tsx';
-import { Jobs } from '../features/jobs/Jobs.tsx';
 import { Api, supports } from '../api.ts';
 import { useController } from './useController.ts';
 import { stateText, errorText, languages } from '../l10n.ts';
 import type { Language } from '../l10n.ts';
 import { useReadingPosition, type ReadingPositions } from '../features/conversation/useReadingPosition.ts';
-import { RunDetail } from '../features/conversation/RunDetail.tsx';
-import { DecisionBank, MessageList, MessageView, Reasoning } from '../features/conversation/Views.tsx';
+import { DecisionBank, MessageList, Reasoning } from '../features/conversation/Views.tsx';
 import { Markdown } from '../features/conversation/Markdown.tsx';
-import { Changes, ChangesBar } from '../features/conversation/Changes.tsx';
+import { ChangesBar } from '../features/conversation/Changes.tsx';
 import { changedFiles } from '../features/conversation/changes.ts';
 import { AttachedFiles, FilePicker, useAttaching } from '../features/conversation/Attaching.tsx';
 import { Configuration } from '../features/configuration/Configuration.tsx';
 import { Triggers } from '../features/triggers/Triggers.tsx';
 import { Models } from '../features/models/Models.tsx';
-import { SessionMedia } from '../features/capabilities/SessionMedia.tsx';
 import { Access } from '../features/access/Access.tsx';
-import { WorkbenchView } from '../features/workbench/Workbench.tsx';
+import { Workbench } from '../features/workbench/Workbench.tsx';
+import { useTabs } from '../features/workbench/hooks.ts';
 import { useNarrowDesk } from './SessionIndex.tsx';
 import { SessionLabels } from './SessionLabels.tsx';
 import { conversationTitle } from './sessionTitle.ts';
-import type { ApprovalMode, AttentionItem, Message, RunView } from '@armillary/protocol';
+import type { ApprovalMode, AttentionItem } from '@armillary/protocol';
 import { Select } from './Select.tsx';
+import { Inspector, type InspectorHandle } from '../features/inspector/Inspector.tsx';
+import { StateTag } from '../features/inspector/parts.tsx';
+import type { Page } from '../features/inspector/page.ts';
 type Controller = ReturnType<typeof useController>;
 /** What every part of the page reads: the Host connection and the application controller. */
 interface Part {
@@ -150,8 +141,14 @@ function Login({ app }: Part) {
 }
 
 /** The selected Session and what can be done with it. */
-function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () => void }) {
-  const { t } = app;
+function SessionHeader({
+  api,
+  app,
+  snapshot,
+  inspecting,
+  inspect,
+}: Session & { inspecting: boolean; inspect: () => void }) {
+  const { t, lifecycle } = app;
   const { Session: session } = snapshot;
   const name = session.Name || conversationTitle(snapshot) || session.Worktree?.Name || session.Recipe.Id;
   const [labels, setLabels] = useState(false);
@@ -166,7 +163,7 @@ function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () 
     <div className="session-header">
       <h1>{name}</h1>
       {session.Anonymous && <span className="anonymous-mark">{t('anonymousSession')}</span>}
-      {session.State !== 'Active' && <small>{stateText(t, session.State)}</small>}
+      {session.State !== 'Active' && <StateTag state={session.State} t={t} />}
       {mode !== 'Ask' &&
         (setsApproval ? (
           <button
@@ -189,12 +186,10 @@ function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () 
         label={t('sessionActions')}
         content={
           <>
-            <button className="open-inspector" onClick={inspect} aria-haspopup="dialog">
-              {t('sessionDetails')}
-            </button>
             {supports(api, 'SessionLabels') && api.holds('Sessions:Write') && (
               <button onClick={() => setLabels(true)}>{t('sessionLabels')}</button>
             )}
+            {(setsApproval || plans) && <hr />}
             {setsApproval && mode !== 'Auto' && (
               <button title={t('approvalModeAutoOn')} disabled={app.busy} onClick={() => setMode('Auto')}>
                 {t('approvalModeAuto')}
@@ -210,8 +205,23 @@ function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () 
                 {t('approvalModePlan')}
               </button>
             )}
+            {api.holds('Sessions:Write') && session.State !== 'Closed' && (
+              <>
+                <hr />
+                <button
+                  disabled={app.busy || session.State === 'Closing'}
+                  onClick={() => void lifecycle(session.State === 'Paused' ? 'resume' : 'pause')}
+                >
+                  {t(session.State === 'Paused' ? 'resume' : 'pause')}
+                </button>
+                <button disabled={app.busy || session.State === 'Closing'} onClick={() => void lifecycle('close')}>
+                  {t('close')}
+                </button>
+              </>
+            )}
             {supports(api, 'SessionArchive') && api.holds('Sessions:Write') && (
               <>
+                <hr />
                 {!session.Anonymous && (
                   <button
                     disabled={app.busy}
@@ -225,12 +235,13 @@ function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () 
                 <button
                   className="danger"
                   disabled={app.busy}
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      confirm(
+                      await confirmAction(
                         t(session.State === 'Closed' ? 'confirmDeleteSession' : 'confirmCloseDeleteSession', {
                           Name: name,
                         }),
+                        t('deleteSession'),
                       )
                     )
                       void app.fileSession('DeleteSession', session);
@@ -243,204 +254,39 @@ function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () 
           </>
         }
       />
+      <button
+        type="button"
+        className="icon-button open-inspector"
+        aria-pressed={inspecting}
+        aria-label={t('sessionDetails')}
+        title={t('sessionDetails')}
+        onClick={inspect}
+      >
+        <Icon name="details" />
+      </button>
       {labels && <SessionLabels api={api} app={app} session={session} close={() => setLabels(false)} />}
     </div>
   );
 }
 
-type Inspection = 'changes' | 'history' | 'configuration' | 'work' | 'settings';
-type EventDetail = { run: RunView } | { message: Message };
-const inspectionLabels = {
-  changes: 'changesTitle',
-  history: 'sessionHistory',
-  configuration: 'configuration',
-  work: 'groupSessionWork',
-  settings: 'sessionSettings',
-} as const;
-
-function SessionConfiguration({ api, app, snapshot, selected }: Session) {
-  const { t, report, busy, active, pending, inputPending, compact } = app;
-  return (
-    <>
-      <code>{snapshot.Session.Id}</code>
-      {snapshot.ConfigSnapshot.Lineage && (
-        <p>
-          {t('historyParent')} ·{' '}
-          <button onClick={() => app.setSelected(snapshot.ConfigSnapshot.Lineage!.ParentSessionId)}>
-            {snapshot.ConfigSnapshot.Lineage.ParentSessionId}
-          </button>
-        </p>
-      )}
-      {snapshot.Session.Worktree && (
-        <p>
-          {t('sessionWorktree', {
-            Name: snapshot.Session.Worktree.Name,
-            Branch: snapshot.Session.Worktree.Branch,
-          })}
-        </p>
-      )}
-      <ConfigurationSnapshot
-        key={selected}
-        api={api}
-        config={snapshot.ConfigSnapshot}
-        session={snapshot.Session}
-        runs={snapshot.Runs}
-        t={t}
-        report={report}
-      />
-      <Composition key={`cap-${selected}`} api={api} session={selected} t={t} report={report} />
-      {snapshot.SourceMemoryContext && (
-        <SourceContext
-          key={snapshot.SourceMemoryContext.RunId}
-          context={snapshot.SourceMemoryContext}
-          workspace={snapshot.Session.WorkspaceId}
-          api={api}
-          t={t}
-          report={report}
-        />
-      )}
-      {snapshot.MemoryContext && <MemoryView value={snapshot.MemoryContext} t={t} />}
-      {snapshot.ContextMeasurement && (
-        <ContextMeasurementView
-          value={snapshot.ContextMeasurement}
-          composition={snapshot.ContextInputComposition}
-          t={t}
-        />
-      )}
-      {snapshot.AutomaticCompaction && <AutomaticCompactionView value={snapshot.AutomaticCompaction} t={t} />}
-      {snapshot.Compaction && <CompactionView value={snapshot.Compaction} t={t} />}
-      {supports(api, 'ContextCompaction') && (
-        <CompactionControls
-          snapshot={snapshot}
-          disabled={busy || !!active || !!pending || !!inputPending || snapshot.Session.State !== 'Active'}
-          t={t}
-          submit={compact}
-        />
-      )}
-    </>
-  );
-}
-
-function SessionWork({ api, app, snapshot, selected }: Session) {
-  const { t, report, jobRevision, busy, lifecycle } = app;
-  return (
-    <>
-      {snapshot.TaskMemo && <TaskMemoView value={snapshot.TaskMemo} t={t} />}
-      <SessionMedia key={`media-${selected}`} api={api} session={selected} t={t} report={report} />
-      <Jobs
-        standalone
-        key={selected}
-        api={api}
-        session={selected}
-        revision={jobRevision}
-        tools={snapshot.ConfigSnapshot.ToolDefinitions}
-        t={t}
-        report={report}
-      />
-      {supports(api, 'SessionAgents') && (
-        <Agents
-          key={`agent-${selected}`}
-          api={api}
-          session={selected}
-          revision={snapshot.Cursor}
-          snapshot={snapshot.ConfigSnapshot}
-          t={t}
-          report={report}
-          closed={['Closed', 'Closing'].includes(snapshot.Session.State)}
-        />
-      )}
-      {supports(api, 'SessionCronTools') && (
-        <Crons
-          key={`cron-${selected}`}
-          api={api}
-          session={selected}
-          revision={snapshot.Cursor}
-          t={t}
-          report={report}
-          closed={snapshot.Session.State === 'Closed'}
-        />
-      )}
-      <div className="actions">
-        <button
-          onClick={() => void lifecycle(snapshot.Session.State === 'Paused' ? 'resume' : 'pause')}
-          disabled={busy || snapshot.Session.State === 'Closed'}
-        >
-          {snapshot.Session.State === 'Paused' ? t('resume') : t('pause')}
-        </button>
-        <button disabled={busy || snapshot.Session.State === 'Closed'} onClick={() => void lifecycle('close')}>
-          {t('close')}
-        </button>
-      </div>
-    </>
-  );
-}
-
+/** The selected Session: its conversation, what it waits for, and the panel with everything else about it. */
 function SessionContent(props: Session & { positions: ReadingPositions }) {
   const { api, app, snapshot, selected } = props;
   const { t, report, refresh } = app;
   const online = useOnline(api, snapshot.Session.Folder);
   const scroller = useReadingPosition(selected, props.positions);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const title = useId();
-  const [area, setArea] = useState<Inspection>('work');
-  const [visited, setVisited] = useState<Partial<Record<Inspection, boolean>>>({});
-  const phone = useNarrowDesk();
-  const [compactPane, setCompactPane] = useState(false);
-  useLayoutEffect(() => {
-    const container = dialog.current?.parentElement;
-    if (!container) return;
-    const observer = new ResizeObserver((entries) => setCompactPane(entries[0]!.contentRect.width < 640));
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
-  const narrow = phone || compactPane;
-  const [eventDetail, setEventDetail] = useState<EventDetail>();
-  const [opened, setOpened] = useState(false);
-  const origin = useRef<HTMLElement | null>(null);
+  const inspector = useRef<InspectorHandle>(null);
+  const [inspecting, setInspecting] = useState(false);
   const files = useMemo(() => changedFiles(snapshot.Messages), [snapshot.Messages]);
-  const shownRun =
-    eventDetail && 'run' in eventDetail
-      ? (snapshot.Runs.find((run) => run.Id === eventDetail.run.Id) ?? eventDetail.run)
-      : undefined;
-  function openPanel() {
-    if (document.activeElement instanceof HTMLElement) origin.current = document.activeElement;
-    setOpened(true);
-  }
-  function inspect(next: Inspection) {
-    setEventDetail(undefined);
-    setArea(next);
-    setVisited((previous) => ({ ...previous, [next]: true }));
-    if (!opened) openPanel();
-  }
-  function inspectEvent(value: EventDetail) {
-    setEventDetail(value);
-    openPanel();
-  }
-  function dismiss() {
-    setOpened(false);
-    dialog.current?.close();
-    if (origin.current?.isConnected) origin.current.focus({ preventScroll: true });
-  }
-  useLayoutEffect(() => {
-    const panel = dialog.current;
-    if (!opened || !panel) return;
-    if (narrow) panel.showModal();
-    else panel.show();
-    panel.querySelector('button')?.focus({ preventScroll: true });
-    return () => panel.close();
-  }, [opened, narrow]);
   return (
     <>
       <SessionHeader
         {...props}
-        inspect={() => {
-          const last = snapshot.Runs.at(-1);
-          if (last) inspectEvent({ run: last });
-          else inspect('configuration');
-        }}
+        inspecting={inspecting}
+        inspect={() => (inspecting ? inspector.current?.dismiss() : inspector.current?.open())}
       />
       <div ref={scroller} className="conversation-scroll">
-        <Transcript {...props} inspectEvent={inspectEvent} />
+        <Transcript {...props} open={(page) => inspector.current?.show(page)} />
         {supports(api, 'ModelCandidateSelection') && (
           <Candidates
             key={`candidates-${selected}`}
@@ -454,141 +300,29 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
             changed={refresh}
           />
         )}
-        <ConversationActions {...props} />
       </div>
       <div className="conversation-dock">
+        <ConversationActions {...props} />
         <Decisions {...props} />
         {snapshot.Session.Folder && <FolderBar folder={snapshot.Session.Folder.Folder} online={online} t={t} />}
-        <ChangesBar files={files} t={t} open={() => inspect('changes')} />
+        <ChangesBar files={files} t={t} open={() => inspector.current?.open('changes')} />
         <Composer {...props} online={online} />
       </div>
-      <dialog
-        ref={dialog}
-        className="session-inspector"
-        aria-labelledby={title}
-        onCancel={(event) => {
-          event.preventDefault();
-          dismiss();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            dismiss();
-          }
-        }}
-      >
-        <div className="inspector-head">
-          <div>
-            <small>
-              {place(snapshot.Session)} · {selected.slice(0, 8)}
-            </small>
-            <h2 id={title}>
-              {eventDetail
-                ? 'run' in eventDetail
-                  ? t('snapshotRun', { Id: eventDetail.run.Id.slice(0, 8) })
-                  : t('roleTool')
-                : t(inspectionLabels[area])}
-            </h2>
-          </div>
-          <button type="button" onClick={dismiss} aria-label={t('workbenchClosePane')} title={t('workbenchClosePane')}>
-            ×
-          </button>
-        </div>
-        <div className="inspect-tabs" role="group" aria-label={t('snapshotScope')}>
-          {(['changes', 'history', 'configuration', 'work', 'settings'] as const)
-            .filter((item) => item !== 'changes' || files.length > 0)
-            .filter((item) => item !== 'history' || supports(api, 'SessionHistory'))
-            .filter((item) => item !== 'settings' || supports(api, 'CompactionSettings'))
-            .map((item) => (
-              <button
-                key={item}
-                aria-pressed={!eventDetail && area === item}
-                data-inspect={item}
-                onClick={() => inspect(item)}
-              >
-                {t(inspectionLabels[item])}
-              </button>
-            ))}
-        </div>
-        {eventDetail && (
-          <div className="inspector-body event-detail">
-            {'run' in eventDetail ? (
-              <RunDetail
-                key={eventDetail.run.Id}
-                api={api}
-                run={shownRun ?? eventDetail.run}
-                runs={snapshot.Runs}
-                select={(run) => setEventDetail({ run })}
-                t={t}
-                report={report}
-              />
-            ) : (
-              <MessageView
-                expanded
-                message={eventDetail.message}
-                tools={snapshot.ConfigSnapshot.ToolDefinitions}
-                api={api}
-                t={t}
-                session={selected}
-                report={report}
-              />
-            )}
-          </div>
-        )}
-        <div className="inspector-body" hidden={!!eventDetail || area !== 'changes'}>
-          <Changes files={files} t={t} />
-        </div>
-        <div className="inspector-body" hidden={!!eventDetail || area !== 'history'}>
-          {visited.history && (
-            <>
-              {supports(api, 'SessionHistory') && (
-                <History
-                  key={selected}
-                  api={api}
-                  session={selected}
-                  t={t}
-                  report={report}
-                  open={(session) => {
-                    dismiss();
-                    app.setSelected(session);
-                    void app.refresh().catch(report);
-                  }}
-                />
-              )}
-            </>
-          )}
-        </div>
-        <div className="inspector-body" hidden={!!eventDetail || area !== 'configuration'}>
-          {visited.configuration && <SessionConfiguration {...props} />}
-        </div>
-        <div className="inspector-body" hidden={!!eventDetail || area !== 'work'}>
-          {visited.work && <SessionWork {...props} />}
-        </div>
-        <div className="inspector-body" hidden={!!eventDetail || area !== 'settings'}>
-          {visited.settings && (
-            <SessionSettings
-              api={api}
-              session={snapshot.Session.Id}
-              settings={snapshot.Settings}
-              model={snapshot.ContextMeasurement?.Binding.Id ?? snapshot.ConfigSnapshot.Binding.Id}
-              reading={snapshot.ContextMeasurement?.Compaction}
-              t={t}
-              report={report}
-            />
-          )}
-        </div>
-      </dialog>
+      <Inspector
+        ref={inspector}
+        api={api}
+        app={app}
+        snapshot={snapshot}
+        files={files}
+        opened={inspecting}
+        setOpened={setInspecting}
+      />
     </>
   );
 }
+
 /** Committed messages, the text still streaming and the state of the last Run. */
-function Transcript({
-  api,
-  app,
-  snapshot,
-  selected,
-  inspectEvent,
-}: Session & { inspectEvent: (value: EventDetail) => void }) {
+function Transcript({ api, app, snapshot, selected, open }: Session & { open: (page: Page) => void }) {
   const { t, partial, report } = app;
   const speaker = snapshot.Session.Recipe.Id;
   // Streamed text goes on with the turn when its last message is not the person's.
@@ -601,7 +335,7 @@ function Transcript({
         messages={snapshot.Messages}
         approvals={snapshot.Approvals}
         speaker={speaker}
-        inspect={(message, blocks) => inspectEvent({ message: { ...message, Blocks: blocks } })}
+        inspect={(message, blocks) => open({ kind: 'message', message: { ...message, Blocks: blocks } })}
         tools={snapshot.ConfigSnapshot.ToolDefinitions}
         t={t}
         api={api}
@@ -617,7 +351,7 @@ function Transcript({
         ))}
       </MessageList>
       {last && last.State !== 'Completed' && (
-        <button className="run-event" data-state={last.State} onClick={() => inspectEvent({ run: last })}>
+        <button className="run-event" data-state={last.State} onClick={() => open({ kind: 'run', run: last })}>
           <span className="tool-mark" aria-hidden="true" />
           <span className="event-label">{t('runLabel', { Run: last.Id.slice(0, 8) })}</span>
           <span className="tool-state">{stateText(t, last.State)}</span>
@@ -668,12 +402,7 @@ function ConversationActions({ api, app, snapshot }: Session) {
   }, [recovering]);
   return (
     <>
-      {supports(api, 'SessionInputQueue') &&
-      (inputQueue?.Pending.length ||
-        inputQueue?.Recent.length ||
-        inputQueue?.BlockedReason ||
-        inputPending ||
-        inputWithdrawals.length) ? (
+      {supports(api, 'SessionInputQueue') && (inputQueue?.Pending.length || inputPending || inputWithdrawals.length) ? (
         <Inputs
           withdrawals={inputWithdrawals}
           list={inputQueue}
@@ -684,17 +413,13 @@ function ConversationActions({ api, app, snapshot }: Session) {
           withdraw={(id) => void withdrawInput(id)}
         />
       ) : null}
-      {pending && (
-        <aside className="pending-submission approval" role="status">
-          <p>{t('submissionUncertain')}</p>
-          <details>
-            <summary>{t('pendingSubmission')}</summary>
-            <pre>{pending.request.Input}</pre>
-          </details>
-          <button disabled={busy} onClick={() => void retrySubmission()}>
-            {t('retrySubmission')}
-          </button>
-        </aside>
+      {/* Until the request ends, whether it was accepted is still to come. */}
+      {pending && !busy && (
+        <div className="info-notice" role="status">
+          <span>{t('submissionUncertain')}</span>
+          <q>{pending.request.Input}</q>
+          <button onClick={() => void retrySubmission()}>{t('retrySubmission')}</button>
+        </div>
       )}
       {snapshot.Runs.at(-1)?.State === 'Interrupted' && snapshot.Runs.at(-1)?.Workflow && (
         <p>{t('workflowRetryFixed')}</p>
@@ -800,9 +525,9 @@ function Composer({ api, app, snapshot, online }: Session & { online: boolean })
               value={inputPriority}
               onChange={(event) => setInputPriority(event.target.value as typeof inputPriority)}
             >
-              <option value="next">{t('inputNext')}</option>
-              <option value="later">{t('inputLater')}</option>
-              <option value="now">{t('inputNow')}</option>
+              <option value="Next">{t('inputNext')}</option>
+              <option value="Later">{t('inputLater')}</option>
+              <option value="Now">{t('inputNow')}</option>
             </Select>
           )}
           {active && !draft.trim() ? (
@@ -832,7 +557,7 @@ function Conversation({ api, app, positions }: Part & { positions: ReadingPositi
   return (
     <main className="conversation">
       {!snapshot || snapshot.Session.Id !== selected ? (
-        <p>{t('loading')}</p>
+        <p className="late">{t('loading')}</p>
       ) : (
         <SessionContent
           positions={positions}
@@ -860,7 +585,7 @@ function SessionDesk({ api, app }: Part) {
   const chosenFromIndex = useRef(false);
   const narrow = useNarrowDesk();
   const [folded, setFolded] = useState(() => localStorage.getItem(FOLDED) === 'true');
-  const [arranging, setArranging] = useState(false);
+  const tabs = useTabs(api, app.selected, app.setSelected, app.knownSessions, app.report);
   const visible = narrow ? indexOpen : !folded;
   const fold = (value: boolean) => {
     localStorage.setItem(FOLDED, String(value));
@@ -929,39 +654,37 @@ function SessionDesk({ api, app }: Part) {
           hidden={!visible}
           activity={activity}
           fold={narrow ? undefined : () => fold(true)}
-          arrange={() => {
-            setArranging(!arranging);
-            if (narrow) dismissIndex();
-          }}
-          choose={(session) => {
+          choose={(session, apart) => {
             chosenFromIndex.current = session !== app.selected;
-            if (!session) setArranging(false);
-            app.setSelected(session);
+            if (apart) tabs.add(session);
+            else app.setSelected(session);
             if (narrow && (app.selected || !session)) dismissIndex();
           }}
         />
-        {supports(api, 'AttentionView') ? (
-          <WorkbenchView
-            api={api}
-            t={app.t}
-            report={app.report}
-            selected={app.selected}
-            knownSessions={app.knownSessions}
-            select={app.setSelected}
-            listed={setActivity}
-            arranging={arranging}
-            setArranging={setArranging}
-            home={<NewSession api={api} app={app} />}
-            conversation={<Conversation api={api} app={app} positions={positions.current} />}
-          />
-        ) : app.selected ? (
-          <Conversation api={api} app={app} positions={positions.current} />
-        ) : (
-          <div className="session-home">
-            <PolarChart />
-            <NewSession api={api} app={app} />
-          </div>
-        )}
+        <Workbench
+          api={api}
+          t={app.t}
+          report={app.report}
+          tabs={tabs}
+          selected={app.selected}
+          select={app.setSelected}
+          elsewhere={() => app.setTab('triggers')}
+          naming={(id) => {
+            const session = app.sessions.find((session) => session.Id === id);
+            const open = app.snapshot?.Session.Id === id ? app.snapshot : undefined;
+            return {
+              title: session?.Name ?? (open ? conversationTitle(open) : ''),
+              fallback: session?.Worktree?.Name || session?.Recipe.Id || open?.Session.Recipe.Id || id.slice(0, 8),
+            };
+          }}
+          listed={setActivity}
+          home={<NewSession api={api} app={app} />}
+          conversation={
+            <Boundary key={app.selected} t={app.t}>
+              <Conversation api={api} app={app} positions={positions.current} />
+            </Boundary>
+          }
+        />
       </div>
     </div>
   );
@@ -978,9 +701,16 @@ function Page({ api, app, editors }: Part & { editors: Editors }) {
   ) : page === 'mcp' ? (
     <Mcp api={api} t={t} report={report} />
   ) : page === 'hooks' ? (
-    <Hooks api={api} t={t} report={report} />
+    <Hooks api={api} t={t} report={report} workspaces={workspaces} folders={app.folders} />
   ) : page === 'permissions' ? (
-    <PermissionRules api={api} t={t} report={report} />
+    <PermissionRules
+      api={api}
+      t={t}
+      report={report}
+      workspaces={workspaces}
+      folders={app.folders}
+      first={app.workspace}
+    />
   ) : page === 'stage' ? (
     <Stage api={api} t={t} report={report} />
   ) : page === 'gateway' ? (
@@ -998,10 +728,9 @@ function Page({ api, app, editors }: Part & { editors: Editors }) {
           report={report}
           changed={refresh}
           scope="backends"
-          instanceStatus={(instance, roster, tiles) => (
+          instanceStatus={(instance, shown) => (
             <InstanceStatus
-              roster={roster}
-              tiles={tiles}
+              {...shown}
               key={`${instance.Id}@${instance.Revision}`}
               api={api}
               t={t}
@@ -1009,9 +738,13 @@ function Page({ api, app, editors }: Part & { editors: Editors }) {
               instance={instance}
             />
           )}
-          instanceSettings={(instance, catalog) => (
-            <InstanceSettings api={api} t={t} report={report} instance={instance} catalog={catalog} />
-          )}
+          instanceSettings={(instance, part, catalog) =>
+            part === 'policy' ? (
+              <InstancePolicy api={api} t={t} report={report} instance={instance} />
+            ) : (
+              <InstancePrices api={api} t={t} report={report} instance={instance} catalog={catalog} />
+            )
+          }
           session={app.selected}
           sessions={app.sessions}
           selectSession={app.setSelected}
@@ -1023,7 +756,18 @@ function Page({ api, app, editors }: Part & { editors: Editors }) {
       }
     />
   ) : page === 'memory' ? (
-    <Memory api={api} t={t} report={report} workspaces={workspaces} submit={sendContribution} />
+    <Memory
+      api={api}
+      t={t}
+      report={report}
+      workspaces={workspaces}
+      submit={sendContribution}
+      sessions={app.sessions}
+      openSession={(session) => {
+        setSelected(session);
+        setTab('sessions');
+      }}
+    />
   ) : page === 'triggers' ? (
     <Triggers
       api={api}
@@ -1122,8 +866,9 @@ export function App({ api }: { api: Api }) {
       </header>
       <FailureNotice app={app} />
       <Toaster close={t('dismiss')} />
+      <ConfirmHost cancel={t('confirmCancel')} title={t('confirmTitle')} />
       {!authenticated ? (
-        <Login api={api} app={app} />
+        app.loginNeeded && <Login api={api} app={app} />
       ) : (
         <>
           <Navigation
@@ -1146,7 +891,11 @@ export function App({ api }: { api: Api }) {
                 app.setTab('sessions');
               }}
             />
-            {app.tab !== 'hosts' && <Page api={api} app={app} editors={editors} />}
+            {app.tab !== 'hosts' && (
+              <Boundary key={app.tab} t={t}>
+                <Page api={api} app={app} editors={editors} />
+              </Boundary>
+            )}
           </div>
         </>
       )}

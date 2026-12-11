@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import type { ContextCompactionReading, SessionSettings as Settings } from '@armillary/protocol';
+import type { SessionSettings as Settings } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { toast } from '../../app/Toast.tsx';
-import { compactionSources, parseWindow, tokenLabel } from './compactionWindow.ts';
+import { parseWindow, tokenLabel } from './compactionWindow.ts';
 import { useCompactionSettings } from './useCompactionSettings.ts';
 import { SessionTuning } from './SessionTuning.tsx';
 
@@ -13,7 +13,6 @@ export function SessionSettings({
   session,
   settings: own,
   model,
-  reading,
   t,
   report,
 }: {
@@ -21,7 +20,6 @@ export function SessionSettings({
   session: string;
   settings?: Settings;
   model: string;
-  reading?: ContextCompactionReading;
   t: Translate;
   report: (error: unknown) => void;
 }) {
@@ -29,7 +27,7 @@ export function SessionSettings({
   return (
     <section className="session-settings">
       {own && <SessionTuning api={api} session={session} model={model} settings={own} t={t} report={report} />}
-      {settings && <UserCompaction settings={settings} busy={busy} save={save} model={model} reading={reading} t={t} />}
+      {settings && <UserCompaction settings={settings} busy={busy} save={save} model={model} t={t} />}
     </section>
   );
 }
@@ -39,57 +37,48 @@ function UserCompaction({
   busy,
   save,
   model,
-  reading,
   t,
 }: {
   settings: NonNullable<ReturnType<typeof useCompactionSettings>['settings']>;
   busy: boolean;
   save: ReturnType<typeof useCompactionSettings>['save'];
   model: string;
-  reading?: ContextCompactionReading;
   t: Translate;
 }) {
   return (
     <section className="settings-group">
-      <h3>{t('settingsUserCompaction')}</h3>
-      <WindowRow
-        label={t('settingsModelWindow', { Model: model })}
-        value={settings.Models[model]}
-        busy={busy}
-        t={t}
-        save={(tokens) => void save({ Models: { ...settings.Models, [model]: tokens } })}
-        reset={() => {
-          const models = { ...settings.Models };
-          delete models[model];
-          void save({ Models: models });
-        }}
-      />
-      <WindowRow
-        label={t('settingsGlobalWindow')}
-        value={settings.AutoCompactWindow}
-        busy={busy}
-        t={t}
-        save={(tokens) => void save({ AutoCompactWindow: tokens })}
-        reset={() => void save({ AutoCompactWindow: undefined })}
-      />
-      <label className="settings-row">
-        <span>{t('settingsIdleCompaction')}</span>
-        <input
-          type="checkbox"
-          checked={settings.IdleCompaction}
-          disabled={busy}
-          onChange={(event) => void save({ IdleCompaction: event.target.checked })}
+      <h3>{t('inspectAllSessions')}</h3>
+      <div className="info-rows">
+        <WindowRow
+          label={t('inspectCompactModel', { Model: model })}
+          value={settings.Models[model]}
+          busy={busy}
+          t={t}
+          save={(tokens) => void save({ Models: { ...settings.Models, [model]: tokens } })}
+          reset={() => {
+            const models = { ...settings.Models };
+            delete models[model];
+            void save({ Models: models });
+          }}
         />
-      </label>
-      {reading && (
-        <p className="settings-reading">
-          {t('contextCompaction', {
-            Window: tokenLabel(reading.WindowTokens),
-            Source: t(compactionSources[reading.Source]),
-            Trigger: tokenLabel(reading.TriggerTokens),
-          })}
-        </p>
-      )}
+        <WindowRow
+          label={t('automaticCompact')}
+          value={settings.AutoCompactWindow}
+          busy={busy}
+          t={t}
+          save={(tokens) => void save({ AutoCompactWindow: tokens })}
+          reset={() => void save({ AutoCompactWindow: undefined })}
+        />
+        <label className="settings-row">
+          <span title={t('settingsIdleCompaction')}>{t('inspectIdle')}</span>
+          <input
+            type="checkbox"
+            checked={settings.IdleCompaction}
+            disabled={busy}
+            onChange={(event) => void save({ IdleCompaction: event.target.checked })}
+          />
+        </label>
+      </div>
     </section>
   );
 }
@@ -109,42 +98,38 @@ function WindowRow({
   save: (tokens: number) => void;
   reset: () => void;
 }) {
-  const [draft, setDraft] = useState('');
+  const shown = value === undefined ? '' : tokenLabel(value);
+  const [draft, setDraft] = useState<string>();
+  /** Saves what was typed; an emptied field returns the window to automatic. */
   function submit() {
-    const tokens = parseWindow(draft);
-    if (tokens === undefined) {
-      toast(t('autocompactInvalid', { Value: draft }), 'bad');
+    const text = draft?.trim();
+    if (text === undefined || text === shown) return;
+    const tokens = parseWindow(text);
+    if (text && tokens === undefined) {
+      toast(t('autocompactInvalid', { Value: text }), 'bad');
       return;
     }
-    setDraft('');
-    save(tokens);
+    setDraft(undefined);
+    if (tokens === undefined) reset();
+    else save(tokens);
   }
   return (
-    <div className="settings-row">
+    <form
+      className="settings-row"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
       <span>{label}</span>
-      <strong>{value === undefined ? t('compactionSourceAuto') : tokenLabel(value)}</strong>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
-      >
-        <input
-          value={draft}
-          placeholder="600k"
-          aria-label={label}
-          disabled={busy}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        <button type="submit" disabled={busy || !draft.trim()}>
-          {t('save')}
-        </button>
-        {value !== undefined && (
-          <button type="button" disabled={busy} onClick={reset}>
-            {t('settingsWindowAuto')}
-          </button>
-        )}
-      </form>
-    </div>
+      <input
+        value={draft ?? shown}
+        placeholder={t('compactionSourceAuto')}
+        aria-label={label}
+        disabled={busy}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={submit}
+      />
+    </form>
   );
 }

@@ -4,7 +4,7 @@
 // changes and their tests.
 /** What the person is told about attention events, and how long. */
 import type { AttentionEvent, AttentionItem } from '@armillary/protocol';
-import { needsPerson } from './model.ts';
+import { needsPerson } from './priority.ts';
 
 /** What a client does with one attention event: whether to notify, and the seen cursor to move the viewed Session to. */
 export interface Decision {

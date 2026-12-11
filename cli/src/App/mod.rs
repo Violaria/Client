@@ -72,7 +72,7 @@ pub async fn Run() {
                     Plain(Help::ReachedUsage(&Locale, &Arguments)),
                 ]);
                 Text.Row(vec![Dim(Locale.T(M::HelpMore {
-                    Command: &Help::HelpCommand(&Arguments).replace(" --Help", ""),
+                    Command: &Help::HelpCommand(&Arguments).replace(" --help", ""),
                 }))]);
                 crate::Output::ShowNotice(&Text);
             }
@@ -129,7 +129,11 @@ pub async fn Run() {
         .unwrap_or(&ServerDefault);
     if let Err(Error) = Execute(&Matches, &Locale, &mut Settings, Server).await {
         if let Ok((Command, ..)) = Invoked(&Matches) {
-            let Name = format!("{} {}", Command.Noun, Command.Verb);
+            let Name = format!(
+                "{} {}",
+                Spelling::Shown(Command.Noun),
+                Spelling::Shown(Command.Verb)
+            );
             // The failure itself is shown below; one that cannot be kept is only shown.
             Client::Record(&Name, &Error).ok();
         }
@@ -321,7 +325,10 @@ async fn Execute(
     }
     if let Operation::Computer(Operation) = Operation {
         let JsonMode = Matches.get_flag("Json");
-        return Computer::Execute(Operation, Arguments, Locale, Server, &KeyFile, JsonMode).await;
+        return Computer::Execute(
+            Operation, Arguments, Locale, Server, &KeyFile, Settings, JsonMode,
+        )
+        .await;
     }
     if Operation == Operation::ProjectSsh {
         let Opening = Remote::Opening {

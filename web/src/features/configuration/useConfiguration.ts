@@ -32,6 +32,7 @@ export const kindLabels = {
   Workflows: 'workflow',
   Capabilities: 'capability',
   CapabilityBindings: 'capabilityBinding',
+  Hooks: 'hookTitle',
 } as const satisfies Record<Kind, keyof MessageArgs>;
 // A kind the Host serves only with a feature. Without it the kind lists as empty.
 const kindFeatures: Partial<Record<Kind, Feature>> = {
@@ -40,6 +41,7 @@ const kindFeatures: Partial<Record<Kind, Feature>> = {
   SearchInstances: 'ResearchProviders',
   SearchRecipes: 'ResearchProviders',
   MemoryArchives: 'SourceBackedMemory',
+  Hooks: 'AgentHooks',
 };
 export function useConfiguration(
   api: Api,

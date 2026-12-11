@@ -1,4 +1,5 @@
 import type { Translate } from '../../l10n.ts';
+import { Icon } from '../../app/Menu.tsx';
 import { Select } from '../../app/Select.tsx';
 import { Fields, newest, type Context } from '../configuration/Fields.tsx';
 import { naturalOrder } from '../configuration/roster.ts';
@@ -50,7 +51,7 @@ export function RouteFields({ context, root, t }: { context: Context; root: Sche
         context={context}
         schema={{ $ref: '#/$defs/GatewayRoute' }}
         root={root}
-        omit={['Id', 'Candidates', 'Strategy', 'Requirements']}
+        omit={['Id', 'Aliases', 'Policy', 'Candidates', 'Strategy', 'Requirements']}
       />
       <div className="config-field route-models">
         <span className="route-models-title">{t('gatewayRouteModels')}</span>
@@ -95,21 +96,25 @@ export function RouteFields({ context, root, t }: { context: Context; root: Sche
               {i > 0 && (
                 <button
                   type="button"
-                  className="quiet"
+                  className="icon-button"
+                  title={t('gatewayRouteEarlier')}
+                  aria-label={t('gatewayRouteEarlier')}
                   onClick={() =>
                     write(candidates.filter((_, j) => j < i - 1 || j > i).toSpliced(i - 1, 0, c, candidates[i - 1]!))
                   }
                 >
-                  {t('gatewayRouteEarlier')}
+                  <Icon name="send" />
                 </button>
               )}
               {candidates.length > 1 && (
                 <button
                   type="button"
-                  className="quiet danger"
+                  className="icon-button"
+                  title={t('gatewayRouteRemove')}
+                  aria-label={t('gatewayRouteRemove')}
                   onClick={() => write(candidates.filter((_, j) => j !== i))}
                 >
-                  {t('gatewayRouteRemove')}
+                  <Icon name="close" />
                 </button>
               )}
             </li>
@@ -121,6 +126,7 @@ export function RouteFields({ context, root, t }: { context: Context; root: Sche
             className="quiet route-model-add"
             onClick={() => write([...candidates, model(unused[0]!)])}
           >
+            <Icon name="plus" />
             {t('gatewayRouteAddFallback')}
           </button>
         )}
@@ -137,6 +143,12 @@ export function RouteFields({ context, root, t }: { context: Context; root: Sche
           </Select>
         </label>
       )}
+      <Fields
+        context={context}
+        schema={{ $ref: '#/$defs/GatewayRoute' }}
+        root={root}
+        omit={['Id', 'Enabled', 'Candidates', 'Strategy', 'Requirements']}
+      />
       <details className="route-requirements">
         <summary>{t('gatewayFieldRequirements')}</summary>
         <Fields

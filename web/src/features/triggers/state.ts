@@ -9,7 +9,6 @@ export interface Form {
   revision: string;
   expected: string;
   recipe: string;
-  recipeRevision: string;
   workspace: string;
   schedule: 'Cron' | 'Event';
   expression: string;
@@ -35,7 +34,6 @@ export function blank(): Form {
     revision: '1',
     expected: '0',
     recipe: '',
-    recipeRevision: '1',
     workspace: '',
     schedule: 'Cron',
     expression: '0 * * * *',
@@ -66,7 +64,6 @@ export function form(view: TriggerView): Form {
     revision: String(d.Revision + 1),
     expected: String(view.Version),
     recipe: d.Recipe.Id,
-    recipeRevision: String(d.Recipe.Revision),
     workspace: d.WorkspaceId,
     schedule: s.Kind,
     ...(s.Kind === 'Cron'
@@ -111,7 +108,7 @@ export function definition(f: Form): TriggerDefinition {
   const value = {
     Id: f.id,
     Revision: number(f.revision),
-    Recipe: { Id: f.recipe, Revision: number(f.recipeRevision) },
+    Recipe: { Id: f.recipe },
     WorkspaceId: f.workspace,
     Schedule:
       f.schedule === 'Cron'
@@ -129,8 +126,8 @@ export function definition(f: Form): TriggerDefinition {
         : { Kind: 'Event', Name: f.name, PayloadSchema: parse(f.schema) },
     Action:
       f.action === 'Prompt'
-        ? { Kind: 'prompt', Input: f.input, EventPayload: f.eventPayload }
-        : { Kind: 'workflow', Workflow: f.workflow, Input: parse(f.workflowInput), EventPayload: f.eventPayload },
+        ? { Kind: 'Prompt', Input: f.input, EventPayload: f.eventPayload }
+        : { Kind: 'Workflow', Workflow: f.workflow, Input: parse(f.workflowInput), EventPayload: f.eventPayload },
     Overlap: f.overlap,
     ExpiresAtUnixMs: number(f.expiration),
   };

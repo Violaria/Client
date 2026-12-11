@@ -139,6 +139,9 @@ pub struct Settings {
     )]
     #[serde(rename = "AutomaticUpdate")]
     pub AutomaticUpdate: Option<bool>,
+    /// Whether this computer stays connected once the interface is closed; a client that saved none does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub BackgroundConnection: Option<bool>,
     /// The enterprise identity for signing in to MCP servers.
     #[serde(
         default,

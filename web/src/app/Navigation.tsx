@@ -12,7 +12,7 @@ const groups = [
 const labels = {
   hosts: 'hostTitle',
   sessions: 'sessions',
-  memory: 'sourceMemoryTitle',
+  memory: 'recallTitle',
   models: 'modelsTitle',
   gateway: 'gatewayTitle',
   mcp: 'mcpTitle',

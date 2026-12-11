@@ -21,7 +21,7 @@ try{for(const investigation of cases){
  await expect(page.locator('.conversation .decision-bank .approval')).toHaveCount(1);await page.locator('.conversation .decision-bank .approval button.primary').click();
  const jobs=await waitFor(()=>api(apiRoute('listJobs',{sessionId:session}).path),v=>v.items.length>0),job=jobs.items[0].id;
  await waitFor(()=>api(apiRoute('sessionSnapshot',{sessionId:session}).path),v=>v.approvals.filter(a=>a.status==='pending'&&a.workflow).length===2);
- await page.locator('#message').fill('unsent 草稿 ē');await inspectSession(page,'work');await page.locator('.job-list>button').filter({hasText:job.slice(0,8)}).click();
+ await page.locator('#message').fill('unsent 草稿 ē');await inspectSession(page,'work');await page.locator(`[data-job-id^="${job.slice(0,8)}"]`).click();
  for(const path of ['write','review/agent']){
   const step=page.locator('.job-detail>section>details').filter({has:page.locator(':scope>summary code',{hasText:new RegExp('^'+path+'$')})});await step.locator(':scope>summary').click();await step.locator('.workflow-activity>button').click();
   const activity=step.locator('.workflow-activity details').filter({has:page.locator('.approval')});await expect(activity).toHaveCount(1);await activity.locator(':scope>summary').click();await expect(activity.locator('.approval')).toContainText(path);await expect(activity.locator('.approval')).toContainText(job);await activity.locator('button.primary').click();
@@ -29,7 +29,7 @@ try{for(const investigation of cases){
  await waitFor(()=>api(apiRoute('getJob',{sessionId:session,jobId:job}).path),v=>v.summary.state==='completed');assert.equal(readFileSync(`${work}/direct.txt`,'utf8'),'armillary-direct-evidence');assert.equal(readFileSync(`${work}/agent.txt`,'utf8'),'armillary-node-evidence');await expect(page.locator('#message')).toHaveValue('unsent 草稿 ē');
  await page.screenshot({path:`${evidence}/effects-${language}.png`,fullPage:true});
  // Inspect the persisted unknown-effect fixture. The form records evidence only.
- await chooseSession(page,investigation.session);await inspectSession(page,'work');await page.locator('.job-list>button').filter({hasText:investigation.job.slice(0,8)}).click();
+ await chooseSession(page,investigation.session);await inspectSession(page,'work');await page.locator(`[data-job-id^="${investigation.job.slice(0,8)}"]`).click();
  const step=page.locator('.job-detail>section>details').filter({has:page.locator(':scope>summary code',{hasText:/^write$/})});await step.locator(':scope>summary').click();await step.locator('.workflow-activity>button').click();await step.locator('.workflow-activity details>summary').first().click();
  const form=step.locator('.workflow-activity form');await expect(form).toHaveCount(1);await form.locator('textarea').nth(0).fill('Verified original file mutation and stored receipt');await form.locator('textarea').nth(1).fill(JSON.stringify(investigation.result));await form.locator('button').click();
  await waitFor(()=>api(apiRoute('getJob',{sessionId:investigation.session,jobId:investigation.job}).path),v=>v.summary.state==='interrupted');writeFileSync(`${work}/direct.txt`,'later external edit');

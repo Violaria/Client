@@ -18,26 +18,26 @@ class Memory {
   }
 }
 const exclusive = async (_key, operation) => operation();
-const receipt = { id: 'run', sessionId: 's', state: 'completed', createdAt: '2026-11-05T00:00:00Z' };
+const receipt = { Id: 'run', SessionId: 's', State: 'Completed', CreatedAt: '2026-11-05T00:00:00Z' };
 test('control values survive reconnect and receipt must acknowledge them', async () => {
   const storage = new Memory();
   let state = new ClientState(storage, 'host', 'tab');
   const controls = { topK: 23, thinking: false };
   let submissions = new Submissions(state, exclusive, async () => {
-    throw new Failure('connection.failed', 'response lost');
+    throw new Failure('Connection.Failed', 'response lost');
   });
-  await assert.rejects(submissions.send('s', { input: 'original', controls }));
+  await assert.rejects(submissions.send('s', { Input: 'original', Controls: controls }));
   const key = state.pending('s').key;
   state = new ClientState(storage, 'host', 'tab');
   submissions = new Submissions(state, exclusive, async () => receipt);
-  await assert.rejects(submissions.send('s', { input: 'original', controls: { topK: 9 } }), {
-    code: 'submission.pending',
+  await assert.rejects(submissions.send('s', { Input: 'original', Controls: { topK: 9 } }), {
+    code: 'Submission.Pending',
   });
-  await assert.rejects(submissions.send('s'), { code: 'protocol.identity' });
+  await assert.rejects(submissions.send('s'), { code: 'Protocol.Identity' });
   assert.equal(state.pending('s').key, key);
   submissions = new Submissions(state, exclusive, async (_s, p) => {
-    assert.deepEqual(p.request.controls, controls);
-    return { ...receipt, controls };
+    assert.deepEqual(p.request.Controls, controls);
+    return { ...receipt, Controls: controls };
   });
   await submissions.send('s');
   assert.equal(state.pending('s'), null);
@@ -50,9 +50,9 @@ test('reload retries original key and body while keeping edits and other drafts'
   const seen = [];
   let submissions = new Submissions(state, exclusive, async (_s, p) => {
     seen.push(structuredClone(p));
-    throw new Failure('connection.failed', 'Accepted but response lost');
+    throw new Failure('Connection.Failed', 'Accepted but response lost');
   });
-  await assert.rejects(submissions.send('s', { input: 'original' }));
+  await assert.rejects(submissions.send('s', { Input: 'original' }));
   state = new ClientState(storage, 'host', 'tab');
   state.setDraft('s', 'edited after loss');
   assert.equal(new ClientState(storage, 'host', 'other-tab').draft('s'), '');
@@ -61,8 +61,8 @@ test('reload retries original key and body while keeping edits and other drafts'
     seen.push(structuredClone(p));
     return receipt;
   });
-  await assert.rejects(submissions.send('s', { input: 'different' }), { code: 'submission.pending' });
-  assert.equal((await submissions.send('s')).run.id, 'run');
+  await assert.rejects(submissions.send('s', { Input: 'different' }), { code: 'Submission.Pending' });
+  assert.equal((await submissions.send('s')).run.Id, 'run');
   assert.equal(seen.length, 2);
   assert.equal(seen[0].key, seen[1].key);
   assert.deepEqual(seen[0].request, seen[1].request);
@@ -74,17 +74,17 @@ test('only a first definite rejection clears pending; retries cannot disprove pr
   const state = new ClientState(new Memory(), 'host', 'tab');
   state.setDraft('s', 'input');
   let submit = new Submissions(state, exclusive, async () => {
-    throw new Failure('session.notActive', 'Rejected', true);
+    throw new Failure('Session.NotActive', 'Rejected', true);
   });
-  await assert.rejects(submit.send('s', { input: 'input' }));
+  await assert.rejects(submit.send('s', { Input: 'input' }));
   assert.equal(state.pending('s'), null);
   assert.equal(state.draft('s'), 'input');
   submit = new Submissions(state, exclusive, async () => {
-    throw new Failure('connection.failed', 'Unknown');
+    throw new Failure('Connection.Failed', 'Unknown');
   });
-  await assert.rejects(submit.send('s', { input: 'input' }));
+  await assert.rejects(submit.send('s', { Input: 'input' }));
   submit = new Submissions(state, exclusive, async () => {
-    throw new Failure('auth.required', 'Login expired', true);
+    throw new Failure('Auth.Required', 'Login expired', true);
   });
   await assert.rejects(submit.send('s'));
   assert.equal(state.pending('s').attempts, 2);
@@ -95,19 +95,19 @@ test('corrupt or unwritable client state prevents dispatch; wrong receipt retain
   let calls = 0;
   const submit = new Submissions(state, exclusive, async () => {
     calls++;
-    return { ...receipt, sessionId: 'wrong' };
+    return { ...receipt, SessionId: 'wrong' };
   });
   storage.setItem(state.key('pending', 's'), 'broken');
-  await assert.rejects(submit.send('s', { input: 'x' }), { code: 'submission.storage' });
+  await assert.rejects(submit.send('s', { Input: 'x' }), { code: 'Submission.Storage' });
   assert.equal(calls, 0);
   storage.removeItem(state.key('pending', 's'));
   storage.setItem = () => {
     throw Error('Quota');
   };
-  await assert.rejects(submit.send('s', { input: 'x' }), { code: 'submission.storage' });
+  await assert.rejects(submit.send('s', { Input: 'x' }), { code: 'Submission.Storage' });
   assert.equal(calls, 0);
   storage.setItem = Memory.prototype.setItem;
-  await assert.rejects(submit.send('s', { input: 'x' }), { code: 'protocol.identity' });
+  await assert.rejects(submit.send('s', { Input: 'x' }), { code: 'Protocol.Identity' });
   assert.equal(calls, 1);
   assert(state.pending('s'));
 });
@@ -117,7 +117,7 @@ test('shared exclusive lock rejects overlapping tab dispatch', async () => {
     release;
   let calls = 0;
   const lock = async (_key, operation) => {
-    if (locked) throw new Failure('submission.busy', 'locked');
+    if (locked) throw new Failure('Submission.Busy', 'locked');
     locked = true;
     try {
       return await operation();
@@ -134,40 +134,40 @@ test('shared exclusive lock rejects overlapping tab dispatch', async () => {
     calls++;
     return receipt;
   });
-  const running = first.send('s', { input: 'a' });
-  await assert.rejects(second.send('s', { input: 'b' }), { code: 'submission.busy' });
+  const running = first.send('s', { Input: 'a' });
+  await assert.rejects(second.send('s', { Input: 'b' }), { code: 'Submission.Busy' });
   release();
   await running;
   assert.equal(calls, 1);
 });
-const event = (sequence, type = 'model.text', session = 's') => ({
-  protocolVersion: '2.0',
-  sessionId: session,
-  sequence: String(sequence),
-  eventId: `${session}:${sequence}`,
-  type,
-  payload: { text: '你好' },
+const event = (sequence, type = 'Model.Text', session = 's') => ({
+  ProtocolVersion: '3.0',
+  SessionId: session,
+  Sequence: String(sequence),
+  EventId: `${session}:${sequence}`,
+  Type: type,
+  Payload: { Text: '你好' },
 });
 const stream = (events) =>
-  new Response(events.map((e) => `id: ${e.eventId}\nevent: armillary\ndata: ${JSON.stringify(e)}\n\n`).join(''), {
+  new Response(events.map((e) => `id: ${e.EventId}\nevent: armillary\ndata: ${JSON.stringify(e)}\n\n`).join(''), {
     headers: { 'Content-Type': 'text/event-stream' },
   });
 const snapshot = {
-  session: {
-    id: 's',
-    state: 'active',
-    recipe: { id: 'r', revision: 1 },
-    workspaceId: 'w',
-    createdAt: '2026-11-05T00:00:00Z',
-    cursor: '4',
-    lifetime: 'persistent',
-    activity: 'idle',
+  Session: {
+    Id: 's',
+    State: 'Active',
+    Recipe: { Id: 'r', Revision: 1 },
+    WorkspaceId: 'w',
+    CreatedAt: '2026-11-05T00:00:00Z',
+    Cursor: '4',
+    Lifetime: 'Persistent',
+    Activity: 'Idle',
   },
-  cursor: '4',
-  messages: [],
-  runs: [],
-  approvals: [],
-  configSnapshot: sessionSnapshot,
+  Cursor: '4',
+  Messages: [],
+  Runs: [],
+  Approvals: [],
+  ConfigSnapshot: sessionSnapshot,
 };
 test('duplicate events are ignored and gap reloads a validated snapshot before resubscription', async () => {
   const saved = globalThis.fetch;
@@ -177,10 +177,10 @@ test('duplicate events are ignored and gap reloads a validated snapshot before r
   const controller = new AbortController();
   globalThis.fetch = async (path) => {
     paths.push(path);
-    if (path.endsWith('after=0')) return stream([event(1), event(1)]);
-    if (path.endsWith('after=1')) return stream([event(3)]);
-    if (path.endsWith('/sessions/s')) return Response.json(snapshot);
-    if (path.endsWith('after=4')) return stream([event(5)]);
+    if (path.endsWith('After=0')) return stream([event(1), event(1)]);
+    if (path.endsWith('After=1')) return stream([event(3)]);
+    if (path.endsWith('/Sessions/s')) return Response.json(snapshot);
+    if (path.endsWith('After=4')) return stream([event(5)]);
     throw Error(path);
   };
   try {
@@ -189,11 +189,11 @@ test('duplicate events are ignored and gap reloads a validated snapshot before r
       '0',
       controller.signal,
       (e) => {
-        applied.push(e.sequence);
-        if (e.sequence === '5') controller.abort();
+        applied.push(e.Sequence);
+        if (e.Sequence === '5') controller.abort();
       },
       (s) => {
-        assert.equal(s.cursor, '4');
+        assert.equal(s.Cursor, '4');
         resets++;
       },
     );
@@ -202,7 +202,7 @@ test('duplicate events are ignored and gap reloads a validated snapshot before r
   }
   assert.deepEqual(applied, ['1', '5']);
   assert.equal(resets, 1);
-  assert(paths.at(-1).endsWith('after=4'));
+  assert(paths.at(-1).endsWith('After=4'));
 });
 test('temporary connect failure retries but critical or foreign events stop immediately', async () => {
   const saved = globalThis.fetch;
@@ -215,7 +215,7 @@ test('temporary connect failure retries but critical or foreign events stop imme
     };
     await new Api().observe('s', '0', abort.signal, () => abort.abort());
     assert.equal(calls, 2);
-    for (const bad of [event(1, 'future.critical'), event(1, 'model.text', 'foreign')]) {
+    for (const bad of [event(1, 'Future.Critical'), event(1, 'Model.Text', 'foreign')]) {
       calls = 0;
       globalThis.fetch = async () => {
         calls++;
@@ -229,13 +229,13 @@ test('temporary connect failure retries but critical or foreign events stop imme
   }
 });
 const access = {
-  scopes: [],
-  grants: { models: { kind: 'all' }, recipes: { kind: 'all' }, workspaces: { kind: 'all' } },
+  Scopes: [],
+  Grants: { Models: { Kind: 'All' }, Recipes: { Kind: 'All' }, Workspaces: { Kind: 'All' } },
 };
 const identity = {
-  principal: { id: 'owner', name: 'Owner', status: 'active', access, createdAt: '2026-11-13T00:00:00Z' },
-  credential: { kind: 'browser', keyId: 'fixturekey0001', expiresAt: '2026-11-13T12:00:00Z' },
-  access,
+  Principal: { Id: 'owner', Name: 'Owner', Status: 'Active', Access: access, CreatedAt: '2026-11-13T00:00:00Z' },
+  Credential: { Kind: 'Browser', KeyId: 'fixturekey0001', ExpiresAt: '2026-11-13T12:00:00Z' },
+  Access: access,
 };
 test('a command refused for its CSRF token reads the token again and is sent once more', async () => {
   const saved = globalThis.fetch;
@@ -244,37 +244,38 @@ test('a command refused for its CSRF token reads the token again and is sent onc
   const refused = () =>
     Response.json(
       {
-        error: {
-          code: 'auth.csrf',
-          class: 'forbidden',
-          message: 'stale',
-          params: {},
-          requestId: 'r',
-          retryable: false,
+        Error: {
+          Code: 'Auth.Csrf',
+          Class: 'Forbidden',
+          Message: 'stale',
+          Params: {},
+          RequestId: 'r',
+          Retryable: false,
         },
       },
       { status: 403 },
     );
   globalThis.fetch = async (path, init) => {
     calls.push(`${init.method} ${path} ${init.headers['X-CSRF-Token'] ?? ''}`.trim());
-    if (path === route('browserLogin').path) return Response.json({ csrfToken: 'fresh'.padEnd(32, '0'), identity });
+    if (path === route('BrowserLogin').path)
+      return Response.json({ CsrfToken: 'fresh'.padEnd(32, '0'), Identity: identity });
     return stale-- > 0 ? refused() : Response.json({ ok: true });
   };
   try {
     const api = new Api();
     api.csrf = 'old';
-    assert.deepEqual(await api.request(route('pauseSession', { sessionId: 's' })), { ok: true });
+    assert.deepEqual(await api.request(route('PauseSession', { SessionId: 's' })), { ok: true });
     assert.deepEqual(calls, [
-      'POST /api/v2/sessions/s/pause old',
-      'POST /api/v2/auth old',
-      `POST /api/v2/sessions/s/pause ${'fresh'.padEnd(32, '0')}`,
+      'POST /Api/V3/Sessions/s/Pause old',
+      'POST /Api/V3/Auth old',
+      `POST /Api/V3/Sessions/s/Pause ${'fresh'.padEnd(32, '0')}`,
     ]);
     // The command is repeated once; a second refusal is the answer.
     calls.length = 0;
     stale = 2;
-    await assert.rejects(api.request(route('pauseSession', { sessionId: 's' })), {
-      code: 'auth.csrf',
-      class: 'forbidden',
+    await assert.rejects(api.request(route('PauseSession', { SessionId: 's' })), {
+      code: 'Auth.Csrf',
+      class: 'Forbidden',
       rejected: true,
     });
     assert.equal(calls.length, 3);
@@ -339,25 +340,25 @@ test('requests made while a reload runs collapse into one further run', async ()
 });
 test('a snapshot ahead of the stream hides only events it already contains', async () => {
   const { eventEffect } = await import('../src/app/events.ts');
-  const at = (type, sequence = 5) => eventEffect({ type, sequence: String(sequence) }, '9');
+  const at = (type, sequence = 5) => eventEffect({ Type: type, Sequence: String(sequence) }, '9');
   // Streamed text, job lists and session lists are not snapshot state.
-  assert.equal(at('model.text'), 'delta');
-  assert.equal(at('model.reasoning'), 'delta');
-  assert.equal(at('extension.job.output'), 'jobs');
-  assert.equal(at('run.state'), 'state');
-  assert.equal(at('session.state'), 'state');
+  assert.equal(at('Model.Text'), 'delta');
+  assert.equal(at('Model.Reasoning'), 'delta');
+  assert.equal(at('Extension.Job.Output'), 'jobs');
+  assert.equal(at('Run.State'), 'state');
+  assert.equal(at('Session.State'), 'state');
   for (const type of [
-    'message.committed',
-    'tool.result',
-    'model.usage',
-    'extension.input.queued',
-    'extension.memory.loaded',
+    'Message.Committed',
+    'Tool.Result',
+    'Model.Usage',
+    'Extension.Input.Queued',
+    'Extension.Memory.Loaded',
   ]) {
     assert.equal(at(type), 'none', type);
     assert.equal(at(type, 10), 'snapshot', type);
-    assert.equal(eventEffect({ type, sequence: '5' }, undefined), 'snapshot', type);
+    assert.equal(eventEffect({ Type: type, Sequence: '5' }, undefined), 'snapshot', type);
   }
-  assert.equal(at('extension.future.thing', 10), 'none');
+  assert.equal(at('Extension.Future.Thing', 10), 'none');
 });
 // Lets promise reactions and stream reads that are already due run; real time, so it works under mocked timers.
 const settle = async () => {
@@ -427,8 +428,8 @@ test('a stream silent for thirty seconds is abandoned and reopened from the appl
       return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
     };
     const observation = new Api().observe('s', '0', abort.signal, (received) => {
-      applied.push(received.sequence);
-      if (received.sequence === '2') abort.abort();
+      applied.push(received.Sequence);
+      if (received.Sequence === '2') abort.abort();
     });
     await settle();
     assert.deepEqual(applied, ['1']);
@@ -451,16 +452,16 @@ test('a stream silent for thirty seconds is abandoned and reopened from the appl
     globalThis.fetch = saved;
   }
   assert.deepEqual(applied, ['1', '2']);
-  assert.deepEqual(paths, ['/api/v2/sessions/s/events?after=0', '/api/v2/sessions/s/events?after=1']);
+  assert.deepEqual(paths, ['/Api/V3/Sessions/s/Events?After=0', '/Api/V3/Sessions/s/Events?After=1']);
 });
 test('a lost browser session returns to the login form and keeps drafts and pending submissions', async () => {
   const { sessionLost } = await import('../src/app/events.ts');
-  assert.equal(sessionLost(new Failure('auth.required', 'expired', true)), true);
+  assert.equal(sessionLost(new Failure('Auth.Required', 'expired', true)), true);
   for (const other of [
-    new Failure('auth.csrf', 'stale', true),
-    new Failure('auth.origin', 'origin', true),
-    new Failure('connection.failed', 'offline'),
-    Error('auth.required'),
+    new Failure('Auth.Csrf', 'stale', true),
+    new Failure('Auth.Origin', 'origin', true),
+    new Failure('Connection.Failed', 'offline'),
+    Error('Auth.Required'),
   ])
     assert.equal(sessionLost(other), false);
   // Signing in again builds client state for the same host and tab.
@@ -468,31 +469,31 @@ test('a lost browser session returns to the login form and keeps drafts and pend
   let state = new ClientState(storage, 'host', 'tab');
   state.setDraft('s', 'unsent text');
   const lost = new Submissions(state, exclusive, async () => {
-    throw new Failure('auth.required', 'expired', true);
+    throw new Failure('Auth.Required', 'expired', true);
   });
-  await assert.rejects(lost.send('s', { input: 'first' }));
+  await assert.rejects(lost.send('s', { Input: 'first' }));
   await assert.rejects(
     new Submissions(state, exclusive, async () => {
-      throw new Failure('connection.failed', 'lost');
-    }).send('s', { input: 'second' }),
+      throw new Failure('Connection.Failed', 'lost');
+    }).send('s', { Input: 'second' }),
   );
   const key = state.pending('s').key;
   state = new ClientState(storage, 'host', 'tab');
   assert.equal(state.draft('s'), 'unsent text');
   assert.equal(state.pending('s').key, key);
-  assert.equal(state.pending('s').request.input, 'second');
+  assert.equal(state.pending('s').request.Input, 'second');
 });
 test('runtime fault codes have their own text in every language', async () => {
   const { translator, errorText } = await import('../src/l10n.ts');
   for (const language of ['en', 'zh-Hans', 'la']) {
     const t = translator(language),
       text = (code) => errorText(t, new Failure(code, 'fault'), '');
-    assert.equal(text('task.panic'), t('taskError'));
-    assert.equal(text('task.aborted'), t('taskError'));
-    assert.equal(text('model.generationTimeout'), t('modelGenerationTimeoutError'));
-    assert.notEqual(text('model.generationTimeout'), text('model.http'));
-    assert.equal(text('model.http'), t('modelError'));
-    assert.equal(text('artifact.corrupt'), t('storageError'));
-    assert.equal(text('run.invalidTransition'), t('sessionError'));
+    assert.equal(text('Task.Panic'), t('taskError'));
+    assert.equal(text('Task.Aborted'), t('taskError'));
+    assert.equal(text('Model.GenerationTimeout'), t('modelGenerationTimeoutError'));
+    assert.notEqual(text('Model.GenerationTimeout'), text('Model.Http'));
+    assert.equal(text('Model.Http'), t('modelError'));
+    assert.equal(text('Artifact.Corrupt'), t('storageError'));
+    assert.equal(text('Run.InvalidTransition'), t('sessionError'));
   }
 });

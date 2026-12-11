@@ -1,5 +1,5 @@
 import { type DriverManifest, type ModelParameterCatalog } from '@armillary/protocol';
-import { at, object } from './editor.ts';
+import { at, object, referenced } from './editor.ts';
 import type { Data, Kind, Path } from './editor.ts';
 import type { Catalog, Schema } from './schema.ts';
 import type { Translate } from '../../l10n.ts';
@@ -26,8 +26,7 @@ export function profileName(t: Translate, profile: string): string {
 export function modelDriver(kind: Kind, body: Data, catalog: Catalog): DriverManifest | undefined {
   let id = body.Driver;
   if (kind === 'Bindings' && object(body.Instance)) {
-    const ref = body.Instance;
-    id = catalog.configs.Instances.find((i) => i.Id === ref.Id && i.Revision === ref.Revision)?.Driver;
+    id = referenced(catalog.configs.Instances, body.Instance)?.Driver;
   } else if (kind !== 'Instances') return undefined;
   if (typeof id !== 'string') return undefined;
   return catalog.drivers.find((driver) => driver.Id === id);

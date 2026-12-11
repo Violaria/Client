@@ -50,25 +50,25 @@ test('every registered operation resolves to its registered method and path', ()
 });
 
 test('path parameters are percent-encoded into their placeholders and the query is appended', () => {
-  assert.equal(route('listSessions').path, '/api/v2/sessions');
+  assert.equal(route('ListSessions').path, '/Api/V3/Sessions');
   assert.equal(
-    route('getSessionInput', { sessionId: 'a/b', inputId: '星 1' }).path,
-    '/api/v2/sessions/a%2Fb/inputs/%E6%98%9F%201',
+    route('GetSessionInput', { SessionId: 'a/b', InputId: '星 1' }).path,
+    '/Api/V3/Sessions/a%2Fb/Inputs/%E6%98%9F%201',
   );
   assert.equal(
-    route('workflowActivities', { sessionId: 's', jobId: 'j' }, { stepPath: 'batch/0', after: '7' }).path,
-    '/api/v2/sessions/s/jobs/j/activities?stepPath=batch%2F0&after=7',
+    route('WorkflowActivities', { SessionId: 's', JobId: 'j' }, { StepPath: 'batch/0', After: '7' }).path,
+    '/Api/V3/Sessions/s/Jobs/j/Activities?StepPath=batch%2F0&After=7',
   );
   assert.deepEqual(
-    [route('deleteSessionCron', { sessionId: 's', cronId: 'c' })].map(({ method, path }) => [method, path]),
-    [['DELETE', '/api/v2/sessions/s/crons/c']],
+    [route('DeleteSessionCron', { SessionId: 's', CronId: 'c' })].map(({ method, path }) => [method, path]),
+    [['DELETE', '/Api/V3/Sessions/s/Crons/c']],
   );
 });
 
 test('every memory and gateway table operation resolves to exactly one registered route', () => {
   for (const [area, table] of [
-    ['memory', MemoryOperations],
-    ['gateway', GatewayOperations],
+    ['Memory', MemoryOperations],
+    ['Gateway', GatewayOperations],
   ]) {
     for (const row of table) {
       const resolved = tableRoute(row);
@@ -92,8 +92,8 @@ test('page sources hold no API path and no feature list of their own', () => {
 test('page sources name registered headers, limits and the default language through the registry', () => {
   const registered = [
     ...Object.values(ProtocolHeaders),
-    String(ProtocolLimits.artifactBytes),
-    String(ProtocolLimits.eventFrameBytes),
+    String(ProtocolLimits.ArtifactBytes),
+    String(ProtocolLimits.EventFrameBytes),
   ];
   for (const path of sources(sourceRoot)) {
     const text = readFileSync(path, 'utf8');
@@ -105,29 +105,29 @@ test('page sources name registered headers, limits and the default language thro
 });
 
 test('feature checks read the Host announcement', () => {
-  const host = { features: ['workflowWaits'] };
-  assert.equal(supports(host, 'workflowWaits'), true);
-  for (const [feature] of Features) if (feature !== 'workflowWaits') assert.equal(supports(host, feature), false);
+  const host = { features: ['WorkflowWaits'] };
+  assert.equal(supports(host, 'WorkflowWaits'), true);
+  for (const [feature] of Features) if (feature !== 'WorkflowWaits') assert.equal(supports(host, feature), false);
 });
 
 test('a failure carries the class the Host reported, and the registry class when the page raised it', async () => {
-  assert.equal(new Failure('auth.required', 'x').class, 'unauthorized');
-  assert.equal(new Failure('model.http', 'x').class, 'upstream');
-  assert.equal(new Failure('unregistered.code', 'x').class, 'invalid');
+  assert.equal(new Failure('Auth.Required', 'x').class, 'Unauthorized');
+  assert.equal(new Failure('Model.Http', 'x').class, 'Upstream');
+  assert.equal(new Failure('Unregistered.Code', 'x').class, 'Invalid');
   const saved = globalThis.fetch;
   let body = {
-    error: { code: 'unregistered.code', class: 'conflict', message: 'm', params: {}, requestId: 'r', retryable: false },
+    Error: { Code: 'Unregistered.Code', Class: 'Conflict', Message: 'm', Params: {}, RequestId: 'r', Retryable: false },
   };
   globalThis.fetch = async () => Response.json(body, { status: 409 });
   try {
     const api = new Api();
-    await assert.rejects(api.request(route('listSessions')), {
-      code: 'unregistered.code',
-      class: 'conflict',
+    await assert.rejects(api.request(route('ListSessions')), {
+      code: 'Unregistered.Code',
+      class: 'Conflict',
       rejected: true,
     });
-    body = { error: { code: 'unregistered.code', message: 'no class' } };
-    await assert.rejects(api.request(route('listSessions')), { code: 'protocol.invalid', rejected: false });
+    body = { Error: { Code: 'Unregistered.Code', Message: 'no class' } };
+    await assert.rejects(api.request(route('ListSessions')), { code: 'Protocol.Invalid', rejected: false });
   } finally {
     globalThis.fetch = saved;
   }
@@ -138,57 +138,63 @@ test('fault text is chosen by exact code, then by domain, then by class', () => 
     const t = translator(language);
     const text = (code, classification) => errorText(t, new Failure(code, 'fault', false, classification), 'host');
     // A code of a domain without text is presented by its class, and every registered class has text.
-    const code = 'unregistered.code';
-    assert.equal(text(code, 'invalid'), t('invalidError', { code }));
-    assert.equal(text(code, 'unauthorized'), t('authError'));
-    assert.equal(text(code, 'forbidden'), t('permissionError'));
-    assert.equal(text(code, 'notFound'), t('notFoundError', { code }));
-    assert.equal(text(code, 'conflict'), t('conflictError', { code }));
-    assert.equal(text(code, 'limit'), t('limitError', { code }));
-    assert.equal(text(code, 'internal'), t('storageError'));
-    assert.equal(text(code, 'unsupported'), t('unsupportedError', { code }));
-    assert.equal(text(code, 'upstream'), t('modelError'));
-    assert.equal(text(code, 'unavailable'), t('unavailableError', { code }));
-    assert.equal(text(code, 'timeout'), t('timeoutError', { code }));
-    assert.equal(ProtocolFaults.classes.length, 11);
-    for (const entry of ProtocolFaults.classes) assert.ok(text(code, entry.class));
+    const code = 'Unregistered.Code';
+    assert.equal(text(code, 'Invalid'), t('invalidError', { Code: code }));
+    assert.equal(text(code, 'Unauthorized'), t('authError'));
+    assert.equal(text(code, 'Forbidden'), t('permissionError'));
+    assert.equal(text(code, 'NotFound'), t('notFoundError', { Code: code }));
+    assert.equal(text(code, 'Conflict'), t('conflictError', { Code: code }));
+    assert.equal(text(code, 'Limit'), t('limitError', { Code: code }));
+    assert.equal(text(code, 'Internal'), t('storageError'));
+    assert.equal(text(code, 'Unsupported'), t('unsupportedError', { Code: code }));
+    assert.equal(text(code, 'Upstream'), t('modelError'));
+    assert.equal(text(code, 'Unavailable'), t('unavailableError', { Code: code }));
+    assert.equal(text(code, 'Timeout'), t('timeoutError', { Code: code }));
+    assert.equal(ProtocolFaults.Classes.length, 11);
+    for (const entry of ProtocolFaults.Classes) assert.ok(text(code, entry.Class));
     // An exact code keeps its own text whatever its class.
-    assert.equal(text('config.revisionConflict', 'internal'), t('configConflict'));
-    assert.equal(text('research.unsupported'), t('researchUnsupported'));
-    assert.equal(text('workflow.signalState'), t('workflowSignalError'));
+    assert.equal(text('Config.RevisionConflict', 'Internal'), t('configConflict'));
+    assert.equal(text('Research.Unsupported'), t('researchUnsupported'));
+    assert.equal(text('Workflow.SignalState'), t('workflowSignalError'));
     // A code without text of its own is presented by its domain, the first segment, whatever its class.
-    assert.equal(text('research.other', 'conflict'), t('researchError'));
-    assert.equal(text('mcp.other'), t('mcpError'));
-    assert.equal(text('config.other', 'notFound'), t('configError'));
-    assert.equal(text('session.other'), t('sessionError'));
-    assert.equal(text('run.invalidTransition'), t('sessionError'));
-    assert.equal(text('workflow.signalOther'), t('workflowError'));
-    assert.equal(text('auth.other'), t('authError'));
-    assert.equal(text('storage.other'), t('storageError'));
-    assert.equal(text('platform.sandbox', 'unsupported'), t('platformError'));
-    for (const lost of ['connection.failed', 'connection.stream', 'connection.idle'])
-      assert.equal(text(lost), t('connectionError', { server: 'host' }));
+    assert.equal(text('Research.Other', 'Conflict'), t('researchError'));
+    assert.equal(text('Mcp.Other'), t('mcpError'));
+    assert.equal(text('Config.Other', 'NotFound'), t('configError'));
+    assert.equal(text('Session.Other'), t('sessionError'));
+    assert.equal(text('Run.InvalidTransition'), t('sessionError'));
+    assert.equal(text('Workflow.SignalOther'), t('workflowError'));
+    assert.equal(text('Auth.Other'), t('authError'));
+    assert.equal(text('Storage.Other'), t('storageError'));
+    assert.equal(text('Platform.Sandbox', 'Unsupported'), t('platformError'));
+    for (const lost of ['Connection.Failed', 'Connection.Stream', 'Connection.Idle'])
+      assert.equal(text(lost), t('connectionError', { Server: 'host' }));
     // The domain is the whole first segment: a code that merely begins with the name of a domain is not in it.
-    assert.equal(text('configuration.other', 'conflict'), t('conflictError', { code: 'configuration.other' }));
-    assert.equal(text('toString', 'timeout'), t('timeoutError', { code: 'toString' }));
+    assert.equal(text('Configuration.Other', 'Conflict'), t('conflictError', { Code: 'Configuration.Other' }));
+    assert.equal(text('toString', 'Timeout'), t('timeoutError', { Code: 'toString' }));
   }
 });
 
 test('a tool call is labelled by the display key of its pinned definition, not by its name', () => {
   const definition = (name, displayKey) => ({
-    name,
-    description: '',
-    inputSchema: {},
-    outputSchema: {},
-    sideEffect: 'none',
-    implementationDigest: '0'.repeat(64),
-    attributes: { displayKey, approval: { kind: 'never' }, scope: 'both', capture: true, selfRecorded: false },
+    Name: name,
+    Description: '',
+    InputSchema: {},
+    OutputSchema: {},
+    SideEffect: 'None',
+    ImplementationDigest: '0'.repeat(64),
+    Attributes: {
+      DisplayKey: displayKey,
+      Approval: { Kind: 'Never' },
+      Scope: 'Both',
+      Capture: true,
+      SelfRecorded: false,
+    },
   });
   const t = translator('en');
   const definitions = [
-    definition('Renamed', 'file.read'),
-    definition('Read', 'vendor.custom'),
-    definition('Run', 'command'),
+    definition('Renamed', 'File.Read'),
+    definition('Read', 'Vendor.Custom'),
+    definition('Run', 'Command'),
   ];
   assert.equal(toolLabel(definitions, 'Renamed', t), t('toolRead'));
   assert.equal(toolLabel(definitions, 'Run', t), t('toolExec'));
@@ -197,17 +203,17 @@ test('a tool call is labelled by the display key of its pinned definition, not b
   assert.equal(toolLabel([], 'Read', t), 'Read');
   // A worker tool that runs as a plain process is marked; a sandboxed one is not.
   const worker = (name, isolation) => {
-    const value = definition(name, 'worker');
-    value.attributes.isolation = isolation;
+    const value = definition(name, 'Worker');
+    value.Attributes.Isolation = isolation;
     return value;
   };
-  const workers = [worker('vision.read', 'process'), worker('speech.read', 'sandbox')];
+  const workers = [worker('Vision.Read', 'Process'), worker('Speech.Read', 'Sandbox')];
   for (const language of ['en', 'zh-Hans', 'la']) {
     const translate = translator(language);
-    const marked = toolLabel(workers, 'vision.read', translate);
-    assert.equal(marked, translate('toolProcessIsolated', { tool: 'vision.read' }));
-    assert.ok(marked.startsWith('vision.read') && marked.length > 'vision.read'.length, marked);
-    assert.equal(toolLabel(workers, 'speech.read', translate), 'speech.read');
+    const marked = toolLabel(workers, 'Vision.Read', translate);
+    assert.equal(marked, translate('toolProcessIsolated', { Tool: 'Vision.Read' }));
+    assert.ok(marked.startsWith('Vision.Read') && marked.length > 'Vision.Read'.length, marked);
+    assert.equal(toolLabel(workers, 'Speech.Read', translate), 'Speech.Read');
   }
 });
 

@@ -37,7 +37,7 @@ async function inspectConfiguration({context,page,url,headers,t,language,evidenc
  await openModule(page,t('sessions'));
  await chooseSession(page,session.id);
  const inspection=page.locator('.configuration-snapshot');
- await inspectSession(page,'configuration');
+ await inspectSession(page,'overview');
  await expect(inspection).toContainText(`${id}@1`);
  await expect(inspection).toContainText('sessionRoute');
  await expect(inspection).toContainText(t('snapshotControlsScope'));
@@ -81,7 +81,7 @@ async function inspectAgentComposition({context,page,url,headers,t,language,evid
  const graph=inspection.locator('.agent-graph');
  const openGraph=async sessionId=>{
    await chooseSession(page,sessionId);
-   await inspectSession(page,'configuration');
+   await inspectSession(page,'overview');
    if(!await graph.evaluate(node=>node.open))await graph.locator(':scope > summary').click();
  };
  await openGraph(plain.id);

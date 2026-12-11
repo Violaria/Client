@@ -3,6 +3,7 @@ import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { worktreeStateText } from '../../l10n.ts';
 import { useWorktrees } from './useWorktrees.ts';
+import { confirmAction } from '../../app/Confirm.tsx';
 
 interface Props {
   api: Api;
@@ -32,7 +33,7 @@ export function Worktrees({ api, workspace, revision, t, report }: Props) {
             Commits: String(view.Changes.Commits),
           })
         : t('worktreeRemoveUnknownConfirm', { Name: view.Name });
-      if (!confirm(question)) return;
+      if (!(await confirmAction(question, t('worktreeRemoveAction')))) return;
     }
     await removeWorktree(view, !clean);
   }

@@ -1,6 +1,7 @@
 import type { TaskMemo, TaskMemoTask } from '@armillary/protocol';
 import type { Translate } from '../../l10n.ts';
 import type { MessageArgs } from '../../messages.ts';
+import { Fold } from '../inspector/parts.tsx';
 
 const STATES: Record<TaskMemoTask['State'], keyof MessageArgs> = {
   Pending: 'taskStatePending',
@@ -8,59 +9,48 @@ const STATES: Record<TaskMemoTask['State'], keyof MessageArgs> = {
   Done: 'taskStateDone',
   Dropped: 'taskStateDropped',
 };
-const MARKS: Record<TaskMemoTask['State'], string> = {
-  Pending: '○',
-  InProgress: '◐',
-  Done: '●',
-  Dropped: '×',
-};
+const CLOSED = ['Done', 'Dropped'];
 
-/** The task memo of the Session's workspace: original words, summary, plan and tasks. */
+/** The tasks of the Session's workspace and how far they are, with the notes behind them. */
 export function TaskMemoView({ value, t }: { value: TaskMemo; t: Translate }) {
-  const open = value.Tasks.filter((task) => task.State === 'Pending' || task.State === 'InProgress');
-  const finished = value.Tasks.filter((task) => task.State === 'Done' || task.State === 'Dropped');
+  const { Tasks: tasks } = value;
+  const open = tasks.filter((task) => !CLOSED.includes(task.State));
+  const closed = tasks.filter((task) => CLOSED.includes(task.State));
   return (
-    <aside className="context-measurement task-memo" aria-label={t('taskMemoTitle')}>
-      <header>
-        <strong>{t('taskMemoTitle')}</strong>
-        <small>{t('taskMemoRevision', { Revision: String(value.Revision) })}</small>
-      </header>
-      {value.Quotes.length > 0 && (
-        <section>
-          <h4>{t('taskMemoQuotes')}</h4>
-          {value.Quotes.map((quote) => (
-            <blockquote key={quote.MessageId}>
-              {quote.Text}
-              {quote.Truncated && <small>{t('taskMemoQuoteTruncated', { Message: quote.MessageId })}</small>}
-            </blockquote>
-          ))}
-        </section>
-      )}
-      {value.Summary && (
-        <section>
-          <h4>{t('taskMemoSummary')}</h4>
-          <p>{value.Summary}</p>
-        </section>
-      )}
-      {value.Plan && (
-        <section>
-          <h4>{t('taskMemoPlan')}</h4>
-          <p className="task-memo-plan">{value.Plan}</p>
-        </section>
-      )}
-      {value.Tasks.length > 0 && (
-        <section>
-          <h4>{t('taskMemoTasks')}</h4>
+    <section className="task-memo" aria-label={t('taskMemoTitle')}>
+      <div className="part-head">
+        <h3>{t('taskMemoTitle')}</h3>
+        {tasks.length > 0 && (
+          <small>
+            {closed.length} / {tasks.length}
+          </small>
+        )}
+      </div>
+      {tasks.length > 0 && (
+        <>
+          <progress max={tasks.length} value={closed.length} aria-label={t('taskMemoTitle')} />
           <ol className="task-memo-tasks">
-            {[...open, ...finished].map((task) => (
+            {[...open, ...closed].map((task) => (
               <li key={task.Id} data-state={task.State} title={t(STATES[task.State])}>
-                <span aria-hidden="true">{MARKS[task.State]}</span>
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6" />
+                  {task.State === 'Done' && <path d="M5.2 8.2l2 2 3.6-4" />}
+                </svg>
                 <span>{task.Title}</span>
               </li>
             ))}
           </ol>
-        </section>
+        </>
       )}
-    </aside>
+      {(value.Summary || value.Plan || value.Quotes.length > 0) && (
+        <Fold label={t('inspectMore')}>
+          {value.Summary && <p>{value.Summary}</p>}
+          {value.Plan && <p className="task-memo-plan">{value.Plan}</p>}
+          {value.Quotes.map((quote) => (
+            <blockquote key={quote.MessageId}>{quote.Text}</blockquote>
+          ))}
+        </Fold>
+      )}
+    </section>
   );
 }

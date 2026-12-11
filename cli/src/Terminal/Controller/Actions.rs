@@ -85,6 +85,7 @@ impl App {
         self.Draft = Next;
         self.HistoryIndex = None;
         self.Pending = true;
+        self.Submitting = true;
         let Client = self.Client.clone();
         let ClearIf = if Retry {
             crate::Context::Draft(&Pending.Request)
@@ -430,6 +431,10 @@ impl App {
                 self.LanguageCommand(Words)?;
                 Handled::Clear
             }
+            ["/location", Words @ ..] => {
+                self.LocationCommand(Words)?;
+                Handled::Clear
+            }
             ["/color-mode", Words @ ..] => {
                 self.ColorModeCommand(Words)?;
                 Handled::Clear
@@ -733,7 +738,11 @@ impl App {
             }
             ["Get", Id] => self.CronCommand("Get", Id, None)?,
             ["Delete", Id] => self.CronCommand("Delete", Id, None)?,
-            ["Decide", Id, Action] if matches!(*Action, "Run" | "Skip") => {
+            ["Decide", Id, Action] => {
+                let Action = ["Run", "Skip"]
+                    .into_iter()
+                    .find(|Name| Name.eq_ignore_ascii_case(Action))
+                    .ok_or_else(|| Failure::New("Terminal.Command", "Invalid terminal command"))?;
                 self.CronCommand("Decide", Id, Some(Action))?
             }
             ["Fires", Id] => self.CronCommand("Fires", Id, None)?,

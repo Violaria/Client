@@ -199,16 +199,13 @@ fn Header(App: &App, Width: usize) -> Line<'static> {
     }
     Line(&Row)
 }
-/// The line under the panes: what asks for an action, else the last notice,
-/// else that a request is in progress.
+/// The line under the panes: what asks for an action, else the last notice.
 fn Status(App: &App) -> Option<Line<'static>> {
     let Locale = &App.Locale;
-    let Notice = if App.Pending {
+    let Notice = if App.Pending && !App.Submitting {
         Span(Locale.T(M::SubmissionUncertain), Role::Warn)
     } else if !App.Notice.is_empty() {
         Shown(&App.Notice, Role::Plain)
-    } else if App.Busy() {
-        Dim(Locale.T(M::TuiBusy))
     } else {
         return None;
     };
@@ -1499,6 +1496,9 @@ mod Tests {
         App.Pending = true;
         let Pending = Screen(&mut App, 110, 30);
         assert!(Pending[Input - 1].contains(&App.Locale.T(M::SubmissionUncertain)));
+        App.Submitting = true;
+        let Sending = Screen(&mut App, 110, 30);
+        assert!(Sending[Input - 1].contains("Message delivery failed"));
     }
     #[tokio::test]
     async fn TheHeaderIsOneLineAndADialogIsSizedWithItsKeysInItsLastRow() {

@@ -20,15 +20,15 @@ class Memory {
 const exclusive = async (_k, f) => f();
 test('compact is a control command; literal escape and interrupted selector retain intent', () => {
   assert.deepEqual(runInput('/compact Keep paths', {}), {
-    input: '/compact',
-    compaction: { instructions: 'Keep paths' },
+    Input: '/compact',
+    Compaction: { Instructions: 'Keep paths' },
   });
-  assert.deepEqual(runInput('//compact literal', {}), { input: '/compact literal' });
+  assert.deepEqual(runInput('//compact literal', {}), { Input: '/compact literal' });
   assert.deepEqual(
-    runInput('edited', {}, { id: 'r', state: 'interrupted', compaction: { instructions: 'original' } }),
-    { input: '/compact', attemptOf: 'r', compaction: { instructions: 'original' } },
+    runInput('edited', {}, { Id: 'r', State: 'Interrupted', Compaction: { Instructions: 'original' } }),
+    { Input: '/compact', AttemptOf: 'r', Compaction: { Instructions: 'original' } },
   );
-  assert.throws(() => runInput('/compactness', null), { code: 'skill.command' });
+  assert.throws(() => runInput('/compactness', null), { code: 'Skill.Command' });
 });
 test('lost compaction receipt retries exact key; wrong selector cannot clear intent or draft', async () => {
   const storage = new Memory();
@@ -38,20 +38,20 @@ test('lost compaction receipt retries exact key; wrong selector cannot clear int
   let captured;
   const lost = new Submissions(state, exclusive, async (_s, p) => {
     captured = structuredClone(p);
-    throw new Failure('connection.failed', 'lost');
+    throw new Failure('Connection.Failed', 'lost');
   });
   await assert.rejects(lost.send('s', body));
-  const receipt = { id: 'r', sessionId: 's', state: 'completed', createdAt: 'now' };
+  const receipt = { Id: 'r', SessionId: 's', State: 'Completed', CreatedAt: 'now' };
   const wrong = new Submissions(state, exclusive, async () => receipt);
-  await assert.rejects(wrong.send('s'), { code: 'protocol.identity' });
+  await assert.rejects(wrong.send('s'), { code: 'Protocol.Identity' });
   assert(state.pending('s'));
   const reloaded = new ClientState(storage, 'host', 'tab');
   const retry = new Submissions(reloaded, exclusive, async (_s, p) => {
     assert.equal(p.key, captured.key);
     assert.deepEqual(p.request, captured.request);
-    return { ...receipt, compaction: body.compaction };
+    return { ...receipt, Compaction: body.Compaction };
   });
-  await assert.rejects(retry.send('s', runInput('/compact changed', {})), { code: 'submission.pending' });
+  await assert.rejects(retry.send('s', runInput('/compact changed', {})), { code: 'Submission.Pending' });
   await retry.send('s');
   assert.equal(reloaded.pending('s'), null);
   assert.equal(reloaded.draft('s'), 'unsent conversation');
@@ -61,73 +61,73 @@ test('three languages explain retained history and measured savings', () => {
     const t = translator(locale);
     assert(t('compactHelp').includes('/compact'));
     assert(t('compactHistory'));
-    const line = t('compactDetail', { before: '7000', after: '1200', retained: '3' });
+    const line = t('compactDetail', { Before: '7000', After: '1200', Retained: '3' });
     for (const n of ['7000', '1200', '3']) assert(line.includes(n));
   }
 });
 test('compaction snapshot verifies owner before exposing checkpoint', () => {
   const measurement = {
-    requestId: 'r',
-    binding: { id: 'b', revision: 1 },
-    source: 'vllmTokenize',
-    inputTokens: 80,
-    reservedOutputTokens: 20,
-    configuredContextTokens: 100,
-    effectiveContextTokens: 100,
-    remainingInputTokens: 0,
-    fits: true,
+    RequestId: 'r',
+    Binding: { Id: 'b', Revision: 1 },
+    Source: 'VllmTokenize',
+    InputTokens: 80,
+    ReservedOutputTokens: 20,
+    ConfiguredContextTokens: 100,
+    EffectiveContextTokens: 100,
+    RemainingInputTokens: 0,
+    Fits: true,
   };
   const compaction = {
-    id: 'c',
-    sessionId: 's',
-    runId: 'r',
-    throughMessageId: 'm',
-    sourceDigest: '0'.repeat(64),
-    summary: 'summary',
-    prompt: { id: 'p', revision: 1 },
-    promptDigest: '1'.repeat(64),
-    before: measurement,
-    after: measurement,
-    summarizedMessages: 3,
-    retainedMessages: 1,
-    summaryOutputTokens: 8,
+    Id: 'c',
+    SessionId: 's',
+    RunId: 'r',
+    ThroughMessageId: 'm',
+    SourceDigest: '0'.repeat(64),
+    Summary: 'summary',
+    Prompt: { Id: 'p', Revision: 1 },
+    PromptDigest: '1'.repeat(64),
+    Before: measurement,
+    After: measurement,
+    SummarizedMessages: 3,
+    RetainedMessages: 1,
+    SummaryOutputTokens: 8,
   };
   const snapshot = {
-    cursor: '1',
-    session: {
-      id: 's',
-      state: 'active',
-      recipe: { id: 'a', revision: 1 },
-      workspaceId: 'w',
-      createdAt: 'x',
-      cursor: '1',
-      lifetime: 'persistent',
-      activity: 'idle',
+    Cursor: '1',
+    Session: {
+      Id: 's',
+      State: 'Active',
+      Recipe: { Id: 'a', Revision: 1 },
+      WorkspaceId: 'w',
+      CreatedAt: 'x',
+      Cursor: '1',
+      Lifetime: 'Persistent',
+      Activity: 'Idle',
     },
-    runs: [],
-    messages: [],
-    approvals: [],
-    configSnapshot: sessionSnapshot,
-    compaction,
+    Runs: [],
+    Messages: [],
+    Approvals: [],
+    ConfigSnapshot: sessionSnapshot,
+    Compaction: compaction,
   };
-  assert.equal(validateSnapshot(snapshot).compaction.id, 'c');
-  assert.throws(() => validateSnapshot({ ...snapshot, compaction: { ...compaction, sessionId: 'other' } }), {
-    code: 'protocol.identity',
+  assert.equal(validateSnapshot(snapshot).Compaction.Id, 'c');
+  assert.throws(() => validateSnapshot({ ...snapshot, Compaction: { ...compaction, SessionId: 'other' } }), {
+    code: 'Protocol.Identity',
   });
   const chunking = {
-    sourceBytes: 300,
-    sourceDigest: '2'.repeat(64),
-    steps: [
-      { startByte: 0, endByte: 150, measurement, outputTokens: 4 },
-      { startByte: 150, endByte: 300, measurement, outputTokens: 4 },
+    SourceBytes: 300,
+    SourceDigest: '2'.repeat(64),
+    Steps: [
+      { StartByte: 0, EndByte: 150, Measurement: measurement, OutputTokens: 4 },
+      { StartByte: 150, EndByte: 300, Measurement: measurement, OutputTokens: 4 },
     ],
   };
-  const reloaded = JSON.parse(JSON.stringify({ ...snapshot, compaction: { ...compaction, chunking } }));
-  assert.deepEqual(validateSnapshot(reloaded).compaction.chunking, chunking);
-  reloaded.compaction.chunking.steps[0].outputTokens = 0;
-  assert.throws(() => validateSnapshot(reloaded), { code: 'protocol.invalid' });
+  const reloaded = JSON.parse(JSON.stringify({ ...snapshot, Compaction: { ...compaction, Chunking: chunking } }));
+  assert.deepEqual(validateSnapshot(reloaded).Compaction.Chunking, chunking);
+  reloaded.Compaction.Chunking.Steps[0].OutputTokens = 0;
+  assert.throws(() => validateSnapshot(reloaded), { code: 'Protocol.Invalid' });
   for (const locale of ['en', 'zh-Hans', 'la']) {
-    const line = translator(locale)('chunkedDetail', { count: '2', bytes: '300', tokens: '8' });
+    const line = translator(locale)('chunkedDetail', { Count: '2', Bytes: '300', Tokens: '8' });
     for (const n of ['2', '300', '8']) assert(line.includes(n));
   }
 });
@@ -135,84 +135,84 @@ test('compaction snapshot verifies owner before exposing checkpoint', () => {
 test('workflow receipt and pending retries compare JSON fields without depending on map order', async () => {
   const state = new ClientState(new Memory(), 'host', 'tab');
   const body = {
-    input: 'workflow',
-    workflow: { workflow: 'research', input: { z: 1, a: { later: true, first: [2, 1] } } },
+    Input: 'workflow',
+    Workflow: { Workflow: 'research', Input: { z: 1, a: { later: true, first: [2, 1] } } },
   };
-  const sorted = { workflow: 'research', input: { a: { first: [2, 1], later: true }, z: 1 } };
+  const sorted = { Workflow: 'research', Input: { a: { first: [2, 1], later: true }, z: 1 } };
   const lost = new Submissions(state, exclusive, async () => {
-    throw new Failure('connection.failed', 'lost');
+    throw new Failure('Connection.Failed', 'lost');
   });
   await assert.rejects(lost.send('s', body));
   const wrong = new Submissions(state, exclusive, async () => ({
-    id: 'r',
-    sessionId: 's',
-    state: 'completed',
-    createdAt: 'now',
-    workflow: { ...sorted, input: { a: { first: [1, 2], later: true }, z: 1 } },
+    Id: 'r',
+    SessionId: 's',
+    State: 'Completed',
+    CreatedAt: 'now',
+    Workflow: { ...sorted, Input: { a: { first: [1, 2], later: true }, z: 1 } },
   }));
-  await assert.rejects(wrong.send('s'), { code: 'protocol.identity' });
+  await assert.rejects(wrong.send('s'), { code: 'Protocol.Identity' });
   assert(state.pending('s'));
   const ok = new Submissions(state, exclusive, async () => ({
-    id: 'r',
-    sessionId: 's',
-    state: 'completed',
-    createdAt: 'now',
-    workflow: sorted,
+    Id: 'r',
+    SessionId: 's',
+    State: 'Completed',
+    CreatedAt: 'now',
+    Workflow: sorted,
   }));
-  await ok.send('s', { input: 'workflow', workflow: sorted });
+  await ok.send('s', { Input: 'workflow', Workflow: sorted });
   assert.equal(state.pending('s'), null);
 });
 
 test('automatic state validates owner and survives snapshot reconnect in every language', () => {
   const attempt = {
-    id: 'a',
-    sessionId: 's',
-    runId: 'r',
-    sourceDigest: '0'.repeat(64),
-    state: 'interrupted',
-    inputTokens: 7000,
-    thresholdTokens: 6000,
-    reservedOutputTokens: 256,
-    chargedOutputTokens: 256,
-    errorCode: 'run.interrupted',
+    Id: 'a',
+    SessionId: 's',
+    RunId: 'r',
+    SourceDigest: '0'.repeat(64),
+    State: 'Interrupted',
+    InputTokens: 7000,
+    ThresholdTokens: 6000,
+    ReservedOutputTokens: 256,
+    ChargedOutputTokens: 256,
+    ErrorCode: 'Run.Interrupted',
   };
   const snapshot = {
-    cursor: '2',
-    session: {
-      id: 's',
-      state: 'paused',
-      recipe: { id: 'a', revision: 1 },
-      workspaceId: 'w',
-      createdAt: 'x',
-      cursor: '2',
-      lifetime: 'persistent',
-      activity: 'idle',
+    Cursor: '2',
+    Session: {
+      Id: 's',
+      State: 'Paused',
+      Recipe: { Id: 'a', Revision: 1 },
+      WorkspaceId: 'w',
+      CreatedAt: 'x',
+      Cursor: '2',
+      Lifetime: 'Persistent',
+      Activity: 'Idle',
     },
-    runs: [],
-    messages: [],
-    approvals: [],
-    configSnapshot: sessionSnapshot,
-    automaticCompaction: { consecutiveFailures: 3, lastAttempt: attempt },
+    Runs: [],
+    Messages: [],
+    Approvals: [],
+    ConfigSnapshot: sessionSnapshot,
+    AutomaticCompaction: { ConsecutiveFailures: 3, LastAttempt: attempt },
   };
   assert.deepEqual(
-    validateSnapshot(JSON.parse(JSON.stringify(snapshot))).automaticCompaction,
-    snapshot.automaticCompaction,
+    validateSnapshot(JSON.parse(JSON.stringify(snapshot))).AutomaticCompaction,
+    snapshot.AutomaticCompaction,
   );
   assert.throws(
     () =>
       validateSnapshot({
         ...snapshot,
-        automaticCompaction: { ...snapshot.automaticCompaction, lastAttempt: { ...attempt, sessionId: 'other' } },
+        AutomaticCompaction: { ...snapshot.AutomaticCompaction, LastAttempt: { ...attempt, SessionId: 'other' } },
       }),
-    { code: 'protocol.identity' },
+    { code: 'Protocol.Identity' },
   );
   assert.throws(
     () =>
       validateSnapshot({
         ...snapshot,
-        automaticCompaction: { ...snapshot.automaticCompaction, lastAttempt: { ...attempt, state: 'unknown' } },
+        AutomaticCompaction: { ...snapshot.AutomaticCompaction, LastAttempt: { ...attempt, State: 'unknown' } },
       }),
-    { code: 'protocol.invalid' },
+    { code: 'Protocol.Invalid' },
   );
   for (const language of ['en', 'zh-Hans', 'la']) {
     const t = translator(language);
@@ -224,11 +224,11 @@ test('automatic state validates owner and survives snapshot reconnect in every l
     ])
       assert.notEqual(t(key), key);
     const line = t('automaticCompactDetail', {
-      input: '7000',
-      threshold: '6000',
-      reserved: '256',
-      charged: '256',
-      failures: '3',
+      Input: '7000',
+      Threshold: '6000',
+      Reserved: '256',
+      Charged: '256',
+      Failures: '3',
     });
     for (const value of ['7000', '6000', '256', '3']) assert(line.includes(value));
     assert.notEqual(t('automaticCompactReset'), 'automaticCompactReset');

@@ -1,79 +1,78 @@
-import { CodeEditor } from '../../app/CodeEditor.tsx';
-import { SidePanel } from '../../app/SidePanel.tsx';
-import { toast } from '../../app/Toast.tsx';
-import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MemoryOperations } from '@armillary/protocol';
-import { stateText, stateTone } from '../../l10n.ts';
+import type {
+  MemoryEvidenceSnippet,
+  MemorySourceActor,
+  MemorySourceDocument,
+  MemorySourceKind,
+  MemorySourceRef,
+} from '@armillary/protocol';
 import { supports } from '../../api.ts';
+import { CodeEditor } from '../../app/CodeEditor.tsx';
+import { confirmAction } from '../../app/Confirm.tsx';
+import { Icon, Menu } from '../../app/Menu.tsx';
+import { Select } from '../../app/Select.tsx';
+import { toast } from '../../app/Toast.tsx';
+import { stateText } from '../../l10n.ts';
+import { Markdown } from '../conversation/Markdown.tsx';
+import { Fact, Fold, Group, Identifier, Meter, OpenRow, Segments } from '../inspector/parts.tsx';
 import { sourceKey } from './client.ts';
 import type { Operation } from './client.ts';
 import { Federation } from './Federation.tsx';
+import {
+  brief,
+  notice,
+  onShelf,
+  shelves,
+  sourceIcon,
+  sourceName,
+  toolCall,
+  type Notice,
+  type Shelf,
+} from './glance.ts';
 import { useMemory, useArchive } from './useMemory.ts';
 import type { MemoryProps, ArchiveProps } from './useMemory.ts';
-import { Select } from '../../app/Select.tsx';
+
+const shelfNames = {
+  All: 'gatewayUsageAll',
+  Messages: 'groupConversation',
+  Tools: 'columnTool',
+  Documents: 'mapToolsFiles',
+} as const satisfies Record<Shelf, string>;
+
+/** What the Host remembers: what was said in Sessions, what tools returned, and the texts imported. */
 export function Memory(props: MemoryProps) {
-  const { t, report, submit } = props;
+  const { t, report, submit, sessions, openSession } = props;
   const { archives, choice, setChoice, selectedWorkspace, setWorkspace, allowed, archive, access, client, supported } =
     useMemory(props);
-  if (!supported)
-    return (
-      <main className="source-memory">
-        <h1>{t('sourceMemoryTitle')}</h1>
-        <p>{t('sourceMemoryUnsupported')}</p>
-      </main>
-    );
-  return (
-    <main className="source-memory">
-      <header className="editor-head memory-head">
-        <div className="editor-title">
-          <h1>{t('sourceMemoryTitle')}</h1>
-        </div>
-        <div className="memory-selectors">
-          <label>
-            {t('sourceMemoryArchives')}
-            <Select
-              aria-label={t('sourceMemoryArchives')}
-              value={choice}
-              onChange={(event) => setChoice(event.target.value)}
-            >
-              {archives.map((entry) => (
-                <option key={`${entry.Id}@${entry.Revision}`}>{`${entry.Id}@${entry.Revision}`}</option>
-              ))}
-            </Select>
-          </label>
-          <label>
-            {t('workspace')}
-            <Select
-              aria-label={t('workspace')}
-              value={selectedWorkspace}
-              onChange={(event) => setWorkspace(event.target.value)}
-            >
-              {allowed.map((workspace) => (
-                <option key={workspace}>{workspace}</option>
-              ))}
-            </Select>
-          </label>
-        </div>
-      </header>
-      {archive && (
-        <aside className="driver-strip memory-facts">
-          <dl className="driver-facts">
-            <div>
-              <dt>{t('sourceMemoryScope')}</dt>
-              <dd>
-                <code>
-                  {archive.Identity.Authority}/{archive.Identity.SpaceId}
-                </code>
-              </dd>
-            </div>
-            <div>
-              <dt>{t('sourceMemorySourceBytes')}</dt>
-              <dd>{archive.MaxSourceBytes.toLocaleString()}</dd>
-            </div>
-          </dl>
-        </aside>
+  const choices = (
+    <>
+      {archives.length > 1 && (
+        <Select
+          aria-label={t('sourceMemoryArchives')}
+          value={choice}
+          onChange={(event) => setChoice(event.target.value)}
+        >
+          {archives.map(({ Id: id }) => (
+            <option key={id}>{id}</option>
+          ))}
+        </Select>
       )}
+      {allowed.length > 1 && (
+        <Select
+          aria-label={t('workspace')}
+          value={selectedWorkspace}
+          onChange={(event) => setWorkspace(event.target.value)}
+        >
+          {allowed.map((workspace) => (
+            <option key={workspace}>{workspace}</option>
+          ))}
+        </Select>
+      )}
+    </>
+  );
+  return (
+    <main className="memory-desk">
       {archive && access ? (
         <Archive
           key={`${choice}:${selectedWorkspace}`}
@@ -83,11 +82,29 @@ export function Memory(props: MemoryProps) {
           t={t}
           report={report}
           submit={submit}
+          sessions={sessions}
+          openSession={openSession}
+          choices={choices}
         />
       ) : (
-        <p className="muted">{t('sourceMemoryEmpty')}</p>
+        <>
+          <header className="memory-head">
+            <h1>{t('recallTitle')}</h1>
+            {choices}
+          </header>
+          <Nothing>{t(supported ? 'sourceMemoryEmpty' : 'sourceMemoryUnsupported')}</Nothing>
+        </>
       )}
     </main>
+  );
+}
+
+function Nothing({ children }: { children: ReactNode }) {
+  return (
+    <div className="memory-nothing late">
+      <Icon name="memory" />
+      <p>{children}</p>
+    </div>
   );
 }
 
@@ -97,14 +114,12 @@ function Modal({
   close,
   title,
   t,
-  className,
   children,
 }: {
   open: boolean;
   close: () => void;
   title: ReactNode;
   t: ArchiveProps['t'];
-  className?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -115,21 +130,19 @@ function Modal({
     if (!open && dialog.open) dialog.close();
   }, [open]);
   return (
-    <dialog ref={ref} className={className ? `memory-dialog ${className}` : 'memory-dialog'} onClose={close}>
+    <dialog ref={ref} className="memory-dialog" onClose={close}>
       {open && (
         <>
           <header>
             <h2>{title}</h2>
             <button
               type="button"
-              className="dialog-close"
+              className="icon-button"
               aria-label={t('dismiss')}
               title={t('dismiss')}
               onClick={close}
             >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M4 4l8 8M12 4l-8 8" />
-              </svg>
+              <Icon name="close" />
             </button>
           </header>
           <div className="memory-dialog-body">{children}</div>
@@ -139,461 +152,481 @@ function Modal({
   );
 }
 
-/** The state of an operation as a coloured tag. */
-function State({ t, state }: { t: ArchiveProps['t']; state: string }) {
-  const tone = stateTone(state);
-  return <span className={tone ? `tag ${tone}` : 'tag'}>{stateText(t, state)}</span>;
-}
-
-/** A fraction of work done as a labelled bar. */
-function Progress({ done, total, label }: { done: number; total: number; label: string }) {
-  return (
-    <div className="memory-progress">
-      <span>{label}</span>
-      <progress value={total ? done : 0} max={total || 1} />
-      <small>
-        {done} / {total}
-      </small>
-    </div>
-  );
-}
-
-/** What every section of an archive reads: the translator, the error sink and the archive controller. */
-interface Section {
+/** What every part of an archive reads: the translator, the error sink and the archive controller. */
+interface Part {
   t: ArchiveProps['t'];
   report: ArchiveProps['report'];
   archive: ReturnType<typeof useArchive>;
 }
 
-/** The source versions of the archive, with reading, deletion and import of an original. */
-function Sources({ t, report, archive }: Section) {
-  const {
-    sources,
-    deleteSource,
-    setDeleteSource,
-    sourceId,
-    setSourceId,
-    text,
-    setText,
-    expected,
-    setExpected,
-    disabled,
-    inventory,
-    read,
-    importText,
-    remove,
-    file,
-  } = archive;
-  const [importing, setImporting] = useState(false);
+/** Whether what is remembered can be searched, with the commands that see to it. */
+function IndexStatus({ t, report, archive }: Part) {
+  const { captures, indexes, disabled, mutate, build } = archive;
+  if (!indexes) return null;
+  const published = indexes.Items.find((generation) => generation.Id === indexes.PublishedId);
+  const latest = indexes.Items[0];
+  const running = indexes.Items.find(({ State: state }) => state === 'Pending' || state === 'Running');
+  const current = published?.Watermark === indexes.SourceWatermark;
+  const failed = !current && latest?.State === 'Failed' ? latest : undefined;
+  const lost = captures?.Items.filter((capture) => capture.State === 'Failed') ?? [];
+  const tone = failed || lost.length ? 'bad' : current ? 'good' : running ? 'run' : 'wait';
+  const said = {
+    bad: 'recallIndexFailed',
+    good: 'recallIndexed',
+    run: 'recallIndexing',
+    wait: 'recallIndexBehind',
+  } as const;
+  const lease = (item: { Id: string; LeaseEpoch: number }) => ({ Lease: { Id: item.Id, LeaseEpoch: item.LeaseEpoch } });
+  const send = (operation: Operation, extra: Record<string, unknown>) => void mutate(operation, extra).catch(report);
   return (
-    <section className="memory-card" aria-labelledby="memory-sources">
-      <header className="memory-card-head">
-        <h2 id="memory-sources">{t('sourceMemorySources')}</h2>
-        {sources && <span className="tag">{sources.Items.length}</span>}
-        <div className="memory-card-actions">
-          <button type="button" className="quiet" onClick={() => void inventory().catch(report)}>
-            {t('refresh')}
-          </button>
-          <button type="button" disabled={disabled} onClick={() => setImporting(true)}>
-            {t('sourceMemoryImport')}
-          </button>
-        </div>
-      </header>
-      {!sources?.Items.length && <p className="muted">{t('sourceMemoryEmpty')}</p>}
-      {!!sources?.Items.length && (
-        <ul className="memory-list">
-          {sources.Items.map((version) => (
-            <li className="memory-source" key={sourceKey(version.Source)}>
-              <div className="memory-row-main">
-                <strong>{version.Source.SourceId}</strong>
-                <span className="tag">
-                  {t('revision')} {version.Source.Revision}
-                </span>
-                <State t={t} state={version.State} />
-                <small>{version.Bytes.toLocaleString()} B</small>
-              </div>
-              <code className="memory-digest">{version.Source.Digest}</code>
-              {version.Provenance.Origin && (
-                <small className="muted">
-                  {version.Provenance.Origin.Authority}/{version.Provenance.Origin.SpaceId}
-                </small>
-              )}
-              <div className="memory-row-actions">
-                <button
-                  type="button"
-                  className="quiet"
-                  disabled={disabled || version.State === 'Deleted'}
-                  onClick={() => void read(version)}
-                >
-                  {t('sourceMemoryRead')}
-                </button>
-                <button
-                  type="button"
-                  className="quiet danger"
-                  disabled={disabled || version.State === 'Deleted'}
-                  onClick={() => setDeleteSource(version)}
-                >
-                  {t('sourceMemoryDelete')}
-                </button>
-              </div>
-            </li>
+    <Menu
+      panel
+      label={t('sourceMemoryStatus')}
+      className="memory-status"
+      content={
+        <div className="memory-status-panel">
+          <dl className="memory-readings">
+            <div>
+              <dt>{t('recallEntries')}</dt>
+              <dd>{(published?.SourceCount ?? 0).toLocaleString()}</dd>
+            </div>
+            <div>
+              <dt>{t('sourceMemoryChunks')}</dt>
+              <dd>{(published?.ChunkCount ?? 0).toLocaleString()}</dd>
+            </div>
+          </dl>
+          {running && (
+            <Meter
+              label={t('recallIndexing')}
+              used={running.WrittenChunks}
+              limit={running.ChunkCount}
+              text={`${running.WrittenChunks} / ${running.ChunkCount}`}
+            />
+          )}
+          {failed && (
+            <div className="memory-fault">
+              <code>{failed.ErrorCode}</code>
+              <button type="button" disabled={disabled} onClick={() => send('Indexes/Retry', lease(failed))}>
+                {t('retry')}
+              </button>
+            </div>
+          )}
+          {lost.map((capture) => (
+            <div className="memory-fault" key={capture.Id}>
+              <span>
+                {t('recallCaptureFailed')} <code>{capture.ErrorCode}</code>
+              </span>
+              <button type="button" disabled={disabled} onClick={() => send('Captures/Retry', lease(capture))}>
+                {t('retry')}
+              </button>
+            </div>
           ))}
-        </ul>
-      )}
-      {sources?.NextAfterId && (
-        <button type="button" className="quiet" onClick={() => void inventory(sources.NextAfterId).catch(report)}>
-          {t('sourceMemoryNext')}
+          <div className="memory-upkeep">
+            <button type="button" disabled={disabled} onClick={() => void build()}>
+              {t('sourceMemoryRebuild')}
+            </button>
+            <button type="button" disabled={disabled} onClick={() => send('Indexes/Inspect', {})}>
+              {t('sourceMemoryInspect')}
+            </button>
+            <button type="button" disabled={disabled} onClick={() => send('Indexes/Cleanup', {})}>
+              {t('sourceMemoryCleanup')}
+            </button>
+            {running && (
+              <button type="button" disabled={disabled} onClick={() => send('Indexes/Cancel', lease(running))}>
+                {t('confirmCancel')}
+              </button>
+            )}
+          </div>
+        </div>
+      }
+    >
+      <span>
+        <i className={`state-dot ${tone}`} aria-hidden="true" />
+        {t(said[tone])}
+      </span>
+    </Menu>
+  );
+}
+
+/** Reads the original of a source once the row that shows it is in sight. */
+function useOriginal(
+  { archive, report }: Part,
+  source: MemorySourceRef | undefined,
+  row?: { current: Element | null },
+) {
+  const { read } = archive;
+  const key = source && sourceKey(source);
+  const [found, setFound] = useState<{ key: string; document: MemorySourceDocument | null }>();
+  useEffect(() => {
+    if (!source || !key) return;
+    let live = true;
+    const load = () =>
+      void read(source)
+        .then((document) => live && setFound({ key, document }))
+        .catch(report);
+    if (!row?.current) {
+      load();
+      return () => void (live = false);
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      load();
+    });
+    observer.observe(row.current);
+    return () => {
+      live = false;
+      observer.disconnect();
+    };
+  }, [key, read, report]);
+  return found?.key === key ? found?.document : undefined;
+}
+
+/** How a source shows in a row: by what it is called, if by anything, and how it begins. */
+function glance(t: ArchiveProps['t'], of: { Kind: MemorySourceKind; Actor: MemorySourceActor }, content: string) {
+  const icon = sourceIcon(of);
+  const call = of.Kind === 'ToolResult' ? toolCall(content) : undefined;
+  if (call) return { icon, title: call.name, text: brief(call.hint) };
+  const told = of.Kind === 'Message' ? notice(content) : undefined;
+  if (told)
+    return {
+      icon: told.of === 'Job' ? ('task' as const) : ('agent' as const),
+      title: noticeName(t, told),
+      text: brief(told.text),
+    };
+  return { icon, title: '', text: brief(content) };
+}
+function noticeName(t: ArchiveProps['t'], { of, state }: Notice) {
+  return `${t('viewKind', { Kind: of })} · ${stateText(t, state)}`;
+}
+
+/** One remembered source: what kind it is and how it begins. */
+function SourceRow({
+  part,
+  version,
+  chosen,
+  open,
+}: {
+  part: Part;
+  version: MemorySourceDocument['Version'];
+  chosen: boolean;
+  open: () => void;
+}) {
+  const row = useRef<HTMLButtonElement>(null);
+  const original = useOriginal(part, version.Source, row);
+  const of = { Kind: version.Provenance.Kind, Actor: version.Actor };
+  const shown = original ? glance(part.t, of, original.Content) : { icon: sourceIcon(of), title: '', text: '' };
+  return <Row reference={row} {...shown} title={shown.title || sourceName(version)} chosen={chosen} open={open} />;
+}
+function HitRow({
+  t,
+  hit,
+  chosen,
+  open,
+}: {
+  t: ArchiveProps['t'];
+  hit: MemoryEvidenceSnippet;
+  chosen: boolean;
+  open: () => void;
+}) {
+  return <Row {...glance(t, hit, hit.Content)} chosen={chosen} open={open} />;
+}
+function Row({
+  reference,
+  icon,
+  title,
+  text,
+  chosen,
+  open,
+}: {
+  reference?: React.Ref<HTMLButtonElement>;
+  icon: ReturnType<typeof sourceIcon>;
+  title: string;
+  text: string;
+  chosen: boolean;
+  open: () => void;
+}) {
+  return (
+    <button
+      ref={reference}
+      type="button"
+      className="memory-row"
+      aria-current={chosen || undefined}
+      data-icon={icon}
+      onClick={open}
+    >
+      <Icon name={icon} />
+      <span>
+        {title && <strong>{title}</strong>}
+        {text && <span>{text}</span>}
+      </span>
+    </button>
+  );
+}
+
+/** Reads on once the end of the list comes into sight. */
+function Further({ again, read }: { again: unknown; read: () => void }) {
+  const end = useRef<HTMLDivElement>(null);
+  const latest = useRef(read);
+  latest.current = read;
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) latest.current();
+    });
+    observer.observe(end.current!);
+    return () => observer.disconnect();
+  }, [again]);
+  return <div ref={end} className="memory-further" aria-hidden="true" />;
+}
+
+/** The whole of one source, and where it came from. */
+function Reader({
+  part,
+  source,
+  sessions,
+  openSession,
+  back,
+  removed,
+}: {
+  part: Part;
+  source: MemorySourceRef;
+  sessions: ArchiveProps['sessions'];
+  openSession: ArchiveProps['openSession'];
+  back: () => void;
+  removed: () => void;
+}) {
+  const { t, archive } = part;
+  const original = useOriginal(part, source);
+  const version = original?.Version;
+  const kind = version?.Provenance.Kind;
+  const call = kind === 'ToolResult' && original ? toolCall(original.Content) : undefined;
+  const told = kind === 'Message' && original ? notice(original.Content) : undefined;
+  const session = sessions.find(({ Id: id }) => id === version?.Provenance.SessionId);
+  const name =
+    call?.name ||
+    (told && noticeName(t, told)) ||
+    (version &&
+      (sourceName(version) ||
+        t(version.Actor === 'User' ? 'roleUser' : version.Actor === 'Tool' ? 'roleTool' : 'roleAssistant')));
+  return (
+    <article className="memory-reader">
+      <header>
+        <button
+          type="button"
+          className="icon-button memory-back"
+          aria-label={t('inspectBack')}
+          title={t('inspectBack')}
+          onClick={back}
+        >
+          <Icon name="back" />
+        </button>
+        {version && kind && original && (
+          <Icon name={glance(t, { Kind: kind, Actor: version.Actor }, original.Content).icon} />
+        )}
+        <h2>{name}</h2>
+        {version && (
+          <button
+            type="button"
+            className="icon-button danger"
+            disabled={archive.disabled}
+            aria-label={t('inspectDelete')}
+            title={t('inspectDelete')}
+            onClick={async () => {
+              const question = t('sourceMemoryDeleteConfirm', { Source: name ?? source.SourceId.slice(0, 16) });
+              if (!(await confirmAction(question, t('inspectDelete')))) return;
+              await archive.remove(version);
+              removed();
+            }}
+          >
+            <Icon name="trash" />
+          </button>
+        )}
+      </header>
+      <div className="memory-text">
+        {original === undefined ? (
+          <p className="muted late">{t('loading')}</p>
+        ) : original === null ? (
+          <p className="muted">{t('stateUnavailable')}</p>
+        ) : call ? (
+          <>
+            {call.asked && <pre className="memory-asked">{call.asked}</pre>}
+            {call.returned && <pre data-failed={call.failed || undefined}>{call.returned}</pre>}
+          </>
+        ) : told ? (
+          <pre>{told.text || told.record}</pre>
+        ) : kind === 'Message' && version?.Actor === 'User' ? (
+          <p className="memory-said">{original.Content}</p>
+        ) : (
+          <Markdown text={original.Content} />
+        )}
+        {version && (
+          <footer>
+            {session && (
+              <Group>
+                <OpenRow
+                  icon="text"
+                  title={session.Name || t('recallOpenSession')}
+                  open={() => openSession(session.Id)}
+                />
+              </Group>
+            )}
+            <Fold label={t('recallDetails')}>
+              <Group>
+                <Fact label={t('revision')}>{source.Revision}</Fact>
+                <Fact label={t('recallSize')}>{version.Bytes.toLocaleString()} B</Fact>
+                <Fact label="SHA-256">
+                  <Identifier value={source.Digest} t={t} />
+                </Fact>
+              </Group>
+            </Fold>
+          </footer>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** The question asked of the archive, and how it is searched. */
+function SearchField({ t, archive, left }: Part & { left: () => void }) {
+  const { query, setQuery, plan, setPlan, queryState, page, disabled, search, leave } = archive;
+  const searching = !!queryState || !!page;
+  return (
+    <form
+      className="memory-search"
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (query.trim()) void search();
+      }}
+    >
+      <Icon name="search" />
+      <input
+        value={query}
+        aria-label={t('recallSearch')}
+        placeholder={t('recallSearch')}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && searching) {
+            leave();
+            left();
+          }
+        }}
+        disabled={disabled}
+      />
+      {searching && (
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={t('dismiss')}
+          title={t('dismiss')}
+          onClick={() => {
+            leave();
+            left();
+          }}
+        >
+          <Icon name="close" />
         </button>
       )}
-      <Modal
-        open={!!deleteSource}
-        close={() => setDeleteSource(null)}
-        title={t('sourceMemoryDelete')}
-        t={t}
-        className="memory-confirm"
-      >
-        {deleteSource && <code>{sourceKey(deleteSource.Source)}</code>}
-        <footer className="memory-dialog-actions">
-          <button type="button" className="quiet" onClick={() => setDeleteSource(null)}>
-            {t('cancel')}
-          </button>
-          <button type="button" className="danger" disabled={disabled} onClick={() => void remove()}>
-            {t('sourceMemoryDelete')}
-          </button>
-        </footer>
-      </Modal>
-      <Modal open={importing} close={() => setImporting(false)} title={t('sourceMemoryImport')} t={t}>
-        <div className="memory-form">
-          <label>
-            {t('sourceMemorySourceId')}
-            <input value={sourceId} onChange={(event) => setSourceId(event.target.value)} disabled={disabled} />
-          </label>
-          <label>
-            {t('revision')}
-            <input
-              type="number"
-              min="0"
-              value={expected}
-              onChange={(event) => setExpected(Number(event.target.value))}
-              disabled={disabled}
-            />
-          </label>
-          <label className="wide">
-            {t('file')}
-            <input
-              type="file"
-              accept="text/*,.md,.txt,.json"
-              onChange={(event) => void file(event.target.files?.[0])}
-              disabled={disabled}
-            />
-          </label>
-          <label className="wide">
-            {t('sourceMemoryOriginal')}
-            <textarea value={text} rows={10} onChange={(event) => setText(event.target.value)} disabled={disabled} />
-          </label>
-        </div>
-        <footer className="memory-dialog-actions">
-          <button type="button" className="quiet" onClick={() => setImporting(false)}>
-            {t('cancel')}
-          </button>
-          <button
-            type="button"
-            className="primary"
-            disabled={disabled || !sourceId || !text}
-            onClick={() => void importText().then((done) => done && setImporting(false))}
-          >
-            {t('sourceMemoryImport')}
-          </button>
-        </footer>
-      </Modal>
-    </section>
+      <Menu
+        icon="tune"
+        panel
+        label={t('sourceMemoryPlan')}
+        content={
+          <CodeEditor
+            value={plan}
+            onChange={setPlan}
+            disabled={disabled}
+            rows={14}
+            label={t('sourceMemoryPlan')}
+            t={t}
+          />
+        }
+      />
+    </form>
   );
 }
 
-/** Index generations and captures of the archive with their progress and lease commands. */
-function IndexStatus({ t, report, archive }: Section) {
-  const { captures, indexes, rebuild, setRebuild, disabled, mutate, build } = archive;
-  const [rebuilding, setRebuilding] = useState(false);
-  const published = indexes?.Items.find((generation) => generation.Id === indexes.PublishedId);
-  const lease = (item: { Id: string; LeaseEpoch: number }) => ({ Lease: { Id: item.Id, LeaseEpoch: item.LeaseEpoch } });
-  return (
-    <section className="memory-card memory-status" aria-labelledby="memory-status">
-      <header className="memory-card-head">
-        <h2 id="memory-status">{t('sourceMemoryStatus')}</h2>
-        <div className="memory-card-actions">
-          <button
-            type="button"
-            className="quiet"
-            disabled={disabled}
-            onClick={() => void mutate('Indexes/Inspect', {}).catch(report)}
-          >
-            {t('sourceMemoryInspect')}
-          </button>
-          <button
-            type="button"
-            className="quiet"
-            disabled={disabled}
-            onClick={() => void mutate('Indexes/Cleanup', {}).catch(report)}
-          >
-            {t('sourceMemoryCleanup')}
-          </button>
-          <button type="button" disabled={disabled} onClick={() => setRebuilding(true)}>
-            {t('sourceMemoryRebuild')}
-          </button>
-        </div>
-      </header>
-      <div className="overview-tiles memory-tiles">
-        <div className="overview-tile">
-          <span>{t('sourceMemorySourceWatermark')}</span>
-          <strong>{indexes?.SourceWatermark ?? '—'}</strong>
-        </div>
-        <div className="overview-tile">
-          <span>{t('sourceMemoryIndexWatermark')}</span>
-          <strong>{indexes ? (published?.Watermark ?? 0) : '—'}</strong>
-        </div>
-        <div className="overview-tile">
-          <span>{t('sourceMemoryIndexes')}</span>
-          <strong>{indexes?.Items.length ?? '—'}</strong>
-        </div>
-        <div className="overview-tile">
-          <span>{t('sourceMemoryCaptures')}</span>
-          <strong>{captures?.Items.length ?? '—'}</strong>
-        </div>
+/** What a search found, and how it went. */
+function Hits({ part, chosen, open }: { part: Part; chosen?: string; open: (source: MemorySourceRef) => void }) {
+  const { t, archive } = part;
+  const { queryState, page, disabled, queryAction, nextQuery } = archive;
+  if (queryState?.State === 'Failed')
+    return (
+      <div className="memory-fault">
+        <code>{queryState.ErrorCode}</code>
+        <button type="button" disabled={disabled} onClick={() => void queryAction('Queries/Retry')}>
+          {t('retry')}
+        </button>
       </div>
-      {!!indexes?.Items.length && (
-        <ul className="memory-list">
-          {indexes.Items.map((generation) => (
-            <li className="memory-generation" key={generation.Id}>
-              <div className="memory-row-main">
-                <code>{generation.Id}</code>
-                <State t={t} state={generation.State} />
-                {generation.Id === indexes.PublishedId && (
-                  <span className="tag good">{t('sourceMemoryPublished')}</span>
-                )}
-                {generation.ErrorCode && <code className="memory-error">{generation.ErrorCode}</code>}
-              </div>
-              <div className="memory-progress-pair">
-                <Progress
-                  label={t('sourceMemorySources')}
-                  done={generation.PreparedSources}
-                  total={generation.SourceCount}
-                />
-                <Progress
-                  label={t('sourceMemoryChunks')}
-                  done={generation.WrittenChunks}
-                  total={generation.ChunkCount}
-                />
-              </div>
-              <div className="memory-row-actions">
-                <details className="memory-detail">
-                  <summary>{t('details')}</summary>
-                  <pre>{JSON.stringify(generation.Embedding ?? {}, null, 2)}</pre>
-                </details>
-                {(generation.State === 'Failed' || (generation.State === 'Pending' && generation.ErrorCode)) && (
-                  <button
-                    type="button"
-                    className="quiet"
-                    disabled={disabled}
-                    onClick={() => void mutate('Indexes/Retry', lease(generation)).catch(report)}
-                  >
-                    {t('retry')}
-                  </button>
-                )}
-                {['Pending', 'Running', 'Failed'].includes(generation.State) && (
-                  <button
-                    type="button"
-                    className="quiet"
-                    disabled={disabled}
-                    onClick={() => void mutate('Indexes/Cancel', lease(generation)).catch(report)}
-                  >
-                    {t('cancel')}
-                  </button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {!!captures?.Items.length && (
-        <>
-          <h3>{t('sourceMemoryCaptures')}</h3>
-          <ul className="memory-list">
-            {captures.Items.map((capture) => (
-              <li className="memory-capture" key={capture.Id}>
-                <div className="memory-row-main">
-                  <code>{capture.Id}</code>
-                  <State t={t} state={capture.State} />
-                  {capture.ErrorCode && <code className="memory-error">{capture.ErrorCode}</code>}
-                </div>
-                <div className="memory-row-actions">
-                  {capture.State === 'Failed' && (
-                    <button
-                      type="button"
-                      className="quiet"
-                      disabled={disabled}
-                      onClick={() => void mutate('Captures/Retry', lease(capture)).catch(report)}
-                    >
-                      {t('retry')}
-                    </button>
-                  )}
-                  {['Pending', 'Running', 'Failed'].includes(capture.State) && (
-                    <button
-                      type="button"
-                      className="quiet"
-                      disabled={disabled}
-                      onClick={() => void mutate('Captures/Cancel', lease(capture)).catch(report)}
-                    >
-                      {t('cancel')}
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <Modal open={rebuilding} close={() => setRebuilding(false)} title={t('sourceMemoryRebuild')} t={t}>
-        <label className="memory-form-field">
-          {t('sourceMemoryRebuildPlan')}
-          <CodeEditor value={rebuild} onChange={setRebuild} disabled={disabled} rows={10} t={t} />
-        </label>
-        <footer className="memory-dialog-actions">
-          <button type="button" className="quiet" onClick={() => setRebuilding(false)}>
-            {t('cancel')}
-          </button>
-          <button
-            type="button"
-            className="primary"
-            disabled={disabled}
-            onClick={() => void build().then((done) => done && setRebuilding(false))}
-          >
-            {t('sourceMemoryRebuild')}
-          </button>
-        </footer>
-      </Modal>
-    </section>
+    );
+  if (!page)
+    return (
+      <p className="muted memory-note" role="status">
+        {queryState?.State === 'Cancelled' ? stateText(t, queryState.State) : t('loading')}
+      </p>
+    );
+  if (!page.Items.length) return <p className="muted memory-note">{t('recallNoHits')}</p>;
+  return (
+    <>
+      {page.Items.map((hit) => (
+        <HitRow
+          key={`${sourceKey(hit.Citation.Source)}:${hit.Citation.Range.Start}`}
+          t={t}
+          hit={hit}
+          chosen={chosen === sourceKey(hit.Citation.Source)}
+          open={() => open(hit.Citation.Source)}
+        />
+      ))}
+      {page.NextOffset !== undefined && <Further again={page.NextOffset} read={() => void nextQuery()} />}
+    </>
   );
 }
 
-/** A recall query with its stages and the page of cited results. */
-function Search({ t, archive }: Section) {
-  const { query, setQuery, plan, setPlan, queryState, page, disabled, search, nextQuery, citation, queryAction } =
-    archive;
+/** Imports a text as a source. */
+function Import({ t, archive, close }: Part & { close: () => void }) {
+  const { sourceId, setSourceId, text, setText, disabled, importText, file } = archive;
   return (
-    <section className="memory-card" aria-labelledby="memory-search">
-      <header className="memory-card-head">
-        <h2 id="memory-search">{t('sourceMemorySearch')}</h2>
-        {queryState && <State t={t} state={queryState.State} />}
-      </header>
-      <form
-        className="memory-query"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (query.trim()) void search();
-        }}
-      >
+    <>
+      <label className="memory-file">
+        <Icon name="import" />
+        <span>{t('recallFile')}</span>
         <input
-          value={query}
-          aria-label={t('sourceMemoryQuery')}
-          placeholder={t('sourceMemoryQuery')}
-          onChange={(event) => setQuery(event.target.value)}
+          type="file"
+          accept="text/*,.md,.txt,.json"
+          onChange={(event) => void file(event.target.files?.[0])}
           disabled={disabled}
         />
-        <button type="submit" className="primary" disabled={disabled || !query.trim()}>
-          {t('sourceMemorySearch')}
+      </label>
+      <label>
+        {t('knowledgeName')}
+        <input value={sourceId} onChange={(event) => setSourceId(event.target.value)} disabled={disabled} />
+      </label>
+      <label>
+        {t('recallText')}
+        <textarea value={text} rows={12} onChange={(event) => setText(event.target.value)} disabled={disabled} />
+      </label>
+      <footer>
+        <button type="button" className="quiet" onClick={close}>
+          {t('confirmCancel')}
         </button>
-      </form>
-      <details className="memory-detail">
-        <summary>{t('sourceMemoryPlan')}</summary>
-        <CodeEditor value={plan} onChange={setPlan} disabled={disabled} rows={8} label={t('sourceMemoryPlan')} t={t} />
-      </details>
-      {queryState && (queryState.ErrorCode || ['Pending', 'Running', 'Failed'].includes(queryState.State)) && (
-        <div className="memory-row-actions">
-          <code>{queryState.Id}</code>
-          {queryState.ErrorCode && <code className="memory-error">{queryState.ErrorCode}</code>}
-          {['Pending', 'Running', 'Failed'].includes(queryState.State) && (
-            <button
-              type="button"
-              className="quiet"
-              disabled={disabled}
-              onClick={() => void queryAction('Queries/Cancel')}
-            >
-              {t('cancel')}
-            </button>
-          )}
-          {queryState.State === 'Failed' && (
-            <button
-              type="button"
-              className="quiet"
-              disabled={disabled}
-              onClick={() => void queryAction('Queries/Retry')}
-            >
-              {t('retry')}
-            </button>
-          )}
-        </div>
-      )}
-      {page && (
-        <>
-          <ul className="chips memory-stages">
-            <li className="chip">
-              {t('sourceMemorySourceWatermark')} {page.Receipt.SourceWatermark}
-            </li>
-            <li className="chip">
-              {t('sourceMemoryIndexWatermark')} {page.Receipt.IndexWatermark}
-            </li>
-            {page.Receipt.Stages.map((stage) => (
-              <li className="chip" key={stage.Name} title={stage.Reason ?? undefined}>
-                {stage.Name} · {stateText(t, stage.State)} · {stage.CandidateCount}
-              </li>
-            ))}
-          </ul>
-          {(page.Withheld > 0 || page.Receipt.Truncated) && (
-            <p className="muted">
-              {t('sourceMemoryWithheld', {
-                Withheld: String(page.Withheld),
-                Truncated: String(page.Receipt.Truncated),
-              })}
-            </p>
-          )}
-          {!page.Items.length && <p className="muted">{t('sourceMemoryEmpty')}</p>}
-          <ul className="memory-list">
-            {page.Items.map((item, i) => (
-              <li
-                className="memory-source memory-hit"
-                key={`${sourceKey(item.Citation.Source)}:${item.Citation.Range.Start}`}
-              >
-                <div className="memory-row-main">
-                  <code>{sourceKey(item.Citation.Source)}</code>
-                  <small>
-                    {item.Citation.Range.Start}–{item.Citation.Range.End}
-                  </small>
-                </div>
-                <pre>{item.Content}</pre>
-                <div className="memory-row-actions">
-                  <button type="button" className="quiet" onClick={() => void citation(i)}>
-                    {t('sourceMemoryRead')}
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {page.NextOffset !== undefined && (
-            <button type="button" className="quiet" onClick={() => void nextQuery()}>
-              {t('sourceMemoryNext')}
-            </button>
-          )}
-        </>
-      )}
-    </section>
+        <button
+          type="button"
+          className="primary"
+          disabled={disabled || !sourceId || !text}
+          onClick={() => void importText().then((done) => done && close())}
+        >
+          {t('sourceMemoryImport')}
+        </button>
+      </footer>
+    </>
   );
 }
 
 /** Any registered memory operation, sent with a hand-written request. */
-function AdvancedCall({ t, archive, client }: Section & { client: ArchiveProps['client'] }) {
+function AdvancedCall({ t, archive, client }: Part & { client: ArchiveProps['client'] }) {
   const { operation, setOperation, advanced, setAdvanced, disabled, advancedCall } = archive;
   return (
-    <div className="memory-advanced">
+    <>
       <label>
         {t('sourceMemoryOperation')}
         <Select
@@ -609,20 +642,24 @@ function AdvancedCall({ t, archive, client }: Section & { client: ArchiveProps['
         </Select>
       </label>
       <CodeEditor value={advanced} onChange={setAdvanced} disabled={disabled} rows={8} t={t} />
-      <div className="memory-row-actions">
-        <button type="button" disabled={disabled} onClick={() => void advancedCall()}>
+      <footer>
+        <button type="button" className="primary" disabled={disabled} onClick={() => void advancedCall()}>
           {t('sourceMemoryCall')}
         </button>
-      </div>
-    </div>
+      </footer>
+    </>
   );
 }
 
-function Archive(props: ArchiveProps) {
-  const { client, access, t, report, submit } = props;
+function Archive({ choices, ...props }: ArchiveProps & { choices: ReactNode }) {
+  const { client, access, t, report, submit, sessions, openSession } = props;
   const archive = useArchive(props);
-  const { busy, pending, pendingOperation, retry, receipt, original, setOriginal, mutate, disabled } = archive;
-  const section: Section = { t, report, archive };
+  const { busy, pending, retry, receipt, mutate, disabled, sources, more, queryState, page } = archive;
+  const part: Part = { t, report, archive };
+  const [shelf, setShelf] = useState<Shelf>('All');
+  const [opened, setOpened] = useState<MemorySourceRef>();
+  const [dialog, setDialog] = useState<'import' | 'transfer' | 'advanced'>();
+  const close = () => setDialog(undefined);
   useEffect(() => {
     if (receipt !== null)
       toast(t('operationCompleted'), 'good', {
@@ -634,66 +671,111 @@ function Archive(props: ArchiveProps) {
         ),
       });
   }, [receipt]);
-  const federation = supports(client.api, 'SourceMemoryFederation');
+  const searching = !!queryState || !!page;
+  const listed = (sources?.items ?? []).filter(
+    (version) => version.State === 'Active' && onShelf(shelf, version.Provenance.Kind),
+  );
+  const chosen = opened && sourceKey(opened);
   return (
     <>
+      <header className="memory-head">
+        <h1>{t('recallTitle')}</h1>
+        {choices}
+        <IndexStatus {...part} />
+        <button
+          type="button"
+          className="icon-button"
+          disabled={disabled}
+          aria-label={t('sourceMemoryImport')}
+          title={t('sourceMemoryImport')}
+          onClick={() => setDialog('import')}
+        >
+          <Icon name="plus" />
+        </button>
+        <Menu
+          icon="more"
+          label={t('sourceMemoryMaintenance')}
+          content={
+            <>
+              {supports(client.api, 'SourceMemoryFederation') && (
+                <button onClick={() => setDialog('transfer')}>{t('sourceMemoryTransfer')}</button>
+              )}
+              <button onClick={() => setDialog('advanced')}>{t('sourceMemoryAdvanced')}</button>
+            </>
+          }
+        />
+      </header>
       {pending && (
         <aside className="banner wait" role="status">
-          <p>
-            {t('sourceMemoryPending')} <code>{pendingOperation}</code>
-          </p>
+          <p>{t('sourceMemoryPending')}</p>
           <button type="button" disabled={busy} onClick={() => void retry()}>
             {t('sourceMemoryRetry')}
           </button>
         </aside>
       )}
-      <div className="memory-grid">
-        <Sources {...section} />
-        <Search {...section} />
+      <div className={opened ? 'memory-panes reading' : 'memory-panes'}>
+        <section className="memory-index" aria-label={t('recallTitle')}>
+          <SearchField {...part} left={() => setOpened(undefined)} />
+          {!searching && (
+            <Segments
+              label={t('recallTitle')}
+              items={shelves.map((name) => [name, t(shelfNames[name])] as const)}
+              value={shelf}
+              choose={setShelf}
+            />
+          )}
+          <div className="memory-rows" key={searching ? 'search' : shelf}>
+            {searching ? (
+              <Hits part={part} chosen={chosen} open={setOpened} />
+            ) : !sources ? (
+              <p className="muted memory-note late">{t('loading')}</p>
+            ) : (
+              <>
+                {listed.map((version) => (
+                  <SourceRow
+                    key={sourceKey(version.Source)}
+                    part={part}
+                    version={version}
+                    chosen={chosen === sourceKey(version.Source)}
+                    open={() => setOpened(version.Source)}
+                  />
+                ))}
+                {sources.next && <Further again={sources.next} read={() => void more()} />}
+                {!listed.length && !sources.next && <p className="muted memory-note">{t('recallNone')}</p>}
+              </>
+            )}
+          </div>
+        </section>
+        {opened ? (
+          <Reader
+            key={chosen}
+            part={part}
+            source={opened}
+            sessions={sessions}
+            openSession={openSession}
+            back={() => setOpened(undefined)}
+            removed={() => setOpened(undefined)}
+          />
+        ) : (
+          <Nothing>{t('recallPick')}</Nothing>
+        )}
       </div>
-      <IndexStatus {...section} />
-      <section className="memory-card memory-maintenance" aria-labelledby="memory-maintenance">
-        <header className="memory-card-head">
-          <h2 id="memory-maintenance">{t('sourceMemoryMaintenance')}</h2>
-        </header>
-        <SidePanel
-          label={t('sourceMemoryMaintenance')}
-          panels={[
-            ...(federation
-              ? [
-                  {
-                    key: 'transfer',
-                    label: t('sourceMemoryTransfer'),
-                    content: (
-                      <Federation
-                        client={client}
-                        access={access}
-                        t={t}
-                        report={report}
-                        mutate={mutate}
-                        disabled={disabled}
-                        submit={submit}
-                      />
-                    ),
-                  },
-                ]
-              : []),
-            {
-              key: 'advanced',
-              label: t('sourceMemoryAdvanced'),
-              content: <AdvancedCall {...section} client={client} />,
-            },
-          ]}
+      <Modal open={dialog === 'import'} close={close} title={t('sourceMemoryImport')} t={t}>
+        <Import {...part} close={close} />
+      </Modal>
+      <Modal open={dialog === 'transfer'} close={close} title={t('sourceMemoryTransfer')} t={t}>
+        <Federation
+          client={client}
+          access={access}
+          t={t}
+          report={report}
+          mutate={mutate}
+          disabled={disabled}
+          submit={submit}
         />
-      </section>
-      <Modal
-        open={original !== null}
-        close={() => setOriginal(null)}
-        title={t('sourceMemoryOriginal')}
-        t={t}
-        className="memory-original"
-      >
-        <pre>{original}</pre>
+      </Modal>
+      <Modal open={dialog === 'advanced'} close={close} title={t('sourceMemoryAdvanced')} t={t}>
+        <AdvancedCall {...part} client={client} />
       </Modal>
     </>
   );

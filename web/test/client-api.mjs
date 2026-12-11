@@ -8,21 +8,21 @@ import { callRequest, controlValue, controlValues } from '../src/features/models
 import { grantOf, grantText } from '../src/features/access/client.ts';
 
 const call = {
-  id: 'call_1',
-  status: 'completed',
-  model: {
-    route: { id: 'pool', revision: 1 },
-    candidate: 'brain',
-    recipe: { id: 'brain', revision: 1 },
-    instance: { id: 'local', revision: 1 },
-    providerModel: 'fixture',
+  Id: 'call_1',
+  Status: 'Completed',
+  Model: {
+    Route: { Id: 'pool', Revision: 1 },
+    Candidate: 'brain',
+    Recipe: { Id: 'brain', Revision: 1 },
+    Instance: { Id: 'local', Revision: 1 },
+    ProviderModel: 'fixture',
   },
-  output: { role: 'assistant', blocks: [{ kind: 'text', text: 'Hello' }] },
-  createdAt: '2026-11-13T00:00:00Z',
-  updatedAt: '2026-11-13T00:00:01Z',
+  Output: { Role: 'Assistant', Blocks: [{ Kind: 'Text', Text: 'Hello' }] },
+  CreatedAt: '2026-11-13T00:00:00Z',
+  UpdatedAt: '2026-11-13T00:00:01Z',
 };
-const delta = { sequence: '1', kind: 'output.delta', delta: { block: 0, kind: 'text', text: 'Hel' } };
-const completed = { sequence: '2', kind: 'call.completed', call };
+const delta = { Sequence: '1', Kind: 'Output.Delta', Delta: { Block: 0, Kind: 'Text', Text: 'Hel' } };
+const completed = { Sequence: '2', Kind: 'Call.Completed', Call: call };
 const frame = (data, id) =>
   `event: armillary\n${id === undefined ? '' : `id: ${id}\n`}data: ${JSON.stringify(data)}\n\n`;
 const bytes = (text) => new TextEncoder().encode(text);
@@ -34,23 +34,23 @@ test('a call stream takes deltas without IDs and status events under their own c
   assert.deepEqual(decoder.push(stream.slice(0, 25)), []);
   const events = decoder.push(stream.slice(25));
   assert.deepEqual(
-    events.map((event) => event.kind),
-    ['output.delta', 'call.completed'],
+    events.map((event) => event.Kind),
+    ['Output.Delta', 'Call.Completed'],
   );
-  assert.throws(() => new CallDecoder('call_1').push(bytes(frame(completed, 'call_2:2'))), { code: 'events.id' });
-  assert.throws(() => new CallDecoder('call_1').push(bytes(frame(delta, 'call_1:1'))), { code: 'events.id' });
+  assert.throws(() => new CallDecoder('call_1').push(bytes(frame(completed, 'call_2:2'))), { code: 'Events.Id' });
+  assert.throws(() => new CallDecoder('call_1').push(bytes(frame(delta, 'call_1:1'))), { code: 'Events.Id' });
   assert.throws(
-    () => new CallDecoder('call_1').push(bytes('event: protocol.error\ndata: {"code":"auth.keyRevoked"}\n\n')),
-    { code: 'auth.keyRevoked' },
+    () => new CallDecoder('call_1').push(bytes('event: Protocol.Error\ndata: {"Code":"Auth.KeyRevoked"}\n\n')),
+    { code: 'Auth.KeyRevoked' },
   );
 });
 
 test('control fields admit only values their contract allows; an empty field keeps the default', () => {
   const controls = {
-    effort: { kind: 'enum', values: ['low', 'high'], default: 'low' },
-    thinking: { kind: 'boolean', default: false },
-    topK: { kind: 'integer', minimum: 1, maximum: 100, default: 17 },
-    temperature: { kind: 'number', minimum: 0, maximum: 2, default: 1 },
+    effort: { Kind: 'Enum', Values: ['low', 'high'], Default: 'low' },
+    thinking: { Kind: 'Boolean', Default: false },
+    topK: { Kind: 'Integer', Minimum: 1, Maximum: 100, Default: 17 },
+    temperature: { Kind: 'Number', Minimum: 0, Maximum: 2, Default: 1 },
   };
   assert.deepEqual(controlValue(controls.effort, ''), {});
   assert.deepEqual(controlValue(controls.effort, 'high'), { value: 'high' });
@@ -61,40 +61,40 @@ test('control fields admit only values their contract allows; an empty field kee
   assert.deepEqual(controlValue(controls.temperature, '0.7'), { value: 0.7 });
   assert.deepEqual(controlValues(controls, { topK: '23', thinking: 'true' }), { topK: 23, thinking: true });
   assert.equal(controlValues(controls, { topK: '0' }), null);
-  const stop = { kind: 'list', maxItems: 2, default: null };
+  const stop = { Kind: 'List', MaxItems: 2, Default: null };
   assert.deepEqual(controlValue(stop, 'END\nSTOP'), { value: ['END', 'STOP'] });
   assert.deepEqual(controlValue(stop, 'a\nb\nc'), { error: 'range' });
   assert.deepEqual(callRequest('hi', ' ', {}), {
-    messages: [{ role: 'user', blocks: [{ kind: 'text', text: 'hi' }] }],
+    Messages: [{ Role: 'User', Blocks: [{ Kind: 'Text', Text: 'hi' }] }],
   });
   assert.deepEqual(callRequest('hi', 'Be brief.', { topK: 23 }, 'call_0'), {
-    messages: [{ role: 'user', blocks: [{ kind: 'text', text: 'hi' }] }],
-    system: 'Be brief.',
-    controls: { topK: 23 },
-    after: 'call_0',
+    Messages: [{ Role: 'User', Blocks: [{ Kind: 'Text', Text: 'hi' }] }],
+    System: 'Be brief.',
+    Controls: { topK: 23 },
+    After: 'call_0',
   });
 });
 
 test('grant fields name all resources, listed IDs or none', () => {
-  assert.deepEqual(grantOf('all'), { kind: 'all' });
-  assert.deepEqual(grantOf(' pool, local ,pool,'), { kind: 'ids', ids: ['pool', 'local'] });
-  assert.deepEqual(grantOf(''), { kind: 'ids', ids: [] });
-  assert.equal(grantText({ kind: 'ids', ids: ['a', 'b'] }), 'a, b');
-  assert.equal(grantText({ kind: 'all' }), 'all');
+  assert.deepEqual(grantOf('All'), { Kind: 'All' });
+  assert.deepEqual(grantOf(' pool, local ,pool,'), { Kind: 'Ids', Ids: ['pool', 'local'] });
+  assert.deepEqual(grantOf(''), { Kind: 'Ids', Ids: [] });
+  assert.equal(grantText({ Kind: 'Ids', Ids: ['a', 'b'] }), 'a, b');
+  assert.equal(grantText({ Kind: 'All' }), 'All');
 });
 
 test('an artifact belongs to a Session only when its owner names that Session', () => {
-  const ref = { owner: { kind: 'session', id: 's' } };
+  const ref = { Owner: { Kind: 'Session', Id: 's' } };
   assert(ownedBySession(ref, 's'));
   assert(!ownedBySession(ref, 'other'));
-  assert(!ownedBySession({ owner: { kind: 'call', id: 's' } }, 's'));
+  assert(!ownedBySession({ Owner: { Kind: 'Call', Id: 's' } }, 's'));
 });
 
 test('a key that stops authenticating ends the browser session', () => {
-  for (const code of ['auth.required', 'auth.keyRevoked', 'auth.keyExpired', 'auth.principalDisabled']) {
+  for (const code of ['Auth.Required', 'Auth.KeyRevoked', 'Auth.KeyExpired', 'Auth.PrincipalDisabled']) {
     assert(sessionLost(new Failure(code, '')), code);
   }
-  assert(!sessionLost(new Failure('auth.scopeMissing', '')));
+  assert(!sessionLost(new Failure('Auth.ScopeMissing', '')));
 });
 
 test('following a call delivers its events in order and ends with its terminal event', async () => {
@@ -114,11 +114,11 @@ test('following a call delivers its events in order and ends with its terminal e
   try {
     const api = new Api();
     const kinds = [];
-    await api.followCall('call_1', new AbortController().signal, (event) => kinds.push(event.kind));
-    assert.deepEqual(kinds, ['output.delta', 'call.completed']);
-    assert.deepEqual(requested, ['/api/v2/calls/call_1/events?after=0']);
+    await api.followCall('call_1', new AbortController().signal, (event) => kinds.push(event.Kind));
+    assert.deepEqual(kinds, ['Output.Delta', 'Call.Completed']);
+    assert.deepEqual(requested, ['/Api/V3/Calls/call_1/Events?After=0']);
     assert.equal(api.holds('calls:write'), false);
-    api.identity = { access: { scopes: ['calls:write'] } };
+    api.identity = { Access: { Scopes: ['calls:write'] } };
     assert.equal(api.holds('calls:write'), true);
   } finally {
     globalThis.fetch = saved;

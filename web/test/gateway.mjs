@@ -3,25 +3,25 @@ import assert from 'node:assert/strict';
 import { GatewayConfigurationKinds } from '@armillary/protocol';
 import { CredentialWriter, Publisher, send, list, publication, kinds } from '../src/features/gateway/client.ts';
 import { Failure } from '../src/protocol.ts';
-const features = ['modelGatewayManagement', 'managedModelCredentials'];
+const features = ['ModelGatewayManagement', 'ManagedModelCredentials'];
 const intent = { secretRef: 'managed:test', expectedRevision: 0, operationId: 'stable' };
 const receipt = {
-  ...intent,
-  appliedRevision: 1,
-  status: { secretRef: intent.secretRef, configured: true, ready: true, revision: 1, writable: true },
+  SecretRef: intent.secretRef,
+  OperationId: intent.operationId,
+  AppliedRevision: 1,
+  Status: { SecretRef: intent.secretRef, Configured: true, Ready: true, Revision: 1, Writable: true },
 };
-delete receipt.expectedRevision;
 const instance = {
-  kind: 'instances',
-  value: {
-    id: 'a',
-    revision: 1,
-    driver: 'native',
-    endpoint: 'http://127.0.0.1:9000',
-    secretRef: 'managed:test',
-    resourceGroup: 'gpu',
-    maxConcurrency: 1,
-    parameters: { extension: { preserved: ['星', 'ē'] } },
+  Kind: 'Instances',
+  Value: {
+    Id: 'a',
+    Revision: 1,
+    Driver: 'native',
+    Endpoint: 'http://127.0.0.1:9000',
+    SecretRef: 'managed:test',
+    ResourceGroup: 'gpu',
+    MaxConcurrency: 1,
+    Parameters: { extension: { preserved: ['星', 'ē'] } },
   },
 };
 test('managed credentials feature is checked before sending and error payloads cannot echo credentials', async () => {
@@ -32,17 +32,26 @@ test('managed credentials feature is checked before sending and error payloads c
       calls++;
     },
   };
-  await assert.rejects(send(api, { operation: 'credentials/write', input: { ...intent, value: 'private-key' } }), {
-    code: 'gateway.unsupported',
-  });
+  await assert.rejects(
+    send(api, {
+      operation: 'Credentials/Write',
+      input: { SecretRef: 'managed:test', ExpectedRevision: 0, OperationId: 'stable', Value: 'private-key' },
+    }),
+    {
+      code: 'Gateway.Unsupported',
+    },
+  );
   assert.equal(calls, 0);
   api.features = features;
   api.request = async () => {
-    throw new Failure('secret.storage', 'private-key');
+    throw new Failure('Secret.Storage', 'private-key');
   };
   await assert.rejects(
-    send(api, { operation: 'credentials/write', input: { ...intent, value: 'private-key' } }),
-    (e) => e.code === 'secret.storage' && !String(e).includes('private-key'),
+    send(api, {
+      operation: 'Credentials/Write',
+      input: { SecretRef: 'managed:test', ExpectedRevision: 0, OperationId: 'stable', Value: 'private-key' },
+    }),
+    (e) => e.code === 'Secret.Storage' && !String(e).includes('private-key'),
   );
 });
 test('credential retry keeps only original intent metadata and refuses different intent or receipt', async () => {
@@ -53,7 +62,7 @@ test('credential retry keeps only original intent metadata and refuses different
     features,
     request: async (_target, body) => {
       seen.push(structuredClone(body));
-      if (lost) throw new Failure('connection.failed', 'lost');
+      if (lost) throw new Failure('Connection.Failed', 'lost');
       return receipt;
     },
   };
@@ -61,18 +70,18 @@ test('credential retry keeps only original intent metadata and refuses different
   assert.deepEqual(writer.pending, intent);
   assert(!JSON.stringify(writer).includes('private-key'));
   await assert.rejects(writer.write(api, { ...intent, operationId: 'new' }, 'private-key'), {
-    code: 'gateway.pending',
+    code: 'Gateway.Pending',
   });
   assert.equal(seen.length, 1);
   lost = false;
-  api.request = async () => ({ ...receipt, operationId: 'foreign' });
-  await assert.rejects(writer.write(api, intent, 'private-key'), { code: 'protocol.identity' });
+  api.request = async () => ({ ...receipt, OperationId: 'foreign' });
+  await assert.rejects(writer.write(api, intent, 'private-key'), { code: 'Protocol.Identity' });
   assert.deepEqual(writer.pending, intent);
   api.request = async (_target, body) => {
     seen.push(structuredClone(body));
-    return { ...receipt, status: { ...receipt.status, revision: 3 } };
+    return { ...receipt, Status: { ...receipt.Status, Revision: 3 } };
   };
-  assert.equal((await writer.write(api, intent, 'private-key')).status.revision, 3);
+  assert.equal((await writer.write(api, intent, 'private-key')).Status.Revision, 3);
   assert.equal(writer.pending, null);
   assert.deepEqual(seen[0], seen[1]);
 });
@@ -83,65 +92,65 @@ test('native catalog lost-response recovery reads the exact accepted native JSON
   const api = {
     features,
     request: async ({ path }, input) => {
-      commands.push({ path, input: structuredClone(input) });
-      if (lost) throw new Failure('connection.failed', 'lost');
+      commands.push({ Path: path, Input: structuredClone(input) });
+      if (lost) throw new Failure('Connection.Failed', 'lost');
       return instance;
     },
   };
-  const command = publication('instances', instance.value, 0, 'irrelevant-catalog-key');
+  const command = publication('Instances', instance.Value, 0, 'irrelevant-catalog-key');
   await assert.rejects(publisher.publish(api, command));
   assert.deepEqual(publisher.pending, command);
   lost = false;
   assert.deepEqual(await publisher.publish(api), instance);
   assert.equal(publisher.pending, null);
   assert.equal(commands.length, 2);
-  assert.equal(commands[0].path, '/api/v2/gateway/catalog/publish');
-  assert.equal(commands[1].path, '/api/v2/gateway/catalog/read');
-  assert.deepEqual(commands[0].input.configuration.value.parameters, instance.value.parameters);
+  assert.equal(commands[0].Path, '/Api/V3/Gateway/Catalog/Publish');
+  assert.equal(commands[1].Path, '/Api/V3/Gateway/Catalog/Read');
+  assert.deepEqual(commands[0].Input.Configuration.Value.Parameters, instance.Value.Parameters);
 });
 test('bounded lists reject wrong kind, foreign roster, repeated cursor and unsorted identities', async () => {
-  let value = { items: [instance], nextId: 'a' };
+  let value = { Items: [instance], NextId: 'a' };
   const api = { features, request: async () => value };
-  assert.deepEqual(await send(api, { operation: 'catalog/list', input: { kind: 'instances', limit: 1 } }), value);
-  value = { items: [instance], nextId: 'wrong' };
-  await assert.rejects(send(api, { operation: 'catalog/list', input: { kind: 'instances', limit: 1 } }), {
-    code: 'protocol.identity',
+  assert.deepEqual(await send(api, { operation: 'Catalog/List', input: { Kind: 'Instances', Limit: 1 } }), value);
+  value = { Items: [instance], NextId: 'wrong' };
+  await assert.rejects(send(api, { operation: 'Catalog/List', input: { Kind: 'Instances', Limit: 1 } }), {
+    code: 'Protocol.Identity',
   });
-  value = { items: [instance] };
-  await assert.rejects(send(api, list('bindings')), { code: 'protocol.identity' });
-  await assert.rejects(send(api, list('instances', 'a')), { code: 'protocol.identity' });
-  value = { items: [{ ...instance, value: { ...instance.value, id: 'b' } }, instance] };
-  await assert.rejects(send(api, list('instances')), { code: 'protocol.identity' });
+  value = { Items: [instance] };
+  await assert.rejects(send(api, list('Bindings')), { code: 'Protocol.Identity' });
+  await assert.rejects(send(api, list('Instances', 'a')), { code: 'Protocol.Identity' });
+  value = { Items: [{ ...instance, Value: { ...instance.Value, Id: 'b' } }, instance] };
+  await assert.rejects(send(api, list('Instances')), { code: 'Protocol.Identity' });
 });
 test('instance policies are listed, read back and published under their registered kind', async () => {
   const policy = {
-    kind: 'instancePolicies',
-    value: { id: 'a', revision: 1, instance: { id: 'a', revision: 1 }, enabled: true },
+    Kind: 'InstancePolicies',
+    Value: { Id: 'a', Revision: 1, Instance: { Id: 'a' }, Enabled: true },
   };
   const requests = [];
-  let answer = { items: [policy] };
+  let answer = { Items: [policy] };
   const api = {
     features,
     request: async ({ path }, input) => {
-      requests.push({ path, input: structuredClone(input) });
+      requests.push({ Path: path, Input: structuredClone(input) });
       return answer;
     },
   };
-  assert.deepEqual(await send(api, list('instancePolicies')), answer);
+  assert.deepEqual(await send(api, list('InstancePolicies')), answer);
   answer = policy;
-  assert.deepEqual(await send(api, publication('instancePolicies', policy.value, 0, 'operation')), policy);
+  assert.deepEqual(await send(api, publication('InstancePolicies', policy.Value, 0, 'operation')), policy);
   assert.deepEqual(requests, [
-    { path: '/api/v2/gateway/configurations/list', input: { kind: 'instancePolicies', limit: 50 } },
+    { Path: '/Api/V3/Gateway/Configurations/List', Input: { Kind: 'InstancePolicies', Limit: 50 } },
     {
-      path: '/api/v2/gateway/configurations/publish',
-      input: { expectedRevision: 0, configuration: policy, operationId: 'operation' },
+      Path: '/Api/V3/Gateway/Configurations/Publish',
+      Input: { ExpectedRevision: 0, Configuration: policy, OperationId: 'operation' },
     },
   ]);
   // The gateway's own kinds have no `instances`: that name belongs to the backend instances of the catalog.
-  answer = { items: [{ ...policy, kind: 'instances' }] };
-  await assert.rejects(send(api, list('instancePolicies')), { code: 'protocol.invalid' });
-  await assert.rejects(send(api, { operation: 'configurations/list', input: { kind: 'instances', limit: 1 } }), {
-    code: 'request.invalid',
+  answer = { Items: [{ ...policy, Kind: 'Instances' }] };
+  await assert.rejects(send(api, list('InstancePolicies')), { code: 'Protocol.Invalid' });
+  await assert.rejects(send(api, { operation: 'Configurations/List', input: { Kind: 'Instances', Limit: 1 } }), {
+    code: 'Request.Invalid',
   });
   assert.equal(requests.length, 3);
 });
@@ -149,14 +158,14 @@ test('the page offers the catalog kinds and then every registered gateway kind',
   const registered = GatewayConfigurationKinds.map(([kind]) => kind);
   assert.deepEqual(kinds.slice(-registered.length), registered);
   assert.deepEqual([...kinds.slice(0, -registered.length)].sort(), [
-    'bindings',
-    'capabilities',
-    'capabilityBindings',
-    'instances',
-    'recipes',
+    'Bindings',
+    'Capabilities',
+    'CapabilityBindings',
+    'Instances',
+    'Recipes',
   ]);
-  for (const kind of kinds) assert.match(list(kind).operation, /^(catalog|configurations)\/list$/);
-  for (const kind of registered) assert.equal(list(kind).operation, 'configurations/list');
+  for (const kind of kinds) assert.match(list(kind).operation, /^(Catalog|Configurations)\/List$/);
+  for (const kind of registered) assert.equal(list(kind).operation, 'Configurations/List');
 });
 test('same-tab duplicate credential submission is fenced while a response is pending', async () => {
   let finish;
@@ -169,7 +178,7 @@ test('same-tab duplicate credential submission is fenced while a response is pen
     },
     writer = new CredentialWriter();
   const first = writer.write(api, intent, 'private-key');
-  await assert.rejects(writer.write(api, intent, 'private-key'), { code: 'gateway.pending' });
+  await assert.rejects(writer.write(api, intent, 'private-key'), { code: 'Gateway.Pending' });
   finish(receipt);
   await first;
   assert.equal(writer.busy, false);
@@ -178,22 +187,22 @@ test('same-tab duplicate credential submission is fenced while a response is pen
 test('recipe route selection preserves auxiliary targets and full native data', async () => {
   const { primaryRoute } = await import('../src/features/gateway/recipe.ts');
   const body = {
-    id: 'r',
-    revision: 2,
-    modelBinding: { id: 'brain', revision: 1 },
-    modelRoutes: [
-      { modelBinding: { id: 'brain', revision: 1 }, route: { id: 'old', revision: 1 } },
-      { modelBinding: { id: 'advisor', revision: 3 }, route: { id: 'advisor-route', revision: 5 } },
+    Id: 'r',
+    Revision: 2,
+    ModelBinding: { Id: 'brain' },
+    ModelRoutes: [
+      { ModelBinding: { Id: 'brain' }, Route: { Id: 'old' } },
+      { ModelBinding: { Id: 'advisor' }, Route: { Id: 'advisor-route' } },
     ],
     extension: { nested: [false, null, 0] },
   };
-  const next = primaryRoute(body, { id: 'pool', revision: 4 });
-  assert.deepEqual(next.modelRoutes, [body.modelRoutes[1]]);
-  assert.deepEqual(next.modelRoute, { id: 'pool', revision: 4 });
-  assert.equal(Object.hasOwn(next, 'modelBinding'), false);
+  const next = primaryRoute(body, { Id: 'pool' });
+  assert.deepEqual(next.ModelRoutes, [body.ModelRoutes[1]]);
+  assert.deepEqual(next.ModelRoute, { Id: 'pool' });
+  assert.equal(Object.hasOwn(next, 'ModelBinding'), false);
   assert.deepEqual(next.extension, body.extension);
-  assert.equal(body.modelRoutes[0].route.id, 'old');
-  assert.deepEqual(primaryRoute(next, { id: 'other', revision: 1 }).modelRoutes, [body.modelRoutes[1]]);
-  const shared = { ...body, modelBindings: { reviewer: body.modelBinding } };
-  assert.deepEqual(primaryRoute(shared, { id: 'pool', revision: 4 }).modelRoutes, body.modelRoutes);
+  assert.equal(body.ModelRoutes[0].Route.Id, 'old');
+  assert.deepEqual(primaryRoute(next, { Id: 'other' }).ModelRoutes, [body.ModelRoutes[1]]);
+  const shared = { ...body, ModelBindings: { reviewer: body.ModelBinding } };
+  assert.deepEqual(primaryRoute(shared, { Id: 'pool' }).ModelRoutes, body.ModelRoutes);
 });

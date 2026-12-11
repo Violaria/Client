@@ -3,6 +3,7 @@ import { Menu } from '../../app/Menu.tsx';
 import { Select } from '../../app/Select.tsx';
 import type { Context } from './Fields.tsx';
 import { object, type Data, type Path } from './editor.ts';
+import { confirmAction } from '../../app/Confirm.tsx';
 
 /** Languages offered when a language is added, each named in its own language. */
 const LANGUAGES: ReadonlyArray<[string, string]> = [
@@ -103,7 +104,7 @@ export function PromptBodies({ context }: { context: Context }) {
   return (
     <section className="prompt-bodies">
       <h3>{t('fieldContent')}</h3>
-      <div className="prompt-sheet">
+      <div className="prompt-sheet" data-first={!variants || selected === languages[0] || undefined}>
         <div className="prompt-tabs" role="tablist" aria-label={t('promptLanguage')}>
           {variants ? (
             languages.map((tag) => (
@@ -117,7 +118,16 @@ export function PromptBodies({ context }: { context: Context }) {
                     className="prompt-tab-close"
                     title={t('promptRemoveLanguage', { Name: languageName(tag) ?? tag })}
                     aria-label={t('promptRemoveLanguage', { Name: languageName(tag) ?? tag })}
-                    onClick={() => context.remove(['Variants', tag])}
+                    onClick={async () => {
+                      const name = languageName(tag) ?? tag;
+                      if (
+                        await confirmAction(
+                          t('promptRemoveLanguageConfirm', { Name: name }),
+                          t('promptRemoveLanguage', { Name: name }),
+                        )
+                      )
+                        context.remove(['Variants', tag]);
+                    }}
                   >
                     <svg viewBox="0 0 16 16" aria-hidden="true">
                       <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
@@ -222,7 +232,10 @@ export function PromptLanguageChoice({ context, path, reference }: { context: Co
     undefined,
   );
   const tags = object(prompt?.Variants) ? Object.keys(prompt.Variants) : [];
-  const language = tags.find((tag) => tag.toLowerCase() === String(reference.Language ?? '').toLowerCase());
+  // A reference without a language takes the prompt's only language.
+  const language =
+    tags.find((tag) => tag.toLowerCase() === String(reference.Language ?? '').toLowerCase()) ??
+    (reference.Language === undefined && tags.length === 1 ? tags[0] : undefined);
   return (
     <>
       {tags.length > 0 && (

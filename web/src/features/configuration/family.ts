@@ -6,7 +6,7 @@ import { at, object, type Data, type Path, type Buffer } from './editor.ts';
 
 /** The root member of a family. */
 export const ROOT = 'Root';
-/** How the root member is shown; its stored name stays `root`. */
+/** How the root member is shown; its stored name stays `Root`. */
 export const memberName = (name: string) => (name === ROOT ? 'ROOT' : name);
 /** Names a branch may take: the `RecipeFamily` property names of the Protocol. */
 export const BRANCH_NAME = /^[^@/\s\x00-\x1f\x7f]{1,128}$/u;
@@ -21,7 +21,7 @@ export interface Member {
 export function members(family: Data): Member[] {
   const id = String(family.Id ?? '');
   const branches = object(family.Branches) ? Object.keys(family.Branches).sort((a, b) => a.localeCompare(b)) : [];
-  return [ROOT, ...branches].map((name) => ({ name, label: `${id}@${name}` }));
+  return [ROOT, ...branches].map((name) => ({ name, label: `${id}@${name === ROOT ? 'root' : name}` }));
 }
 
 /** RFC 7386: the result of applying `patch` to `target`. */
@@ -172,7 +172,7 @@ export function branchNameProblem(
   family: Data,
   name: string,
 ): 'recipeBranchNameInvalid' | 'recipeBranchNameTaken' | undefined {
-  if (!BRANCH_NAME.test(name) || [...name].length > 128 || name.toLowerCase() === ROOT)
+  if (!BRANCH_NAME.test(name) || [...name].length > 128 || name.toLowerCase() === ROOT.toLowerCase())
     return 'recipeBranchNameInvalid';
   if (object(family.Branches) && Object.hasOwn(family.Branches, name)) return 'recipeBranchNameTaken';
   return undefined;

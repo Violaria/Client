@@ -1,7 +1,7 @@
 /** Follow the same Session navigation controls as a keyboard or touch user. */
 export async function leaveInspection(page) {
   const dialog = page.locator('.session-inspector[open]');
-  if (await dialog.isVisible()) await dialog.locator('.inspector-head button').click();
+  if (await dialog.isVisible()) await dialog.locator('.inspector-close').click();
 }
 
 export async function inspectSession(page, area) {

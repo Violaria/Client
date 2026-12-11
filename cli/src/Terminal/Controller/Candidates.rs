@@ -60,6 +60,7 @@ impl App {
         self.Dialog = Dialog::Candidates;
         self.DialogScroll = 0;
         self.Pending = true;
+        self.Submitting = true;
         let Client = self.Client.clone();
         self.Jobs.spawn(async move {
             Reply {

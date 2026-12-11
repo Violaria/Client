@@ -42,7 +42,7 @@ pub fn CheckTerminal(Json: bool) -> Result<()> {
     if Json || !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         return Err(Failure::New(
             "Terminal.Tty",
-            "Interactive mode requires terminal input/output without --Json",
+            "Interactive mode requires terminal input/output without --json",
         ));
     }
     Ok(())

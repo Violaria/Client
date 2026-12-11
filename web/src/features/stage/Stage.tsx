@@ -1,3 +1,4 @@
+import { EditorActions } from '../../app/EditorActions.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { StageSettings } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
@@ -213,22 +214,27 @@ export function Stage({ api, t, report }: { api: Api; t: Translate; report: (err
           </button>
         </div>
         {!canWrite && <p>{t('stageReadOnly')}</p>}
-        {!stored && busy && <p role="status">{t('stagePending')}</p>}
+        {!stored && busy && (
+          <p className="late" role="status">
+            {t('stagePending')}
+          </p>
+        )}
         {dirty && <span className="tag wait stage-unsaved">{t('stageUnsaved')}</span>}
         <div className="stage-actions">
-          {canWrite && (
-            <button className="primary" disabled={locked || !dirty} onClick={() => void save()}>
-              {t('save')}
-            </button>
-          )}
-          {canWrite && (
-            <button disabled={locked || !dirty} onClick={() => stored && adopt(stored)}>
-              {t('stageDiscard')}
-            </button>
-          )}
-          <button disabled={busy} onClick={() => void load()}>
-            {t('refresh')}
-          </button>
+          <EditorActions
+            t={t}
+            items={[
+              { label: t('refresh'), icon: 'refresh', disabled: busy, select: () => void load() },
+              canWrite &&
+                dirty && {
+                  label: t('stageDiscard'),
+                  icon: 'undo',
+                  disabled: locked,
+                  select: () => stored && adopt(stored),
+                },
+            ]}
+            save={canWrite ? { disabled: locked || !dirty, select: () => void save() } : undefined}
+          />
         </div>
       </section>
       <section className="stage-options" hidden={view !== 'settings'}>

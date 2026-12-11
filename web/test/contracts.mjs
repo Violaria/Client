@@ -17,12 +17,12 @@ for (const fixture of fixtures)
   test(fixture.name, () => {
     const projection = new Projection('s', fixture.cursor);
     const event = {
-      protocolVersion: '2.0',
-      sessionId: 's',
-      sequence: fixture.sequence,
-      eventId: `s:${fixture.sequence}`,
-      type: fixture.type,
-      payload: { runId: 'r', state: fixture.type === 'session.state' ? 'active' : 'running' },
+      ProtocolVersion: '3.0',
+      SessionId: 's',
+      Sequence: fixture.sequence,
+      EventId: `s:${fixture.sequence}`,
+      Type: fixture.type,
+      Payload: { RunId: 'r', State: fixture.type === 'Session.State' ? 'Active' : 'Running' },
       future: true,
     };
     if (fixture.result === 'error') assert.throws(() => projection.accept(event));
@@ -33,12 +33,12 @@ test('byte-split UTF-8 and SSE resume never mutate another session draft', () =>
   drafts.set('a', '未发送');
   drafts.set('b', 'Latine');
   const value = {
-    protocolVersion: '2.0',
-    sessionId: 'a',
-    sequence: '1',
-    eventId: 'a:1',
-    type: 'model.text',
-    payload: { text: '你好 ☾' },
+    ProtocolVersion: '3.0',
+    SessionId: 'a',
+    Sequence: '1',
+    EventId: 'a:1',
+    Type: 'Model.Text',
+    Payload: { Text: '你好 ☾' },
   };
   const bytes = new TextEncoder().encode(`id: a:1\nevent: armillary\ndata: ${JSON.stringify(value)}\n\n`);
   const decoder = new SseDecoder();

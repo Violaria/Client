@@ -14,160 +14,160 @@ import { Failure, validate, validateSnapshot } from '../src/protocol.ts';
 import { ClientState, Submissions } from '../src/app/state.ts';
 import { translator, errorText } from '../src/l10n.ts';
 import { reference, base, resolve } from '../src/features/configuration/schema.ts';
-const access = { archive: { id: 'a', revision: 1 }, workspaceId: 'w' };
+const access = { Archive: { Id: 'a', Revision: 1 }, WorkspaceId: 'w' };
 const source = {
-  space: { authority: 'host', spaceId: 'project' },
-  sourceId: 'note',
-  revision: 1,
-  epoch: 1,
-  digest: '0'.repeat(64),
+  Space: { Authority: 'host', SpaceId: 'project' },
+  SourceId: 'note',
+  Revision: 1,
+  Epoch: 1,
+  Digest: '0'.repeat(64),
 };
 const original = {
-  source,
-  state: 'active',
-  actor: 'user',
-  provenance: { kind: 'document', recordId: 'note' },
-  mediaType: 'text/plain',
-  bytes: 5,
+  Source: source,
+  State: 'Active',
+  Actor: 'User',
+  Provenance: { Kind: 'Document', RecordId: 'note' },
+  MediaType: 'text/plain',
+  Bytes: 5,
 };
 const input = {
   ...access,
-  source: {
-    operationId: 'import-once',
-    sourceId: 'note',
-    expectedRevision: 0,
-    actor: 'user',
-    provenance: { kind: 'document', recordId: 'note' },
-    mediaType: 'text/plain',
-    content: '98261',
+  Source: {
+    OperationId: 'import-once',
+    SourceId: 'note',
+    ExpectedRevision: 0,
+    Actor: 'User',
+    Provenance: { Kind: 'Document', RecordId: 'note' },
+    MediaType: 'text/plain',
+    Content: '98261',
   },
 };
 test('memory client validates complete contracts and rejects wrong hosts and operations', async () => {
   let calls = 0;
   const api = {
     hostId: 'host',
-    features: ['sourceBackedMemory'],
+    features: ['SourceBackedMemory'],
     request: async () => {
       calls++;
       return original;
     },
   };
   const client = new MemoryClient(api);
-  assert.deepEqual(await client.call('sources/import', input), original);
+  assert.deepEqual(await client.call('Sources/Import', input), original);
   assert.equal(calls, 1);
-  await assert.rejects(client.call('sources/import', { ...input, source: { ...input.source, expectedRevision: -1 } }), {
-    code: 'protocol.invalid',
+  await assert.rejects(client.call('Sources/Import', { ...input, Source: { ...input.Source, ExpectedRevision: -1 } }), {
+    code: 'Protocol.Invalid',
   });
   assert.equal(calls, 1);
-  api.request = async () => ({ ...original, source: { ...source, space: { authority: 'other', spaceId: 'project' } } });
-  await assert.rejects(client.call('sources/import', input), { code: 'protocol.identity' });
+  api.request = async () => ({ ...original, Source: { ...source, Space: { Authority: 'other', SpaceId: 'project' } } });
+  await assert.rejects(client.call('Sources/Import', input), { code: 'Protocol.Identity' });
   api.features = [];
-  await assert.rejects(client.call('sources/import', input), { code: 'memory.unsupported' });
+  await assert.rejects(client.call('Sources/Import', input), { code: 'Memory.Unsupported' });
   validate('MemoryRecallPlan', defaultPlan);
-  validate('MemoryRebuildRequest', { ...defaultRebuild, operationId: 'rebuild' });
+  validate('MemoryRebuildRequest', { ...defaultRebuild, OperationId: 'rebuild' });
 });
 test('uncertain mutation retries the same content and key, and never silently replaces input', async () => {
   const seen = [];
   let fail = true;
   const client = new MemoryClient({
     hostId: 'host',
-    features: ['sourceBackedMemory'],
+    features: ['SourceBackedMemory'],
     request: async (target, v) => {
-      assert.deepEqual([target.method, target.path], ['POST', '/api/v2/memory/sources/import']);
+      assert.deepEqual([target.method, target.path], ['POST', '/Api/V3/Memory/Sources/Import']);
       seen.push(structuredClone(v));
-      if (fail) throw new Failure('connection.failed', 'lost response');
+      if (fail) throw new Failure('Connection.Failed', 'lost response');
       return original;
     },
   });
   const mutation = new MemoryMutation(client);
-  await assert.rejects(mutation.send('sources/import', input));
+  await assert.rejects(mutation.send('Sources/Import', input));
   assert(mutation.pending);
   await assert.rejects(
-    mutation.send('sources/import', { ...input, source: { ...input.source, content: 'replacement' } }),
-    { code: 'memory.pending' },
+    mutation.send('Sources/Import', { ...input, Source: { ...input.Source, Content: 'replacement' } }),
+    { code: 'Memory.Pending' },
   );
   fail = false;
   await mutation.retry();
   assert.equal(mutation.pending, undefined);
   assert.deepEqual(seen[0], seen[1]);
-  await assert.rejects(mutation.send('sources/import', { ...input, source: {} }), { code: 'protocol.invalid' });
+  await assert.rejects(mutation.send('Sources/Import', { ...input, Source: {} }), { code: 'Protocol.Invalid' });
   assert.equal(mutation.pending, undefined);
 });
 test('foreign origins are allowed only inside recipient-bound federation receipts', () => {
   const payload = {
-    grantId: 'g',
-    exportId: 'e',
-    sequence: 1,
-    mode: 'durable',
-    sourceSpace: { authority: 'local', spaceId: 'personal' },
-    destinationSpace: source.space,
+    GrantId: 'g',
+    ExportId: 'e',
+    Sequence: 1,
+    Mode: 'Durable',
+    SourceSpace: { Authority: 'local', SpaceId: 'personal' },
+    DestinationSpace: source.Space,
   };
-  const request = { ...access, packet: { payload } };
+  const request = { ...access, Packet: { Payload: payload } };
   const value = {
-    grantId: 'g',
-    exportId: 'e',
-    sequence: 1,
-    mode: 'durable',
-    items: [{ origin: { space: payload.sourceSpace }, source: { space: payload.destinationSpace } }],
+    GrantId: 'g',
+    ExportId: 'e',
+    Sequence: 1,
+    Mode: 'Durable',
+    Items: [{ Origin: { Space: payload.SourceSpace }, Source: { Space: payload.DestinationSpace } }],
   };
-  validateResponse('federation/receive', request, value, 'host');
-  assert.throws(() => validateResponse('federation/receive', request, value, 'different'), {
-    code: 'protocol.identity',
+  validateResponse('Federation/Receive', request, value, 'host');
+  assert.throws(() => validateResponse('Federation/Receive', request, value, 'different'), {
+    code: 'Protocol.Identity',
   });
-  assert.throws(() => validateResponse('federation/receive', request, { ...value, sequence: 2 }, 'host'), {
-    code: 'protocol.identity',
+  assert.throws(() => validateResponse('Federation/Receive', request, { ...value, Sequence: 2 }, 'host'), {
+    code: 'Protocol.Identity',
   });
   const reordered = {
     ...value,
-    items: [
+    Items: [
       {
-        origin: { space: { spaceId: 'personal', authority: 'local' } },
-        source: { space: { spaceId: 'project', authority: 'host' } },
+        Origin: { Space: { SpaceId: 'personal', Authority: 'local' } },
+        Source: { Space: { SpaceId: 'project', Authority: 'host' } },
       },
     ],
   };
-  validateResponse('federation/receive', request, reordered, 'host');
+  validateResponse('Federation/Receive', request, reordered, 'host');
 });
 test('source selection survives reload and rejects private or foreign Run ownership', () => {
   const context = {
-    sessionId: 's',
-    runId: 'r',
-    queryMessageId: 'm',
-    queryDigest: '1'.repeat(64),
-    queryTruncated: false,
-    recalls: [],
+    SessionId: 's',
+    RunId: 'r',
+    QueryMessageId: 'm',
+    QueryDigest: '1'.repeat(64),
+    QueryTruncated: false,
+    Recalls: [],
   };
   const snapshot = {
-    session: {
-      id: 's',
-      state: 'active',
-      recipe: { id: 'r', revision: 1 },
-      workspaceId: 'w',
-      createdAt: 'now',
-      cursor: '1',
-      lifetime: 'persistent',
-      activity: 'idle',
+    Session: {
+      Id: 's',
+      State: 'Active',
+      Recipe: { Id: 'r', Revision: 1 },
+      WorkspaceId: 'w',
+      CreatedAt: 'now',
+      Cursor: '1',
+      Lifetime: 'Persistent',
+      Activity: 'Idle',
     },
-    cursor: '1',
-    messages: [],
-    runs: [{ id: 'r', sessionId: 's', state: 'completed', createdAt: 'now' }],
-    approvals: [],
-    configSnapshot: sessionSnapshot,
-    sourceMemoryContext: context,
+    Cursor: '1',
+    Messages: [],
+    Runs: [{ Id: 'r', SessionId: 's', State: 'Completed', CreatedAt: 'now' }],
+    Approvals: [],
+    ConfigSnapshot: sessionSnapshot,
+    SourceMemoryContext: context,
   };
-  assert.deepEqual(validateSnapshot(structuredClone(snapshot)).sourceMemoryContext, context);
-  contextOwns(context, 's', snapshot.runs);
-  assert.throws(() => contextOwns(context, 'other', snapshot.runs), { code: 'protocol.identity' });
-  assert.throws(() => validateSnapshot({ ...snapshot, sourceMemoryContext: { ...context, runId: 'different' } }), {
-    code: 'protocol.identity',
+  assert.deepEqual(validateSnapshot(structuredClone(snapshot)).SourceMemoryContext, context);
+  contextOwns(context, 's', [{ id: 'r' }]);
+  assert.throws(() => contextOwns(context, 'other', [{ id: 'r' }]), { code: 'Protocol.Identity' });
+  assert.throws(() => validateSnapshot({ ...snapshot, SourceMemoryContext: { ...context, RunId: 'different' } }), {
+    code: 'Protocol.Identity',
   });
   assert.throws(
     () =>
       validateSnapshot({
         ...snapshot,
-        sourceMemoryContext: { ...context, execution: { kind: 'agent', agentId: 'a', executionId: 'e' } },
+        SourceMemoryContext: { ...context, Execution: { Kind: 'Agent', AgentId: 'a', ExecutionId: 'e' } },
       }),
-    { code: 'protocol.identity' },
+    { code: 'Protocol.Identity' },
   );
 });
 test('explicit contribution submission key persists across a lost Run response without storing evidence', async () => {
@@ -182,23 +182,23 @@ test('explicit contribution submission key persists across a lost Run response w
   let seen;
   const broken = new Submissions(state, exclusive, async (_s, p) => {
     seen = structuredClone(p);
-    throw new Failure('connection.failed', 'lost');
+    throw new Failure('Connection.Failed', 'lost');
   });
-  await assert.rejects(broken.send('s', { input: 'Question only' }, 'approved-submission'));
+  await assert.rejects(broken.send('s', { Input: 'Question only' }, 'approved-submission'));
   assert.equal(state.pending('s').key, 'approved-submission');
-  await assert.rejects(broken.send('s', { input: 'Question only' }, 'different'), { code: 'submission.pending' });
+  await assert.rejects(broken.send('s', { Input: 'Question only' }, 'different'), { code: 'Submission.Pending' });
   const next = new Submissions(new ClientState(storage, 'host', 'tab'), exclusive, async (_s, p) => {
     assert.equal(p.key, seen.key);
-    return { id: 'run', sessionId: 's', state: 'completed', createdAt: 'now' };
+    return { Id: 'run', SessionId: 's', State: 'Completed', CreatedAt: 'now' };
   });
   await next.send('s');
   assert.equal(state.pending('s'), null);
 });
 test('archive forms and source operations have three-language labels and bounded references', () => {
-  assert.equal(reference('recipes', ['sourceMemory', 'bindings', 'project', 'archive']), 'memoryArchives');
-  assert.equal(reference('agents', ['sourceMemory', 'bindings', 'role', 'archive']), 'memoryArchives');
-  const schema = base('memoryArchives');
-  assert(resolve(schema.schema, schema.root).required.includes('identity'));
+  assert.equal(reference('Recipes', ['SourceMemory', 'Bindings', 'project', 'Archive']), 'MemoryArchives');
+  assert.equal(reference('Agents', ['SourceMemory', 'Bindings', 'role', 'Archive']), 'MemoryArchives');
+  const schema = base('MemoryArchives');
+  assert(resolve(schema.schema, schema.root).required.includes('Identity'));
   for (const locale of ['en', 'zh-Hans', 'la']) {
     const t = translator(locale);
     for (const key of [
@@ -206,13 +206,12 @@ test('archive forms and source operations have three-language labels and bounded
       'sourceMemoryOriginal',
       'sourceMemoryPlan',
       'sourceMemoryTransient',
-      'sourceMemoryDurable',
       'sourceMemoryGrantRevoke',
       'sourceMemoryUnsupported',
     ])
       assert(t(key).length > 0);
     assert(
-      t('sourceMemoryVersion', { source: 'note', revision: '2', bytes: '131', state: t('stateReady') }).includes('131'),
+      t('sourceMemoryVersion', { Source: 'note', Revision: '2', Bytes: '131', State: t('stateReady') }).includes('131'),
     );
   }
 });
@@ -242,11 +241,11 @@ test('file ingestion preserves UTF-8 BOM and exact bytes, rejects invalid encodi
   const bytes = new TextEncoder().encode(text);
   assert.equal(decodeOriginal(bytes, bytes.length), text);
   assert.deepEqual(new TextEncoder().encode(decodeOriginal(bytes, bytes.length)), bytes);
-  assert.throws(() => decodeOriginal(new Uint8Array([0xc3, 0x28]), 10), { code: 'memory.encoding' });
-  assert.throws(() => decodeOriginal(bytes, bytes.length - 1), { code: 'memory.quota' });
+  assert.throws(() => decodeOriginal(new Uint8Array([0xc3, 0x28]), 10), { code: 'Memory.Encoding' });
+  assert.throws(() => decodeOriginal(bytes, bytes.length - 1), { code: 'Memory.Quota' });
   for (const locale of ['en', 'zh-Hans', 'la']) {
     const t = translator(locale);
     assert.notEqual(t('sourceMemoryEncodingError'), 'sourceMemoryEncodingError');
-    assert.equal(errorText(t, new Failure('memory.encoding', 'invalid'), 'host'), t('sourceMemoryEncodingError'));
+    assert.equal(errorText(t, new Failure('Memory.Encoding', 'invalid'), 'host'), t('sourceMemoryEncodingError'));
   }
 });

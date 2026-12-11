@@ -49,7 +49,8 @@ function renameRoute(value: unknown, from: string, to: Reference, key = ''): unk
   if (Array.isArray(value))
     return value.map((item) => (key === 'Routes' && item === from ? to.Id : renameRoute(item, from, to)));
   if (!object(value)) return value;
-  if ((key === 'ModelRoute' || key === 'Route') && value.Id === from && 'Revision' in value) return { ...to };
+  if ((key === 'ModelRoute' || key === 'Route') && value.Id === from && Object.keys(value).length === 1)
+    return { Id: to.Id };
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, renameRoute(v, from, to, k)]));
 }
 /** The newest revision of every configuration of a gateway kind, following the pages to their end. */

@@ -102,9 +102,9 @@ function Options({ api, app }: { api: Api; app: Controller }) {
             value={app.approvalMode}
             onChange={(event) => app.setApprovalMode(event.target.value as ApprovalMode)}
           >
-            <option value="ask">{t('approvalModeAsk')}</option>
-            <option value="auto">{t('approvalModeAuto')}</option>
-            <option value="approveAll">{t('approvalModeApproveAll')}</option>
+            <option value="Ask">{t('approvalModeAsk')}</option>
+            <option value="Auto">{t('approvalModeAuto')}</option>
+            <option value="ApproveAll">{t('approvalModeApproveAll')}</option>
           </Select>
         </label>
       )}

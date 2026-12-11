@@ -20,7 +20,10 @@ pub enum Accepts {
     Text,
     /// An unsigned decimal number of at least this value.
     Number(u64),
+    /// One of the words of the command line.
     Choice(&'static [&'static str]),
+    /// One of the names that are written alike everywhere, such as a configuration kind.
+    Name(&'static [&'static str]),
     /// A memory operation path declared by the Protocol.
     MemoryOperation,
     /// A signed decimal number of degrees within this limit on either side.
@@ -83,6 +86,10 @@ impl Parameter {
     }
     const fn Choice(mut self, Values: &'static [&'static str]) -> Self {
         self.Accepts = Accepts::Choice(Values);
+        self
+    }
+    const fn Name(mut self, Values: &'static [&'static str]) -> Self {
+        self.Accepts = Accepts::Name(Values);
         self
     }
     const fn Conflicts(mut self, Names: &'static [&'static str]) -> Self {
@@ -163,6 +170,7 @@ pub enum ClientOperation {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ComputerOperation {
     Connect,
+    Background,
     Startup,
     List,
     Forget,
@@ -540,7 +548,7 @@ const Revision: Parameter = Option("Revision", || M::Revision);
 const File: Parameter = Option("File", || M::File).Required();
 const Kind: Parameter = Positional("Kind", || M::Kind)
     .Required()
-    .Choice(&crate::Registry::AllConfigurationKindNames);
+    .Name(&crate::Registry::AllConfigurationKindNames);
 const Identifier: Parameter = Positional("Id", || M::Identifier).Required();
 
 const Agent: Parameter = Positional("Agent", || M::AgentId).Required();
@@ -576,7 +584,7 @@ const PageLimit: Parameter = Option("Limit", || M::SourceMemorySources).Default(
 const Principal: Parameter = Positional("Principal", || M::PrincipalId).Required();
 const KeyId: Parameter = Positional("KeyId", || M::KeyId).Required();
 const NameOption: Parameter = Option("Name", || M::DisplayName).Required();
-const Scope: Parameter = Repeated("Scope", || M::AccessScope).Choice(ArmillaryProtocol::Scopes);
+const Scope: Parameter = Repeated("Scope", || M::AccessScope).Name(ArmillaryProtocol::Scopes);
 const ModelsGrant: Parameter = Option("Models", || M::AccessModels);
 const RecipesGrant: Parameter = Option("Recipes", || M::AccessRecipes);
 const WorkspacesGrant: Parameter = Option("Workspaces", || M::AccessWorkspaces);
@@ -593,7 +601,7 @@ const OutputSchema: Parameter = Option("OutputSchema", || M::OutputSchemaFile);
 
 const ModelKind: Parameter = Positional("Kind", || M::Kind)
     .Required()
-    .Choice(&crate::ModelEditor::KindNameTable);
+    .Name(&crate::ModelEditor::KindNameTable);
 const Pointer: Parameter = Positional("Pointer", || M::RecipeEditorPointer).Required();
 
 const Plugin: Parameter = Positional("Plugin", || M::PluginName).Required();
@@ -2158,8 +2166,17 @@ pub const Commands: &[CommandSpec] = &[
         "Computer",
         "Connect",
         || M::ComputerConnect,
-        &[],
+        &[Flag("Background", || M::ComputerConnectBackground)],
         Operation::Computer(ComputerOperation::Connect),
+    ),
+    Command(
+        "Computer",
+        "Background",
+        || M::ComputerBackground,
+        &[Positional("State", || M::ComputerStartupState)
+            .Required()
+            .Choice(&["On", "Off"])],
+        Operation::Computer(ComputerOperation::Background),
     ),
     Command(
         "Computer",
@@ -2246,7 +2263,7 @@ pub const Commands: &[CommandSpec] = &[
         || M::SaveLanguage,
         &[Positional("Language", || M::Language)
             .Required()
-            .Choice(&crate::Registry::Languages)],
+            .Name(&crate::Registry::Languages)],
         Operation::LanguageSet,
     ),
     Command(

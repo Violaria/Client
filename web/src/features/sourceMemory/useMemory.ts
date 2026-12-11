@@ -1,16 +1,18 @@
 import { randomId } from '../../id.ts';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   MemoryArchiveDefinition,
   MemoryArchiveAccess,
   MemorySourceList,
   MemorySourceVersion,
   MemorySourceReadResult,
+  MemorySourceDocument,
   MemoryCaptureList,
   MemoryGenerationList,
   MemoryQueryView,
   MemoryQueryPage,
-  MemoryCitationResult,
+  MemorySourceRef,
+  SessionView,
 } from '@armillary/protocol';
 import { supports } from '../../api.ts';
 import type { Api } from '../../api.ts';
@@ -18,7 +20,15 @@ import { route } from '../../routes.ts';
 import type { Kind } from '../configuration/editor.ts';
 import type { Translate } from '../../l10n.ts';
 import { Failure, validate } from '../../protocol.ts';
-import { MemoryClient, MemoryMutation, defaultPlan, hybridPlan, defaultRebuild, decodeOriginal } from './client.ts';
+import {
+  MemoryClient,
+  MemoryMutation,
+  defaultPlan,
+  hybridPlan,
+  defaultRebuild,
+  decodeOriginal,
+  sourceKey,
+} from './client.ts';
 import type { Operation } from './client.ts';
 export type MemoryProps = {
   api: Api;
@@ -26,6 +36,8 @@ export type MemoryProps = {
   report: (e: unknown) => void;
   workspaces: string[];
   submit: (session: string, key: string, input: string) => Promise<unknown>;
+  sessions: readonly SessionView[];
+  openSession: (session: string) => void;
 };
 export type ArchiveProps = {
   client: MemoryClient;
@@ -34,6 +46,8 @@ export type ArchiveProps = {
   t: Translate;
   report: (e: unknown) => void;
   submit: MemoryProps['submit'];
+  sessions: MemoryProps['sessions'];
+  openSession: MemoryProps['openSession'];
 };
 export function useMemory({ api, report, workspaces }: MemoryProps) {
   const [archives, setArchives] = useState<MemoryArchiveDefinition[]>([]),
@@ -50,12 +64,11 @@ export function useMemory({ api, report, workspaces }: MemoryProps) {
         value.forEach((v) => validate('MemoryArchiveDefinition', v));
         const own = (value as MemoryArchiveDefinition[]).filter((a) => a.Identity.Authority === api.hostId);
         if (live) {
-          setArchives(own);
-          const [first] = own;
-          const newest = own
-            .filter((entry) => entry.Id === first?.Id)
-            .reduce((best, entry) => (entry.Revision > best.Revision ? entry : best), first!);
-          setChoice(newest ? `${newest.Id}@${newest.Revision}` : '');
+          const newest = new Map<string, MemoryArchiveDefinition>();
+          for (const entry of own)
+            if (entry.Revision > (newest.get(entry.Id)?.Revision ?? 0)) newest.set(entry.Id, entry);
+          setArchives([...newest.values()]);
+          setChoice([...newest.keys()][0] ?? '');
         }
       })
       .catch(report);
@@ -63,7 +76,7 @@ export function useMemory({ api, report, workspaces }: MemoryProps) {
       live = false;
     };
   }, [api, report]);
-  const archive = archives.find((a) => `${a.Id}@${a.Revision}` === choice);
+  const archive = archives.find((a) => a.Id === choice);
   const allowed = workspaces.filter((w) => archive?.WorkspaceIds.includes(w));
   const selectedWorkspace = allowed.includes(workspace) ? workspace : (allowed[0] ?? '');
   const access = useMemo<MemoryArchiveAccess | null>(
@@ -87,35 +100,54 @@ export function useMemory({ api, report, workspaces }: MemoryProps) {
   };
 }
 /** Source versions requested per page of the inventory. */
-const SOURCE_PAGE_LIMIT = 25;
+const SOURCE_PAGE_LIMIT = 100;
 /** Cited results requested per page of a query. */
 const RESULT_PAGE_LIMIT = 20;
 /** Interval between two reads of capture and index progress while an archive is shown. */
 const STATUS_POLL_MS = 3000;
 /** Interval between two reads of a query that is still pending or running. */
 const QUERY_POLL_MS = 300;
-/** Most bytes of evidence read for one citation. */
-const CITATION_BYTES = 131072;
 
 type Mutate = (operation: Operation, extra: Record<string, unknown>) => Promise<unknown>;
 type Report = ArchiveProps['report'];
 
+/** The source versions read so far, and where the rest begins. */
+interface Inventory {
+  items: MemorySourceVersion[];
+  next?: string;
+}
 /** The source versions, captures and index generations of an archive; captures and indexes are read again at the status interval. */
 function useInventory(client: MemoryClient, access: MemoryArchiveAccess, report: Report) {
-  const [sources, setSources] = useState<MemorySourceList | null>(null);
+  const [sources, setSources] = useState<Inventory | null>(null);
   const [captures, setCaptures] = useState<MemoryCaptureList | null>(null);
   const [indexes, setIndexes] = useState<MemoryGenerationList | null>(null);
-  const inventory = useCallback(
-    async (afterId?: string) => {
-      setSources(
-        await client.call<MemorySourceList>('Sources/List', {
-          ...access,
-          Page: { Limit: SOURCE_PAGE_LIMIT, ...(afterId ? { AfterId: afterId } : {}) },
-        }),
-      );
-    },
+  const list = useCallback(
+    (afterId?: string) =>
+      client.call<MemorySourceList>('Sources/List', {
+        ...access,
+        Page: { Limit: SOURCE_PAGE_LIMIT, ...(afterId ? { AfterId: afterId } : {}) },
+      }),
     [client, access],
   );
+  /** Reads the sources from the first page on. */
+  const inventory = useCallback(async () => {
+    const page = await list();
+    setSources({ items: page.Items, next: page.NextAfterId });
+  }, [list]);
+  const reading = useRef(false);
+  /** Adds the next page. */
+  async function more() {
+    if (!sources?.next || reading.current) return;
+    reading.current = true;
+    try {
+      const page = await list(sources.next);
+      setSources({ items: [...sources.items, ...page.Items], next: page.NextAfterId });
+    } catch (error) {
+      report(error);
+    } finally {
+      reading.current = false;
+    }
+  }
   const progress = useCallback(
     () =>
       Promise.all([
@@ -131,14 +163,6 @@ function useInventory(client: MemoryClient, access: MemoryArchiveAccess, report:
   }, [progress]);
   useEffect(() => {
     let live = true;
-    void client
-      .call<MemorySourceList>('Sources/List', { ...access, Page: { Limit: SOURCE_PAGE_LIMIT } })
-      .then((list) => {
-        if (live) {
-          setSources(list);
-        }
-      })
-      .catch(report);
     const refresh = async () => {
       try {
         const [captureList, indexList] = await progress();
@@ -158,8 +182,28 @@ function useInventory(client: MemoryClient, access: MemoryArchiveAccess, report:
       live = false;
       clearInterval(timer);
     };
-  }, [client, access, progress, report]);
-  return { sources, captures, indexes, inventory, status };
+  }, [progress, report]);
+  // What a Session adds while the page is open is listed as well.
+  const watermark = indexes?.SourceWatermark;
+  useEffect(() => {
+    if (watermark === undefined) return;
+    let live = true;
+    list()
+      .then((page) => {
+        if (!live) return;
+        const known = new Set(page.Items.map((item) => item.Source.SourceId));
+        setSources((old) =>
+          old
+            ? { ...old, items: [...page.Items, ...old.items.filter((item) => !known.has(item.Source.SourceId))] }
+            : { items: page.Items, next: page.NextAfterId },
+        );
+      })
+      .catch(report);
+    return () => {
+      live = false;
+    };
+  }, [watermark, list, report]);
+  return { sources, captures, indexes, inventory, more, status };
 }
 
 /** One recall query: its request, its state while the Host runs it, and the page of results read from it. */
@@ -230,17 +274,21 @@ function useRecall(
       report(error);
     }
   }
+  function leave() {
+    setQuery('');
+    setQueryState(null);
+    setPage(null);
+  }
   async function nextQuery() {
     if (!page || page.NextOffset === undefined) {
       return;
     }
     try {
-      setPage(
-        await client.call<MemoryQueryPage>('Queries/Page', {
-          ...access,
-          Page: { QueryId: page.Receipt.Id, Offset: page.NextOffset, Limit: RESULT_PAGE_LIMIT },
-        }),
-      );
+      const further = await client.call<MemoryQueryPage>('Queries/Page', {
+        ...access,
+        Page: { QueryId: page.Receipt.Id, Offset: page.NextOffset, Limit: RESULT_PAGE_LIMIT },
+      });
+      setPage({ ...further, Items: [...page.Items, ...further.Items] });
     } catch (error) {
       report(error);
     }
@@ -258,7 +306,7 @@ function useRecall(
       report(error);
     }
   }
-  return { query, setQuery, plan, setPlan, queryState, page, adopt, search, nextQuery, queryAction };
+  return { query, setQuery, plan, setPlan, queryState, page, adopt, search, leave, nextQuery, queryAction };
 }
 
 export function useArchive({ client, access, archive, report }: ArchiveProps) {
@@ -266,22 +314,19 @@ export function useArchive({ client, access, archive, report }: ArchiveProps) {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState(false);
   const [receipt, setReceipt] = useState<unknown>(null);
-  const [original, setOriginal] = useState<string | null>(null);
-  const [deleteSource, setDeleteSource] = useState<MemorySourceVersion | null>(null);
   const [sourceId, setSourceId] = useState('');
   const [text, setText] = useState('');
-  const [expected, setExpected] = useState(0);
-  const [rebuild, setRebuild] = useState(JSON.stringify(defaultRebuild, null, 2));
   const [operation, setOperation] = useState<Operation>('Backfill');
   const [advanced, setAdvanced] = useState('{}');
   const disabled = busy || pending;
-  const { sources, captures, indexes, inventory, status } = useInventory(client, access, report);
+  const { sources, captures, indexes, inventory, more, status } = useInventory(client, access, report);
   const mutate = useCallback(
     async (operation: Operation, extra: Record<string, unknown>) => {
       setBusy(true);
       try {
         const value = await mutation.send(operation, { ...extra, ...access });
-        setReceipt(value);
+        // A search shows what it found.
+        if (!operation.startsWith('Queries/')) setReceipt(value);
         await status().catch(report);
         return value;
       } finally {
@@ -310,10 +355,6 @@ export function useArchive({ client, access, archive, report }: ArchiveProps) {
       if (operation === 'Sources/Import') {
         setText('');
       }
-      if (operation === 'Sources/Delete') {
-        setDeleteSource(null);
-        setOriginal(null);
-      }
       await inventory();
       await status();
     } catch (error) {
@@ -323,24 +364,30 @@ export function useArchive({ client, access, archive, report }: ArchiveProps) {
       setPending(!!mutation.pending);
     }
   }
-  async function read(source: MemorySourceVersion) {
-    try {
-      const result = await client.call<MemorySourceReadResult>('Sources/Read', { ...access, Source: source.Source });
-      setOriginal(result.Document?.Content ?? null);
-      if (!result.Document) {
-        report(new Failure('Memory.SourceMissing', 'Original was withdrawn'));
-      }
-    } catch (error) {
-      report(error);
-    }
-  }
+  const originals = useMemo(() => new Map<string, Promise<MemorySourceDocument | null>>(), []);
+  /** The original of a version, read once; null when it was withdrawn. */
+  const read = useCallback(
+    (source: MemorySourceRef) => {
+      const key = sourceKey(source);
+      const kept = originals.get(key);
+      if (kept) return kept;
+      const original = client
+        .call<MemorySourceReadResult>('Sources/Read', { ...access, Source: source })
+        .then((result) => result.Document ?? null);
+      originals.set(key, original);
+      // A read that failed is tried again when the source is looked at again.
+      original.catch(() => originals.delete(key));
+      return original;
+    },
+    [client, access, originals],
+  );
   async function importText() {
     try {
       await mutate('Sources/Import', {
         Source: {
           OperationId: randomId(),
           SourceId: sourceId,
-          ExpectedRevision: expected,
+          ExpectedRevision: sources?.items.find((item) => item.Source.SourceId === sourceId)?.Source.Revision ?? 0,
           Actor: 'User',
           Provenance: { Kind: 'Document', RecordId: sourceId },
           MediaType: 'text/plain',
@@ -355,10 +402,7 @@ export function useArchive({ client, access, archive, report }: ArchiveProps) {
       return false;
     }
   }
-  async function remove() {
-    if (!deleteSource) {
-      return;
-    }
+  async function remove(deleteSource: MemorySourceVersion) {
     try {
       await mutate('Sources/Delete', {
         Source: {
@@ -367,37 +411,16 @@ export function useArchive({ client, access, archive, report }: ArchiveProps) {
           ExpectedRevision: deleteSource.Source.Revision,
         },
       });
-      setDeleteSource(null);
-      setOriginal(null);
       await inventory();
-    } catch (error) {
-      report(error);
-    }
-  }
-  async function citation(index: number) {
-    if (!page) {
-      return;
-    }
-    try {
-      const result = await client.call<MemoryCitationResult>('Citations/Read', {
-        ...access,
-        Read: { Citation: page.Items[index]!.Citation, MaxBytes: CITATION_BYTES },
-      });
-      setOriginal(result.Evidence?.Content ?? null);
-      if (!result.Evidence) {
-        report(new Failure('Memory.SourceMissing', 'Evidence was withdrawn'));
-      }
     } catch (error) {
       report(error);
     }
   }
   async function build() {
     try {
-      await mutate('Indexes/Rebuild', { Rebuild: { ...JSON.parse(rebuild), OperationId: randomId() } });
-      return true;
+      await mutate('Indexes/Rebuild', { Rebuild: { ...defaultRebuild, OperationId: randomId() } });
     } catch (error) {
       report(error);
-      return false;
     }
   }
   async function advancedCall() {
@@ -436,30 +459,21 @@ export function useArchive({ client, access, archive, report }: ArchiveProps) {
     sources,
     captures,
     indexes,
-    original,
-    setOriginal,
-    deleteSource,
-    setDeleteSource,
     sourceId,
     setSourceId,
     text,
     setText,
-    expected,
-    setExpected,
-    rebuild,
-    setRebuild,
     operation,
     setOperation,
     advanced,
     setAdvanced,
     disabled,
-    inventory,
+    more,
     mutate,
     retry,
     read,
     importText,
     remove,
-    citation,
     build,
     advancedCall,
     file,

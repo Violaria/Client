@@ -109,6 +109,7 @@ impl App {
             crate::Skills::Draft(&Pending.Request.Input, Pending.Request.Skill.as_ref())
         };
         self.Pending = true;
+        self.Submitting = true;
         let Client = self.Client.clone();
         self.Jobs.spawn(async move {
             Reply {

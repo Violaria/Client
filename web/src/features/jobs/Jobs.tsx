@@ -4,7 +4,7 @@ import { Artifacts } from '../capabilities/Artifacts.tsx';
 import { supports } from '../../api.ts';
 import type { Api } from '../../api.ts';
 import type { JobView, ToolDefinition } from '@armillary/protocol';
-import { admissionText, stateText } from '../../l10n.ts';
+import { admissionText, formatDate, stateText } from '../../l10n.ts';
 import type { Translate } from '../../l10n.ts';
 import { ToolPreviewView, ToolReceiptView } from '../conversation/ToolEffect.tsx';
 import { Wait } from './Wait.tsx';
@@ -14,6 +14,7 @@ import { Orchestration, StepOrchestration } from './Orchestration.tsx';
 import { nodeArtifacts } from './activity.ts';
 import { TerminalPanel } from '../terminalJob/TerminalPanel.tsx';
 import { toast } from '../../app/Toast.tsx';
+import { Fact, Fold, Group, Identifier, StateTag } from '../inspector/parts.tsx';
 interface Shared {
   api: Api;
   session: string;
@@ -56,8 +57,11 @@ function WorkflowSteps({
           id={target(step.StepPath ?? step.NodeId, step.Attempt)}
         >
           <summary>
-            <code>{step.StepPath ?? step.NodeId}</code> · {t('workflowAttempt')} {step.Attempt} ·{' '}
-            {stateText(t, step.State)}
+            <code>{step.StepPath ?? step.NodeId}</code>
+            <small>
+              {t('workflowAttempt')} {step.Attempt}
+            </small>
+            <StateTag state={step.State} t={t} />
           </summary>
           <StepOrchestration step={step} t={t} />
           <h5>{t('workflowInput')}</h5>
@@ -111,203 +115,159 @@ function Reconciliation({ t, jobs }: { t: Translate; jobs: Controller }) {
     </form>
   );
 }
-export function Jobs({
-  api,
-  session,
-  revision,
-  tools,
-  t,
-  report,
-  initialJob,
-  standalone = false,
-  fixedJob = false,
-}: Shared & { revision: number; initialJob?: string; standalone?: boolean; fixedJob?: boolean }) {
-  const jobs = useJobs(api, session, revision, report, initialJob, standalone, fixedJob);
+const ENDED = ['Completed', 'Failed', 'Interrupted', 'Cancelled'];
+const GOING = ['Queued', 'Running', 'Waiting'];
+
+/** One Job: its state and commands, what it printed and what came of it. */
+export function JobDetail({ api, session, tools, t, report, jobs }: Shared & { jobs: Controller }) {
+  const { job } = jobs;
   useEffect(() => {
-    if (jobs.notice)
-      toast(t('jobNoticeAccepted'), 'good', {
-        detail: (
-          <span>
-            <code>{jobs.notice.Id}</code> · {stateText(t, jobs.notice.State)}
-          </span>
-        ),
-      });
+    if (jobs.notice) toast(t('jobNoticeAccepted'), 'good', { detail: <span>{stateText(t, jobs.notice.State)}</span> });
   }, [jobs.notice]);
+  if (!job)
+    return (
+      <p className="late" role="status">
+        {t('loading')}
+      </p>
+    );
+  const { Summary: summary } = job;
+  const writes = api.holds('Sessions:Write');
+  const waiting = admissionText(t, summary);
+  const workflow = summary.Kind === 'Escapement';
+  const incomplete = jobs.page && (jobs.page.Truncated || !jobs.page.Complete);
   return (
-    <section className="jobs-panel" aria-label={t('jobs')}>
-      {!standalone && (
-        <button aria-expanded={jobs.open} onClick={() => jobs.setOpen(!jobs.open)}>
-          {t('jobs')}
-        </button>
-      )}
-      {jobs.open && (
-        <div className="jobs-content">
-          {!fixedJob && (
-            <div>
-              <h2>{t('jobs')}</h2>
-              <div className="job-list index-list">
-                {jobs.list.Items.length === 0 && <p>{t('jobEmpty')}</p>}
-                {jobs.list.Items.map((job) => (
-                  <button
-                    key={job.Id}
-                    aria-current={jobs.selected === job.Id || undefined}
-                    onClick={() => jobs.select(job.Id)}
-                  >
-                    <code>{job.Id.slice(0, 8)}</code>
-                    <span>{job.Kind}</span>
-                    <span>{stateText(t, job.State)}</span>
-                    {admissionText(t, job) && <span className="job-admission">{admissionText(t, job)}</span>}
-                  </button>
-                ))}
-              </div>
-              <div className="actions">
-                <button onClick={jobs.latest}>{t('jobPrevious')}</button>
-                <button onClick={jobs.older} disabled={!jobs.list.NextCursor}>
-                  {t('jobMore')}
-                </button>
-              </div>
-            </div>
+    <div className="job-detail" aria-label={t('job')}>
+      <div className="detail-head">
+        <StateTag state={summary.State} t={t} />
+        <small>{formatDate(summary.CreatedAt)}</small>
+        <span className="detail-actions">
+          {supports(api, 'JobNotices') && writes && ENDED.includes(summary.State) && (
+            <button disabled={jobs.busy} onClick={() => void jobs.enqueueNotice()}>
+              {t('jobNotice')}
+            </button>
           )}
-          {jobs.selected && (
-            <div className="job-detail" aria-label={t('job')}>
-              {!jobs.job ? (
-                <p>{t('loading')}</p>
-              ) : (
-                <>
-                  <h3>{t('job')}</h3>
-                  <p>
-                    {t('jobId')}: <code>{jobs.job.Summary.Id}</code>
-                  </p>
-                  <p>
-                    {stateText(t, jobs.job.Summary.State)} · {jobs.job.Summary.Kind}
-                  </p>
-                  {admissionText(t, jobs.job.Summary) && <p role="status">{admissionText(t, jobs.job.Summary)}</p>}
-                  <p>
-                    {t('jobParentRun')}: <code>{jobs.job.Summary.RunId}</code>
-                  </p>
-                  {supports(api, 'JobNotices') &&
-                    api.holds('Sessions:Write') &&
-                    ['Completed', 'Failed', 'Interrupted', 'Cancelled'].includes(jobs.job.Summary.State) && (
-                      <button disabled={jobs.busy} onClick={() => void jobs.enqueueNotice()}>
-                        {t('jobNotice')}
-                      </button>
-                    )}
-                  {api.holds('Sessions:Write') && ['Queued', 'Running', 'Waiting'].includes(jobs.job.Summary.State) && (
-                    <button disabled={jobs.busy || jobs.job.Summary.CancelRequested} onClick={() => void jobs.cancel()}>
-                      {t('cancelJob')}
-                    </button>
-                  )}
-                  {api.holds('Sessions:Write') &&
-                    jobs.job.Summary.Kind === 'Escapement' &&
-                    ['Failed', 'Interrupted'].includes(jobs.job.Summary.State) &&
-                    !jobs.job.Summary.CancelRequested && (
-                      <button disabled={jobs.busy} onClick={() => void jobs.resume()}>
-                        {t('resumeWorkflow')}
-                      </button>
-                    )}
-                  {jobs.job.Summary.Kind === 'Terminal' && supports(api, 'TerminalJobs') && (
-                    <TerminalPanel
-                      key={`${session}:${jobs.selected}`}
-                      api={api}
-                      session={session}
-                      job={jobs.selected}
-                      t={t}
-                    />
-                  )}
-                  <Orchestration job={jobs.job} t={t} />
-                  {!!jobs.job.WorkflowWaits?.length && (
-                    <section aria-label={t('workflowWaits')}>
-                      <h4>{t('workflowWaits')}</h4>
-                      {jobs.job.WorkflowWaits.map((wait) => (
-                        <Wait
-                          key={`${jobs.selected}:${wait.StepPath}`}
-                          api={api}
-                          session={session}
-                          job={jobs.selected}
-                          wait={wait}
-                          canSignal={
-                            api.holds('Sessions:Write') &&
-                            supports(api, 'WorkflowWaits') &&
-                            ['Waiting', 'Running'].includes(jobs.job!.Summary.State) &&
-                            !jobs.job!.Summary.CancelRequested
-                          }
-                          t={t}
-                          refresh={jobs.refresh}
-                          report={report}
-                        />
-                      ))}
-                    </section>
-                  )}
-                  {jobs.job.Summary.Kind === 'Escapement' && (
-                    <WorkflowSteps
-                      api={api}
-                      session={session}
-                      tools={tools}
-                      t={t}
-                      report={report}
-                      job={jobs.job}
-                      steps={jobs.job.WorkflowSteps ?? []}
-                      selected={jobs.selected}
-                    />
-                  )}
-                  <details>
-                    <summary>{t('jobPreview')}</summary>
-                    <ToolPreviewView preview={jobs.job.Preview} t={t} />
-                  </details>
-                  <h4>{t('jobOutput')}</h4>
-                  <p>
-                    {t('jobOutputCursor')}: {jobs.page?.NextCursor ?? '0'}
-                    {jobs.page && (jobs.page.Truncated || !jobs.page.Complete) ? ` · ${t('jobOutputIncomplete')}` : ''}
-                  </p>
-                  <pre className="job-output" aria-label={t('jobOutput')}>
-                    {jobs.chunks.map((chunk) => (
-                      <span key={chunk.Sequence} className={chunk.Stream}>
-                        [{chunk.Stream}] {chunk.Text}
-                      </span>
-                    ))}
-                  </pre>
-                  <h4>{t('jobResult')}</h4>
-                  {jobs.job.Outcome ? (
-                    <>
-                      {jobs.job.Outcome.Receipt ? (
-                        <ToolReceiptView
-                          receipt={jobs.job.Outcome.Receipt}
-                          content={jobs.job.Outcome.Content}
-                          t={t}
-                          api={api}
-                          session={session}
-                          report={report}
-                        />
-                      ) : (
-                        <pre>{JSON.stringify(jobs.job.Outcome.Content, null, 2)}</pre>
-                      )}
-                    </>
-                  ) : (
-                    <p>{t('jobPendingResult')}</p>
-                  )}
-                  {jobs.job.Outcome && (
-                    <Artifacts api={api} session={session} items={jobs.job.Outcome.Artifacts} t={t} report={report} />
-                  )}
-                  {jobs.job.Error && (
-                    <details>
-                      <summary>{t('details')}</summary>
-                      <pre>{JSON.stringify(jobs.job.Error, null, 2)}</pre>
-                    </details>
-                  )}
-                  {jobs.job.Note && (
-                    <p>
-                      {t('jobReconcileNote')}: {jobs.job.Note}
-                    </p>
-                  )}
-                  {api.holds('Sessions:Write') &&
-                    jobs.job.Summary.State === 'ReconcileRequired' &&
-                    jobs.job.Summary.Kind !== 'Escapement' && <Reconciliation t={t} jobs={jobs} />}
-                </>
-              )}
-            </div>
+          {writes && workflow && ['Failed', 'Interrupted'].includes(summary.State) && !summary.CancelRequested && (
+            <button disabled={jobs.busy} onClick={() => void jobs.resume()}>
+              {t('inspectResume')}
+            </button>
           )}
-        </div>
+          {writes && GOING.includes(summary.State) && (
+            <button
+              className="job-cancel danger"
+              disabled={jobs.busy || summary.CancelRequested}
+              onClick={() => void jobs.cancel()}
+            >
+              {t('cancelJob')}
+            </button>
+          )}
+        </span>
+      </div>
+      {waiting && <p role="status">{waiting}</p>}
+      {job.Error && (
+        <p className="info-error" role="alert">
+          <code>{job.Error.Code}</code> {job.Error.Message}
+        </p>
       )}
-    </section>
+      {writes && summary.State === 'ReconcileRequired' && !workflow && <Reconciliation t={t} jobs={jobs} />}
+      {summary.Kind === 'Terminal' && supports(api, 'TerminalJobs') && (
+        <TerminalPanel key={`${session}:${jobs.selected}`} api={api} session={session} job={jobs.selected} t={t} />
+      )}
+      <Orchestration job={job} t={t} />
+      {!!job.WorkflowWaits?.length && (
+        <section aria-label={t('workflowWaits')}>
+          <h4>{t('workflowWaits')}</h4>
+          {job.WorkflowWaits.map((wait) => (
+            <Wait
+              key={`${jobs.selected}:${wait.StepPath}`}
+              api={api}
+              session={session}
+              job={jobs.selected}
+              wait={wait}
+              canSignal={
+                writes &&
+                supports(api, 'WorkflowWaits') &&
+                ['Waiting', 'Running'].includes(summary.State) &&
+                !summary.CancelRequested
+              }
+              t={t}
+              refresh={jobs.refresh}
+              report={report}
+            />
+          ))}
+        </section>
+      )}
+      {workflow && (
+        <WorkflowSteps
+          api={api}
+          session={session}
+          tools={tools}
+          t={t}
+          report={report}
+          job={job}
+          steps={job.WorkflowSteps ?? []}
+          selected={jobs.selected}
+        />
+      )}
+      {(jobs.chunks.length > 0 || incomplete) && (
+        <section>
+          <h4>
+            {t('jobOutput')}
+            {incomplete && <small>{t('jobOutputIncomplete')}</small>}
+          </h4>
+          <pre className="job-output" aria-label={t('jobOutput')}>
+            {jobs.chunks.map((chunk) => (
+              <span key={chunk.Sequence} className={chunk.Stream}>
+                {chunk.Text}
+              </span>
+            ))}
+          </pre>
+        </section>
+      )}
+      {job.Outcome && (
+        <section>
+          <h4>{t('jobResult')}</h4>
+          {job.Outcome.Receipt ? (
+            <ToolReceiptView
+              receipt={job.Outcome.Receipt}
+              content={job.Outcome.Content}
+              t={t}
+              api={api}
+              session={session}
+              report={report}
+            />
+          ) : (
+            <pre>{resultText(job.Outcome.Content)}</pre>
+          )}
+          <Artifacts api={api} session={session} items={job.Outcome.Artifacts} t={t} report={report} />
+        </section>
+      )}
+      {job.Note && (
+        <p>
+          {t('jobReconcileNote')}: {job.Note}
+        </p>
+      )}
+      <Fold label={t('details')}>
+        <Group>
+          <Fact label={t('jobKind')}>{summary.Kind}</Fact>
+          <Fact label={t('jobId')}>
+            <Identifier value={summary.Id} t={t} />
+          </Fact>
+          <Fact label={t('jobParentRun')}>
+            <Identifier value={summary.RunId} t={t} />
+          </Fact>
+          <Fact label={t('columnUpdated')}>{formatDate(summary.UpdatedAt)}</Fact>
+        </Group>
+        <ToolPreviewView preview={job.Preview} t={t} />
+      </Fold>
+    </div>
   );
+}
+function resultText(content: unknown) {
+  return typeof content === 'string' ? content : JSON.stringify(content, null, 2);
+}
+
+/** One Job on a page of its own. */
+export function Jobs({ revision, job, ...shared }: Shared & { revision: number; job: string }) {
+  const jobs = useJobs(shared.api, shared.session, revision, shared.report, { job });
+  return <JobDetail {...shared} jobs={jobs} />;
 }
