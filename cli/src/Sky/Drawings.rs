@@ -6,247 +6,247 @@ use crate::Canvas::Colour;
 /// entry in the 256-colour palette, and whether it is a light, which shines
 /// by night as by day.
 pub(super) struct Tone {
-    pub pixel: u8,
-    pub colour: Colour,
-    pub entry: u8,
-    pub light: bool,
+    pub Pixel: u8,
+    pub Colour: Colour,
+    pub Entry: u8,
+    pub Light: bool,
 }
-pub(super) const TONES: [Tone; 35] = [
+pub(super) const ToneTable: [Tone; 35] = [
     Tone {
-        pixel: b'#',
-        colour: [228, 228, 236],
-        entry: 254,
-        light: false,
+        Pixel: b'#',
+        Colour: [228, 228, 236],
+        Entry: 254,
+        Light: false,
     },
     Tone {
-        pixel: b's',
-        colour: [175, 175, 215],
-        entry: 146,
-        light: false,
+        Pixel: b's',
+        Colour: [175, 175, 215],
+        Entry: 146,
+        Light: false,
     },
     Tone {
-        pixel: b'k',
-        colour: [38, 38, 58],
-        entry: 236,
-        light: false,
+        Pixel: b'k',
+        Colour: [38, 38, 58],
+        Entry: 236,
+        Light: false,
     },
     Tone {
-        pixel: b'r',
-        colour: [205, 52, 56],
-        entry: 160,
-        light: false,
+        Pixel: b'r',
+        Colour: [205, 52, 56],
+        Entry: 160,
+        Light: false,
     },
     Tone {
-        pixel: b'R',
-        colour: [144, 42, 61],
-        entry: 124,
-        light: false,
+        Pixel: b'R',
+        Colour: [144, 42, 61],
+        Entry: 124,
+        Light: false,
     },
     Tone {
-        pixel: b'g',
-        colour: [70, 160, 90],
-        entry: 71,
-        light: false,
+        Pixel: b'g',
+        Colour: [70, 160, 90],
+        Entry: 71,
+        Light: false,
     },
     Tone {
-        pixel: b'G',
-        colour: [30, 110, 64],
-        entry: 65,
-        light: false,
+        Pixel: b'G',
+        Colour: [30, 110, 64],
+        Entry: 65,
+        Light: false,
     },
     Tone {
-        pixel: b'l',
-        colour: [125, 177, 97],
-        entry: 107,
-        light: false,
+        Pixel: b'l',
+        Colour: [125, 177, 97],
+        Entry: 107,
+        Light: false,
     },
     Tone {
-        pixel: b't',
-        colour: [70, 164, 151],
-        entry: 73,
-        light: false,
+        Pixel: b't',
+        Colour: [70, 164, 151],
+        Entry: 73,
+        Light: false,
     },
     Tone {
-        pixel: b'T',
-        colour: [43, 113, 117],
-        entry: 66,
-        light: false,
+        Pixel: b'T',
+        Colour: [43, 113, 117],
+        Entry: 66,
+        Light: false,
     },
     Tone {
-        pixel: b'b',
-        colour: [150, 104, 62],
-        entry: 130,
-        light: false,
+        Pixel: b'b',
+        Colour: [150, 104, 62],
+        Entry: 130,
+        Light: false,
     },
     Tone {
-        pixel: b'B',
-        colour: [100, 68, 44],
-        entry: 94,
-        light: false,
+        Pixel: b'B',
+        Colour: [100, 68, 44],
+        Entry: 94,
+        Light: false,
     },
     Tone {
-        pixel: b'*',
-        colour: [238, 198, 96],
-        entry: 221,
-        light: true,
+        Pixel: b'*',
+        Colour: [238, 198, 96],
+        Entry: 221,
+        Light: true,
     },
     Tone {
-        pixel: b'y',
-        colour: [214, 170, 80],
-        entry: 179,
-        light: false,
+        Pixel: b'y',
+        Colour: [214, 170, 80],
+        Entry: 179,
+        Light: false,
     },
     Tone {
-        pixel: b'o',
-        colour: [222, 135, 60],
-        entry: 172,
-        light: false,
+        Pixel: b'o',
+        Colour: [222, 135, 60],
+        Entry: 172,
+        Light: false,
     },
     Tone {
-        pixel: b'p',
-        colour: [238, 196, 164],
-        entry: 223,
-        light: false,
+        Pixel: b'p',
+        Colour: [238, 196, 164],
+        Entry: 223,
+        Light: false,
     },
     Tone {
-        pixel: b'a',
-        colour: [186, 143, 99],
-        entry: 137,
-        light: false,
+        Pixel: b'a',
+        Colour: [186, 143, 99],
+        Entry: 137,
+        Light: false,
     },
     Tone {
-        pixel: b'v',
-        colour: [135, 100, 205],
-        entry: 98,
-        light: false,
+        Pixel: b'v',
+        Colour: [135, 100, 205],
+        Entry: 98,
+        Light: false,
     },
     Tone {
-        pixel: b'V',
-        colour: [92, 64, 150],
-        entry: 61,
-        light: false,
+        Pixel: b'V',
+        Colour: [92, 64, 150],
+        Entry: 61,
+        Light: false,
     },
     Tone {
-        pixel: b'c',
-        colour: [150, 215, 225],
-        entry: 152,
-        light: true,
+        Pixel: b'c',
+        Colour: [150, 215, 225],
+        Entry: 152,
+        Light: true,
     },
     Tone {
-        pixel: b'!',
-        colour: [255, 80, 64],
-        entry: 196,
-        light: true,
+        Pixel: b'!',
+        Colour: [255, 80, 64],
+        Entry: 196,
+        Light: true,
     },
     Tone {
-        pixel: b'w',
-        colour: [30, 78, 168],
-        entry: 25,
-        light: true,
+        Pixel: b'w',
+        Colour: [30, 78, 168],
+        Entry: 25,
+        Light: true,
     },
     Tone {
-        pixel: b'W',
-        colour: [92, 136, 212],
-        entry: 68,
-        light: true,
+        Pixel: b'W',
+        Colour: [92, 136, 212],
+        Entry: 68,
+        Light: true,
     },
     Tone {
-        pixel: b'd',
-        colour: [16, 36, 120],
-        entry: 19,
-        light: true,
+        Pixel: b'd',
+        Colour: [16, 36, 120],
+        Entry: 19,
+        Light: true,
     },
     Tone {
-        pixel: b'e',
-        colour: [232, 240, 255],
-        entry: 189,
-        light: true,
+        Pixel: b'e',
+        Colour: [232, 240, 255],
+        Entry: 189,
+        Light: true,
     },
     Tone {
-        pixel: b'n',
-        colour: [82, 95, 117],
-        entry: 60,
-        light: false,
+        Pixel: b'n',
+        Colour: [82, 95, 117],
+        Entry: 60,
+        Light: false,
     },
     Tone {
-        pixel: b'm',
-        colour: [125, 143, 150],
-        entry: 109,
-        light: false,
+        Pixel: b'm',
+        Colour: [125, 143, 150],
+        Entry: 109,
+        Light: false,
     },
     Tone {
-        pixel: b'i',
-        colour: [102, 144, 135],
-        entry: 72,
-        light: false,
+        Pixel: b'i',
+        Colour: [102, 144, 135],
+        Entry: 72,
+        Light: false,
     },
     Tone {
-        pixel: b'j',
-        colour: [65, 97, 89],
-        entry: 65,
-        light: false,
+        Pixel: b'j',
+        Colour: [65, 97, 89],
+        Entry: 65,
+        Light: false,
     },
     Tone {
-        pixel: b'h',
-        colour: [170, 131, 92],
-        entry: 137,
-        light: false,
+        Pixel: b'h',
+        Colour: [170, 131, 92],
+        Entry: 137,
+        Light: false,
     },
     Tone {
-        pixel: b'u',
-        colour: [197, 164, 119],
-        entry: 180,
-        light: false,
+        Pixel: b'u',
+        Colour: [197, 164, 119],
+        Entry: 180,
+        Light: false,
     },
     Tone {
-        pixel: b'f',
-        colour: [153, 99, 97],
-        entry: 131,
-        light: false,
+        Pixel: b'f',
+        Colour: [153, 99, 97],
+        Entry: 131,
+        Light: false,
     },
     Tone {
-        pixel: b'q',
-        colour: [207, 194, 170],
-        entry: 187,
-        light: false,
+        Pixel: b'q',
+        Colour: [207, 194, 170],
+        Entry: 187,
+        Light: false,
     },
     Tone {
-        pixel: b'L',
-        colour: [227, 191, 132],
-        entry: 222,
-        light: true,
+        Pixel: b'L',
+        Colour: [227, 191, 132],
+        Entry: 222,
+        Light: true,
     },
     Tone {
-        pixel: b'N',
-        colour: [172, 191, 197],
-        entry: 152,
-        light: true,
+        Pixel: b'N',
+        Colour: [172, 191, 197],
+        Entry: 152,
+        Light: true,
     },
 ];
 /// A coloured drawing with two pixels across each cell. Rows can represent
 /// solid quarters or the finer samples used by the canvas's Braille dots.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Drawing {
-    pub rows: &'static [&'static str],
-    pub detailed: bool,
+    pub Rows: &'static [&'static str],
+    pub Detailed: bool,
 }
 
 impl Drawing {
-    pub fn width(self) -> usize {
-        self.rows[0].len()
+    pub fn Width(self) -> usize {
+        self.Rows[0].len()
     }
 
     /// Height in half-cells, whether or not the drawing has finer rows.
-    pub fn height(self) -> usize {
-        self.rows.len() / if self.detailed { 2 } else { 1 }
+    pub fn Height(self) -> usize {
+        self.Rows.len() / if self.Detailed { 2 } else { 1 }
     }
 
-    pub fn sampleRow(self, row: usize) -> &'static str {
-        self.rows[if self.detailed { row } else { row / 2 }]
+    pub fn SampleRow(self, Row: usize) -> &'static str {
+        self.Rows[if self.Detailed { Row } else { Row / 2 }]
     }
 }
-pub(super) const TREE: Drawing = Drawing {
-    rows: &[
+pub(super) const TreeDrawing: Drawing = Drawing {
+    Rows: &[
         ".........lllllg.........",
         ".......lllllllggg.......",
         "....llllgggggggggggg....",
@@ -262,10 +262,10 @@ pub(super) const TREE: Drawing = Drawing {
         "..........bbBB..........",
         "..........bbBB..........",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const STARGAZER: Drawing = Drawing {
-    rows: &[
+pub(super) const StargazerDrawing: Drawing = Drawing {
+    Rows: &[
         "..........................",
         "......nnnnn............LL.",
         "......nnnnn.........uuuuuu",
@@ -279,18 +279,18 @@ pub(super) const STARGAZER: Drawing = Drawing {
         "....nn..nn................",
         "....nn..nn................",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const WIZARD: Drawing = Drawing {
-    rows: &[
+pub(super) const WizardDrawing: Drawing = Drawing {
+    Rows: &[
         "...v....", "..vv....", "..vvv..*", ".vvvvv.*", "..pp#..b", "..###..b", ".vvvv..b",
         "vvvvvv.b", "vvvvvv..", "vvvvvv..",
     ],
-    detailed: false,
+    Detailed: false,
 };
 /// The tree with the owl in its crown, its eyes open and shut.
-pub(super) const OWL: Drawing = Drawing {
-    rows: &[
+pub(super) const OwlDrawing: Drawing = Drawing {
+    Rows: &[
         ".........lllllg.........",
         ".......lllllllggg.......",
         "....llllgggggggggggg....",
@@ -306,10 +306,10 @@ pub(super) const OWL: Drawing = Drawing {
         "..........bbBB..........",
         "..........bbBB..........",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const OWL_BLINKING: Drawing = Drawing {
-    rows: &[
+pub(super) const OwlBlinkingDrawing: Drawing = Drawing {
+    Rows: &[
         ".........lllllg.........",
         ".......lllllllggg.......",
         "....llllgggggggggggg....",
@@ -325,11 +325,11 @@ pub(super) const OWL_BLINKING: Drawing = Drawing {
         "..........bbBB..........",
         "..........bbBB..........",
     ],
-    detailed: false,
+    Detailed: false,
 };
 /// The rabbit facing right: sitting, sitting with an ear folded, and in a leap.
-pub(super) const RABBIT: Drawing = Drawing {
-    rows: &[
+pub(super) const RabbitDrawing: Drawing = Drawing {
+    Rows: &[
         "......#.#.",
         "......#.#.",
         ".....#####",
@@ -339,10 +339,10 @@ pub(super) const RABBIT: Drawing = Drawing {
         "..####..##",
         "..####..##",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const RABBIT_TWITCHING: Drawing = Drawing {
-    rows: &[
+pub(super) const RabbitTwitchingDrawing: Drawing = Drawing {
+    Rows: &[
         "........#.",
         "....##..#.",
         ".....#####",
@@ -352,10 +352,10 @@ pub(super) const RABBIT_TWITCHING: Drawing = Drawing {
         "..####..##",
         "..####..##",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const RABBIT_LEAPING: Drawing = Drawing {
-    rows: &[
+pub(super) const RabbitLeapingDrawing: Drawing = Drawing {
+    Rows: &[
         "....#.....",
         ".....##...",
         "......####",
@@ -365,10 +365,10 @@ pub(super) const RABBIT_LEAPING: Drawing = Drawing {
         "#.......#.",
         "..........",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const UFO: Drawing = Drawing {
-    rows: &[
+pub(super) const UfoDrawing: Drawing = Drawing {
+    Rows: &[
         "..........................",
         "..........mmmmmm..........",
         "........mmmmmmmmmm........",
@@ -380,12 +380,12 @@ pub(super) const UFO: Drawing = Drawing {
         "...nnnnnnnnnnnnnnnnnnnn...",
         "......nnnnnnnnnnnnnn......",
     ],
-    detailed: false,
+    Detailed: false,
 };
 /// The dragon flying to the right, its wing through a stroke: raised, lowered and raised again.
-pub(super) const DRAGON: [Drawing; 6] = [
+pub(super) const DragonFrames: [Drawing; 6] = [
     Drawing {
-        rows: &[
+        Rows: &[
             "..................R.................................",
             "..................RR................................",
             "..................RRR...............................",
@@ -407,10 +407,10 @@ pub(super) const DRAGON: [Drawing; 6] = [
             "....................................................",
             "....................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "....................................................",
             "....................................................",
             "....................................................",
@@ -432,10 +432,10 @@ pub(super) const DRAGON: [Drawing; 6] = [
             "....................................................",
             "....................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "....................................................",
             "....................................................",
             "....................................................",
@@ -457,10 +457,10 @@ pub(super) const DRAGON: [Drawing; 6] = [
             "....................................................",
             "....................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "....................................................",
             "....................................................",
             "....................................................",
@@ -482,10 +482,10 @@ pub(super) const DRAGON: [Drawing; 6] = [
             "....................................................",
             "....................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "....................................................",
             "....................................................",
             "....................................................",
@@ -507,10 +507,10 @@ pub(super) const DRAGON: [Drawing; 6] = [
             "....................................................",
             "....................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "....................................................",
             "....................................................",
             "....................................................",
@@ -532,11 +532,11 @@ pub(super) const DRAGON: [Drawing; 6] = [
             "....................................................",
             "....................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
 ];
-pub(super) const ISLAND: Drawing = Drawing {
-    rows: &[
+pub(super) const IslandDrawing: Drawing = Drawing {
+    Rows: &[
         ".......ggGG.............",
         "......gGGGGG....rrrr....",
         "......GGGGGG...rrrrrr...",
@@ -550,10 +550,10 @@ pub(super) const ISLAND: Drawing = Drawing {
         "......BBBB....BBBB......",
         "........BB..............",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const CHRISTMAS_TREE: Drawing = Drawing {
-    rows: &[
+pub(super) const ChristmasTreeDrawing: Drawing = Drawing {
+    Rows: &[
         "..........L...........",
         ".........jLL..........",
         "........jjiij.........",
@@ -569,11 +569,11 @@ pub(super) const CHRISTMAS_TREE: Drawing = Drawing {
         "..........hh..........",
         "..........hh..........",
     ],
-    detailed: false,
+    Detailed: false,
 };
 /// Santa Claus in a sleigh drawn to the right by two reindeer, their legs stretched and gathered.
-pub(super) const SLEIGH_STRETCHED: Drawing = Drawing {
-    rows: &[
+pub(super) const SleighStretchedDrawing: Drawing = Drawing {
+    Rows: &[
         "...............................u..u........u..u.",
         ".....f.........................u..u........u..u.",
         "...fq.f........................huuhh.......huuhh",
@@ -587,10 +587,10 @@ pub(super) const SLEIGH_STRETCHED: Drawing = Drawing {
         "....uuuuuuuuuuuuuuuu............................",
         "................................................",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const SLEIGH_GATHERED: Drawing = Drawing {
-    rows: &[
+pub(super) const SleighGatheredDrawing: Drawing = Drawing {
+    Rows: &[
         "...............................u..u........u..u.",
         ".....f.........................u..u........u..u.",
         "...fq.f........................huuhh.......huuhh",
@@ -604,10 +604,10 @@ pub(super) const SLEIGH_GATHERED: Drawing = Drawing {
         "....uuuuuuuuuuuuuuuu............................",
         "................................................",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const PUMPKIN_LANTERN: Drawing = Drawing {
-    rows: &[
+pub(super) const PumpkinLanternDrawing: Drawing = Drawing {
+    Rows: &[
         ".......GG.......",
         "....oooooo......",
         "..oooyyoooooo...",
@@ -617,10 +617,10 @@ pub(super) const PUMPKIN_LANTERN: Drawing = Drawing {
         "....oorrRR......",
         "....oorrRR......",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const BLACK_CAT: Drawing = Drawing {
-    rows: &[
+pub(super) const BlackCatDrawing: Drawing = Drawing {
+    Rows: &[
         "......................",
         "...n..................",
         "...nnn...n...........n",
@@ -632,10 +632,10 @@ pub(super) const BLACK_CAT: Drawing = Drawing {
         "....nn..nnnnnn........",
         "....nn..nnnnnn........",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const BATS: Drawing = Drawing {
-    rows: &[
+pub(super) const BatsDrawing: Drawing = Drawing {
+    Rows: &[
         "..............................n...........n.",
         "n...........n..................nnnn...nnnn..",
         ".nnnn...nnnn...................nnnnmmnnnnn..",
@@ -647,10 +647,10 @@ pub(super) const BATS: Drawing = Drawing {
         "....................nnn.....................",
         ".....................n......................",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const GHOST: Drawing = Drawing {
-    rows: &[
+pub(super) const GhostDrawing: Drawing = Drawing {
+    Rows: &[
         "................",
         "....mmmmm.......",
         "...mqqqqqm......",
@@ -662,10 +662,10 @@ pub(super) const GHOST: Drawing = Drawing {
         "..mmmmmmqqqqmmmm",
         "......m.....m...",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const SKELETON: Drawing = Drawing {
-    rows: &[
+pub(super) const SkeletonDrawing: Drawing = Drawing {
+    Rows: &[
         ".....####.....",
         "....######....",
         "....#kk#k#....",
@@ -679,10 +679,10 @@ pub(super) const SKELETON: Drawing = Drawing {
         "....ss..ss....",
         "....ss..ss....",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const VAMPIRE: Drawing = Drawing {
-    rows: &[
+pub(super) const VampireDrawing: Drawing = Drawing {
+    Rows: &[
         ".....kkkk.....",
         "....kppppk....",
         "....kp!ppk....",
@@ -696,10 +696,10 @@ pub(super) const VAMPIRE: Drawing = Drawing {
         "..VVkkVVkkVV..",
         "..VVkkVVkkVV..",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const WITCH: Drawing = Drawing {
-    rows: &[
+pub(super) const WitchDrawing: Drawing = Drawing {
+    Rows: &[
         ".................n..........",
         "................nnn.........",
         "................nnn.........",
@@ -713,10 +713,10 @@ pub(super) const WITCH: Drawing = Drawing {
         "uuuuuu......................",
         "............................",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const LIGHTHOUSE: Drawing = Drawing {
-    rows: &[
+pub(super) const LighthouseDrawing: Drawing = Drawing {
+    Rows: &[
         "......RR......",
         ".....rrrr.....",
         "....RRRRRR....",
@@ -732,12 +732,12 @@ pub(super) const LIGHTHOUSE: Drawing = Drawing {
         "....##ss##....",
         "....##ss##....",
     ],
-    detailed: false,
+    Detailed: false,
 };
 /// The windmill, its sails in the four places of a quarter turn.
-pub(super) const WINDMILL: [Drawing; 4] = [
+pub(super) const WindmillFrames: [Drawing; 4] = [
     Drawing {
-        rows: &[
+        Rows: &[
             ".........###........",
             ".........###........",
             "........R###........",
@@ -753,10 +753,10 @@ pub(super) const WINDMILL: [Drawing; 4] = [
             "......aaaabbbb......",
             "......aaaabbbb......",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "............###.....",
             "...........####.....",
             "..####..RRR###......",
@@ -772,10 +772,10 @@ pub(super) const WINDMILL: [Drawing; 4] = [
             "......aaaabbbb......",
             "......aaaabbbb......",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "....................",
             "...####.......###...",
             "....#####RRR#####...",
@@ -791,10 +791,10 @@ pub(super) const WINDMILL: [Drawing; 4] = [
             "......aaaabbbb......",
             "......aaaabbbb......",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "......###...........",
             "......####..........",
             ".......###RR....##..",
@@ -810,13 +810,13 @@ pub(super) const WINDMILL: [Drawing; 4] = [
             "......aaaabbbb......",
             "......aaaabbbb......",
         ],
-        detailed: false,
+        Detailed: false,
     },
 ];
 /// The sky whale swimming to the right: its front is still and its tail sways through the frames.
-pub(super) const WHALE: [Drawing; 12] = [
+pub(super) const WhaleFrames: [Drawing; 12] = [
     Drawing {
-        rows: &[
+        Rows: &[
             "........................................................................................................",
             "........................................................................................................",
             "........................................................................................................",
@@ -838,10 +838,10 @@ pub(super) const WHALE: [Drawing; 12] = [
             ".........................................................ww.............................................",
             "........................................................................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "........................................................................................................",
             "........................................................................................................",
             "........................................................................................................",
@@ -863,10 +863,10 @@ pub(super) const WHALE: [Drawing; 12] = [
             ".........................................................ww.............................................",
             "........................................................................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "........................................................................................................",
             "........................................................................................................",
             "........................................................................................................",
@@ -888,10 +888,10 @@ pub(super) const WHALE: [Drawing; 12] = [
             ".ww......................................................ww.............................................",
             "........................................................................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "........................................................................................................",
             "........................................................................................................",
             "........................................................................................................",
@@ -913,10 +913,10 @@ pub(super) const WHALE: [Drawing; 12] = [
             "..www....................................................ww.............................................",
             "........................................................................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "........................................................................................................",
             "........................................................................................................",
             "........................................................................................................",
@@ -938,10 +938,10 @@ pub(super) const WHALE: [Drawing; 12] = [
             ".ww......................................................ww.............................................",
             "........................................................................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "........................................................................................................",
             "........................................................................................................",
             "........................................................................................................",
@@ -963,10 +963,10 @@ pub(super) const WHALE: [Drawing; 12] = [
             ".........................................................ww.............................................",
             "........................................................................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "........................................................................................................",
             "........................................................................................................",
             "........................................................................................................",
@@ -988,10 +988,10 @@ pub(super) const WHALE: [Drawing; 12] = [
             ".........................................................ww.............................................",
             "........................................................................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "........................................................................................................",
             "........................................................................................................",
             ".w......................................................................................................",
@@ -1013,10 +1013,10 @@ pub(super) const WHALE: [Drawing; 12] = [
             ".........................................................ww.............................................",
             "........................................................................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "........................................................................................................",
             ".ww.....................................................................................................",
             "...wwww.................................................................................................",
@@ -1038,10 +1038,10 @@ pub(super) const WHALE: [Drawing; 12] = [
             ".........................................................ww.............................................",
             "........................................................................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "........................................................................................................",
             "..www...................................................................................................",
             "....wwww................................................................................................",
@@ -1063,10 +1063,10 @@ pub(super) const WHALE: [Drawing; 12] = [
             ".........................................................ww.............................................",
             "........................................................................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "........................................................................................................",
             ".ww.....................................................................................................",
             "...wwww.................................................................................................",
@@ -1088,10 +1088,10 @@ pub(super) const WHALE: [Drawing; 12] = [
             ".........................................................ww.............................................",
             "........................................................................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             "........................................................................................................",
             "........................................................................................................",
             ".w......................................................................................................",
@@ -1113,11 +1113,11 @@ pub(super) const WHALE: [Drawing; 12] = [
             ".........................................................ww.............................................",
             "........................................................................................................",
         ],
-        detailed: false,
+        Detailed: false,
     },
 ];
-pub(super) const HOT_AIR_BALLOON: Drawing = Drawing {
-    rows: &[
+pub(super) const HotAirBalloonDrawing: Drawing = Drawing {
+    Rows: &[
         "........................",
         ".......fffuufffff.......",
         "....fffuuuufffuuffff....",
@@ -1133,10 +1133,10 @@ pub(super) const HOT_AIR_BALLOON: Drawing = Drawing {
         "........hhhhhhhhh.......",
         ".........hhhhhhh........",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const METEOR_SHOWER: Drawing = Drawing {
-    rows: &[
+pub(super) const MeteorShowerDrawing: Drawing = Drawing {
+    Rows: &[
         "....................nn..........",
         "nn....................nn........",
         "..nnnn..................mm......",
@@ -1148,10 +1148,10 @@ pub(super) const METEOR_SHOWER: Drawing = Drawing {
         ".................mmm............",
         "...................mN...........",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const CAT: Drawing = Drawing {
-    rows: &[
+pub(super) const CatDrawing: Drawing = Drawing {
+    Rows: &[
         "......................",
         "...h..................",
         "...hhh...h...........h",
@@ -1163,10 +1163,10 @@ pub(super) const CAT: Drawing = Drawing {
         "....hh..hhhhhh........",
         "....hh..hhhhhh........",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const DOG: Drawing = Drawing {
-    rows: &[
+pub(super) const DogDrawing: Drawing = Drawing {
+    Rows: &[
         "........................",
         "...............hh.......",
         "..............hhhhu.....",
@@ -1178,10 +1178,10 @@ pub(super) const DOG: Drawing = Drawing {
         "......hhhhhhhhhh........",
         "......hhhhhhhhhh........",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const FIREWORKS_SMALL: Drawing = Drawing {
-    rows: &[
+pub(super) const FireworksSmallDrawing: Drawing = Drawing {
+    Rows: &[
         "........................",
         "........................",
         ".........L.L.L..........",
@@ -1195,10 +1195,10 @@ pub(super) const FIREWORKS_SMALL: Drawing = Drawing {
         "........................",
         "........................",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const FIREWORKS: Drawing = Drawing {
-    rows: &[
+pub(super) const FireworksDrawing: Drawing = Drawing {
+    Rows: &[
         "..................................",
         "..................................",
         "..................................",
@@ -1218,10 +1218,10 @@ pub(super) const FIREWORKS: Drawing = Drawing {
         "..................................",
         "..................................",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const EASTER_RABBIT: Drawing = Drawing {
-    rows: &[
+pub(super) const EasterRabbitDrawing: Drawing = Drawing {
+    Rows: &[
         "......#.#.",
         "......#.#.",
         ".....#####",
@@ -1231,10 +1231,10 @@ pub(super) const EASTER_RABBIT: Drawing = Drawing {
         "..####..##",
         "..####..##",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const EASTER_RABBIT_TWITCHING: Drawing = Drawing {
-    rows: &[
+pub(super) const EasterRabbitTwitchingDrawing: Drawing = Drawing {
+    Rows: &[
         "........#.",
         "....##..#.",
         ".....#####",
@@ -1244,10 +1244,10 @@ pub(super) const EASTER_RABBIT_TWITCHING: Drawing = Drawing {
         "..####..##",
         "..####..##",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const EASTER_RABBIT_LEAPING: Drawing = Drawing {
-    rows: &[
+pub(super) const EasterRabbitLeapingDrawing: Drawing = Drawing {
+    Rows: &[
         "....#.....",
         ".....##...",
         "......####",
@@ -1257,10 +1257,10 @@ pub(super) const EASTER_RABBIT_LEAPING: Drawing = Drawing {
         "#...yy..#.",
         "..........",
     ],
-    detailed: false,
+    Detailed: false,
 };
-pub(super) const CLOWN: Drawing = Drawing {
-    rows: &[
+pub(super) const ClownDrawing: Drawing = Drawing {
+    Rows: &[
         "...........nnn......",
         ".........nnnnn......",
         ".......nnnnnnnn.....",
@@ -1272,12 +1272,12 @@ pub(super) const CLOWN: Drawing = Drawing {
         "..mmffmmmmmmmmffmm..",
         "..mmffmmmmmmmmffmm..",
     ],
-    detailed: false,
+    Detailed: false,
 };
 /// The clouds; a cloud has no colour of its own.
-pub(super) const CLOUDS: [Drawing; 2] = [
+pub(super) const CloudDrawings: [Drawing; 2] = [
     Drawing {
-        rows: &[
+        Rows: &[
             "..............#####...............",
             "............#########....##.......",
             "......###..###################....",
@@ -1285,15 +1285,15 @@ pub(super) const CLOUDS: [Drawing; 2] = [
             ".#################################",
             "...###########################....",
         ],
-        detailed: false,
+        Detailed: false,
     },
     Drawing {
-        rows: &[
+        Rows: &[
             ".........#####..........",
             "......##########..###...",
             "...####################.",
             ".#######################",
         ],
-        detailed: false,
+        Detailed: false,
     },
 ];

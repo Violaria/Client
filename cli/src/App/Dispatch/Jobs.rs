@@ -1,5 +1,5 @@
 //! Jobs, workflows and artifacts of one Session.
-use super::{Invocation, requestFile, valid};
+use super::{Invocation, RequestFile, Valid};
 use crate::{
     App::Commands::JobOperation,
     Messages::Message as M,
@@ -8,151 +8,151 @@ use crate::{
 };
 use serde_json::{Value, json};
 
-pub(super) async fn execute(
-    invocation: &Invocation<'_>,
-    operation: JobOperation,
+pub(super) async fn Execute(
+    Invocation: &Invocation<'_>,
+    Operation: JobOperation,
 ) -> Result<Option<Value>> {
-    let session = || invocation.text("session").map(str::to_owned);
-    let id = || invocation.text("id").map(str::to_owned);
-    match operation {
+    let Session = || Invocation.Text("Session").map(str::to_owned);
+    let Id = || Invocation.Text("Id").map(str::to_owned);
+    match Operation {
         JobOperation::Observe => {
-            let view = invocation
-                .client
-                .request(Command::Job(JobCommand::Observe {
-                    session: session()?,
-                    id: id()?,
-                    after: invocation.number("after", 0)?,
+            let View = Invocation
+                .Client
+                .Request(Command::Job(JobCommand::Observe {
+                    Session: Session()?,
+                    Id: Id()?,
+                    After: Invocation.Number("After", 0)?,
                 }))
                 .await?;
-            valid("JobObservation", &view)?;
-            Ok(Some(view))
+            Valid("JobObservation", &View)?;
+            Ok(Some(View))
         }
         JobOperation::Interact => {
-            let value = requestFile(
-                invocation.text("file")?,
+            let Value = RequestFile(
+                Invocation.Text("File")?,
                 ArmillaryProtocol::LimitJobInteractionBytes,
                 "Job interaction",
             )
             .await?;
-            valid("JobInteractionRequest", &value)?;
-            let receipt = invocation
-                .client
-                .request(Command::Job(JobCommand::Interact {
-                    session: session()?,
-                    id: id()?,
-                    request: Box::new(serde_json::from_value(value).expect("Validated request")),
+            Valid("JobInteractionRequest", &Value)?;
+            let Receipt = Invocation
+                .Client
+                .Request(Command::Job(JobCommand::Interact {
+                    Session: Session()?,
+                    Id: Id()?,
+                    Request: Box::new(serde_json::from_value(Value).expect("Validated request")),
                 }))
                 .await?;
-            valid("JobInteractionReceipt", &receipt)?;
-            Ok(Some(receipt))
+            Valid("JobInteractionReceipt", &Receipt)?;
+            Ok(Some(Receipt))
         }
         JobOperation::WorkflowNodes => {
-            let nodes = invocation
-                .client
-                .request(Command::Host(HostCommand::WorkflowNodes))
+            let Nodes = Invocation
+                .Client
+                .Request(Command::Host(HostCommand::WorkflowNodes))
                 .await?;
-            valid("WorkflowNodeList", &nodes)?;
-            Ok(Some(nodes))
+            Valid("WorkflowNodeList", &Nodes)?;
+            Ok(Some(Nodes))
         }
-        JobOperation::WorkflowSignal => signal(invocation).await.map(Some),
+        JobOperation::WorkflowSignal => Signal(Invocation).await.map(Some),
         JobOperation::WorkflowCheck => {
-            let request = requestFile(
-                invocation.text("file")?,
+            let Request = RequestFile(
+                Invocation.Text("File")?,
                 ArmillaryProtocol::LimitRequestBytes,
                 "Workflow draft check",
             )
             .await?;
-            valid("WorkflowCheckRequest", &request)?;
-            let result = invocation
-                .client
-                .request(Command::Host(HostCommand::CheckWorkflow(Box::new(
-                    serde_json::from_value(request).expect("Validated workflow check"),
+            Valid("WorkflowCheckRequest", &Request)?;
+            let Result = Invocation
+                .Client
+                .Request(Command::Host(HostCommand::CheckWorkflow(Box::new(
+                    serde_json::from_value(Request).expect("Validated workflow check"),
                 ))))
                 .await?;
-            valid("WorkflowCheckResult", &result)?;
-            Ok(Some(result))
+            Valid("WorkflowCheckResult", &Result)?;
+            Ok(Some(Result))
         }
-        JobOperation::WorkflowReconcile => reconcileActivity(invocation).await.map(Some),
-        JobOperation::WorkflowActivity => activity(invocation).await,
-        JobOperation::ArtifactExport => export(invocation).await,
-        JobOperation::ArtifactImport => importAttachment(invocation).await,
-        JobOperation::MediaList => listMedia(invocation).await,
+        JobOperation::WorkflowReconcile => ReconcileActivity(Invocation).await.map(Some),
+        JobOperation::WorkflowActivity => Activity(Invocation).await,
+        JobOperation::ArtifactExport => Export(Invocation).await,
+        JobOperation::ArtifactImport => ImportAttachment(Invocation).await,
+        JobOperation::MediaList => ListMedia(Invocation).await,
         JobOperation::List => {
-            let request = Command::Job(JobCommand::List {
-                session: session()?,
-                before: invocation
-                    .optional("before")
-                    .map(|_| invocation.number("before", 0))
+            let Request = Command::Job(JobCommand::List {
+                Session: Session()?,
+                Before: Invocation
+                    .Optional("Before")
+                    .map(|_| Invocation.Number("Before", 0))
                     .transpose()?,
             });
-            present(invocation, JobView::List, request).await
+            Present(Invocation, JobView::List, Request).await
         }
         JobOperation::Get => {
-            let request = Command::Job(JobCommand::Get {
-                session: session()?,
-                id: id()?,
+            let Request = Command::Job(JobCommand::Get {
+                Session: Session()?,
+                Id: Id()?,
             });
-            present(invocation, JobView::Detail, request).await
+            Present(Invocation, JobView::Detail, Request).await
         }
         JobOperation::Notice => {
-            let session = session()?;
-            let id = id()?;
-            let receipt = invocation
-                .client
-                .request(Command::Job(JobCommand::Notice {
-                    session: session.clone(),
-                    id: id.clone(),
+            let Session = Session()?;
+            let Id = Id()?;
+            let Receipt = Invocation
+                .Client
+                .Request(Command::Job(JobCommand::Notice {
+                    Session: Session.clone(),
+                    Id: Id.clone(),
                 }))
                 .await?;
-            valid("SessionInput", &receipt)?;
-            if receipt["sessionId"].as_str() != Some(&session)
-                || receipt["source"]["kind"] != "jobNotice"
-                || receipt["source"]["taskId"].as_str() != Some(&id)
+            Valid("SessionInput", &Receipt)?;
+            if Receipt["SessionId"].as_str() != Some(&Session)
+                || Receipt["Source"]["Kind"] != "JobNotice"
+                || Receipt["Source"]["TaskId"].as_str() != Some(&Id)
             {
-                return Err(Failure::new(
-                    "protocol.identity",
+                return Err(Failure::New(
+                    "Protocol.Identity",
                     "Unexpected Job notification",
                 ));
             }
-            Ok(Some(receipt))
+            Ok(Some(Receipt))
         }
         JobOperation::Output => {
-            let request = Command::Job(JobCommand::Output {
-                session: session()?,
-                id: id()?,
-                after: invocation.number("after", 0)?,
+            let Request = Command::Job(JobCommand::Output {
+                Session: Session()?,
+                Id: Id()?,
+                After: Invocation.Number("After", 0)?,
             });
-            present(invocation, JobView::Output, request).await
+            Present(Invocation, JobView::Output, Request).await
         }
         JobOperation::Cancel => {
-            let request = Command::Job(JobCommand::Cancel {
-                session: session()?,
-                id: id()?,
+            let Request = Command::Job(JobCommand::Cancel {
+                Session: Session()?,
+                Id: Id()?,
             });
-            present(invocation, JobView::Detail, request).await
+            Present(Invocation, JobView::Detail, Request).await
         }
         JobOperation::WorkflowResume => {
-            let request = Command::Job(JobCommand::ResumeWorkflow {
-                session: session()?,
-                id: id()?,
+            let Request = Command::Job(JobCommand::ResumeWorkflow {
+                Session: Session()?,
+                Id: Id()?,
             });
-            present(invocation, JobView::Settled, request).await
+            Present(Invocation, JobView::Settled, Request).await
         }
         JobOperation::Reconcile => {
-            let request = Command::Job(JobCommand::Reconcile {
-                session: session()?,
-                id: id()?,
-                request: serde_json::from_value(
-                    requestFile(
-                        invocation.text("file")?,
+            let Request = Command::Job(JobCommand::Reconcile {
+                Session: Session()?,
+                Id: Id()?,
+                Request: serde_json::from_value(
+                    RequestFile(
+                        Invocation.Text("File")?,
                         ArmillaryProtocol::LimitRequestBytes,
                         "Reconciliation request",
                     )
                     .await?,
                 )
-                .map_err(|error| Failure::new("argument.json", error.to_string()))?,
+                .map_err(|Error| Failure::New("Argument.Json", Error.to_string()))?,
             });
-            present(invocation, JobView::Detail, request).await
+            Present(Invocation, JobView::Detail, Request).await
         }
     }
 }
@@ -165,207 +165,207 @@ enum JobView {
     /// A resumed workflow, followed on an embedded Host until it settles.
     Settled,
 }
-async fn signal(invocation: &Invocation<'_>) -> Result<Value> {
-    let bytes = tokio::fs::read(invocation.text("file")?)
+async fn Signal(Invocation: &Invocation<'_>) -> Result<Value> {
+    let Bytes = tokio::fs::read(Invocation.Text("File")?)
         .await
-        .map_err(|error| Failure::new("argument.file", error.to_string()))?;
-    let request = crate::Waits::request(&bytes)?;
-    let wait = invocation
-        .client
-        .request(Command::Job(JobCommand::SignalWorkflow {
-            session: invocation.text("session")?.into(),
-            id: invocation.text("id")?.into(),
-            request: Box::new(request.clone()),
+        .map_err(|Error| Failure::New("Argument.File", Error.to_string()))?;
+    let Request = crate::Waits::Request(&Bytes)?;
+    let Wait = Invocation
+        .Client
+        .Request(Command::Job(JobCommand::SignalWorkflow {
+            Session: Invocation.Text("Session")?.into(),
+            Id: Invocation.Text("Id")?.into(),
+            Request: Box::new(Request.clone()),
         }))
         .await?;
-    crate::Waits::validateResponse(&wait, &request)?;
-    Ok(wait)
+    crate::Waits::ValidateResponse(&Wait, &Request)?;
+    Ok(Wait)
 }
-async fn reconcileActivity(invocation: &Invocation<'_>) -> Result<Value> {
-    let request = requestFile(invocation.text("file")?, 131072, "Investigation request").await?;
-    ArmillaryProtocol::ValidateDocument("WorkflowReconcileRequest", &request)
-        .map_err(|error| Failure::new("argument.json", error))?;
-    let recorded = invocation
-        .client
-        .request(Command::Job(JobCommand::ReconcileWorkflowActivity {
-            session: invocation.text("session")?.into(),
-            id: invocation.text("id")?.into(),
-            sequence: invocation.number("sequence", 0)?,
-            request: Box::new(serde_json::from_value(request).expect("Validated request")),
+async fn ReconcileActivity(Invocation: &Invocation<'_>) -> Result<Value> {
+    let Request = RequestFile(Invocation.Text("File")?, 131072, "Investigation request").await?;
+    ArmillaryProtocol::ValidateDocument("WorkflowReconcileRequest", &Request)
+        .map_err(|Error| Failure::New("Argument.Json", Error))?;
+    let Recorded = Invocation
+        .Client
+        .Request(Command::Job(JobCommand::ReconcileWorkflowActivity {
+            Session: Invocation.Text("Session")?.into(),
+            Id: Invocation.Text("Id")?.into(),
+            Sequence: Invocation.Number("Sequence", 0)?,
+            Request: Box::new(serde_json::from_value(Request).expect("Validated request")),
         }))
         .await?;
-    valid("WorkflowActivity", &recorded)?;
-    Ok(recorded)
+    Valid("WorkflowActivity", &Recorded)?;
+    Ok(Recorded)
 }
-async fn activity(invocation: &Invocation<'_>) -> Result<Option<Value>> {
-    let path = invocation.text("path")?;
-    let after = invocation.number("after", 0)?;
-    let page = invocation
-        .client
-        .request(Command::Job(JobCommand::WorkflowActivity {
-            session: invocation.text("session")?.into(),
-            id: invocation.text("id")?.into(),
-            path: path.into(),
-            after,
+async fn Activity(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
+    let Path = Invocation.Text("Path")?;
+    let After = Invocation.Number("After", 0)?;
+    let Page = Invocation
+        .Client
+        .Request(Command::Job(JobCommand::WorkflowActivity {
+            Session: Invocation.Text("Session")?.into(),
+            Id: Invocation.Text("Id")?.into(),
+            Path: Path.into(),
+            After,
         }))
         .await?;
-    crate::Activity::validate(&page, path, after)?;
-    if invocation.jsonMode {
-        return Ok(Some(page));
+    crate::Activity::Validate(&Page, Path, After)?;
+    if Invocation.JsonMode {
+        return Ok(Some(Page));
     }
-    crate::Output::line(crate::Activity::render(&page, invocation.locale)?);
+    crate::Output::Line(crate::Activity::Render(&Page, Invocation.Locale)?);
     Ok(None)
 }
-async fn listMedia(invocation: &Invocation<'_>) -> Result<Option<Value>> {
-    let page = invocation
-        .client
-        .listSessionMedia(invocation.text("session")?, invocation.optional("before"))
+async fn ListMedia(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
+    let Page = Invocation
+        .Client
+        .ListSessionMedia(Invocation.Text("Session")?, Invocation.Optional("Before"))
         .await?;
-    if invocation.jsonMode {
-        return Ok(Some(json!(page)));
+    if Invocation.JsonMode {
+        return Ok(Some(json!(Page)));
     }
-    let mut table = crate::Present::Table::new([
-        invocation.locale.t(M::ArtifactId),
-        invocation.locale.t(M::MediaType),
-        invocation.locale.t(M::FieldOutputBytes),
+    let mut Table = crate::Present::Table::New([
+        Invocation.Locale.T(M::ArtifactId),
+        Invocation.Locale.T(M::MediaType),
+        Invocation.Locale.T(M::FieldOutputBytes),
     ]);
-    for artifact in page.items {
-        table.push(vec![
-            vec![crate::Present::plain(artifact.id)],
-            vec![crate::Present::plain(artifact.mediaType)],
-            vec![crate::Present::plain(artifact.size)],
+    for Artifact in Page.Items {
+        Table.Push(vec![
+            vec![crate::Present::Plain(Artifact.Id)],
+            vec![crate::Present::Plain(Artifact.MediaType)],
+            vec![crate::Present::Plain(Artifact.Size)],
         ]);
     }
-    let mut output = crate::Present::Text::default();
-    output.rows(table.rows(None));
-    if let Some(cursor) = page.nextBefore {
-        output.line(format!("--before {cursor}"));
+    let mut Output = crate::Present::Text::default();
+    Output.Rows(Table.Rows(None));
+    if let Some(Cursor) = Page.NextBefore {
+        Output.Line(format!("--Before {Cursor}"));
     }
-    crate::Output::show(&output);
+    crate::Output::Show(&Output);
     Ok(None)
 }
-async fn importAttachment(invocation: &Invocation<'_>) -> Result<Option<Value>> {
+async fn ImportAttachment(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
     use ArmillaryProtocol::LimitMediaAttachmentBytes;
     use tokio::io::AsyncReadExt;
-    let path = invocation.text("file")?;
-    let failed = |error: std::io::Error| Failure::new("file.read", error.to_string());
-    let metadata = tokio::fs::metadata(path).await.map_err(failed)?;
-    if !metadata.is_file() {
-        return Err(Failure::new(
-            "file.read",
+    let Path = Invocation.Text("File")?;
+    let Failed = |Error: std::io::Error| Failure::New("File.Read", Error.to_string());
+    let Metadata = tokio::fs::metadata(Path).await.map_err(Failed)?;
+    if !Metadata.is_file() {
+        return Err(Failure::New(
+            "File.Read",
             "Media attachment must be a regular file",
         ));
     }
-    let overLimit = || {
-        Failure::new(
-            "attachment.limit",
+    let OverLimit = || {
+        Failure::New(
+            "Attachment.Limit",
             "Media attachment exceeds its byte limit",
         )
     };
-    if metadata.len() > LimitMediaAttachmentBytes {
-        return Err(overLimit());
+    if Metadata.len() > LimitMediaAttachmentBytes {
+        return Err(OverLimit());
     }
-    let mut bytes = Vec::new();
-    tokio::fs::File::open(path)
+    let mut Bytes = Vec::new();
+    tokio::fs::File::open(Path)
         .await
-        .map_err(failed)?
+        .map_err(Failed)?
         .take(LimitMediaAttachmentBytes + 1)
-        .read_to_end(&mut bytes)
+        .read_to_end(&mut Bytes)
         .await
-        .map_err(failed)?;
-    if bytes.len() as u64 > LimitMediaAttachmentBytes {
-        return Err(overLimit());
+        .map_err(Failed)?;
+    if Bytes.len() as u64 > LimitMediaAttachmentBytes {
+        return Err(OverLimit());
     }
-    let artifact = invocation
-        .client
-        .importSessionAttachment(invocation.text("session")?, bytes)
+    let Artifact = Invocation
+        .Client
+        .ImportSessionAttachment(Invocation.Text("Session")?, Bytes)
         .await?;
-    if invocation.jsonMode {
-        return Ok(Some(json!(artifact)));
+    if Invocation.JsonMode {
+        return Ok(Some(json!(Artifact)));
     }
-    crate::Output::line(
-        invocation
-            .locale
-            .t(M::ArtifactImported { id: &artifact.id }),
+    crate::Output::Line(
+        Invocation
+            .Locale
+            .T(M::ArtifactImported { Id: &Artifact.Id }),
     );
     Ok(None)
 }
 
-async fn export(invocation: &Invocation<'_>) -> Result<Option<Value>> {
+async fn Export(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
     use std::io::Write;
-    let bytes = invocation
-        .client
-        .artifact(invocation.text("session")?, invocation.text("id")?)
+    let Bytes = Invocation
+        .Client
+        .Artifact(Invocation.Text("Session")?, Invocation.Text("Id")?)
         .await?;
-    let path = invocation.text("file")?;
-    let failed = |error: std::io::Error| Failure::new("file.export", error.to_string());
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
+    let Path = Invocation.Text("File")?;
+    let Failed = |Error: std::io::Error| Failure::New("File.Export", Error.to_string());
+    let mut Options = std::fs::OpenOptions::new();
+    Options.write(true).create_new(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
+        Options.mode(0o600);
     }
-    let mut file = options.open(path).map_err(failed)?;
-    file.write_all(&bytes)
-        .and_then(|_| file.sync_all())
-        .map_err(failed)?;
-    if invocation.jsonMode {
-        return Ok(Some(json!({"path":path,"bytes":bytes.len()})));
+    let mut File = Options.open(Path).map_err(Failed)?;
+    File.write_all(&Bytes)
+        .and_then(|_| File.sync_all())
+        .map_err(Failed)?;
+    if Invocation.JsonMode {
+        return Ok(Some(json!({"Path":Path,"Bytes":Bytes.len()})));
     }
-    crate::Output::line(invocation.locale.t(M::ArtifactSaved { path }));
+    crate::Output::Line(Invocation.Locale.T(M::ArtifactSaved { Path }));
     Ok(None)
 }
-async fn present(
-    invocation: &Invocation<'_>,
-    view: JobView,
-    request: Command,
+async fn Present(
+    Invocation: &Invocation<'_>,
+    View: JobView,
+    Request: Command,
 ) -> Result<Option<Value>> {
-    let mut response = invocation.client.request(request).await?;
-    if view == JobView::Settled && invocation.client.isLocal() {
-        response = settleLocalWorkflow(invocation, response).await?;
+    let mut Response = Invocation.Client.Request(Request).await?;
+    if View == JobView::Settled && Invocation.Client.IsLocal() {
+        Response = SettleLocalWorkflow(Invocation, Response).await?;
     }
-    if invocation.jsonMode {
-        return Ok(Some(response));
+    if Invocation.JsonMode {
+        return Ok(Some(Response));
     }
-    let locale = invocation.locale;
-    let text = match view {
+    let Locale = Invocation.Locale;
+    let Text = match View {
         JobView::List => {
-            valid("JobList", &response)?;
-            crate::Output::show(&crate::Views::jobs(
-                locale,
-                &response,
-                crate::Output::columns(),
+            Valid("JobList", &Response)?;
+            crate::Output::Show(&crate::Views::Jobs(
+                Locale,
+                &Response,
+                crate::Output::Columns(),
             )?);
             return Ok(None);
         }
-        JobView::Output => crate::Effects::jobOutput(&response, locale)?,
+        JobView::Output => crate::Effects::JobOutput(&Response, Locale)?,
         JobView::Detail | JobView::Settled => {
-            valid("JobView", &response)?;
-            crate::Effects::job(&response, locale)?
+            Valid("JobView", &Response)?;
+            crate::Effects::Job(&Response, Locale)?
         }
     };
-    crate::Output::line(&text);
-    if let Some(cursor) = response["nextCursor"].as_str() {
-        crate::Output::line(format_args!("{}: {cursor}", locale.t(M::JobOutputCursor)));
+    crate::Output::Line(&Text);
+    if let Some(Cursor) = Response["NextCursor"].as_str() {
+        crate::Output::Line(format_args!("{}: {Cursor}", Locale.T(M::JobOutputCursor)));
     }
     Ok(None)
 }
 /// An embedded Host lives for this command, so it stays alive until the
 /// resumed workflow settles; Ctrl-C interrupts it at a checkpoint.
-async fn settleLocalWorkflow(invocation: &Invocation<'_>, mut job: Value) -> Result<Value> {
-    while matches!(job["summary"]["state"].as_str(), Some("queued" | "running")) {
+async fn SettleLocalWorkflow(Invocation: &Invocation<'_>, mut Job: Value) -> Result<Value> {
+    while matches!(Job["Summary"]["State"].as_str(), Some("Queued" | "Running")) {
         tokio::select! {
             _ = tokio::signal::ctrl_c() => break,
             _ = tokio::time::sleep(std::time::Duration::from_millis(100)) => {}
         }
-        job = invocation
-            .client
-            .request(Command::Job(JobCommand::Get {
-                session: invocation.text("session")?.into(),
-                id: invocation.text("id")?.into(),
+        Job = Invocation
+            .Client
+            .Request(Command::Job(JobCommand::Get {
+                Session: Invocation.Text("Session")?.into(),
+                Id: Invocation.Text("Id")?.into(),
             }))
             .await?;
     }
-    Ok(job)
+    Ok(Job)
 }

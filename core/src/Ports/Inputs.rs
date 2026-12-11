@@ -4,77 +4,80 @@ use ArmillaryProtocol::*;
 #[derive(Clone, Debug)]
 pub enum InputCommand {
     List {
-        session: String,
+        Session: String,
     },
     Get {
-        session: String,
-        id: String,
+        Session: String,
+        Id: String,
     },
     Enqueue {
-        session: String,
-        key: String,
-        request: SessionInputRequest,
+        Session: String,
+        Key: String,
+        Request: SessionInputRequest,
     },
     Withdraw {
-        session: String,
-        id: String,
+        Session: String,
+        Id: String,
     },
 }
 impl InputCommand {
-    pub(super) async fn remote(self, client: &Transport::Client) -> Result<Value> {
-        let (session, id, endpoint, body, key, schema) = match self {
-            Self::List { session } => {
-                let endpoint = Operation::ListSessionInputs
-                    .endpoint(&[("sessionId", Identifier(&session))])?;
-                (session, None, endpoint, None, None, "SessionInputList")
+    pub(super) async fn Remote(self, Client: &Transport::Client) -> Result<Value> {
+        let (Session, Id, Endpoint, Body, Key, Schema) = match self {
+            Self::List { Session } => {
+                let Endpoint = Operation::ListSessionInputs
+                    .Endpoint(&[("SessionId", Identifier(&Session))])?;
+                (Session, None, Endpoint, None, None, "SessionInputList")
             }
-            Self::Get { session, id } => {
-                let endpoint = Operation::GetSessionInput.endpoint(&[
-                    ("sessionId", Identifier(&session)),
-                    ("inputId", Identifier(&id)),
+            Self::Get { Session, Id } => {
+                let Endpoint = Operation::GetSessionInput.Endpoint(&[
+                    ("SessionId", Identifier(&Session)),
+                    ("InputId", Identifier(&Id)),
                 ])?;
-                (session, Some(id), endpoint, None, None, "SessionInput")
+                (Session, Some(Id), Endpoint, None, None, "SessionInput")
             }
             Self::Enqueue {
-                session,
-                key,
-                request,
+                Session,
+                Key,
+                Request,
             } => {
-                let endpoint = Operation::EnqueueSessionInput
-                    .endpoint(&[("sessionId", Identifier(&session))])?;
+                let Endpoint = Operation::EnqueueSessionInput
+                    .Endpoint(&[("SessionId", Identifier(&Session))])?;
                 (
-                    session,
+                    Session,
                     None,
-                    endpoint,
-                    Some(json!(request)),
-                    Some(key),
+                    Endpoint,
+                    Some(json!(Request)),
+                    Some(Key),
                     "SessionInput",
                 )
             }
-            Self::Withdraw { session, id } => {
-                let endpoint = Operation::WithdrawSessionInput.endpoint(&[
-                    ("sessionId", Identifier(&session)),
-                    ("inputId", Identifier(&id)),
+            Self::Withdraw { Session, Id } => {
+                let Endpoint = Operation::WithdrawSessionInput.Endpoint(&[
+                    ("SessionId", Identifier(&Session)),
+                    ("InputId", Identifier(&Id)),
                 ])?;
-                (session, Some(id), endpoint, None, None, "SessionInput")
+                (Session, Some(Id), Endpoint, None, None, "SessionInput")
             }
         };
-        let value = client.json(&endpoint, body, key.as_deref(), None).await?;
-        crate::ResponseIdentity::ValidateInputResponse(schema, &value, &session, id.as_deref())?;
-        Ok(value)
+        let Value = Client.Json(&Endpoint, Body, Key.as_deref(), None).await?;
+        crate::ResponseIdentity::ValidateInputResponse(Schema, &Value, &Session, Id.as_deref())?;
+        Ok(Value)
     }
     #[cfg(feature = "embedded")]
-    pub(super) async fn embedded(self, host: &ArmillaryHost::Host) -> ArmillaryHost::Result<Value> {
+    pub(super) async fn Embedded(self, Host: &ArmillaryHost::Host) -> ArmillaryHost::Result<Value> {
         Ok(match self {
-            Self::List { session } => json!(host.inputs(OWNER, &session).await?),
-            Self::Get { session, id } => json!(host.input(OWNER, &session, &id).await?),
+            Self::List { Session } => json!(Host.Inputs(LocalOwner, &Session).await?),
+            Self::Get { Session, Id } => json!(Host.Input(LocalOwner, &Session, &Id).await?),
             Self::Enqueue {
-                session,
-                key,
-                request,
-            } => json!(host.enqueueInput(OWNER, &session, &key, request).await?),
-            Self::Withdraw { session, id } => {
-                json!(host.withdrawInput(OWNER, &session, &id).await?)
+                Session,
+                Key,
+                Request,
+            } => json!(
+                Host.EnqueueInput(LocalOwner, &Session, &Key, Request)
+                    .await?
+            ),
+            Self::Withdraw { Session, Id } => {
+                json!(Host.WithdrawInput(LocalOwner, &Session, &Id).await?)
             }
         })
     }

@@ -28,29 +28,29 @@ export function Candidates({
   } = useCandidates(controller);
   const { report } = controller;
   const scope = (s: ModelSelectionSummary) =>
-    s.owner.kind === 'run'
-      ? s.owner.runId
-      : s.owner.kind === 'agent'
-        ? `${s.owner.agentId} / ${s.owner.executionId}`
-        : s.owner.kind === 'workflow'
-          ? `${s.owner.jobId} / ${s.owner.stepId}`
+    s.Owner.Kind === 'Run'
+      ? s.Owner.RunId
+      : s.Owner.Kind === 'Agent'
+        ? `${s.Owner.AgentId} / ${s.Owner.ExecutionId}`
+        : s.Owner.Kind === 'Workflow'
+          ? `${s.Owner.JobId} / ${s.Owner.StepId}`
           : '';
   const canRecover = (s: ModelSelectionSummary) =>
-    active && s.owner.kind === 'run' && runs.at(-1)?.id === s.owner.runId && runs.at(-1)?.state === 'interrupted';
+    active && s.Owner.Kind === 'Run' && runs.at(-1)?.Id === s.Owner.RunId && runs.at(-1)?.State === 'Interrupted';
   const canChoose = (s: ModelSelectionSummary) =>
     active &&
-    !s.candidateId &&
-    s.policy.kind === 'manual' &&
-    (s.owner.kind !== 'run' ||
-      runs.some((r) => s.owner.kind === 'run' && r.id === s.owner.runId && r.state === 'running'));
-  const waiting = page?.items.some((s) => !s.candidateId) ?? false;
-  if (page && !page.items.length && !pending && !after && !attempt) return null;
+    !s.CandidateId &&
+    s.Policy.Kind === 'Manual' &&
+    (s.Owner.Kind !== 'Run' ||
+      runs.some((r) => s.Owner.Kind === 'Run' && r.Id === s.Owner.RunId && r.State === 'Running'));
+  const waiting = page?.Items.some((s) => !s.CandidateId) ?? false;
+  if (page && !page.Items.length && !pending && !after && !attempt) return null;
   return (
     <section className="model-candidates" aria-label={t('candidates')}>
       <details open={opened || waiting || !!pending} onToggle={(e) => setOpened(e.currentTarget.open)}>
         <summary>
           {t('candidates')}
-          {page ? ` · ${page.items.length}` : ''}
+          {page ? ` · ${page.Items.length}` : ''}
         </summary>
         {pending && (
           <aside className="approval" role="status">
@@ -76,11 +76,11 @@ export function Candidates({
               {t('candidateFirstPage')}
             </button>
           )}
-          {page?.nextSequence !== undefined && (
+          {page?.NextSequence !== undefined && (
             <button
               disabled={busy}
               onClick={() => {
-                setAfter(page.nextSequence!);
+                setAfter(page.NextSequence!);
                 setPage(null);
               }}
             >
@@ -90,21 +90,21 @@ export function Candidates({
         </div>
         {!page ? (
           <p>{t('loading')}</p>
-        ) : !page.items.length ? (
+        ) : !page.Items.length ? (
           <p>{t('candidateEmpty')}</p>
         ) : (
-          page.items.map((s) => (
-            <article key={s.attemptId} data-candidate-attempt={s.attemptId}>
-              <code>{s.attemptId}</code>
+          page.Items.map((s) => (
+            <article key={s.AttemptId} data-candidate-attempt={s.AttemptId}>
+              <code>{s.AttemptId}</code>
               <p>
                 {t('candidateOwner')}: <code>{scope(s)}</code>
               </p>
               <p>
-                {s.candidateId ? t('candidateSelected', { id: s.candidateId }) : t('candidateUnselected')} ·{' '}
+                {s.CandidateId ? t('candidateSelected', { Id: s.CandidateId }) : t('candidateUnselected')} ·{' '}
                 {t(
-                  s.policy.kind === 'manual'
+                  s.Policy.Kind === 'Manual'
                     ? 'candidatePolicyManual'
-                    : s.policy.kind === 'index'
+                    : s.Policy.Kind === 'Index'
                       ? 'candidatePolicyIndex'
                       : 'candidatePolicyModel',
                 )}
@@ -112,23 +112,23 @@ export function Candidates({
               <button
                 disabled={busy}
                 onClick={() => {
-                  if (attempt === s.attemptId) void inspect().catch(report);
+                  if (attempt === s.AttemptId) void inspect().catch(report);
                   else {
                     setDetail(null);
-                    setAttempt(s.attemptId);
+                    setAttempt(s.AttemptId);
                   }
                 }}
               >
                 {t('candidateShow')}
               </button>
-              {canRecover(s) && s.owner.kind === 'run' && (
+              {canRecover(s) && s.Owner.Kind === 'Run' && (
                 <button
                   disabled={busy || !!pending}
                   onClick={() =>
                     void mutate({
                       kind: 'recover',
-                      run: s.owner.kind === 'run' ? s.owner.runId : '',
-                      request: { attemptId: s.attemptId, resultDigest: s.resultDigest },
+                      run: s.Owner.Kind === 'Run' ? s.Owner.RunId : '',
+                      request: { AttemptId: s.AttemptId, ResultDigest: s.ResultDigest },
                     })
                   }
                 >
@@ -142,35 +142,35 @@ export function Candidates({
         {detail && (
           <section aria-label={t('candidateShow')}>
             <h3>{t('candidateShow')}</h3>
-            <code>{detail.selection.attemptId}</code>
+            <code>{detail.Selection.AttemptId}</code>
             <details>
               <summary>{t('candidateDigest')}</summary>
-              <code>{detail.selection.resultDigest}</code>
+              <code>{detail.Selection.ResultDigest}</code>
             </details>
-            {detail.candidates.map((c) => (
-              <article key={c.id} data-candidate-id={c.id}>
+            {detail.Candidates.map((c) => (
+              <article key={c.Id} data-candidate-id={c.Id}>
                 <h4>
-                  {c.id} · {c.index}
-                  {detail.selection.candidateId === c.id ? ` · ${t('candidateSelected', { id: c.id })}` : ''}
+                  {c.Id} · {c.Index}
+                  {detail.Selection.CandidateId === c.Id ? ` · ${t('candidateSelected', { Id: c.Id })}` : ''}
                 </h4>
-                {c.blocks.map((b, i) =>
-                  b.kind === 'text' ? (
-                    <pre key={i}>{b.text}</pre>
+                {c.Blocks.map((b, i) =>
+                  b.Kind === 'Text' ? (
+                    <pre key={i}>{b.Text}</pre>
                   ) : (
                     <details key={i}>
-                      <summary>{t(b.kind === 'reasoning' ? 'reasoning' : 'toolArguments')}</summary>
-                      <pre>{b.kind === 'reasoning' ? b.text : JSON.stringify(b, null, 2)}</pre>
+                      <summary>{t(b.Kind === 'Reasoning' ? 'reasoning' : 'toolArguments')}</summary>
+                      <pre>{b.Kind === 'Reasoning' ? b.Text : JSON.stringify(b, null, 2)}</pre>
                     </details>
                   ),
                 )}
-                {canChoose(detail.selection) && (
+                {canChoose(detail.Selection) && (
                   <button
                     disabled={busy || !!pending}
                     onClick={() =>
                       void mutate({
                         kind: 'choose',
-                        attempt: detail.selection.attemptId,
-                        request: { candidateId: c.id, resultDigest: detail.selection.resultDigest },
+                        attempt: detail.Selection.AttemptId,
+                        request: { CandidateId: c.Id, ResultDigest: detail.Selection.ResultDigest },
                       })
                     }
                   >

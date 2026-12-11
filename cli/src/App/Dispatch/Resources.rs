@@ -4,7 +4,7 @@ use super::Invocation;
 use crate::{
     App::{
         Commands::Module,
-        Observe::{terminal, watch, watchCrons},
+        Observe::{Terminal, Watch, WatchCrons},
     },
     Ports::{Command, InputCommand, SessionCommand},
     Transport::Result,
@@ -12,113 +12,113 @@ use crate::{
 };
 use serde_json::Value;
 
-pub(super) async fn execute(invocation: &Invocation<'_>, module: Module) -> Result<Option<Value>> {
+pub(super) async fn Execute(Invocation: &Invocation<'_>, Module: Module) -> Result<Option<Value>> {
     let Invocation {
-        client,
-        noun,
-        locale,
-        submissionScope,
-        jsonMode,
+        Client,
+        Noun,
+        Locale,
+        SubmissionScope,
+        JsonMode,
         ..
-    } = *invocation;
-    match module {
+    } = *Invocation;
+    match Module {
         Module::Draft => {
-            let response = crate::ModelEditor::execute(
-                client,
-                submissionScope,
-                &crate::ModelEditor::directory()?,
-                crate::ModelEditor::parse(noun)?,
+            let Response = crate::ModelEditor::Execute(
+                Client,
+                SubmissionScope,
+                &crate::ModelEditor::Directory()?,
+                crate::ModelEditor::Parse(Noun)?,
             )
             .await?;
-            invocation.show(&response, views::draft)?;
+            Invocation.Show(&Response, views::Draft)?;
         }
-        Module::Candidate => invocation.show(
-            &crate::Candidates::execute(client, noun, invocation.text("session")?).await?,
-            views::candidates,
+        Module::Candidate => Invocation.Show(
+            &crate::Candidates::Execute(Client, Noun, Invocation.Text("Session")?).await?,
+            views::Candidates,
         )?,
         Module::Research => {
-            let mut action = crate::Research::parse(noun)?;
-            if let Some(session) = invocation.optional("session") {
-                action.setSession(session);
+            let mut Action = crate::Research::Parse(Noun)?;
+            if let Some(Session) = Invocation.Optional("Session") {
+                Action.SetSession(Session);
             }
-            research(invocation, action).await?;
+            Research(Invocation, Action).await?;
         }
         Module::Hook => {
-            invocation.show(&crate::Hooks::execute(client, noun).await?, views::hooks)?;
+            Invocation.Show(&crate::Hooks::Execute(Client, Noun).await?, views::Hooks)?;
         }
-        Module::Permission => invocation.show(
-            &crate::PermissionRules::execute(client, noun).await?,
-            views::permissionRules,
+        Module::Permission => Invocation.Show(
+            &crate::PermissionRules::Execute(Client, Noun).await?,
+            views::PermissionRules,
         )?,
-        Module::Mcp => invocation.show(&crate::Mcp::execute(client, noun).await?, views::mcp)?,
-        Module::Gateway => invocation.show(
-            &crate::Gateway::execute(client, noun).await?,
-            crate::Gateway::document,
+        Module::Mcp => Invocation.Show(&crate::Mcp::Execute(Client, Noun).await?, views::Mcp)?,
+        Module::Gateway => Invocation.Show(
+            &crate::Gateway::Execute(Client, Noun).await?,
+            crate::Gateway::Document,
         )?,
-        Module::Credential => invocation.show(
-            &crate::Gateway::executeCredential(client, noun, locale).await?,
-            crate::Gateway::document,
+        Module::Credential => Invocation.Show(
+            &crate::Gateway::ExecuteCredential(Client, Noun, Locale).await?,
+            crate::Gateway::Document,
         )?,
-        Module::Agent => invocation.show(
-            &crate::Agents::execute(
-                client,
-                noun,
-                invocation.text("session")?,
-                submissionScope,
-                locale,
-                jsonMode,
+        Module::Agent => Invocation.Show(
+            &crate::Agents::Execute(
+                Client,
+                Noun,
+                Invocation.Text("Session")?,
+                SubmissionScope,
+                Locale,
+                JsonMode,
             )
             .await?,
-            views::agents,
+            views::Agents,
         )?,
-        Module::Trigger => return Ok(Some(crate::Triggers::execute(client, noun).await?)),
-        Module::Memory => return memory(invocation).await,
-        Module::Cron => return cron(invocation).await,
-        Module::Input => return input(invocation).await,
-        Module::ClientApi => return super::ClientApi::execute(invocation).await,
+        Module::Trigger => return Ok(Some(crate::Triggers::Execute(Client, Noun).await?)),
+        Module::Memory => return Memory(Invocation).await,
+        Module::Cron => return Cron(Invocation).await,
+        Module::Input => return Input(Invocation).await,
+        Module::ClientApi => return super::ClientApi::Execute(Invocation).await,
     }
     Ok(None)
 }
-async fn research(invocation: &Invocation<'_>, action: crate::Research::Action) -> Result<()> {
-    let view =
-        crate::Research::execute(invocation.client, action, invocation.submissionScope).await?;
-    if invocation.jsonMode {
-        crate::Output::line(view.value);
+async fn Research(Invocation: &Invocation<'_>, Action: crate::Research::Action) -> Result<()> {
+    let View =
+        crate::Research::Execute(Invocation.Client, Action, Invocation.SubmissionScope).await?;
+    if Invocation.JsonMode {
+        crate::Output::Line(View.Value);
     } else {
-        crate::Output::show(&views::research(
-            &view,
-            invocation.locale,
-            crate::Output::columns(),
+        crate::Output::Show(&views::Research(
+            &View,
+            Invocation.Locale,
+            crate::Output::Columns(),
         )?);
     }
     Ok(())
 }
-async fn memory(invocation: &Invocation<'_>) -> Result<Option<Value>> {
-    let output = crate::SourceMemory::execute(
-        invocation.client,
-        invocation.noun,
-        invocation.submissionScope,
+async fn Memory(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
+    let Output = crate::SourceMemory::Execute(
+        Invocation.Client,
+        Invocation.Noun,
+        Invocation.SubmissionScope,
     )
     .await?;
-    match output {
-        crate::SourceMemory::Output::Data(data) => invocation.show(&data, views::sourceMemory)?,
+    match Output {
+        crate::SourceMemory::Output::Data(Data) => Invocation.Show(&Data, views::SourceMemory)?,
         crate::SourceMemory::Output::Run {
-            session,
-            run,
-            cursor,
-            detach,
+            Session,
+            Run,
+            Cursor,
+            Detach,
         } => {
             // The Run is the receipt of a durable submission, admitted as a `RunView`.
-            if detach || terminal(crate::Wire::text(&run, "state")?) {
-                invocation.show(&run, views::sourceMemory)?;
+            if Detach || Terminal(crate::Wire::Text(&Run, "State")?) {
+                Invocation.Show(&Run, views::SourceMemory)?;
             } else {
-                watch(
-                    invocation.client,
-                    invocation.locale,
-                    &session,
-                    cursor,
-                    Some(crate::Wire::text(&run, "id")?),
-                    invocation.jsonMode,
+                Watch(
+                    Invocation.Client,
+                    Invocation.Locale,
+                    &Session,
+                    Cursor,
+                    Some(crate::Wire::Text(&Run, "Id")?),
+                    Invocation.JsonMode,
                 )
                 .await?;
             }
@@ -127,95 +127,95 @@ async fn memory(invocation: &Invocation<'_>) -> Result<Option<Value>> {
     Ok(None)
 }
 /// A submission accepted by an embedded Host keeps the process observing.
-fn submits(invocation: &Invocation<'_>, verbs: &[&str]) -> bool {
-    invocation.client.isLocal() && verbs.contains(&invocation.command.verb)
+fn Submits(Invocation: &Invocation<'_>, Verbs: &[&str]) -> bool {
+    Invocation.Client.IsLocal() && Verbs.contains(&Invocation.Command.Verb)
 }
-async fn cron(invocation: &Invocation<'_>) -> Result<Option<Value>> {
+async fn Cron(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
     let Invocation {
-        client,
-        locale,
-        jsonMode,
+        Client,
+        Locale,
+        JsonMode,
         ..
-    } = *invocation;
-    let response = crate::Crons::execute(
-        client,
-        invocation.noun,
-        invocation.text("session")?,
-        invocation.submissionScope,
+    } = *Invocation;
+    let Response = crate::Crons::Execute(
+        Client,
+        Invocation.Noun,
+        Invocation.Text("Session")?,
+        Invocation.SubmissionScope,
     )
     .await?;
-    invocation.show(&response, views::crons)?;
-    if submits(invocation, &["create", "retry"]) {
-        let session = crate::Wire::text(&response, "sessionId")?;
-        if crate::Crons::foregroundWork(client, session).await? {
-            watchCrons(client, locale, session, jsonMode).await?;
+    Invocation.Show(&Response, views::Crons)?;
+    if Submits(Invocation, &["Create", "Retry"]) {
+        let Session = crate::Wire::Text(&Response, "SessionId")?;
+        if crate::Crons::ForegroundWork(Client, Session).await? {
+            WatchCrons(Client, Locale, Session, JsonMode).await?;
         }
     }
     Ok(None)
 }
-async fn input(invocation: &Invocation<'_>) -> Result<Option<Value>> {
+async fn Input(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
     let Invocation {
-        client,
-        locale,
-        jsonMode,
+        Client,
+        Locale,
+        JsonMode,
         ..
-    } = *invocation;
-    let mut response = crate::Inputs::execute(
-        client,
-        invocation.noun,
-        invocation.text("session")?,
-        invocation.submissionScope,
+    } = *Invocation;
+    let mut Response = crate::Inputs::Execute(
+        Client,
+        Invocation.Noun,
+        Invocation.Text("Session")?,
+        Invocation.SubmissionScope,
     )
     .await?;
-    if submits(invocation, &["send", "retry"]) {
-        let session = crate::Wire::text(&response, "sessionId")?.to_owned();
-        response = awaitLocalInput(invocation, &session, response).await?;
-        if let Some(run) = response["runId"].as_str() {
-            watch(client, locale, &session, 0, Some(run), jsonMode).await?;
+    if Submits(Invocation, &["Send", "Retry"]) {
+        let Session = crate::Wire::Text(&Response, "SessionId")?.to_owned();
+        Response = AwaitLocalInput(Invocation, &Session, Response).await?;
+        if let Some(Run) = Response["RunId"].as_str() {
+            Watch(Client, Locale, &Session, 0, Some(Run), JsonMode).await?;
             return Ok(None);
         }
     }
-    if !jsonMode
-        && response
-            .get("pending")
-            .is_none_or(|pending| pending.is_array())
+    if !JsonMode
+        && Response
+            .get("Pending")
+            .is_none_or(|Pending| Pending.is_array())
     {
-        crate::Output::line(crate::Inputs::format(&response, locale)?);
+        crate::Output::Line(crate::Inputs::Format(&Response, Locale)?);
         return Ok(None);
     }
-    Ok(Some(response))
+    Ok(Some(Response))
 }
 /// Follows a queued input on an embedded Host until a Run takes it, the
 /// queue blocks, or the Session stops being active.
-async fn awaitLocalInput(
-    invocation: &Invocation<'_>,
-    session: &str,
-    mut input: Value,
+async fn AwaitLocalInput(
+    Invocation: &Invocation<'_>,
+    Session: &str,
+    mut Input: Value,
 ) -> Result<Value> {
-    let client = invocation.client;
-    let id = crate::Wire::text(&input, "id")?.to_owned();
-    while input["state"] == "pending" {
-        let queue = client
-            .request(Command::Input(InputCommand::List {
-                session: session.into(),
+    let Client = Invocation.Client;
+    let Id = crate::Wire::Text(&Input, "Id")?.to_owned();
+    while Input["State"] == "Pending" {
+        let Queue = Client
+            .Request(Command::Input(InputCommand::List {
+                Session: Session.into(),
             }))
             .await?;
-        if queue.get("blockedReason").is_some() {
+        if Queue.get("BlockedReason").is_some() {
             break;
         }
-        let snapshot = client
-            .request(Command::Session(SessionCommand::Snapshot(session.into())))
+        let Snapshot = Client
+            .Request(Command::Session(SessionCommand::Snapshot(Session.into())))
             .await?;
-        if snapshot["session"]["state"] != "active" {
+        if Snapshot["Session"]["State"] != "Active" {
             break;
         }
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        input = client
-            .request(Command::Input(InputCommand::Get {
-                session: session.into(),
-                id: id.clone(),
+        Input = Client
+            .Request(Command::Input(InputCommand::Get {
+                Session: Session.into(),
+                Id: Id.clone(),
             }))
             .await?;
     }
-    Ok(input)
+    Ok(Input)
 }

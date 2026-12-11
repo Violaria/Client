@@ -1,8 +1,8 @@
 import { object } from './editor.ts';
 
 /**
- * How one value of a node mapping is produced. The Runtime reads `{$input}` from the workflow input,
- * `{$step, pointer}` from a committed node output and `{$literal}` verbatim; other objects and arrays are walked.
+ * How one value of a node mapping is produced. The Runtime reads `{$Input}` from the workflow input,
+ * `{$Step, pointer}` from a committed node output and `{$Literal}` verbatim; other objects and arrays are walked.
  */
 export type Mode = 'none' | 'input' | 'step' | 'text' | 'number' | 'boolean' | 'null' | 'object' | 'array' | 'json';
 
@@ -16,10 +16,10 @@ export function modeOf(value: unknown, optional: boolean): Mode {
   if (Array.isArray(value)) return 'array';
   if (!object(value)) return 'json';
   const keys = Object.keys(value);
-  if ('$input' in value) return keys.length === 1 && typeof value.$input === 'string' ? 'input' : 'json';
-  if ('$step' in value)
-    return keys.length === 2 && typeof value.$step === 'string' && typeof value.pointer === 'string' ? 'step' : 'json';
-  if ('$literal' in value) return 'json';
+  if ('$Input' in value) return keys.length === 1 && typeof value.$Input === 'string' ? 'input' : 'json';
+  if ('$Step' in value)
+    return keys.length === 2 && typeof value.$Step === 'string' && typeof value.Pointer === 'string' ? 'step' : 'json';
+  if ('$Literal' in value) return 'json';
   return 'object';
 }
 
@@ -35,13 +35,13 @@ export function pointers(schema: unknown, prefix = '', depth = 0, into: string[]
   return into;
 }
 
-/** Nodes a mapping reads through `{$step}`, which the Runtime adds to the node's dependencies. */
+/** Nodes a mapping reads through `{$Step}`, which the Runtime adds to the node's dependencies. */
 export function referencedSteps(value: unknown, into = new Set<string>(), depth = 0): Set<string> {
   if (depth > 32) return into;
   if (Array.isArray(value)) value.forEach((item) => referencedSteps(item, into, depth + 1));
   else if (object(value)) {
-    if ('$literal' in value || '$input' in value) return into;
-    if (typeof value.$step === 'string') into.add(value.$step);
+    if ('$Literal' in value || '$Input' in value) return into;
+    if (typeof value.$Step === 'string') into.add(value.$Step);
     else Object.values(value).forEach((item) => referencedSteps(item, into, depth + 1));
   }
   return into;

@@ -28,14 +28,14 @@ sessionId = ID sessionis
 runId = ID exsecutionis
 approvalId = ID permissionis
 message = Nuntius
-recipe = Formula
+recipe = Agens
 revision = Revisio
 workspace = Spatium operis in ministro
 binding = Nexus exemplaris
 instance = Instantia ministrans
 prompt = Praeceptum
 capability = Facultas
-decision = Decretum: approve vel deny
+decision = Decretum: Approve vel Deny
 kind = Genus configurationis
 identifier = ID configurationis
 file = Fasciculus JSON publicandus
@@ -59,25 +59,25 @@ emptySessions = Nullae adhuc sessiones.
 emptyMessages = Nuntium mitte ut exsecutio incipiat.
 selectSession = Sessionem elige vel crea.
 executionLocation = Instrumenta in spatio operis a ministro permisso exsequuntur.
-sessionCreated = Sessio creata: { $session }
-sessionSelected = Sessio electa: { $session }
-runAccepted = Exsecutio accepta: { $run }
-runEnded = Exsecutio { $run }: { $state }
-runLabel = Exsecutio { $run }
-approvalPending = Permissio { $approval } decretum exspectat.
-approvalInstruction = Utere armillary approval decide { $approval } approve vel deny.
+sessionCreated = Sessio creata: { $Session }
+sessionSelected = Sessio electa: { $Session }
+runAccepted = Exsecutio accepta: { $Run }
+runEnded = Exsecutio { $Run }: { $State }
+runLabel = Exsecutio { $Run }
+approvalPending = Permissio { $Approval } decretum exspectat.
+approvalInstruction = Utere armillary Approval Decide { $Approval } Approve vel Deny.
 languageSaved = Lingua interfaciei servata est.
 disconnected = Nexus solutus est. Sessio adhuc a ministro administratur.
 connected = Coniunctum
-unknownError = Operatio defecit. Signum diagnosticum: { $code }
-invalidError = Petitio invalida est. Signum diagnosticum: { $code }
-notFoundError = Res petita non exstat. Signum diagnosticum: { $code }
-conflictError = Operatio cum statu praesenti discrepat. Signum diagnosticum: { $code }
-limitError = Petitio limitem excedit. Signum diagnosticum: { $code }
-unsupportedError = Hic hospes operationem non sustinet. Signum diagnosticum: { $code }
-unavailableError = Ministerium ad tempus non praesto est. Signum diagnosticum: { $code }
-timeoutError = Operatio tempus excessit. Signum diagnosticum: { $code }
-connectionError = Cum Armillarium apud { $server } coniungi non potest.
+unknownError = Operatio defecit. Signum diagnosticum: { $Code }
+invalidError = Petitio invalida est. Signum diagnosticum: { $Code }
+notFoundError = Res petita non exstat. Signum diagnosticum: { $Code }
+conflictError = Operatio cum statu praesenti discrepat. Signum diagnosticum: { $Code }
+limitError = Petitio limitem excedit. Signum diagnosticum: { $Code }
+unsupportedError = Hic hospes operationem non sustinet. Signum diagnosticum: { $Code }
+unavailableError = Ministerium ad tempus non praesto est. Signum diagnosticum: { $Code }
+timeoutError = Operatio tempus excessit. Signum diagnosticum: { $Code }
+connectionError = Cum Armillarium apud { $Server } coniungi non potest.
 authError = Authenticatio defecit. Clavem et originem navigatoris inspice.
 configError = Configuratio deest, invalida est, aut revisiones inter se discrepant.
 permissionError = Haec operatio non permittitur.
@@ -128,13 +128,13 @@ save = Servare
 reset = Adumbrationem restituere
 reasoning = Cogitatio
 reconnect = Nexus restituitur…
-sessionCount = { $count ->
+sessionCount = { $Count ->
     [1] 1 sessio
-   *[other] { $countText } sessiones
+   *[other] { $CountText } sessiones
     }
-cliExamples = Creare: armillary session create --recipe Local --workspace Project
-    Mittere: armillary run start SESSION "Salve"
-    Observationem resumere: armillary session watch SESSION
+cliExamples = Creare: armillary Session Create --Recipe Local --Workspace Project
+    Mittere: armillary Run Start SESSION "Salve"
+    Observationem resumere: armillary Session Watch SESSION
     Sessio in hospite pergit postquam hic cliens exit.
 confirmClose = Hanc sessionem occludere et opera eius revocare?
 roleUser = Tu
@@ -143,8 +143,8 @@ roleTool = Instrumentum
 attemptOf = ID exsecutionis interruptae quam hic conatus continuat
 retry = Novum conatum incipere
 localConfig = Hospitem insitum hoc archivo configurationis expresso exsequi
-localMode = Hospes localis · configuratio: { $config }; instrumenta in hac machina exsequuntur.
-remoteMode = Hospes remotus · { $server }; instrumenta in eius spatio operis permisso exsequuntur.
+localMode = Hospes localis · configuratio: { $Config }; instrumenta in hac machina exsequuntur.
+remoteMode = Hospes remotus · { $Server }; instrumenta in eius spatio operis permisso exsequuntur.
 localStopped = Hospes localis sistitur et status operis interrupti servatur.
 localApproval = Hanc invocationem instrumenti probas? y scribe et Enter preme ut probes; cetera responsa negant.
 localDetachError = Exsecutio localis a terminali seiungi non potest. Ad opera in recessu Armillarium coniunge.
@@ -162,7 +162,7 @@ resynchronized = Imago sessionis iterum lecta est. Historia servata restituta es
 
 tui = Terminale interactivum aperire
 tuiKeys = Fasciculus JSON clavium
-tuiTty = Modus interactivus terminale ad ingressum et exitum requirit; --json adhiberi non potest.
+tuiTty = Modus interactivus terminale ad ingressum et exitum requirit; --Json adhiberi non potest.
 tuiHint = F1 Auxilium · F2 Sessiones · F6 Approbationes · F7 Opera
 tuiNewline = Nova Linea
 tuiNoMatches = Nulla Congruentia
@@ -201,11 +201,11 @@ tuiSelectKeys = ↑/↓: eligere · Enter: aperire · Esc: redire
 tuiCommandError = Mandatum vel Argumenta Invalida. Scribe / ut Mandata Invenias.
 tuiHelpCommands = Scribe / ut Mandata Artesque Sessionis Invenias. Utere // pro Virgula Litterali.
 tuiIdle = Paratum
-tuiObservationStopped = Observatio cessavit; /session select ID eam iterum aperit.
+tuiObservationStopped = Observatio cessavit; /session Select ID eam iterum aperit.
 tuiPrivateState = Repositorium adumbrationis vel historiae non praesto est aut ab alio terminali tenetur.
 herdrReportError = Status interfaciei ad herdr nuntiari non potuit. Nuntiatio in hoc cursu desiit.
 tuiEmptyHelp = F2 Sessionem Continua · F2 Deinde n Sessionem Crea
-tuiReturnHelp = Utere /session select . ut ad sessionem novissime electam redeas.
+tuiReturnHelp = Utere /session Select . ut ad sessionem novissime electam redeas.
 tuiHistory = Historia colloquii
 tuiTools = Instrumentorum singula
 tuiNoRun = Nulla exsecutio activa est quae interrumpatur.
@@ -228,7 +228,7 @@ approvalPreviewError = Approbatio praemonstrationem mutationis ostensam confirma
 toolGlob = Fasciculos invenire
 toolGrep = Textum quaerere
 toolExec = Mandatum exsequi
-toolProcessIsolated = { $tool } (processus separatus, sine harena clausa)
+toolProcessIsolated = { $Tool } (processus separatus, sine harena clausa)
 commandPreview = Praevisio mandati
 commandProgram = Programma
 commandArguments = Argumenta (series ordinata)
@@ -251,7 +251,7 @@ commandStderr = Exitus errorum
 commandTruncated = Exitus decurtatus
 commandChanged = Identitas exsecutionis mutata est. Mandatum denuo para et approba.
 commandTimeoutError = Mandatum tempus excessit. Effectus examina antequam hunc cursum componas.
-commandApprovalRequired = Exec approbationem in permissionibus formulae requirit.
+commandApprovalRequired = Exec approbationem in permissionibus Agentis requirit.
 searchPatternError = Forma quaesita invalida aut nimis complexa est.
 
 jobs = Opera in recessu
@@ -267,14 +267,14 @@ jobPreview = Praevisio operis mittendi
 jobKind = Genus exsecutoris
 jobAccepted = Opus acceptum; eventus exsecutionis separatim servatur.
 jobPendingResult = Eventus exsecutionis nondum confirmatus est.
-jobWaitingWorkspace = Spatium operis exspectat ab { $since }
-jobWaitingWorkspaceJob = Spatium operis exspectat, quod opus { $job } tenet, ab { $since }
-jobWaitingWorkspaceOtherSession = Spatium operis exspectat, quod opus alterius sessionis tenet, ab { $since }
-jobWaitingWorkspaceRun = Spatium operis exspectat, quo instrumentum exsecutionis utitur, ab { $since }
-jobWaitingWorkspaceExternal = Spatium operis exspectat, quod alius processus tenet, ab { $since }
-jobWaitingSessionQuota = Exspectat: haec sessio finem operum currentium attigit, ab { $since }
-jobWaitingPrincipalQuota = Exspectat: persona finem operum currentium attigit, ab { $since }
-jobWaitingHostCapacity = Locum liberum operis in Host exspectat, ab { $since }
+jobWaitingWorkspace = Spatium operis exspectat ab { $Since }
+jobWaitingWorkspaceJob = Spatium operis exspectat, quod opus { $Job } tenet, ab { $Since }
+jobWaitingWorkspaceOtherSession = Spatium operis exspectat, quod opus alterius sessionis tenet, ab { $Since }
+jobWaitingWorkspaceRun = Spatium operis exspectat, quo instrumentum exsecutionis utitur, ab { $Since }
+jobWaitingWorkspaceExternal = Spatium operis exspectat, quod alius processus tenet, ab { $Since }
+jobWaitingSessionQuota = Exspectat: haec sessio finem operum currentium attigit, ab { $Since }
+jobWaitingPrincipalQuota = Exspectat: persona finem operum currentium attigit, ab { $Since }
+jobWaitingHostCapacity = Locum liberum operis in Host exspectat, ab { $Since }
 jobOutputIncomplete = Exitus fortasse imperfectus est.
 jobEmpty = Nulla opera in hac sessione.
 jobMore = Opera antiquiora
@@ -300,34 +300,34 @@ artifactDownload = Exitum extrahere
 artifactExport = Artefactum sessionis exportare
 artifactImport = Fasciculum Mediorum Importare
 artifactMediaFile = Documentum PNG, JPEG vel WAV
-artifactImported = Fasciculus mediorum { $id } importatus est.
+artifactImported = Fasciculus mediorum { $Id } importatus est.
 mediaAttachments = Media Sessionis
 mediaType = Forma Mediorum
 mediaPreview = Praevisio
 messageAttachments = Adiuncta nuntii
-messageAttachmentsMore = { $count ->
+messageAttachmentsMore = { $Count ->
     [1] adiunctum unum praeterea
-   *[other] adiuncta { $countText } praeterea
+   *[other] adiuncta { $CountText } praeterea
     }
 messageAttachment = Adiunctum
 mediaOlder = Media Antiquiora
 artifactId = Index artefacti
 artifactFile = Via novi documenti
-artifactSaved = Exitus servatus: { $path }
+artifactSaved = Exitus servatus: { $Path }
 
 configForm = Forma
 configJson = JSON
 configNew = Novum
-configNewKind = Adde ad { $kind }
+configNewKind = Adde ad { $Kind }
 configDiscard = Mutationes abice
 configEffect = Sessiones exstantes praecepta creationis retinent.
 frozenConfiguration = Configuratio Fixa
 snapshotScope = Inspicere
 snapshotSession = Sessio
-snapshotRun = Cursus { $id }
+snapshotRun = Cursus { $Id }
 snapshotUnavailable = Imago cursus legi non potuit.
-snapshotControlsScope = In modello principali, valores formula fixi praevalent, deinde valores cursus, deinde sessionis. Ceteri ex formula modelli sumuntur.
-snapshotPinnedControls = Valores Formula Fixi
+snapshotControlsScope = In modello principali, valores ab Agente fixi praevalent, deinde valores cursus, deinde sessionis. Ceteri ex formula modelli sumuntur.
+snapshotPinnedControls = Valores ab Agente Fixi
 snapshotRunControls = Valores Huius Cursus
 snapshotSessionControls = Valores Sessionis
 snapshotNoPrompt = Instructio Expresse Omissa
@@ -345,6 +345,7 @@ contextComposition = Compositio Introitus Logici
 contextMessageBytes = Textus Nuntiorum
 contextToolExchangeBytes = Argumenta et Eventus Instrumentorum
 contextToolDefinitionBytes = Definitiones Instrumentorum
+contextToolSizes = Magnitudo Cuiusque Definitionis Instrumenti
 configPublished = Servatum.
 configConflict = Versio mutata est. Adumbratio servata est; versionem novissimam elige antequam novam componas.
 configUncertain = Publicatio nondum confirmata est. Petitio ipsa servata est; exitum verifica aut eandem versionem iterum mitte.
@@ -356,9 +357,9 @@ configUnsupported = Hanc structuram per JSON compone. Omnes campi originales ser
 configAdd = Campum addere
 configAddItem = Rem addere
 configKey = Nomen campi
-configOptional = Definire { $name }
+configOptional = Definire { $Name }
 configRequired = Necessarium
-configInvalidFields = Campos verifica: { $paths }
+configInvalidFields = Campos verifica: { $Paths }
 configSelect = Versionem eligere
 configSaved = Mutationes nondum servatae in hac tabella navigatoris manent.
 fieldId = ID configurationis
@@ -377,7 +378,7 @@ fieldCapabilities = Facultates
 fieldCapability = Facultas
 fieldModelBinding = Vinculum colloquii
 fieldModelRoute = Exemplar
-fieldDisplayName = Nomen ostensum
+fieldDisplayName = Nomen
 fieldCapabilityBindings = Vincula facultatum nominata
 fieldPrompts = Vincula instructionum
 fieldPermissions = Permissiones
@@ -427,8 +428,8 @@ workflowCanvasInput = In Forma Vel JSON Unicuique Nodo Identificatorium Unicum D
 workflowNodeKind = Genus Nodi
 workflowAddNode = Nodum Adde
 workflowRemoveNode = Nodum Remove
-workflowNodeTimeout = { $seconds } s
-workflowNodeAttempts = Ad summum { $count } conatus
+workflowNodeTimeout = { $Seconds } s
+workflowNodeAttempts = Ad summum { $Count } conatus
 workflowNodeConditional = Sub condicione
 workflowInspector = Nodus processus
 workflowInspectorEmpty = Nodum elige ut hic eum emendes.
@@ -444,7 +445,7 @@ activityTool = Invocatio instrumenti
 activityPath = Via gradus
 activityReserved = Signa reservata
 activityUsed = Signa consumpta
-activityKeys = n: pagina sequens · r: ab initio renovare · Esc: occludere · a: hoc iter approba · /workflow reconcile JOB SEQUENCE FILE
+activityKeys = n: pagina sequens · r: ab initio renovare · Esc: occludere · a: hoc iter approba · /workflow Reconcile JOB SEQUENCE FILE
 fieldModelBindings = Vincula exemplarium auxiliarium
 fieldTools = Instrumenta nodo permissa
 fieldMaxTokensPerTurn = Signa exitus per conversionem
@@ -453,7 +454,7 @@ workflowReconcile = Exitum instrumenti investigatum perscribe
 workflowReconcileFile = Fasciculus JSON cum ToolResult et nota investigationis
 workflowReconcileHint = Effectus incertus est. Mutationem investiga, exitum perscribe, deinde cursum explicite resume.
 workflowReconcileResult = ToolResult investigatum (JSON)
-workflowApprovalScope = Opus { $job } · Iter { $path } · Conatus { $attempt }
+workflowApprovalScope = Opus { $Job } · Iter { $Path } · Conatus { $Attempt }
 activitySequence = Numerus actionis
 
 stateWaiting = Exspectans
@@ -469,7 +470,7 @@ workflowWaitDeadline = Terminus
 workflowWaitTimer = Exspectatio temporis
 workflowWaitSignal = Signum nominatum
 workflowWaitHint = Exspectatio locum executionis liberat. Horologia localia tantum dum Armillary currit procedunt.
-workflowSignalCommand = /workflow signal JOB FILE
+workflowSignalCommand = /workflow Signal JOB FILE
 workflowSignalError = Haec exspectatio signum accipere non potest. Nomen, clavem, terminum et statum inspice.
 fieldWaitSeconds = Mora (secunda)
 
@@ -540,11 +541,11 @@ inputRetry = Submissionem ordinatam repete
 inputPending = Submissio ordinata incerta
 inputId = Identificator nuntii
 inputQueueHelp = Nuntii ordinati in hac sessione aguntur. Mora ordinem servat; clausura nuntios pendentes retrahit. Post reinitium resumendum est. Cursu revocato ordo manet.
-inputHold = Ordo retentus: { $code }
+inputHold = Ordo retentus: { $Code }
 inputEmpty = Nulli nuntii pendentes
-inputAccepted = Nuntius acceptus: { $id }
+inputAccepted = Nuntius acceptus: { $Id }
 inputError = Actio ordinis nuntiorum perfici non potuit.
-inputCommands = /input list: ordo · /input send now|next|later TEXT: adde · /input withdraw ID: retrahe ad adumbrationem · /input retry: petitionem pristinam repete. Dum cursus agitur, nuntius post instrumenta praesentia traditur. /attach VIA: imaginem, PDF aut WAV nuntio proximo adiunge · /attach: adiuncta ostende · /detach: ea remove.
+inputCommands = /input List: ordo · /input Send Now|Next|Later TEXT: adde · /input Withdraw ID: retrahe ad adumbrationem · /input Retry: petitionem pristinam repete. Dum cursus agitur, nuntius post instrumenta praesentia traditur. /attach VIA: imaginem, PDF aut WAV nuntio proximo adiunge · /attach: adiuncta ostende · /detach: ea remove.
 stateConsumed = Traditus
 stateWithdrawn = Retractus
 inputKeys = Sur/Deor: elige · w: retrahe ad adumbrationem · Esc: redi
@@ -560,7 +561,7 @@ cronFires = Historia missionum
 cronPending = Creatio ordinationis nondum confirmata
 cronRetry = Petitionem pristinam repete
 cronEmpty = Nullae ordinationes
-cronCommands = /cron list · /cron create JSON · /cron delete ID · /cron decide ID run/skip · /cron fires ID [before] · /cron retry
+cronCommands = /cron List · /cron Create JSON · /cron Delete ID · /cron Decide ID Run/Skip · /cron Fires ID [before] · /cron Retry
 cronNext = Proxima occasio (Unix ms)
 cronNominal = Tempus statutum (Unix ms)
 cronDurable = Post Host reinitiatum servatur; sessio resumenda est
@@ -574,8 +575,8 @@ cronFold = Hora repetita
 cronExpiry = Finis (Unix ms; 0 = nullus, vacuum = norma)
 cronRun = Mandatum praeteritum mitte
 cronSkip = Mandatum praeteritum omitte
-cronAccepted = Ordinatio recepta: { $id }
-cronSource = Nuntius temporis statuti · { $id }
+cronAccepted = Ordinatio recepta: { $Id }
+cronSource = Nuntius temporis statuti · { $Id }
 cronForeground = Hic Host localis ordinationes sessionis administrat. Apertum tene; Ctrl-C eum sistit.
 cronError = Operatio ordinationis defecit. Statum inspice; si receptio incerta est, petitionem pristinam repete.
 stateScheduled = Ordinatum
@@ -592,7 +593,7 @@ fieldArgumentHint = Indicium argumentorum
 fieldDisableModelInvocation = Invocationem per exemplar prohibere
 
 skillCommands = Artes sessionis
-skillCommandsHelp = Ad artem alligatam vocandam scribe /alias argumenta; ad textum literalem scribe //. In terminali /skill list artes enumerat; mandata localia praeferuntur.
+skillCommandsHelp = Ad artem alligatam vocandam scribe /alias argumenta; ad textum literalem scribe //. In terminali /skill List artes enumerat; mandata localia praeferuntur.
 skillCommandsEmpty = Huic sessioni nullae artes ab usore vocandae alligatae sunt.
 skillCommandError = Mandatum artis non praesto est aut invalidum est. Artes sessionis et argumenta inspice; ad textum literalem scribe //.
 fieldUserInvocable = Invocationem ab usore permittere
@@ -605,7 +606,7 @@ contextSourceVllmRender = Enumeratio nativa vLLM
 contextSourceVllmLowerBound = Limes inferior excessus vLLM (numerus non exactus)
 contextSourceEstimate = Aestimatio UTF-8
 contextSourceProvider = Numeratio provisoris
-contextDetail = Ingressus { $input } · exitus reservatus { $output } · limes { $limit } · spatium ingressus reliquum { $remaining }
+contextDetail = Ingressus { $Input } · exitus reservatus { $Output } · limes { $Limit } · spatium ingressus reliquum { $Remaining }
 contextBlocked = Limes contextus excessus
 fieldContextMeter = Mensura contextus
 
@@ -614,42 +615,42 @@ compactInstructions = Praecepta summarii (ad libitum)
 compactHelp = Utere /compact [praecepta] ad contextum priorem contrahendum. Historia integra servatur.
 autocompactOption = Fenestra contractionis automaticae huius tantum initii, ut 600k vel 1M
 autocompactHelp = Utere /autocompact ad fenestram contractionis automaticae videndam; /autocompact 600k fenestram exemplaris praesentis servat; /autocompact auto eam automaticam reddit.
-autocompactInvalid = Fenestra contractionis { $value } non agnoscitur: da saltem 100K signa, ut 600000, 600k vel 1M.
-autocompactRaised = ARMILLARY_AUTO_COMPACT_WINDOW est { $value }, infra 100K; valet 100K.
-autocompactShow = Fenestra contractionis automaticae est { $window } ({ $source }); contractio incipit ad { $trigger } signa ingressus.
-autocompactPinned = Fenestra contractionis automaticae est { $window } ({ $source }).
+autocompactInvalid = Fenestra contractionis { $Value } non agnoscitur: da saltem 100K signa, ut 600000, 600k vel 1M.
+autocompactRaised = ARMILLARY_AUTO_COMPACT_WINDOW est { $Value }, infra 100K; valet 100K.
+autocompactShow = Fenestra contractionis automaticae est { $Window } ({ $Source }); contractio incipit ad { $Trigger } signa ingressus.
+autocompactPinned = Fenestra contractionis automaticae est { $Window } ({ $Source }).
 autocompactUnknown = Sessio nondum mensuram contextus habet; fenestra post proximam petitionem ostenditur.
 autocompactNoModel = Sessio nondum mensuram contextus habet; exemplar statuendum ignotum est.
-autocompactSaved = Fenestra contractionis automaticae { $model } est { $window } a proximo cursu.
-autocompactCleared = Fenestra contractionis automaticae { $model } iterum automatica est.
-autocompactOverridden = Fenestra huius initii, { $window } ({ $source }), huic praecepto praevalet.
+autocompactSaved = Fenestra contractionis automaticae { $Model } est { $Window } a proximo cursu.
+autocompactCleared = Fenestra contractionis automaticae { $Model } iterum automatica est.
+autocompactOverridden = Fenestra huius initii, { $Window } ({ $Source }), huic praecepto praevalet.
 compactionSourceEnvironment = variabilis ambitus
 compactionSourceLaunch = signum initii
-compactionSourceAgent = definitio Agentis
+compactionSourceAgent = definitio Subagentis
 compactionSourceModel = praeceptum exemplaris
 compactionSourceGlobal = praeceptum universale
 compactionSourceBinding = praefinitum vinculi
 compactionSourceAuto = automatica
-contextCompaction = Fenestra contractionis automaticae { $window } ({ $source }); contractio incipit ad { $trigger } signa ingressus
+contextCompaction = Fenestra contractionis automaticae { $Window } ({ $Source }); contractio incipit ad { $Trigger } signa ingressus
 sessionSettings = Praecepta sessionis
-settingsModelWindow = Fenestra contractionis automaticae { $model }
+settingsModelWindow = Fenestra contractionis automaticae { $Model }
 settingsGlobalWindow = Fenestra contractionis automaticae universalis
 settingsIdleCompaction = Contrahe dum Sessio ultra vitam memoriae promptae quiescit
 settingsWindowAuto = Redde automaticam
 settingsModelControls = Parametri exemplaris
-settingsTunedCount = { $count } temperati
+settingsTunedCount = { $Count } temperati
 settingsControlsDefault = Hi parametri defalta praebitoris adhibent
-settingsControlRange = Ambitus { $minimum }–{ $maximum }
-settingsControlCandidates = Solum { $models } adhibent
-settingsControlRemove = Defaltum restitue · { $name }
+settingsControlRange = Ambitus { $Minimum }–{ $Maximum }
+settingsControlCandidates = Solum { $Models } adhibent
+settingsControlRemove = Defaltum restitue · { $Name }
 settingsControlsReset = Omnia defalta restitue
-settingsControlInvalid = { $name } valorem { $value } non accipit.
+settingsControlInvalid = { $Name } valorem { $Value } non accipit.
 settingsControlDefault = Defaltum
 settingsInstructions = Praecepta sessionis
 settingsInstructionsMode = Locus praeceptorum
-settingsInstructionsAppend = Post promptum formulae adde
-settingsInstructionsReplace = Promptum formulae substitue
-settingsInstructionsCount = { $count } / { $maximum } litterae
+settingsInstructionsAppend = Post promptum Agentis adde
+settingsInstructionsReplace = Promptum Agentis substitue
+settingsInstructionsCount = { $Count } / { $Maximum } litterae
 settingsInstructionsClear = Praecepta dele
 settingsSessionIdle = Contractio otiosa huius sessionis
 settingsIdleFollow = Optionem usoris sequere
@@ -661,24 +662,24 @@ approvalModeApproveAll = Omnia proba
 approvalModeTurnOn = Omnia proba: petitiones huius sessionis statim probantur; permissiones manent
 approvalModeTurnOff = Omnia proba desinit: petitiones posteriores sententiam exspectant
 approvalAutomatic = Sponte probatum
-approvalModeSet = Modus probandi: { $mode }
+approvalModeSet = Modus probandi: { $Mode }
 approvalModeAsk = Singula roga
-approvalModeHelp = /approve auto modum automatum init, /approve all omnia probat, /approve ask ad singula roganda redit, /plan modum consilii init; Shift+Tab per omnes transit
+approvalModeHelp = /approve Auto modum automatum init, /approve All omnia probat, /approve Ask ad singula roganda redit, /plan modum consilii init; Shift+Tab per omnes transit
 approvalModeOption = Omnia proba: sessio aperta et sessiones hoc initio creatae petitiones sponte probant
 autoModeOption = Modus automatus: in sessione aperta et sessionibus hoc initio creatis exemplar petitiones iudicat
 approvalModes = Modus probandi
 approvalModeAuto = Modus automatus
 approvalModeAutoOn = Modus automatus: petitiones quas exemplar tutas iudicat probantur; ceterae sententiam exspectant
 approvalModeAutoOff = Modus automatus desinit: petitiones posteriores sententiam exspectant
-approvalJudgment = Modus automatus tibi reliquit: { $reason }
+approvalJudgment = Modus automatus tibi reliquit: { $Reason }
 anonymousSession = Anonyma
 anonymousSessionOption = Sessio anonyma
 anonymousSessionHint = Sessio anonyma in indicibus sessionum et monitis non apparet, memoriam non scribit, et clausa cum adiunctis deletur; post horam sine cliente coniuncto clauditur
 anonymousSessionOwner = Sessio anonyma
 anonymousOption = Anonyma: sessiones hoc initio creatae anonymae sunt; terminali relicto sessiones anonymae in eo ostensae clauduntur et delentur
 tuiSettingsKeys = ↑/↓ elige · Enter muta · Delete defaltum · Esc occlude
-settingsControlChoices = Optiones: { $values }
-settingsHelp = /settings optiones sessionis ostendit et mutat; /set nomen valor parametrum exemplaris statuit, /set nomen default defaltum restituit; /instructions textus praecepta sessionis statuit, /instructions replace textus promptum formulae substituit, /instructions clear praecepta delet.
+settingsControlChoices = Optiones: { $Values }
+settingsHelp = /settings optiones sessionis ostendit et mutat; /set nomen valor parametrum exemplaris statuit, /set nomen default defaltum restituit; /instructions textus praecepta sessionis statuit, /instructions replace textus promptum Agentis substituit, /instructions clear praecepta delet.
 controlTemperature = Temperatura
 controlTopP = Top P
 controlTopK = Top K
@@ -692,14 +693,14 @@ controlFrequencyPenalty = Poena frequentiae
 controlRepetitionPenalty = Poena repetitionis
 compactionSettingsSaved = Praecepta contractionis servata sunt et a proximo cursu valent.
 compactDone = Contextus contractus
-compactDetail = Signa ingressus: { $before } → { $after }; nuntii servati: { $retained }.
+compactDetail = Signa ingressus: { $Before } → { $After }; nuntii servati: { $Retained }.
 compactHistory = Historia colloquii integra servatur.
 compactRetry = Repetitio praecepta contractionis priora servat.
 errorCompaction = Contractio contextus non perfecta est. Contextus prior servatur.
 compactKeepRounds = Circuitus API recentes servandi
 compactMaxTokens = Limes signorum summarii
 compactSummaryRoute = Via summarii
-compactSummaryModel = Summarium a { $model } scriptum est.
+compactSummaryModel = Summarium a { $Model } scriptum est.
 
 automaticCompact = Contractio automatica contextus
 automaticCompactOrigin = Contextus automatice contractus
@@ -708,14 +709,14 @@ automaticCompactStarted = Summarium paratur
 automaticCompactCommitted = Summarium servatum; opus pergit
 automaticCompactFailed = Summarium defecit; contextus prior servatus
 automaticCompactInterrupted = Summarium interruptum; contextus prior servatus
-automaticCompactDetail = Ingressus { $input } / limen { $threshold }; exitus reservatus { $reserved }, deductus { $charged }; defectus continui { $failures }.
+automaticCompactDetail = Ingressus { $Input } / limen { $Threshold }; exitus reservatus { $Reserved }, deductus { $Charged }; defectus continui { $Failures }.
 automaticCompactReset = Limite defectuum continuo attingendo, conatus automatici cessant. Contractio manualis prospera numerum restituit.
 automaticCompactHeadroom = Spatium ingressus reservatum (signa)
 automaticCompactAttempts = Maximi conatus per cursum
 automaticCompactFailures = Limes defectuum continuorum
 
 chunkedCompact = Summarium per partes
-chunkedDetail = Petitiones summarii: { $count }; octeti fontis tractati: { $bytes }; signa summarii tota: { $tokens }.
+chunkedDetail = Petitiones summarii: { $Count }; octeti fontis tractati: { $Bytes }; signa summarii tota: { $Tokens }.
 chunkedMaxCalls = Maximae petitiones summarii
 chunkedMaxOutput = Summa signorum summarii
 chunkedMaxSource = Maximi octeti fontis
@@ -737,39 +738,39 @@ memoryStoreParameters = Parametri conservationis
 memoryRetrievalParameters = Parametri inquisitionis
 memoryIndexLines = Limes versuum indicis
 memoryIndexBytes = Limes octetorum UTF-8 indicis
-memoryIndex = { $alias } · { $space } · versio documenti { $revision } · { $bytes } octeti fontis
+memoryIndex = { $Alias } · { $Space } · versio documenti { $Revision } · { $Bytes } octeti fontis
 memoryTruncated = Index decurtatus; documentum lege ad totum textum.
 memoryMissing = Index deest vel deletus est.
-memoryFrozen = Recepta tempore { $time } pro cursu { $run }. Mutationes posteriores in proximo cursu valent.
+memoryFrozen = Recepta tempore { $Time } pro cursu { $Run }. Mutationes posteriores in proximo cursu valent.
 memoryProvenance = Compendium cryptographicum fontis indicis
 
-agents = Agentes
-agentHelp = Agentes finibus huius sessionis tenentur. Agens sistens nuntios post reinitium accipit.
-agentId = Signum Agentis
+agents = Subagentes
+agentHelp = Subagentes finibus huius sessionis tenentur. Subagens sistens nuntios post reinitium accipit.
+agentId = Signum Subagentis
 agentExecution = Exsecutio
 agentParent = Parens / origo
-agentDefinition = Definitio Agentis
+agentDefinition = Subagens
 agentGraphTitle = Compositio Agentium
 agentGraphRoles = Munera Epicycli Alligata
-agentGraphBindings = Vincula Agentis { $agent }
+agentGraphBindings = Vincula Agentis { $Agent }
 agentGraphDelegates = Destinata Delegationis Configurata
 agentGraphTool = Instrumentum
 agentGraphNativeTool = Instrumentum Praebitoris
 agentGraphToolDigest = Summa Exsecutionis
 agentGraphMissing = Definitio Fixa Deest.
-agentGraphApproval = Formula hoc instrumentum approbari iubet.
+agentGraphApproval = Agens hoc instrumentum approbari iubet.
 agentGraphRoutePolicy = Regula Itineris
 agentBudget = Fines / sumptus
 agentDeadline = Terminus originalis
 agentCompaction = Contractio contextus
-agentCompacted = Contextus agentis subordinati { $agent } sponte contractus est.
+agentCompacted = Contextus Subagentis { $Agent } sponte contractus est.
 agentMode = Modus exsecutionis
 agentForeground = Exspecta in fronte
 agentBackground = Exsequere in recessu
 agentContext = Contextus initialis
 agentEmpty = Solum negotium
 agentFork = Copia circuituum colloquii completorum
-agentStart = Incipe Agentem
+agentStart = Incipe Subagentem
 agentContinue = Continua novis finibus
 agentSend = Mitte in arcam
 agentStop = Siste hanc arborem exsecutionum
@@ -778,21 +779,21 @@ agentInbox = Arca nuntiorum
 agentExecutions = Historia exsecutionum
 agentActivities = Actiones exemplaris et instrumentorum
 agentTranscript = Colloquium privatum
-agentPending = Acceptio actionis Agentis incerta est. Repete petitionem originalem.
-agentRetry = Repete actionem Agentis originalem
-agentEmptyList = Nulli Agentes in hac sessione.
+agentPending = Acceptio actionis Subagentis incerta est. Repete petitionem originalem.
+agentRetry = Repete actionem Subagentis originalem
+agentEmptyList = Nulli Subagentes in hac sessione.
 agentNewInput = Negotium vel nuntius directus
 agentTurns = Maximi circuitus exemplaris
 agentTokens = Summa tessellarum exitus
 agentPerTurn = Maximae tessellae per invocationem
 agentTimeout = Terminus temporis (secunda)
 agentResult = Exitus
-agentError = Actio Agentis recusata est. Inspice statum, potestates, fines et effectus incertos.
-agentUnsupported = Hic Host Agentes sessionis non sustinet.
+agentError = Actio Subagentis recusata est. Inspice statum, potestates, fines et effectus incertos.
+agentUnsupported = Hic Host Subagentes sessionis non sustinet.
 agentReconcile = Insere exitum effectus investigati
 agentReconcileNote = Testimonium investigationis
-agentCommands = Mandata: /agent list · /agent get ID · /agent activities ID EXECUTION · /agent send ID TEXT · /agent stop ID · /agent recover ID EXECUTION · /agent start JSON · /agent continue ID JSON · /agent retry
-agentWatch = Observa exsecutionem Agentis
+agentCommands = Mandata: /agent List · /agent Get ID · /agent Activities ID EXECUTION · /agent Send ID TEXT · /agent Stop ID · /agent Recover ID EXECUTION · /agent Start JSON · /agent Continue ID JSON · /agent Retry
+agentWatch = Observa exsecutionem Subagentis
 
 # Source-backed archives, retrieval and explicit federation
 sourceMemoryTitle = Memoria fontium
@@ -819,11 +820,11 @@ sourceMemoryGrant = Permissio translationis
 sourceMemoryRunFile = Fasciculus petitionis cursus pro contributione temporaria
 sourceMemoryUnsupported = Hic hospes memoriam fontium non praebet; memoria documentorum prior legi potest.
 sourceMemoryError = Operatio memoriae fontium defecit. Inspice statum et codicem erroris.
-sourceMemoryProgress = { $id } · { $state } · { $done } / { $total }
-sourceMemoryVersion = { $source } · revisio { $revision } · { $bytes } octeti · { $state }
-sourceMemoryWatermarks = Terminus fontium { $source }; terminus indicis { $index }.
-sourceMemoryStage = { $stage } · { $state } · { $reason }
-sourceMemoryWithheld = { $withheld } eventus subducti; truncatum: { $truncated }.
+sourceMemoryProgress = { $Id } · { $State } · { $Done } / { $Total }
+sourceMemoryVersion = { $Source } · revisio { $Revision } · { $Bytes } octeti · { $State }
+sourceMemoryWatermarks = Terminus fontium { $Source }; terminus indicis { $Index }.
+sourceMemoryStage = { $Stage } · { $State } · { $Reason }
+sourceMemoryWithheld = { $Withheld } eventus subducti; truncatum: { $Truncated }.
 sourceMemoryEmpty = Nulli fontes vel eventus in hac selectione.
 sourceMemoryNext = Pagina sequens
 sourceMemoryOriginal = Testimonium originale integrum
@@ -836,8 +837,8 @@ sourceMemoryExport = Exporta fasciculum subscriptum
 sourceMemoryReceive = Accipe fasciculum subscriptum
 sourceMemoryTransient = Fontes temporarii tantum in processu huius hospitis manent. Post initium novum vel terminum non praesto sunt.
 sourceMemoryDurable = Exemplaria permanentia origines servant. Revocatio valet post translationem.
-sourceMemoryFrozen = Fontes electi pro cursu { $run }; textus originalis ante usum iterum legitur.
-sourceMemoryContribution = Contributio temporaria { $grant } · fontes { $sources } · { $policy }
+sourceMemoryFrozen = Fontes electi pro cursu { $Run }; textus originalis ante usum iterum legitur.
+sourceMemoryContribution = Contributio temporaria { $Grant } · fontes { $Sources } · { $Policy }
 sourceMemoryRetry = Repete eandem petitionem
 sourceMemoryPending = Haec petitio responsum confirmatum non habet. Serva eandem clavem cum repetis.
 sourceMemorySubmit = Exsequere cum contributione temporaria accepta
@@ -873,38 +874,38 @@ gatewayConnectionFailed = Attingi non potest
 gatewayConnectionUntested = Conexio nondum probata est
 gatewayConnectionBlocked = Hospes hac instantia uti non potest
 notesUnreadable = Capsa non exstat, aut Hospiti legere non licet.
-gatewayTestDenied = Ministerium tesseram recusavit (HTTP { $status }).
-gatewayTestRefused = Ministerium HTTP { $status } respondit.
+gatewayTestDenied = Ministerium tesseram recusavit (HTTP { $Status }).
+gatewayTestRefused = Ministerium HTTP { $Status } respondit.
 gatewayTestUnreachable = Locus ministerii non respondet.
 gatewayTestAnswer = Responsum ministerii forma inopinata est; locum inspice.
-gatewayLastTest = novissime probata { $time }
-gatewayModels = Exemplaria praesto ({ $count })
+gatewayLastTest = novissime probata { $Time }
+gatewayModels = Exemplaria praesto ({ $Count })
 gatewayModelsNone = Instantia nulla exemplaria enumerat.
-gatewayModelsObserved = enumerata { $time }
+gatewayModelsObserved = enumerata { $Time }
 gatewayConnectModel = Coniunge
 gatewayModelNoDriver = Nullus agitator huius instantiae hoc genus exemplaris tractat.
 gatewayBindingName = Nomen
-gatewayBindingSettings = Optiones { $name }
+gatewayBindingSettings = Optiones { $Name }
 gatewayModelTags = Notae
-gatewayCapabilityMissing = Facultas { $capability } definitionem editam non habet.
-gatewayModelConnected = { $model } coniunctum est nomine { $name }.
+gatewayCapabilityMissing = Facultas { $Capability } definitionem editam non habet.
+gatewayModelConnected = { $Model } coniunctum est nomine { $Name }.
 gatewayDisconnectModel = Disiunge
-gatewayDisconnectConfirm = { $model } disiungere et vinculum { $name } cum via sua delere vis?
-gatewayModelDisconnected = Vinculum { $name } deletum est.
-gatewayConnectedModels = Exemplaria coniuncta ({ $count })
+gatewayDisconnectConfirm = { $Model } disiungere et vinculum { $Name } cum via sua delere vis?
+gatewayModelDisconnected = Vinculum { $Name } deletum est.
+gatewayConnectedModels = Exemplaria coniuncta ({ $Count })
 gatewayConnectedNone = Nullum exemplar huius instantiae coniunctum est.
 knowledgeTitle = Thesauri
 knowledgeServiceAdd = Ministerium addere
 knowledgeServiceSettings = Optiones ministerii
 knowledgeServiceType = Genus
-knowledgeServiceDeleteConfirm = Ministerium thesaurorum { $name } delere?
+knowledgeServiceDeleteConfirm = Ministerium thesaurorum { $Name } delere?
 knowledgeElasticsearchKey = Clavis est clavis API Elasticsearch, aut “usor:tessera”.
 knowledgeName = Nomen
 knowledgeBaseAdd = Thesaurum addere
 knowledgeBaseNew = Thesaurus novus
-knowledgeBaseDeleteConfirm = Thesaurum { $name } delere? Praecepta { $count } quae eum quaerunt ab eo solventur.
+knowledgeBaseDeleteConfirm = Thesaurum { $Name } delere? Agentes { $Count } qui eum quaerunt ab eo solventur.
 knowledgeNameInvalid = Nomen a littera incipit et litteras, numeros, lineas tantum continet, ad summum 64 signa.
-knowledgeNameTaken = Nomen { $name } iam adhibetur.
+knowledgeNameTaken = Nomen { $Name } iam adhibetur.
 knowledgeDescription = Argumentum
 knowledgeDescriptionNote = Exemplar ex hoc argumento iudicat quando thesaurum quaerat.
 knowledgeDatasets = Collectiones quaerendae
@@ -930,24 +931,24 @@ knowledgeSpaces = Spatia quaerenda
 knowledgePages = Paginae quaerendae
 knowledgeConfluenceKey = Clavis Confluence Cloud est “cursus electronicus:tessera API”; ministrorum propriorum, tessera personalis.
 knowledgeNotionKey = Clavis est secretum nexus Notion. Paginae cum eo nexu communicatae quaeruntur, quinto quoque minuto renovatae.
-knowledgeFound = { $base }: { $count } loci
+knowledgeFound = { $Base }: { $Count } loci
 knowledgeOpen = Documentum aperire
 knowledgeFolders = Capsae quaerendae
 knowledgeModelNone = Nullum
-knowledgeIndexed = { $notes } notae in indicem relatae, loci omnino { $passages }.
-knowledgeIndexing = Index conficitur: loci { $done } ex { $total }.
+knowledgeIndexed = { $Notes } notae in indicem relatae, loci omnino { $Passages }.
+knowledgeIndexing = Index conficitur: loci { $Done } ex { $Total }.
 knowledgeIndexStarting = Notae leguntur.
-knowledgeIndexFailed = Index renovari non potuit ({ $code }); mox iterum temptabitur.
+knowledgeIndexFailed = Index renovari non potuit ({ $Code }); mox iterum temptabitur.
 knowledgeFieldEmbedding = Exemplar sententiae quaerendae
 knowledgeFieldRerank = Exemplar reordinandi
 gatewayChooseModels = Exemplaria elige
 gatewayModelFilter = Exemplaria cribra
-gatewayModelsMatchNone = Nullius exemplaris nomen «{ $text }» continet.
-gatewayUnrouted = Exemplaria sine via activa ({ $count })
-gatewayModelUnrouted = { $model } ut { $name } coniunctum est. Cum via eius in «Viae et rationes» constituta erit, pagina Exemplarium id enumerat.
+gatewayModelsMatchNone = Nullius exemplaris nomen «{ $Text }» continet.
+gatewayUnrouted = Exemplaria sine via activa ({ $Count })
+gatewayModelUnrouted = { $Model } ut { $Name } coniunctum est. Cum via eius in «Viae et rationes» constituta erit, pagina Exemplarium id enumerat.
 gatewayInstancePolicyNone = Haec instantia rationem instantiae non habet.
 gatewayInstancePolicyCreate = Nova ratio instantiae
-gatewayPricesOf = Pretia ({ $count })
+gatewayPricesOf = Pretia ({ $Count })
 gatewayPriceAdd = Pretium adde
 modelRoute = Viae ordinatio
 gatewayRouteModels = Exemplaria vocata
@@ -958,7 +959,7 @@ gatewayRouteRemove = Remove
 gatewayRouteAddFallback = Exemplar subsidiarium adde
 gatewayRouteRename = Renomina
 gatewayRouteNewName = Nomen novum
-gatewayRouteRenamed = Via nunc { $name } appellatur; formulae et consumentes nomen novum adhibent.
+gatewayRouteRenamed = Via nunc { $Name } appellatur; formulae et consumentes nomen novum adhibent.
 gatewayStrategyPriority = Ordine
 gatewayStrategyRoundRobin = Per vices
 gatewayStrategyWeighted = Pro pondere
@@ -1016,7 +1017,7 @@ mapTitle = Compositio Agentis
 mapPrimary = Exemplar principale
 mapRouteOwn = Via primaria
 mapRouteSwitchable = Via mutabilis
-mapPrimaryRoute = Exemplar primarium · via { $route }
+mapPrimaryRoute = Exemplar primarium · via { $Route }
 mapZoom = Amplificatio
 mapZoomIn = Amplifica
 mapZoomOut = Minue
@@ -1025,18 +1026,18 @@ mapModel = Exemplar
 mapCapability = Facultas
 mapSourceMemory = Memoria fontium
 mapMemory = Spatium memoriae
-mapAgent = Agens filius
+mapAgent = Subagens
 mapWorkflow = Ordo operum
 mapSkill = Ars
 mapSearch = Quaestio in rete
 mapTools = Instrumenta
 mapProviderTools = Instrumenta provisoris
-mapProviderToolUngranted = a praescripto non concessum
+mapProviderToolUngranted = ab Agente non concessum
 mapToolsFiles = Fasciculi
 mapToolsExecution = Executio et opera
 mapToolsCapabilities = Facultates vocatae
 mapToolsMemory = Memoria
-mapToolsAgents = Agentes filii
+mapToolsAgents = Subagentes
 mapToolsSchedule = Tempora statuta
 mapToolsWeb = Rete
 mapToolsOther = Cetera
@@ -1044,8 +1045,8 @@ mapWindow = Spatium temporis
 mapWindowDay = 24 horae
 mapWindowWeek = 7 dies
 mapWindowMonth = 30 dies
-mapCalls = { $count } vocationes
-mapCallsAtLeast = Saltem { $count } vocationes
+mapCalls = { $Count } vocationes
+mapCallsAtLeast = Saltem { $Count } vocationes
 mapMissing = Configuratio nominata nondum edita est
 modelTagChat = Colloquium
 modelTagTools = Instrumenta
@@ -1068,8 +1069,8 @@ gatewayDriverMissing = Huic hospiti deest instrumentum quod haec instantia requi
 gatewayInstanceDisabled = Regula instantiae hanc instantiam inhibet.
 gatewayKeyMissing = Huic instantiae clavis API deest.
 gatewayConfigInvalid = Configuratio huius instantiae probationem non superat; inscriptionem et parametros instrumenti inspice.
-gatewayRecentCalls = Ultimo minuto: { $ok } successus, { $failed } defectus.
-gatewayCooldownUntil = Praebitor pausam petitionum usque ad { $time } rogavit.
+gatewayRecentCalls = Ultimo minuto: { $Succeeded } successus, { $Failed } defectus.
+gatewayCooldownUntil = Praebitor pausam petitionum usque ad { $Time } rogavit.
 gatewayCircuitOpenNote = Post defectus iteratos petitiones ad hanc instantiam suspensae sunt et sponte resument.
 gatewayHealth = Valetudo et interruptor
 gatewayUsage = Usus
@@ -1094,7 +1095,7 @@ gatewaySecretSuccess = Operatio clavis commissa est
 gatewayPending = Responsum incertum. Repetitio eandem operationem et materiam adhibet; clavem iterum inscribe.
 gatewayError = Operatio portae defecit; codicem erroris et revisionem inspice.
 gatewayUnsupported = Hic hospes operationem portae petitam non sustinet.
-gatewayTerminalHelp = /gateway list GENUS; /gateway get GENUS ID REV; /gateway publish GENUS FASCICULUS EXPECTATA OPERATIO; /gateway status ID REV; /credential set REF EXPECTATA OPERATIO; /gateway health ID REV; /gateway usage FROM UNTIL AFTER [--instance ID] [--consumer ID] [--call ID] [--state STATE] [--limit N]
+gatewayTerminalHelp = /gateway List GENUS; /gateway Get GENUS ID REV; /gateway Publish GENUS FASCICULUS EXPECTATA OPERATIO; /gateway Status INSTANTIA [REV]; /credential Set REF EXPECTATA OPERATIO; /gateway Health INSTANTIA [REV]; /gateway Usage FROM UNTIL AFTER [--Instance INSTANTIA] [--Consumer ID] [--Call ID] [--State STATE] [--Limit N]
 gatewaySecretKeys = Enter: mitte · Esc: desine · scriptura celata
 gatewayProbeBusy = Haec instantia iam probatur, aut minus quam decem secundis ante probata est. Paulo post iterum proba.
 gatewayProbeNoPolicy = Haec instantia regulam instantiae non habet neque probari potest. Primum in «Viae et regulae» eam constitue.
@@ -1151,7 +1152,7 @@ gatewayUsageMissingMetrics = Mensurae desunt
 gatewayUsagePrices = Pretia in admissione fixa
 gatewayUsageReservations = Reservationes admissionis (historia)
 gatewayUsageUnresolved = Reservationes nondum compositae
-gatewayUsageExecution = Reservatio Run / Agent
+gatewayUsageExecution = Reservatio Run / Subagentis
 gatewayUsageWorkflow = Reservatio operis
 gatewayUsageAccounting = Computatio
 gatewayUsageNone = Nihil relatum
@@ -1209,7 +1210,7 @@ mcpUnavailable = Indisponibilis
 mcpPending = Operatio MCP agitur.
 mcpUnsupported = Hic hospes instrumenta MCP non sustinet.
 mcpError = Operatio MCP defecit.
-mcpTerminalHelp = /mcp list · /mcp probe <identitas-servitoris>
+mcpTerminalHelp = /mcp List · /mcp Probe <identitas-servitoris>
 hookTitle = Hami
 hookHelp = Hamos in hoc hospite configuratos inspice.
 hookList = Hamos configuratos enumera
@@ -1218,8 +1219,8 @@ hookEvent = Occasio
 hookTools = Instrumenta comprehensa
 hookAllTools = Omnia instrumenta
 hookReads = Spatium operis legit
-hookSource = Hamus · { $id }
-hookNotice = { $hook } approbationem petit: { $message }
+hookSource = Hamus · { $Id }
+hookNotice = { $Hook } approbationem petit: { $Message }
 hookUnsupported = Hic hospes hamos non sustinet.
 hookError = Operatio hami defecit.
 hookPending = Index hamorum legitur.
@@ -1279,11 +1280,11 @@ researchNoArchives = Nulla archiva memoriae configurata sunt.
 
 researchHelp = Provisores, nexus fixos et testimonia inspice; configurationes publica et paginas electas recipe.
 researchSession = Nexus investigationis fixos sessionis inspice
-researchNoBinding = Haec sessio nexum investigationis non habet. Formulam configuratam in nova sessione elige.
+researchNoBinding = Haec sessio nexum investigationis non habet. Agentem configuratum in nova sessione elige.
 researchPublish = Revisionem configurationis fixam publica; petitionem originalem usque ad confirmationem serva
 researchPending = Operatio investigationis agitur
 researchPendingHelp = Petitiones pendentes destinatum, parametros et identitatem originalem servant. Utere retry vel publication retry.
-researchTerminalHelp = /research providers; /research session .; /research inspect . EVIDENCE; /research list KIND; /research get KIND ID --revision N; /research publish KIND FILE --expected N; /config pending; /config retry; /research collect . EVIDENCE ARCHIVE --revision N; /research pending .; /research retry . — Punctum sessionem praesentem eligit. Semitas cum spatiis inter notas citationis pone. Formula configurata, utere /session create ad novam sessionem eligendam.
+researchTerminalHelp = /research Providers; /research Session .; /research Inspect . EVIDENCE; /research List KIND; /research Get KIND ID --Revision N; /research Publish KIND FILE --Expected N; /config Pending; /config Retry; /research Collect . EVIDENCE ARCHIVE --Revision N; /research Pending .; /research Retry . — Punctum sessionem praesentem eligit. Semitas cum spatiis inter notas citationis pone. Agente configurato, utere /session Create ad novam sessionem eligendam.
 
 candidates = Responsa candidata exemplaris
 candidateShow = Inspice responsum candidatum
@@ -1296,19 +1297,19 @@ candidateCursor = Numerus ultimae electionis
 candidateRecoveryKey = Clavis stabilis restitutionis; si responsum incertum est, eandem clavem et petitionem repete
 candidateHelp = Electio decisionem servat. Restitutio Run pristinum cum facultatibus residuis et termino temporis continuat.
 candidateLocalInteractive = Ad electionem candidatorum et restitutionem localem TUI permanentem adhibe. Mandata localia semel exsecuta Host in exitu claudunt.
-contextAggregate = Summa facultas emissionis omnium candidatorum: { $tokens } tesserae
+contextAggregate = Summa facultas emissionis omnium candidatorum: { $Tokens } tesserae
 candidatePreviewHelp = Candidato confirmato, ramus eius instrumenta exsequitur.
 candidatePending = Responsum operationis candidati nondum confirmatum est. Eandem petitionem repete antequam alium ramum eligas vel iterum recuperes.
 candidateFirstPage = Prima pagina
 candidateEmpty = In hac pagina nulli candidati sunt.
 candidateOwner = Exsecutio cui pertinet
-candidateSelected = Electus: { $id }
+candidateSelected = Electus: { $Id }
 candidateUnselected = Electio exspectatur
 candidatePolicyManual = Electio manualis
 candidatePolicyIndex = Electio per indicem constitutum
 candidatePolicyModel = Electio per exemplar
 
-candidateTerminalHelp = Mandata: /candidate list [CURSOR]; /candidate get CONATUS; /candidate choose CONATUS DIGESTUM CANDIDATUS; /candidate recover CURSUS CONATUS DIGESTUM; /candidate pending; /candidate retry. Escape tabulam claudit. Tantum regula manualis electionem usoris accipit; agentes subiecti et processus mandatis suis restituuntur.
+candidateTerminalHelp = Mandata: /candidate List [CURSOR]; /candidate Get CONATUS; /candidate Choose CONATUS DIGESTUM CANDIDATUS; /candidate Recover CURSUS CONATUS DIGESTUM; /candidate Pending; /candidate Retry. Escape tabulam claudit. Tantum regula manualis electionem usoris accipit; agentes subiecti et processus mandatis suis restituuntur.
 
 modelRecipeTitle = Formula exemplaris
 modelRecipeUnavailable = Instantia electa vel catalogus formularum nativarum deest. Valores servantur; JSON integrum ede et Host eos comprobet.
@@ -1324,12 +1325,12 @@ catalogInteger = Numerus integer
 catalogEnum = Optio
 catalogBoolean = Commutator
 catalogString = Textus
-catalogStep = gradus { $step }
+catalogStep = gradus { $Step }
 catalogList = Index textuum
 catalogInts = Index integrorum
 catalogBias = Inclinatio signorum
-catalogMaxLength = ad { $count } litteras
-catalogMaxItems = ad { $count } res
+catalogMaxLength = ad { $Count } litteras
+catalogMaxItems = ad { $Count } res
 modelDefaults = Valores nativi exemplaris
 modelRecipeOptions = Optiones formulae nativae
 modelProfile = Modus vocationis
@@ -1374,7 +1375,7 @@ recipeEditorStorage = Repositorium privatum deest aut alius editor clavem tenet.
 recipeEditorConflict = Versio publicata aut responsum differt. Adumbratio servatur; substitutum non missum est.
 recipeEditorCatalogError = Certa revisio agitatoris vel catalogi deest. Inspice catalog; JSON nativum adhuc mutari potest.
 recipeEditorInput = Mandatum, index JSON, revisio aut structura Protocolli invalida. set/remove identitatem aut revisionem mutare non possunt.
-recipeEditorHelp = Mandata: /draft list KIND; /draft begin KIND ID REVISION; /draft import KIND EXPECTED FILE; /draft get; /draft catalogs; /draft catalog; /draft pin REVISION; /draft set POINTER JSON; /draft remove POINTER; /draft validate; /draft export NEW_FILE; /draft publish; /draft retry; /draft discard. KIND: bindings, instances, recipes. Escape ad inputum redit. JSON litterale est sine notis shell.
+recipeEditorHelp = Mandata: /draft List KIND; /draft Begin KIND ID REVISION; /draft Import KIND EXPECTED FILE; /draft Get; /draft Catalogs; /draft Catalog; /draft Pin REVISION; /draft Set POINTER JSON; /draft Remove POINTER; /draft Validate; /draft Export NEW_FILE; /draft Publish; /draft Retry; /draft Discard. KIND: bindings, instances, recipes. Escape ad inputum redit. JSON litterale est sine notis shell.
 commandRun = Exsecutiones
 commandApproval = Approbationes
 commandWorkflow = Fluxus Operum
@@ -1416,11 +1417,11 @@ commandAuth = Identitas et clavis servata
 commandPrincipal = Personae et earum accessus
 commandKey = Claves personae
 commandCall = Exemplaria et invocationes
-commandRecipe = Index formularum et exsecutiones singulae
+commandRecipe = Index Agentium et exsecutiones singulae
 authWhoami = Personam, credentiale et accessum praesentem ostende
 authLogin = Clavem serva postquam minister eam accepit
 authLogout = Clavem servatam remove
-authLoggedIn = Ut { $principal } ingressus es; clavis in { $file } servata.
+authLoggedIn = Ut { $Principal } ingressus es; clavis in { $File } servata.
 authLoggedOut = Clavis servata remota est.
 keyInputFile = Clavem ex hoc fasciculo privato lege
 keyInputStdin = Clavem ex introitu normali lege
@@ -1429,7 +1430,7 @@ keyId = ID clavis
 displayName = Nomen ostensum
 accessScope = Ambitus quem accessus tenet (iterabilis)
 accessModels = Exemplaria concessa: all, none, vel ID viarum commate separata
-accessRecipes = Formulae concessae: all, none, vel ID commate separata
+accessRecipes = Agentes concessi: all, none, vel ID commate separata
 accessWorkspaces = Spatia operis concessa: all, none, vel ID commate separata
 controlValue = Valor moderaminis ut nomen=valor (iterabilis)
 sessionModel = Exemplar quo sessio utitur, ut ID viae vel cognomen
@@ -1451,7 +1452,7 @@ keyGet = Clavem ostende
 keyCreate = Clavem da; sine optionibus accessus accessum personae fert
 keyExpiresAt = Terminus ut signum temporis RFC 3339
 keyRevoke = Clavem revoca
-keyIssuedOnce = Clavis { $key } data est. Hoc solum semel ostenditur:
+keyIssuedOnce = Clavis { $Key } data est. Hoc solum semel ostenditur:
 callModels = Exemplaria quae haec clavis invocare potest enumera
 callModel = Pactum et moderamina exemplaris ostende
 callCreate = Exemplar invoca et exitum eius flue
@@ -1460,18 +1461,18 @@ callList = Invocationes tuas enumera
 callGet = Invocationem ostende
 callWatch = Invocationem ad finem sequere
 callCancel = Invocationem abroga
-callKey = Clavis idempotentiae { $key }; iussum cum --key { $key } itera ut hanc invocationem iterum temptes.
-callEnded = Invocatio { $call }: { $state }
-recipeList = Formulas quas haec clavis exsequi potest enumera
-recipeGet = Pactum formulae ostende
-recipeRun = Formulam semel in sessione exsequere quae post exsecutionem clauditur
+callKey = Clavis idempotentiae { $Key }; iussum cum --Key { $Key } itera ut hanc invocationem iterum temptes.
+callEnded = Invocatio { $Call }: { $State }
+recipeList = Agentes quos haec clavis exsequi potest enumera
+recipeGet = Pactum Agentis ostende
+recipeRun = Agentem semel in sessione exsequere quae post exsecutionem clauditur
 identityLocalOwner = Possessor localis hospitis inclusi, omnibus ambitibus et rebus praeditus.
-identityPrincipal = Persona: { $principal } ({ $name })
-identityCredential = Credentiale: { $kind } { $key }
-identityScopes = Ambitus: { $scopes }
+identityPrincipal = Persona: { $Principal } ({ $Name })
+identityCredential = Credentiale: { $Kind } { $Key }
+identityScopes = Ambitus: { $Scopes }
 listEmpty = Nihil enumerandum.
-listNext = Plura sequuntur; cum --after { $after } perge.
-keyFileError = Nullus fasciculus clavis utilis. `armillary auth login` exsequere vel unum cum --keyFile nomina.
+listNext = Plura sequuntur; cum --After { $After } perge.
+keyFileError = Nullus fasciculus clavis utilis. `armillary Auth Login` exsequere vel unum cum --KeyFile nomina.
 authScopeMissing = Clavi deest ambitus quem haec operatio requirit.
 authKeyEnded = Clavis invalida, exspirata vel revocata est.
 authPasswordInvalid = Ratio vel tessera non recta est.
@@ -1489,59 +1490,59 @@ identityTitle = Ingressus ut
 sessionExpires = Sessio navigatoris finitur
 principalsTitle = Personae
 keysTitle = Claves
-keyRevokeConfirm = Clavemne { $key } revocare vis? Petitiones et fluxus eventuum qui ea utuntur statim finiuntur.
+keyRevokeConfirm = Clavemne { $Key } revocare vis? Petitiones et fluxus eventuum qui ea utuntur statim finiuntur.
 controlsTitle = Moderamina
 controlsNone = Hoc exemplar nulla moderamina declarat.
-controlDefault = Praefinitum: { $value }
-controlPinned = a formula fixum
+controlDefault = Praefinitum: { $Value }
+controlPinned = ab Agente fixum
 controlInvalid = Hic valor moderamini non convenit.
-controlRange = Valorem a { $minimum } ad { $maximum } adhibe.
+controlRange = Valorem a { $Minimum } ad { $Maximum } adhibe.
 modelsTitle = Viae exemplarium
 modelsEmpty = Haec clavis nullum exemplar invocare potest.
 modelsChoose = Exemplar elige ut moderamina eius videas et id invoces.
 modelNames = Cognomina
 modelContext = Notae contextus
 callSend = Invoca
-callContinue = Post invocationem { $call } perge
+callContinue = Post invocationem { $Call } perge
 callsNotAllowed = Haec clavis exemplaria legere, non invocare potest.
 callHistory = Invocationes
 callRecent = Vocationes recentes
 logout = Exi
-sessionModelDefault = Exemplar formulae
+sessionModelDefault = Defaltum
 workbenchPrefixKey = Claves mensae laboris (praefixum)
 workbenchPrefix = Mensa laboris: preme clavem · F1 eas enumerat
 workbenchKeys = Post praefixum: % iuxta divide · " supra et infra divide · sagittae vel hjkl inter partes moventur · HJKL magnitudinem mutant · x partem occlude · c nova tabula · & tabulam occlude · n/p tabulas muta · 1–9 tabulam elige · z tabulam repone · Z ultimam repositam revoca · C novum spatium · X spatium occlude · N/P spatia muta · t index animadvertendorum · g usus portae · s sessio electa · a latus animadvertendorum (↑/↓ elige, Enter salta)
 workbenchLayoutError = Dispositio mensae servata legi non potest; mensa vacua pro ea aperta est.
 workbenchLoading = Legitur…
-workbenchSettled = Reposita: { $count }
+workbenchSettled = Reposita: { $Count }
 workbenchStopped = observatio constitit
 attentionTitle = Animadvertenda
 attentionClear = Nihil animadvertendum.
-attentionKind = { $kind ->
-    [approval] Approbatio
-    [decision] Decretum
-    [reconcile] Reconciliatio
-    [interrupted] Interruptum
-    [failed] Defecit
-   *[completed] Perfectum
+attentionKind = { $Kind ->
+    [Approval] Approbatio
+    [Decision] Decretum
+    [Reconcile] Reconciliatio
+    [Interrupted] Interruptum
+    [Failed] Defecit
+   *[Completed] Perfectum
     }
 agoNow = modo
-agoMinutes = ante { $amount } min.
-agoHours = ante { $amount } h.
-agoDays = ante { $amount } d.
-attentionMore = Reliqua { $amount } ostendere
+agoMinutes = ante { $Amount } min.
+agoHours = ante { $Amount } h.
+agoDays = ante { $Amount } d.
+attentionMore = Reliqua { $Amount } ostendere
 attentionSeenAll = Omnia visa notare
-viewKind = { $kind ->
-    [session] Sessio
-    [run] Exsecutio
-    [agentExecution] Exsecutio agentis subordinati
-    [job] Opus
-    [gatewayUsage] Usus portae
-   *[attention] Animadvertenda
+viewKind = { $Kind ->
+    [Session] Sessio
+    [Run] Exsecutio
+    [AgentExecution] Exsecutio agentis subordinati
+    [Job] Opus
+    [GatewayUsage] Usus portae
+   *[Attention] Animadvertenda
     }
 workbenchToolbar = Mensa laboris
-workbenchSpace = Spatium { $name }
-workbenchTab = Tabula { $name }
+workbenchSpace = Spatium { $Name }
+workbenchTab = Tabula { $Name }
 workbenchNewSpace = Novum spatium
 workbenchNewTab = Nova tabula
 workbenchCloseSpace = Spatium occlude
@@ -1557,8 +1558,8 @@ attentionList = Animadvertenda enumera
 attentionWatch = Eventus animadvertendorum sequere
 attentionSeen = Sessionem visam usque ad cursorem nota
 seenCursor = Numerus eventus sessionis usque ad quem visa est
-attentionSeenThrough = Sessio { $session } visa usque ad { $cursor }.
-attentionCursor = Index lectus ad numerum animadvertendorum { $cursor }.
+attentionSeenThrough = Sessio { $Session } visa usque ad { $Cursor }.
+attentionCursor = Index lectus ad numerum animadvertendorum { $Cursor }.
 
 observeJob = Negotium Observare
 interactJob = Cum Negotio Agere
@@ -1604,33 +1605,33 @@ worktreeStateReady = Parata
 worktreeStateRemoving = Removetur
 worktreeStateRemoved = Remota
 worktreeFree = Libera
-worktreeHeldBy = A sessione { $session } adhibetur
-worktreeChanges = { $files } fasciculi mutati, { $commits } consignationes non coniunctae
+worktreeHeldBy = A sessione { $Session } adhibetur
+worktreeChanges = { $Files } fasciculi mutati, { $Commits } consignationes non coniunctae
 worktreeChangesUnknown = Mutationes ignotae
 worktreeNone = Nullae arbores operis
-worktreeRemoved = Arbor operis { $name } remota
-worktreeDiscarded = Abiecti sunt { $files } fasciculi mutati et { $commits } consignationes non coniunctae
-sessionWorktree = Arbor operis { $name } in ramo { $branch }
+worktreeRemoved = Arbor operis { $Name } remota
+worktreeDiscarded = Abiecti sunt { $Files } fasciculi mutati et { $Commits } consignationes non coniunctae
+sessionWorktree = Arbor operis { $Name } in ramo { $Branch }
 worktreeNew = Nova arbor operis
 worktreeNameOptional = Nomen arboris operis (vacuum: ex sessione ductum)
 worktreeBranch = Ramus
 worktreeBaseCommit = Consignatio initialis
 worktreePath = Directorium
-worktreeRemoveConfirm = Arborem operis { $name } removere et { $files } fasciculos mutatos et { $commits } consignationes non coniunctas abicere?
-worktreeRemoveUnknownConfirm = Arborem operis { $name } removere? Mutationes eius cognosci non possunt et abicientur.
+worktreeRemoveConfirm = Arborem operis { $Name } removere et { $Files } fasciculos mutatos et { $Commits } consignationes non coniunctas abicere?
+worktreeRemoveUnknownConfirm = Arborem operis { $Name } removere? Mutationes eius cognosci non possunt et abicientur.
 worktreeWorkspace = Spatium operis arborum
 worktreeKeys = ↑/↓: eligere · r: removere · Esc: redire
 worktreeConfirmKeys = y: removere · Esc: redire
-worktreeCommands = Arbores operis: /session create FORMULA SPATIUM --worktree [NOMEN]; /worktree list [SPATIUM]; /worktree remove ID [--discard].
+worktreeCommands = Arbores operis: /session Create AGENS SPATIUM --Worktree [NOMEN]; /worktree List [SPATIUM]; /worktree Remove ID [--Discard].
 worktreeRemoveAction = Remove
 helpArguments = Argumenta
 helpGlobalOptions = Optiones Communes
-helpGlobalHint = Optiones communes: armillary --help
+helpGlobalHint = Optiones communes: armillary --Help
 helpExamples = Exempla
-helpDefault = praefinitum { $value }
-helpMore = Plura auxilia: { $command } --help
-hostLocal = Hospes Localis · { $config }
-hostRemote = Hospes Remotus · { $server }
+helpDefault = praefinitum { $Value }
+helpMore = Plura auxilia: { $Command } --Help
+hostLocal = Hospes Localis · { $Config }
+hostRemote = Hospes Remotus · { $Server }
 helpAction = Actio
 columnSession = Sessio
 columnState = Status
@@ -1638,7 +1639,7 @@ columnWorkspace = Spatium Operis
 columnWorktree = Arbor Operis
 columnCreated = Creata
 columnUpdated = Renovata
-columnRecipe = Formula
+columnRecipe = Agens
 columnRun = Exsecutio
 columnJob = Opus
 columnKind = Genus
@@ -1666,23 +1667,25 @@ columnCall = Invocatio
 columnItem = Res
 sectionRuns = Exsecutiones
 sectionApprovals = Approbationes Pendentes
-listTotal = { $total } enumerata
+listTotal = { $Total } enumerata
 valueNone = —
 stateIdle = Otiosa
 stateWorking = Operatur
 columnTools = Instrumenta
 columnModels = Exemplaria
 sessionNotFound = Sessio non exstat, aut haec clavis eam videre non potest.
+instanceAmbiguous = Plures instantiae hoc nomine utuntur. Unam ut Driver/Nomen designa.
+instanceNotFound = Nulla instantia hoc ID vel nomen habet.
 dialogKeys = Esc: redire · PgUp/PgDn: volvere
 helpKeys = Claves
 helpWorkbench = Mensa Laboris
 
 hostTitle = Hospites
 hostUnnamed = Hospes sine nomine
-hostActivityCount = { $count ->
+hostActivityCount = { $Count ->
     [0] Nihil novi
     [1] 1 nuntius
-   *[other] { $countText } nuntii
+   *[other] { $CountText } nuntii
     }
 hostOrigin = Inscriptio Hospitis
 hostIdentity = Identitas Hospitis
@@ -1716,7 +1719,7 @@ historyOrdinal = Locus
 historyRole = Munus
 historyPreview = Excerptum
 historyEmpty = Nulli Nuntii in Hac Pagina
-historyNext = Nuntii Priores: --before { $before }
+historyNext = Nuntii Priores: --Before { $Before }
 historyOlder = Nuntios Priores Legere
 historyFind = Historiam Quaerere
 historyBranch = Ramum Hinc Creare
@@ -1729,35 +1732,35 @@ workspaceLanguageLine = Versus a Nullo
 workspaceLanguageCharacter = Columna UTF-16 a Nullo
 jobNotice = Statum Operis in Sessionem Mitte
 jobNoticeAccepted = Status operis in ordinem additus est.
-jobNoticeSource = Status operis · { $id }
+jobNoticeSource = Status operis · { $Id }
 commandLocation = Locus Observationis
 saveLocation = Locum observationis horologii caelestis servare
 locationSaved = Locus observationis servatus est.
 latitude = Latitudo in gradibus, septentrionalis positiva
 longitude = Longitudo in gradibus, orientalis positiva
-skyPhase = { $phase ->
-    [new] Novilunium
-    [waxingCrescent] Luna Falcata Crescens
-    [firstQuarter] Prima Quadra
-    [waxingGibbous] Luna Gibbosa Crescens
-    [full] Plenilunium
-    [waningGibbous] Luna Gibbosa Decrescens
-    [lastQuarter] Ultima Quadra
-   *[waningCrescent] Luna Falcata Decrescens
+skyPhase = { $Phase ->
+    [New] Novilunium
+    [WaxingCrescent] Luna Falcata Crescens
+    [FirstQuarter] Prima Quadra
+    [WaxingGibbous] Luna Gibbosa Crescens
+    [Full] Plenilunium
+    [WaningGibbous] Luna Gibbosa Decrescens
+    [LastQuarter] Ultima Quadra
+   *[WaningCrescent] Luna Falcata Decrescens
     }
-skyCardinal = { $point ->
-    [north] Septentrio
-    [east] Oriens
-    [south] Meridies
-   *[west] Occidens
+skyCardinal = { $Point ->
+    [North] Septentrio
+    [East] Oriens
+    [South] Meridies
+   *[West] Occidens
     }
-skyLatitude = Lat. { $degrees }° { $side ->
-    [north] Bor.
-   *[south] Austr.
+skyLatitude = Lat. { $Degrees }° { $Side ->
+    [North] Bor.
+   *[South] Austr.
     }
-skyLongitude = Long. { $degrees }° { $side ->
-    [east] Or.
-   *[west] Occ.
+skyLongitude = Long. { $Degrees }° { $Side ->
+    [East] Or.
+   *[West] Occ.
     }
 commandStage = Figurae Horologii Caelestis
 listStage = Figuras horologii caelestis et statum cuiusque enumerare
@@ -1767,120 +1770,120 @@ disableStage = Figuram unam removere
 configureStage = Constitue Numerum Maximum Figurarum et Probabilitatem Scaenae Vacuae
 stageMaxObjects = Maximus Numerus Figurarum in Imagine (0–2)
 stageEmptyPercent = Probabilitas Ordinaria Scaenae Vacuae (0–100)
-stageLimits = Ad { $maximum } Figuras in Imagine. Probabilitas Ordinaria Scaenae Vacuae { $empty }% Est.
+stageLimits = Ad { $Maximum } Figuras in Imagine. Probabilitas Ordinaria Scaenae Vacuae { $Empty }% Est.
 stageElement = Nomen figurae
-stageElementName = { $element ->
-    [tree] Arbor
-    [owl] Bubo
-    [rabbit] Lepus
-    [stargazer] Speculator stellarum
-    [wizard] Magus
-    [cloud] Nubes
-    [island] Insula volans
-    [ufo] UFO
-    [dragon] Draco
-    [rainbow] Arcus caelestis
-    [christmasTree] Arbor natalicia
-    [santa] Sanctus Nicolaus cum tarandris
-    [pumpkinLantern] Lucerna Cucurbitae
-    [blackCat] Feles Nigra
-    [bats] Vespertiliones
-    [ghost] Larva
-    [skeleton] Ossa Humana
-    [vampire] Vampyrus
-    [witch] Saga Scopis Vecta
-    [lighthouse] Pharus
-    [windmill] Mola Ventaria
-    [whale] Balaena Caeli
-    [hotAirBalloon] Globus Aerostaticus
-    [meteorShower] Imber Meteororum
-    [cat] Feles
-    [dog] Canis
-    [fireworks] Ignes Anni Novi
-    [easterRabbit] Cuniculus Paschalis
-    [clown] Scurra
-   *[other] { $element }
+stageElementName = { $Element ->
+    [Tree] Arbor
+    [Owl] Bubo
+    [Rabbit] Lepus
+    [Stargazer] Speculator stellarum
+    [Wizard] Magus
+    [Cloud] Nubes
+    [Island] Insula volans
+    [Ufo] UFO
+    [Dragon] Draco
+    [Rainbow] Arcus caelestis
+    [ChristmasTree] Arbor natalicia
+    [Santa] Sanctus Nicolaus cum tarandris
+    [PumpkinLantern] Lucerna Cucurbitae
+    [BlackCat] Feles Nigra
+    [Bats] Vespertiliones
+    [Ghost] Larva
+    [Skeleton] Ossa Humana
+    [Vampire] Vampyrus
+    [Witch] Saga Scopis Vecta
+    [Lighthouse] Pharus
+    [Windmill] Mola Ventaria
+    [Whale] Balaena Caeli
+    [HotAirBalloon] Globus Aerostaticus
+    [MeteorShower] Imber Meteororum
+    [Cat] Feles
+    [Dog] Canis
+    [Fireworks] Ignes Anni Novi
+    [EasterRabbit] Cuniculus Paschalis
+    [Clown] Scurra
+   *[other] { $Element }
     }
 columnStageElement = Figura
 columnStagePlace = Locus
-stagePlace = { $place ->
-    [horizon] Horizon
-   *[sky] Caelum
+stagePlace = { $Place ->
+    [Horizon] Horizon
+   *[Sky] Caelum
     }
 columnStageMotion = Motus
-stageMotion = { $motion ->
-    [moving] Movetur
-   *[still] Quiescit
+stageMotion = { $Motion ->
+    [Moving] Movetur
+   *[Still] Quiescit
     }
 columnStageTime = Tempus
-stageTime = { $time ->
-    [day] Interdiu
-    [dark] Crepusculo et noctu
-    [night] Noctu
-    [christmas] Natali Domini (diebus 24 et 25 Decembris)
-    [halloween] Vigilia Omnium Sanctorum (31 Octobris)
-    [walpurgis] Nox Walpurgis
-    [newYear] Vigilia Anni Novi
-    [easter] Pascha Occidentale
-    [aprilFools] Dies Stultorum (1 Aprilis)
-    [lowSun] Sol Diurnus Humilis (6°–30°)
-   *[always] Omni hora
+stageTime = { $Time ->
+    [Day] Interdiu
+    [Dark] Crepusculo et noctu
+    [Night] Noctu
+    [Christmas] Natali Domini (diebus 24 et 25 Decembris)
+    [Halloween] Vigilia Omnium Sanctorum (31 Octobris)
+    [Walpurgis] Nox Walpurgis
+    [NewYear] Vigilia Anni Novi
+    [Easter] Pascha Occidentale
+    [AprilFools] Dies Stultorum (1 Aprilis)
+    [LowSun] Sol Diurnus Humilis (6°–30°)
+   *[Always] Omni hora
     }
 columnStageChance = Probabilitas Sortis (Dies / Crepusculum / Nox)
-stageChance = { $day }% / { $twilight }% / { $night }%
+stageChance = { $Day }% / { $Twilight }% / { $Night }%
 columnStageGroup = Ordo
-stageGroup = { $group ->
-    [performer] Artifex
-    [wonder] Mirabile caeli
-   *[single] Singularis
+stageGroup = { $Group ->
+    [Performer] Artifex
+    [Wonder] Mirabile caeli
+   *[Single] Singularis
     }
-stageState = { $state ->
-    [enabled] Admissa
-   *[disabled] Remota
+stageState = { $State ->
+    [Enabled] Admissa
+   *[Disabled] Remota
     }
-stageNow = In loco observationis nunc est { $hours ->
-    [day] dies
-    [twilight] crepusculum
-   *[night] nox
-    }; festum hodiernum: { $festival }.
-stageFestivalName = { $festival ->
-    [christmas] Natalis Domini
-    [halloween] Vigilia Omnium Sanctorum
-    [walpurgis] Nox Walpurgis
-    [newYear] Vigilia Anni Novi
-    [easter] Pascha
-    [aprilFools] Dies Stultorum
-   *[none] Nullum
+stageNow = In loco observationis nunc est { $Hours ->
+    [Day] dies
+    [Twilight] crepusculum
+   *[Night] nox
+    }; festum hodiernum: { $Festival }.
+stageFestivalName = { $Festival ->
+    [Christmas] Natalis Domini
+    [Halloween] Vigilia Omnium Sanctorum
+    [Walpurgis] Nox Walpurgis
+    [NewYear] Vigilia Anni Novi
+    [Easter] Pascha
+    [AprilFools] Dies Stultorum
+   *[None] Nullum
     }
-stageWitchChance = Saga Scopis Vecta in Vigilia Omnium Sanctorum { $halloween }% et in Nocte Walpurgis { $walpurgis }% apparet.
-stageCasting = Sors Figurarum Singulis { $minutes } Minutis Ducitur. Probabilitates Ante Sortem Scaenae Vacuae et Limitem Numeri Computantur.
-stageUsage = Utere armillary stage show [NOMEN] ut Imagines Videas. Utere armillary stage configure ut Configurationem Inspicias vel Mutes.
-stageEnabled = Figura «{ $element }» admissa est.
-stageDisabled = Figura «{ $element }» remota est.
-stageKeptByHost = Host configurationem scaenae servat, nunc versionis { $version }, quae omnibus clientibus huius Hospitis valet.
+stageWitchChance = Saga Scopis Vecta in Vigilia Omnium Sanctorum { $Halloween }% et in Nocte Walpurgis { $Walpurgis }% apparet.
+stageCasting = Sors Figurarum Singulis { $Minutes } Minutis Ducitur. Probabilitates Ante Sortem Scaenae Vacuae et Limitem Numeri Computantur.
+stageUsage = Utere armillary Stage Show [NOMEN] ut Imagines Videas. Utere armillary Stage Configure ut Configurationem Inspicias vel Mutes.
+stageEnabled = Figura «{ $Element }» admissa est.
+stageDisabled = Figura «{ $Element }» remota est.
+stageKeptByHost = Host configurationem scaenae servat, nunc versionis { $Version }, quae omnibus clientibus huius Hospitis valet.
 stageKeptByClient = Tabula configurationis huius clientis configurationem scaenae servat.
 stageTitle = Scaena caelestis
 stageSettingsHeading = Configuratio scaenae
 stageFigures = Figurae
 stagePending = Configuratio scaenae legitur.
-stageVersion = Haec est configurationis versio { $version }.
+stageVersion = Haec est configurationis versio { $Version }.
 stageUnsaved = Haec pagina mutationes nondum servatas continet.
-stageSaved = Configuratio scaenae ut versio { $version } servata est.
-stageConflict = Configuratio scaenae alibi mutata est. Pagina nunc versionem { $version } Hospitis ostendit, et mutationes huius paginae nondum servatae abiectae sunt.
+stageSaved = Configuratio scaenae ut versio { $Version } servata est.
+stageConflict = Configuratio scaenae alibi mutata est. Pagina nunc versionem { $Version } Hospitis ostendit, et mutationes huius paginae nondum servatae abiectae sunt.
 stageReadOnly = Haec Clavis configurationem legere potest. Commutatoria et limites huius paginae legenda ostenduntur.
-stageUnknownNames = Configuratio nomina figurarum continet quae haec pagina non habet: { $names }. Servando haec nomina integra manent.
+stageUnknownNames = Configuratio nomina figurarum continet quae haec pagina non habet: { $Names }. Servando haec nomina integra manent.
 stageDiscard = Mutationes abicere
 stageSkyChoice = Caelum praevisionis
-stageHours = { $hours ->
-    [day] Dies
-    [twilight] Crepusculum
-   *[night] Nox
+stageHours = { $Hours ->
+    [Day] Dies
+    [Twilight] Crepusculum
+   *[Night] Nox
     }
-stageEnableFigure = Figuram «{ $element }» admittere
+stageEnableFigure = Figuram «{ $Element }» admittere
 
 groupConversation = Colloquium
 groupSessionWork = Opera Sessionis
-groupModels = Exemplaria et Praecepta
+groupModels = Exemplaria et Agentes
 groupConfiguration = Configuratio et Porta
 groupMemoryResearch = Memoria et Investigatio
 groupAccess = Accessus
@@ -1903,8 +1906,8 @@ composerAdd = Addere
 archiveSession = In archivum transfer
 restoreSession = Ad sessiones restitue
 deleteSession = In perpetuum dele
-confirmDeleteSession = Sessionem «{ $name }» et eius historiam in perpetuum delere?
-confirmCloseDeleteSession = Opera in «{ $name }» finire atque sessionem et historiam in perpetuum delere?
+confirmDeleteSession = Sessionem «{ $Name }» et eius historiam in perpetuum delere?
+confirmCloseDeleteSession = Opera in «{ $Name }» finire atque sessionem et historiam in perpetuum delere?
 recipeFieldAssistantText = Textus adiutoris
 recipeFieldContext = Contextus
 recipeFieldDenseCandidates = Candidati vectoriales
@@ -1923,7 +1926,7 @@ memoryFieldDimensions = Dimensiones vectoris
 recipeFieldLexicalCandidates = Candidati lexicales
 recipeFieldLexicalWeight = Pondus lexicale
 recipeFieldMaxActiveExecutions = Executiones simultaneae
-recipeFieldMaxAgents = Limes agentium
+recipeFieldMaxAgents = Limes Subagentium
 recipeFieldMaxBytes = Limes octetorum
 recipeFieldMaxDepth = Altitudo maxima
 recipeFieldMaxEvidenceBytes = Limes octetorum testimoniorum
@@ -1984,34 +1987,34 @@ workflowExecutionGraph = Graphus Exsecutionis Actae
 workflowEvidenceMissing = Nullum Testimonium
 workflowInvocation = Invocatio Ordinis
 workflowOverlap = Conatus Tempore Concurrentes
-publishTarget = Edetur ut { $target }
-revisionConflict = { $target } alibi cum praeceptis recentioribus servatum est. Mutationes hic nondum servatae sunt.
-configIdFixed = Configuratio servata ID suum, { $id }, retinet; novum ID novam configurationem postulat.
-configRestoreId = { $id } restitue
+publishTarget = Edetur ut { $Target }
+revisionConflict = { $Target } alibi cum praeceptis recentioribus servatum est. Mutationes hic nondum servatae sunt.
+configIdFixed = Configuratio servata ID suum, { $Id }, retinet; novum ID novam configurationem postulat.
+configRestoreId = { $Id } restitue
 rebaseDraft = Has Mutationes in Praeceptis Novissimis Serva
-configNewerSaved = Editio { $revision } servata est; haec emendatio editione { $expected } nititur.
-configUseNewest = Editione { $revision } utere
+configNewerSaved = Editio { $Revision } servata est; haec emendatio editione { $Expected } nititur.
+configUseNewest = Editione { $Revision } utere
 triggerSchedule = Genus Temporis
 triggerExpires = Finem Statuere
 triggerExpiresAt = Finis (Hora Localis)
 gatewayHealthProbeTime = Exploratio Ultima
 gatewayHealthProbeResult = Exploratio Ultima Successit
 accessGrantAll = Omnia
-configItemRemove = Elementum { $number } Removere
-configItem = Elementum { $number }
+configItemRemove = Elementum { $Number } Removere
+configItem = Elementum { $Number }
 dismiss = occludere
 operationCompleted = Operatio perfecta est.
 workflowPanelNode = Nodus
 workflowPanelCheck = Probatio
 workflowPanelTrial = Exsecutio experimentalis
 workflowNoDependencies = Hic nodus nullos gradus praerequisitos habet et initio operis exsequi potest.
-workflowDependencyRemove = Dependentiam a { $node } removere
+workflowDependencyRemove = Dependentiam a { $Node } removere
 researchOverview = Conspectus servitii
 researchProviderList = Provisores quaerendi
 researchSessionTools = Instrumenta quaerendi sessionis
 researchToolsOn = Activa
 researchToolsOff = Non activa
-configGroupAgents = Agentes et exemplaria
+configGroupAgents = Agentes
 configGroupOrchestration = Ordinatio et facultates
 configGroupMemory = Memoria
 modelDriverTitle = Adaptor et index parametrorum
@@ -2020,7 +2023,7 @@ modelCatalogDiffers = Ab adumbratione differt
 codeEdit = Emendare
 codeDone = Perfectum
 configOptionalMore = Optiones electivae
-configRemoveField = { $name } removere
+configRemoveField = { $Name } removere
 fieldAllowedDomains = Dominia permissa
 fieldBlockedDomains = Dominia interclusa
 fieldAllowedPorts = Portus permissi
@@ -2029,7 +2032,7 @@ fieldMaxResults = Eventus maximi
 fieldTimeoutMs = Tempus maximum (ms)
 fieldProvider = Provisor quaerendi
 fieldProviderModel = Nomen exemplaris apud provisorem
-fieldDelegates = Agentes delegati
+fieldDelegates = Subagentes delegati
 fieldSkillAliases = Cognomina artium
 fieldControls = Moderamina
 fieldDefault = Valor praefinitus
@@ -2050,9 +2053,9 @@ fieldBinding = Nexus exemplaris
 fieldSchema = Schema
 fieldIdleTimeout = Tempus otii (secundae)
 recipeFieldCompact = Praeceptum compressionis
-mcpDiscoveryTitle = Instrumenta remota { $server }
+mcpDiscoveryTitle = Instrumenta remota { $Server }
 
-recipeFamilies = Familiae formularum
+recipeFamilies = Formula
 recipeFamilyRoot = Formula radix
 recipeBranchOverrides = Mutationes ramorum
 recipeLegacyBranches = Rami revisionum veterum
@@ -2061,7 +2064,7 @@ recipeEffectiveValue = Valor efficax
 recipeFieldSource = Origo
 recipeFieldRemoved = Remotus
 recipeFamilySaved = Servatum.
-recipeFamilySave = Serva Familiam Formularum
+recipeFamilySave = Serva Formulam
 mappingStructured = Structura
 mappingWhole = Vacuum pro tota re
 mappingSource = Fons valoris
@@ -2085,57 +2088,54 @@ sourceMemoryPublished = Index currens
 sourceMemoryChunks = Partes
 sourceMemoryRebuildPlan = Parametra restitutionis (JSON)
 configVersions = Historia
-historyVersion = Editio { $revision }
+historyVersion = Editio { $Revision }
 historyCurrent = Praesens
 historyView = Inspice
 historyHide = Conde
 historyRestore = Ad hanc editionem redi
 historyClose = Historiam occlude
-historyRestored = Ad editionem { $revision } reditum est; servata valebit.
-historyReverted = Ad editionem { $revision } reditum est.
+historyRestored = Ad editionem { $Revision } reditum est; servata valebit.
+historyReverted = Ad editionem { $Revision } reditum est.
 historyUnsaved = Mutationes non servatae
 configUnsaved = Non servatum
-recipeNewBranchTitle = Novus ramus familiae { $family }
+recipeNewBranchTitle = Novus ramus familiae { $Family }
 recipeBranchName = Nomen rami
 recipeBranchCreate = Crea
-recipeBranchHint = Novus ramus initio idem est ac ROOT familiae { $family } et sola mutata servat.
+recipeBranchHint = Novus ramus initio idem est ac ROOT familiae { $Family } et sola mutata servat.
 recipeBranchNameInvalid = Nomen rami non plus quam 128 litteras habet, neque @, / neque spatia continet, neque ROOT est.
-recipeBranchNameTaken = Haec familia iam ramum huius nominis habet.
+recipeBranchNameTaken = Haec formula iam ramum huius nominis habet.
 recipeBranchDelete = Ramum dele
-recipeBranchDeleteConfirm = Ramumne { $name } delere vis?
-recipeBranchDeleteEdited = Ramumne { $name } delere et mutationes nondum servatas familiae { $family } servare vis?
+recipeBranchDeleteConfirm = Ramumne { $Name } delere vis?
+recipeBranchDeleteEdited = Ramumne { $Name } delere et mutationes nondum servatas familiae { $Family } servare vis?
 recipeRename = Renomina
-recipeRenameFamilyTitle = Familiam praeceptorum { $family } renomina
-recipeRenameBranchTitle = Ramum { $branch } familiae { $family } renomina
+recipeRenameFamilyTitle = Formulam { $Family } renomina
+recipeRenameBranchTitle = Ramum { $Branch } familiae { $Family } renomina
 recipeRenameName = Nomen novum
-recipeRenameFamilyHint = Omnia praecepta familiae renominantur: { $family }@ramus fit nomen novum@ramus. Nomina in concessionibus clavium et in excitatoribus mutantur.
+recipeRenameFamilyHint = Omnes Agentes formulae renominantur: { $Family }@ramus fit nomen novum@ramus. Nomina in concessionibus clavium et in excitatoribus mutantur.
 recipeRenameBranchHint = Nomina in concessionibus clavium et in excitatoribus mutantur.
-recipeRenameUnsaved = Haec familia mutationes non servatas habet. Serva vel abice eas antequam renominas.
+recipeRenameUnsaved = Haec formula mutationes non servatas habet. Serva vel abice eas antequam renominas.
 recipeRenameConfirm = Renomina
-recipeRenamed = Renominatum est { $name }.
+recipeRenamed = Renominatum est { $Name }.
 configDelete = Dele
-configDeleteConfirm = { $kind } { $name } delere vis?
-recipeFamilyDeleteConfirm = Formulam { $name } cum omnibus membris delere vis: { $members }?
-instanceDeleteConfirm = Instantiam { $name } cum regula et pretiis delere vis?
-configDeleted = { $name } deletum est.
-configInUse = { $name } adhuc nominatur a { $references }.
+configDeleteConfirm = { $Kind } { $Name } delere vis?
+recipeFamilyDeleteConfirm = Formulam { $Name } cum omnibus Agentibus delere vis: { $Members }?
+instanceDeleteConfirm = Instantiam { $Name } cum regula et pretiis delere vis?
+configDeleted = { $Name } deletum est.
+configInUse = { $Name } adhuc nominatur a { $References }.
 listSeparator = {", "}
 instanceNew = Nova instantia
 instanceDriver = Adaptor
-instanceLabel = Signum
-instanceIdIs = Nomen instantiae est { $id }.
-instanceLabelInvalid = Signum a littera vel numero incipit et litteras, numeros, puncta, lineolas tantum continet, ad summum 64 notas.
-instanceTaken = Instantia { $id } iam exstat.
+instanceLabel = Nomen
+instanceLabelInvalid = Nomen sine spatiis initio et fine, ad summum 64 notas habet.
+instanceTaken = Instantia { $Driver } nomine { $Name } iam exstat.
 instanceCreate = Crea
-recipeNameTaken = Aliud praeceptum hoc nomine iam utitur.
+recipeNameTaken = Alia formula hoc nomine iam utitur.
 recipeNewFamily = Formula nova
 recipeFamilyName = Nomen formulae
-recipeOverrides = Hic ramus { $count } praecepta mutat
+recipeOverrides = Hic ramus { $Count } praecepta mutat
 recipeOverridesNone = Hic ramus nihil mutat et radici par est.
 recipeInherit = Ad valorem hereditarium redi
 recipeOverridden = Supersessum
-referenceStale = { $name } renovatum est; haec relatio adhuc praecepta antea servata adhibet.
-referenceUpdate = Novissimum adhibe
 apiKey = Clavis API
 apiKeySet = Posita
 apiKeyMissing = Non posita
@@ -2143,17 +2143,17 @@ apiKeyEnter = Pone
 apiKeyChange = Muta
 apiKeyPrompt = Clavem API insere
 apiKeyCancel = Omitte
-apiKeyFile = Clavis API e tabula configurationis servientis venit ({ $name }).
+apiKeyFile = Clavis API e tabula configurationis servientis venit ({ $Name }).
 apiKeySaved = Clavis API servata est.
 apiKeyNeedsId = Clavis API poni potest postquam nomen configurationis scriptum est.
 
-attachStaged = { $name } adiunctum est; cum nuntio proximo mittitur.
-attachList = Adiuncta nuntii proximi: { $names }
+attachStaged = { $Name } adiunctum est; cum nuntio proximo mittitur.
+attachList = Adiuncta nuntii proximi: { $Names }
 attachNone = Nuntius proximus nulla adiuncta habet.
 attachCleared = Omnia adiuncta nuntii proximi remota sunt.
 attachFile = Fasciculum adiunge
 attachRemove = Adiunctum remove
-attachUploading = { $name } mittitur
+attachUploading = { $Name } mittitur
 nativeToolWebSearch = Quaestio in rete
 nativeToolWebFetch = Pagina lecta
 nativeToolCodeExecution = Programma exsecutum
@@ -2163,6 +2163,7 @@ providerTools = Instrumenta praebitoris
 providerToolUnsupported = Ultima probatio refert hoc exemplar id instrumentum non sustinere
 bindingToolUnsupported = Ultima probatio refert hoc exemplar instrumentum praebitoris a nexu declaratum non sustinere. Id sub «Instrumenta praebitoris» remove, deinde edere.
 bindingMediaUnsupported = Ultima probatio refert hoc exemplar genus initi a nexu declaratum non accipere. Id genus remove, deinde edere.
+compactionSummaryWindow = Exemplar aliquod huius viae summarii fenestram contextus habet minorem quam longitudo summarii cum mandato summarii. Elige exemplar fenestra maiore, aut longitudinem summarii minue.
 nativeToolFailed = Defecit
 nativeToolSources = Fontes
 projectOpen = Sessionem in hoc directorio aperire
@@ -2191,9 +2192,9 @@ clientCheckError = Probatio defecit.
 updateCommand = Clientem renova
 updateCheck = Versionem quam minister praebet tantum ostende
 updateAutomatic = Renovatio automatica
-updateCurrent = Cliens cum ministro congruit: { $release }
-updateAvailable = Minister clientem novum { $release } praebet. Scribe armillary update ut instruatur.
-updateInstalled = Cliens ad { $release } renovatus est; cum iterum aperietur, nova versio adhibebitur.
+updateCurrent = Cliens cum ministro congruit: { $Release }
+updateAvailable = Minister clientem novum { $Release } praebet. Scribe armillary Update ut instruatur.
+updateInstalled = Cliens ad { $Release } renovatus est; cum iterum aperietur, nova versio adhibebitur.
 updateAutomaticOn = Renovatio automatica accensa est.
 updateAutomaticOff = Renovatio automatica exstincta est.
 updateAbsentError = Minister clientem huic systemati aptum non praebet.
@@ -2205,10 +2206,10 @@ keyIssue = Clavem da
 keyName = Nomen
 keyExpiry = Finis
 keyExpiryNever = Numquam
-keyExpiryDays = Post dies { $count }
+keyExpiryDays = Post dies { $Count }
 keyAccessSame = Idem ac persona
 keyAccessCustom = Proprius
-keyIssued = Clavis data: { $name }
+keyIssued = Clavis data: { $Name }
 keyShownOnce = Nunc exscribe; fenestra clausa iterum ostendi non potest.
 keyCopy = Exscribe
 keyCopied = Exscripta
@@ -2216,9 +2217,9 @@ keySignIn = Mandatum ingrediendi
 keyCurrent = Hac clave ingressus es
 keyLastUsed = Novissime adhibita
 keyUnused = Numquam adhibita
-keysEnded = Claves finitae ({ $count })
-keyRevokeCurrent = Clavemne { $key } revocare vis? Hac ingressus es et sessio tua finietur.
-keyRevoked = Clavis revocata: { $name }
+keysEnded = Claves finitae ({ $Count })
+keyRevokeCurrent = Clavemne { $Key } revocare vis? Hac ingressus es et sessio tua finietur.
+keyRevoked = Clavis revocata: { $Name }
 keyStateActive = Valida
 keyStateRevoked = Revocata
 principalEdit = Accessum muta
@@ -2239,11 +2240,11 @@ identityUnsetError = Nulla identitas statuta est. Utere mcp setup.
 projectServe = Instrumenta operis per MCP praebere
 projectServeChanges = Etiam instrumenta mutandi et iubendi praebere
 copyReply = Responsum exscribere
-copySent = In latibulum missum et in { $path } servatum
-copySaved = In { $path } servatum
+copySent = In latibulum missum et in { $Path } servatum
+copySaved = In { $Path } servatum
 exportSession = Colloquium educere
 exportFile = Documentum creandum
-exportSaved = In { $path } eductum
+exportSaved = In { $Path } eductum
 tuiVim = Claves Vim
 tuiVimOn = Claves Vim valent
 tuiVimOff = Claves Vim non valent
@@ -2252,7 +2253,7 @@ tuiInputColor = Color capsae nuntii
 tuiStatusLine = Iussum lineae status
 tuiStatusLineNone = Nullum iussum lineae status positum est
 tuiKeybindings = Documentum clavium
-tuiKeysFile = Documentum clavium: { $path }. Legitur cum aperitur.
+tuiKeysFile = Documentum clavium: { $Path }. Legitur cum aperitur.
 statisticsCommand = Actorum rationes
 statisticsPeriod = Dies computati
 statisticsCalls = Vocationes exemplaris
@@ -2264,20 +2265,20 @@ statisticsBusiest = Dies occupatissimus
 statisticsModel = Exemplar
 reviewCommand = Anni recognitio
 reviewYear = Annus
-reviewTitle = Annus { $year } sub stellis
+reviewTitle = Annus { $Year } sub stellis
 reviewEmpty = Nulla vocatio hoc anno relata est.
-reviewCalls = Vocationes { $calls }, sessiones novae { $sessions }.
-reviewTokens = Tesserae { $input } lectae, { $output } scriptae.
-reviewDays = Dies actuosi { $days }, continui ad { $streak }.
-reviewBusiest = Dies occupatissimus fuit { $date }, vocationibus { $calls }.
-reviewHour = Plurimae vocationes post { $hour } UTC factae sunt.
-reviewModel = { $model } saepissime respondit: { $calls }.
+reviewCalls = Vocationes { $Calls }, sessiones novae { $Sessions }.
+reviewTokens = Tesserae { $Input } lectae, { $Output } scriptae.
+reviewDays = Dies actuosi { $Days }, continui ad { $Streak }.
+reviewBusiest = Dies occupatissimus fuit { $Date }, vocationibus { $Calls }.
+reviewHour = Plurimae vocationes post { $Hour } UTC factae sunt.
+reviewModel = { $Model } saepissime respondit: { $Calls }.
 statusCommand = Status
 statusSession = Sessio
 statusRun = Cursus
 forkSession = Colloquium in sessionem secundariam copia
-forkCreated = Sessio secundaria { $id }
-forkPromptError = Sessio secundaria { $id } creata est. Mandatum primum mitti non potuit ({ $code }).
+forkCreated = Sessio secundaria { $Id }
+forkPromptError = Sessio secundaria { $Id } creata est. Mandatum primum mitti non potuit ({ $Code }).
 permissionRuleTitle = Regulae permissionum
 permissionRuleListCommand = Regulas permissionum enumerare
 permissionRuleAllow = Regulam permissionis addere: petitiones comprehensae sponte probantur
@@ -2288,20 +2289,20 @@ permissionRuleCommand = Programma et argumenta Exec, spatiis separata
 permissionRuleMore = Quaelibet argumenta sequi possunt
 permissionRuleReadOnly = Iussa tantum legentia
 permissionRulePath = Via in spatio operis; *, ? et ** exemplaria sunt
-permissionRuleTool = Omnes usus { $tool }
+permissionRuleTool = Omnes usus { $Tool }
 permissionRuleCovers = Sponte probantur
 permissionRuleScope = Ambitus
-permissionRuleSession = Sessio { $session } sola
-permissionRuleGrantedBy = Addidit { $who }, { $time }
+permissionRuleSession = Sessio { $Session } sola
+permissionRuleGrantedBy = Addidit { $Who }, { $Time }
 permissionRuleEmpty = Nullae regulae adhuc. In approbatione «semper permitte» elige ut regulam addas.
 permissionRulePending = Regulae permissionum leguntur.
-permissionRuleTerminalHelp = /permissions regulas enumerat, /permissions remove ID unam removet
+permissionRuleTerminalHelp = /permissions regulas enumerat, /permissions Remove ID unam removet
 permissionRuleError = Regula permissionis invalida est vel deest, aut hic hospes regulas non sustinet.
-approvalRemember = Regulas propositas sessioni (session) vel spatio (workspace) simul addere
+approvalRemember = Regulas propositas sessioni (Session) vel spatio (Workspace) simul addere
 approvalRememberSession = Semper in hac sessione permitte
 approvalRememberWorkspace = Semper in hoc spatio permitte
 approvalSuggestedRules = Semper permitti potest
-approvalRememberHint = Adde --remember session vel --remember workspace ut posthac probentur: { $rules }
+approvalRememberHint = Adde --Remember Session vel --Remember Workspace ut posthac probentur: { $Rules }
 runUnresolved = Operatio huius cursus exitum ignotum habet; sessio exspectat. F6 preme ut solvas.
 runResolve = Operationes exitus ignoti solvere
 runResolveNote = Hae operationes missae sunt, exitus ignotus est. Elige quid acciderit et sessio pergit.
@@ -2310,15 +2311,15 @@ runResolveUnknown = Ignotum, perge
 runResolveApplied = Facta est
 runResolveNotApplied = Non facta est
 runResolveNone = In hac sessione nulla operatio exitus ignoti est.
-runResolveHelp = /resolve unknown, /resolve applied vel /resolve notApplied, deinde nota si vis
+runResolveHelp = /resolve Unknown, /resolve Applied vel /resolve NotApplied, deinde nota si vis
 tuiApprovalRuleKeys = a: semel approbare · s: semper in hac sessione · w: semper in hoc spatio · d: negare · Esc: redire
 tuiResolveKeys = u: ignotum, perge · a: facta est · n: non facta est · Esc: redire
 permissionRuleDelete = Remove
 projectSsh = Sessionem in directorio alterius computatri per SSH aperire
 projectSshHost = Computatrum SSH
 projectSshDirectory = Directorium in eo computatro
-projectSshConnecting = Ad { $host } conectitur
-projectSshCopying = Cliens ad { $host } transmittitur
+projectSshConnecting = Ad { $Host } conectitur
+projectSshCopying = Cliens ad { $Host } transmittitur
 projectSshSystemError = Alterum computatrum Linux 64 bitorum non utitur.
 projectEditorInstalled = Additamentum institutum est. Hunc plicum in editore aperi.
 projectEditorInstallError = Additamentum editoris institui non potuit.
@@ -2347,17 +2348,21 @@ sessionLeave = Sessionem in spatium operis reducere
 sessionMoveOption = Nomen arboris operis; sine eo sessio in spatium operis redit
 sessionBusyError = Opus sessionis nondum perfectum est; quo finito arbor operis mutari potest.
 promptUnlabelled = Sine nota linguae
-promptLanguageTag = Nota linguae
 promptAddLanguage = Linguam adde
-promptAssignLanguage = Hanc linguam textui assigna
+promptAssignLanguage = Linguam nota
+promptLanguage = Lingua
+promptRemoveLanguage = { $Name } remove
+promptAddVariable = Variabilem adde
+promptVariableName = Nomen variabilis
+promptDeclareVariable = Variabilem { $Name } in textu adhibitam declara
 promptSelectLanguage = Linguam praecepti elige
 promptLanguageMissing = Haec recensio textum hac lingua non continet.
 sessionTasks = Commentarium operum spatii laboris sessionis ostendere
 taskMemoTitle = Commentarium operum
 taskMemoEmpty = Hoc spatium laboris commentarium operum non habet.
-taskMemoRevision = Recensio { $revision }
+taskMemoRevision = Recensio { $Revision }
 taskMemoQuotes = Verba ipsa
-taskMemoQuoteTruncated = Nuntius { $message } longior est; hic initium eius est.
+taskMemoQuoteTruncated = Nuntius { $Message } longior est; hic initium eius est.
 taskMemoSummary = Summarium
 taskMemoPlan = Consilium
 taskMemoTasks = Opera
@@ -2365,16 +2370,16 @@ taskStatePending = Exspectat
 taskStateInProgress = Agitur
 taskStateDone = Factum
 taskStateDropped = Omissum
-changesCount = Fasciculi mutati: { $count }
+changesCount = Fasciculi mutati: { $Count }
 changesTitle = Mutationes fasciculorum
-approvalFollowing = { $count } alia exspectant
+approvalFollowing = { $Count } alia exspectant
 approvalAlways = Semper permitte…
 commandDirectory = Directorium
-folderAllow = Licetne sessionibus in { $path } tabulas legere et scribere mandataque agere?
+folderAllow = Licetne sessionibus in { $Path } tabulas legere et scribere mandataque agere?
 computerNoun = Computatra
 computerConnect = Sessiones in directoriis huius computatri operari sinere
-computerConnected = Conexum est cum { $server }
-computerConnecting = Conectitur cum { $server }
+computerConnected = Conexum est cum { $Server }
+computerConnecting = Conectitur cum { $Server }
 computerStartup = Conectere cum in hoc computatrum inieris
 computerStartupState = Accensum aut exstinctum
 computerStartupOn = Hoc computatrum conectetur cum inieris
@@ -2382,7 +2387,7 @@ computerStartupOff = Hoc computatrum non iam sua sponte conectetur
 computerList = Computatra et directoria eorum enumerare
 computerForget = Computatrum removere
 computerReference = Nomen aut ID computatri
-computerForgotten = { $name } remotum est
+computerForgotten = { $Name } remotum est
 computerOnline = Conexum
 computerOffline = Computatrum disiunctum
 computerOfflineWork = Computatrum disiunctum; tabulae mandataque nunc desunt
@@ -2422,4 +2427,4 @@ deskRunning = Post finem cursus revoca
 toolBrowser = Paginam aperire
 toolEditor = Diagnosin editoris legere
 toolNotification = Nuntium ostendere
-deskOpened = In { $editor } apertum
+deskOpened = In { $Editor } apertum

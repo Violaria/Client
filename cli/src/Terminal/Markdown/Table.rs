@@ -1,68 +1,68 @@
-use crate::Present::{Row, dim, width, wrap};
+use crate::Present::{Dim, Row, Width, Wrap};
 use pulldown_cmark::Alignment;
 use std::mem;
 
 pub(super) struct Grid {
-    alignment: Vec<Alignment>,
-    widths: Vec<usize>,
-    cells: Vec<Row>,
-    rows: Vec<Vec<Row>>,
+    Alignment: Vec<Alignment>,
+    Widths: Vec<usize>,
+    Cells: Vec<Row>,
+    Rows: Vec<Vec<Row>>,
 }
 impl Grid {
-    pub(super) fn new(alignment: Vec<Alignment>) -> Self {
+    pub(super) fn New(Alignment: Vec<Alignment>) -> Self {
         Self {
-            widths: vec![0; alignment.len()],
-            alignment,
-            cells: Vec::new(),
-            rows: Vec::new(),
+            Widths: vec![0; Alignment.len()],
+            Alignment,
+            Cells: Vec::new(),
+            Rows: Vec::new(),
         }
     }
-    pub(super) fn cell(&mut self, cell: Row) {
+    pub(super) fn Cell(&mut self, Cell: Row) {
         // Limit generated padding when one cell contains a very long literal.
-        let index = self.cells.len();
-        self.widths[index] = self.widths[index].max(width(&cell).min(48));
-        self.cells.push(cell);
+        let Index = self.Cells.len();
+        self.Widths[Index] = self.Widths[Index].max(Width(&Cell).min(48));
+        self.Cells.push(Cell);
     }
-    pub(super) fn endRow(&mut self) {
-        self.rows.push(mem::take(&mut self.cells));
+    pub(super) fn EndRow(&mut self) {
+        self.Rows.push(mem::take(&mut self.Cells));
     }
-    pub(super) fn rows(self) -> impl Iterator<Item = Row> {
-        self.rows.into_iter().flat_map(move |cells| {
-            let columns: Vec<_> = cells
+    pub(super) fn Rows(self) -> impl Iterator<Item = Row> {
+        self.Rows.into_iter().flat_map(move |Cells| {
+            let Columns: Vec<_> = Cells
                 .into_iter()
-                .zip(&self.widths)
-                .map(|(cell, &limit)| wrap(&cell, limit))
+                .zip(&self.Widths)
+                .map(|(Cell, &Limit)| Wrap(&Cell, Limit))
                 .collect();
-            let height = columns
+            let Height = Columns
                 .iter()
                 .map(Vec::len)
                 .max()
                 .expect("table has columns");
-            let mut lines = Vec::with_capacity(height);
-            for index in 0..height {
-                let mut line = Vec::new();
-                for (column, rows) in columns.iter().enumerate() {
-                    if column != 0 {
-                        line.push(dim(" │ "));
+            let mut Lines = Vec::with_capacity(Height);
+            for Index in 0..Height {
+                let mut Line = Vec::new();
+                for (Column, Rows) in Columns.iter().enumerate() {
+                    if Column != 0 {
+                        Line.push(Dim(" │ "));
                     }
-                    let cell = rows.get(index).map_or(&[][..], Vec::as_slice);
-                    let padding = self.widths[column].saturating_sub(width(cell));
-                    let before = match self.alignment[column] {
-                        Alignment::Right => padding,
-                        Alignment::Center => padding / 2,
+                    let Cell = Rows.get(Index).map_or(&[][..], Vec::as_slice);
+                    let Padding = self.Widths[Column].saturating_sub(Width(Cell));
+                    let Before = match self.Alignment[Column] {
+                        Alignment::Right => Padding,
+                        Alignment::Center => Padding / 2,
                         _ => 0,
                     };
-                    if before > 0 {
-                        line.push(dim(" ".repeat(before)));
+                    if Before > 0 {
+                        Line.push(Dim(" ".repeat(Before)));
                     }
-                    line.extend_from_slice(cell);
-                    if column + 1 < columns.len() && before < padding {
-                        line.push(dim(" ".repeat(padding - before)));
+                    Line.extend_from_slice(Cell);
+                    if Column + 1 < Columns.len() && Before < Padding {
+                        Line.push(Dim(" ".repeat(Padding - Before)));
                     }
                 }
-                lines.push(line);
+                Lines.push(Line);
             }
-            lines
+            Lines
         })
     }
 }

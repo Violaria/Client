@@ -24,7 +24,7 @@ export function RunDetail({
   const [config, setConfig] = useState<SessionSnapshot | null>();
   useEffect(() => {
     let current = true;
-    void readRunSnapshot(api, run.id).then(
+    void readRunSnapshot(api, run.Id).then(
       (value) => {
         if (current) setConfig(value);
       },
@@ -38,45 +38,45 @@ export function RunDetail({
     return () => {
       current = false;
     };
-  }, [api, run.id, report]);
+  }, [api, run.Id, report]);
   return (
     <>
       <label>
         {t('runId')}
         <Select
-          value={run.id}
+          value={run.Id}
           onChange={(event) => {
-            const entry = runs.find((item) => item.id === event.target.value);
+            const entry = runs.find((item) => item.Id === event.target.value);
             if (entry) select(entry);
           }}
         >
           {runs.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.id}
+            <option key={item.Id} value={item.Id}>
+              {item.Id}
             </option>
           ))}
         </Select>
       </label>
       <dl className="run-facts">
         <dt>{t('status')}</dt>
-        <dd>{stateText(t, run.state)}</dd>
+        <dd>{stateText(t, run.State)}</dd>
         <dt>{t('columnCreated')}</dt>
-        <dd>{formatDate(run.createdAt)}</dd>
+        <dd>{formatDate(run.CreatedAt)}</dd>
         {config && (
           <>
             <dt>{t('recipe')}</dt>
-            <dd>{frozenVersion(config.recipe)}</dd>
+            <dd>{frozenVersion(config.Recipe)}</dd>
             <dt>{t('binding')}</dt>
             <dd>
-              {frozenVersion(config.binding)} · {config.binding.providerModel}
+              {frozenVersion(config.Binding)} · {config.Binding.ProviderModel}
             </dd>
           </>
         )}
       </dl>
       {!config && <p role="status">{t(config === null ? 'snapshotUnavailable' : 'loading')}</p>}
-      {run.error && (
+      {run.Error && (
         <p role="alert">
-          {run.error.code} · {run.error.message}
+          {run.Error.Code} · {run.Error.Message}
         </p>
       )}
     </>

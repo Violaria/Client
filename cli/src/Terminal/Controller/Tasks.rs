@@ -1,321 +1,321 @@
 //! Job UI state lives beside observation and composition, behind ClientPort.
 use super::*;
 impl App {
-    pub(super) fn openActivity(&mut self, id: String, path: String) -> Result<()> {
-        crate::Transport::segment(&id)?;
-        crate::Activity::stepPath(&path)?;
-        self.taskEpoch = self.taskEpoch.wrapping_add(1);
-        self.taskId = Some(id);
-        self.activityPath = Some(path);
-        self.activityAfter = 0;
-        self.activity = None;
-        self.dialogScroll = 0;
-        self.dialog = Dialog::Activity;
-        self.refreshTasks();
+    pub(super) fn OpenActivity(&mut self, Id: String, Path: String) -> Result<()> {
+        crate::Transport::Segment(&Id)?;
+        crate::Activity::StepPath(&Path)?;
+        self.TaskEpoch = self.TaskEpoch.wrapping_add(1);
+        self.TaskId = Some(Id);
+        self.ActivityPath = Some(Path);
+        self.ActivityAfter = 0;
+        self.Activity = None;
+        self.DialogScroll = 0;
+        self.Dialog = Dialog::Activity;
+        self.RefreshTasks();
         Ok(())
     }
-    pub(super) fn openTasks(&mut self) {
-        self.taskEpoch = self.taskEpoch.wrapping_add(1);
-        self.dialog = Dialog::Tasks;
-        self.taskDetail = None;
-        self.taskId = None;
-        self.taskOutput = JobOutput::default();
-        self.taskBefore = None;
-        self.taskSelected = 0;
-        self.dialogScroll = 0;
-        self.refreshTasks();
+    pub(super) fn OpenTasks(&mut self) {
+        self.TaskEpoch = self.TaskEpoch.wrapping_add(1);
+        self.Dialog = Dialog::Tasks;
+        self.TaskDetail = None;
+        self.TaskId = None;
+        self.TaskOutput = JobOutput::default();
+        self.TaskBefore = None;
+        self.TaskSelected = 0;
+        self.DialogScroll = 0;
+        self.RefreshTasks();
     }
-    pub(super) fn openJob(&mut self, id: String) {
-        self.taskEpoch = self.taskEpoch.wrapping_add(1);
-        self.dialog = Dialog::Job;
-        self.taskDetail = None;
-        self.taskId = Some(id);
-        self.taskOutput = JobOutput::default();
-        self.dialogScroll = 0;
-        self.refreshTasks();
+    pub(super) fn OpenJob(&mut self, Id: String) {
+        self.TaskEpoch = self.TaskEpoch.wrapping_add(1);
+        self.Dialog = Dialog::Job;
+        self.TaskDetail = None;
+        self.TaskId = Some(Id);
+        self.TaskOutput = JobOutput::default();
+        self.DialogScroll = 0;
+        self.RefreshTasks();
     }
-    pub(super) fn refreshTasks(&mut self) {
-        if !self.jobs.is_empty() {
+    pub(super) fn RefreshTasks(&mut self) {
+        if !self.Jobs.is_empty() {
             return;
         }
-        let Some(session) = self.session.clone() else {
+        let Some(Session) = self.Session.clone() else {
             return;
         };
-        if matches!(self.dialog, Dialog::Activity) {
-            if let (Some(id), Some(path)) = (self.taskId.clone(), self.activityPath.clone()) {
-                self.spawn(
+        if matches!(self.Dialog, Dialog::Activity) {
+            if let (Some(Id), Some(Path)) = (self.TaskId.clone(), self.ActivityPath.clone()) {
+                self.Spawn(
                     Request::Activity(
-                        session.clone(),
-                        id.clone(),
-                        path.clone(),
-                        self.activityAfter,
-                        self.taskEpoch,
+                        Session.clone(),
+                        Id.clone(),
+                        Path.clone(),
+                        self.ActivityAfter,
+                        self.TaskEpoch,
                     ),
                     Command::Job(JobCommand::WorkflowActivity {
-                        session,
-                        id,
-                        path,
-                        after: self.activityAfter,
+                        Session,
+                        Id,
+                        Path,
+                        After: self.ActivityAfter,
                     }),
                 );
             }
-        } else if matches!(self.dialog, Dialog::Tasks) {
-            self.spawn(
-                Request::Tasks(session.clone(), self.taskEpoch),
+        } else if matches!(self.Dialog, Dialog::Tasks) {
+            self.Spawn(
+                Request::Tasks(Session.clone(), self.TaskEpoch),
                 Command::Job(JobCommand::List {
-                    session,
-                    before: self.taskBefore,
+                    Session,
+                    Before: self.TaskBefore,
                 }),
             );
-        } else if matches!(self.dialog, Dialog::Job)
-            && let Some(id) = self.taskId.clone()
+        } else if matches!(self.Dialog, Dialog::Job)
+            && let Some(Id) = self.TaskId.clone()
         {
-            let client = self.client.clone();
-            let epoch = self.taskEpoch;
-            let after = self.taskOutput.cursor;
-            self.jobs.spawn(async move {
-                let result = async {
-                    let view = client
-                        .request(Command::Job(JobCommand::Get {
-                            session: session.clone(),
-                            id: id.clone(),
+            let Client = self.Client.clone();
+            let Epoch = self.TaskEpoch;
+            let After = self.TaskOutput.Cursor;
+            self.Jobs.spawn(async move {
+                let Result = async {
+                    let View = Client
+                        .Request(Command::Job(JobCommand::Get {
+                            Session: Session.clone(),
+                            Id: Id.clone(),
                         }))
                         .await?;
-                    let output = client
-                        .request(Command::Job(JobCommand::Output {
-                            session: session.clone(),
-                            id: id.clone(),
-                            after,
+                    let Output = Client
+                        .Request(Command::Job(JobCommand::Output {
+                            Session: Session.clone(),
+                            Id: Id.clone(),
+                            After,
                         }))
                         .await?;
-                    Ok(json!({"view":view,"output":output}))
+                    Ok(json!({"View":View,"Output":Output}))
                 }
                 .await;
                 Reply {
-                    request: Request::Job(session, id, epoch),
-                    result,
+                    Request: Request::Job(Session, Id, Epoch),
+                    Result,
                 }
             });
         }
     }
-    pub(super) fn cancelJob(&mut self, id: String) {
-        if let Some(session) = self.session.clone() {
-            self.spawn(
-                Request::JobChanged(session.clone(), id.clone()),
-                Command::Job(JobCommand::Cancel { session, id }),
+    pub(super) fn CancelJob(&mut self, Id: String) {
+        if let Some(Session) = self.Session.clone() {
+            self.Spawn(
+                Request::JobChanged(Session.clone(), Id.clone()),
+                Command::Job(JobCommand::Cancel { Session, Id }),
             );
         }
     }
-    pub(super) fn resumeWorkflow(&mut self, id: String) {
-        if !self.jobs.is_empty() {
+    pub(super) fn ResumeWorkflow(&mut self, Id: String) {
+        if !self.Jobs.is_empty() {
             return;
         }
-        if let Some(session) = self.session.clone() {
-            self.spawn(
-                Request::JobChanged(session.clone(), id.clone()),
-                Command::Job(JobCommand::ResumeWorkflow { session, id }),
+        if let Some(Session) = self.Session.clone() {
+            self.Spawn(
+                Request::JobChanged(Session.clone(), Id.clone()),
+                Command::Job(JobCommand::ResumeWorkflow { Session, Id }),
             );
         }
     }
-    pub(super) fn taskReply(&mut self, request: Request, value: Value) -> Result<()> {
-        match request {
-            Request::Activity(session, id, path, after, epoch)
-                if self.session.as_deref() == Some(&session)
-                    && self.taskId.as_deref() == Some(&id)
-                    && self.activityPath.as_deref() == Some(&path)
-                    && self.taskEpoch == epoch
-                    && matches!(self.dialog, Dialog::Activity) =>
+    pub(super) fn TaskReply(&mut self, Request: Request, Value: Value) -> Result<()> {
+        match Request {
+            Request::Activity(Session, Id, Path, After, Epoch)
+                if self.Session.as_deref() == Some(&Session)
+                    && self.TaskId.as_deref() == Some(&Id)
+                    && self.ActivityPath.as_deref() == Some(&Path)
+                    && self.TaskEpoch == Epoch
+                    && matches!(self.Dialog, Dialog::Activity) =>
             {
-                crate::Activity::validate(&value, &path, after)?;
-                self.activity = Some(value);
+                crate::Activity::Validate(&Value, &Path, After)?;
+                self.Activity = Some(Value);
             }
-            Request::Tasks(session, epoch)
-                if self.session.as_deref() == Some(&session) && self.taskEpoch == epoch =>
+            Request::Tasks(Session, Epoch)
+                if self.Session.as_deref() == Some(&Session) && self.TaskEpoch == Epoch =>
             {
-                ValidateDocument("JobList", &value)
-                    .map_err(|error| Failure::new("protocol.invalid", error))?;
-                let list = value["items"].as_array().expect("Validated jobs");
-                if list.iter().any(|job| job["sessionId"] != session) {
-                    return Err(Failure::new(
-                        "protocol.identity",
+                ValidateDocument("JobList", &Value)
+                    .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+                let List = Value["Items"].as_array().expect("Validated jobs");
+                if List.iter().any(|Job| Job["SessionId"] != Session) {
+                    return Err(Failure::New(
+                        "Protocol.Identity",
                         "Job belongs to another Session",
                     ));
                 }
-                self.taskList = list.clone();
-                self.taskSelected = self.taskSelected.min(list.len().saturating_sub(1));
-                self.taskNext = value["nextCursor"]
+                self.TaskList = List.clone();
+                self.TaskSelected = self.TaskSelected.min(List.len().saturating_sub(1));
+                self.TaskNext = Value["NextCursor"]
                     .as_str()
-                    .and_then(|cursor| cursor.parse().ok());
+                    .and_then(|Cursor| Cursor.parse().ok());
             }
-            Request::Job(session, id, epoch)
-                if self.session.as_deref() == Some(&session)
-                    && self.taskId.as_deref() == Some(&id)
-                    && self.taskEpoch == epoch =>
+            Request::Job(Session, Id, Epoch)
+                if self.Session.as_deref() == Some(&Session)
+                    && self.TaskId.as_deref() == Some(&Id)
+                    && self.TaskEpoch == Epoch =>
             {
-                ValidateDocument("JobView", &value["view"])
-                    .map_err(|error| Failure::new("protocol.invalid", error))?;
-                ValidateDocument("JobOutputPage", &value["output"])
-                    .map_err(|error| Failure::new("protocol.invalid", error))?;
-                let page: ArmillaryProtocol::JobOutputPage = crate::Wire::decode(&value["output"])?;
-                if value["view"]["summary"]["sessionId"] != session
-                    || value["view"]["summary"]["id"] != id
-                    || page.jobId != id
+                ValidateDocument("JobView", &Value["View"])
+                    .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+                ValidateDocument("JobOutputPage", &Value["Output"])
+                    .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+                let Page: ArmillaryProtocol::JobOutputPage = crate::Wire::Decode(&Value["Output"])?;
+                if Value["View"]["Summary"]["SessionId"] != Session
+                    || Value["View"]["Summary"]["Id"] != Id
+                    || Page.JobId != Id
                 {
-                    return Err(Failure::new(
-                        "protocol.identity",
+                    return Err(Failure::New(
+                        "Protocol.Identity",
                         "Job response identity differs",
                     ));
                 }
-                let invalidCursor =
-                    || Failure::new("protocol.invalid", "Invalid job output cursor");
-                let old = self.taskOutput.cursor;
-                let mut expected = old;
-                let mut fresh = Vec::new();
-                for chunk in page.entries {
-                    let sequence = chunk.sequence.parse::<u64>().map_err(|_| invalidCursor())?;
-                    if sequence <= old {
+                let InvalidCursor =
+                    || Failure::New("Protocol.Invalid", "Invalid job output cursor");
+                let Old = self.TaskOutput.Cursor;
+                let mut Expected = Old;
+                let mut Fresh = Vec::new();
+                for Chunk in Page.Entries {
+                    let Sequence = Chunk.Sequence.parse::<u64>().map_err(|_| InvalidCursor())?;
+                    if Sequence <= Old {
                         continue;
                     }
-                    if sequence != expected + 1 {
-                        return Err(Failure::new("events.gap", "Job output gap"));
+                    if Sequence != Expected + 1 {
+                        return Err(Failure::New("Events.Gap", "Job output gap"));
                     }
-                    expected = sequence;
-                    fresh.push(chunk);
+                    Expected = Sequence;
+                    Fresh.push(Chunk);
                 }
-                if page
-                    .nextCursor
+                if Page
+                    .NextCursor
                     .parse::<u64>()
-                    .map_err(|_| invalidCursor())?
-                    != expected
+                    .map_err(|_| InvalidCursor())?
+                    != Expected
                 {
-                    return Err(Failure::new(
-                        "protocol.invalid",
+                    return Err(Failure::New(
+                        "Protocol.Invalid",
                         "Job output cursor differs",
                     ));
                 }
-                self.taskOutput.entries.extend(fresh);
-                self.taskOutput.cursor = expected;
-                self.taskOutput.complete = page.complete;
-                self.taskOutput.truncated = page.truncated;
-                self.taskDetail = Some(value["view"].clone());
-                if page.hasMore {
-                    self.refreshTasks();
+                self.TaskOutput.Entries.extend(Fresh);
+                self.TaskOutput.Cursor = Expected;
+                self.TaskOutput.Complete = Page.Complete;
+                self.TaskOutput.Truncated = Page.Truncated;
+                self.TaskDetail = Some(Value["View"].clone());
+                if Page.HasMore {
+                    self.RefreshTasks();
                 }
             }
-            Request::JobChanged(session, id) if self.session.as_deref() == Some(&session) => {
-                ValidateDocument("JobView", &value)
-                    .map_err(|error| Failure::new("protocol.invalid", error))?;
-                if value["summary"]["id"] != id || value["summary"]["sessionId"] != session {
-                    return Err(Failure::new(
-                        "protocol.identity",
+            Request::JobChanged(Session, Id) if self.Session.as_deref() == Some(&Session) => {
+                ValidateDocument("JobView", &Value)
+                    .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+                if Value["Summary"]["Id"] != Id || Value["Summary"]["SessionId"] != Session {
+                    return Err(Failure::New(
+                        "Protocol.Identity",
                         "Job mutation identity differs",
                     ));
                 }
-                self.refreshTasks();
+                self.RefreshTasks();
             }
             _ => {}
         }
         Ok(())
     }
-    pub(super) fn taskKey(&mut self, key: KeyCode) {
-        match self.dialog {
-            Dialog::Activity => match key {
+    pub(super) fn TaskKey(&mut self, Key: KeyCode) {
+        match self.Dialog {
+            Dialog::Activity => match Key {
                 KeyCode::Char('a') => {
-                    if let Some(approval) = self
-                        .activity
+                    if let Some(Approval) = self
+                        .Activity
                         .as_ref()
-                        .and_then(|page| page["items"].as_array())
-                        .and_then(|items| {
-                            items
+                        .and_then(|Page| Page["Items"].as_array())
+                        .and_then(|Items| {
+                            Items
                                 .iter()
-                                .find(|item| item["approval"]["status"] == "pending")
+                                .find(|Item| Item["Approval"]["Status"] == "Pending")
                         })
-                        .map(|item| item["approval"].clone())
+                        .map(|Item| Item["Approval"].clone())
                     {
-                        self.openApproval(approval);
+                        self.OpenApproval(Approval);
                     }
                 }
                 KeyCode::Char('r') => {
-                    self.taskEpoch = self.taskEpoch.wrapping_add(1);
-                    self.activityAfter = 0;
-                    self.activity = None;
-                    self.dialogScroll = 0;
-                    self.refreshTasks();
+                    self.TaskEpoch = self.TaskEpoch.wrapping_add(1);
+                    self.ActivityAfter = 0;
+                    self.Activity = None;
+                    self.DialogScroll = 0;
+                    self.RefreshTasks();
                 }
                 KeyCode::Char('n') => {
-                    if let Some(page) = &self.activity
-                        && page["complete"] == false
-                        && let Some(after) = page["nextCursor"]
+                    if let Some(Page) = &self.Activity
+                        && Page["Complete"] == false
+                        && let Some(After) = Page["NextCursor"]
                             .as_str()
-                            .and_then(|cursor| cursor.parse().ok())
+                            .and_then(|Cursor| Cursor.parse().ok())
                     {
-                        self.taskEpoch = self.taskEpoch.wrapping_add(1);
-                        self.activityAfter = after;
-                        self.activity = None;
-                        self.dialogScroll = 0;
-                        self.refreshTasks();
+                        self.TaskEpoch = self.TaskEpoch.wrapping_add(1);
+                        self.ActivityAfter = After;
+                        self.Activity = None;
+                        self.DialogScroll = 0;
+                        self.RefreshTasks();
                     }
                 }
                 _ => {}
             },
-            Dialog::Tasks => match key {
-                KeyCode::Up => self.taskSelected = self.taskSelected.saturating_sub(1),
+            Dialog::Tasks => match Key {
+                KeyCode::Up => self.TaskSelected = self.TaskSelected.saturating_sub(1),
                 KeyCode::Down => {
-                    self.taskSelected =
-                        (self.taskSelected + 1).min(self.taskList.len().saturating_sub(1))
+                    self.TaskSelected =
+                        (self.TaskSelected + 1).min(self.TaskList.len().saturating_sub(1))
                 }
                 // Opening a Job acts on the list as shown, whether or not a
                 // refresh is in flight; a reply to that refresh carries the
                 // epoch this leaves behind and is ignored.
                 KeyCode::Enter => {
-                    if let Some(id) = self
-                        .taskList
-                        .get(self.taskSelected)
-                        .and_then(|job| job["id"].as_str())
+                    if let Some(Id) = self
+                        .TaskList
+                        .get(self.TaskSelected)
+                        .and_then(|Job| Job["Id"].as_str())
                         .map(str::to_owned)
                     {
-                        self.openJob(id);
+                        self.OpenJob(Id);
                     }
                 }
-                KeyCode::Char('n') if self.jobs.is_empty() => {
-                    if let Some(next) = self.taskNext {
-                        self.taskBefore = Some(next);
-                        self.taskSelected = 0;
-                        self.refreshTasks();
+                KeyCode::Char('n') if self.Jobs.is_empty() => {
+                    if let Some(Next) = self.TaskNext {
+                        self.TaskBefore = Some(Next);
+                        self.TaskSelected = 0;
+                        self.RefreshTasks();
                     }
                 }
-                KeyCode::Char('r') if self.jobs.is_empty() => self.openTasks(),
+                KeyCode::Char('r') if self.Jobs.is_empty() => self.OpenTasks(),
                 _ => {}
             },
-            Dialog::Job => match key {
+            Dialog::Job => match Key {
                 KeyCode::Char('t') => {
                     if self
-                        .taskDetail
+                        .TaskDetail
                         .as_ref()
-                        .is_some_and(|detail| detail["summary"]["kind"] == "terminal")
-                        && let Some(id) = self.taskId.clone()
-                        && let Err(error) = self.openTerminal(id)
+                        .is_some_and(|Detail| Detail["Summary"]["Kind"] == "Terminal")
+                        && let Some(Id) = self.TaskId.clone()
+                        && let Err(Error) = self.OpenTerminal(Id)
                     {
-                        self.report(error);
+                        self.Report(Error);
                     }
                 }
-                KeyCode::Char('r') if self.jobs.is_empty() => {
-                    if let Some(detail) = &self.taskDetail
-                        && detail["summary"]["kind"] == "escapement"
+                KeyCode::Char('r') if self.Jobs.is_empty() => {
+                    if let Some(Detail) = &self.TaskDetail
+                        && Detail["Summary"]["Kind"] == "Escapement"
                         && matches!(
-                            detail["summary"]["state"].as_str(),
-                            Some("failed" | "interrupted")
+                            Detail["Summary"]["State"].as_str(),
+                            Some("Failed" | "Interrupted")
                         )
-                        && detail["summary"]["cancelRequested"] == false
-                        && let Some(id) = self.taskId.clone()
+                        && Detail["Summary"]["CancelRequested"] == false
+                        && let Some(Id) = self.TaskId.clone()
                     {
-                        self.resumeWorkflow(id);
+                        self.ResumeWorkflow(Id);
                     }
                 }
-                KeyCode::Char('b') => self.dialog = Dialog::Tasks,
-                KeyCode::Char('c') if self.jobs.is_empty() => {
-                    if let Some(id) = self.taskId.clone() {
-                        self.dialog = Dialog::CancelJob(id);
+                KeyCode::Char('b') => self.Dialog = Dialog::Tasks,
+                KeyCode::Char('c') if self.Jobs.is_empty() => {
+                    if let Some(Id) = self.TaskId.clone() {
+                        self.Dialog = Dialog::CancelJob(Id);
                     }
                 }
                 _ => {}
@@ -329,226 +329,226 @@ impl App {
 mod Tests {
     use super::*;
     #[tokio::test]
-    async fn activityApprovalRemainsActionableDuringObservationRequests() {
-        let temp = tempfile::tempdir().unwrap();
-        let token = temp.path().join("token");
-        crate::Durable::ReplaceFile(&token, b"fixture").unwrap();
-        let client = ClientPort::remote("http://127.0.0.1:1", &token)
+    async fn ActivityApprovalRemainsActionableDuringObservationRequests() {
+        let Temp = tempfile::tempdir().unwrap();
+        let Token = Temp.path().join("token");
+        crate::Durable::ReplaceFile(&Token, b"Fixture").unwrap();
+        let Client = ClientPort::ConnectRemote("http://127.0.0.1:1", &Token)
             .await
             .unwrap();
-        let mut app = App::newIn(
-            client,
+        let mut App = App::NewIn(
+            Client,
             "en",
-            "test",
-            "fixture",
-            Keys::load(None).unwrap(),
-            temp.path().join("drafts"),
+            "Test",
+            "Fixture",
+            Keys::Load(None).unwrap(),
+            Temp.path().join("drafts"),
             None,
         )
         .unwrap();
-        app.editor.insert("unsent draft");
-        app.dialog = Dialog::Activity;
-        app.activity = Some(
-            json!({"items":[{"approval":{"id":"owned","status":"pending","call":{"id":"call","name":"Write","arguments":{}}}}]}),
+        App.Editor.Insert("unsent draft");
+        App.Dialog = Dialog::Activity;
+        App.Activity = Some(
+            json!({"Items":[{"Approval":{"Id":"owned","Status":"Pending","Call":{"Id":"Call","Name":"Write","Arguments":{}}}}]}),
         );
-        app.jobs.spawn(std::future::pending::<Reply>());
-        app.taskKey(KeyCode::Char('a'));
-        assert!(matches!(app.dialog, Dialog::Approval(_)));
-        app.key(KeyEvent::new(
+        App.Jobs.spawn(std::future::pending::<Reply>());
+        App.TaskKey(KeyCode::Char('a'));
+        assert!(matches!(App.Dialog, Dialog::Approval(_)));
+        App.Key(KeyEvent::new(
             KeyCode::Char('a'),
             crossterm::event::KeyModifiers::NONE,
         ))
         .unwrap();
-        assert!(matches!(app.dialog, Dialog::None));
-        assert_eq!(app.jobs.len(), 2);
-        assert_eq!(app.editor.buffer.text, "unsent draft");
+        assert!(matches!(App.Dialog, Dialog::None));
+        assert_eq!(App.Jobs.len(), 2);
+        assert_eq!(App.Editor.Buffer.Text, "unsent draft");
     }
     #[tokio::test]
-    async fn reopenedJobIgnoresLateOutputAndPreservesComposer() {
-        let temp = tempfile::tempdir().unwrap();
-        let token = temp.path().join("token");
-        crate::Durable::ReplaceFile(&token, b"fixture").unwrap();
-        let client = ClientPort::remote("http://127.0.0.1:1", &token)
+    async fn ReopenedJobIgnoresLateOutputAndPreservesComposer() {
+        let Temp = tempfile::tempdir().unwrap();
+        let Token = Temp.path().join("token");
+        crate::Durable::ReplaceFile(&Token, b"Fixture").unwrap();
+        let Client = ClientPort::ConnectRemote("http://127.0.0.1:1", &Token)
             .await
             .unwrap();
-        let mut app = App::newIn(
-            client,
+        let mut App = App::NewIn(
+            Client,
             "zh-Hans",
-            "test",
-            "fixture",
-            Keys::load(None).unwrap(),
-            temp.path().join("drafts"),
+            "Test",
+            "Fixture",
+            Keys::Load(None).unwrap(),
+            Temp.path().join("drafts"),
             None,
         )
         .unwrap();
-        app.session = Some("s".into());
-        app.taskId = Some("same-job".into());
-        app.taskEpoch = 2;
-        app.editor.insert("unsent 草稿");
+        App.Session = Some("s".into());
+        App.TaskId = Some("same-job".into());
+        App.TaskEpoch = 2;
+        App.Editor.Insert("unsent 草稿");
         // Old request may be malformed or start after an obsolete cursor. Ignore
         // the entire response before validating it against the newly opened view.
-        app.taskReply(
+        App.TaskReply(
             Request::Job("s".into(), "same-job".into(), 1),
-            json!({"output":{"entries":[{"sequence":"9"}]}}),
+            json!({"Output":{"Entries":[{"Sequence":"9"}]}}),
         )
         .unwrap();
-        assert_eq!(app.taskOutput.cursor, 0);
-        assert!(app.taskOutput.entries.is_empty());
-        assert!(app.taskDetail.is_none());
-        assert_eq!(app.editor.buffer.text, "unsent 草稿");
-        app.taskReply(
+        assert_eq!(App.TaskOutput.Cursor, 0);
+        assert!(App.TaskOutput.Entries.is_empty());
+        assert!(App.TaskDetail.is_none());
+        assert_eq!(App.Editor.Buffer.Text, "unsent 草稿");
+        App.TaskReply(
             Request::Tasks("other-session".into(), 2),
             json!({"wrong":true}),
         )
         .unwrap();
-        assert!(app.taskList.is_empty());
+        assert!(App.TaskList.is_empty());
     }
-    fn summary(id: &str) -> Value {
-        json!({"id":id,"sessionId":"s","runId":"r","callId":"c","kind":"exec","state":"running","createdAt":"now","updatedAt":"now","outputCursor":"0","outputTruncated":false,"cancelRequested":false})
+    fn Summary(Id: &str) -> Value {
+        json!({"Id":Id,"SessionId":"s","RunId":"r","CallId":"c","Kind":"exec","State":"Running","CreatedAt":"now","UpdatedAt":"now","OutputCursor":"0","OutputTruncated":false,"CancelRequested":false})
     }
-    async fn fixture(directory: &std::path::Path) -> App {
-        let token = directory.join("token");
-        crate::Durable::ReplaceFile(&token, b"fixture").unwrap();
-        let client = ClientPort::remote("http://127.0.0.1:1", &token)
+    async fn Fixture(Directory: &std::path::Path) -> App {
+        let Token = Directory.join("token");
+        crate::Durable::ReplaceFile(&Token, b"Fixture").unwrap();
+        let Client = ClientPort::ConnectRemote("http://127.0.0.1:1", &Token)
             .await
             .unwrap();
-        App::newIn(
-            client,
+        App::NewIn(
+            Client,
             "en",
-            "test",
-            "fixture",
-            Keys::load(None).unwrap(),
-            directory.join("drafts"),
+            "Test",
+            "Fixture",
+            Keys::Load(None).unwrap(),
+            Directory.join("drafts"),
             None,
         )
         .unwrap()
     }
     #[tokio::test]
-    async fn enterOpensTheShownJobWhileARefreshIsInFlight() {
-        let temp = tempfile::tempdir().unwrap();
-        let mut app = fixture(temp.path()).await;
-        app.session = Some("s".into());
-        app.dialog = Dialog::Tasks;
-        app.taskList = vec![summary("first"), summary("second")];
-        app.taskSelected = 1;
-        let epoch = app.taskEpoch;
+    async fn EnterOpensTheShownJobWhileARefreshIsInFlight() {
+        let Temp = tempfile::tempdir().unwrap();
+        let mut App = Fixture(Temp.path()).await;
+        App.Session = Some("s".into());
+        App.Dialog = Dialog::Tasks;
+        App.TaskList = vec![Summary("First"), Summary("Second")];
+        App.TaskSelected = 1;
+        let Epoch = App.TaskEpoch;
         // A list refresh that has not been answered yet.
-        app.jobs.spawn(std::future::pending::<Reply>());
-        app.taskKey(KeyCode::Enter);
-        assert!(matches!(app.dialog, Dialog::Job));
-        assert_eq!(app.taskId.as_deref(), Some("second"));
+        App.Jobs.spawn(std::future::pending::<Reply>());
+        App.TaskKey(KeyCode::Enter);
+        assert!(matches!(App.Dialog, Dialog::Job));
+        assert_eq!(App.TaskId.as_deref(), Some("Second"));
         // The answer to the refresh that was in flight belongs to the list
         // that was left and changes nothing.
-        app.taskReply(
-            Request::Tasks("s".into(), epoch),
-            json!({"items":[summary("other")]}),
+        App.TaskReply(
+            Request::Tasks("s".into(), Epoch),
+            json!({"Items":[Summary("other")]}),
         )
         .unwrap();
-        assert!(matches!(app.dialog, Dialog::Job));
-        assert_eq!(app.taskId.as_deref(), Some("second"));
-        assert_eq!(app.taskList.len(), 2);
+        assert!(matches!(App.Dialog, Dialog::Job));
+        assert_eq!(App.TaskId.as_deref(), Some("Second"));
+        assert_eq!(App.TaskList.len(), 2);
     }
     #[tokio::test]
-    async fn sessionListWithARowLackingARequiredFieldIsAFaultAndKeepsTheShownList() {
-        let temp = tempfile::tempdir().unwrap();
-        let mut app = fixture(temp.path()).await;
-        let session = json!({"id":"s","state":"active","recipe":{"id":"agent","revision":1},"workspaceId":"w","createdAt":"now","cursor":"1","lifetime":"persistent","activity":"idle"});
-        app.reply(Reply {
-            request: Request::Sessions,
-            result: Ok(json!([session])),
+    async fn SessionListWithARowLackingARequiredFieldIsAFaultAndKeepsTheShownList() {
+        let Temp = tempfile::tempdir().unwrap();
+        let mut App = Fixture(Temp.path()).await;
+        let Session = json!({"Id":"s","State":"Active","Recipe":{"Id":"Agent","Revision":1},"WorkspaceId":"w","CreatedAt":"now","Cursor":"1","Lifetime":"Persistent","Activity":"Idle"});
+        App.Reply(Reply {
+            Request: Request::Sessions,
+            Result: Ok(json!([Session])),
         })
         .unwrap();
-        assert_eq!(app.sessions.len(), 1);
-        assert_eq!(app.sessions[0].id, "s");
-        for member in ["id", "state", "workspaceId"] {
-            let mut incomplete = session.clone();
-            incomplete.as_object_mut().unwrap().remove(member);
-            let fault = app
-                .reply(Reply {
-                    request: Request::Sessions,
-                    result: Ok(json!([incomplete])),
+        assert_eq!(App.Sessions.len(), 1);
+        assert_eq!(App.Sessions[0].Id, "s");
+        for Member in ["Id", "State", "WorkspaceId"] {
+            let mut Incomplete = Session.clone();
+            Incomplete.as_object_mut().unwrap().remove(Member);
+            let Fault = App
+                .Reply(Reply {
+                    Request: Request::Sessions,
+                    Result: Ok(json!([Incomplete])),
                 })
                 .unwrap_err();
-            assert_eq!(fault.code, "protocol.invalid", "{member}");
-            assert_eq!(app.sessions.len(), 1);
+            assert_eq!(Fault.Code, "Protocol.Invalid", "{Member}");
+            assert_eq!(App.Sessions.len(), 1);
         }
     }
     #[tokio::test]
-    async fn cronDecisionWithoutAnActionIsRefusedBeforeAnyRequest() {
-        let temp = tempfile::tempdir().unwrap();
-        let mut app = fixture(temp.path()).await;
-        app.session = Some("s".into());
-        let fault = app.cronCommand("decide", "cron", None).unwrap_err();
-        assert_eq!(fault.code, "argument.missing");
-        assert!(app.jobs.is_empty());
-        app.cronCommand("decide", "cron", Some("run")).unwrap();
-        assert_eq!(app.jobs.len(), 1);
+    async fn CronDecisionWithoutAnActionIsRefusedBeforeAnyRequest() {
+        let Temp = tempfile::tempdir().unwrap();
+        let mut App = Fixture(Temp.path()).await;
+        App.Session = Some("s".into());
+        let Fault = App.CronCommand("Decide", "Cron", None).unwrap_err();
+        assert_eq!(Fault.Code, "Argument.Missing");
+        assert!(App.Jobs.is_empty());
+        App.CronCommand("Decide", "Cron", Some("Run")).unwrap();
+        assert_eq!(App.Jobs.len(), 1);
     }
     #[tokio::test]
-    async fn aSnapshotOfAnotherSessionIsAnIdentityFault() {
-        let temp = tempfile::tempdir().unwrap();
-        let app = fixture(temp.path()).await;
-        let snapshot = json!({"session":{"id":"s","state":"active","recipe":{"id":"agent","revision":1},"workspaceId":"w","createdAt":"now","cursor":"1","lifetime":"persistent","activity":"idle"},"cursor":"1","messages":[],"runs":[],"approvals":[]});
-        assert!(app.snapshot().is_none());
+    async fn ASnapshotOfAnotherSessionIsAnIdentityFault() {
+        let Temp = tempfile::tempdir().unwrap();
+        let App = Fixture(Temp.path()).await;
+        let Snapshot = json!({"Session":{"Id":"s","State":"Active","Recipe":{"Id":"Agent","Revision":1},"WorkspaceId":"w","CreatedAt":"now","Cursor":"1","Lifetime":"Persistent","Activity":"Idle"},"Cursor":"1","Messages":[],"Runs":[],"Approvals":[]});
+        assert!(App.Snapshot().is_none());
         // A followed Session takes no snapshot of another one.
-        let (mut projection, cursor) = SessionProjection::new(snapshot.clone(), "s").unwrap();
-        assert_eq!(cursor, 1);
-        let mut other = snapshot;
-        other["session"]["id"] = json!("t");
-        let fault = projection
-            .apply(Update::Snapshot(other), &app.locale, &app.tools)
+        let (mut Projection, Cursor) = SessionProjection::New(Snapshot.clone(), "s").unwrap();
+        assert_eq!(Cursor, 1);
+        let mut Other = Snapshot;
+        Other["Session"]["Id"] = json!("t");
+        let Fault = Projection
+            .Apply(Update::Snapshot(Other), &App.Locale, &App.Tools)
             .unwrap_err();
-        assert_eq!(fault.code, "protocol.identity");
-        assert_eq!(projection.State.SessionId(), "s");
+        assert_eq!(Fault.Code, "Protocol.Identity");
+        assert_eq!(Projection.State.SessionId(), "s");
     }
     #[tokio::test]
-    async fn enterOnAnEmptyJobListDoesNothing() {
-        let temp = tempfile::tempdir().unwrap();
-        let mut app = fixture(temp.path()).await;
-        app.session = Some("s".into());
-        app.dialog = Dialog::Tasks;
-        for inFlight in [false, true] {
-            if inFlight {
-                app.jobs.spawn(std::future::pending::<Reply>());
+    async fn EnterOnAnEmptyJobListDoesNothing() {
+        let Temp = tempfile::tempdir().unwrap();
+        let mut App = Fixture(Temp.path()).await;
+        App.Session = Some("s".into());
+        App.Dialog = Dialog::Tasks;
+        for InFlight in [false, true] {
+            if InFlight {
+                App.Jobs.spawn(std::future::pending::<Reply>());
             }
-            app.taskKey(KeyCode::Enter);
-            assert!(matches!(app.dialog, Dialog::Tasks));
-            assert!(app.taskId.is_none());
+            App.TaskKey(KeyCode::Enter);
+            assert!(matches!(App.Dialog, Dialog::Tasks));
+            assert!(App.TaskId.is_none());
         }
     }
     #[tokio::test]
-    async fn jobOutputWithAMalformedCursorIsAFaultAndLeavesTheOutputUntouched() {
-        let temp = tempfile::tempdir().unwrap();
-        let mut app = fixture(temp.path()).await;
-        app.session = Some("s".into());
-        app.taskId = Some("job".into());
-        let view = json!({"summary":summary("job"),"preview":{"kind":"job","digest":"0".repeat(64),"job":{"kind":"exec","executorDigest":"e","sideEffect":"none","input":{},"prepared":{},"timeoutSeconds":1,"outputLimitBytes":1}}});
-        let page = |entries: Value, next: &str| json!({"view":view,"output":{"jobId":"job","nextCursor":next,"entries":entries,"hasMore":false,"complete":true,"truncated":false}});
-        let reply = |app: &mut App, value: Value| {
-            app.taskReply(Request::Job("s".into(), "job".into(), app.taskEpoch), value)
+    async fn JobOutputWithAMalformedCursorIsAFaultAndLeavesTheOutputUntouched() {
+        let Temp = tempfile::tempdir().unwrap();
+        let mut App = Fixture(Temp.path()).await;
+        App.Session = Some("s".into());
+        App.TaskId = Some("Job".into());
+        let View = json!({"Summary":Summary("Job"),"Preview":{"Kind":"Job","Digest":"0".repeat(64),"Job":{"Kind":"exec","ExecutorDigest":"e","SideEffect":"None","Input":{},"Prepared":{},"TimeoutSeconds":1,"OutputLimitBytes":1}}});
+        let Page = |Entries: Value, Next: &str| json!({"View":View,"Output":{"JobId":"Job","NextCursor":Next,"Entries":Entries,"HasMore":false,"Complete":true,"Truncated":false}});
+        let Reply = |App: &mut App, Value: Value| {
+            App.TaskReply(Request::Job("s".into(), "Job".into(), App.TaskEpoch), Value)
         };
-        reply(
-            &mut app,
-            page(json!([{"sequence":"1","stream":"stdout","text":"a"}]), "1"),
+        Reply(
+            &mut App,
+            Page(json!([{"Sequence":"1","Stream":"Stdout","Text":"a"}]), "1"),
         )
         .unwrap();
-        assert_eq!(app.taskOutput.cursor, 1);
-        let mut missing = page(json!([]), "1");
-        missing["output"]
+        assert_eq!(App.TaskOutput.Cursor, 1);
+        let mut Missing = Page(json!([]), "1");
+        Missing["Output"]
             .as_object_mut()
             .unwrap()
-            .remove("nextCursor");
+            .remove("NextCursor");
         assert_eq!(
-            reply(&mut app, missing).unwrap_err().code,
-            "protocol.invalid"
+            Reply(&mut App, Missing).unwrap_err().Code,
+            "Protocol.Invalid"
         );
         // A page whose cursor disagrees with its chunks adds none of them.
-        let disagreeing = page(json!([{"sequence":"2","stream":"stdout","text":"b"}]), "5");
+        let Disagreeing = Page(json!([{"Sequence":"2","Stream":"Stdout","Text":"b"}]), "5");
         assert_eq!(
-            reply(&mut app, disagreeing).unwrap_err().code,
-            "protocol.invalid"
+            Reply(&mut App, Disagreeing).unwrap_err().Code,
+            "Protocol.Invalid"
         );
-        assert_eq!(app.taskOutput.cursor, 1);
-        assert_eq!(app.taskOutput.entries.len(), 1);
+        assert_eq!(App.TaskOutput.Cursor, 1);
+        assert_eq!(App.TaskOutput.Entries.len(), 1);
     }
 }

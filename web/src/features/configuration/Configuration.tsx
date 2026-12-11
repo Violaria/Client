@@ -19,7 +19,8 @@ import {
 } from './family.ts';
 import { base, type Catalog } from './schema.ts';
 import { naturalOrder } from './roster.ts';
-import { instanceName } from './instanceName.ts';
+import { instanceName, instanceNameProblem, instanceText, newestInstances } from './instanceName.ts';
+import { randomId } from '../../id.ts';
 import { equal, object, withRevision, withoutRevision, type Data, type Path } from './editor.ts';
 import { ResearchCatalog } from './ResearchCatalog.tsx';
 import { WorkflowSession, type WorkflowSessionProps } from './WorkflowSession.tsx';
@@ -42,27 +43,25 @@ import { toast } from '../../app/Toast.tsx';
 import { send } from '../gateway/client.ts';
 import type { GatewayHealthView } from '@armillary/protocol';
 /** The configuration kinds of web research, in the order they reference each other. */
-export const researchKinds = ['researchScopes', 'searchInstances', 'searchRecipes'] as const satisfies readonly Kind[];
+export const researchKinds = ['ResearchScopes', 'SearchInstances', 'SearchRecipes'] as const satisfies readonly Kind[];
 /** The configuration kinds the model gateway page edits: where models are reached and with which key. */
-export const backendKinds = ['instances'] as const satisfies readonly Kind[];
+export const backendKinds = ['Instances'] as const satisfies readonly Kind[];
 /** Kinds the instance page edits with the instance they belong to, so the general page leaves them out. */
-const instanceKinds: readonly Kind[] = ['bindings', 'capabilityBindings'];
+const instanceKinds: readonly Kind[] = ['Bindings', 'CapabilityBindings'];
 const isResearch = (kind: Kind) => (researchKinds as readonly Kind[]).includes(kind);
 const isBackend = (kind: Kind) => (backendKinds as readonly Kind[]).includes(kind) || instanceKinds.includes(kind);
 /** The remaining kinds grouped by what they configure, each group in reference order: a kind follows the kinds it names. */
 const kindGroups = [
   {
     label: 'configGroupAgents',
-    kinds: ['prompts', 'skills', 'agents', 'recipes'],
+    kinds: ['Prompts', 'Skills', 'Agents', 'Recipes'],
   },
-  { label: 'configGroupOrchestration', kinds: ['capabilities', 'workflows'] },
-  { label: 'configGroupMemory', kinds: ['memorySpaces', 'memoryArchives'] },
+  { label: 'configGroupOrchestration', kinds: ['Capabilities', 'Workflows'] },
+  { label: 'configGroupMemory', kinds: ['MemorySpaces', 'MemoryArchives'] },
 ] as const satisfies readonly { label: string; kinds: readonly Kind[] }[];
 
-// The label of an instance ID `Driver@Label`.
-const INSTANCE_LABEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 // Kinds the Host deletes outright; a recipe family member is deleted with its family.
-const DELETABLE = new Set<Kind>(['recipes', 'bindings', 'capabilityBindings', 'instances']);
+const DELETABLE = new Set<Kind>(['Recipes', 'Bindings', 'CapabilityBindings', 'Instances']);
 
 export function Configuration({
   api,
@@ -85,30 +84,30 @@ export function Configuration({
   scope?: 'general' | 'research' | 'backends';
   recipeChoices?: readonly string[];
   /** Connection status of a saved backend instance, shown beneath its form. */
-  instanceStatus?: (instance: { id: string; revision: number }, roster?: Roster, tiles?: ReactNode) => ReactNode;
+  instanceStatus?: (instance: { Id: string; Revision: number }, roster?: Roster, tiles?: ReactNode) => ReactNode;
   /** The gateway settings of a saved instance, after its own fields. */
-  instanceSettings?: (instance: { id: string; revision: number }, catalog: Catalog) => ReactNode;
+  instanceSettings?: (instance: { Id: string; Revision: number }, catalog: Catalog) => ReactNode;
 }) {
   const research = scope === 'research';
   const backends = scope === 'backends';
   const scopeKinds: readonly Kind[] = research ? researchKinds : backends ? backendKinds : [];
-  const supported = supports(api, 'researchProviders');
-  const [researchKind, setResearchKind] = useState<Kind>(scopeKinds[0] ?? 'researchScopes'),
+  const supported = supports(api, 'ResearchProviders');
+  const [researchKind, setResearchKind] = useState<Kind>(scopeKinds[0] ?? 'ResearchScopes'),
     [overview, setOverview] = useState(research);
   const c = useConfiguration(api, editors, report, changed, scopeKinds.length ? researchKind : undefined);
   const catalogOpen = research && supported && overview;
   // Services that answer searches have their own page.
   const searching = new Set(
-    backends ? (c.catalog?.drivers ?? []).filter((d) => d.capabilities.includes(RETRIEVAL)).map((d) => d.id) : [],
+    backends ? (c.catalog?.drivers ?? []).filter((d) => d.Capabilities.includes(RETRIEVAL)).map((d) => d.Id) : [],
   );
-  const items = searching.size ? c.items.filter((item) => !searching.has(String(item.driver))) : c.items;
-  const misplaced = c.kind === 'instances' && searching.has(String(c.body?.driver));
+  const items = searching.size ? c.items.filter((item) => !searching.has(String(item.Driver))) : c.items;
+  const misplaced = c.kind === 'Instances' && searching.has(String(c.body?.Driver));
   useEffect(() => {
     if (misplaced) c.discard();
   }, [misplaced]);
   // The general page leaves research kinds and backend instances to their modules.
   useEffect(() => {
-    if (!scopeKinds.length && c.store && (isResearch(c.kind) || isBackend(c.kind))) c.setKind('recipes');
+    if (!scopeKinds.length && c.store && (isResearch(c.kind) || isBackend(c.kind))) c.setKind('Recipes');
   }, [scope, c.kind, !!c.store]);
   function edit(action: () => void) {
     action();
@@ -118,7 +117,7 @@ export function Configuration({
     (k) =>
       !isResearch(k) &&
       !isBackend(k) &&
-      k !== 'recipeFamilies' &&
+      k !== 'RecipeFamilies' &&
       !kindGroups.some((g) => (g.kinds as readonly Kind[]).includes(k)),
   );
   const context =
@@ -131,8 +130,8 @@ export function Configuration({
           t,
           errors: c.errors,
           probed: (instance: Data) =>
-            send<GatewayHealthView>(api, { operation: 'health/read', input: { instance } }).then(
-              (view) => (object(view.modelCapabilities) ? view.modelCapabilities : undefined),
+            send<GatewayHealthView>(api, { operation: 'Health/Read', input: { Instance: instance } }).then(
+              (view) => (object(view.ModelCapabilities) ? view.ModelCapabilities : undefined),
               () => undefined,
             ),
           // Editing aliases of a model layer pins the parameter catalog they are written against.
@@ -162,15 +161,17 @@ export function Configuration({
           },
         }
       : undefined;
-  const families = supports(api, 'namedRecipeBranches');
-  const family = c.kind === 'recipeFamilies';
+  const families = supports(api, 'NamedRecipeBranches');
+  const family = c.kind === 'RecipeFamilies';
   // Recipe families are edited from the recipe list, one member at a time.
-  const shownKind: Kind = family ? 'recipes' : c.kind;
+  const shownKind: Kind = family ? 'Recipes' : c.kind;
+  // The recipe list of such a Host lists families: each is a Recipe whose members are the Agents.
+  const kindName = (k: Kind) => t(k === 'Recipes' && families ? 'recipeFamilies' : kindLabels[k]);
   const [memberOf, setMemberOf] = useState<{ family: string; name: string }>();
   const member =
     family &&
-    memberOf?.family === String(c.body?.id ?? '') &&
-    memberOf.name in { [ROOT]: 1, ...(object(c.body?.branches) ? c.body.branches : {}) }
+    memberOf?.family === String(c.body?.Id ?? '') &&
+    memberOf.name in { [ROOT]: 1, ...(object(c.body?.Branches) ? c.body.Branches : {}) }
       ? memberOf.name
       : ROOT;
   const [history, setHistory] = useState(false);
@@ -186,7 +187,7 @@ export function Configuration({
     if (creating !== null) creating_.current?.showModal();
     else creating_.current?.close();
   }, [creating !== null]);
-  const [instancing, setInstancing] = useState<{ driver: string; label: string } | null>(null);
+  const [instancing, setInstancing] = useState<{ driver: string; name: string } | null>(null);
   const instancing_ = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (instancing) instancing_.current?.showModal();
@@ -201,17 +202,17 @@ export function Configuration({
   useEffect(() => setHistory(false), [c.key]);
   // The newest saved version of the open backend instance, whose connection the page reports.
   const savedInstance = (() => {
-    const id = c.kind === 'instances' ? c.body?.id : undefined;
+    const id = c.kind === 'Instances' ? c.body?.Id : undefined;
     if (typeof id !== 'string') return undefined;
-    const saved = c.items.filter((item) => item.id === id).map((item) => Number(item.revision));
-    return saved.length ? { id, revision: Math.max(...saved) } : undefined;
+    const saved = c.items.filter((item) => item.Id === id).map((item) => Number(item.Revision));
+    return saved.length ? { Id: id, Revision: Math.max(...saved) } : undefined;
   })();
   const latestOf = (items: readonly Data[]) => [
     ...items
       .reduce((map, item) => {
-        const id = String(item.id);
+        const id = String(item.Id);
         const top = map.get(id);
-        if (!top || Number(item.revision) > Number(top.revision)) map.set(id, item);
+        if (!top || Number(item.Revision) > Number(top.Revision)) map.set(id, item);
         return map;
       }, new Map<string, Data>())
       .values(),
@@ -220,49 +221,49 @@ export function Configuration({
   const roster = ((): Roster | undefined => {
     if (!savedInstance || !c.catalog) return undefined;
     const saved = c.items.find(
-      (item) => item.id === savedInstance.id && Number(item.revision) === savedInstance.revision,
+      (item) => item.Id === savedInstance.Id && Number(item.Revision) === savedInstance.Revision,
     );
-    const driverId = typeof saved?.driver === 'string' ? saved.driver : undefined;
-    const driver = c.catalog.drivers.find((item) => item.id === driverId);
-    const on = (item: Data) => object(item.instance) && item.instance.id === savedInstance.id;
-    const models = latestOf(c.catalog.configs.bindings as Data[]);
-    const services = latestOf(c.catalog.configs.capabilityBindings as Data[]);
-    const ownDriver = (item: Data) => (typeof item.driver === 'string' ? { driver: item.driver } : {});
+    const driverId = typeof saved?.Driver === 'string' ? saved.Driver : undefined;
+    const driver = c.catalog.drivers.find((item) => item.Id === driverId);
+    const on = (item: Data) => object(item.Instance) && item.Instance.Id === savedInstance.Id;
+    const models = latestOf(c.catalog.configs.Bindings as Data[]);
+    const services = latestOf(c.catalog.configs.CapabilityBindings as Data[]);
+    const ownDriver = (item: Data) => (typeof item.Driver === 'string' ? { driver: item.Driver } : {});
     return {
       driver,
       family: driver
-        ? c.catalog.drivers.filter((item) => item === driver || (!!driver.family && item.family === driver.family))
+        ? c.catalog.drivers.filter((item) => item === driver || (!!driver.Family && item.Family === driver.Family))
         : [],
       bound: [
         ...models.filter(on).map((item) => ({
-          kind: 'bindings' as const,
-          id: String(item.id),
-          revision: Number(item.revision),
-          model: String(item.providerModel),
-          tags: Array.isArray(item.capabilities) ? item.capabilities.map(String) : [],
+          kind: 'Bindings' as const,
+          Id: String(item.Id),
+          Revision: Number(item.Revision),
+          model: String(item.ProviderModel),
+          tags: Array.isArray(item.Capabilities) ? item.Capabilities.map(String) : [],
           ...ownDriver(item),
           body: item,
         })),
         ...services.filter(on).map((item) => ({
-          kind: 'capabilityBindings' as const,
-          id: String(item.id),
-          revision: Number(item.revision),
+          kind: 'CapabilityBindings' as const,
+          Id: String(item.Id),
+          Revision: Number(item.Revision),
           // A knowledge base is served by no model and goes by its own name.
-          model: String(item.model ?? item.id),
-          tags: object(item.capability) ? [String(item.capability.id)] : [],
+          model: String(item.Model ?? item.Id),
+          tags: object(item.Capability) ? [String(item.Capability.Id)] : [],
           ...ownDriver(item),
           body: item,
         })),
       ],
-      names: new Set([...models, ...services].map((item) => String(item.id))),
-      definitions: latestOf(c.catalog.configs.capabilities as Data[]),
+      names: new Set([...models, ...services].map((item) => String(item.Id))),
+      definitions: latestOf(c.catalog.configs.Capabilities as Data[]),
       publish: (kind, body) => c.publishNew(kind, body),
       update: (kind, body, expected) => c.publishNew(kind, body, expected),
       catalog: c.catalog,
-      ...(supports(api, 'configDeletion')
+      ...(supports(api, 'ConfigDeletion')
         ? {
             disconnect: async (bound: Bound) => {
-              await c.deleteConfig(bound.kind, bound.id, bound.revision);
+              await c.deleteConfig(bound.kind, bound.Id, bound.Revision);
             },
           }
         : {}),
@@ -270,32 +271,32 @@ export function Configuration({
   })();
   function selectKind(kind: Kind) {
     edit(() =>
-      scopeKinds.length ? setResearchKind(kind) : c.setKind(kind === 'recipes' && families ? 'recipeFamilies' : kind),
+      scopeKinds.length ? setResearchKind(kind) : c.setKind(kind === 'Recipes' && families ? 'RecipeFamilies' : kind),
     );
   }
   function openMember(item: Data, name: string) {
     edit(() => {
-      if (!(family && String(c.body?.id) === String(item.id))) c.open('recipeFamilies', item);
+      if (!(family && String(c.body?.Id) === String(item.Id))) c.open('RecipeFamilies', item);
     });
-    setMemberOf({ family: String(item.id), name });
+    setMemberOf({ family: String(item.Id), name });
   }
   let rows: SidebarRow[] | undefined;
-  if (!research && shownKind === 'recipes' && families && c.catalog) {
-    const familyItems = latestOf(c.catalog.configs.recipeFamilies as Data[]);
-    const memberIds = new Set(familyItems.flatMap((item) => [String(item.id), ...members(item).map((m) => m.label)]));
+  if (!research && shownKind === 'Recipes' && families && c.catalog) {
+    const familyItems = latestOf(c.catalog.configs.RecipeFamilies as Data[]);
+    const memberIds = new Set(familyItems.flatMap((item) => [String(item.Id), ...members(item).map((m) => m.label)]));
     rows = [];
     for (const item of familyItems) {
-      const open = family && String(c.body?.id) === String(item.id);
+      const open = family && String(c.body?.Id) === String(item.Id);
       const shown: Data = open && c.body ? c.body : item;
       // The family name heads its members: the root first, then each branch by name.
       rows.push({
-        key: `${String(item.id)}\u0000family`,
-        label: String(item.id),
+        key: `${String(item.Id)}\u0000family`,
+        label: String(item.Id),
         add: {
-          label: t('recipeNewBranchTitle', { family: String(item.id) }),
+          label: t('recipeNewBranchTitle', { Family: String(item.Id) }),
           select: () => {
-            if (!(family && String(c.body?.id) === String(item.id))) openMember(item, ROOT);
-            setNaming({ family: String(item.id), name: '' });
+            if (!(family && String(c.body?.Id) === String(item.Id))) openMember(item, ROOT);
+            setNaming({ family: String(item.Id), name: '' });
           },
         },
         items: members(shown).map((m) => ({
@@ -307,54 +308,54 @@ export function Configuration({
         })),
       });
     }
-    for (const item of latestOf(c.catalog.configs.recipes as Data[]).filter((item) => !memberIds.has(String(item.id))))
+    for (const item of latestOf(c.catalog.configs.Recipes as Data[]).filter((item) => !memberIds.has(String(item.Id))))
       rows.push({
-        key: String(item.id),
-        label: String(item.id),
-        current: c.kind === 'recipes' && String(c.body?.id) === String(item.id),
-        select: () => edit(() => c.open('recipes', item)),
+        key: String(item.Id),
+        label: String(item.Id),
+        current: c.kind === 'Recipes' && String(c.body?.Id) === String(item.Id),
+        select: () => edit(() => c.open('Recipes', item)),
       });
   }
   const entries = items;
-  const canvas = c.kind === 'workflows' && supports(api, 'workflowDraftCheck');
+  const canvas = c.kind === 'Workflows' && supports(api, 'WorkflowDraftCheck');
   // A kind without an open draft opens the latest revision of its first configuration.
   const first = items[0];
   const opening = !catalogOpen && !c.draft && c.store && first ? first : undefined;
   useEffect(() => {
     if (!opening) return;
     // Recipes of a Host with families open the first family at its root.
-    if (c.kind === 'recipes' && families) return c.setKind('recipeFamilies');
+    if (c.kind === 'Recipes' && families) return c.setKind('RecipeFamilies');
     const latest = c.items
-      .filter((item) => item.id === opening.id)
-      .reduce((top, item) => (Number(item.revision) > Number(top.revision) ? item : top));
+      .filter((item) => item.Id === opening.Id)
+      .reduce((top, item) => (Number(item.Revision) > Number(top.Revision) ? item : top));
     c.select(latest);
   }, [opening]);
   useEffect(() => {
     if (c.notice) toast(t(c.notice));
   }, [c.notice]);
-  const memberLabel = family && c.body ? `${String(c.body.id ?? '')}@${member}` : undefined;
-  const title = memberLabel ?? (c.body && typeof c.body.id === 'string' && c.body.id ? c.body.id : t('configNew'));
+  const memberLabel = family && c.body ? `${String(c.body.Id ?? '')}@${member}` : undefined;
+  const title = memberLabel ?? (c.body && typeof c.body.Id === 'string' && c.body.Id ? c.body.Id : t('configNew'));
   // The ID the draft was opened with: its versions stay listed while the text is edited, renamed or invalid.
   const openedId = (() => {
     try {
       const opened = c.draft?.base === undefined ? undefined : JSON.parse(c.draft.base);
-      return object(opened) && opened.id !== undefined ? opened.id : c.body?.id;
+      return object(opened) && opened.Id !== undefined ? opened.Id : c.body?.Id;
     } catch {
-      return c.body?.id;
+      return c.body?.Id;
     }
   })();
-  const versions = openedId === undefined ? [] : c.items.filter((item) => item.id === openedId);
+  const versions = openedId === undefined ? [] : c.items.filter((item) => item.Id === openedId);
   // A saved configuration keeps its ID; a different ID in its draft would be another configuration.
   const renamed =
     !!c.draft &&
     c.draft.expected !== '0' &&
     openedId !== undefined &&
-    c.body?.id !== undefined &&
-    c.body.id !== openedId;
+    c.body?.Id !== undefined &&
+    c.body.Id !== openedId;
   // Leaves the draft for the newest saved version.
   function abandon() {
     const latest = versions.reduce<Data | undefined>(
-      (top, item) => (Number(item.revision) > Number(top?.revision ?? 0) ? item : top),
+      (top, item) => (Number(item.Revision) > Number(top?.Revision ?? 0) ? item : top),
       undefined,
     );
     c.discard();
@@ -362,20 +363,16 @@ export function Configuration({
   }
   // The name each instance shows: that of its newest revision.
   const newestNames = new Map<string, { label: string; badge?: string }>();
-  if (c.kind === 'instances') {
-    const newest = new Map<string, Data>();
-    for (const item of c.items)
-      if (Number(item.revision) > Number(newest.get(String(item.id))?.revision ?? 0)) newest.set(String(item.id), item);
-    for (const [id, item] of newest) newestNames.set(id, instanceName(item));
-  }
+  if (c.kind === 'Instances')
+    for (const [id, item] of newestInstances(c.items)) newestNames.set(id, instanceName(item));
   // Whether the open draft differs from the version it was opened from.
   const edited = (() => {
     const draft = c.draft;
     if (!draft) return false;
     if (Object.keys(draft.buffers).length) return true;
     // A draft compares with the saved version it extends; a draft of a new object, with the text it was opened with.
-    const saved = c.items.find((item) => item.id === openedId && String(item.revision) === draft.expected);
-    const base = saved ? JSON.stringify({ ...saved, revision: Number(saved.revision) + 1 }) : draft.base;
+    const saved = c.items.find((item) => item.Id === openedId && String(item.Revision) === draft.expected);
+    const base = saved ? JSON.stringify({ ...saved, Revision: Number(saved.Revision) + 1 }) : draft.base;
     if (base === undefined) return true;
     try {
       return !equal(JSON.parse(draft.text), JSON.parse(base));
@@ -385,7 +382,7 @@ export function Configuration({
   })();
   // A draft opened from an older revision than the newest saved one.
   const newest = versions.reduce<Data | undefined>(
-    (top, item) => (Number(item.revision) > Number(top?.revision ?? 0) ? item : top),
+    (top, item) => (Number(item.Revision) > Number(top?.Revision ?? 0) ? item : top),
     undefined,
   );
   const stale =
@@ -393,7 +390,7 @@ export function Configuration({
     !c.draft.pending &&
     c.draft.expected !== '0' &&
     !!newest &&
-    Number(newest.revision) > Number(c.draft.expected);
+    Number(newest.Revision) > Number(c.draft.expected);
   function openNewest() {
     if (!newest) return;
     c.discard();
@@ -401,50 +398,46 @@ export function Configuration({
   }
   useEffect(() => {
     if (stale && !edited) openNewest();
-  }, [stale, edited, newest?.revision]);
+  }, [stale, edited, newest?.Revision]);
   // A rename applies to the saved family, so the open draft must match its newest version.
   const savedFamily = family
     ? versions.reduce<Data | undefined>(
-        (top, item) => (Number(item.revision) > Number(top?.revision ?? 0) ? item : top),
+        (top, item) => (Number(item.Revision) > Number(top?.Revision ?? 0) ? item : top),
         undefined,
       )
     : undefined;
-  const unsaved = !savedFamily || !c.body || !equal({ ...c.body, revision: 0 }, { ...savedFamily, revision: 0 });
-  // A new instance is named by its driver and a label the operator chooses.
-  const instanceId = instancing ? `${instancing.driver}@${instancing.label}` : '';
-  const instanceProblem = !instancing
-    ? undefined
-    : !instancing.driver || !INSTANCE_LABEL.test(instancing.label)
-      ? ('instanceLabelInvalid' as const)
-      : (c.catalog?.configs.instances ?? []).some((item) => item.id === instanceId)
-        ? ('instanceTaken' as const)
-        : undefined;
+  const unsaved = !savedFamily || !c.body || !equal({ ...c.body, Revision: 0 }, { ...savedFamily, Revision: 0 });
+  // A new instance gets an ID that never changes; the operator names it, and may rename it later.
+  const instanceProblem = instancing
+    ? instanceNameProblem(instancing.name, instancing.driver, c.catalog?.configs.Instances ?? [])
+    : undefined;
   // The saved configuration the open draft deletes: a recipe family from its root, or a standalone item.
   const deletable = (() => {
-    const id = c.body?.id;
-    if (typeof id !== 'string' || !supports(api, 'configDeletion')) return undefined;
+    const id = c.body?.Id;
+    if (typeof id !== 'string' || !supports(api, 'ConfigDeletion')) return undefined;
     if (family ? member !== ROOT : !DELETABLE.has(c.kind)) return undefined;
-    const saved = versions.map((item) => Number(item.revision));
+    const saved = versions.map((item) => Number(item.Revision));
     return saved.length ? { kind: c.kind, id, revision: Math.max(...saved) } : undefined;
   })();
   async function deleteOpen() {
     if (!deletable) return;
-    const members = family && object(c.body?.branches) ? Object.keys(c.body.branches) : [];
+    const members = family && object(c.body?.Branches) ? Object.keys(c.body.Branches) : [];
+    const name = c.kind === 'Instances' ? instanceText(deletable.id, c.items) : deletable.id;
     const question = family
       ? t('recipeFamilyDeleteConfirm', {
-          name: deletable.id,
-          members: [deletable.id, ...members.map((branch) => `${deletable.id}@${branch}`)].join(t('listSeparator')),
+          Name: deletable.id,
+          Members: [deletable.id, ...members.map((branch) => `${deletable.id}@${branch}`)].join(t('listSeparator')),
         })
-      : c.kind === 'instances'
-        ? t('instanceDeleteConfirm', { name: deletable.id })
-        : t('configDeleteConfirm', { kind: t(kindLabels[c.kind]), name: deletable.id });
+      : c.kind === 'Instances'
+        ? t('instanceDeleteConfirm', { Name: name })
+        : t('configDeleteConfirm', { Kind: t(kindLabels[c.kind]), Name: name });
     if (!confirm(question)) return;
     try {
       await c.deleteConfig(deletable.kind, deletable.id, deletable.revision);
       setHistory(false);
-      toast(t('configDeleted', { name: deletable.id }));
+      toast(t('configDeleted', { Name: name }));
     } catch (error) {
-      const refused = inUseMessage(t, error, deletable.id);
+      const refused = inUseMessage(t, error, name);
       if (refused) toast(refused, 'bad');
       else report(error);
     }
@@ -453,10 +446,10 @@ export function Configuration({
     if (target.branch) return c.body ? branchNameProblem(c.body, target.name) : 'recipeBranchNameInvalid';
     if (!BRANCH_NAME.test(target.name) || target.name.toLowerCase() === ROOT) return 'recipeBranchNameInvalid';
     const taken = [
-      ...((c.catalog?.configs.recipeFamilies ?? []) as Data[]),
-      ...((c.catalog?.configs.recipes ?? []) as Data[]),
+      ...((c.catalog?.configs.RecipeFamilies ?? []) as Data[]),
+      ...((c.catalog?.configs.Recipes ?? []) as Data[]),
     ].some((item) => {
-      const id = String(item.id);
+      const id = String(item.Id);
       return id === target.name || id.startsWith(`${target.name}@`);
     });
     return taken ? 'recipeNameTaken' : undefined;
@@ -471,15 +464,15 @@ export function Configuration({
     const view = memberView(member, c.draft.buffers, c.errors);
     memberContext = {
       ...context,
-      kind: 'recipes',
-      body: { id: memberLabel, ...edits.body },
+      kind: 'Recipes',
+      body: { Id: memberLabel, ...edits.body },
       buffers: view.buffers,
       errors: view.errors,
       set: edits.set,
       remove: edits.remove,
       append: edits.append,
       buffer: (path, text, type) =>
-        c.buffer([...(member === ROOT ? [ROOT] : ['branches', member]), ...path], text, type),
+        c.buffer([...(member === ROOT ? [ROOT] : ['Branches', member]), ...path], text, type),
     };
     changes = overrides(context.body, member);
     if (member !== ROOT) {
@@ -487,13 +480,13 @@ export function Configuration({
       memberContext.override = {
         // A field shows as one control even when the branch sets something inside it.
         at: (path) => changed.some((other) => path.every((key, i) => other[i] === key)),
-        inherit: (path) => c.remove(['branches', member, ...path]),
+        inherit: (path) => c.remove(['Branches', member, ...path]),
       };
     }
   }
-  const recipeSchema = base('recipes');
+  const recipeSchema = base('Recipes');
   const panels: Panel[] = [];
-  if (c.draft && c.kind === 'workflows' && supports(api, 'workflowDraftCheck'))
+  if (c.draft && c.kind === 'Workflows' && supports(api, 'WorkflowDraftCheck'))
     panels.push({
       key: 'check',
       label: t('workflowPanelCheck'),
@@ -501,7 +494,7 @@ export function Configuration({
         <WorkflowCheck
           key={JSON.stringify([api.hostId, c.key, sessionProps.session])}
           inspectDraft={(draft) =>
-            c.inspectDraft(draft, api.holds('sessions:read') && sessionProps.session ? sessionProps.session : undefined)
+            c.inspectDraft(draft, api.holds('Sessions:Read') && sessionProps.session ? sessionProps.session : undefined)
           }
           draft={c.draft}
           t={t}
@@ -510,7 +503,7 @@ export function Configuration({
         />
       ),
     });
-  if (c.draft && canvas && c.store && c.catalog && supports(api, 'workflowTrials') && api.holds('sessions:read'))
+  if (c.draft && canvas && c.store && c.catalog && supports(api, 'WorkflowTrials') && api.holds('Sessions:Read'))
     panels.push({
       key: 'trial',
       label: t('workflowPanelTrial'),
@@ -538,16 +531,16 @@ export function Configuration({
           label: family
             ? t('recipeNewFamily')
             : backends
-              ? t('configNewKind', { kind: t(kindLabels[c.kind]) })
+              ? t('configNewKind', { Kind: t(kindLabels[c.kind]) })
               : t('configNew'),
           disabled: !c.store,
           select: () =>
             family
               ? setCreating('')
-              : c.kind === 'instances'
+              : c.kind === 'Instances'
                 ? setInstancing({
-                    driver: c.catalog?.drivers.find((driver) => !searching.has(driver.id))?.id ?? '',
-                    label: '',
+                    driver: c.catalog?.drivers.find((driver) => !searching.has(driver.Id))?.Id ?? '',
+                    name: '',
                   })
                 : edit(() => c.create()),
         }}
@@ -557,7 +550,7 @@ export function Configuration({
               {scopeKinds.length
                 ? scopeKinds.map((k) => (
                     <option key={k} value={k}>
-                      {t(kindLabels[k])}
+                      {kindName(k)}
                     </option>
                   ))
                 : [
@@ -565,14 +558,14 @@ export function Configuration({
                       <optgroup key={group.label} label={t(group.label)}>
                         {group.kinds.map((k) => (
                           <option key={k} value={k}>
-                            {t(kindLabels[k])}
+                            {kindName(k)}
                           </option>
                         ))}
                       </optgroup>
                     )),
                     ...ungrouped.map((k) => (
                       <option key={k} value={k}>
-                        {t(kindLabels[k])}
+                        {kindName(k)}
                       </option>
                     )),
                   ]}
@@ -585,8 +578,8 @@ export function Configuration({
             ...(research && supported
               ? [
                   {
-                    key: 'research',
-                    id: 'research',
+                    key: 'Research',
+                    id: 'Research',
                     label: t('researchOverview'),
                     current: catalogOpen,
                     select: () => setOverview(true),
@@ -595,16 +588,16 @@ export function Configuration({
               : []),
             ...entries
               .map((item) => ({
-                key: `${item.id}:${item.revision}`,
-                id: String(item.id),
-                ...(c.kind === 'instances' ? instanceName(item) : {}),
-                revision: Number(item.revision),
+                key: `${item.Id}:${item.Revision}`,
+                id: String(item.Id),
+                ...(c.kind === 'Instances' ? instanceName(item) : {}),
+                revision: Number(item.Revision),
                 current: !catalogOpen && c.isSelected(item),
                 select: () => edit(() => c.select(item)),
               }))
               // Instances read by the name of their newest revision, so they are ordered by it, then by driver.
               .toSorted((a, b) => {
-                if (c.kind !== 'instances') return 0;
+                if (c.kind !== 'Instances') return 0;
                 const x = newestNames.get(a.id) ?? { label: a.id },
                   y = newestNames.get(b.id) ?? { label: b.id };
                 return naturalOrder(x.label, y.label) || naturalOrder(x.badge ?? '', y.badge ?? '');
@@ -626,13 +619,13 @@ export function Configuration({
                 <div className="editor-title">
                   <h2>
                     {family && c.body
-                      ? String(c.body.id ?? '')
-                      : c.kind === 'instances' && c.body?.id
+                      ? String(c.body.Id ?? '')
+                      : c.kind === 'Instances' && c.body?.Id
                         ? instanceName(c.body).label
                         : title}
                   </h2>
                   {family && c.body && <span className="tag">{memberName(member)}</span>}
-                  {c.kind === 'instances' && c.body?.id ? (
+                  {c.kind === 'Instances' && c.body?.Id ? (
                     <span className="tag">{instanceName(c.body).badge}</span>
                   ) : null}
                   <div className="actions config-mode" role="group" aria-label={t('draft')}>
@@ -655,13 +648,13 @@ export function Configuration({
                   {edited && <span className="tag wait">{t('configUnsaved')}</span>}
                 </div>
                 <div className="editor-actions">
-                  {family && c.body && supports(api, 'recipeRename') && (
+                  {family && c.body && supports(api, 'RecipeRename') && (
                     <button
                       type="button"
                       className="quiet"
                       disabled={c.busy || !!c.draft.pending}
                       onClick={() => {
-                        const id = String(c.body?.id ?? '');
+                        const id = String(c.body?.Id ?? '');
                         setRenaming(
                           member === ROOT ? { family: id, name: id } : { family: id, branch: member, name: member },
                         );
@@ -678,10 +671,10 @@ export function Configuration({
                       onClick={() => {
                         // The family is saved at once without the branch, with any change still open in it.
                         const question = edited
-                          ? t('recipeBranchDeleteEdited', { name: member, family: String(c.body?.id ?? '') })
-                          : t('recipeBranchDeleteConfirm', { name: member });
+                          ? t('recipeBranchDeleteEdited', { Name: member, Family: String(c.body?.Id ?? '') })
+                          : t('recipeBranchDeleteConfirm', { Name: member });
                         if (!confirm(question)) return;
-                        c.remove(['branches', member]);
+                        c.remove(['Branches', member]);
                         setMemberOf(undefined);
                         void c.publish();
                       }}
@@ -728,18 +721,18 @@ export function Configuration({
               </header>
               {stale && edited && !c.conflict && newest && (
                 <aside className="banner wait" role="status">
-                  <p>{t('configNewerSaved', { revision: String(newest.revision), expected: c.draft.expected })}</p>
+                  <p>{t('configNewerSaved', { Revision: String(newest.Revision), Expected: c.draft.expected })}</p>
                   <button type="button" disabled={c.busy} onClick={() => void c.rebase()}>
                     {t('rebaseDraft')}
                   </button>
                   <button type="button" disabled={c.busy} onClick={openNewest}>
-                    {t('configUseNewest', { revision: String(newest.revision) })}
+                    {t('configUseNewest', { Revision: String(newest.Revision) })}
                   </button>
                 </aside>
               )}
               {c.conflict && (
                 <aside className="banner wait" role="status">
-                  <p>{t('revisionConflict', { target: c.conflict })}</p>
+                  <p>{t('revisionConflict', { Target: c.conflict })}</p>
                   {!renamed && (
                     <button type="button" disabled={c.busy} onClick={() => void c.rebase()}>
                       {t('rebaseDraft')}
@@ -752,9 +745,9 @@ export function Configuration({
               )}
               {renamed && (
                 <aside className="banner bad" role="status">
-                  <p>{t('configIdFixed', { id: String(openedId) })}</p>
-                  <button type="button" disabled={c.busy} onClick={() => c.set(['id'], openedId)}>
-                    {t('configRestoreId', { id: String(openedId) })}
+                  <p>{t('configIdFixed', { Id: String(openedId) })}</p>
+                  <button type="button" disabled={c.busy} onClick={() => c.set(['Id'], openedId)}>
+                    {t('configRestoreId', { Id: String(openedId) })}
                   </button>
                 </aside>
               )}
@@ -771,7 +764,7 @@ export function Configuration({
               )}
               {c.errors.length > 0 && (
                 <aside className="banner bad config-errors" role="status">
-                  <p>{t('configInvalidFields', { paths: c.errors.map((p) => p.join('.') || 'JSON').join(', ') })}</p>
+                  <p>{t('configInvalidFields', { Paths: c.errors.map((p) => p.join('.') || 'JSON').join(', ') })}</p>
                 </aside>
               )}
               <div
@@ -808,11 +801,11 @@ export function Configuration({
                         api={api}
                         t={t}
                         recipe={memberContext.body}
-                        configs={{ ...memberContext.catalog.configs, routes: memberContext.catalog.routes ?? [] }}
+                        configs={{ ...memberContext.catalog.configs, Routes: memberContext.catalog.routes ?? [] }}
                         open={(ref) => {
                           const kind = ref.kind as Kind;
                           const item = latestOf((c.catalog?.configs[kind] ?? []) as Data[]).find(
-                            (x) => x.id === ref.id,
+                            (x) => x.Id === ref.id,
                           );
                           if (item && !isResearch(kind) && !isBackend(kind)) c.open(kind, item);
                         }}
@@ -822,12 +815,12 @@ export function Configuration({
                         schema={recipeSchema.schema}
                         root={recipeSchema.root}
                         context={memberContext}
-                        omit={['id', 'modelBinding', 'modelBindings', 'modelRoutes']}
+                        omit={['Id', 'ModelBinding', 'ModelBindings', 'ModelRoutes']}
                       />
                     </>
                   ) : (
                     <>
-                      {c.kind === 'instances' ? (
+                      {c.kind === 'Instances' ? (
                         (() => {
                           // The driver, the API key and the connection read as one row of indicators.
                           const tiles = (
@@ -837,17 +830,34 @@ export function Configuration({
                                 api={api}
                                 t={t}
                                 report={report}
-                                instance={String(context.body.id ?? '')}
+                                instance={String(context.body.Id ?? '')}
                                 secretRef={
-                                  typeof context.body.secretRef === 'string' ? context.body.secretRef : undefined
+                                  typeof context.body.SecretRef === 'string' ? context.body.SecretRef : undefined
                                 }
-                                use={(reference) => c.set(['secretRef'], reference)}
+                                use={(reference) => c.set(['SecretRef'], reference)}
                                 tile
                               />
                             </>
                           );
+                          // The name comes first: the ID never changes, and the name is how people tell instances apart.
+                          const name = typeof context.body.DisplayName === 'string' ? context.body.DisplayName : '';
                           return (
                             <>
+                              <div className="config-field instance-name" data-field="displayName">
+                                <label>
+                                  {t('fieldDisplayName')}
+                                  <input
+                                    value={name}
+                                    maxLength={64}
+                                    aria-invalid={!!name && !/^\S(.*\S)?$/.test(name)}
+                                    onChange={(event) =>
+                                      event.target.value
+                                        ? c.set(['DisplayName'], event.target.value)
+                                        : c.remove(['DisplayName'])
+                                    }
+                                  />
+                                </label>
+                              </div>
                               {instanceStatus && savedInstance ? (
                                 instanceStatus(savedInstance, roster, tiles)
                               ) : (
@@ -859,25 +869,25 @@ export function Configuration({
                       ) : (
                         <ModelRecipeGuide context={context} />
                       )}
-                      {c.kind === 'prompts' && <PromptBodies key={c.key} context={context} />}
+                      {c.kind === 'Prompts' && <PromptBodies key={`${c.key}\u0000bodies`} context={context} />}
                       <Fields
                         key={c.key}
                         schema={c.schema.schema}
                         root={c.schema.root}
                         context={context}
                         omit={
-                          c.kind === 'prompts'
-                            ? ['variants', 'content']
-                            : c.kind === 'instances'
-                              ? ['secretRef', 'id', ...(savedInstance ? ['driver'] : [])]
-                              : c.kind === 'recipes'
-                                ? ['modelBinding', 'modelBindings', 'modelRoutes']
-                                : c.kind === 'agents'
-                                  ? ['modelBinding']
+                          c.kind === 'Prompts'
+                            ? ['Variants', 'Content', 'Variables']
+                            : c.kind === 'Instances'
+                              ? ['SecretRef', 'Id', 'DisplayName', ...(savedInstance ? ['Driver'] : [])]
+                              : c.kind === 'Recipes'
+                                ? ['ModelBinding', 'ModelBindings', 'ModelRoutes']
+                                : c.kind === 'Agents'
+                                  ? ['ModelBinding']
                                   : []
                         }
                       />
-                      {c.kind === 'instances' &&
+                      {c.kind === 'Instances' &&
                         instanceSettings &&
                         savedInstance &&
                         c.catalog &&
@@ -889,10 +899,10 @@ export function Configuration({
                   <History
                     versions={versions}
                     inspect={
-                      c.kind === 'prompts'
+                      c.kind === 'Prompts'
                         ? (version) => (
                             <PromptHistory
-                              key={Number(version.revision)}
+                              key={Number(version.Revision)}
                               version={version}
                               api={api}
                               report={report}
@@ -903,16 +913,16 @@ export function Configuration({
                     }
                     restore={(version) => {
                       c.restore(version);
-                      toast(t('historyRestored', { revision: String(version.revision) }));
+                      toast(t('historyRestored', { Revision: String(version.Revision) }));
                     }}
                     edited={edited}
                     discard={() => {
                       const latest = versions.reduce((top, item) =>
-                        Number(item.revision) > Number(top.revision) ? item : top,
+                        Number(item.Revision) > Number(top.Revision) ? item : top,
                       );
                       c.discard();
                       c.select(latest);
-                      toast(t('historyReverted', { revision: String(latest.revision) }));
+                      toast(t('historyReverted', { Revision: String(latest.Revision) }));
                     }}
                     close={() => setHistory(false)}
                     t={t}
@@ -938,11 +948,11 @@ export function Configuration({
                 event.preventDefault();
                 return;
               }
-              c.set(['branches', naming.name], {});
+              c.set(['Branches', naming.name], {});
               setMemberOf({ family: naming.family, name: naming.name });
             }}
           >
-            <h3>{t('recipeNewBranchTitle', { family: naming.family })}</h3>
+            <h3>{t('recipeNewBranchTitle', { Family: naming.family })}</h3>
             <label>
               {t('recipeBranchName')}
               <input
@@ -955,7 +965,7 @@ export function Configuration({
             <p className="muted">
               {naming.name && c.body && branchNameProblem(c.body, naming.name)
                 ? t(branchNameProblem(c.body, naming.name)!)
-                : t('recipeBranchHint', { family: naming.family })}
+                : t('recipeBranchHint', { Family: naming.family })}
             </p>
             <div className="actions">
               <button type="button" className="quiet" onClick={() => setNaming(null)}>
@@ -1018,18 +1028,19 @@ export function Configuration({
                 event.preventDefault();
                 return;
               }
-              const { driver } = instancing;
-              edit(() => c.create(instanceId, { driver }));
+              const { driver, name } = instancing;
+              edit(() => c.create(randomId(), { Driver: driver, DisplayName: name }));
             }}
           >
             <h3>{t('instanceNew')}</h3>
             <label>
               {t('instanceLabel')}
               <input
-                value={instancing.label}
+                value={instancing.name}
                 autoFocus
-                onChange={(event) => setInstancing({ ...instancing, label: event.target.value.trim() })}
-                aria-invalid={!!instancing.label && !!instanceProblem}
+                maxLength={64}
+                onChange={(event) => setInstancing({ ...instancing, name: event.target.value })}
+                aria-invalid={!!instancing.name && !!instanceProblem}
               />
             </label>
             <label>
@@ -1039,21 +1050,21 @@ export function Configuration({
                 onChange={(event) => setInstancing({ ...instancing, driver: event.target.value })}
               >
                 {(c.catalog?.drivers ?? [])
-                  .filter((driver) => !searching.has(driver.id))
+                  .filter((driver) => !searching.has(driver.Id))
                   .map((driver) => (
-                    <option key={driver.id} value={driver.id}>
-                      {driver.id}
+                    <option key={driver.Id} value={driver.Id}>
+                      {driver.Id}
                     </option>
                   ))}
               </Select>
             </label>
-            <p className="muted">
-              {!instancing.label || !instanceProblem
-                ? t('instanceIdIs', { id: instanceId })
-                : instanceProblem === 'instanceTaken'
-                  ? t('instanceTaken', { id: instanceId })
+            {instancing.name && instanceProblem && (
+              <p className="muted">
+                {instanceProblem === 'instanceTaken'
+                  ? t('instanceTaken', { Name: instancing.name, Driver: instancing.driver })
                   : t('instanceLabelInvalid')}
-            </p>
+              </p>
+            )}
             <div className="actions">
               <button type="button" className="quiet" onClick={() => setInstancing(null)}>
                 {t('apiKeyCancel')}
@@ -1075,14 +1086,14 @@ export function Configuration({
               const target = renaming;
               try {
                 const result = await c.renameRecipe({
-                  family: target.family,
-                  ...(target.branch ? { branch: target.branch } : {}),
-                  name: target.name,
-                  expectedRevision: Number(savedFamily.revision),
+                  Family: target.family,
+                  ...(target.branch ? { Branch: target.branch } : {}),
+                  Name: target.name,
+                  ExpectedRevision: Number(savedFamily.Revision),
                 });
-                setMemberOf({ family: String(result.id), name: target.branch ? target.name : member });
+                setMemberOf({ family: String(result.Id), name: target.branch ? target.name : member });
                 setRenaming(null);
-                toast(t('recipeRenamed', { name: target.branch ? `${target.family}@${target.name}` : target.name }));
+                toast(t('recipeRenamed', { Name: target.branch ? `${target.family}@${target.name}` : target.name }));
               } catch (error) {
                 report(error);
               }
@@ -1090,8 +1101,8 @@ export function Configuration({
           >
             <h3>
               {renaming.branch
-                ? t('recipeRenameBranchTitle', { family: renaming.family, branch: renaming.branch })
-                : t('recipeRenameFamilyTitle', { family: renaming.family })}
+                ? t('recipeRenameBranchTitle', { Family: renaming.family, Branch: renaming.branch })
+                : t('recipeRenameFamilyTitle', { Family: renaming.family })}
             </h3>
             <label>
               {t('recipeRenameName')}
@@ -1109,7 +1120,7 @@ export function Configuration({
                   ? t(renameIssue)
                   : renaming.branch
                     ? t('recipeRenameBranchHint')
-                    : t('recipeRenameFamilyHint', { family: renaming.family })}
+                    : t('recipeRenameFamilyHint', { Family: renaming.family })}
             </p>
             <div className="actions">
               <button type="button" className="quiet" onClick={() => setRenaming(null)}>
@@ -1151,7 +1162,7 @@ function JsonDraft({
   const [shown, setShown] = useState(() => ({ stored, text: withoutRevision(stored) }));
   // A change made elsewhere, such as restoring a version, replaces the typed text.
   const text = shown.stored === stored ? shown.text : withoutRevision(stored);
-  if (shown.stored !== stored) setShown({ stored, text });
+  if (shown.stored !== stored) setShown({ stored: stored, text });
   return (
     <CodeEditor
       className="config-raw"

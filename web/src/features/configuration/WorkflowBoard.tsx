@@ -58,14 +58,14 @@ export function WorkflowBoard({
                 d={`M ${x} ${y} C ${x + 30} ${y}, ${b.x - 30} ${end}, ${b.x} ${end}`}
                 fill="none"
                 stroke="currentColor"
-                strokeDasharray={e.field === 'dependsOn' ? '3 3' : undefined}
+                strokeDasharray={e.field === 'DependsOn' ? '3 3' : undefined}
                 markerEnd={`url(#${marker})`}
               />
             );
           })}
         </svg>
         {nodes.map((node) => {
-          const id = String(node.id),
+          const id = String(node.Id),
             p = positions.get(id)!;
           return (
             <button
@@ -121,13 +121,13 @@ export function WorkflowBoard({
                 }
               }}
             >
-              <span className="node-icon" data-hue={hue(String(node.kind ?? ''))} aria-hidden="true">
-                {String(node.kind ?? '?')
+              <span className="node-icon" data-hue={hue(String(node.Kind ?? ''))} aria-hidden="true">
+                {String(node.Kind ?? '?')
                   .charAt(0)
                   .toUpperCase()}
               </span>
               <strong>{id}</strong>
-              <small>{caption ? caption(id) : String(node.kind ?? '')}</small>
+              <small>{caption ? caption(id) : String(node.Kind ?? '')}</small>
               {tags && (
                 <span className="node-tags">
                   {tags(node).map((tag, i) => (

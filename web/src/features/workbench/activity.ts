@@ -2,7 +2,7 @@ import type { AttentionItem } from '@armillary/protocol';
 import { priority } from './model.ts';
 import type { Translate } from '../../l10n.ts';
 
-const later = (left: AttentionItem, right: AttentionItem) => BigInt(left.sequence) > BigInt(right.sequence);
+const later = (left: AttentionItem, right: AttentionItem) => BigInt(left.Sequence) > BigInt(right.Sequence);
 
 /**
  * What the Sessions are doing: one item for each Session, the one that needs the person or else the latest, and the
@@ -11,13 +11,13 @@ const later = (left: AttentionItem, right: AttentionItem) => BigInt(left.sequenc
 export function sessionActivity(items: readonly AttentionItem[]): AttentionItem[] {
   const shown = new Map<string, AttentionItem>();
   for (const item of items) {
-    const key = item.subject.sessionId ?? item.id;
+    const key = item.Subject.SessionId ?? item.Id;
     const other = shown.get(key);
-    const waits = priority(item.kind) === 3;
-    const otherWaits = !!other && priority(other.kind) === 3;
+    const waits = priority(item.Kind) === 3;
+    const otherWaits = !!other && priority(other.Kind) === 3;
     if (!other || (waits && !otherWaits) || (waits === otherWaits && later(item, other))) shown.set(key, item);
   }
-  const rank = (item: AttentionItem) => (priority(item.kind) === 3 ? 1 : 0);
+  const rank = (item: AttentionItem) => (priority(item.Kind) === 3 ? 1 : 0);
   return [...shown.values()].sort(
     (left, right) => rank(right) - rank(left) || (later(left, right) ? -1 : later(right, left) ? 1 : 0),
   );
@@ -28,7 +28,7 @@ export function age(t: Translate, stamp: string, now = Date.now()): string {
   const minutes = Math.floor((now - Date.parse(stamp)) / 60000);
   if (Number.isNaN(minutes)) return '';
   if (minutes < 1) return t('agoNow');
-  if (minutes < 60) return t('agoMinutes', { amount: String(minutes) });
-  if (minutes < 1440) return t('agoHours', { amount: String(Math.floor(minutes / 60)) });
-  return t('agoDays', { amount: String(Math.floor(minutes / 1440)) });
+  if (minutes < 60) return t('agoMinutes', { Amount: String(minutes) });
+  if (minutes < 1440) return t('agoHours', { Amount: String(Math.floor(minutes / 60)) });
+  return t('agoDays', { Amount: String(Math.floor(minutes / 1440)) });
 }

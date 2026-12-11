@@ -2,15 +2,15 @@
 //! attention sidebar.
 use super::{
     Controller::App,
-    Style::{line, shown, style},
-    View::{frame as bordered, safe},
+    Style::{Line, Shown, Style},
+    View::{Frame as Bordered, Safe},
 };
 use crate::{
     Locale,
     Messages::Message as M,
-    Present::{self, Role, dim},
-    Views::attentionMark,
-    Wire::optionalText,
+    Present::{self, Dim, Role},
+    Views::AttentionMark,
+    Wire::OptionalText,
     Workbench::{View, Workbench},
 };
 use ArmillaryProtocol::{AttentionItem, AttentionKind};
@@ -24,455 +24,455 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 /// Wide enough for the sidebar beside the panes without asking for it.
-const SIDEBAR_FROM: u16 = 110;
-const SIDEBAR_WIDTH: u16 = 36;
+const SidebarFrom: u16 = 110;
+const SidebarWidth: u16 = 36;
 
-fn kindName(kind: &AttentionKind) -> &'static str {
-    match kind {
-        AttentionKind::Approval => "approval",
-        AttentionKind::Decision => "decision",
-        AttentionKind::Reconcile => "reconcile",
-        AttentionKind::Interrupted => "interrupted",
-        AttentionKind::Failed => "failed",
-        AttentionKind::Completed => "completed",
+fn KindName(Kind: &AttentionKind) -> &'static str {
+    match Kind {
+        AttentionKind::Approval => "Approval",
+        AttentionKind::Decision => "Decision",
+        AttentionKind::Reconcile => "Reconcile",
+        AttentionKind::Interrupted => "Interrupted",
+        AttentionKind::Failed => "Failed",
+        AttentionKind::Completed => "Completed",
     }
 }
 /// The mark of an attention kind, as the command line's attention list shows it.
-fn mark(kind: &AttentionKind) -> Span<'static> {
-    let (mark, role) = attentionMark(kind);
-    Span::styled(mark, style(role))
+fn Mark(Kind: &AttentionKind) -> Span<'static> {
+    let (Mark, Role) = AttentionMark(Kind);
+    Span::styled(Mark, Style(Role))
 }
 /// One attention item in words: its kind, its Session and the reason.
-pub(super) fn itemText(item: &AttentionItem, locale: &Locale) -> String {
-    let mut parts = vec![locale.t(M::AttentionKind {
-        kind: kindName(&item.kind),
+pub(super) fn ItemText(Item: &AttentionItem, Locale: &Locale) -> String {
+    let mut Parts = vec![Locale.T(M::AttentionKind {
+        Kind: KindName(&Item.Kind),
     })];
-    parts.extend(item.subject.sessionId.clone());
-    parts.push(item.reason.clone());
-    safe(parts.join(" · "))
+    Parts.extend(Item.Subject.SessionId.clone());
+    Parts.push(Item.Reason.clone());
+    Safe(Parts.join(" · "))
 }
 /// How long ago something happened, in the largest whole unit.
-fn age(stamp: &str, locale: &Locale) -> Option<String> {
-    let at = time::OffsetDateTime::parse(stamp, &time::format_description::well_known::Rfc3339);
-    let minutes = (time::OffsetDateTime::now_utc() - at.ok()?).whole_minutes();
-    let amount = |count: i64| count.to_string();
-    Some(match minutes {
-        ..1 => locale.t(M::AgoNow),
-        ..60 => locale.t(M::AgoMinutes {
-            amount: &amount(minutes),
+fn Age(Stamp: &str, Locale: &Locale) -> Option<String> {
+    let At = time::OffsetDateTime::parse(Stamp, &time::format_description::well_known::Rfc3339);
+    let Minutes = (time::OffsetDateTime::now_utc() - At.ok()?).whole_minutes();
+    let Amount = |Count: i64| Count.to_string();
+    Some(match Minutes {
+        ..1 => Locale.T(M::AgoNow),
+        ..60 => Locale.T(M::AgoMinutes {
+            Amount: &Amount(Minutes),
         }),
-        ..1440 => locale.t(M::AgoHours {
-            amount: &amount(minutes / 60),
+        ..1440 => Locale.T(M::AgoHours {
+            Amount: &Amount(Minutes / 60),
         }),
-        _ => locale.t(M::AgoDays {
-            amount: &amount(minutes / 1440),
+        _ => Locale.T(M::AgoDays {
+            Amount: &Amount(Minutes / 1440),
         }),
     })
 }
 /// One attention item as the sidebar and the attention pane list it: what
 /// its Session is about, how it stands unless it completed, and its age at
 /// the end of the row when the row has a width.
-pub(super) fn itemLine(
-    item: &AttentionItem,
-    app: &App,
-    selected: bool,
-    width: Option<usize>,
+pub(super) fn ItemLine(
+    Item: &AttentionItem,
+    App: &App,
+    Selected: bool,
+    Width: Option<usize>,
 ) -> Line<'static> {
-    let mut about = match &item.subject.sessionId {
-        Some(session) => match app.titles.get(session) {
-            Some(title) => safe(title),
+    let mut About = match &Item.Subject.SessionId {
+        Some(Session) => match App.Titles.get(Session) {
+            Some(Title) => Safe(Title),
             None => {
-                let mut parts: Vec<String> = Vec::new();
-                parts.extend(item.recipe.as_ref().map(|recipe| recipe.id.clone()));
-                parts.push(Present::shortId(session).to_owned());
-                safe(parts.join(" · "))
+                let mut Parts: Vec<String> = Vec::new();
+                Parts.extend(Item.Recipe.as_ref().map(|Recipe| Recipe.Id.clone()));
+                Parts.push(Present::ShortId(Session).to_owned());
+                Safe(Parts.join(" · "))
             }
         },
-        None => safe(&item.reason),
+        None => Safe(&Item.Reason),
     };
-    if item.kind != AttentionKind::Completed {
-        let kind = app.locale.t(M::AttentionKind {
-            kind: kindName(&item.kind),
+    if Item.Kind != AttentionKind::Completed {
+        let Kind = App.Locale.T(M::AttentionKind {
+            Kind: KindName(&Item.Kind),
         });
-        about = format!("{kind} · {about}");
+        About = format!("{Kind} · {About}");
     }
-    let age = age(&item.createdAt, &app.locale).map_or_else(String::new, |age| format!(" {age}"));
-    let about = format!(" {about}");
+    let Age = Age(&Item.CreatedAt, &App.Locale).map_or_else(String::new, |Age| format!(" {Age}"));
+    let About = format!(" {About}");
     // The mark is one column wide.
-    let room = width.map_or(SIDEBAR_WIDTH as usize, |width| {
-        width.saturating_sub(1 + age.width())
+    let Room = Width.map_or(SidebarWidth as usize, |Width| {
+        Width.saturating_sub(1 + Age.width())
     });
-    let mut text = String::new();
-    for span in Present::cut(&[Present::plain(&about)], room) {
-        text.push_str(&span.text);
+    let mut Text = String::new();
+    for Span in Present::Cut(&[Present::Plain(&About)], Room) {
+        Text.push_str(&Span.Text);
     }
-    let gap = width.map_or(0, |_| room.saturating_sub(text.width()));
-    let (plain, dimmed) = if selected {
-        let reversed = Style::default().add_modifier(Modifier::REVERSED);
-        (reversed, reversed)
+    let Gap = Width.map_or(0, |_| Room.saturating_sub(Text.width()));
+    let (Plain, Dimmed) = if Selected {
+        let Reversed = Style::default().add_modifier(Modifier::REVERSED);
+        (Reversed, Reversed)
     } else {
-        (Style::default(), style(Role::Dim))
+        (Style::default(), Style(Role::Dim))
     };
     Line::from(vec![
-        mark(&item.kind),
-        Span::styled(format!("{text}{}", " ".repeat(gap)), plain),
-        Span::styled(age, dimmed),
+        Mark(&Item.Kind),
+        Span::styled(format!("{Text}{}", " ".repeat(Gap)), Plain),
+        Span::styled(Age, Dimmed),
     ])
 }
-fn viewName(view: &View) -> &'static str {
-    match view {
-        View::Session { .. } => "session",
-        View::Run { .. } => "run",
-        View::AgentExecution { .. } => "agentExecution",
-        View::Job { .. } => "job",
-        View::Attention => "attention",
-        View::GatewayUsage => "gatewayUsage",
+fn ViewName(View: &View) -> &'static str {
+    match View {
+        View::Session { .. } => "Session",
+        View::Run { .. } => "Run",
+        View::AgentExecution { .. } => "AgentExecution",
+        View::Job { .. } => "Job",
+        View::Attention => "Attention",
+        View::GatewayUsage => "GatewayUsage",
     }
 }
-fn viewTitle(app: &App, view: &View) -> String {
-    let kind = app.locale.t(M::ViewKind {
-        kind: viewName(view),
+fn ViewTitle(App: &App, View: &View) -> String {
+    let Kind = App.Locale.T(M::ViewKind {
+        Kind: ViewName(View),
     });
-    let detail = match view {
-        View::Session { session } => session.clone(),
-        View::Run { run, .. } => run.clone(),
+    let Detail = match View {
+        View::Session { Session } => Session.clone(),
+        View::Run { Run, .. } => Run.clone(),
         View::AgentExecution {
-            agent, execution, ..
-        } => format!("{agent} · {execution}"),
-        View::Job { job, .. } => job.clone(),
-        View::Attention | View::GatewayUsage => return kind,
+            Agent, Execution, ..
+        } => format!("{Agent} · {Execution}"),
+        View::Job { Job, .. } => Job.clone(),
+        View::Attention | View::GatewayUsage => return Kind,
     };
-    let stopped = match view.session() {
-        Some(session) if app.stopped(session) => {
-            format!(" · {}", app.locale.t(M::WorkbenchStopped))
+    let Stopped = match View.BoundSession() {
+        Some(Session) if App.Stopped(Session) => {
+            format!(" · {}", App.Locale.T(M::WorkbenchStopped))
         }
         _ => String::new(),
     };
-    safe(format!("{kind} · {detail}{stopped}"))
+    Safe(format!("{Kind} · {Detail}{Stopped}"))
 }
 
-pub(super) fn draw(frame: &mut Frame, app: &mut App, area: Rect) {
-    let views: Vec<View> = app
-        .workbench
-        .activeTab()
+pub(super) fn Draw(Frame: &mut Frame, App: &mut App, Area: Rect) {
+    let Views: Vec<View> = App
+        .Workbench
+        .ActiveTab()
         .into_iter()
-        .flat_map(|tab| tab.views.values().cloned())
+        .flat_map(|Tab| Tab.Views.values().cloned())
         .collect();
     // The attention list is shown once: a tab that shows it has no sidebar beside it.
-    let listed = views.iter().any(|view| matches!(view, View::Attention));
-    let sidebar = !listed && (area.width >= SIDEBAR_FROM || app.sidebar.is_some());
-    let [bar, content] = Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).areas(area);
-    tabBar(frame, app, bar);
-    let (panes, side) = if sidebar && area.width > SIDEBAR_WIDTH + 10 {
-        let [main, side] =
-            Layout::horizontal([Constraint::Min(10), Constraint::Length(SIDEBAR_WIDTH)])
-                .areas(content);
-        (main, Some(side))
+    let Listed = Views.iter().any(|View| matches!(View, View::Attention));
+    let Sidebar = !Listed && (Area.width >= SidebarFrom || App.Sidebar.is_some());
+    let [Bar, Content] = Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).areas(Area);
+    TabBar(Frame, App, Bar);
+    let (Panes, Side) = if Sidebar && Area.width > SidebarWidth + 10 {
+        let [Main, Side] =
+            Layout::horizontal([Constraint::Min(10), Constraint::Length(SidebarWidth)])
+                .areas(Content);
+        (Main, Some(Side))
     } else {
-        (content, None)
+        (Content, None)
     };
-    app.paneArea = panes;
-    if app.session.is_none() && views.len() == 1 && listed {
+    App.PaneArea = Panes;
+    if App.Session.is_none() && Views.len() == 1 && Listed {
         // No Session is selected and the attention view is alone: the lobby has the pane area.
-        lobby(frame, app, panes, true);
+        Lobby(Frame, App, Panes, true);
         return;
     }
-    let Some(tab) = app.workbench.activeTab() else {
+    let Some(Tab) = App.Workbench.ActiveTab() else {
         // No tab is open: the sky clock has the pane area.
-        super::SkyClock::draw(frame, app, panes);
-        if let Some(side) = side {
-            attentionPanel(frame, app, side);
+        super::SkyClock::Draw(Frame, App, Panes);
+        if let Some(Side) = Side {
+            AttentionPanel(Frame, App, Side);
         }
         return;
     };
-    let shown: Vec<_> = tab
-        .layout
-        .panes(panes)
+    let Shown: Vec<_> = Tab
+        .Layout
+        .Panes(Panes)
         .into_iter()
-        .filter_map(|pane| Some((pane.rect, pane.isFocused, tab.views.get(&pane.id)?.clone())))
+        .filter_map(|Pane| Some((Pane.Rect, Pane.IsFocused, Tab.Views.get(&Pane.Id)?.clone())))
         .collect();
-    for (rect, focused, view) in shown {
-        pane(frame, app, rect, focused, &view);
+    for (Rect, Focused, View) in Shown {
+        Pane(Frame, App, Rect, Focused, &View);
     }
-    if let Some(side) = side {
-        attentionPanel(frame, app, side);
+    if let Some(Side) = Side {
+        AttentionPanel(Frame, App, Side);
     }
 }
-fn tabBar(frame: &mut Frame, app: &App, area: Rect) {
-    let workbench = &app.workbench;
-    let mut spans = Vec::new();
-    if let Some(space) = workbench.activeSpace() {
-        let position = workbench
-            .spaces
+fn TabBar(Frame: &mut Frame, App: &App, Area: Rect) {
+    let Workbench = &App.Workbench;
+    let mut Spans = Vec::new();
+    if let Some(Space) = Workbench.ActiveSpace() {
+        let Position = Workbench
+            .Spaces
             .iter()
-            .position(|known| known.id == space.id)
+            .position(|Known| Known.Id == Space.Id)
             .expect("The active space is listed")
             + 1;
-        spans.push(Span::styled(
-            format!("◆{position}/{} ", workbench.spaces.len()),
-            style(Role::Accent),
+        Spans.push(Span::styled(
+            format!("◆{Position}/{} ", Workbench.Spaces.len()),
+            Style(Role::Accent),
         ));
     }
-    let active = workbench.activeTab().map(|tab| tab.id.clone());
-    for (index, tab) in workbench.listedTabs().into_iter().enumerate() {
-        let style = if active.as_deref() == Some(tab.id.as_str()) {
+    let Active = Workbench.ActiveTab().map(|Tab| Tab.Id.clone());
+    for (Index, Tab) in Workbench.ListedTabs().into_iter().enumerate() {
+        let Style = if Active.as_deref() == Some(Tab.Id.as_str()) {
             Style::default().add_modifier(Modifier::REVERSED)
         } else {
             Style::default()
         };
-        spans.push(Span::styled(
-            format!(" {}:{} ", index + 1, safe(&tab.name)),
-            style,
+        Spans.push(Span::styled(
+            format!(" {}:{} ", Index + 1, Safe(&Tab.Name)),
+            Style,
         ));
-        if let Some(kind) = Workbench::rollup(tab, &app.attention) {
-            spans.push(mark(&kind));
+        if let Some(Kind) = Workbench::Rollup(Tab, &App.Attention) {
+            Spans.push(Mark(&Kind));
         }
     }
-    let settled = workbench.tabs().filter(|tab| tab.settled.is_some()).count();
-    if settled > 0 {
-        spans.push(Span::styled(
+    let Settled = Workbench.Tabs().filter(|Tab| Tab.Settled.is_some()).count();
+    if Settled > 0 {
+        Spans.push(Span::styled(
             format!(
                 "  {}",
-                app.locale.t(M::WorkbenchSettled {
-                    count: settled as u64
+                App.Locale.T(M::WorkbenchSettled {
+                    Count: Settled as u64
                 })
             ),
-            style(Role::Dim),
+            Style(Role::Dim),
         ));
     }
-    if let Some(item) = app.notices.visible() {
-        spans.push(Span::raw("  "));
-        spans.extend(itemLine(item, app, false, None).spans);
-        if app.notices.waiting() > 0 {
-            spans.push(Span::raw(format!(" +{}", app.notices.waiting())));
+    if let Some(Item) = App.Notices.Visible() {
+        Spans.push(Span::raw("  "));
+        Spans.extend(ItemLine(Item, App, false, None).spans);
+        if App.Notices.Waiting() > 0 {
+            Spans.push(Span::raw(format!(" +{}", App.Notices.Waiting())));
         }
     }
-    frame.render_widget(Paragraph::new(Line::from(spans)), area);
+    Frame.render_widget(Paragraph::new(Line::from(Spans)), Area);
 }
-fn attentionLines(app: &App, height: usize, width: usize) -> Vec<Line<'static>> {
-    if app.attention.is_empty() {
-        return vec![line(&[dim(app.locale.t(M::AttentionClear))])];
+fn AttentionLines(App: &App, Height: usize, Width: usize) -> Vec<Line<'static>> {
+    if App.Attention.is_empty() {
+        return vec![Line(&[Dim(App.Locale.T(M::AttentionClear))])];
     }
     // The selection stays in sight.
-    let skip = app
-        .sidebar
-        .map_or(0, |selected| (selected + 1).saturating_sub(height));
-    app.activity()
+    let Skip = App
+        .Sidebar
+        .map_or(0, |Selected| (Selected + 1).saturating_sub(Height));
+    App.Activity()
         .into_iter()
         .enumerate()
-        .skip(skip)
-        .take(height)
-        .map(|(index, item)| itemLine(item, app, app.sidebar == Some(index), Some(width)))
+        .skip(Skip)
+        .take(Height)
+        .map(|(Index, Item)| ItemLine(Item, App, App.Sidebar == Some(Index), Some(Width)))
         .collect()
 }
-fn attentionPanel(frame: &mut Frame, app: &App, area: Rect) {
-    let block = bordered(app.locale.t(M::AttentionTitle), app.sidebar.is_some());
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    frame.render_widget(
-        Paragraph::new(attentionLines(
-            app,
-            inner.height as usize,
-            inner.width as usize,
+fn AttentionPanel(Frame: &mut Frame, App: &App, Area: Rect) {
+    let Block = Bordered(App.Locale.T(M::AttentionTitle), App.Sidebar.is_some());
+    let Inner = Block.inner(Area);
+    Frame.render_widget(Block, Area);
+    Frame.render_widget(
+        Paragraph::new(AttentionLines(
+            App,
+            Inner.height as usize,
+            Inner.width as usize,
         )),
-        inner,
+        Inner,
     );
 }
 /// The lobby, where no Session is selected: the sky clock at the top, under it
 /// what asks for attention and how to open a Session. Alone in its tab it has
 /// the pane area and names its list; in a pane the frame names it.
-fn lobby(frame: &mut Frame, app: &mut App, area: Rect, alone: bool) {
-    let heading = usize::from(alone);
+fn Lobby(Frame: &mut Frame, App: &mut App, Area: Rect, Alone: bool) {
+    let Heading = usize::from(Alone);
     // How to open a Session, and how to return to the one selected last.
-    let help = 1 + usize::from(app.lastSession.is_some());
+    let Help = 1 + usize::from(App.LastSession.is_some());
     // The list has the rows it needs, the sky the rest and a line between them. A long list
     // leaves the sky its least height and shows the rows that remain.
-    let needed = heading + app.activity().len().max(1) + 1 + help;
-    let spared = (area.height as usize).saturating_sub(super::SkyClock::ROWS_LEAST as usize + 1);
-    let taken = if spared >= heading + 2 + help {
-        needed.min(spared)
+    let Needed = Heading + App.Activity().len().max(1) + 1 + Help;
+    let Spared = (Area.height as usize).saturating_sub(super::SkyClock::RowsLeast as usize + 1);
+    let Taken = if Spared >= Heading + 2 + Help {
+        Needed.min(Spared)
     } else {
-        needed
+        Needed
     };
-    let above = Rect {
-        height: area
+    let Above = Rect {
+        height: Area
             .height
-            .saturating_sub(taken.min(area.height as usize) as u16 + 1),
-        ..area
+            .saturating_sub(Taken.min(Area.height as usize) as u16 + 1),
+        ..Area
     };
-    let sky = super::SkyClock::draw(frame, app, above);
-    let text = below(area, usize::from(sky + u16::from(sky > 0)));
-    let mut lines = Vec::new();
-    if alone {
-        lines.push(line(&[Present::span(
-            app.locale.t(M::AttentionTitle),
+    let Sky = super::SkyClock::Draw(Frame, App, Above);
+    let Text = Below(Area, usize::from(Sky + u16::from(Sky > 0)));
+    let mut Lines = Vec::new();
+    if Alone {
+        Lines.push(Line(&[Present::Span(
+            App.Locale.T(M::AttentionTitle),
             Role::Strong,
         )]));
     }
-    lines.extend(attentionLines(
-        app,
-        (text.height as usize)
-            .saturating_sub(heading + 1 + help)
+    Lines.extend(AttentionLines(
+        App,
+        (Text.height as usize)
+            .saturating_sub(Heading + 1 + Help)
             .max(1),
-        (text.width as usize).saturating_sub(usize::from(alone)),
+        (Text.width as usize).saturating_sub(usize::from(Alone)),
     ));
-    lines.push(Line::default());
-    lines.push(Line::from(app.locale.t(M::TuiEmptyHelp)));
-    if app.lastSession.is_some() {
-        lines.push(Line::from(app.locale.t(M::TuiReturnHelp)));
+    Lines.push(Line::default());
+    Lines.push(Line::from(App.Locale.T(M::TuiEmptyHelp)));
+    if App.LastSession.is_some() {
+        Lines.push(Line::from(App.Locale.T(M::TuiReturnHelp)));
     }
     // Alone, the text stands one column in, as the frame of a pane would set it.
-    let margin = u16::from(alone).min(text.width);
-    let inner = Rect {
-        x: text.x + margin,
-        width: text.width - margin,
-        ..text
+    let Margin = u16::from(Alone).min(Text.width);
+    let Inner = Rect {
+        x: Text.x + Margin,
+        width: Text.width - Margin,
+        ..Text
     };
-    frame.render_widget(Paragraph::new(lines), inner);
+    Frame.render_widget(Paragraph::new(Lines), Inner);
 }
 /// The lines a pane shows above its Session's transcript.
-fn headerLines(app: &App, view: &View) -> Vec<Line<'static>> {
-    let Some(session) = view.session() else {
+fn HeaderLines(App: &App, View: &View) -> Vec<Line<'static>> {
+    let Some(Session) = View.BoundSession() else {
         return vec![];
     };
-    let snapshot = app
-        .projection(session)
-        .map(|projection| projection.State.Snapshot());
-    let mut lines = Vec::new();
-    match view {
-        View::Run { run, .. } => {
-            if let Some(state) = snapshot
-                .and_then(|snapshot| snapshot["runs"].as_array())
-                .and_then(|runs| runs.iter().find(|known| known["id"] == run.as_str()))
-                .and_then(|known| known["state"].as_str())
+    let Snapshot = App
+        .Projection(Session)
+        .map(|Projection| Projection.State.Snapshot());
+    let mut Lines = Vec::new();
+    match View {
+        View::Run { Run, .. } => {
+            if let Some(State) = Snapshot
+                .and_then(|Snapshot| Snapshot["Runs"].as_array())
+                .and_then(|Runs| Runs.iter().find(|Known| Known["Id"] == Run.as_str()))
+                .and_then(|Known| Known["State"].as_str())
             {
-                lines.push(line(&Present::state(&app.locale, state)));
+                Lines.push(Line(&Present::State(&App.Locale, State)));
             }
-            for approval in snapshot
-                .and_then(|snapshot| snapshot["approvals"].as_array())
+            for Approval in Snapshot
+                .and_then(|Snapshot| Snapshot["Approvals"].as_array())
                 .into_iter()
                 .flatten()
-                .filter(|approval| approval["runId"] == run.as_str())
-                .filter(|approval| approval["status"] == "pending")
+                .filter(|Approval| Approval["RunId"] == Run.as_str())
+                .filter(|Approval| Approval["Status"] == "Pending")
             {
-                let tool = optionalText(&approval["call"], "name");
-                lines.push(line(&[
-                    Present::span("◐ ", Role::Accent),
-                    shown(
+                let Tool = OptionalText(&Approval["Call"], "Name");
+                Lines.push(Line(&[
+                    Present::Span("◐ ", Role::Accent),
+                    Shown(
                         format!(
-                            "{} · {tool} · F6",
-                            app.locale.t(M::AttentionKind { kind: "approval" })
+                            "{} · {Tool} · F6",
+                            App.Locale.T(M::AttentionKind { Kind: "Approval" })
                         ),
                         Role::Accent,
                     ),
                 ]));
             }
         }
-        View::Job { job, .. } => {
-            if let Some(summary) = snapshot
-                .and_then(|snapshot| snapshot["jobs"].as_array())
-                .and_then(|jobs| jobs.iter().find(|known| known["id"] == job.as_str()))
+        View::Job { Job, .. } => {
+            if let Some(Summary) = Snapshot
+                .and_then(|Snapshot| Snapshot["Jobs"].as_array())
+                .and_then(|Jobs| Jobs.iter().find(|Known| Known["Id"] == Job.as_str()))
             {
-                let state = optionalText(summary, "state");
-                let kind = optionalText(summary, "kind");
-                let mut row = Present::state(&app.locale, state);
-                row.push(shown(format!(" · {kind} · F7"), Role::Dim));
-                lines.push(line(&row));
+                let State = OptionalText(Summary, "State");
+                let Kind = OptionalText(Summary, "Kind");
+                let mut Row = Present::State(&App.Locale, State);
+                Row.push(Shown(format!(" · {Kind} · F7"), Role::Dim));
+                Lines.push(Line(&Row));
             }
         }
         _ => {}
     }
     // Items about the object the pane shows.
-    for item in app
-        .attention
+    for Item in App
+        .Attention
         .iter()
-        .filter(|item| !matches!(view, View::Session { .. }) && view.shows(&item.subject))
+        .filter(|Item| !matches!(View, View::Session { .. }) && View.Shows(&Item.Subject))
     {
-        lines.push(itemLine(item, app, false, None));
+        Lines.push(ItemLine(Item, App, false, None));
     }
-    if !lines.is_empty() {
-        lines.push(Line::default());
+    if !Lines.is_empty() {
+        Lines.push(Line::default());
     }
-    lines
+    Lines
 }
 /// What is left of an area under its first lines.
-fn below(area: Rect, lines: usize) -> Rect {
-    let taken = lines.min(area.height as usize) as u16;
+fn Below(Area: Rect, Lines: usize) -> Rect {
+    let Taken = Lines.min(Area.height as usize) as u16;
     Rect {
-        y: area.y + taken,
-        height: area.height - taken,
-        ..area
+        y: Area.y + Taken,
+        height: Area.height - Taken,
+        ..Area
     }
 }
-fn pane(frame: &mut Frame, app: &mut App, area: Rect, focused: bool, view: &View) {
-    let block = bordered(viewTitle(app, view), focused);
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    match view {
+fn Pane(Frame: &mut Frame, App: &mut App, Area: Rect, Focused: bool, View: &View) {
+    let Block = Bordered(ViewTitle(App, View), Focused);
+    let Inner = Block.inner(Area);
+    Frame.render_widget(Block, Area);
+    match View {
         View::Attention => {
-            if app.session.is_none() {
-                lobby(frame, app, inner, false);
+            if App.Session.is_none() {
+                Lobby(Frame, App, Inner, false);
             } else {
-                let lines = attentionLines(app, inner.height as usize, inner.width as usize);
-                frame.render_widget(Paragraph::new(lines), inner);
+                let Lines = AttentionLines(App, Inner.height as usize, Inner.width as usize);
+                Frame.render_widget(Paragraph::new(Lines), Inner);
             }
         }
         View::GatewayUsage => {
-            let width = inner.width as usize;
-            let result = match &app.usageView {
-                Some(value) => crate::Gateway::document(value, &app.locale, Some(width)),
-                None => Ok(crate::Present::Text::lines(
-                    &app.locale.t(M::WorkbenchLoading),
+            let Width = Inner.width as usize;
+            let Result = match &App.UsageView {
+                Some(Value) => crate::Gateway::Document(Value, &App.Locale, Some(Width)),
+                None => Ok(crate::Present::Text::Lines(
+                    &App.Locale.T(M::WorkbenchLoading),
                 )),
             };
-            let text = match result {
-                Ok(text) => text,
-                Err(error) => crate::Present::Text::lines(&app.faultText(&error)),
+            let Text = match Result {
+                Ok(Text) => Text,
+                Err(Error) => crate::Present::Text::Lines(&App.FaultText(&Error)),
             };
-            let rows = text.reflow(width.max(1));
-            frame.render_widget(
+            let Rows = Text.Reflow(Width.max(1));
+            Frame.render_widget(
                 Paragraph::new(
-                    rows.iter()
-                        .map(|row| super::Style::line(row))
+                    Rows.iter()
+                        .map(|Row| super::Style::Line(Row))
                         .collect::<Vec<_>>(),
                 ),
-                inner,
+                Inner,
             );
         }
         _ => {
-            let session = view.session().expect("A Session view").to_owned();
-            let mut lines = headerLines(app, view);
-            let height = (inner.height as usize).saturating_sub(lines.len());
+            let Session = View.BoundSession().expect("A Session view").to_owned();
+            let mut Lines = HeaderLines(App, View);
+            let Height = (Inner.height as usize).saturating_sub(Lines.len());
             // The focused pane of the selected Session scrolls; the others follow the end.
-            let scrolls = focused && app.session.as_deref() == Some(session.as_str());
-            let mut scroll = app.scroll;
-            let Some(projection) = app.projectionMut(&session) else {
-                lines.push(Line::from(app.locale.t(M::WorkbenchLoading)));
-                frame.render_widget(Paragraph::new(lines), inner);
+            let Scrolls = Focused && App.Session.as_deref() == Some(Session.as_str());
+            let mut Scroll = App.Scroll;
+            let Some(Projection) = App.ProjectionMut(&Session) else {
+                Lines.push(Line::from(App.Locale.T(M::WorkbenchLoading)));
+                Frame.render_widget(Paragraph::new(Lines), Inner);
                 return;
             };
-            if matches!(view, View::Session { .. }) && projection.transcript.isEmpty() {
+            if matches!(View, View::Session { .. }) && Projection.Transcript.IsEmpty() {
                 // Nothing was said yet: the sky clock is at the top, the pane's own lines under it.
-                let sky = super::SkyClock::draw(frame, app, inner);
-                let under = below(inner, usize::from(sky + u16::from(sky > 0)));
-                frame.render_widget(Paragraph::new(lines), under);
+                let Sky = super::SkyClock::Draw(Frame, App, Inner);
+                let Under = Below(Inner, usize::from(Sky + u16::from(Sky > 0)));
+                Frame.render_widget(Paragraph::new(Lines), Under);
                 return;
             }
-            let added = projection.transcript.reflow(inner.width as usize);
-            let max = projection.transcript.len().saturating_sub(height);
-            if scrolls {
-                if scroll > 0 {
-                    scroll = scroll.saturating_add_signed(added);
+            let Added = Projection.Transcript.Reflow(Inner.width as usize);
+            let Max = Projection.Transcript.Len().saturating_sub(Height);
+            if Scrolls {
+                if Scroll > 0 {
+                    Scroll = Scroll.saturating_add_signed(Added);
                 }
-                scroll = scroll.min(max);
+                Scroll = Scroll.min(Max);
             } else {
-                scroll = 0;
+                Scroll = 0;
             }
-            lines.extend(projection.transcript.window(max - scroll, height));
-            if scrolls {
-                app.scroll = scroll;
+            Lines.extend(Projection.Transcript.Window(Max - Scroll, Height));
+            if Scrolls {
+                App.Scroll = Scroll;
             }
-            frame.render_widget(Paragraph::new(lines), inner);
+            Frame.render_widget(Paragraph::new(Lines), Inner);
         }
     }
 }

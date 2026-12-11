@@ -27,29 +27,29 @@ import type { Mutation, Pending } from './state.ts';
 export interface Draft {
   alias: string;
   input: string;
-  mode: 'foreground' | 'background';
-  contextMode: 'empty' | 'fork';
+  mode: 'Foreground' | 'Background';
+  contextMode: 'Empty' | 'Fork';
   budget: AgentBudget;
 }
 const blank = (): Draft => ({
   alias: '',
   input: '',
-  mode: 'background',
-  contextMode: 'empty',
-  budget: { maxTurns: 8, maxOutputTokens: 4096, maxTokensPerTurn: 512, timeoutSeconds: 120 },
+  mode: 'Background',
+  contextMode: 'Empty',
+  budget: { MaxTurns: 8, MaxOutputTokens: 4096, MaxTokensPerTurn: 512, TimeoutSeconds: 120 },
 });
 /** How long the Host holds a foreground submission open for its first result. */
 const FOREGROUND_WAIT_MS = 1000;
-const budgetFields = ['maxTurns', 'maxOutputTokens', 'maxTokensPerTurn', 'timeoutSeconds'] as const;
+const budgetFields = ['MaxTurns', 'MaxOutputTokens', 'MaxTokensPerTurn', 'TimeoutSeconds'] as const;
 type Request = (target: Route, body?: unknown, headers?: Record<string, string>) => Promise<unknown>;
 type Report = (error: unknown) => void;
 type PageKind = 'executions' | 'inbox' | 'activities' | 'transcript';
 interface AgentOwner {
-  sessionId: string;
-  agentId: string;
+  SessionId: string;
+  AgentId: string;
 }
 interface ExecutionOwner extends AgentOwner {
-  executionId: string;
+  ExecutionId: string;
 }
 
 /** The draft stored for a Session. Stored state that is not a draft is a storage fault. */
@@ -59,13 +59,13 @@ function storedDraft(saved: unknown): Draft {
     !draft ||
     typeof draft.input !== 'string' ||
     typeof draft.alias !== 'string' ||
-    !['foreground', 'background'].includes(draft.mode) ||
-    !['empty', 'fork'].includes(draft.contextMode)
+    !['Foreground', 'Background'].includes(draft.mode) ||
+    !['Empty', 'Fork'].includes(draft.contextMode)
   ) {
-    throw new Failure('submission.storage', 'Invalid Agent draft');
+    throw new Failure('Submission.Storage', 'Invalid Agent draft');
   }
   if (!draft.budget || !budgetFields.every((field) => Number.isSafeInteger(draft.budget[field]))) {
-    throw new Failure('submission.storage', 'Invalid Agent budget draft');
+    throw new Failure('Submission.Storage', 'Invalid Agent budget draft');
   }
   return draft;
 }
@@ -75,11 +75,11 @@ function ownExecution(value: unknown, owner: ExecutionOwner, mismatch: string): 
   validate('AgentExecution', value);
   const execution = value as AgentExecution;
   if (
-    execution.sessionId !== owner.sessionId ||
-    execution.agentId !== owner.agentId ||
-    execution.id !== owner.executionId
+    execution.SessionId !== owner.SessionId ||
+    execution.AgentId !== owner.AgentId ||
+    execution.Id !== owner.ExecutionId
   ) {
-    throw new Failure('protocol.identity', mismatch);
+    throw new Failure('Protocol.Identity', mismatch);
   }
   return execution;
 }
@@ -87,14 +87,14 @@ function ownExecution(value: unknown, owner: ExecutionOwner, mismatch: string): 
 /** Sends one stored Agent mutation. An acceptance counts only after the execution it names has been read back. */
 async function dispatch(request: Request, session: string, pending: Pending): Promise<unknown> {
   const { target, body } = mutationRoute(session, pending.request);
-  const value = await request(target, body, { [ProtocolHeaders.idempotencyKey]: pending.key });
+  const value = await request(target, body, { [ProtocolHeaders.IdempotencyKey]: pending.key });
   if (target.response === 'AgentAcceptance') {
     validate(target.response, value);
     const acceptance = value as AgentAcceptance;
-    const owner = { sessionId: session, agentId: acceptance.agentId, executionId: acceptance.executionId };
-    const execution = await request(route('getAgentExecution', owner)).catch((error) => {
+    const owner = { SessionId: session, AgentId: acceptance.AgentId, ExecutionId: acceptance.ExecutionId };
+    const execution = await request(route('GetAgentExecution', owner)).catch((error) => {
       throw new Failure(
-        error instanceof Failure ? error.code : 'connection.failed',
+        error instanceof Failure ? error.code : 'Connection.Failed',
         error instanceof Error ? error.message : 'Receipt verification failed',
       );
     });
@@ -106,45 +106,49 @@ async function dispatch(request: Request, session: string, pending: Pending): Pr
 /** The route of one page of an Agent's records. Activities and the transcript belong to one execution. */
 function pageRoute(kind: PageKind, owner: AgentOwner, executionId: string | undefined, after: string): Route {
   if (kind === 'executions') {
-    return route('agentExecutions', owner, { after });
+    return route('AgentExecutions', owner, { After: after });
   }
   if (kind === 'inbox') {
-    return route('agentInbox', owner, { after });
+    return route('AgentInbox', owner, { After: after });
   }
   if (executionId === undefined) {
-    throw new Failure('agent.invalid', 'Activities and transcript belong to an execution');
+    throw new Failure('Agent.Invalid', 'Activities and transcript belong to an execution');
   }
-  return route(kind === 'activities' ? 'agentActivities' : 'agentTranscript', { ...owner, executionId }, { after });
+  return route(
+    kind === 'activities' ? 'AgentActivities' : 'AgentTranscript',
+    { ...owner, ExecutionId: executionId },
+    { After: after },
+  );
 }
 
 function ownAgents(list: AgentList, session: string): void {
-  const foreign = list.items.some(
+  const foreign = list.Items.some(
     (item) =>
-      item.identity.sessionId !== session ||
-      (item.execution && (item.execution.sessionId !== session || item.execution.agentId !== item.identity.id)),
+      item.Identity.SessionId !== session ||
+      (item.Execution && (item.Execution.SessionId !== session || item.Execution.AgentId !== item.Identity.Id)),
   );
   if (foreign) {
-    throw new Failure('protocol.identity', 'Agent list belongs to another Session');
+    throw new Failure('Protocol.Identity', 'Agent list belongs to another Session');
   }
 }
 
 function ownInbox(page: AgentInboxPage, owner: AgentOwner): void {
-  if (page.items.some((message) => message.sessionId !== owner.sessionId || message.agentId !== owner.agentId)) {
-    throw new Failure('protocol.identity', 'Inbox belongs to another Agent');
+  if (page.Items.some((message) => message.SessionId !== owner.SessionId || message.AgentId !== owner.AgentId)) {
+    throw new Failure('Protocol.Identity', 'Inbox belongs to another Agent');
   }
 }
 
 function ownActivities(page: AgentActivityPage, owner: AgentOwner, executionId: string | undefined): void {
-  const foreign = page.items.some(
+  const foreign = page.Items.some(
     (item) =>
-      item.executionId !== executionId ||
-      (item.approval &&
-        (item.approval.sessionId !== owner.sessionId ||
-          item.approval.agentId !== owner.agentId ||
-          item.approval.executionId !== executionId)),
+      item.ExecutionId !== executionId ||
+      (item.Approval &&
+        (item.Approval.SessionId !== owner.SessionId ||
+          item.Approval.AgentId !== owner.AgentId ||
+          item.Approval.ExecutionId !== executionId)),
   );
   if (foreign) {
-    throw new Failure('protocol.identity', 'Activity belongs to another execution');
+    throw new Failure('Protocol.Identity', 'Activity belongs to another execution');
   }
 }
 
@@ -153,12 +157,12 @@ function ownApproval(value: unknown, approval: AgentApprovalView, owner: AgentOw
   validate('AgentApprovalView', value);
   const decided = value as AgentApprovalView;
   if (
-    decided.sessionId !== owner.sessionId ||
-    decided.agentId !== owner.agentId ||
-    decided.executionId !== approval.executionId ||
-    decided.id !== approval.id
+    decided.SessionId !== owner.SessionId ||
+    decided.AgentId !== owner.AgentId ||
+    decided.ExecutionId !== approval.ExecutionId ||
+    decided.Id !== approval.Id
   ) {
-    throw new Failure('protocol.identity', 'Approval belongs to another execution');
+    throw new Failure('Protocol.Identity', 'Approval belongs to another execution');
   }
   return decided;
 }
@@ -169,7 +173,7 @@ function investigationResult(text: string): ToolResult {
   try {
     result = JSON.parse(text);
   } catch {
-    throw new Failure('agent.invalid', 'Investigation result must be JSON');
+    throw new Failure('Agent.Invalid', 'Investigation result must be JSON');
   }
   validate('ToolResult', result);
   return result as ToolResult;
@@ -178,19 +182,19 @@ function investigationResult(text: string): ToolResult {
 /** The mutation that submits a draft: to a new Agent, as a further execution of an Agent, or as a message to it. */
 function draftMutation(operation: 'start' | 'continue' | 'send', draft: Draft, agent: string): Mutation {
   const common = {
-    input: draft.input,
-    origin: { kind: 'host' } as const,
-    budget: draft.budget,
-    mode: draft.mode,
-    waitMs: draft.mode === 'foreground' ? FOREGROUND_WAIT_MS : 0,
+    Input: draft.input,
+    Origin: { Kind: 'Host' } as const,
+    Budget: draft.budget,
+    Mode: draft.mode,
+    WaitMs: draft.mode === 'Foreground' ? FOREGROUND_WAIT_MS : 0,
   };
   if (operation === 'start') {
-    return { operation, request: { ...common, agent: draft.alias, contextMode: draft.contextMode } };
+    return { operation, Request: { ...common, Agent: draft.alias, ContextMode: draft.contextMode } };
   }
   if (operation === 'continue') {
-    return { operation, agent, request: common };
+    return { operation, agent, Request: common };
   }
-  return { operation, agent, request: { input: draft.input } };
+  return { operation, agent, Request: { Input: draft.input } };
 }
 
 /** A page of activities with one approval replaced by its decided state. */
@@ -200,7 +204,7 @@ function withDecision(page: AgentActivityPage | null, decided: AgentApprovalView
   }
   return {
     ...page,
-    items: page.items.map((item) => (item.approval?.id === decided.id ? { ...item, approval: decided } : item)),
+    Items: page.Items.map((item) => (item.Approval?.Id === decided.Id ? { ...item, Approval: decided } : item)),
   };
 }
 
@@ -211,8 +215,8 @@ function useAgentStore(api: Api, session: string, snapshot: SessionSnapshot, rep
   const [ready, setReady] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [draft, setDraft] = useState(blank);
-  const definitions = snapshot.agentDefinitions ?? {};
-  const aliases = Object.keys(snapshot.recipe.agents?.bindings ?? {});
+  const definitions = snapshot.AgentDefinitions ?? {};
+  const aliases = Object.keys(snapshot.Recipe.Agents?.Bindings ?? {});
   useEffect(() => {
     alive.current = true;
     void browserTabId()
@@ -227,7 +231,7 @@ function useAgentStore(api: Api, session: string, snapshot: SessionSnapshot, rep
         if (saved !== null) {
           setDraft(storedDraft(saved));
         } else if (alias && definitions[alias]) {
-          setDraft({ ...blank(), alias, budget: structuredClone(definitions[alias].definition.budget) });
+          setDraft({ ...blank(), alias, budget: structuredClone(definitions[alias].Definition.Budget) });
         }
         setPending(store.pending(session));
         setReady(true);
@@ -252,7 +256,7 @@ function useAgentStore(api: Api, session: string, snapshot: SessionSnapshot, rep
   function edit(next: Draft) {
     try {
       if (!state.current) {
-        throw new Failure('submission.storage', 'Agent state is not ready');
+        throw new Failure('Submission.Storage', 'Agent state is not ready');
       }
       state.current.saveDraft(session, next);
       setDraft(next);
@@ -315,36 +319,36 @@ export function useAgents(api: Api, session: string, revision: string, snapshot:
   const [activity, setActivity] = useState<AgentActivityPage | null>(null);
   const [transcript, setTranscript] = useState<AgentTranscriptPage | null>(null);
   const [investigation, setInvestigation] = useState<Record<string, { note: string; result: string }>>({});
-  const owner: AgentOwner = { sessionId: session, agentId: agent };
+  const owner: AgentOwner = { SessionId: session, AgentId: agent };
   /** Every Agent request of this Session. A Host without Session Agents is refused before anything is sent. */
   async function request(target: Route, body?: unknown, headers?: Record<string, string>): Promise<unknown> {
-    if (!supports(api, 'sessionAgents')) {
-      throw new Failure('agent.unsupported', 'Host does not support Session Agents', true);
+    if (!supports(api, 'SessionAgents')) {
+      throw new Failure('Agent.Unsupported', 'Host does not support Session Agents', true);
     }
     return api.request(target, body, headers);
   }
-  const selected = items.find((item) => item.identity.id === agent);
+  const selected = items.find((item) => item.Identity.Id === agent);
   const identity = (value: AgentExecution) => {
-    if (value.sessionId !== session || value.agentId !== agent) {
-      throw new Failure('protocol.identity', 'Execution belongs to another Agent');
+    if (value.SessionId !== session || value.AgentId !== agent) {
+      throw new Failure('Protocol.Identity', 'Execution belongs to another Agent');
     }
   };
   async function refresh() {
     epoch.current++;
     const serial = epoch.current;
-    const value = await request(route('listAgents', { sessionId: session }));
+    const value = await request(route('ListAgents', { SessionId: session }));
     validate('AgentList', value);
     const list = value as AgentList;
     ownAgents(list, session);
     if (alive.current && serial === epoch.current) {
-      setItems(list.items);
+      setItems(list.Items);
       // The selected execution follows the list while the list still reports that same execution.
       setExecution((old) => {
         if (!old) {
           return null;
         }
-        const latest = list.items.find((item) => item.identity.id === old.agentId)?.execution;
-        return latest?.id === old.id ? latest : old;
+        const latest = list.Items.find((item) => item.Identity.Id === old.AgentId)?.Execution;
+        return latest?.Id === old.Id ? latest : old;
       });
     }
   }
@@ -361,8 +365,8 @@ export function useAgents(api: Api, session: string, revision: string, snapshot:
     if (gate.current) {
       return;
     }
-    setAgent(view.identity.id);
-    setExecution(view.execution ?? null);
+    setAgent(view.Identity.Id);
+    setExecution(view.Execution ?? null);
     setExecutions(null);
     setInbox(null);
     setActivity(null);
@@ -371,7 +375,7 @@ export function useAgents(api: Api, session: string, revision: string, snapshot:
   async function send(body?: Mutation) {
     const store = state.current;
     if (!store) {
-      throw new Failure('submission.storage', 'Agent state is not ready');
+      throw new Failure('Submission.Storage', 'Agent state is not ready');
     }
     const submissions = new AgentSubmissions(store, browserExclusive, (target, stored) =>
       dispatch(request, target, stored),
@@ -379,11 +383,11 @@ export function useAgents(api: Api, session: string, revision: string, snapshot:
     const result = await submissions.send(session, body);
     await refresh();
     const receipt = result as AgentAcceptance;
-    if (receipt.agentId) {
-      setAgent(receipt.agentId);
-      if (receipt.executionId) {
-        const accepted = { sessionId: session, agentId: receipt.agentId, executionId: receipt.executionId };
-        const value = await request(route('getAgentExecution', accepted));
+    if (receipt.AgentId) {
+      setAgent(receipt.AgentId);
+      if (receipt.ExecutionId) {
+        const accepted = { SessionId: session, AgentId: receipt.AgentId, ExecutionId: receipt.ExecutionId };
+        const value = await request(route('GetAgentExecution', accepted));
         setExecution(ownExecution(value, accepted, 'Execution identity changed'));
       }
     }
@@ -403,21 +407,21 @@ export function useAgents(api: Api, session: string, revision: string, snapshot:
       if (!agent) {
         return;
       }
-      const target = pageRoute(kind, owner, execution?.id, after);
+      const target = pageRoute(kind, owner, execution?.Id, after);
       if (!target.response) {
-        throw new Failure('protocol.type', 'Agent page has no registered response type');
+        throw new Failure('Protocol.Type', 'Agent page has no registered response type');
       }
       const value = await request(target);
       validate(target.response, value);
       if (kind === 'executions') {
         const executionPage = value as AgentExecutionPage;
-        executionPage.items.forEach(identity);
+        executionPage.Items.forEach(identity);
         setExecutions(executionPage);
       } else if (kind === 'inbox') {
         ownInbox(value as AgentInboxPage, owner);
         setInbox(value as AgentInboxPage);
       } else if (kind === 'activities') {
-        ownActivities(value as AgentActivityPage, owner, execution?.id);
+        ownActivities(value as AgentActivityPage, owner, execution?.Id);
         setActivity(value as AgentActivityPage);
       } else {
         setTranscript(value as AgentTranscriptPage);
@@ -432,11 +436,11 @@ export function useAgents(api: Api, session: string, revision: string, snapshot:
     setActivity(null);
     setTranscript(null);
   };
-  const decide = (approval: AgentApprovalView, decision: 'approve' | 'deny') =>
+  const decide = (approval: AgentApprovalView, decision: 'Approve' | 'Deny') =>
     guard(async () => {
       const value = await request(
-        route('decideAgentApproval', { ...owner, executionId: approval.executionId, approvalId: approval.id }),
-        { decision, ...(approval.preview ? { previewDigest: approval.preview.digest } : {}) },
+        route('DecideAgentApproval', { ...owner, ExecutionId: approval.ExecutionId, ApprovalId: approval.Id }),
+        { Decision: decision, ...(approval.Preview ? { PreviewDigest: approval.Preview.Digest } : {}) },
       );
       const decided = ownApproval(value, approval, owner);
       setActivity((old) => withDecision(old, decided));
@@ -444,15 +448,15 @@ export function useAgents(api: Api, session: string, revision: string, snapshot:
     });
   const reconcile = (item: AgentActivity) =>
     guard(async () => {
-      const entry = investigation[item.id];
+      const entry = investigation[item.Id];
       if (!entry || !execution) {
         return;
       }
       await send({
         operation: 'reconcile',
         agent,
-        execution: execution.id,
-        request: { activityId: item.id, note: entry.note, result: investigationResult(entry.result) },
+        execution: execution.Id,
+        Request: { ActivityId: item.Id, Note: entry.note, Result: investigationResult(entry.result) },
       });
     });
   return {

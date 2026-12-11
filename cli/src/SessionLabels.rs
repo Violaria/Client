@@ -2,7 +2,7 @@
 use crate::{
     Ports::{ClientApiCommand, ClientPort, Command, SessionCommand},
     Transport::{Failure, Result},
-    Wire::decode,
+    Wire::Decode,
 };
 use ArmillaryProtocol::{
     ModelCallRequest, ModelCallStatus, SessionHistoryPage, SessionLabels, SessionMove, SessionView,
@@ -11,162 +11,162 @@ use ArmillaryProtocol::{
 use serde_json::{Value, json};
 
 /// What the model that names a Session is told.
-const NAMING: &str = "Name the conversation below in its own language, in at most eight words or twenty characters. Answer with the name alone: no quotation marks, no full stop.";
+const Naming: &str = "Name the conversation below in its own language, in at most eight words or twenty characters. Answer with the name alone: no quotation marks, no full stop.";
 /// Characters of a name taken from the first message.
-const EXCERPT: usize = 64;
+const Excerpt: usize = 64;
 
-async fn snapshot(client: &ClientPort, session: &str) -> Result<(SessionView, Value)> {
-    let mut snapshot = client
-        .request(Command::Session(SessionCommand::Snapshot(session.into())))
+async fn Snapshot(Client: &ClientPort, Session: &str) -> Result<(SessionView, Value)> {
+    let mut Snapshot = Client
+        .Request(Command::Session(SessionCommand::Snapshot(Session.into())))
         .await?;
     Ok((
-        decode(&snapshot["session"])?,
-        snapshot["configSnapshot"].take(),
+        Decode(&Snapshot["Session"])?,
+        Snapshot["ConfigSnapshot"].take(),
     ))
 }
-async fn label(client: &ClientPort, session: String, labels: SessionLabels) -> Result<Value> {
-    let view = client
-        .request(Command::Session(SessionCommand::Label { session, labels }))
+async fn Label(Client: &ClientPort, Session: String, Labels: SessionLabels) -> Result<Value> {
+    let View = Client
+        .Request(Command::Session(SessionCommand::Label { Session, Labels }))
         .await?;
-    decode::<SessionView>(&view)?;
-    Ok(view)
+    Decode::<SessionView>(&View)?;
+    Ok(View)
 }
-fn trimmed(text: &str, most: usize) -> String {
-    text.split_whitespace()
+fn Trimmed(Text: &str, Most: usize) -> String {
+    Text.split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
         .chars()
-        .take(most)
+        .take(Most)
         .collect()
 }
 /// Names a Session. Without a name its model proposes one, and failing that
 /// the start of the latest message of the person is the name.
-pub async fn rename(client: &ClientPort, session: String, name: Option<String>) -> Result<Value> {
-    let (view, config) = snapshot(client, &session).await?;
-    let name = match name {
-        Some(name) => trimmed(&name, 200),
-        None => propose(client, &view, &config).await?,
+pub async fn Rename(Client: &ClientPort, Session: String, Name: Option<String>) -> Result<Value> {
+    let (View, Config) = Snapshot(Client, &Session).await?;
+    let Name = match Name {
+        Some(Name) => Trimmed(&Name, 200),
+        None => Propose(Client, &View, &Config).await?,
     };
-    label(
-        client,
-        session,
+    Label(
+        Client,
+        Session,
         SessionLabels {
-            name: Some(name),
-            tags: view.tags.unwrap_or_default(),
+            Name: Some(Name),
+            Tags: View.Tags.unwrap_or_default(),
         },
     )
     .await
 }
 /// Adds the tags the Session lacks and removes those it has; without any,
 /// removes all.
-pub async fn tag(client: &ClientPort, session: String, tags: Vec<String>) -> Result<Value> {
-    let (view, _) = snapshot(client, &session).await?;
-    let mut held = view.tags.unwrap_or_default();
-    if tags.is_empty() {
-        held.clear();
+pub async fn Tag(Client: &ClientPort, Session: String, Tags: Vec<String>) -> Result<Value> {
+    let (View, _) = Snapshot(Client, &Session).await?;
+    let mut Held = View.Tags.unwrap_or_default();
+    if Tags.is_empty() {
+        Held.clear();
     }
-    for tag in tags {
-        match held.iter().position(|other| *other == tag) {
-            Some(index) => drop(held.remove(index)),
-            None => held.push(tag),
+    for Tag in Tags {
+        match Held.iter().position(|Other| *Other == Tag) {
+            Some(Index) => drop(Held.remove(Index)),
+            None => Held.push(Tag),
         }
     }
-    label(
-        client,
-        session,
+    Label(
+        Client,
+        Session,
         SessionLabels {
-            name: view.name,
-            tags: held,
+            Name: View.Name,
+            Tags: Held,
         },
     )
     .await
 }
 /// Moves a Session to a worktree, or without one back to its workspace.
-pub async fn relocate(
-    client: &ClientPort,
-    session: String,
-    worktree: Option<String>,
+pub async fn Relocate(
+    Client: &ClientPort,
+    Session: String,
+    Worktree: Option<String>,
 ) -> Result<Value> {
-    let view = client
-        .request(Command::Session(SessionCommand::Move {
-            session,
-            request: SessionMove {
-                worktree: worktree.map(|name| SessionWorktreeRequest { name: Some(name) }),
+    let View = Client
+        .Request(Command::Session(SessionCommand::Move {
+            Session,
+            Request: SessionMove {
+                Worktree: Worktree.map(|Name| SessionWorktreeRequest { Name: Some(Name) }),
             },
         }))
         .await?;
-    decode::<SessionView>(&view)?;
-    Ok(view)
+    Decode::<SessionView>(&View)?;
+    Ok(View)
 }
-async fn propose(client: &ClientPort, view: &SessionView, config: &Value) -> Result<String> {
-    let page: SessionHistoryPage = decode(
-        &client
-            .request(Command::Session(SessionCommand::History {
-                session: view.id.clone(),
-                before: None,
-                text: None,
+async fn Propose(Client: &ClientPort, View: &SessionView, Config: &Value) -> Result<String> {
+    let Page: SessionHistoryPage = Decode(
+        &Client
+            .Request(Command::Session(SessionCommand::History {
+                Session: View.Id.clone(),
+                Before: None,
+                Text: None,
             }))
             .await?,
     )?;
     // The page holds the latest messages, the newest first.
-    let spoken: Vec<String> = page
-        .items
+    let Spoken: Vec<String> = Page
+        .Items
         .iter()
         .rev()
-        .filter(|item| ["user", "assistant"].contains(&item.role.as_str()))
-        .filter_map(|item| Some(format!("{}: {}", item.role, trimmed(&item.preview, 400))))
+        .filter(|Item| ["User", "Assistant"].contains(&Item.Role.as_str()))
+        .filter_map(|Item| Some(format!("{}: {}", Item.Role, Trimmed(&Item.Preview, 400))))
         .collect();
-    let first = page
-        .items
+    let First = Page
+        .Items
         .iter()
-        .rfind(|item| item.role == "user")
-        .map(|item| trimmed(&item.preview, EXCERPT))
-        .filter(|text| !text.is_empty())
-        .ok_or_else(|| Failure::new("argument.session", "The session has no message to name"))?;
-    let model = view
-        .model
+        .rfind(|Item| Item.Role == "User")
+        .map(|Item| Trimmed(&Item.Preview, Excerpt))
+        .filter(|Text| !Text.is_empty())
+        .ok_or_else(|| Failure::New("Argument.Session", "The session has no message to name"))?;
+    let Model = View
+        .Model
         .as_ref()
-        .map(|model| model.id.as_str())
-        .or_else(|| config["recipe"]["modelRoute"]["id"].as_str());
-    let proposed = match model {
-        Some(model) => ask(client, model, spoken.join("\n")).await.ok(),
+        .map(|Model| Model.Id.as_str())
+        .or_else(|| Config["Recipe"]["ModelRoute"]["Id"].as_str());
+    let Proposed = match Model {
+        Some(Model) => Ask(Client, Model, Spoken.join("\n")).await.ok(),
         None => None,
     };
-    Ok(proposed.filter(|name| !name.is_empty()).unwrap_or(first))
+    Ok(Proposed.filter(|Name| !Name.is_empty()).unwrap_or(First))
 }
-async fn ask(client: &ClientPort, model: &str, conversation: String) -> Result<String> {
-    let request: ModelCallRequest = decode(&json!({
-        "system": NAMING,
-        "messages": [{"role":"user","blocks":[{"kind":"text","text":conversation}]}],
+async fn Ask(Client: &ClientPort, Model: &str, Conversation: String) -> Result<String> {
+    let Request: ModelCallRequest = Decode(&json!({
+        "System": Naming,
+        "Messages": [{"Role":"User","Blocks":[{"Kind":"Text","Text":Conversation}]}],
     }))?;
-    let call = client
-        .request(Command::ClientApi(Box::new(ClientApiCommand::CreateCall {
-            model: model.into(),
-            key: uuid::Uuid::new_v4().to_string(),
-            request: Box::new(request),
+    let Call = Client
+        .Request(Command::ClientApi(Box::new(ClientApiCommand::CreateCall {
+            Model: Model.into(),
+            Key: uuid::Uuid::new_v4().to_string(),
+            Request: Box::new(Request),
         })))
         .await?;
-    let mut events = client
-        .callEvents(crate::Wire::text(&call, "id")?, 0)
+    let mut Events = Client
+        .CallEvents(crate::Wire::Text(&Call, "Id")?, 0)
         .await?;
-    while let Some(event) = events.next().await? {
-        let Some(call) = event.call.filter(|call| {
+    while let Some(Event) = Events.Next().await? {
+        let Some(Call) = Event.Call.filter(|Call| {
             !matches!(
-                call.status,
+                Call.Status,
                 ModelCallStatus::Queued | ModelCallStatus::Running
             )
         }) else {
             continue;
         };
-        let said: String = call
-            .output
+        let Said: String = Call
+            .Output
             .iter()
-            .flat_map(|output| &output.blocks)
-            .filter(|block| block.kind == "text")
-            .filter_map(|block| block.text.as_deref())
+            .flat_map(|Output| &Output.Blocks)
+            .filter(|Block| Block.Kind == "Text")
+            .filter_map(|Block| Block.Text.as_deref())
             .collect();
-        let quotes = ['"', '\'', '“', '”', '「', '」', '《', '》', '。', '.'];
-        return Ok(trimmed(said.trim().trim_matches(quotes), EXCERPT));
+        let Quotes = ['"', '\'', '“', '”', '「', '」', '《', '》', '。', '.'];
+        return Ok(Trimmed(Said.trim().trim_matches(Quotes), Excerpt));
     }
-    Err(Failure::new("connection.stream", "The model call ended"))
+    Err(Failure::New("Connection.Stream", "The model call ended"))
 }

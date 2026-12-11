@@ -1,95 +1,95 @@
 use super::*;
 
 pub(crate) struct Choice {
-    pub command: String,
-    pub label: String,
-    skill: bool,
+    pub Command: String,
+    pub Label: String,
+    Skill: bool,
 }
 
 impl App {
-    pub(super) fn chooseSession(&mut self, reference: String) {
-        self.selecting = true;
-        self.selectionEpoch = self.selectionEpoch.wrapping_add(1);
-        let epoch = self.selectionEpoch;
-        let client = self.client.clone();
-        self.jobs.spawn(async move {
-            match crate::App::resolveSession(&client, &reference, None).await {
-                Ok(id) => Reply {
-                    result: client
-                        .request(Command::Session(SessionCommand::Snapshot(id.clone())))
+    pub(super) fn ChooseSession(&mut self, Reference: String) {
+        self.Selecting = true;
+        self.SelectionEpoch = self.SelectionEpoch.wrapping_add(1);
+        let Epoch = self.SelectionEpoch;
+        let Client = self.Client.clone();
+        self.Jobs.spawn(async move {
+            match crate::App::ResolveSession(&Client, &Reference, None).await {
+                Ok(Id) => Reply {
+                    Result: Client
+                        .Request(Command::Session(SessionCommand::Snapshot(Id.clone())))
                         .await,
-                    request: Request::Selected(epoch, id),
+                    Request: Request::Selected(Epoch, Id),
                 },
-                Err(error) => Reply {
-                    request: Request::Selected(epoch, reference),
-                    result: Err(error),
+                Err(Error) => Reply {
+                    Request: Request::Selected(Epoch, Reference),
+                    Result: Err(Error),
                 },
             }
         });
     }
-    pub(super) fn openSessions(&mut self) {
-        self.dialog = Dialog::Sessions;
-        self.dialogScroll = 0;
-        self.spawn(Request::Sessions, Command::Session(SessionCommand::List));
+    pub(super) fn OpenSessions(&mut self) {
+        self.Dialog = Dialog::Sessions;
+        self.DialogScroll = 0;
+        self.Spawn(Request::Sessions, Command::Session(SessionCommand::List));
     }
 
-    pub(super) fn openCreation(&mut self) {
-        self.firstMessage = None;
-        self.dialog = Dialog::NewRecipe;
-        self.selected = 0;
-        self.creationRecipes.clear();
-        self.creationWorkspaces.clear();
-        self.creationEpoch = self.creationEpoch.wrapping_add(1);
-        let epoch = self.creationEpoch;
-        let client = self.client.clone();
-        self.jobs.spawn(async move {
+    pub(super) fn OpenCreation(&mut self) {
+        self.FirstMessage = None;
+        self.Dialog = Dialog::NewRecipe;
+        self.Selected = 0;
+        self.CreationRecipes.clear();
+        self.CreationWorkspaces.clear();
+        self.CreationEpoch = self.CreationEpoch.wrapping_add(1);
+        let Epoch = self.CreationEpoch;
+        let Client = self.Client.clone();
+        self.Jobs.spawn(async move {
             Reply {
-                request: Request::CreationCatalog(epoch),
-                result: creationCatalog(&client).await,
+                Request: Request::CreationCatalog(Epoch),
+                Result: CreationCatalog(&Client).await,
             }
         });
     }
 
-    pub(super) fn creationKey(&mut self, code: KeyCode) -> Result<()> {
-        let recipe = match &self.dialog {
-            Dialog::NewWorkspace(recipe) => Some(recipe.clone()),
+    pub(super) fn CreationKey(&mut self, Code: KeyCode) -> Result<()> {
+        let Recipe = match &self.Dialog {
+            Dialog::NewWorkspace(Recipe) => Some(Recipe.clone()),
             _ => None,
         };
-        let count = if recipe.is_some() {
-            self.creationWorkspaces.len()
+        let Count = if Recipe.is_some() {
+            self.CreationWorkspaces.len()
         } else {
-            self.creationRecipes.len()
+            self.CreationRecipes.len()
         };
-        match code {
-            KeyCode::Up => self.selected = self.selected.saturating_sub(1),
-            KeyCode::Down => self.selected = (self.selected + 1).min(count.saturating_sub(1)),
-            KeyCode::Enter if !self.creating && self.selected < count => {
-                let place = match recipe {
-                    Some(recipe) => Some((recipe, self.creationWorkspaces[self.selected].clone())),
+        match Code {
+            KeyCode::Up => self.Selected = self.Selected.saturating_sub(1),
+            KeyCode::Down => self.Selected = (self.Selected + 1).min(Count.saturating_sub(1)),
+            KeyCode::Enter if !self.Creating && self.Selected < Count => {
+                let Place = match Recipe {
+                    Some(Recipe) => Some((Recipe, self.CreationWorkspaces[self.Selected].clone())),
                     // A Session created in a folder works in that folder.
-                    None => self.folder.as_ref().map(|folder| {
-                        let recipe = self.creationRecipes[self.selected].clone();
-                        (recipe, folder.id.clone())
+                    None => self.Folder.as_ref().map(|Folder| {
+                        let Recipe = self.CreationRecipes[self.Selected].clone();
+                        (Recipe, Folder.Id.clone())
                     }),
                 };
-                if let Some((recipe, workspaceId)) = place {
-                    self.creating = true;
-                    self.dialog = Dialog::None;
-                    self.spawn(
+                if let Some((Recipe, WorkspaceId)) = Place {
+                    self.Creating = true;
+                    self.Dialog = Dialog::None;
+                    self.Spawn(
                         Request::Create,
                         Command::Session(SessionCommand::Create(SessionCreate {
-                            recipe,
-                            workspaceId,
-                            model: None,
-                            controls: None,
-                            worktree: None,
-                            approvalMode: crate::ApprovalMode::forNew(),
-                            anonymous: crate::ApprovalMode::anonymous(),
+                            Recipe,
+                            WorkspaceId,
+                            Model: None,
+                            Controls: None,
+                            Worktree: None,
+                            ApprovalMode: crate::ApprovalMode::ForNew(),
+                            Anonymous: crate::ApprovalMode::Anonymous(),
                         })),
                     );
                 } else {
-                    self.dialog = Dialog::NewWorkspace(self.creationRecipes[self.selected].clone());
-                    self.selected = 0;
+                    self.Dialog = Dialog::NewWorkspace(self.CreationRecipes[self.Selected].clone());
+                    self.Selected = 0;
                 }
             }
             _ => {}
@@ -97,69 +97,69 @@ impl App {
         Ok(())
     }
 
-    pub(super) fn consumeCommand(&mut self, text: &str) -> Result<()> {
-        if !self.fromMenu && self.editor.buffer.text.trim() == text {
-            self.editor.replace(String::new());
-            self.persist()?;
+    pub(super) fn ConsumeCommand(&mut self, Text: &str) -> Result<()> {
+        if !self.FromMenu && self.Editor.Buffer.Text.trim() == Text {
+            self.Editor.Replace(String::new());
+            self.Persist()?;
         }
         Ok(())
     }
 
-    pub(super) fn openMenu(&mut self) {
-        self.menuQuery.clear();
-        self.menuSelection = None;
-        if !matches!(self.dialog, Dialog::Menu) {
-            self.menuParent = Some(Box::new(std::mem::replace(&mut self.dialog, Dialog::Menu)));
+    pub(super) fn OpenMenu(&mut self) {
+        self.MenuQuery.clear();
+        self.MenuSelection = None;
+        if !matches!(self.Dialog, Dialog::Menu) {
+            self.MenuParent = Some(Box::new(std::mem::replace(&mut self.Dialog, Dialog::Menu)));
         }
-        self.dialogScroll = 0;
+        self.DialogScroll = 0;
     }
 
-    pub fn suggesting(&self) -> bool {
-        let text = &self.editor.buffer.text;
-        matches!(self.dialog, Dialog::None)
-            && !self.hideSuggestions
-            && text.starts_with('/')
-            && !text.starts_with("//")
-            && !text.contains('\n')
+    pub fn Suggesting(&self) -> bool {
+        let Text = &self.Editor.Buffer.Text;
+        matches!(self.Dialog, Dialog::None)
+            && !self.HideSuggestions
+            && Text.starts_with('/')
+            && !Text.starts_with("//")
+            && !Text.contains('\n')
     }
 
     /// Before a suggestion is explicitly selected, navigation starts on the first row.
-    pub fn menuIndex(&self, count: usize) -> usize {
-        self.menuSelection
-            .map_or(0, |index| index.min(count.saturating_sub(1)))
+    pub fn MenuIndex(&self, Count: usize) -> usize {
+        self.MenuSelection
+            .map_or(0, |Index| Index.min(Count.saturating_sub(1)))
     }
-    pub fn choices(&self) -> Vec<Choice> {
-        let query = if matches!(self.dialog, Dialog::Menu) {
-            &self.menuQuery
+    pub fn Choices(&self) -> Vec<Choice> {
+        let Query = if matches!(self.Dialog, Dialog::Menu) {
+            &self.MenuQuery
         } else {
-            &self.editor.buffer.text
+            &self.Editor.Buffer.Text
         };
-        let query = query.trim_start_matches('/').to_lowercase();
-        let mut choices = Vec::new();
-        let mut add = |command: &str, label: String, skill| {
-            if command.to_lowercase().contains(&query) || label.to_lowercase().contains(&query) {
-                choices.push(Choice {
-                    command: command.into(),
-                    label,
-                    skill,
+        let Query = Query.trim_start_matches('/').to_lowercase();
+        let mut Choices = Vec::new();
+        let mut Add = |Command: &str, Label: String, Skill| {
+            if Command.to_lowercase().contains(&Query) || Label.to_lowercase().contains(&Query) {
+                Choices.push(Choice {
+                    Command: Command.into(),
+                    Label,
+                    Skill,
                 });
             }
         };
-        for (command, label) in [
-            ("/session list", M::Sessions),
+        for (Command, Label) in [
+            ("/session List", M::Sessions),
             ("/assistant", M::Sessions),
-            ("/session create", M::Create),
-            ("/workbench split right", M::WorkbenchSplitRight),
-            ("/workbench split down", M::WorkbenchSplitDown),
+            ("/session Create", M::Create),
+            ("/workbench Split Right", M::WorkbenchSplitRight),
+            ("/workbench Split Down", M::WorkbenchSplitDown),
             ("/draft", M::RecipeEditorTitle),
-            ("/draft get", M::RecipeEditorShow),
-            ("/draft validate", M::RecipeEditorValidate),
-            ("/draft catalog", M::RecipeEditorCatalog),
-            ("/gateway list routes", M::GatewayRoutes),
-            ("/mcp list", M::McpTitle),
+            ("/draft Get", M::RecipeEditorShow),
+            ("/draft Validate", M::RecipeEditorValidate),
+            ("/draft Catalog", M::RecipeEditorCatalog),
+            ("/gateway List Routes", M::GatewayRoutes),
+            ("/mcp List", M::McpTitle),
             ("/hooks", M::HookTitle),
             ("/permissions", M::PermissionRuleTitle),
-            ("/research providers", M::ResearchTitle),
+            ("/research Providers", M::ResearchTitle),
             ("/theme", M::TuiTheme),
             ("/color-mode", M::TuiColorMode),
             ("/language", M::Language),
@@ -173,52 +173,52 @@ impl App {
             ("/keybindings", M::TuiKeybindings),
             ("/help", M::Help),
         ] {
-            add(command, self.locale.t(label), false);
+            Add(Command, self.Locale.T(Label), false);
         }
-        if self.unresolvedRun().is_some() {
-            add("/resolve", self.locale.t(M::RunResolve), true);
+        if self.UnresolvedRun().is_some() {
+            Add("/resolve", self.Locale.T(M::RunResolve), true);
         }
-        if self.workingFolder().is_some() {
-            for (command, label) in crate::App::Desk::COMMANDS {
-                add(command, self.locale.t(label), false);
+        if self.WorkingFolder().is_some() {
+            for (Command, Label) in crate::App::Desk::Commands {
+                Add(Command, self.Locale.T(Label), false);
             }
         }
-        if self.session.is_some() {
-            for (command, label) in [
-                ("/session context", M::TuiContextUsage),
+        if self.Session.is_some() {
+            for (Command, Label) in [
+                ("/session Context", M::TuiContextUsage),
                 ("/settings", M::SessionSettings),
-                ("/approve auto", M::ApprovalModeAuto),
-                ("/approve all", M::ApprovalModeApproveAll),
-                ("/approve ask", M::ApprovalModeAsk),
+                ("/approve Auto", M::ApprovalModeAuto),
+                ("/approve All", M::ApprovalModeApproveAll),
+                ("/approve Ask", M::ApprovalModeAsk),
                 ("/plan", M::ApprovalModePlan),
-                ("/job list", M::Jobs),
+                ("/job List", M::Jobs),
                 ("/rename", M::SessionRename),
                 ("/tag", M::SessionTag),
-                ("/worktree use", M::SessionMove),
-                ("/worktree leave", M::SessionLeave),
+                ("/worktree Use", M::SessionMove),
+                ("/worktree Leave", M::SessionLeave),
                 ("/fork", M::ForkSession),
                 ("/copy", M::CopyReply),
                 ("/export", M::ExportSession),
                 ("/proactive", M::Crons),
                 ("/workflows", M::Workflow),
-                ("/input list", M::Inputs),
-                ("/agent list", M::Agents),
-                ("/cron list", M::Crons),
-                ("/capability list", M::Composition),
-                ("/candidate list", M::Candidates),
-                ("/skill list", M::SkillCommands),
+                ("/input List", M::Inputs),
+                ("/agent List", M::Agents),
+                ("/cron List", M::Crons),
+                ("/capability List", M::Composition),
+                ("/candidate List", M::Candidates),
+                ("/skill List", M::SkillCommands),
             ] {
-                add(command, self.locale.t(label), false);
+                Add(Command, self.Locale.T(Label), false);
             }
-            if let Some(skills) = self
-                .snapshot()
-                .and_then(|snapshot| snapshot["configSnapshot"]["skillDefinitions"].as_object())
+            if let Some(Skills) = self
+                .Snapshot()
+                .and_then(|Snapshot| Snapshot["ConfigSnapshot"]["SkillDefinitions"].as_object())
             {
-                for (name, skill) in skills {
-                    if skill["userInvocable"] != false {
-                        add(
-                            &format!("/{name}"),
-                            skill["description"]
+                for (Name, Skill) in Skills {
+                    if Skill["UserInvocable"] != false {
+                        Add(
+                            &format!("/{Name}"),
+                            Skill["Description"]
                                 .as_str()
                                 .map_or_else(String::new, str::to_owned),
                             true,
@@ -227,82 +227,82 @@ impl App {
                 }
             }
         }
-        choices
+        Choices
     }
 
-    pub(super) fn menuKey(&mut self, key: KeyEvent) -> Result<()> {
-        if let KeyCode::Char(c) = key.code
-            && !key
+    pub(super) fn MenuKey(&mut self, Key: KeyEvent) -> Result<()> {
+        if let KeyCode::Char(C) = Key.code
+            && !Key
                 .modifiers
                 .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER)
         {
-            if self.menuQuery.len() < 256 {
-                self.menuQuery.push(c);
+            if self.MenuQuery.len() < 256 {
+                self.MenuQuery.push(C);
             }
-            self.menuSelection = None;
-        } else if key.code == KeyCode::Backspace && key.modifiers.is_empty() {
-            self.menuQuery.pop();
-            self.menuSelection = None;
-        } else if key.modifiers.is_empty()
-            && (key.code != KeyCode::Enter
-                || self.pasteUntil.is_none_or(|until| Instant::now() >= until))
+            self.MenuSelection = None;
+        } else if Key.code == KeyCode::Backspace && Key.modifiers.is_empty() {
+            self.MenuQuery.pop();
+            self.MenuSelection = None;
+        } else if Key.modifiers.is_empty()
+            && (Key.code != KeyCode::Enter
+                || self.PasteUntil.is_none_or(|Until| Instant::now() >= Until))
         {
-            self.choiceKey(key.code)?;
+            self.ChoiceKey(Key.code)?;
         }
         Ok(())
     }
 
     /// An unselected typed slash command keeps its own argument and error semantics.
-    pub(super) fn choiceKey(&mut self, code: KeyCode) -> Result<bool> {
+    pub(super) fn ChoiceKey(&mut self, Code: KeyCode) -> Result<bool> {
         if !matches!(
-            code,
+            Code,
             KeyCode::Enter | KeyCode::Tab | KeyCode::Up | KeyCode::Down
         ) {
             return Ok(false);
         }
-        let modal = matches!(self.dialog, Dialog::Menu);
-        if code == KeyCode::Enter
-            && !modal
-            && self.menuSelection.is_none()
-            && self.editor.buffer.text != "/"
+        let Modal = matches!(self.Dialog, Dialog::Menu);
+        if Code == KeyCode::Enter
+            && !Modal
+            && self.MenuSelection.is_none()
+            && self.Editor.Buffer.Text != "/"
         {
             return Ok(false);
         }
-        let choices = self.choices();
-        if choices.is_empty() {
+        let Choices = self.Choices();
+        if Choices.is_empty() {
             return Ok(false);
         }
-        let last = choices.len() - 1;
-        let index = self.menuIndex(choices.len());
-        match code {
-            KeyCode::Up => self.menuSelection = Some(index.saturating_sub(1)),
-            KeyCode::Down => self.menuSelection = Some((index + 1).min(last)),
+        let Last = Choices.len() - 1;
+        let Index = self.MenuIndex(Choices.len());
+        match Code {
+            KeyCode::Up => self.MenuSelection = Some(Index.saturating_sub(1)),
+            KeyCode::Down => self.MenuSelection = Some((Index + 1).min(Last)),
             _ => {
-                let choice = &choices[index];
-                self.dialog = Dialog::None;
-                self.menuSelection = None;
-                if choice.skill || code == KeyCode::Tab {
-                    let tail = if modal {
-                        self.editor.buffer.text.as_str()
+                let Choice = &Choices[Index];
+                self.Dialog = Dialog::None;
+                self.MenuSelection = None;
+                if Choice.Skill || Code == KeyCode::Tab {
+                    let Tail = if Modal {
+                        self.Editor.Buffer.Text.as_str()
                     } else {
                         ""
                     };
-                    let text = format!("{} {tail}", choice.command);
-                    if text.len() > super::super::Editor::MAX_INPUT {
-                        return Err(Failure::new("terminal.limit", "Draft too large"));
+                    let Text = format!("{} {Tail}", Choice.Command);
+                    if Text.len() > super::super::Editor::MaxInput {
+                        return Err(Failure::New("Terminal.Limit", "Draft too large"));
                     }
-                    self.editor.replace(text);
-                    self.hideSuggestions = true;
-                    self.persist()?;
+                    self.Editor.Replace(Text);
+                    self.HideSuggestions = true;
+                    self.Persist()?;
                 } else {
-                    if !modal {
-                        self.editor.replace(String::new());
-                        self.persist()?;
+                    if !Modal {
+                        self.Editor.Replace(String::new());
+                        self.Persist()?;
                     }
-                    self.fromMenu = modal;
-                    let result = self.commandText(&choice.command);
-                    self.fromMenu = false;
-                    result?;
+                    self.FromMenu = Modal;
+                    let Result = self.CommandText(&Choice.Command);
+                    self.FromMenu = false;
+                    Result?;
                 }
             }
         }
@@ -310,36 +310,36 @@ impl App {
     }
 }
 
-async fn creationCatalog(client: &ClientPort) -> Result<Value> {
-    let workspaces = client
-        .request(Command::Host(HostCommand::Workspaces))
+async fn CreationCatalog(Client: &ClientPort) -> Result<Value> {
+    let Workspaces = Client
+        .Request(Command::Host(HostCommand::Workspaces))
         .await?;
-    let workspaces: Vec<String> = crate::Wire::decode(&workspaces["workspaces"])?;
-    let named = crate::Registry::Feature::NamedRecipeBranches.providedBy(&client.discover().await?);
-    let mut recipes = Vec::new();
-    let mut after: Option<String> = None;
+    let Workspaces: Vec<String> = crate::Wire::Decode(&Workspaces["Workspaces"])?;
+    let Named = crate::Registry::Feature::NamedRecipeBranches.ProvidedBy(&Client.Discover().await?);
+    let mut Recipes = Vec::new();
+    let mut After: Option<String> = None;
     loop {
-        let page: ArmillaryProtocol::RecipeList = crate::Wire::decode(
-            &client
-                .request(Command::ClientApi(Box::new(ClientApiCommand::Recipes {
-                    after: after.clone(),
+        let Page: ArmillaryProtocol::RecipeList = crate::Wire::Decode(
+            &Client
+                .Request(Command::ClientApi(Box::new(ClientApiCommand::Recipes {
+                    After: After.clone(),
                 })))
                 .await?,
         )?;
-        recipes.extend(page.items.into_iter().map(|entry| RecipeSelection {
-            id: entry.recipe.id,
-            revision: (!named).then_some(entry.recipe.revision),
+        Recipes.extend(Page.Items.into_iter().map(|Entry| RecipeSelection {
+            Id: Entry.Recipe.Id,
+            Revision: (!Named).then_some(Entry.Recipe.Revision),
         }));
-        let Some(next) = page.next else {
+        let Some(Next) = Page.Next else {
             break;
         };
-        if after.as_ref().is_some_and(|previous| previous >= &next) {
-            return Err(Failure::new(
-                "protocol.invalid",
+        if After.as_ref().is_some_and(|Previous| Previous >= &Next) {
+            return Err(Failure::New(
+                "Protocol.Invalid",
                 "Recipe cursor did not advance",
             ));
         }
-        after = Some(next);
+        After = Some(Next);
     }
-    Ok(json!((recipes, workspaces)))
+    Ok(json!((Recipes, Workspaces)))
 }

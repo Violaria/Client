@@ -8,7 +8,8 @@ import { ApiKey } from '../configuration/ApiKey.tsx';
 import { Sidebar, type SidebarRow } from '../../app/Sidebar.tsx';
 import { equal, object, type Data } from '../configuration/editor.ts';
 import { fieldLabel } from '../configuration/Fields.tsx';
-import { driverName, instanceName } from '../configuration/instanceName.ts';
+import { driverName, instanceName, instanceNameProblem } from '../configuration/instanceName.ts';
+import { randomId } from '../../id.ts';
 import { newParameters } from '../configuration/knowledge.ts';
 import { inUseMessage } from '../configuration/deletion.ts';
 import { TEST_GAP, testInstance } from '../gateway/client.ts';
@@ -27,6 +28,7 @@ import {
   loadKnowledge,
   noteIndexes,
   refOf,
+  exactOf,
   saveBase,
   saveService,
   type Collection,
@@ -41,8 +43,6 @@ interface Props {
 }
 type Selection = { service: string } | { base: string } | { newIn: string };
 
-/** The label of a new service: the part of an instance ID after its driver. */
-const SERVICE_LABEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 /** The name of a base, which recipes take as the name they bind it under. */
 const BASE_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 /** An example address of a service, by its driver. */
@@ -73,11 +73,11 @@ interface Found {
 }
 /** The parameter that names the parts of a service a base searches, by the service's driver. */
 const scopes: Record<string, string> = {
-  RAGFlow: 'datasets',
-  MediaWiki: 'namespaces',
-  Confluence: 'spaces',
-  Markdown: 'folders',
-  Notion: 'folders',
+  RAGFlow: 'Datasets',
+  MediaWiki: 'Namespaces',
+  Confluence: 'Spaces',
+  Markdown: 'Folders',
+  Notion: 'Folders',
 };
 /** What those parts are called. */
 const scopeNames = {
@@ -136,18 +136,18 @@ export function Knowledge({ api, t, report, changed }: Props & { changed: () => 
       })),
     [],
   );
-  const writable = api.holds('configuration:write');
+  const writable = api.holds('Configuration:Write');
   const services = knowledge?.services ?? [];
-  const base = chosen && 'base' in chosen ? knowledge?.bases.find((item) => item.id === chosen.base) : undefined;
-  const newIn = chosen && 'newIn' in chosen ? services.find((item) => item.id === chosen.newIn) : undefined;
+  const base = chosen && 'base' in chosen ? knowledge?.bases.find((item) => item.Id === chosen.base) : undefined;
+  const newIn = chosen && 'newIn' in chosen ? services.find((item) => item.Id === chosen.newIn) : undefined;
   // The first service shows until another choice is made.
   const service =
     base || newIn
       ? undefined
-      : (services.find((item) => chosen && 'service' in chosen && item.id === chosen.service) ?? services[0]);
-  const host = base ? services.find((item) => item.id === instanceOf(base)) : newIn;
+      : (services.find((item) => chosen && 'service' in chosen && item.Id === chosen.service) ?? services[0]);
+  const host = base ? services.find((item) => item.Id === instanceOf(base)) : newIn;
   const rows: SidebarRow[] = services.map((item) => {
-    const id = String(item.id);
+    const id = String(item.Id);
     return {
       key: id,
       ...instanceName(item),
@@ -158,16 +158,16 @@ export function Knowledge({ api, t, report, changed }: Props & { changed: () => 
         {
           key: `${id}\u0000service`,
           label: t('knowledgeServiceSettings'),
-          current: service?.id === id,
+          current: service?.Id === id,
           select: () => setChosen({ service: id }),
         },
         ...basesOf(knowledge!, id).map((own) => ({
-          key: `${id}\u0000base\u0000${String(own.id)}`,
-          label: String(own.id),
-          current: base?.id === own.id,
-          select: () => setChosen({ base: String(own.id) }),
+          key: `${id}\u0000base\u0000${String(own.Id)}`,
+          label: String(own.Id),
+          current: base?.Id === own.Id,
+          select: () => setChosen({ base: String(own.Id) }),
         })),
-        ...(newIn?.id === id
+        ...(newIn?.Id === id
           ? [{ key: `${id}\u0000new`, label: t('knowledgeBaseNew'), current: true, select: () => {} }]
           : []),
       ],
@@ -187,7 +187,7 @@ export function Knowledge({ api, t, report, changed }: Props & { changed: () => 
         <section className="config-editor" aria-busy="true" />
       ) : host && (base || newIn) ? (
         <BaseEditor
-          key={base ? `${String(base.id)}@${String(base.revision)}` : `new:${String(host.id)}`}
+          key={base ? `${String(base.Id)}@${String(base.Revision)}` : `new:${String(host.Id)}`}
           api={api}
           t={t}
           report={report}
@@ -195,13 +195,13 @@ export function Knowledge({ api, t, report, changed }: Props & { changed: () => 
           service={host}
           base={base}
           busy={busy}
-          found={found[String(host.id)]}
+          found={found[String(host.Id)]}
           observe={observe}
           change={change}
         />
       ) : service ? (
         <ServiceEditor
-          key={`${String(service.id)}@${String(service.revision)}`}
+          key={`${String(service.Id)}@${String(service.Revision)}`}
           api={api}
           t={t}
           report={report}
@@ -242,28 +242,28 @@ function NewService({
   knowledge: Loaded;
   busy: boolean;
   close: () => void;
-  add: (service: { id: string; driver: string; endpoint: string }) => Promise<void>;
+  add: (service: { id: string; displayName: string; driver: string; endpoint: string }) => Promise<void>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [driver, setDriver] = useState(knowledge.drivers[0]?.id ?? ''),
+  const [driver, setDriver] = useState(knowledge.drivers[0]?.Id ?? ''),
     [label, setLabel] = useState(''),
     [endpoint, setEndpoint] = useState('');
   useEffect(() => dialog.current?.showModal(), []);
-  const id = `${driver}@${label}`;
   const folder = driver === FOLDERS;
   const valid = folder ? isFolder(endpoint) : URL.canParse(endpoint);
-  const problem = !SERVICE_LABEL.test(label)
-    ? 'instanceLabelInvalid'
-    : knowledge.instanceIds.has(id)
-      ? 'instanceTaken'
-      : undefined;
+  const problem = instanceNameProblem(label, driver, knowledge.instances);
   return (
     <dialog ref={dialog} className="branch-dialog knowledge-dialog" onClose={close}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           if (!problem && valid)
-            void add({ id, driver, endpoint: folder ? addressOf(endpoint.replace(/\/+$/, '')) : endpoint });
+            void add({
+              id: randomId(),
+              displayName: label,
+              driver,
+              endpoint: folder ? addressOf(endpoint.replace(/\/+$/, '')) : endpoint,
+            });
         }}
       >
         <h3>{t('knowledgeServiceAdd')}</h3>
@@ -277,8 +277,8 @@ function NewService({
             }}
           >
             {knowledge.drivers.map((item) => (
-              <option key={item.id} value={item.id}>
-                {driverName(item.id)}
+              <option key={item.Id} value={item.Id}>
+                {driverName(item.Id)}
               </option>
             ))}
           </Select>
@@ -289,12 +289,17 @@ function NewService({
             value={label}
             autoFocus
             placeholder="Local"
+            maxLength={64}
             aria-invalid={!!label && !!problem}
-            onChange={(event) => setLabel(event.target.value.trim())}
+            onChange={(event) => setLabel(event.target.value)}
           />
         </label>
         {label && problem && (
-          <p className="muted">{problem === 'instanceTaken' ? t(problem, { id }) : t('instanceLabelInvalid')}</p>
+          <p className="muted">
+            {problem === 'instanceTaken'
+              ? t(problem, { Name: label, Driver: driverName(driver) })
+              : t('instanceLabelInvalid')}
+          </p>
         )}
         <label>
           {t(folder ? 'knowledgeFolder' : 'fieldEndpoint')}
@@ -329,16 +334,16 @@ interface EditorProps extends Props {
 function ServiceEditor({ api, t, report, knowledge, service, busy, observe, change }: EditorProps) {
   const [draft, setDraft] = useState<Data>(service);
   const { label, badge } = instanceName(service);
-  const id = String(service.id);
+  const id = String(service.Id);
   const bases = basesOf(knowledge, id);
-  const writable = api.holds('configuration:write');
-  const driver = String(service.driver);
+  const writable = api.holds('Configuration:Write');
+  const driver = String(service.Driver);
   const folder = driver === FOLDERS;
-  const valid = folder ? isFolder(folderOf(String(draft.endpoint))) : URL.canParse(String(draft.endpoint));
+  const valid = folder ? isFolder(folderOf(String(draft.Endpoint))) : URL.canParse(String(draft.Endpoint));
   const set = (key: string, value: string) =>
     setDraft((was) => {
       const next = { ...was, [key]: value };
-      if (!value && key === 'displayName') delete next.displayName;
+      if (!value && key === 'DisplayName') delete next.DisplayName;
       return next;
     });
   const save = async (body: Data) => {
@@ -353,17 +358,17 @@ function ServiceEditor({ api, t, report, knowledge, service, busy, observe, chan
         </div>
         {writable && (
           <div className="editor-actions">
-            {!bases.length && supports(api, 'configDeletion') && (
+            {!bases.length && supports(api, 'ConfigDeletion') && (
               <button
                 type="button"
                 className="danger"
                 disabled={busy}
                 onClick={() => {
-                  if (!confirm(t('knowledgeServiceDeleteConfirm', { name: label }))) return;
+                  if (!confirm(t('knowledgeServiceDeleteConfirm', { Name: label }))) return;
                   void change(
                     () =>
                       deleteService(api, service).catch((error: unknown) => {
-                        const refused = inUseMessage(t, error, id);
+                        const refused = inUseMessage(t, error, label);
                         if (!refused) throw error;
                         toast(refused, 'bad');
                       }),
@@ -389,7 +394,7 @@ function ServiceEditor({ api, t, report, knowledge, service, busy, observe, chan
         api={api}
         t={t}
         report={report}
-        instance={refOf(service)}
+        instance={exactOf(service)}
         observed={(result) => observe(id, result)}
         tiles={
           !folder && (
@@ -398,8 +403,8 @@ function ServiceEditor({ api, t, report, knowledge, service, busy, observe, chan
               t={t}
               report={report}
               instance={id}
-              secretRef={typeof service.secretRef === 'string' ? service.secretRef : undefined}
-              use={(secretRef) => void save({ ...draft, secretRef })}
+              secretRef={typeof service.SecretRef === 'string' ? service.SecretRef : undefined}
+              use={(secretRef) => void save({ ...draft, SecretRef: secretRef })}
               tile
             />
           )
@@ -408,14 +413,14 @@ function ServiceEditor({ api, t, report, knowledge, service, busy, observe, chan
       <div className="knowledge-fields">
         <TextField
           label={t('knowledgeName')}
-          value={String(draft.displayName ?? '')}
+          value={String(draft.DisplayName ?? '')}
           placeholder={label}
           max={64}
-          change={(value) => set('displayName', value)}
+          change={(value) => set('DisplayName', value)}
         />
         <TextField
           label={t(folder ? 'knowledgeFolder' : 'fieldEndpoint')}
-          value={folder ? folderOf(String(draft.endpoint)) : String(draft.endpoint ?? '')}
+          value={folder ? folderOf(String(draft.Endpoint)) : String(draft.Endpoint ?? '')}
           placeholder={folder ? FOLDER_EXAMPLE : addresses[driver]}
           invalid={!valid}
           change={(value) => set('endpoint', folder ? addressOf(value) : value.trim())}
@@ -438,19 +443,19 @@ function BaseEditor({
   observe,
   change,
 }: EditorProps & { base: Data | undefined; found: Found | undefined }) {
-  const driver = String(service.driver);
-  const serviceId = String(service.id);
+  const driver = String(service.Driver);
+  const serviceId = String(service.Id);
   const notes = INDEXED.includes(driver);
-  const saved = object(base?.parameters) ? base.parameters : startingParameters(driver, knowledge);
-  const [name, setName] = useState(base ? String(base.id) : ''),
+  const saved = object(base?.Parameters) ? base.Parameters : startingParameters(driver, knowledge);
+  const [name, setName] = useState(base ? String(base.Id) : ''),
     [draft, setDraft] = useState<Data>(saved),
     [filter, setFilter] = useState<string | null>(null),
     [failed, setFailed] = useState(false);
-  const writable = api.holds('configuration:write');
+  const writable = api.holds('Configuration:Write');
   const scope = scopes[driver];
   async function read() {
     setFailed(false);
-    const instance = refOf(service);
+    const instance = exactOf(service);
     try {
       observe(serviceId, await testInstance(api, instance));
     } catch (error) {
@@ -458,7 +463,7 @@ function BaseEditor({
       report(error);
     }
   }
-  const index = base && found?.indexes.find((item) => item.base === base.id);
+  const index = base && found?.indexes.find((item) => item.base === base.Id);
   const building = notes && !!base && !!found && !failed && (!index || index.waiting > 0 || index.notes === undefined);
   useEffect(() => {
     if (scope && writable && (!found || (notes && base))) void read();
@@ -476,7 +481,7 @@ function BaseEditor({
       return next;
     });
   // The filter is JSON, read when the base is saved.
-  let filterValue = draft.filter;
+  let filterValue = draft.Filter;
   let filterValid = true;
   if (filter !== null)
     try {
@@ -485,24 +490,24 @@ function BaseEditor({
     } catch {
       filterValid = false;
     }
-  const parameters = { ...draft, filter: filterValue };
-  if (filterValue === undefined) delete (parameters as Data).filter;
+  const parameters = { ...draft, Filter: filterValue };
+  if (filterValue === undefined) delete (parameters as Data).Filter;
   const nameProblem = base
     ? undefined
     : !BASE_NAME.test(name)
       ? t('knowledgeNameInvalid')
       : knowledge.bindingIds.has(name)
-        ? t('knowledgeNameTaken', { name })
+        ? t('knowledgeNameTaken', { Name: name })
         : undefined;
   const listOf = (key: string) => (Array.isArray(draft[key]) ? (draft[key] as unknown[]) : []);
   const complete =
     !nameProblem &&
     filterValid &&
-    (driver !== 'RAGFlow' || listOf('datasets').length > 0) &&
-    (!notes || draft.folders === undefined || listOf('folders').length > 0) &&
-    (driver !== 'Elasticsearch' || (!!draft.index && listOf('textFields').length > 0));
+    (driver !== 'RAGFlow' || listOf('Datasets').length > 0) &&
+    (!notes || draft.Folders === undefined || listOf('Folders').length > 0) &&
+    (driver !== 'Elasticsearch' || (!!draft.Index && listOf('TextFields').length > 0));
   const same = !!base && equal(parameters, saved);
-  const label = (key: string) => fieldLabel(key, t, 'capabilityBindings');
+  const label = (key: string) => fieldLabel(key, t, 'CapabilityBindings');
   const text = (key: string, placeholder?: string) => (
     <TextField
       label={label(key)}
@@ -523,7 +528,7 @@ function BaseEditor({
     />
   );
   const model = (key: string, bindings: Data[]) => {
-    const chosen = object(draft[key]) ? String(draft[key].id) : '';
+    const chosen = object(draft[key]) ? String(draft[key].Id) : '';
     return (
       <div className="config-field">
         <label>
@@ -531,15 +536,15 @@ function BaseEditor({
           <Select
             value={chosen}
             onChange={(event) => {
-              const binding = bindings.find((item) => item.id === event.target.value);
+              const binding = bindings.find((item) => item.Id === event.target.value);
               set(key, binding && refOf(binding));
             }}
           >
             <option value="">{t('knowledgeModelNone')}</option>
-            {chosen && !bindings.some((item) => item.id === chosen) && <option value={chosen}>{chosen}</option>}
+            {chosen && !bindings.some((item) => item.Id === chosen) && <option value={chosen}>{chosen}</option>}
             {bindings.map((item) => (
-              <option key={String(item.id)} value={String(item.id)}>
-                {String(item.id)}
+              <option key={String(item.Id)} value={String(item.Id)}>
+                {String(item.Id)}
               </option>
             ))}
           </Select>
@@ -550,7 +555,7 @@ function BaseEditor({
   const items = found?.collections ?? [];
   // A base of notes that names no folders searches all of them.
   const chosenScope = scope ? listOf(scope) : [];
-  const all = notes && draft.folders === undefined;
+  const all = notes && draft.Folders === undefined;
   const id = useId();
   return (
     <section className="config-editor">
@@ -561,7 +566,7 @@ function BaseEditor({
         </div>
         {writable && (
           <div className="editor-actions">
-            {base && supports(api, 'configDeletion') && (
+            {base && supports(api, 'ConfigDeletion') && (
               <button
                 type="button"
                 className="danger"
@@ -569,7 +574,10 @@ function BaseEditor({
                 onClick={() => {
                   if (
                     confirm(
-                      t('knowledgeBaseDeleteConfirm', { name, count: grantedTo(knowledge, String(base.id)).size }),
+                      t('knowledgeBaseDeleteConfirm', {
+                        Name: name,
+                        Count: grantedTo(knowledge, String(base.Id)).size,
+                      }),
                     )
                   )
                     void change(() => deleteBase(api, knowledge, base), { service: serviceId });
@@ -607,7 +615,7 @@ function BaseEditor({
           wide
           label={t('knowledgeDescription')}
           note={t('knowledgeDescriptionNote')}
-          value={String(draft.description ?? '')}
+          value={String(draft.Description ?? '')}
           max={1024}
           change={(value) => set('description', value.trim() ? value : undefined)}
         />
@@ -615,15 +623,15 @@ function BaseEditor({
       {notes && base && found && (
         <p className={index?.error ? 'knowledge-index bad' : 'knowledge-index muted'}>
           {index?.error
-            ? index.error === 'notes.unreadable'
+            ? index.error === 'Notes.Unreadable'
               ? t('notesUnreadable')
-              : t('knowledgeIndexFailed', { code: index.error })
+              : t('knowledgeIndexFailed', { Code: index.error })
             : index && !building
-              ? t('knowledgeIndexed', { notes: String(index.notes), passages: String(index.passages) })
+              ? t('knowledgeIndexed', { Notes: String(index.notes), Passages: String(index.passages) })
               : index?.passages
                 ? t('knowledgeIndexing', {
-                    done: String(index.passages - index.waiting),
-                    total: String(index.passages),
+                    Done: String(index.passages - index.waiting),
+                    Total: String(index.passages),
                   })
                 : t('knowledgeIndexStarting')}
         </p>
@@ -663,15 +671,15 @@ function BaseEditor({
       )}
       {driver === 'Elasticsearch' && (
         <div className="knowledge-fields">
-          {text('index', 'articles')}
+          {text('Index', 'articles')}
           <TextField
-            label={label('textFields')}
-            value={listOf('textFields').join(', ')}
+            label={label('TextFields')}
+            value={listOf('TextFields').join(', ')}
             placeholder="title^2, body"
             split
             change={(value) =>
               set(
-                'textFields',
+                'TextFields',
                 value
                   .split(/[,，\s]+/)
                   .map((item) => item.trim())
@@ -679,39 +687,39 @@ function BaseEditor({
               )
             }
           />
-          {text('titleField', 'title')}
-          {text('urlField', 'url')}
-          {text('locationField', 'section')}
+          {text('TitleField', 'title')}
+          {text('UrlField', 'url')}
+          {text('LocationField', 'section')}
         </div>
       )}
       <section className="overview-block">
         <h3>{t('knowledgeSettings')}</h3>
         <div className="knowledge-fields">
-          {number('limit', 1, 50, true, '5')}
+          {number('Limit', 1, 50, true, '5')}
           {notes && (
             <>
-              {model('embedding', knowledge.embeddings)}
-              {model('rerank', knowledge.rerankers)}
+              {model('Embedding', knowledge.embeddings)}
+              {model('Rerank', knowledge.rerankers)}
             </>
           )}
           {driver === 'RAGFlow' && (
             <>
-              {number('similarityThreshold', 0, 1, false, '0.2')}
-              {number('vectorWeight', 0, 1, false, '0.3')}
-              {number('candidates', 1, 1024, true, '1024')}
-              {text('rerankModel')}
+              {number('SimilarityThreshold', 0, 1, false, '0.2')}
+              {number('VectorWeight', 0, 1, false, '0.3')}
+              {number('Candidates', 1, 1024, true, '1024')}
+              {text('RerankModel')}
             </>
           )}
         </div>
         {driver === 'Elasticsearch' && (
           <div className="config-field">
-            <label htmlFor={id}>{label('filter')}</label>
+            <label htmlFor={id}>{label('Filter')}</label>
             <textarea
               id={id}
               rows={3}
               spellCheck={false}
               placeholder='{"term": {"status": "published"}}'
-              value={filter ?? (draft.filter === undefined ? '' : JSON.stringify(draft.filter, null, 2))}
+              value={filter ?? (draft.Filter === undefined ? '' : JSON.stringify(draft.Filter, null, 2))}
               aria-invalid={!filterValid}
               onChange={(event) => setFilter(event.target.value)}
             />
@@ -730,9 +738,9 @@ function startingParameters(driver: string, knowledge: Loaded): Data {
     [reranker] = knowledge.rerankers;
   return {
     ...parameters,
-    limit: 8,
-    ...(embedding && { embedding: refOf(embedding) }),
-    ...(reranker && { rerank: refOf(reranker) }),
+    Limit: 8,
+    ...(embedding && { Embedding: refOf(embedding) }),
+    ...(reranker && { Rerank: refOf(reranker) }),
   };
 }
 

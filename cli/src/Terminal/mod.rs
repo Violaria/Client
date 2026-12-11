@@ -5,11 +5,11 @@ mod Frames;
 mod Herdr;
 pub mod Keys;
 mod Markdown;
-pub(crate) use Markdown::render as renderMarkdown;
+pub(crate) use Markdown::Render as RenderMarkdown;
 mod Panes;
 mod Preferences;
 mod SkyClock;
-pub use SkyClock::systemClock;
+pub use SkyClock::SystemClock;
 pub mod Store;
 mod Style;
 mod TerminalView;
@@ -35,26 +35,26 @@ use std::{
     path::Path,
 };
 pub struct Selection {
-    pub session: Option<String>,
-    pub language: String,
+    pub Session: Option<String>,
+    pub Language: String,
 }
-pub fn checkTerminal(json: bool) -> Result<()> {
-    if json || !io::stdin().is_terminal() || !io::stdout().is_terminal() {
-        return Err(Failure::new(
-            "terminal.tty",
-            "Interactive mode requires terminal input/output without --json",
+pub fn CheckTerminal(Json: bool) -> Result<()> {
+    if Json || !io::stdin().is_terminal() || !io::stdout().is_terminal() {
+        return Err(Failure::New(
+            "Terminal.Tty",
+            "Interactive mode requires terminal input/output without --Json",
         ));
     }
     Ok(())
 }
-pub(crate) fn ioError(error: impl std::fmt::Display) -> Failure {
-    Failure::new("file.terminal", error.to_string())
+pub(crate) fn IoError(Error: impl std::fmt::Display) -> Failure {
+    Failure::New("File.Terminal", Error.to_string())
 }
 /// Returns the terminal to its normal screen and mode. This runs while leaving,
 /// also from the panic hook, where a terminal that refuses has no further
 /// remedy and the original fault is the one to report.
-fn restore() {
-    if ENHANCED_KEYS {
+fn Restore() {
+    if EnhancedKeys {
         let _ = execute!(io::stdout(), PopKeyboardEnhancementFlags);
     }
     let _ = execute!(
@@ -68,102 +68,102 @@ fn restore() {
 }
 /// Whether the terminal may be asked to tell key combinations apart. A Windows console
 /// always does, and refuses the request.
-const ENHANCED_KEYS: bool = cfg!(not(windows));
+const EnhancedKeys: bool = cfg!(not(windows));
 struct Guard;
 impl Guard {
-    fn enter() -> Result<Self> {
-        let previous = std::panic::take_hook();
-        std::panic::set_hook(Box::new(move |info| {
-            restore();
-            previous(info);
+    fn Enter() -> Result<Self> {
+        let Previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |Info| {
+            Restore();
+            Previous(Info);
         }));
-        let guard = Self;
-        enable_raw_mode().map_err(ioError)?;
+        let Held = Self;
+        enable_raw_mode().map_err(IoError)?;
         execute!(
             io::stdout(),
             EnterAlternateScreen,
             EnableBracketedPaste,
             EnableMouseCapture
         )
-        .map_err(ioError)?;
-        if ENHANCED_KEYS {
-            let flags = KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES;
-            execute!(io::stdout(), PushKeyboardEnhancementFlags(flags)).map_err(ioError)?;
+        .map_err(IoError)?;
+        if EnhancedKeys {
+            let Flags = KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES;
+            execute!(io::stdout(), PushKeyboardEnhancementFlags(Flags)).map_err(IoError)?;
         }
-        Ok(guard)
+        Ok(Held)
     }
 }
 impl Drop for Guard {
     fn drop(&mut self) {
-        restore();
+        Restore();
     }
 }
 /// What the interface opens on.
 pub struct Opening<'a> {
     /// The Session named on the command line; without one the interface opens on the lobby.
-    pub session: Option<&'a str>,
+    pub Session: Option<&'a str>,
     /// The Session selected last on this Host.
-    pub last: Option<&'a str>,
+    pub Last: Option<&'a str>,
     /// The folder of this computer the interface was started in.
-    pub folder: Option<ArmillaryProtocol::Folder>,
+    pub Folder: Option<ArmillaryProtocol::Folder>,
     /// Whether this computer is connected to the Host.
-    pub connection: Option<tokio::sync::watch::Receiver<bool>>,
+    pub Connection: Option<tokio::sync::watch::Receiver<bool>>,
     /// The options the client was started with, which a command reopening the interface repeats.
-    pub options: Vec<String>,
+    pub Options: Vec<String>,
     /// The automatic updates of this client.
-    pub(crate) update: Option<crate::App::Updates>,
+    pub(crate) Update: Option<crate::App::Updates>,
 }
 /// What the sky clock of the interface is set to: the place it is observed
 /// from, when one was saved, and the elements kept off its stage.
 pub struct Scenery {
-    pub location: Option<crate::Sky::Location>,
-    pub without: Vec<crate::Sky::StageRendering::Element>,
-    pub limits: crate::Sky::StageRendering::Limits,
+    pub Location: Option<crate::Sky::Location>,
+    pub Without: Vec<crate::Sky::StageRendering::Element>,
+    pub Limits: crate::Sky::StageRendering::Limits,
 }
 /// The colours the operator chose for an interface that keeps its state in `directory`.
-pub(crate) fn chosenDepth(directory: &Path) -> Result<Option<crate::Present::Depth>> {
-    Ok(Preferences::Preferences::load(directory)?.colorMode)
+pub(crate) fn ChosenDepth(Directory: &Path) -> Result<Option<crate::Present::Depth>> {
+    Ok(Preferences::Preferences::Load(Directory)?.ColorMode)
 }
 /// The key map the interface reads when none is named.
-fn keysPath(directory: &Path) -> std::path::PathBuf {
-    directory.join("preferences/keys.json")
+fn KeysPath(Directory: &Path) -> std::path::PathBuf {
+    Directory.join("preferences/keys.json")
 }
-pub async fn run(
-    client: ClientPort,
-    language: &str,
-    scope: &str,
-    opening: Opening<'_>,
-    keyFile: Option<&Path>,
-    host: &str,
-    scenery: Scenery,
+pub async fn Run(
+    Client: ClientPort,
+    Language: &str,
+    Scope: &str,
+    Opening: Opening<'_>,
+    KeyFile: Option<&Path>,
+    Host: &str,
+    Scenery: Scenery,
 ) -> Result<Selection> {
-    checkTerminal(false)?;
-    let saved = keysPath(&crate::App::State::stateHome()?.join("terminal"));
-    let keyFile = keyFile.or_else(|| saved.is_file().then_some(saved.as_path()));
-    let keys = Keys::Keys::load(keyFile)?;
-    let session = opening.session;
-    let mut app = Controller::App::new(client, language, scope, host, keys, session)?;
-    if let Some(location) = scenery.location {
-        app.location = location;
+    CheckTerminal(false)?;
+    let Saved = KeysPath(&crate::App::State::StateHome()?.join("terminal"));
+    let KeyFile = KeyFile.or_else(|| Saved.is_file().then_some(Saved.as_path()));
+    let Keys = Keys::Keys::Load(KeyFile)?;
+    let Session = Opening.Session;
+    let mut App = Controller::App::New(Client, Language, Scope, Host, Keys, Session)?;
+    if let Some(Location) = Scenery.Location {
+        App.Location = Location;
     }
-    app.stageWithout = scenery.without;
-    app.stageLimits = scenery.limits;
-    app.lastSession = opening.last.map(str::to_owned);
+    App.StageWithout = Scenery.Without;
+    App.StageLimits = Scenery.Limits;
+    App.LastSession = Opening.Last.map(str::to_owned);
     // The console of the Host: where the environment says, else where the client reaches it.
-    app.web = std::env::var("ARMILLARY_WEB_URL")
+    App.Web = std::env::var("ARMILLARY_WEB_URL")
         .ok()
-        .or_else(|| host.starts_with("http").then(|| host.to_owned()));
+        .or_else(|| Host.starts_with("http").then(|| Host.to_owned()));
     // The lots of the stage differ from one start of the interface to the next.
-    app.stageSeed = Some(SkyClock::systemClock().to_bits());
-    app.herdr = Herdr::Reporter::within(|name| std::env::var(name).ok(), opening.options);
-    app.update = opening.update;
-    app.folder = opening.folder;
-    if app.folder.is_some()
-        && let Some(greeting) = crate::App::Desk::greeting()
+    App.StageSeed = Some(SkyClock::SystemClock().to_bits());
+    App.Herdr = Herdr::Reporter::Within(|Name| std::env::var(Name).ok(), Opening.Options);
+    App.Update = Opening.Update;
+    App.Folder = Opening.Folder;
+    if App.Folder.is_some()
+        && let Some(Greeting) = crate::App::Desk::Greeting()
     {
-        app.notice = greeting;
+        App.Notice = Greeting;
     }
-    app.connection = opening.connection;
-    let _guard = Guard::enter()?;
-    app.run(session).await
+    App.Connection = Opening.Connection;
+    let _Guard = Guard::Enter()?;
+    App.Run(Session).await
 }

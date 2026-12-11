@@ -9,8 +9,8 @@ type Host = Pick<Api, 'features' | 'request'>;
 
 /** The stage settings the Host keeps. */
 export async function settings(api: Host): Promise<StageSettings> {
-  if (!supports(api, 'stageSettings')) throw new Failure('stage.unsupported', 'Host does not keep stage settings');
-  const value = await api.request(route('stageSettings'));
+  if (!supports(api, 'StageSettings')) throw new Failure('Stage.Unsupported', 'Host does not keep stage settings');
+  const value = await api.request(route('StageSettings'));
   validate('StageSettings', value);
   return value as StageSettings;
 }
@@ -24,20 +24,20 @@ export async function publish(
   version: number,
   draft: Draft,
 ): Promise<{ stored: StageSettings; conflict: boolean }> {
-  if (!supports(api, 'stageSettings')) throw new Failure('stage.unsupported', 'Host does not keep stage settings');
+  if (!supports(api, 'StageSettings')) throw new Failure('Stage.Unsupported', 'Host does not keep stage settings');
   const update: StageSettingsUpdate = {
-    expectedVersion: version,
-    without: [...draft.without],
-    maxObjects: draft.maxObjects,
-    emptyPercent: draft.emptyPercent,
+    ExpectedVersion: version,
+    Without: [...draft.Without],
+    MaxObjects: draft.MaxObjects,
+    EmptyPercent: draft.EmptyPercent,
   };
   validate('StageSettingsUpdate', update);
   try {
-    const value = await api.request(route('publishStageSettings'), update);
+    const value = await api.request(route('PublishStageSettings'), update);
     validate('StageSettings', value);
     return { stored: value as StageSettings, conflict: false };
   } catch (error) {
-    if (!(error instanceof Failure) || error.code !== 'stage.conflict') throw error;
+    if (!(error instanceof Failure) || error.code !== 'Stage.Conflict') throw error;
     return { stored: await settings(api), conflict: true };
   }
 }

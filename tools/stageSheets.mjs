@@ -96,7 +96,7 @@ function drawings(file, frames) {
 
 function written(rows, detailed, indent) {
   const lines = rows.map((row) => `${indent}        "${row}",`).join('\n');
-  return `Drawing {\n${indent}    rows: &[\n${lines}\n${indent}    ],\n${indent}    detailed: ${detailed},\n${indent}}`;
+  return `Drawing {\n${indent}    Rows: &[\n${lines}\n${indent}    ],\n${indent}    Detailed: ${detailed},\n${indent}}`;
 }
 
 let text = `//! The drawings of the stage in front of the sky clock, and their colours.
@@ -107,16 +107,16 @@ use crate::Canvas::Colour;
 /// entry in the 256-colour palette, and whether it is a light, which shines
 /// by night as by day.
 pub(super) struct Tone {
-    pub pixel: u8,
-    pub colour: Colour,
-    pub entry: u8,
-    pub light: bool,
+    pub Pixel: u8,
+    pub Colour: Colour,
+    pub Entry: u8,
+    pub Light: bool,
 }
-pub(super) const TONES: [Tone; ${tones.length}] = [
+pub(super) const ToneTable: [Tone; ${tones.length}] = [
 ${tones
   .map(
     (tone) =>
-      `    Tone {\n        pixel: b'${tone.pixel}',\n        colour: [${tone.colour.join(', ')}],\n        entry: ${tone.entry},\n        light: ${tone.light},\n    },`,
+      `    Tone {\n        Pixel: b'${tone.pixel}',\n        Colour: [${tone.colour.join(', ')}],\n        Entry: ${tone.entry},\n        Light: ${tone.light},\n    },`,
   )
   .join('\n')}
 ];
@@ -124,22 +124,22 @@ ${tones
 /// solid quarters or the finer samples used by the canvas's Braille dots.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Drawing {
-    pub rows: &'static [&'static str],
-    pub detailed: bool,
+    pub Rows: &'static [&'static str],
+    pub Detailed: bool,
 }
 
 impl Drawing {
-    pub fn width(self) -> usize {
-        self.rows[0].len()
+    pub fn Width(self) -> usize {
+        self.Rows[0].len()
     }
 
     /// Height in half-cells, whether or not the drawing has finer rows.
-    pub fn height(self) -> usize {
-        self.rows.len() / if self.detailed { 2 } else { 1 }
+    pub fn Height(self) -> usize {
+        self.Rows.len() / if self.Detailed { 2 } else { 1 }
     }
 
-    pub fn sampleRow(self, row: usize) -> &'static str {
-        self.rows[if self.detailed { row } else { row / 2 }]
+    pub fn SampleRow(self, Row: usize) -> &'static str {
+        self.Rows[if self.Detailed { Row } else { Row / 2 }]
     }
 }
 `;

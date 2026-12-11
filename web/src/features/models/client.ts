@@ -19,42 +19,42 @@ export type ControlValue = string | number | boolean | string[];
 export type ControlValues = Record<string, ControlValue>;
 
 export async function models(api: Api, after?: string): Promise<ModelList> {
-  const value = await api.request(route('listModels', {}, after ? { after } : undefined));
+  const value = await api.request(route('ListModels', {}, after ? { After: after } : undefined));
   validate('ModelList', value);
   return value as ModelList;
 }
 export async function model(api: Api, id: string): Promise<ModelContract> {
-  const value = await api.request(route('getModel', { model: id }));
+  const value = await api.request(route('GetModel', { Model: id }));
   validate('ModelContract', value);
   return value as ModelContract;
 }
 /** Accepts a call under `key`; a repeated key returns the call it accepted. */
 export async function createCall(api: Api, id: string, key: string, request: ModelCallRequest): Promise<ModelCall> {
   validate('ModelCallRequest', request);
-  const value = await api.request(route('createModelCall', { model: id }), request, {
-    [ProtocolHeaders.idempotencyKey]: key,
+  const value = await api.request(route('CreateModelCall', { Model: id }), request, {
+    [ProtocolHeaders.IdempotencyKey]: key,
   });
   validate('ModelCall', value);
   return value as ModelCall;
 }
 export async function previewCall(api: Api, id: string, request: ModelCallRequest): Promise<ModelCallPreview> {
   validate('ModelCallRequest', request);
-  const value = await api.request(route('previewModelCall', { model: id }), request);
+  const value = await api.request(route('PreviewModelCall', { Model: id }), request);
   validate('ModelCallPreview', value);
   return value as ModelCallPreview;
 }
 export async function calls(api: Api, after?: string): Promise<ModelCallPage> {
-  const value = await api.request(route('listModelCalls', {}, after ? { after } : undefined));
+  const value = await api.request(route('ListModelCalls', {}, after ? { After: after } : undefined));
   validate('ModelCallPage', value);
   return value as ModelCallPage;
 }
 export async function cancelCall(api: Api, id: string): Promise<ModelCall> {
-  const value = await api.request(route('cancelModelCall', { callId: id }));
+  const value = await api.request(route('CancelModelCall', { CallId: id }));
   validate('ModelCall', value);
   return value as ModelCall;
 }
 export async function recipes(api: Api, after?: string): Promise<RecipeList> {
-  const value = await api.request(route('listRecipes', {}, after ? { after } : undefined));
+  const value = await api.request(route('ListRecipes', {}, after ? { After: after } : undefined));
   validate('RecipeList', value);
   return value as RecipeList;
 }
@@ -67,10 +67,10 @@ export function callRequest(
   after?: string,
 ): ModelCallRequest {
   return {
-    messages: [{ role: 'user', blocks: [{ kind: 'text', text: message }] }],
-    ...(system.trim() ? { system } : {}),
-    ...(Object.keys(controls).length ? { controls } : {}),
-    ...(after ? { after } : {}),
+    Messages: [{ Role: 'User', Blocks: [{ Kind: 'Text', Text: message }] }],
+    ...(system.trim() ? { System: system } : {}),
+    ...(Object.keys(controls).length ? { Controls: controls } : {}),
+    ...(after ? { After: after } : {}),
   };
 }
 
@@ -89,29 +89,29 @@ export function controlValue(
   text: string,
 ): { value?: ControlValue; error?: 'invalid' | 'range' } {
   if (text === '') return {};
-  switch (control.kind) {
-    case 'enum':
-      return control.values?.includes(text) ? { value: text } : { error: 'invalid' };
-    case 'boolean':
+  switch (control.Kind) {
+    case 'Enum':
+      return control.Values?.includes(text) ? { value: text } : { error: 'invalid' };
+    case 'Boolean':
       return text === 'true' ? { value: true } : text === 'false' ? { value: false } : { error: 'invalid' };
-    case 'number':
-    case 'integer': {
+    case 'Number':
+    case 'Integer': {
       const number = Number(text);
-      if (!Number.isFinite(number) || (control.kind === 'integer' && !Number.isInteger(number))) {
+      if (!Number.isFinite(number) || (control.Kind === 'Integer' && !Number.isInteger(number))) {
         return { error: 'invalid' };
       }
       if (
-        (control.minimum !== undefined && number < control.minimum) ||
-        (control.maximum !== undefined && number > control.maximum)
+        (control.Minimum !== undefined && number < control.Minimum) ||
+        (control.Maximum !== undefined && number > control.Maximum)
       ) {
         return { error: 'range' };
       }
       return { value: number };
     }
-    case 'list': {
+    case 'List': {
       // One item per line.
       const items = text.split('\n').filter((item) => item !== '');
-      return items.length > (control.maxItems ?? 16) ? { error: 'range' } : { value: items };
+      return items.length > (control.MaxItems ?? 16) ? { error: 'range' } : { value: items };
     }
     default:
       return { error: 'invalid' };

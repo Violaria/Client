@@ -6,11 +6,11 @@ import { route } from '../../routes.ts';
 /** The worktrees of a workspace, or null from a Host that manages none: its answer `worktree.unavailable`. */
 export async function listed(api: Pick<Api, 'request'>, workspace: string): Promise<WorktreeView[] | null> {
   try {
-    const value = await api.request(route('listWorktrees', { workspaceId: workspace }));
+    const value = await api.request(route('ListWorktrees', { WorkspaceId: workspace }));
     validate('WorktreeList', value);
-    return (value as WorktreeList).items;
+    return (value as WorktreeList).Items;
   } catch (error) {
-    if (error instanceof Failure && error.code === 'worktree.unavailable') return null;
+    if (error instanceof Failure && error.code === 'Worktree.Unavailable') return null;
     throw error;
   }
 }

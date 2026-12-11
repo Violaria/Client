@@ -6,146 +6,146 @@ use crate::{
     Transport::{Failure, Result},
 };
 use ArmillaryProtocol::{ModelCandidateDecision, RunCandidateRecoveryRequest, ValidateDocument};
-pub use Intent::{CandidateMutation, CandidateSubmission, directory};
+pub use Intent::{CandidateMutation, CandidateSubmission, Directory};
+pub use Terminal::{ParseTerminalAction, TerminalAction, TerminalFormat};
 use serde_json::{Value, json};
-pub use Terminal::{TerminalAction, terminalAction, terminalFormat};
 
-pub fn parse(matches: &clap::ArgMatches, session: &str) -> Result<CandidateCommand> {
-    let (verb, arguments) = matches
+pub fn Parse(Matches: &clap::ArgMatches, Session: &str) -> Result<CandidateCommand> {
+    let (Verb, Arguments) = Matches
         .subcommand()
-        .ok_or_else(|| Failure::new("argument.command", "Candidate command required"))?;
-    let value = |key: &str| {
-        arguments
-            .get_one::<String>(key)
+        .ok_or_else(|| Failure::New("Argument.Command", "Candidate command required"))?;
+    let Value = |Key: &str| {
+        Arguments
+            .get_one::<String>(Key)
             .cloned()
-            .ok_or_else(|| Failure::new("argument.required", format!("Missing {key}")))
+            .ok_or_else(|| Failure::New("Argument.Required", format!("Missing {Key}")))
     };
-    let session = session.to_owned();
-    Ok(match verb {
-        "list" => CandidateCommand::List {
-            session,
-            after: value("after")?
+    let Session = Session.to_owned();
+    Ok(match Verb {
+        "List" => CandidateCommand::List {
+            Session,
+            After: Value("After")?
                 .parse::<u64>()
                 .ok()
-                .filter(|cursor| *cursor <= 9_007_199_254_740_991)
-                .ok_or_else(|| Failure::new("argument.number", "Invalid selection cursor"))?,
+                .filter(|Cursor| *Cursor <= 9_007_199_254_740_991)
+                .ok_or_else(|| Failure::New("Argument.Number", "Invalid selection cursor"))?,
         },
-        "get" => CandidateCommand::Get {
-            session,
-            attempt: value("attempt")?,
+        "Get" => CandidateCommand::Get {
+            Session,
+            Attempt: Value("Attempt")?,
         },
-        "choose" => {
-            let decision = ModelCandidateDecision {
-                resultDigest: value("digest")?,
-                candidateId: value("candidate")?,
+        "Choose" => {
+            let Decision = ModelCandidateDecision {
+                ResultDigest: Value("Digest")?,
+                CandidateId: Value("Candidate")?,
             };
-            ValidateDocument("ModelCandidateDecision", &json!(decision))
-                .map_err(|error| Failure::new("argument.invalid", error))?;
+            ValidateDocument("ModelCandidateDecision", &json!(Decision))
+                .map_err(|Error| Failure::New("Argument.Invalid", Error))?;
             CandidateCommand::Choose {
-                session,
-                attempt: value("attempt")?,
-                decision,
+                Session,
+                Attempt: Value("Attempt")?,
+                Decision,
             }
         }
-        "recover" => {
-            let request = RunCandidateRecoveryRequest {
-                attemptId: value("attempt")?,
-                resultDigest: value("digest")?,
+        "Recover" => {
+            let Request = RunCandidateRecoveryRequest {
+                AttemptId: Value("Attempt")?,
+                ResultDigest: Value("Digest")?,
             };
-            ValidateDocument("RunCandidateRecoveryRequest", &json!(request))
-                .map_err(|error| Failure::new("argument.invalid", error))?;
-            let key = value("key")?;
-            if key.is_empty() || key.len() > 128 {
-                return Err(Failure::new(
-                    "argument.invalid",
+            ValidateDocument("RunCandidateRecoveryRequest", &json!(Request))
+                .map_err(|Error| Failure::New("Argument.Invalid", Error))?;
+            let Key = Value("Key")?;
+            if Key.is_empty() || Key.len() > 128 {
+                return Err(Failure::New(
+                    "Argument.Invalid",
                     "Recovery key must contain 1..128 bytes",
                 ));
             }
             CandidateCommand::Recover {
-                session,
-                run: value("run")?,
-                key,
-                request,
+                Session,
+                Run: Value("Run")?,
+                Key,
+                Request,
             }
         }
         _ => {
-            return Err(Failure::new(
-                "argument.command",
+            return Err(Failure::New(
+                "Argument.Command",
                 "Unknown candidate command",
             ));
         }
     })
 }
-pub async fn execute(client: &ClientPort, noun: &clap::ArgMatches, session: &str) -> Result<Value> {
-    let operation = parse(noun, session)?;
-    if client.isLocal()
+pub async fn Execute(Client: &ClientPort, Noun: &clap::ArgMatches, Session: &str) -> Result<Value> {
+    let Operation = Parse(Noun, Session)?;
+    if Client.IsLocal()
         && matches!(
-            operation,
+            Operation,
             CandidateCommand::Choose { .. } | CandidateCommand::Recover { .. }
         )
     {
-        return Err(Failure::new(
-            "candidate.localInteractiveRequired",
+        return Err(Failure::New(
+            "Candidate.LocalInteractiveRequired",
             "Use the persistent TUI for local candidate mutations; one-shot commands close the Host",
         ));
     }
-    client.request(Command::Candidate(operation)).await
+    Client.Request(Command::Candidate(Operation)).await
 }
-pub fn format(value: &Value, locale: &Locale) -> Result<String> {
-    Ok(crate::Views::Resources::candidates(value, locale, None)?.unstyled())
+pub fn Format(Value: &Value, Locale: &Locale) -> Result<String> {
+    Ok(crate::Views::Resources::Candidates(Value, Locale, None)?.Unstyled())
 }
 
 #[cfg(test)]
 mod Tests {
     use super::*;
     #[test]
-    fn clientRejectsCrossSessionStaleOrDifferentCandidateAcknowledgements() {
-        let digest = "a".repeat(64);
-        let operation = CandidateCommand::Choose {
-            session: "s".into(),
-            attempt: "a".into(),
-            decision: ModelCandidateDecision {
-                resultDigest: digest.clone(),
-                candidateId: "second".into(),
+    fn ClientRejectsCrossSessionStaleOrDifferentCandidateAcknowledgements() {
+        let Digest = "A".repeat(64);
+        let Operation = CandidateCommand::Choose {
+            Session: "s".into(),
+            Attempt: "A".into(),
+            Decision: ModelCandidateDecision {
+                ResultDigest: Digest.clone(),
+                CandidateId: "Second".into(),
             },
         };
-        let valid = json!({"sequence":1,"attemptId":"a","resultId":"r","resultDigest":digest,"owner":{"kind":"run","sessionId":"s","runId":"run"},"policy":{"kind":"manual"},"candidateId":"second"});
-        operation
-            .ValidateResponse("ModelSelectionSummary", &valid)
+        let Valid = json!({"Sequence":1,"AttemptId":"a","ResultId":"r","ResultDigest":Digest,"Owner":{"Kind":"Run","SessionId":"s","RunId":"Run"},"Policy":{"Kind":"Manual"},"CandidateId":"Second"});
+        Operation
+            .ValidateResponse("ModelSelectionSummary", &Valid)
             .unwrap();
-        for (pointer, changed) in [
-            ("/owner/sessionId", json!("foreign")),
-            ("/attemptId", json!("foreign")),
-            ("/resultDigest", json!("b".repeat(64))),
-            ("/candidateId", json!("first")),
+        for (Pointer, Changed) in [
+            ("/Owner/SessionId", json!("foreign")),
+            ("/AttemptId", json!("foreign")),
+            ("/ResultDigest", json!("b".repeat(64))),
+            ("/CandidateId", json!("First")),
         ] {
-            let mut forged = valid.clone();
-            *forged.pointer_mut(pointer).unwrap() = changed;
+            let mut Forged = Valid.clone();
+            *Forged.pointer_mut(Pointer).unwrap() = Changed;
             assert_eq!(
-                operation
-                    .ValidateResponse("ModelSelectionSummary", &forged)
+                Operation
+                    .ValidateResponse("ModelSelectionSummary", &Forged)
                     .unwrap_err()
-                    .code,
-                "protocol.identity"
+                    .Code,
+                "Protocol.Identity"
             );
         }
-        let list = CandidateCommand::List {
-            session: "s".into(),
-            after: 0,
+        let List = CandidateCommand::List {
+            Session: "s".into(),
+            After: 0,
         };
-        list.ValidateResponse("ModelSelectionPage", &json!({"items":[valid.clone()]}))
+        List.ValidateResponse("ModelSelectionPage", &json!({"Items":[Valid.clone()]}))
             .unwrap();
         assert!(
-            list.ValidateResponse(
+            List.ValidateResponse(
                 "ModelSelectionPage",
-                &json!({"items":[valid.clone(),valid.clone()]})
+                &json!({"Items":[Valid.clone(),Valid.clone()]})
             )
             .is_err()
         );
         assert!(
-            list.ValidateResponse(
+            List.ValidateResponse(
                 "ModelSelectionPage",
-                &json!({"items":[valid],"nextSequence":2})
+                &json!({"Items":[Valid],"NextSequence":2})
             )
             .is_err()
         );

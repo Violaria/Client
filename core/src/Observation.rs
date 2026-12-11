@@ -1,7 +1,7 @@
 //! UI-independent durable observation. Cancellation drops the current subscription.
 use crate::{
     Ports::{ClientPort, Command, SessionCommand, Subscription},
-    Transport::{Failure, Projection, Result, validateSnapshot},
+    Transport::{Failure, Projection, Result, ValidateSnapshot},
 };
 use ArmillaryProtocol::Event;
 use serde_json::Value;
@@ -12,108 +12,108 @@ pub enum Update {
     Reconnecting,
 }
 /// First delay before reconnecting; each further consecutive failure doubles it.
-pub const RECONNECT_INITIAL: Duration =
+pub const ReconnectInitial: Duration =
     Duration::from_millis(ArmillaryProtocol::LimitReconnectInitialMilliseconds);
 /// Longest delay between reconnection attempts.
-pub const RECONNECT_LIMIT: Duration =
+pub const ReconnectLimit: Duration =
     Duration::from_millis(ArmillaryProtocol::LimitReconnectLimitMilliseconds);
 /// Consecutive snapshot reloads without an accepted event before observation fails.
-const RESET_LIMIT: u32 = 3;
+const ResetLimit: u32 = 3;
 
 /// Delay before the next attempt after `failures` consecutive connection failures.
-pub fn reconnectDelay(failures: u32) -> Duration {
-    RECONNECT_INITIAL
+pub fn ReconnectDelay(Failures: u32) -> Duration {
+    ReconnectInitial
         .checked_mul(
             // Saturates: a factor past the limit yields the limit below.
-            1u32.checked_shl(failures.saturating_sub(1))
+            1u32.checked_shl(Failures.saturating_sub(1))
                 .unwrap_or(u32::MAX),
         )
-        .map_or(RECONNECT_LIMIT, |delay| delay.min(RECONNECT_LIMIT))
+        .map_or(ReconnectLimit, |Delay| Delay.min(ReconnectLimit))
 }
 pub struct Observer {
-    client: ClientPort,
-    projection: Projection,
-    subscription: Option<Subscription>,
+    Client: ClientPort,
+    Projection: Projection,
+    Subscription: Option<Subscription>,
     /// Connection failures since a stream last delivered a frame.
-    failures: u32,
+    Failures: u32,
     /// Snapshot reloads since the last accepted event.
-    resets: u32,
+    Resets: u32,
 }
 impl Observer {
-    pub fn new(client: ClientPort, session: &str, cursor: u64) -> Self {
+    pub fn New(Client: ClientPort, Session: &str, Cursor: u64) -> Self {
         Self {
-            client,
-            projection: Projection {
-                session: session.into(),
-                cursor,
+            Client,
+            Projection: Projection {
+                Session: Session.into(),
+                Cursor,
             },
-            subscription: None,
-            failures: 0,
-            resets: 0,
+            Subscription: None,
+            Failures: 0,
+            Resets: 0,
         }
     }
-    pub async fn next(&mut self) -> Result<Update> {
+    pub async fn Next(&mut self) -> Result<Update> {
         loop {
-            let result: Result<Event> = async {
-                if self.subscription.is_none() {
-                    self.subscription = Some(
-                        self.client
-                            .events(&self.projection.session, self.projection.cursor)
+            let Result: Result<Event> = async {
+                if self.Subscription.is_none() {
+                    self.Subscription = Some(
+                        self.Client
+                            .Events(&self.Projection.Session, self.Projection.Cursor)
                             .await?,
                     );
                 }
-                self.subscription
+                self.Subscription
                     .as_mut()
                     .expect("Subscription")
-                    .next()
+                    .Next()
                     .await?
-                    .ok_or_else(|| Failure::new("connection.stream", "Event stream disconnected"))
+                    .ok_or_else(|| Failure::New("Connection.Stream", "Event stream disconnected"))
             }
             .await;
-            let error = match result {
-                Ok(event) => match self.projection.accept(&event) {
+            let Error = match Result {
+                Ok(Event) => match self.Projection.Accept(&Event) {
                     Ok(true) => {
-                        self.failures = 0;
-                        self.resets = 0;
-                        return Ok(Update::Event(event));
+                        self.Failures = 0;
+                        self.Resets = 0;
+                        return Ok(Update::Event(Event));
                     }
                     Ok(false) => continue,
-                    Err(error) => error,
+                    Err(Error) => Error,
                 },
-                Err(error) => error,
+                Err(Error) => Error,
             };
             // A stream proves itself by delivering a frame, an event or a
             // keep-alive; a connection that opens and closes at once does not.
             if self
-                .subscription
+                .Subscription
                 .take()
-                .is_some_and(|subscription| subscription.received())
+                .is_some_and(|Subscription| Subscription.Received())
             {
-                self.failures = 0;
+                self.Failures = 0;
             }
-            if ["events.gap", "events.resetRequired"].contains(&error.code.as_str()) {
-                self.resets += 1;
-                if self.resets > RESET_LIMIT {
-                    return Err(Failure::new(
-                        "connection.stream",
+            if ["Events.Gap", "Events.ResetRequired"].contains(&Error.Code.as_str()) {
+                self.Resets += 1;
+                if self.Resets > ResetLimit {
+                    return Err(Failure::New(
+                        "Connection.Stream",
                         "Repeated event recovery failure",
                     ));
                 }
-                let snapshot = self
-                    .client
-                    .request(Command::Session(SessionCommand::Snapshot(
-                        self.projection.session.clone(),
+                let Snapshot = self
+                    .Client
+                    .Request(Command::Session(SessionCommand::Snapshot(
+                        self.Projection.Session.clone(),
                     )))
                     .await?;
-                self.projection.cursor = validateSnapshot(&snapshot, &self.projection.session)?;
-                return Ok(Update::Snapshot(snapshot));
+                self.Projection.Cursor = ValidateSnapshot(&Snapshot, &self.Projection.Session)?;
+                return Ok(Update::Snapshot(Snapshot));
             }
-            if !error.disconnected() {
-                return Err(error);
+            if !Error.Disconnected() {
+                return Err(Error);
             }
             // A lost connection is retried without limit; only the delay grows.
-            self.failures = self.failures.saturating_add(1);
-            tokio::time::sleep(reconnectDelay(self.failures)).await;
+            self.Failures = self.Failures.saturating_add(1);
+            tokio::time::sleep(ReconnectDelay(self.Failures)).await;
             return Ok(Update::Reconnecting);
         }
     }
@@ -123,12 +123,12 @@ impl Observer {
 mod Tests {
     use super::*;
     #[test]
-    fn reconnectionDelayDoublesUpToItsLimit() {
-        let delays: Vec<_> = [1, 2, 3, 7, 8, 9, 33, u32::MAX]
-            .map(reconnectDelay)
+    fn ReconnectionDelayDoublesUpToItsLimit() {
+        let Delays: Vec<_> = [1, 2, 3, 7, 8, 9, 33, u32::MAX]
+            .map(ReconnectDelay)
             .iter()
             .map(Duration::as_millis)
             .collect();
-        assert_eq!(delays, [250, 500, 1000, 16000, 30000, 30000, 30000, 30000]);
+        assert_eq!(Delays, [250, 500, 1000, 16000, 30000, 30000, 30000, 30000]);
     }
 }

@@ -1,3 +1,4 @@
+import { instanceText } from '../configuration/instanceName.ts';
 import { useMemo, useState } from 'react';
 import type { SessionSnapshot } from '@armillary/protocol';
 import type { Translate } from '../../l10n.ts';
@@ -8,7 +9,7 @@ import type { FrozenAgent } from './frozenComposition.ts';
 type Props = { t: Translate };
 
 function ModelNode({ agent, t }: { agent: FrozenAgent } & Props) {
-  const { binding, instance } = agent.model;
+  const { Binding: binding, Instance: instance } = agent.model;
   return (
     <details>
       <summary>
@@ -17,31 +18,29 @@ function ModelNode({ agent, t }: { agent: FrozenAgent } & Props) {
       <dl>
         <dt>{t('capabilityModel')}</dt>
         <dd>
-          <code>{binding.providerModel}</code>
+          <code>{binding.ProviderModel}</code>
         </dd>
         <dt>{t('instance')}</dt>
         <dd>
-          <code>
-            {frozenVersion(instance)} · {instance.driver}
-          </code>
+          <span title={frozenVersion(instance)}>{instanceText(instance.Id, [instance])}</span>
         </dd>
         {agent.route && (
           <>
             <dt>{t('gatewayModelRoute')}</dt>
             <dd>
-              <code>{frozenVersion(agent.route.route)}</code>
+              <code>{frozenVersion(agent.route.Route)}</code>
             </dd>
             <dt>{t('agentGraphRoutePolicy')}</dt>
             <dd>
-              <code>{frozenVersion(agent.route.policy)}</code>
+              <code>{frozenVersion(agent.route.Policy)}</code>
             </dd>
             <dt>{t('gatewayCandidates')}</dt>
             <dd>
               <ul>
-                {agent.route.route.candidates.map((candidate) => (
-                  <li key={candidate.id}>
+                {agent.route.Route.Candidates.map((candidate) => (
+                  <li key={candidate.Id}>
                     <code>
-                      {candidate.id} · {frozenVersion(candidate.target.reference)}
+                      {candidate.Id} · {frozenVersion(candidate.Target.Reference)}
                     </code>
                   </li>
                 ))}
@@ -63,18 +62,18 @@ function BindingNodes({ agent, t }: { agent: FrozenAgent } & Props) {
           <summary>
             {t('prompt')} · <code>{purpose}</code>
           </summary>
-          {binding.mode === 'none' ? (
+          {binding.Mode === 'None' ? (
             <p>{t('snapshotNoPrompt')}</p>
           ) : (
-            binding.reference && (
+            binding.Reference && (
               <p>
-                <code>{frozenVersion(binding.reference)}</code>
+                <code>{frozenVersion(binding.Reference)}</code>
               </p>
             )
           )}
           {saved && (
             <p>
-              SHA-256 · <code>{saved.sha256}</code>
+              SHA-256 · <code>{saved.Sha256}</code>
             </p>
           )}
         </details>
@@ -86,9 +85,9 @@ function BindingNodes({ agent, t }: { agent: FrozenAgent } & Props) {
           </summary>
           {definition ? (
             <>
-              <p>{displayPrompt(definition.description)}</p>
+              <p>{displayPrompt(definition.Description)}</p>
               <p>
-                {t('agentGraphToolDigest')} · <code>{definition.implementationDigest}</code>
+                {t('agentGraphToolDigest')} · <code>{definition.ImplementationDigest}</code>
               </p>
             </>
           ) : (
@@ -97,7 +96,7 @@ function BindingNodes({ agent, t }: { agent: FrozenAgent } & Props) {
           {approval && <p>{t('agentGraphApproval')}</p>}
         </details>
       ))}
-      {agent.nativeTools.map(({ driver, tool }) => (
+      {agent.nativeTools.map(({ Driver: driver, Tool: tool }) => (
         <details key={`native/${driver}/${tool}`}>
           <summary>
             {t('agentGraphNativeTool')} · <code>{tool}</code>
@@ -150,9 +149,9 @@ export function CompositionGraph({ snapshot, t }: { snapshot: SessionSnapshot } 
       )}
       <section
         className="agent-graph-selection"
-        aria-label={t('agentGraphBindings', { agent: selected ?? 'Deferent' })}
+        aria-label={t('agentGraphBindings', { Agent: selected ?? 'Deferent' })}
       >
-        <h4>{t('agentGraphBindings', { agent: selected ?? 'Deferent' })}</h4>
+        <h4>{t('agentGraphBindings', { Agent: selected ?? 'Deferent' })}</h4>
         {agent ? (
           <>
             {selected !== null && agent.delegates.length > 0 && (

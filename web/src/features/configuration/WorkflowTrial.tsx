@@ -40,9 +40,9 @@ export function WorkflowTrial({
   const [review, setReview] = useState<Review>();
   async function prepare() {
     if (!definition) return;
-    const selector = { workflow: alias, input: parse(input), candidate: definition };
+    const selector = { Workflow: alias, Input: parse(input), Candidate: definition };
     if (!canPreview) {
-      await send(session, { input: alias, workflow: selector });
+      await send(session, { Input: alias, Workflow: selector });
       return;
     }
     const preview = await previewTrial(session, workspace, selector);
@@ -58,37 +58,37 @@ export function WorkflowTrial({
 
   const { preview, selector } = review;
   const effectLabels = {
-    none: 'workflowEffectNone',
-    idempotent: 'workflowEffectIdempotent',
-    reconcile: 'workflowEffectReconcile',
+    None: 'workflowEffectNone',
+    Idempotent: 'workflowEffectIdempotent',
+    Reconcile: 'workflowEffectReconcile',
   } as const;
   async function confirm() {
     setReview(undefined);
     await send(session, {
-      input: selector.workflow,
-      workflow: { ...selector, confirmationDigest: preview.confirmationDigest },
+      Input: selector.Workflow,
+      Workflow: { ...selector, ConfirmationDigest: preview.ConfirmationDigest },
     });
   }
   return (
     <section className="banner wait trial-review" aria-label={t('jobPreview')}>
       <strong>
-        {t('jobPreview')} · {selector.candidate?.id} · {selector.candidate?.revision}
+        {t('jobPreview')} · {selector.Candidate?.Id} · {selector.Candidate?.Revision}
       </strong>
       <dl>
         <dt>{t('workspace')}</dt>
-        <dd>{preview.workspaceId}</dd>
+        <dd>{preview.WorkspaceId}</dd>
         <dt>{t('fieldTimeout')}</dt>
-        <dd>{preview.plan.job.timeoutSeconds}</dd>
+        <dd>{preview.Plan.Job.TimeoutSeconds}</dd>
         <dt>{t('fieldSideEffect')}</dt>
-        <dd>{t(effectLabels[preview.plan.job.sideEffect])}</dd>
+        <dd>{t(effectLabels[preview.Plan.Job.SideEffect])}</dd>
         <dt>{t('workflowTrialInput')}</dt>
         <dd>
-          <pre>{JSON.stringify(selector.input, null, 2)}</pre>
+          <pre>{JSON.stringify(selector.Input, null, 2)}</pre>
         </dd>
       </dl>
       <details>
         <summary>{t('workflowPreparedPlan')}</summary>
-        <ToolPreviewView t={t} preview={preview.plan} />
+        <ToolPreviewView t={t} preview={preview.Plan} />
       </details>
       <div className="actions">
         <button type="button" className="primary" disabled={disabled} onClick={() => void perform(confirm)}>

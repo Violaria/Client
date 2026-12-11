@@ -40,22 +40,22 @@ function ComparisonView({ value, t }: { value: Comparison; t: Translate }) {
   );
 }
 
-export function PromptComparison({ api, report, reference, t }: Props & { reference: PromptSnapshot['reference'] }) {
-  const [revision, setRevision] = useState(String(reference.revision));
+export function PromptComparison({ api, report, reference, t }: Props & { reference: PromptSnapshot['Reference'] }) {
+  const [revision, setRevision] = useState(String(reference.Revision));
   const [requested, setRequested] = useState<number>();
   const [pair, setPair] = useState<[PromptDefinition, PromptDefinition]>();
-  const [language, setLanguage] = useState(reference.language ?? '');
+  const [language, setLanguage] = useState(reference.Language ?? '');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (requested === undefined) return;
     let current = true;
-    Promise.all([readPrompt(api, reference), readPrompt(api, { id: reference.id, revision: requested })])
+    Promise.all([readPrompt(api, reference), readPrompt(api, { Id: reference.Id, Revision: requested })])
       .then(([before, after]) => {
         if (current) {
           setPair([before, after]);
-          setLanguage(reference.language ?? '');
+          setLanguage(reference.Language ?? '');
         }
       })
       .catch((error) => {
@@ -73,10 +73,10 @@ export function PromptComparison({ api, report, reference, t }: Props & { refere
     return () => {
       current = false;
     };
-  }, [api, reference.id, reference.revision, report, requested]);
+  }, [api, reference.Id, reference.Revision, report, requested]);
 
-  const before = reference.language === undefined ? pair?.[0].content : pair?.[0].variants?.[reference.language];
-  const after = language ? pair?.[1].variants?.[language] : pair?.[1].content;
+  const before = reference.Language === undefined ? pair?.[0].Content : pair?.[0].Variants?.[reference.Language];
+  const after = language ? pair?.[1].Variants?.[language] : pair?.[1].Content;
   const target = Number(revision);
   const valid = /^[1-9]\d*$/.test(revision) && Number.isSafeInteger(target);
   return (
@@ -111,10 +111,10 @@ export function PromptComparison({ api, report, reference, t }: Props & { refere
       {pair && (
         <section>
           <label>
-            {t('promptComparisonTarget')} · {pair[1].id}@{pair[1].revision}
+            {t('promptComparisonTarget')} · {pair[1].Id}@{pair[1].Revision}
             <Select value={language} onChange={(e) => setLanguage(e.target.value)}>
               {[
-                ...new Set([reference.language ?? '', ...(pair[1].variants ? Object.keys(pair[1].variants) : [''])]),
+                ...new Set([reference.Language ?? '', ...(pair[1].Variants ? Object.keys(pair[1].Variants) : [''])]),
               ].map((tag) => (
                 <option key={tag} value={tag}>
                   {tag || t('promptUnlabelled')}
@@ -123,8 +123,8 @@ export function PromptComparison({ api, report, reference, t }: Props & { refere
             </Select>
           </label>
           <p>
-            {t('promptComparisonBase')} · {reference.id}@{reference.revision} ·{' '}
-            {reference.language ?? t('promptUnlabelled')}
+            {t('promptComparisonBase')} · {reference.Id}@{reference.Revision} ·{' '}
+            {reference.Language ?? t('promptUnlabelled')}
           </p>
           {before === undefined || after === undefined ? (
             <p>{t('promptLanguageMissing')}</p>
@@ -138,23 +138,23 @@ export function PromptComparison({ api, report, reference, t }: Props & { refere
 }
 
 export function FrozenPrompt({ api, t, report, purpose, prompt }: Props & { purpose: string; prompt: PromptSnapshot }) {
-  const { reference } = prompt;
+  const { Reference: reference } = prompt;
   return (
     <article className="frozen-prompt">
       <h4>
         <code>{purpose}</code> ·{' '}
         <code>
-          {reference.id}@{reference.revision} · {reference.language ?? t('promptUnlabelled')}
+          {reference.Id}@{reference.Revision} · {reference.Language ?? t('promptUnlabelled')}
         </code>
       </h4>
       <p className="prompt-hash">
-        SHA-256 · <code>{prompt.sha256}</code>
+        SHA-256 · <code>{prompt.Sha256}</code>
       </p>
       <details>
         <summary>{t('promptRendered')}</summary>
-        <pre>{displayPrompt(prompt.content)}</pre>
+        <pre>{displayPrompt(prompt.Content)}</pre>
       </details>
-      {api.holds('configuration:read') && (
+      {api.holds('Configuration:Read') && (
         <PromptComparison key={JSON.stringify(reference)} api={api} t={t} report={report} reference={reference} />
       )}
     </article>

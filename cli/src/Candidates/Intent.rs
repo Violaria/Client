@@ -1,80 +1,83 @@
 use super::*;
-use crate::App::Submission::{DurableSubmission, SubmissionRequest, stateDirectory};
+use crate::App::Submission::{DurableSubmission, StateDirectory, SubmissionRequest};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+#[serde(
+    tag = "Kind",
+    deny_unknown_fields
+)]
 pub enum CandidateMutation {
     Choose {
-        attempt: String,
-        decision: ModelCandidateDecision,
+        Attempt: String,
+        Decision: ModelCandidateDecision,
     },
     Recover {
-        run: String,
-        request: RunCandidateRecoveryRequest,
+        Run: String,
+        Request: RunCandidateRecoveryRequest,
     },
 }
 pub type CandidateSubmission = DurableSubmission<CandidateMutation>;
-pub fn directory() -> Result<std::path::PathBuf> {
-    Ok(stateDirectory()?.join("candidates"))
+pub fn Directory() -> Result<std::path::PathBuf> {
+    Ok(StateDirectory()?.join("candidates"))
 }
 impl CandidateMutation {
-    pub fn operation(&self, session: String, key: String) -> CandidateCommand {
+    pub fn Operation(&self, Session: String, Key: String) -> CandidateCommand {
         match self {
-            Self::Choose { attempt, decision } => CandidateCommand::Choose {
-                session,
-                attempt: attempt.clone(),
-                decision: decision.clone(),
+            Self::Choose { Attempt, Decision } => CandidateCommand::Choose {
+                Session,
+                Attempt: Attempt.clone(),
+                Decision: Decision.clone(),
             },
-            Self::Recover { run, request } => CandidateCommand::Recover {
-                session,
-                run: run.clone(),
-                key,
-                request: request.clone(),
+            Self::Recover { Run, Request } => CandidateCommand::Recover {
+                Session,
+                Run: Run.clone(),
+                Key,
+                Request: Request.clone(),
             },
         }
     }
 }
 impl SubmissionRequest for CandidateMutation {
-    const SCHEMA: &'static str = "CandidateMutation";
-    const RECEIPT: &'static str = "ModelSelectionSummary";
-    fn command(&self, session: String, key: String) -> Command {
-        Command::Candidate(self.operation(session, key))
+    const Schema: &'static str = "CandidateMutation";
+    const Receipt: &'static str = "ModelSelectionSummary";
+    fn Command(&self, Session: String, Key: String) -> Command {
+        Command::Candidate(self.Operation(Session, Key))
     }
-    fn validateRequest(&self) -> Result<()> {
-        let (id, schema, value) = match self {
-            Self::Choose { attempt, decision } => {
-                (attempt, "ModelCandidateDecision", json!(decision))
+    fn ValidateRequest(&self) -> Result<()> {
+        let (Id, Schema, Value) = match self {
+            Self::Choose { Attempt, Decision } => {
+                (Attempt, "ModelCandidateDecision", json!(Decision))
             }
-            Self::Recover { run, request } => (run, "RunCandidateRecoveryRequest", json!(request)),
+            Self::Recover { Run, Request } => (Run, "RunCandidateRecoveryRequest", json!(Request)),
         };
-        if id.len() > 512 {
-            return Err(Failure::new(
-                "argument.identifier",
+        if Id.len() > 512 {
+            return Err(Failure::New(
+                "Argument.Identifier",
                 "Candidate identity is too long",
             ));
         }
-        let attempt = match self {
-            Self::Choose { attempt, .. } => attempt,
-            Self::Recover { run, request } => {
-                crate::Transport::segment(run)?;
-                &request.attemptId
+        let Attempt = match self {
+            Self::Choose { Attempt, .. } => Attempt,
+            Self::Recover { Run, Request } => {
+                crate::Transport::Segment(Run)?;
+                &Request.AttemptId
             }
         };
-        for part in attempt.split(':') {
-            crate::Transport::segment(part)?;
+        for Part in Attempt.split(':') {
+            crate::Transport::Segment(Part)?;
         }
-        ValidateDocument(schema, &value).map_err(|error| Failure::new("argument.invalid", error))
+        ValidateDocument(Schema, &Value).map_err(|Error| Failure::New("Argument.Invalid", Error))
     }
-    fn customReceipt(&self, value: &Value, session: &str) -> Result<bool> {
-        self.operation(session.into(), String::new())
+    fn CustomReceipt(&self, Value: &Value, Session: &str) -> Result<bool> {
+        self.Operation(Session.into(), String::new())
             .ValidateResponse(
                 if matches!(self, Self::Choose { .. }) {
                     "ModelSelectionSummary"
                 } else {
                     "RunView"
                 },
-                value,
+                Value,
             )?;
         Ok(true)
     }

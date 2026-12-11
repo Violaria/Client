@@ -1,5 +1,5 @@
 //! Maps presentation roles to ratatui styles in the active workbench palette.
-use super::Editor::visible;
+use super::Editor::Visible;
 use super::Theme::Palette;
 use crate::Present::{Role, Span, Text};
 use ratatui::{
@@ -9,72 +9,72 @@ use ratatui::{
 use std::cell::Cell;
 
 thread_local! {
-    static PALETTE: Cell<Palette> = const { Cell::new(Palette::TERMINAL) };
+    static CurrentPalette: Cell<Palette> = const { Cell::new(Palette::Terminal) };
 }
 /// All widgets in one synchronous frame see its window's preview or saved palette.
-pub(super) fn withPalette(palette: Palette, draw: impl FnOnce()) {
-    let previous = PALETTE.replace(palette);
-    draw();
-    PALETTE.set(previous);
+pub(super) fn WithPalette(Palette: Palette, Draw: impl FnOnce()) {
+    let Previous = CurrentPalette.replace(Palette);
+    Draw();
+    CurrentPalette.set(Previous);
 }
-pub(super) fn style(role: Role) -> Style {
-    let palette = PALETTE.get();
-    let plain = Style::default().fg(palette.text).bg(palette.background);
-    match role {
-        Role::Markup { modifiers, accent } => {
-            let base = if accent {
-                plain.fg(palette.accent)
+pub(super) fn Style(Role: Role) -> Style {
+    let Palette = CurrentPalette.get();
+    let Plain = Style::default().fg(Palette.Text).bg(Palette.Background);
+    match Role {
+        Role::Markup { Modifiers, Accent } => {
+            let Base = if Accent {
+                Plain.fg(Palette.Accent)
             } else {
-                plain
+                Plain
             };
-            base.add_modifier(modifiers)
+            Base.add_modifier(Modifiers)
         }
-        Role::Plain => plain,
-        Role::Strong => plain.add_modifier(Modifier::BOLD),
-        Role::Dim => plain.add_modifier(Modifier::DIM),
-        Role::Accent => plain.fg(palette.accent),
-        Role::Good => plain.fg(palette.good),
-        Role::Warn => plain.fg(palette.warn),
-        Role::Bad => plain.fg(palette.bad),
+        Role::Plain => Plain,
+        Role::Strong => Plain.add_modifier(Modifier::BOLD),
+        Role::Dim => Plain.add_modifier(Modifier::DIM),
+        Role::Accent => Plain.fg(Palette.Accent),
+        Role::Good => Plain.fg(Palette.Good),
+        Role::Warn => Plain.fg(Palette.Warn),
+        Role::Bad => Plain.fg(Palette.Bad),
     }
 }
 /// A row as a styled line; control characters that reached it are replaced.
-pub(super) fn line(row: &[Span]) -> Line<'static> {
+pub(super) fn Line(Row: &[Span]) -> Line<'static> {
     Line::from(
-        row.iter()
-            .map(|span| ratatui::text::Span::styled(visible(&span.text), style(span.role)))
+        Row.iter()
+            .map(|Span| ratatui::text::Span::styled(Visible(&Span.Text), Style(Span.Role)))
             .collect::<Vec<_>>(),
     )
 }
 /// Paint through the right edge, including explicit empty and wrapped input lines.
-pub(super) fn userLine(row: &[Span], width: usize) -> Line<'static> {
-    let palette = PALETTE.get();
-    let mut result = line(row);
-    let padding = width.saturating_sub(result.width());
-    if padding > 0 {
-        result
+pub(super) fn UserLine(Row: &[Span], Width: usize) -> Line<'static> {
+    let Palette = CurrentPalette.get();
+    let mut Result = Line(Row);
+    let Padding = Width.saturating_sub(Result.width());
+    if Padding > 0 {
+        Result
             .spans
-            .push(ratatui::text::Span::raw(" ".repeat(padding)));
+            .push(ratatui::text::Span::raw(" ".repeat(Padding)));
     }
-    for span in &mut result.spans {
-        if span.style.fg.is_none() || span.style.fg == Some(palette.text) {
-            span.style = span.style.fg(palette.userText);
+    for Span in &mut Result.spans {
+        if Span.style.fg.is_none() || Span.style.fg == Some(Palette.Text) {
+            Span.style = Span.style.fg(Palette.UserText);
         }
-        span.style = span.style.bg(palette.userBackground);
+        Span.style = Span.style.bg(Palette.UserBackground);
     }
-    result
+    Result
 }
 /// A span of text from a model, a tool or the Host: control characters are
 /// replaced, not removed, so that the reader sees that something was there.
-pub(super) fn shown(text: impl AsRef<str>, role: Role) -> Span {
+pub(super) fn Shown(Text: impl AsRef<str>, Role: Role) -> Span {
     Span {
-        text: visible(text.as_ref()),
-        role,
+        Text: Visible(Text.as_ref()),
+        Role,
     }
 }
 /// One row per line of `text`, all in `role`.
-pub(super) fn paragraph(target: &mut Text, text: &str, role: Role) {
-    for line in text.split('\n') {
-        target.row(vec![shown(line.trim_end_matches('\r'), role)]);
+pub(super) fn Paragraph(Target: &mut Text, Text: &str, Role: Role) {
+    for Line in Text.split('\n') {
+        Target.Row(vec![Shown(Line.trim_end_matches('\r'), Role)]);
     }
 }

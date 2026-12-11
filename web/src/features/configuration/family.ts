@@ -5,7 +5,7 @@
 import { at, object, type Data, type Path, type Buffer } from './editor.ts';
 
 /** The root member of a family. */
-export const ROOT = 'root';
+export const ROOT = 'Root';
 /** How the root member is shown; its stored name stays `root`. */
 export const memberName = (name: string) => (name === ROOT ? 'ROOT' : name);
 /** Names a branch may take: the `RecipeFamily` property names of the Protocol. */
@@ -19,8 +19,8 @@ export interface Member {
 }
 
 export function members(family: Data): Member[] {
-  const id = String(family.id ?? '');
-  const branches = object(family.branches) ? Object.keys(family.branches).sort((a, b) => a.localeCompare(b)) : [];
+  const id = String(family.Id ?? '');
+  const branches = object(family.Branches) ? Object.keys(family.Branches).sort((a, b) => a.localeCompare(b)) : [];
   return [ROOT, ...branches].map((name) => ({ name, label: `${id}@${name}` }));
 }
 
@@ -37,29 +37,29 @@ export function mergePatch(target: unknown, patch: unknown): unknown {
 
 /** The recipe a member resolves to. */
 export function effective(family: Data, member: string): Data {
-  const root = object(family.root) ? family.root : {};
+  const root = object(family.Root) ? family.Root : {};
   if (member === ROOT) return root;
-  const patch = object(family.branches) ? family.branches[member] : undefined;
+  const patch = object(family.Branches) ? family.Branches[member] : undefined;
   const base = { ...root };
-  if (object(root.prompts) && object(patch) && object(patch.prompts)) {
-    const prompts = { ...root.prompts };
-    for (const [name, slot] of Object.entries(patch.prompts)) {
-      if (object(slot) && (slot.mode === 'none' || (object(slot.reference) && slot.reference.id !== undefined))) {
+  if (object(root.Prompts) && object(patch) && object(patch.Prompts)) {
+    const prompts = { ...root.Prompts };
+    for (const [name, slot] of Object.entries(patch.Prompts)) {
+      if (object(slot) && (slot.Mode === 'None' || (object(slot.Reference) && slot.Reference.Id !== undefined))) {
         const slot = prompts[name];
         if (object(slot)) {
-          const { reference: _reference, ...rest } = slot;
+          const { Reference: _reference, ...rest } = slot;
           prompts[name] = rest;
         }
       }
     }
-    base.prompts = prompts;
+    base.Prompts = prompts;
   }
   return mergePatch(base, patch ?? {}) as Data;
 }
 
 /** Where a member keeps its own values in the family document. */
 export function memberBase(member: string): Path {
-  return member === ROOT ? [ROOT] : ['branches', member];
+  return member === ROOT ? [ROOT] : ['Branches', member];
 }
 
 function nest(path: Path, value: unknown): unknown {
@@ -139,7 +139,7 @@ function drop(value: unknown, path: Path): unknown {
 /** The fields a branch sets itself, with the value it gives each. Removal shows as null. */
 export function overrides(family: Data, member: string): { path: Path; value: unknown }[] {
   if (member === ROOT) return [];
-  const patch = object(family.branches) ? family.branches[member] : undefined;
+  const patch = object(family.Branches) ? family.Branches[member] : undefined;
   const rows: { path: Path; value: unknown }[] = [];
   const walk = (value: unknown, path: Path) => {
     if (object(value) && Object.keys(value).length && object(at(effective(family, ROOT), path) ?? {}))
@@ -174,6 +174,6 @@ export function branchNameProblem(
 ): 'recipeBranchNameInvalid' | 'recipeBranchNameTaken' | undefined {
   if (!BRANCH_NAME.test(name) || [...name].length > 128 || name.toLowerCase() === ROOT)
     return 'recipeBranchNameInvalid';
-  if (object(family.branches) && Object.hasOwn(family.branches, name)) return 'recipeBranchNameTaken';
+  if (object(family.Branches) && Object.hasOwn(family.Branches, name)) return 'recipeBranchNameTaken';
   return undefined;
 }

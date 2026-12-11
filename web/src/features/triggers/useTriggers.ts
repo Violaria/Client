@@ -20,14 +20,14 @@ export function useTriggers(api: Api, report: (error: unknown) => void) {
   const [book, setBook] = useState(store?.book),
     [items, setItems] = useState<TriggerView[]>([]),
     [current, setCurrent] = useState<TriggerView | null>(null),
-    [history, setHistory] = useState<TriggerHistory>({ items: [] }),
+    [history, setHistory] = useState<TriggerHistory>({ Items: [] }),
     [preview, setPreview] = useState<TriggerPreview | null>(null),
     [busy, setBusy] = useState(false),
     // Whether the last publication was refused because the trigger changed after the draft was opened.
     [conflict, setConflict] = useState(false);
   const gate = useRef(false),
     selection = useRef(book?.active ?? 'new');
-  const supported = supports(api, 'serviceTriggers');
+  const supported = supports(api, 'ServiceTriggers');
   const draft = book?.drafts[book.active] ?? blank();
   async function guard(fn: () => Promise<void>) {
     if (gate.current) return;
@@ -44,9 +44,9 @@ export function useTriggers(api: Api, report: (error: unknown) => void) {
     }
   }
   async function refresh() {
-    const value = await api.request(route('listTriggers'));
+    const value = await api.request(route('ListTriggers'));
     validate('TriggerList', value);
-    setItems((value as TriggerList).items);
+    setItems((value as TriggerList).Items);
     const key = selection.current;
     if (key !== 'new') await load(key, false);
   }
@@ -55,7 +55,7 @@ export function useTriggers(api: Api, report: (error: unknown) => void) {
     if (select) {
       selection.current = key;
       setPreview(null);
-      setHistory({ items: [] });
+      setHistory({ Items: [] });
     }
     if (key === 'new') {
       setCurrent(null);
@@ -63,10 +63,10 @@ export function useTriggers(api: Api, report: (error: unknown) => void) {
       setBook(store.book);
       return;
     }
-    const value = await api.request(route('getTrigger', { triggerId: key }));
+    const value = await api.request(route('GetTrigger', { TriggerId: key }));
     validate('TriggerView', value);
     const view = value as TriggerView;
-    if (view.definition.id !== key) throw new Failure('protocol.identity', 'Unexpected trigger');
+    if (view.Definition.Id !== key) throw new Failure('Protocol.Identity', 'Unexpected trigger');
     if (selection.current !== key) return;
     setCurrent(view);
     if (select || store.book.active !== key) store.select(key, form(view));
@@ -74,11 +74,13 @@ export function useTriggers(api: Api, report: (error: unknown) => void) {
     await page(key);
   }
   async function page(key: string, before?: string) {
-    const value = await api.request(route('triggerHistory', { triggerId: key }, before ? { before } : undefined));
+    const value = await api.request(
+      route('TriggerHistory', { TriggerId: key }, before ? { Before: before } : undefined),
+    );
     validate('TriggerHistory', value);
     const history = value as TriggerHistory;
-    if (history.items.some((f) => f.triggerId !== key))
-      throw new Failure('protocol.identity', 'History belongs to another trigger');
+    if (history.Items.some((f) => f.TriggerId !== key))
+      throw new Failure('Protocol.Identity', 'History belongs to another trigger');
     if (selection.current === key) setHistory(history);
   }
   useEffect(() => {
@@ -101,7 +103,7 @@ export function useTriggers(api: Api, report: (error: unknown) => void) {
     }
   }
   async function mutate(intent: Intent) {
-    if (!store) throw new Failure('config.storage', 'No trigger storage');
+    if (!store) throw new Failure('Config.Storage', 'No trigger storage');
     await store.submit((target, body) => api.request(target, body), intent);
     await refresh();
   }
@@ -110,22 +112,22 @@ export function useTriggers(api: Api, report: (error: unknown) => void) {
       setConflict(false);
       const d = definition(draft);
       try {
-        await mutate({ operation: 'publishTrigger', body: { definition: d, expectedVersion: number(draft.expected) } });
+        await mutate({ operation: 'PublishTrigger', body: { Definition: d, ExpectedVersion: number(draft.expected) } });
       } catch (error) {
         // A refused revision is explained beside the draft with its rebase action.
         if (!conflicted(error)) throw error;
         setConflict(true);
         return;
       }
-      await load(d.id, true);
+      await load(d.Id, true);
     });
   /** Moves the draft onto the trigger's current revision and state version, keeping every edit. */
   const rebase = () =>
     guard(async () => {
-      const value = await api.request(route('getTrigger', { triggerId: draft.id }));
+      const value = await api.request(route('GetTrigger', { TriggerId: draft.id }));
       validate('TriggerView', value);
       const view = value as TriggerView;
-      if (view.definition.id !== draft.id) throw new Failure('protocol.identity', 'Unexpected trigger');
+      if (view.Definition.Id !== draft.id) throw new Failure('Protocol.Identity', 'Unexpected trigger');
       const latest = form(view);
       edit({ ...draft, revision: latest.revision, expected: latest.expected });
       setCurrent(view);
@@ -133,9 +135,9 @@ export function useTriggers(api: Api, report: (error: unknown) => void) {
     });
   const inspect = () =>
     guard(async () => {
-      const value = await api.request(route('previewTrigger'), {
-        definition: definition(draft),
-        afterUnixMs: Date.now(),
+      const value = await api.request(route('PreviewTrigger'), {
+        Definition: definition(draft),
+        AfterUnixMs: Date.now(),
       });
       validate('TriggerPreview', value);
       setPreview(value as TriggerPreview);
@@ -144,26 +146,31 @@ export function useTriggers(api: Api, report: (error: unknown) => void) {
     guard(async () => {
       if (current)
         await mutate({
-          operation: 'setTriggerState',
-          triggerId: current.definition.id,
-          body: { expectedVersion: current.version, state },
+          operation: 'SetTriggerState',
+          triggerId: current.Definition.Id,
+          body: { ExpectedVersion: current.Version, State: state },
         });
     });
   const deliver = () =>
     guard(async () => {
-      if (!current || !book || current.definition.schedule.kind !== 'event') return;
+      if (!current || !book || current.Definition.Schedule.Kind !== 'Event') return;
       const body = {
-        revision: current.definition.revision,
-        name: current.definition.schedule.name,
-        idempotencyKey: book.eventKey,
-        payload: parse(book.payload),
+        Revision: current.Definition.Revision,
+        Name: current.Definition.Schedule.Name,
+        IdempotencyKey: book.eventKey,
+        Payload: parse(book.payload),
       };
       validate('TriggerEventRequest', body);
-      await mutate({ operation: 'deliverTriggerEvent', triggerId: current.definition.id, body });
+      await mutate({ operation: 'DeliverTriggerEvent', triggerId: current.Definition.Id, body });
     });
   const decide = (fire: TriggerFireView, decision: string) =>
     guard(() =>
-      mutate({ operation: 'decideTriggerFire', triggerId: fire.triggerId, fireId: fire.id, body: { decision } }),
+      mutate({
+        operation: 'DecideTriggerFire',
+        triggerId: fire.TriggerId,
+        fireId: fire.Id,
+        body: { Decision: decision },
+      }),
     );
   const retry = () =>
     guard(async () => {
@@ -176,13 +183,13 @@ export function useTriggers(api: Api, report: (error: unknown) => void) {
   };
   const detail = (fire: TriggerFireView) =>
     guard(async () => {
-      const value = await api.request(route('triggerFire', { triggerId: fire.triggerId, fireId: fire.id }));
+      const value = await api.request(route('TriggerFire', { TriggerId: fire.TriggerId, FireId: fire.Id }));
       validate('TriggerFireView', value);
       const result = value as TriggerFireView;
-      if (result.triggerId !== fire.triggerId || result.id !== fire.id)
-        throw new Failure('protocol.identity', 'Unexpected occurrence');
-      if (selection.current === fire.triggerId)
-        setHistory((old) => ({ ...old, items: old.items.map((f) => (f.id === fire.id ? result : f)) }));
+      if (result.TriggerId !== fire.TriggerId || result.Id !== fire.Id)
+        throw new Failure('Protocol.Identity', 'Unexpected occurrence');
+      if (selection.current === fire.TriggerId)
+        setHistory((old) => ({ ...old, Items: old.Items.map((f) => (f.Id === fire.Id ? result : f)) }));
     });
   return {
     supported,
@@ -207,6 +214,6 @@ export function useTriggers(api: Api, report: (error: unknown) => void) {
     detail,
     refresh: () => guard(refresh),
     select: (key: string) => guard(() => load(key, true)),
-    page: () => guard(() => page(selection.current, history.nextCursor)),
+    page: () => guard(() => page(selection.current, history.NextCursor)),
   };
 }

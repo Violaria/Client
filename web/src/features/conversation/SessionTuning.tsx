@@ -6,7 +6,7 @@ import { publishSessionSettings, readSessionSettings } from './sessionTuning.ts'
 import { toast } from '../../app/Toast.tsx';
 import { Select } from '../../app/Select.tsx';
 
-type Value = SessionSettings['controls'][string];
+type Value = SessionSettings['Controls'][string];
 type Controls = Record<string, ModelControlContract>;
 
 /** The standard controls in display order, with their translated names. */
@@ -42,7 +42,7 @@ function useOffered(api: Api, session: string, model: string, report: (error: un
     let alive = true;
     void readSessionSettings(api, session)
       .then((value) => {
-        if (alive) setControls(value.controls);
+        if (alive) setControls(value.Controls);
       })
       .catch((error) => {
         if (alive) report(error);
@@ -75,14 +75,14 @@ export function SessionTuning({
   const [drafts, setDrafts] = useState<string[]>([]);
   async function save(change: Partial<SessionSettingsUpdate>) {
     const update: SessionSettingsUpdate = {
-      expectedRevision: settings.revision,
-      controls: settings.controls,
-      instructionsMode: settings.instructionsMode,
-      ...(settings.instructions !== undefined ? { instructions: settings.instructions } : {}),
-      ...(settings.idleCompaction !== undefined ? { idleCompaction: settings.idleCompaction } : {}),
+      ExpectedRevision: settings.Revision,
+      Controls: settings.Controls,
+      InstructionsMode: settings.InstructionsMode,
+      ...(settings.Instructions !== undefined ? { Instructions: settings.Instructions } : {}),
+      ...(settings.IdleCompaction !== undefined ? { IdleCompaction: settings.IdleCompaction } : {}),
       ...change,
     };
-    for (const key of ['instructions', 'idleCompaction'] as const)
+    for (const key of ['Instructions', 'IdleCompaction'] as const)
       if (key in change && change[key] === undefined) delete update[key];
     setBusy(true);
     try {
@@ -97,29 +97,29 @@ export function SessionTuning({
     }
   }
   function setControl(name: string, value: Value | undefined) {
-    const next = { ...settings.controls };
+    const next = { ...settings.Controls };
     if (value === undefined) delete next[name];
     else next[name] = value;
     setDrafts((drafts) => drafts.filter((draft) => draft !== name));
-    return save({ controls: next });
+    return save({ Controls: next });
   }
   if (!controls) return null;
-  const set = order(Object.keys(settings.controls).filter((name) => controls[name] || drafts.includes(name)));
+  const set = order(Object.keys(settings.Controls).filter((name) => controls[name] || drafts.includes(name)));
   const shown = [...set, ...order(drafts.filter((name) => !set.includes(name)))];
   const unset = order(Object.keys(controls).filter((name) => !shown.includes(name)));
-  const tuned = Object.keys(settings.controls).length;
+  const tuned = Object.keys(settings.Controls).length;
   return (
     <>
       <section className="settings-group" aria-labelledby={`${session}-controls`}>
         <h3 id={`${session}-controls`}>
           {t('settingsModelControls')}
-          {tuned > 0 && <span className="settings-count">{t('settingsTunedCount', { count: tuned })}</span>}
+          {tuned > 0 && <span className="settings-count">{t('settingsTunedCount', { Count: tuned })}</span>}
           {tuned > 0 && (
             <button
               type="button"
               className="settings-reset"
               disabled={busy}
-              onClick={() => void save({ controls: {} })}
+              onClick={() => void save({ Controls: {} })}
             >
               {t('settingsControlsReset')}
             </button>
@@ -130,12 +130,12 @@ export function SessionTuning({
             key={name}
             name={name}
             control={controls[name]}
-            value={settings.controls[name]}
+            value={settings.Controls[name]}
             busy={busy}
             t={t}
             save={(value) => setControl(name, value)}
             reset={() =>
-              Object.hasOwn(settings.controls, name)
+              Object.hasOwn(settings.Controls, name)
                 ? void setControl(name, undefined)
                 : setDrafts((drafts) => drafts.filter((draft) => draft !== name))
             }
@@ -166,11 +166,11 @@ export function SessionTuning({
         <span>{t('settingsSessionIdle')}</span>
         <Select
           aria-label={t('settingsSessionIdle')}
-          value={settings.idleCompaction === undefined ? 'follow' : settings.idleCompaction ? 'on' : 'off'}
+          value={settings.IdleCompaction === undefined ? 'follow' : settings.IdleCompaction ? 'on' : 'off'}
           disabled={busy}
           onChange={(event) => {
             const choice = event.target.value;
-            void save({ idleCompaction: choice === 'follow' ? undefined : choice === 'on' });
+            void save({ IdleCompaction: choice === 'follow' ? undefined : choice === 'on' });
           }}
         >
           <option value="follow">{t('settingsIdleFollow')}</option>
@@ -202,22 +202,22 @@ function ControlRow({
   const id = useId();
   const label = controlName(name, t);
   const notes = [
-    control?.minimum !== undefined && control.maximum !== undefined
-      ? t('settingsControlRange', { minimum: String(control.minimum), maximum: String(control.maximum) })
+    control?.Minimum !== undefined && control.Maximum !== undefined
+      ? t('settingsControlRange', { Minimum: String(control.Minimum), Maximum: String(control.Maximum) })
       : undefined,
-    control?.candidates ? t('settingsControlCandidates', { models: control.candidates.join(', ') }) : undefined,
+    control?.Candidates ? t('settingsControlCandidates', { Models: control.Candidates.join(', ') }) : undefined,
   ].filter(Boolean);
   return (
     <div className="settings-row control-row" data-control={name}>
       <label htmlFor={id}>
         {label}
-        {control?.native && <code>{control.native}</code>}
+        {control?.Native && <code>{control.Native}</code>}
       </label>
       <button
         type="button"
         className="property-remove"
-        title={t('settingsControlRemove', { name: label })}
-        aria-label={t('settingsControlRemove', { name: label })}
+        title={t('settingsControlRemove', { Name: label })}
+        aria-label={t('settingsControlRemove', { Name: label })}
         disabled={busy}
         onClick={reset}
       >
@@ -257,7 +257,7 @@ function Editor({
   const [text, setText] = useState(typeof value === 'number' ? String(value) : '');
   const [item, setItem] = useState('');
   useEffect(() => setText(typeof value === 'number' ? String(value) : ''), [value]);
-  if (control.kind === 'enum')
+  if (control.Kind === 'Enum')
     return (
       <Select
         aria-label={label}
@@ -270,14 +270,14 @@ function Editor({
             —
           </option>
         )}
-        {(control.values ?? []).map((choice) => (
+        {(control.Values ?? []).map((choice) => (
           <option key={choice} value={choice}>
             {choice}
           </option>
         ))}
       </Select>
     );
-  if (control.kind === 'boolean')
+  if (control.Kind === 'Boolean')
     return (
       <input
         id={id}
@@ -287,9 +287,9 @@ function Editor({
         onChange={(event) => void save(event.target.checked)}
       />
     );
-  if (control.kind === 'list') {
+  if (control.Kind === 'List') {
     const items = Array.isArray(value) ? value : [];
-    const full = items.length >= (control.maxItems ?? 16);
+    const full = items.length >= (control.MaxItems ?? 16);
     const add = () => {
       if (!item || items.includes(item) || full) return;
       void save([...items, item]).then((saved) => saved && setItem(''));
@@ -302,7 +302,7 @@ function Editor({
             <button
               type="button"
               disabled={busy}
-              aria-label={`${t('configItemRemove', { number: String(index + 1) })} · ${entry}`}
+              aria-label={`${t('configItemRemove', { Number: String(index + 1) })} · ${entry}`}
               onClick={() => void save(items.filter((_, other) => other !== index))}
             >
               <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -329,17 +329,17 @@ function Editor({
       </ul>
     );
   }
-  const integer = control.kind === 'integer';
+  const integer = control.Kind === 'Integer';
   function submit() {
     const number = Number(text);
     const valid =
       text.trim() !== '' &&
       Number.isFinite(number) &&
       (!integer || Number.isInteger(number)) &&
-      (control.minimum === undefined || number >= control.minimum) &&
-      (control.maximum === undefined || number <= control.maximum);
+      (control.Minimum === undefined || number >= control.Minimum) &&
+      (control.Maximum === undefined || number <= control.Maximum);
     if (!valid) {
-      toast(t('settingsControlInvalid', { name: label, value: text }), 'bad');
+      toast(t('settingsControlInvalid', { Name: label, Value: text }), 'bad');
       return;
     }
     if (number !== value) void save(number);
@@ -375,9 +375,9 @@ function Instructions({
   save: (change: Partial<SessionSettingsUpdate>) => Promise<boolean>;
 }) {
   const id = useId();
-  const [text, setText] = useState(settings.instructions ?? '');
-  useEffect(() => setText(settings.instructions ?? ''), [settings.instructions]);
-  const changed = text.trim() !== (settings.instructions ?? '');
+  const [text, setText] = useState(settings.Instructions ?? '');
+  useEffect(() => setText(settings.Instructions ?? ''), [settings.Instructions]);
+  const changed = text.trim() !== (settings.Instructions ?? '');
   const length = [...text].length;
   return (
     <section className="settings-group instructions" aria-labelledby={id}>
@@ -393,20 +393,20 @@ function Instructions({
       <div className="instructions-actions">
         <Select
           aria-label={t('settingsInstructionsMode')}
-          value={settings.instructionsMode}
+          value={settings.InstructionsMode}
           disabled={busy}
           onChange={(event) =>
-            void save({ instructionsMode: event.target.value as SessionSettings['instructionsMode'] })
+            void save({ InstructionsMode: event.target.value as SessionSettings['InstructionsMode'] })
           }
         >
           <option value="append">{t('settingsInstructionsAppend')}</option>
           <option value="replace">{t('settingsInstructionsReplace')}</option>
         </Select>
         <small className="muted">
-          {t('settingsInstructionsCount', { count: length, maximum: String(INSTRUCTIONS_CHARACTERS) })}
+          {t('settingsInstructionsCount', { Count: length, Maximum: String(INSTRUCTIONS_CHARACTERS) })}
         </small>
-        {settings.instructions !== undefined && (
-          <button type="button" disabled={busy} onClick={() => void save({ instructions: undefined })}>
+        {settings.Instructions !== undefined && (
+          <button type="button" disabled={busy} onClick={() => void save({ Instructions: undefined })}>
             {t('settingsInstructionsClear')}
           </button>
         )}
@@ -414,7 +414,7 @@ function Instructions({
           type="button"
           className="primary"
           disabled={busy || !changed || length > INSTRUCTIONS_CHARACTERS}
-          onClick={() => void save({ instructions: text.trim() || undefined })}
+          onClick={() => void save({ Instructions: text.trim() || undefined })}
         >
           {t('save')}
         </button>

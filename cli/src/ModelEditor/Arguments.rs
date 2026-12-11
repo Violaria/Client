@@ -1,81 +1,81 @@
 use super::*;
 use clap::{ArgMatches, Command as Cli};
-pub fn cli(locale: &Locale) -> Cli {
-    crate::App::Arguments::noun(locale, "draft")
+pub fn Cli(Locale: &Locale) -> Cli {
+    crate::App::Arguments::Noun(Locale, "Draft")
 }
-pub fn parse(noun: &ArgMatches) -> Result<Action> {
-    let (verb, arguments) = noun.subcommand().ok_or_else(|| fail("input"))?;
-    let text = |key: &str| {
-        arguments
-            .get_one::<String>(key)
+pub fn Parse(Noun: &ArgMatches) -> Result<Action> {
+    let (Verb, Arguments) = Noun.subcommand().ok_or_else(|| Fail("Input"))?;
+    let Text = |Key: &str| {
+        Arguments
+            .get_one::<String>(Key)
             .cloned()
-            .ok_or_else(|| fail("input"))
+            .ok_or_else(|| Fail("Input"))
     };
-    let number = |key: &str| text(key)?.parse::<u64>().map_err(|_| fail("input"));
-    let draft = match verb {
-        "begin" => DraftAction::Begin {
-            kind: text("kind")?,
-            id: text("id")?,
-            revision: number("revision")?,
+    let Number = |Key: &str| Text(Key)?.parse::<u64>().map_err(|_| Fail("Input"));
+    let Draft = match Verb {
+        "Begin" => DraftAction::Begin {
+            Kind: Text("Kind")?,
+            Id: Text("Id")?,
+            Revision: Number("Revision")?,
         },
-        "import" => DraftAction::Import {
-            kind: text("kind")?,
-            file: text("file")?,
+        "Import" => DraftAction::Import {
+            Kind: Text("Kind")?,
+            File: Text("File")?,
         },
-        "set" => DraftAction::Set {
-            pointer: text("pointer")?,
-            value: serde_json::from_str(&text("jsonValue")?).map_err(|_| fail("input"))?,
+        "Set" => DraftAction::Set {
+            Pointer: Text("Pointer")?,
+            Value: serde_json::from_str(&Text("JsonValue")?).map_err(|_| Fail("Input"))?,
         },
-        "remove" => DraftAction::Remove(text("pointer")?),
-        "pin" => DraftAction::Pin(text("revision")?),
-        "export" => DraftAction::Export(text("file")?),
-        "get" => DraftAction::Show,
-        "catalog" => DraftAction::Catalog,
-        "validate" => DraftAction::Validate,
-        "publish" => DraftAction::Publish,
-        "retry" => DraftAction::Retry,
-        "discard" => DraftAction::Discard,
-        _ => return Err(fail("input")),
+        "Remove" => DraftAction::Remove(Text("Pointer")?),
+        "Pin" => DraftAction::Pin(Text("Revision")?),
+        "Export" => DraftAction::Export(Text("File")?),
+        "Get" => DraftAction::Show,
+        "Catalog" => DraftAction::Catalog,
+        "Validate" => DraftAction::Validate,
+        "Publish" => DraftAction::Publish,
+        "Retry" => DraftAction::Retry,
+        "Discard" => DraftAction::Discard,
+        _ => return Err(Fail("Input")),
     };
-    Ok(Action::Draft(draft))
+    Ok(Action::Draft(Draft))
 }
 /// TUI's final argument is literal text, not shell syntax. JSON and spaced paths survive.
-pub fn terminal(text: &str, locale: &Locale) -> Result<Action> {
-    let tail = text
+pub fn Terminal(Text: &str, Locale: &Locale) -> Result<Action> {
+    let Tail = Text
         .strip_prefix("/draft")
-        .filter(|remainder| remainder.is_empty() || remainder.starts_with(char::is_whitespace))
-        .ok_or_else(|| fail("input"))?
+        .filter(|Remainder| Remainder.is_empty() || Remainder.starts_with(char::is_whitespace))
+        .ok_or_else(|| Fail("Input"))?
         .trim();
     // A command of one word is an operation without arguments.
-    let (operation, rest) = tail.split_once(char::is_whitespace).unwrap_or((tail, ""));
-    let mut args = vec!["draft", operation];
-    let rest = rest.trim();
-    if operation == "set" {
-        let (pointer, json) = rest
+    let (Operation, Rest) = Tail.split_once(char::is_whitespace).unwrap_or((Tail, ""));
+    let mut Args = vec!["Draft", Operation];
+    let Rest = Rest.trim();
+    if Operation == "Set" {
+        let (Pointer, Json) = Rest
             .split_once(char::is_whitespace)
-            .ok_or_else(|| fail("input"))?;
-        args.extend([pointer, json.trim()]);
-    } else if operation == "import" {
-        let (kind, rest) = rest
+            .ok_or_else(|| Fail("Input"))?;
+        Args.extend([Pointer, Json.trim()]);
+    } else if Operation == "Import" {
+        let (Kind, Rest) = Rest
             .split_once(char::is_whitespace)
-            .ok_or_else(|| fail("input"))?;
-        let file = rest
+            .ok_or_else(|| Fail("Input"))?;
+        let File = Rest
             .trim_start()
-            .strip_prefix("--file ")
-            .filter(|file| !file.trim().is_empty())
-            .ok_or_else(|| fail("input"))?;
-        args.extend([kind, "--file", file.trim()]);
-    } else if operation == "export" {
-        let file = rest
-            .strip_prefix("--file ")
-            .filter(|file| !file.trim().is_empty())
-            .ok_or_else(|| fail("input"))?;
-        args.extend(["--file", file.trim()]);
+            .strip_prefix("--File ")
+            .filter(|File| !File.trim().is_empty())
+            .ok_or_else(|| Fail("Input"))?;
+        Args.extend([Kind, "--File", File.trim()]);
+    } else if Operation == "Export" {
+        let File = Rest
+            .strip_prefix("--File ")
+            .filter(|File| !File.trim().is_empty())
+            .ok_or_else(|| Fail("Input"))?;
+        Args.extend(["--File", File.trim()]);
     } else {
-        args.extend(rest.split_whitespace());
+        Args.extend(Rest.split_whitespace());
     }
-    let noun = cli(locale)
-        .try_get_matches_from(args)
-        .map_err(|_| fail("input"))?;
-    parse(&noun)
+    let Noun = Cli(Locale)
+        .try_get_matches_from(Args)
+        .map_err(|_| Fail("Input"))?;
+    Parse(&Noun)
 }

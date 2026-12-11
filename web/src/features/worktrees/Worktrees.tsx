@@ -14,8 +14,8 @@ interface Props {
 }
 
 function changesText(t: Translate, view: WorktreeView): string {
-  return view.changes
-    ? t('worktreeChanges', { files: String(view.changes.files), commits: String(view.changes.commits) })
+  return view.Changes
+    ? t('worktreeChanges', { Files: String(view.Changes.Files), Commits: String(view.Changes.Commits) })
     : t('worktreeChangesUnknown');
 }
 
@@ -23,15 +23,15 @@ function changesText(t: Translate, view: WorktreeView): string {
 export function Worktrees({ api, workspace, revision, t, report }: Props) {
   const { items, busy, load, remove: removeWorktree } = useWorktrees(api, workspace, revision, report);
   async function remove(view: WorktreeView) {
-    const clean = view.changes !== undefined && view.changes.files === 0 && view.changes.commits === 0;
+    const clean = view.Changes !== undefined && view.Changes.Files === 0 && view.Changes.Commits === 0;
     if (!clean) {
-      const question = view.changes
+      const question = view.Changes
         ? t('worktreeRemoveConfirm', {
-            name: view.name,
-            files: String(view.changes.files),
-            commits: String(view.changes.commits),
+            Name: view.Name,
+            Files: String(view.Changes.Files),
+            Commits: String(view.Changes.Commits),
           })
-        : t('worktreeRemoveUnknownConfirm', { name: view.name });
+        : t('worktreeRemoveUnknownConfirm', { Name: view.Name });
       if (!confirm(question)) return;
     }
     await removeWorktree(view, !clean);
@@ -52,17 +52,17 @@ export function Worktrees({ api, workspace, revision, t, report }: Props) {
       ) : (
         <ul>
           {items.map((view) => {
-            const ready = view.state === 'ready';
+            const ready = view.State === 'Ready';
             return (
-              <li key={view.id}>
-                <strong>{view.name}</strong> <code>{view.branch}</code>
-                <span>{worktreeStateText(t, view.state)}</span>
+              <li key={view.Id}>
+                <strong>{view.Name}</strong> <code>{view.Branch}</code>
+                <span>{worktreeStateText(t, view.State)}</span>
                 {ready && (
-                  <span>{view.sessionId ? t('worktreeHeldBy', { session: view.sessionId }) : t('worktreeFree')}</span>
+                  <span>{view.SessionId ? t('worktreeHeldBy', { Session: view.SessionId }) : t('worktreeFree')}</span>
                 )}
                 {ready && <span>{changesText(t, view)}</span>}
-                {view.error && <span className="muted">{view.error}</span>}
-                {ready && !view.sessionId && (
+                {view.Error && <span className="muted">{view.Error}</span>}
+                {ready && !view.SessionId && (
                   <button disabled={busy} onClick={() => void remove(view)}>
                     {t('worktreeRemoveAction')}
                   </button>

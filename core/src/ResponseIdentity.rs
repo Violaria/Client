@@ -4,56 +4,56 @@ use ArmillaryProtocol::ValidateDocument;
 use serde_json::Value;
 
 pub fn ValidateAgentResponse(
-    schema: &str,
-    value: &Value,
-    session: &str,
-    agent: Option<&str>,
-    execution: Option<&str>,
+    Schema: &str,
+    Value: &Value,
+    Session: &str,
+    Agent: Option<&str>,
+    Execution: Option<&str>,
 ) -> Result<()> {
-    ArmillaryProtocol::ValidateDocument(schema, value)
-        .map_err(|error| Failure::new("protocol.invalid", error))?;
-    let identity = |item: &Value| {
-        item["sessionId"] == session
-            && agent.is_none_or(|agentId| item["agentId"] == agentId)
-            && execution.is_none_or(|executionId| item["executionId"] == executionId)
+    ArmillaryProtocol::ValidateDocument(Schema, Value)
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    let Identity = |Item: &Value| {
+        Item["SessionId"] == Session
+            && Agent.is_none_or(|AgentId| Item["AgentId"] == AgentId)
+            && Execution.is_none_or(|ExecutionId| Item["ExecutionId"] == ExecutionId)
     };
-    let executionMatches = |item: &Value| {
-        item["sessionId"] == session
-            && agent.is_none_or(|agentId| item["agentId"] == agentId)
-            && execution.is_none_or(|executionId| item["id"] == executionId)
+    let ExecutionMatches = |Item: &Value| {
+        Item["SessionId"] == Session
+            && Agent.is_none_or(|AgentId| Item["AgentId"] == AgentId)
+            && Execution.is_none_or(|ExecutionId| Item["Id"] == ExecutionId)
     };
-    let agentMatches = |item: &Value| {
-        item["identity"]["sessionId"] == session
-            && agent.is_none_or(|agentId| item["identity"]["id"] == agentId)
-            && (item["execution"].is_null()
-                || (item["execution"]["agentId"] == item["identity"]["id"]
-                    && item["execution"]["sessionId"] == session))
+    let AgentMatches = |Item: &Value| {
+        Item["Identity"]["SessionId"] == Session
+            && Agent.is_none_or(|AgentId| Item["Identity"]["Id"] == AgentId)
+            && (Item["Execution"].is_null()
+                || (Item["Execution"]["AgentId"] == Item["Identity"]["Id"]
+                    && Item["Execution"]["SessionId"] == Session))
     };
-    let valid = match schema {
-        "AgentList" => value["items"]
+    let Valid = match Schema {
+        "AgentList" => Value["Items"]
             .as_array()
-            .is_some_and(|items| items.iter().all(agentMatches)),
-        "AgentView" => agentMatches(value),
-        "AgentExecution" => executionMatches(value),
-        "AgentExecutionPage" => value["items"]
+            .is_some_and(|Items| Items.iter().all(AgentMatches)),
+        "AgentView" => AgentMatches(Value),
+        "AgentExecution" => ExecutionMatches(Value),
+        "AgentExecutionPage" => Value["Items"]
             .as_array()
-            .is_some_and(|items| items.iter().all(executionMatches)),
-        "AgentInboxMessage" | "AgentApprovalView" => identity(value),
-        "AgentInboxPage" => value["items"]
+            .is_some_and(|Items| Items.iter().all(ExecutionMatches)),
+        "AgentInboxMessage" | "AgentApprovalView" => Identity(Value),
+        "AgentInboxPage" => Value["Items"]
             .as_array()
-            .is_some_and(|items| items.iter().all(identity)),
-        "AgentActivityPage" => value["items"].as_array().is_some_and(|items| {
-            items.iter().all(|activity| {
-                execution.is_none_or(|executionId| activity["executionId"] == executionId)
+            .is_some_and(|Items| Items.iter().all(Identity)),
+        "AgentActivityPage" => Value["Items"].as_array().is_some_and(|Items| {
+            Items.iter().all(|Activity| {
+                Execution.is_none_or(|ExecutionId| Activity["ExecutionId"] == ExecutionId)
             })
         }),
-        "AgentAcceptance" => agent.is_none_or(|agentId| value["agentId"] == agentId),
+        "AgentAcceptance" => Agent.is_none_or(|AgentId| Value["AgentId"] == AgentId),
         "AgentTranscriptPage" => true,
         _ => false,
     };
-    if !valid {
-        return Err(Failure::new(
-            "protocol.identity",
+    if !Valid {
+        return Err(Failure::New(
+            "Protocol.Identity",
             "Agent response belongs to another owner",
         ));
     }
@@ -61,28 +61,28 @@ pub fn ValidateAgentResponse(
 }
 
 pub fn ValidateCronResponse(
-    schema: &str,
-    value: &Value,
-    session: &str,
-    id: Option<&str>,
+    Schema: &str,
+    Value: &Value,
+    Session: &str,
+    Id: Option<&str>,
 ) -> Result<()> {
-    ValidateDocument(schema, value).map_err(|error| Failure::new("protocol.invalid", error))?;
-    let valid = match schema {
-        "SessionCronList" => ["items", "recent"].iter().all(|key| {
-            value[key]
+    ValidateDocument(Schema, Value).map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    let Valid = match Schema {
+        "SessionCronList" => ["Items", "Recent"].iter().all(|Key| {
+            Value[Key]
                 .as_array()
-                .is_some_and(|items| items.iter().all(|item| item["sessionId"] == session))
+                .is_some_and(|Items| Items.iter().all(|Item| Item["SessionId"] == Session))
         }),
-        "SessionCronFirePage" => value["items"].as_array().is_some_and(|items| {
-            items.iter().all(|fire| {
-                fire["sessionId"] == session && id.is_none_or(|id| fire["taskId"] == id)
+        "SessionCronFirePage" => Value["Items"].as_array().is_some_and(|Items| {
+            Items.iter().all(|Fire| {
+                Fire["SessionId"] == Session && Id.is_none_or(|Id| Fire["TaskId"] == Id)
             })
         }),
-        _ => value["sessionId"] == session && id.is_none_or(|id| value["id"] == id),
+        _ => Value["SessionId"] == Session && Id.is_none_or(|Id| Value["Id"] == Id),
     };
-    if !valid {
-        return Err(Failure::new(
-            "protocol.identity",
+    if !Valid {
+        return Err(Failure::New(
+            "Protocol.Identity",
             "Cron receipt belongs to another owner",
         ));
     }
@@ -90,36 +90,36 @@ pub fn ValidateCronResponse(
 }
 
 pub fn ValidateInputResponse(
-    schema: &str,
-    value: &Value,
-    session: &str,
-    id: Option<&str>,
+    Schema: &str,
+    Value: &Value,
+    Session: &str,
+    Id: Option<&str>,
 ) -> Result<()> {
-    ValidateDocument(schema, value).map_err(|error| Failure::new("protocol.invalid", error))?;
-    let valid = if schema == "SessionInputList" {
-        ["pending", "recent"].iter().all(|key| {
-            value[key]
+    ValidateDocument(Schema, Value).map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    let Valid = if Schema == "SessionInputList" {
+        ["Pending", "Recent"].iter().all(|Key| {
+            Value[Key]
                 .as_array()
-                .is_some_and(|items| items.iter().all(|item| item["sessionId"] == session))
+                .is_some_and(|Items| Items.iter().all(|Item| Item["SessionId"] == Session))
         })
     } else {
-        value["sessionId"] == session && id.is_none_or(|id| value["id"] == id)
+        Value["SessionId"] == Session && Id.is_none_or(|Id| Value["Id"] == Id)
     };
-    if !valid {
-        return Err(Failure::new(
-            "protocol.identity",
+    if !Valid {
+        return Err(Failure::New(
+            "Protocol.Identity",
             "Input belongs to another Session",
         ));
     }
     Ok(())
 }
 
-pub fn ValidateStepPath(path: &str) -> Result<&str> {
-    if path.len() > 512 {
-        return Err(Failure::new("argument.path", "Step path exceeds 512 bytes"));
+pub fn ValidateStepPath(Path: &str) -> Result<&str> {
+    if Path.len() > 512 {
+        return Err(Failure::New("Argument.Path", "Step path exceeds 512 bytes"));
     }
-    for part in path.split('/') {
-        crate::Transport::segment(part)?;
+    for Part in Path.split('/') {
+        crate::Transport::Segment(Part)?;
     }
-    Ok(path)
+    Ok(Path)
 }

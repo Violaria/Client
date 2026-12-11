@@ -31,7 +31,7 @@ export function useCandidates({ api, session, revision, report, changed }: Candi
         return api.request(
           request.target,
           request.body,
-          p.mutation.kind === 'recover' ? { [ProtocolHeaders.idempotencyKey]: p.key } : {},
+          p.mutation.kind === 'recover' ? { [ProtocolHeaders.IdempotencyKey]: p.key } : {},
         );
       }),
     [api],
@@ -47,7 +47,7 @@ export function useCandidates({ api, session, revision, report, changed }: Candi
   const load = useCallback(async () => {
     const epoch = ++loadId.current;
     const value = candidatePage(
-      await api.request(route('modelSelections', { sessionId: session }, { after: String(after) })),
+      await api.request(route('ModelSelections', { SessionId: session }, { After: String(after) })),
       session,
       after,
     );
@@ -57,7 +57,7 @@ export function useCandidates({ api, session, revision, report, changed }: Candi
     if (!attempt) return;
     const epoch = ++detailId.current;
     const value = candidateDetail(
-      await api.request(route('modelSelection', { sessionId: session, attemptId: attempt })),
+      await api.request(route('ModelSelection', { SessionId: session, AttemptId: attempt })),
       session,
       attempt,
     );

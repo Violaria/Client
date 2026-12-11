@@ -28,31 +28,31 @@ export function sourceUrl(value: string): string | undefined {
 }
 export async function readEvidence(api: Api, session: string, receipt: ResearchCallReceipt): Promise<Evidence> {
   validate('ResearchCallReceipt', receipt);
-  if (receipt.preview.kind !== 'research' || !ownedBySession(receipt.evidence, session))
-    throw new Failure('research.evidenceInvalid', 'Evidence has a different owner or preview');
-  const value: unknown = JSON.parse(await (await api.artifact(session, receipt.evidence)).text());
-  const kind = receipt.preview.research.action.kind === 'fetch' ? 'page' : 'search';
+  if (receipt.Preview.Kind !== 'Research' || !ownedBySession(receipt.Evidence, session))
+    throw new Failure('Research.EvidenceInvalid', 'Evidence has a different owner or preview');
+  const value: unknown = JSON.parse(await (await api.artifact(session, receipt.Evidence)).text());
+  const kind = receipt.Preview.Research.Action.Kind === 'Fetch' ? 'page' : 'search';
   validate(kind === 'page' ? 'ResearchPageEvidence' : 'ResearchSearchEvidence', value);
   const evidence = value as ResearchPageEvidence | ResearchSearchEvidence;
   const artifacts =
-    'raw' in evidence ? [evidence.raw, ...(evidence.textArtifact ? [evidence.textArtifact] : [])] : [evidence.native];
+    'Raw' in evidence ? [evidence.Raw, ...(evidence.TextArtifact ? [evidence.TextArtifact] : [])] : [evidence.Native];
   if (
-    evidence.sessionId !== session ||
-    evidence.id !== receipt.requestId ||
+    evidence.SessionId !== session ||
+    evidence.Id !== receipt.RequestId ||
     artifacts.some((ref) => !ownedBySession(ref, session))
   )
-    throw new Failure('research.evidenceInvalid', 'Evidence does not match the confirmed receipt');
+    throw new Failure('Research.EvidenceInvalid', 'Evidence does not match the confirmed receipt');
   return kind === 'page'
     ? { kind, value: evidence as ResearchPageEvidence }
     : { kind, value: evidence as ResearchSearchEvidence };
 }
 export async function archives(api: Api): Promise<MemoryArchiveDefinition[]> {
-  const value = await api.request(route('listConfig', { kind: 'memoryArchives' satisfies Kind }));
-  if (!Array.isArray(value)) throw new Failure('protocol.invalid', 'Invalid archive catalog');
+  const value = await api.request(route('ListConfig', { Kind: 'MemoryArchives' satisfies Kind }));
+  if (!Array.isArray(value)) throw new Failure('Protocol.Invalid', 'Invalid archive catalog');
   value.forEach((v) => validate('MemoryArchiveDefinition', v));
   const items = value as MemoryArchiveDefinition[];
-  if (items.some((v) => v.identity.authority !== api.hostId))
-    throw new Failure('protocol.identity', 'Archive belongs to another Host');
+  if (items.some((v) => v.Identity.Authority !== api.hostId))
+    throw new Failure('Protocol.Identity', 'Archive belongs to another Host');
   return items;
 }
 export function collectionReceipt(
@@ -63,19 +63,19 @@ export function collectionReceipt(
   validate('ResearchCollectReceipt', value);
   const receipt = value as ResearchCollectReceipt;
   if (
-    receipt.operationId !== input.operationId ||
-    receipt.sessionId !== input.sessionId ||
-    receipt.evidenceArtifactId !== input.evidenceArtifactId ||
-    receipt.source.space.authority !== authority
+    receipt.OperationId !== input.OperationId ||
+    receipt.SessionId !== input.SessionId ||
+    receipt.EvidenceArtifactId !== input.EvidenceArtifactId ||
+    receipt.Source.Space.Authority !== authority
   )
-    throw new Failure('research.receiptMismatch', 'Collection receipt belongs to another operation or Host');
+    throw new Failure('Research.ReceiptMismatch', 'Collection receipt belongs to another operation or Host');
   return receipt;
 }
 export async function collect(api: Api, input: ResearchCollectRequest): Promise<ResearchCollectReceipt> {
-  if (!supports(api, 'researchCollection'))
-    throw new Failure('research.unsupported', 'Host does not provide selected page collection', true);
+  if (!supports(api, 'ResearchCollection'))
+    throw new Failure('Research.Unsupported', 'Host does not provide selected page collection', true);
   validate('ResearchCollectRequest', input);
-  return collectionReceipt(input, await api.request(route('collectResearchPage'), input), api.hostId);
+  return collectionReceipt(input, await api.request(route('CollectResearchPage'), input), api.hostId);
 }
 type Saved = { input: ResearchCollectRequest; receipt?: ResearchCollectReceipt; attempts: number };
 /** Persist intent before sending. Lost acknowledgements and reloads retry the
@@ -92,7 +92,7 @@ export class Collection {
     this.api = api;
     this.session = session;
     this.evidence = evidence;
-    this.key = `armillary.v1.research-collection.${JSON.stringify([api.hostId, session, evidence])}`;
+    this.key = `Armillary.research-collection.${JSON.stringify([api.hostId, session, evidence])}`;
   }
   saved(): Saved | null {
     let value: Saved | null;
@@ -100,17 +100,17 @@ export class Collection {
       const raw = this.storage.getItem(this.key);
       value = raw === null ? null : JSON.parse(raw);
     } catch {
-      throw new Failure('submission.storage', 'Research collection state is unreadable');
+      throw new Failure('Submission.Storage', 'Research collection state is unreadable');
     }
     if (!value) return null;
     validate('ResearchCollectRequest', value.input);
     if (
-      value.input.sessionId !== this.session ||
-      value.input.evidenceArtifactId !== this.evidence ||
+      value.input.SessionId !== this.session ||
+      value.input.EvidenceArtifactId !== this.evidence ||
       !Number.isSafeInteger(value.attempts) ||
       value.attempts < 1
     )
-      throw new Failure('submission.storage', 'Invalid research collection intent');
+      throw new Failure('Submission.Storage', 'Invalid research collection intent');
     if (value.receipt) collectionReceipt(value.input, value.receipt, this.api.hostId);
     return value;
   }
@@ -119,25 +119,25 @@ export class Collection {
       if (value) this.storage.setItem(this.key, JSON.stringify(value));
       else this.storage.removeItem(this.key);
     } catch {
-      throw new Failure('submission.storage', 'Research collection state could not be saved');
+      throw new Failure('Submission.Storage', 'Research collection state could not be saved');
     }
   }
   async send(archive?: VersionRef): Promise<ResearchCollectReceipt> {
-    if (this.busy) throw new Failure('submission.pending', 'A research collection request is in flight');
+    if (this.busy) throw new Failure('Submission.Pending', 'A research collection request is in flight');
     this.busy = true;
     try {
       let pending = this.saved();
-      if (pending && archive && !equal(pending.input.archive, archive))
-        throw new Failure('submission.pending', 'Retry the original collection before selecting another archive');
+      if (pending && archive && !equal(pending.input.Archive, archive))
+        throw new Failure('Submission.Pending', 'Retry the original collection before selecting another archive');
       if (pending?.receipt) return pending.receipt;
       if (!pending) {
-        if (!archive) throw new Failure('submission.empty', 'Select an archive');
+        if (!archive) throw new Failure('Submission.Empty', 'Select an archive');
         pending = {
           input: {
-            operationId: randomId(),
-            sessionId: this.session,
-            evidenceArtifactId: this.evidence,
-            archive: structuredClone(archive),
+            OperationId: randomId(),
+            SessionId: this.session,
+            EvidenceArtifactId: this.evidence,
+            Archive: structuredClone(archive),
           },
           attempts: 0,
         };

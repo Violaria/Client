@@ -13,93 +13,93 @@ use std::collections::BTreeMap;
 /// The attributes of every tool a Host defines, by tool name.
 #[derive(Clone, Debug, Default)]
 pub struct ToolCatalog {
-    attributes: BTreeMap<String, ToolAttributes>,
+    Attributes: BTreeMap<String, ToolAttributes>,
 }
 impl ToolCatalog {
     /// Reads the answer of the tool definitions operation.
-    pub fn parse(value: &Value) -> Result<Self> {
-        let invalid = |reason: String| Failure::new("protocol.invalid", reason);
-        let items = value
+    pub fn Parse(Value: &Value) -> Result<Self> {
+        let Invalid = |Reason: String| Failure::New("Protocol.Invalid", Reason);
+        let Items = Value
             .as_array()
-            .ok_or_else(|| invalid("Invalid tool definitions".into()))?;
-        let mut attributes = BTreeMap::new();
-        for item in items {
-            ValidateDocument("ToolDefinition", item).map_err(invalid)?;
-            let definition: ToolDefinition =
-                serde_json::from_value(item.clone()).map_err(|error| invalid(error.to_string()))?;
-            attributes.insert(definition.name, definition.attributes);
+            .ok_or_else(|| Invalid("Invalid tool definitions".into()))?;
+        let mut Attributes = BTreeMap::new();
+        for Item in Items {
+            ValidateDocument("ToolDefinition", Item).map_err(Invalid)?;
+            let Definition: ToolDefinition =
+                serde_json::from_value(Item.clone()).map_err(|Error| Invalid(Error.to_string()))?;
+            Attributes.insert(Definition.Name, Definition.Attributes);
         }
-        Ok(Self { attributes })
+        Ok(Self { Attributes })
     }
-    pub async fn load(port: &ClientPort) -> Result<Self> {
-        Self::parse(
-            &port
-                .request(Command::Host(HostCommand::ToolDefinitions))
+    pub async fn Load(Port: &ClientPort) -> Result<Self> {
+        Self::Parse(
+            &Port
+                .Request(Command::Host(HostCommand::ToolDefinitions))
                 .await?,
         )
     }
     /// The key a tool is presented under. A tool the Host does not define is
     /// presented under its own name, as the Host records such a call.
-    pub fn displayKey<'a>(&'a self, name: &'a str) -> &'a str {
-        self.attributes
-            .get(name)
-            .map_or(name, |attributes| attributes.displayKey.as_str())
+    pub fn DisplayKey<'a>(&'a self, Name: &'a str) -> &'a str {
+        self.Attributes
+            .get(Name)
+            .map_or(Name, |Attributes| Attributes.DisplayKey.as_str())
     }
     /// The name a tool is shown by: the text of its display key, or the tool
     /// name when this client has no text for the key.
     /// A worker tool that runs as a plain process says so after its name.
-    pub fn label(&self, name: &str, locale: &Locale) -> String {
-        let label = self.plainLabel(name, locale);
+    pub fn Label(&self, Name: &str, Locale: &Locale) -> String {
+        let Label = self.PlainLabel(Name, Locale);
         match self
-            .attributes
-            .get(name)
-            .and_then(|attributes| attributes.isolation.as_ref())
+            .Attributes
+            .get(Name)
+            .and_then(|Attributes| Attributes.Isolation.as_ref())
         {
-            Some(ToolIsolation::Process) => locale.t(M::ToolProcessIsolated { tool: &label }),
-            Some(ToolIsolation::Sandbox) | None => label,
+            Some(ToolIsolation::Process) => Locale.T(M::ToolProcessIsolated { Tool: &Label }),
+            Some(ToolIsolation::Sandbox) | None => Label,
         }
     }
-    fn plainLabel(&self, name: &str, locale: &Locale) -> String {
-        let message = match self.displayKey(name) {
-            "file.read" => M::ToolRead,
-            "file.inspect" => M::ToolInspectFile,
-            "file.glob" => M::ToolGlob,
-            "file.grep" => M::ToolGrep,
-            "command" => M::ToolExec,
-            "file.write" => M::ToolWrite,
-            "file.edit" | "NotebookEdit" => M::ToolEdit,
-            "dialogue.ask" => M::ToolAskUser,
-            "dialogue.enterPlan" => M::ToolEnterPlan,
-            "dialogue.exitPlan" => M::ToolExitPlan,
+    fn PlainLabel(&self, Name: &str, Locale: &Locale) -> String {
+        let Phrase = match self.DisplayKey(Name) {
+            "File.Read" => M::ToolRead,
+            "File.Inspect" => M::ToolInspectFile,
+            "File.Glob" => M::ToolGlob,
+            "File.Grep" => M::ToolGrep,
+            "Command" => M::ToolExec,
+            "File.Write" => M::ToolWrite,
+            "File.Edit" | "NotebookEdit" => M::ToolEdit,
+            "Dialogue.Ask" => M::ToolAskUser,
+            "Dialogue.EnterPlan" => M::ToolEnterPlan,
+            "Dialogue.ExitPlan" => M::ToolExitPlan,
             // The tools of folders are not in the list of the Host: their key is the name.
             "WebBrowser" => M::ToolBrowser,
             "EditorDiagnostics" => M::ToolEditor,
             "PushNotification" => M::ToolNotification,
-            _ => return name.into(),
+            _ => return Name.into(),
         };
-        locale.t(message)
+        Locale.T(Phrase)
     }
     /// Whether the results of a tool are presented as research.
-    pub fn presentsResearch(&self, name: &str) -> bool {
-        matches!(self.displayKey(name), "research.search" | "research.fetch")
+    pub fn PresentsResearch(&self, Name: &str) -> bool {
+        matches!(self.DisplayKey(Name), "Research.Search" | "Research.Fetch")
     }
 }
 
 /// The tool catalog of one Host, read when a presentation first needs it.
 pub struct ToolSource<'a> {
-    port: &'a ClientPort,
-    catalog: tokio::sync::OnceCell<ToolCatalog>,
+    Port: &'a ClientPort,
+    Catalog: tokio::sync::OnceCell<ToolCatalog>,
 }
 impl<'a> ToolSource<'a> {
-    pub fn new(port: &'a ClientPort) -> Self {
+    pub fn New(Port: &'a ClientPort) -> Self {
         Self {
-            port,
-            catalog: tokio::sync::OnceCell::new(),
+            Port,
+            Catalog: tokio::sync::OnceCell::new(),
         }
     }
-    pub async fn catalog(&self) -> Result<&ToolCatalog> {
-        self.catalog
-            .get_or_try_init(|| ToolCatalog::load(self.port))
+    pub async fn Catalog(&self) -> Result<&ToolCatalog> {
+        self.Catalog
+            .get_or_try_init(|| ToolCatalog::Load(self.Port))
             .await
     }
 }
@@ -109,82 +109,82 @@ mod Tests {
     use super::*;
     use serde_json::json;
 
-    fn definition(name: &str, displayKey: &str) -> Value {
-        json!({"name":name,"description":"","inputSchema":{},"outputSchema":{},"sideEffect":"none","implementationDigest":"a".repeat(64),"attributes":{"displayKey":displayKey,"approval":{"kind":"never"},"scope":"both","capture":true,"selfRecorded":false}})
+    fn Definition(Name: &str, DisplayKey: &str) -> Value {
+        json!({"Name":Name,"Description":"","InputSchema":{},"OutputSchema":{},"SideEffect":"None","ImplementationDigest":"a".repeat(64),"Attributes":{"DisplayKey":DisplayKey,"Approval":{"Kind":"Never"},"Scope":"Both","Capture":true,"SelfRecorded":false}})
     }
     #[test]
-    fn presentationFollowsTheDisplayKeyAndNeverTheToolName() {
-        let catalog = ToolCatalog::parse(&json!([
-            definition("Read", "file.write"),
-            definition("Lookup", "research.search"),
-            definition("WebFetch", "worker"),
+    fn PresentationFollowsTheDisplayKeyAndNeverTheToolName() {
+        let Catalog = ToolCatalog::Parse(&json!([
+            Definition("Read", "File.Write"),
+            Definition("Lookup", "Research.Search"),
+            Definition("WebFetch", "worker"),
         ]))
         .unwrap();
-        for language in crate::Registry::LANGUAGES {
-            let locale = Locale::new(language);
-            assert_eq!(catalog.label("Read", &locale), locale.t(M::ToolWrite));
-            assert_eq!(catalog.label("WebFetch", &locale), "WebFetch");
-            assert_eq!(catalog.label("Undefined", &locale), "Undefined");
-            assert_eq!(ToolCatalog::default().label("Read", &locale), "Read");
+        for Language in crate::Registry::Languages {
+            let Locale = Locale::New(Language);
+            assert_eq!(Catalog.Label("Read", &Locale), Locale.T(M::ToolWrite));
+            assert_eq!(Catalog.Label("WebFetch", &Locale), "WebFetch");
+            assert_eq!(Catalog.Label("Undefined", &Locale), "Undefined");
+            assert_eq!(ToolCatalog::default().Label("Read", &Locale), "Read");
         }
-        assert!(catalog.presentsResearch("Lookup"));
-        assert!(!catalog.presentsResearch("WebFetch"));
-        assert!(!catalog.presentsResearch("WebSearch"));
-        assert_eq!(catalog.displayKey("Undefined"), "Undefined");
+        assert!(Catalog.PresentsResearch("Lookup"));
+        assert!(!Catalog.PresentsResearch("WebFetch"));
+        assert!(!Catalog.PresentsResearch("WebSearch"));
+        assert_eq!(Catalog.DisplayKey("Undefined"), "Undefined");
     }
     #[test]
-    fn aProcessIsolatedWorkerToolIsMarkedAndASandboxedOneIsNot() {
-        let isolated = |name: &str, isolation: &str| {
-            let mut value = definition(name, "worker");
-            value["attributes"]["isolation"] = json!(isolation);
-            value
+    fn AProcessIsolatedWorkerToolIsMarkedAndASandboxedOneIsNot() {
+        let Isolated = |Name: &str, Isolation: &str| {
+            let mut Value = Definition(Name, "Worker");
+            Value["Attributes"]["Isolation"] = json!(Isolation);
+            Value
         };
-        let catalog = ToolCatalog::parse(&json!([
-            isolated("vision.read", "process"),
-            isolated("speech.read", "sandbox"),
+        let Catalog = ToolCatalog::Parse(&json!([
+            Isolated("Vision.Read", "Process"),
+            Isolated("Speech.Read", "Sandbox"),
         ]))
         .unwrap();
-        for language in crate::Registry::LANGUAGES {
-            let locale = Locale::new(language);
-            let marked = catalog.label("vision.read", &locale);
-            assert!(marked.starts_with("vision.read") && marked.len() > "vision.read".len());
+        for Language in crate::Registry::Languages {
+            let Locale = Locale::New(Language);
+            let Marked = Catalog.Label("Vision.Read", &Locale);
+            assert!(Marked.starts_with("Vision.Read") && Marked.len() > "Vision.Read".len());
             assert_eq!(
-                marked,
-                locale.t(M::ToolProcessIsolated {
-                    tool: "vision.read"
+                Marked,
+                Locale.T(M::ToolProcessIsolated {
+                    Tool: "Vision.Read"
                 })
             );
-            assert_eq!(catalog.label("speech.read", &locale), "speech.read");
+            assert_eq!(Catalog.Label("Speech.Read", &Locale), "Speech.Read");
         }
     }
     #[test]
-    fn definitionsWithoutAttributesAreRefused() {
-        let mut incomplete = definition("Read", "file.read");
-        incomplete.as_object_mut().unwrap().remove("attributes");
-        for value in [json!({}), json!([incomplete])] {
+    fn DefinitionsWithoutAttributesAreRefused() {
+        let mut Incomplete = Definition("Read", "File.Read");
+        Incomplete.as_object_mut().unwrap().remove("Attributes");
+        for Value in [json!({}), json!([Incomplete])] {
             assert_eq!(
-                ToolCatalog::parse(&value).unwrap_err().code,
-                "protocol.invalid"
+                ToolCatalog::Parse(&Value).unwrap_err().Code,
+                "Protocol.Invalid"
             );
         }
     }
     #[cfg(feature = "embedded")]
     #[tokio::test]
-    async fn embeddedHostDefinitionsCarryTheKeysThisClientLabels() {
-        let directory = tempfile::tempdir().unwrap();
-        let config = directory.path().join("host.json");
+    async fn EmbeddedHostDefinitionsCarryTheKeysThisClientLabels() {
+        let Directory = tempfile::tempdir().unwrap();
+        let Config = Directory.path().join("host.json");
         std::fs::write(
-            &config,
-            json!({"dataDir":directory.path().join("data"),"workspaces":{"w":directory.path()},"readDescription":"Read workspace text."}).to_string(),
+            &Config,
+            json!({"DataDir":Directory.path().join("data"),"Workspaces":{"w":Directory.path()},"readDescription":"Read workspace text."}).to_string(),
         )
         .unwrap();
-        let port = ClientPort::local(&config).await.unwrap();
-        let source = ToolSource::new(&port);
-        let catalog = source.catalog().await.unwrap();
-        let locale = Locale::new("en");
-        assert_eq!(catalog.displayKey("Read"), "file.read");
-        assert_eq!(catalog.label("Read", &locale), locale.t(M::ToolRead));
-        assert!(!catalog.presentsResearch("Read"));
-        port.shutdown().await;
+        let Port = ClientPort::Local(&Config).await.unwrap();
+        let Source = ToolSource::New(&Port);
+        let Catalog = Source.Catalog().await.unwrap();
+        let Locale = Locale::New("en");
+        assert_eq!(Catalog.DisplayKey("Read"), "File.Read");
+        assert_eq!(Catalog.Label("Read", &Locale), Locale.T(M::ToolRead));
+        assert!(!Catalog.PresentsResearch("Read"));
+        Port.Shutdown().await;
     }
 }

@@ -29,7 +29,7 @@ function ruleCells(rule: unknown, t: Translate): ReactNode {
     kind === 'number'
       ? [
           r.min !== undefined || r.max !== undefined ? `${text(r.min ?? '−∞')} – ${text(r.max ?? '∞')}` : '',
-          r.step !== undefined ? t('catalogStep', { step: text(r.step) }) : '',
+          r.step !== undefined ? t('catalogStep', { Step: text(r.step) }) : '',
         ]
           .filter(Boolean)
           .join(' · ')
@@ -38,9 +38,9 @@ function ruleCells(rule: unknown, t: Translate): ReactNode {
         : kind === 'boolean'
           ? ''
           : (kind === 'string' || kind === 'text') && typeof r.max === 'number'
-            ? t('catalogMaxLength', { count: r.max })
+            ? t('catalogMaxLength', { Count: r.max })
             : (kind === 'list' || kind === 'ints') && typeof r.max === 'number'
-              ? t('catalogMaxItems', { count: r.max })
+              ? t('catalogMaxItems', { Count: r.max })
               : Object.entries(r)
                   .filter(([key]) => key !== 'kind' && key !== 'initial')
                   .map(([key, value]) => `${key} ${text(value)}`)
@@ -68,14 +68,14 @@ export function ModelRecipeGuide({ context, tiles = false }: { context: Context;
   }, [open]);
   if (!layerPath(kind)) return null;
   const driver = modelDriver(kind, body, catalog),
-    support = driver?.modelRecipes,
-    parameters = support?.catalog;
+    support = driver?.ModelRecipes,
+    parameters = support?.Catalog;
   const row = (
     <>
       <div>
         <dt>{t('fieldDriver')}</dt>
         <dd>
-          {driver?.id ?? '—'}
+          {driver?.Id ?? '—'}
           {parameters && (
             <button type="button" className="quiet" onClick={() => setOpen(true)}>
               {t('modelCatalog')}
@@ -87,7 +87,7 @@ export function ModelRecipeGuide({ context, tiles = false }: { context: Context;
                 <>
                   <header className="catalog-head">
                     <h3>
-                      {t('modelCatalog')} · {driver!.id}
+                      {t('modelCatalog')} · {driver!.Id}
                     </h3>
                     <button type="button" onClick={() => setOpen(false)}>
                       {t('dismiss')}
@@ -95,13 +95,13 @@ export function ModelRecipeGuide({ context, tiles = false }: { context: Context;
                   </header>
                   <dl className="catalog-facts">
                     <dt>{t('columnProtocol')}</dt>
-                    <dd>{driver!.protocol}</dd>
+                    <dd>{driver!.Protocol}</dd>
                     <dt>{t('columnVersion')}</dt>
-                    <dd>{driver!.version}</dd>
+                    <dd>{driver!.Version}</dd>
                     <dt>ID</dt>
                     <dd>
                       <code>
-                        {parameters.id}@{parameters.revision}
+                        {parameters.Id}@{parameters.Revision}
                       </code>
                     </dd>
                   </dl>
@@ -115,7 +115,7 @@ export function ModelRecipeGuide({ context, tiles = false }: { context: Context;
                       </tr>
                     </thead>
                     <tbody>
-                      {Object.entries(parameters.parameters).map(([key, rule]) => (
+                      {Object.entries(parameters.Parameters).map(([key, rule]) => (
                         <tr key={key}>
                           <td>
                             <code>{key}</code>
@@ -135,7 +135,7 @@ export function ModelRecipeGuide({ context, tiles = false }: { context: Context;
         <div>
           <dt>{t('modelProfile')}</dt>
           <dd>
-            {support.profiles.map((p) => (
+            {support.Profiles.map((p) => (
               <span key={p} className="driver-profile" title={p}>
                 {profileName(t, p)}
               </span>

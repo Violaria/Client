@@ -4,8 +4,8 @@ import type { Api } from '../../api.ts';
 import { route } from '../../routes.ts';
 import { Failure, validate } from '../../protocol.ts';
 export async function hooks(api: Api): Promise<HookList> {
-  if (!supports(api, 'agentHooks')) throw new Failure('hook.unsupported', 'Host does not support hooks');
-  const value = await api.request(route('listHooks'));
+  if (!supports(api, 'AgentHooks')) throw new Failure('Hook.Unsupported', 'Host does not support hooks');
+  const value = await api.request(route('ListHooks'));
   validate('HookList', value);
   return value as HookList;
 }

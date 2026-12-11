@@ -5,54 +5,54 @@ use super::*;
 
 impl App {
     /// Shows the Host's permission rules.
-    pub(super) fn openPermissionRules(&mut self) {
-        self.dialog = Dialog::PermissionRules;
-        self.dialogScroll = 0;
-        self.permissionRulesView = None;
-        self.notice = self.locale.t(M::PermissionRulePending);
-        self.spawn(
+    pub(super) fn OpenPermissionRules(&mut self) {
+        self.Dialog = Dialog::PermissionRules;
+        self.DialogScroll = 0;
+        self.PermissionRulesView = None;
+        self.Notice = self.Locale.T(M::PermissionRulePending);
+        self.Spawn(
             Request::PermissionRules,
             Command::Host(HostCommand::PermissionRules),
         );
     }
     /// `/permissions` and `/permissions remove RULE`.
-    pub(super) fn permissionsCommand(&mut self, words: &[&str]) -> Handled {
-        match words {
-            [] => self.openPermissionRules(),
-            ["remove", rule] => self.spawn(
+    pub(super) fn PermissionsCommand(&mut self, Words: &[&str]) -> Handled {
+        match Words {
+            [] => self.OpenPermissionRules(),
+            ["Remove", Rule] => self.Spawn(
                 Request::PermissionRuleRemoved,
-                Command::Host(HostCommand::RemovePermissionRule((*rule).into())),
+                Command::Host(HostCommand::RemovePermissionRule((*Rule).into())),
             ),
             _ => {
-                self.notice = self.locale.t(M::PermissionRuleTerminalHelp);
+                self.Notice = self.Locale.T(M::PermissionRuleTerminalHelp);
                 return Handled::Keep;
             }
         }
         Handled::Clear
     }
     /// Shows the Run of unknown outcome; whether there is one.
-    pub(super) fn openResolution(&mut self) -> bool {
-        if self.unresolvedRun().is_none() {
+    pub(super) fn OpenResolution(&mut self) -> bool {
+        if self.UnresolvedRun().is_none() {
             return false;
         }
-        self.dialog = Dialog::Resolution;
-        self.dialogScroll = 0;
-        self.refreshSnapshot();
+        self.Dialog = Dialog::Resolution;
+        self.DialogScroll = 0;
+        self.RefreshSnapshot();
         true
     }
     /// `/resolve` and `/resolve unknown|applied|notApplied [NOTE]`.
-    pub(super) fn resolveCommand(&mut self, text: &str, words: &[&str]) -> Handled {
-        match words {
-            [] if self.openResolution() => Handled::Clear,
-            [outcome @ ("unknown" | "applied" | "notApplied"), ..]
-                if self.unresolvedRun().is_some() =>
+    pub(super) fn ResolveCommand(&mut self, Text: &str, Words: &[&str]) -> Handled {
+        match Words {
+            [] if self.OpenResolution() => Handled::Clear,
+            [Outcome @ ("Unknown" | "Applied" | "NotApplied"), ..]
+                if self.UnresolvedRun().is_some() =>
             {
-                let note = remainder(text, &["/resolve", outcome]);
-                self.resolve(outcome, (!note.is_empty()).then(|| note.to_owned()));
+                let Note = Remainder(Text, &["/resolve", Outcome]);
+                self.Resolve(Outcome, (!Note.is_empty()).then(|| Note.to_owned()));
                 Handled::Clear
             }
             _ => {
-                self.notice = self.locale.t(match self.unresolvedRun() {
+                self.Notice = self.Locale.T(match self.UnresolvedRun() {
                     Some(_) => M::RunResolveHelp,
                     None => M::RunResolveNone,
                 });
@@ -61,24 +61,24 @@ impl App {
         }
     }
     /// Says what became of the calls of unknown outcome.
-    pub(super) fn resolve(&mut self, outcome: &str, note: Option<String>) {
-        let Some(run) = self
-            .unresolvedRun()
-            .and_then(|run| run["id"].as_str())
+    pub(super) fn Resolve(&mut self, Outcome: &str, Note: Option<String>) {
+        let Some(Run) = self
+            .UnresolvedRun()
+            .and_then(|Run| Run["Id"].as_str())
             .map(str::to_owned)
         else {
             return;
         };
-        self.spawn(
+        self.Spawn(
             Request::Operation,
             Command::Session(SessionCommand::Resolve {
-                run,
-                resolution: ArmillaryProtocol::RunResolution {
-                    outcome: outcome.into(),
-                    note,
+                Run,
+                Resolution: ArmillaryProtocol::RunResolution {
+                    Outcome: Outcome.into(),
+                    Note,
                 },
             }),
         );
-        self.dialog = Dialog::None;
+        self.Dialog = Dialog::None;
     }
 }

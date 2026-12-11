@@ -59,8 +59,8 @@ export function ApiKey({
   async function load() {
     if (!reference) return;
     const state = await send<GatewayCredentialStatus>(api, {
-      operation: 'credentials/status',
-      input: { secretRef: reference },
+      operation: 'Credentials/Status',
+      input: { SecretRef: reference },
     });
     if (mounted.current) setStatus(state);
   }
@@ -76,11 +76,11 @@ export function ApiKey({
     try {
       const result = await writer.write(
         api,
-        { secretRef: reference, operationId: operation, expectedRevision: status?.revision ?? 0 },
+        { secretRef: reference, operationId: operation, expectedRevision: status?.Revision ?? 0 },
         value,
       );
       if (!mounted.current) return;
-      setStatus(result.status);
+      setStatus(result.Status);
       setOperation(operationId());
       setEditing(false);
       if (secretRef !== reference) use(reference);
@@ -92,23 +92,23 @@ export function ApiKey({
       if (mounted.current) setBusy(false);
     }
   }
-  const writable = supports(api, 'managedModelCredentials') && managed && status?.writable !== false;
+  const writable = supports(api, 'ManagedModelCredentials') && managed && status?.Writable !== false;
   const state = (
     <>
       {!reference ? (
         <span className="muted">{t('apiKeyNeedsId')}</span>
       ) : !managed ? (
-        <span className="muted">{t('apiKeyFile', { name: reference })}</span>
+        <span className="muted">{t('apiKeyFile', { Name: reference })}</span>
       ) : (
         status && (
-          <span className={`tag ${status.ready ? 'good' : 'wait'}`}>
-            {t(status.ready ? 'apiKeySet' : 'apiKeyMissing')}
+          <span className={`tag ${status.Ready ? 'good' : 'wait'}`}>
+            {t(status.Ready ? 'apiKeySet' : 'apiKeyMissing')}
           </span>
         )
       )}
       {reference && writable && status && !editing && (
         <button type="button" onClick={() => setEditing(true)}>
-          {t(status?.ready ? 'apiKeyChange' : 'apiKeyEnter')}
+          {t(status?.Ready ? 'apiKeyChange' : 'apiKeyEnter')}
         </button>
       )}
     </>

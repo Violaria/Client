@@ -55,7 +55,7 @@ export function GatewayForm({
   /** Saves a Host configuration, such as a model binding, in place of a gateway publication. */
   submit?: { type: string; publish: (next: Data) => Promise<Data> };
 }) {
-  const opened = JSON.stringify({ ...value, revision: expected + 1 }, null, 2);
+  const opened = JSON.stringify({ ...value, Revision: expected + 1 }, null, 2);
   const [text, setText] = useState(opened);
   const [buffers, setBuffers] = useState<Record<string, Buffer>>({});
   const [json, setJson] = useState(false);
@@ -88,7 +88,7 @@ export function GatewayForm({
       const updated = put(body, path, next);
       change(updated, path);
       // Switching a route on or off takes effect at once.
-      if (kind === 'routes' && path.length === 1 && path[0] === 'enabled')
+      if (kind === 'Routes' && path.length === 1 && path[0] === 'Enabled')
         void save(JSON.stringify(updated, null, 2), true);
     },
     buffer: (path, input, type) =>
@@ -109,9 +109,9 @@ export function GatewayForm({
   };
   // Candidates that all name models are edited as model choices.
   const models =
-    kind === 'routes' &&
-    Array.isArray(body?.candidates) &&
-    body.candidates.every((c) => object(c) && object(c.target) && c.target.kind === 'model');
+    kind === 'Routes' &&
+    Array.isArray(body?.Candidates) &&
+    body.Candidates.every((c) => object(c) && object(c.Target) && c.Target.Kind === 'Model');
   const root = {
     $defs: models
       ? { ...configDefinitions, GatewayTargetRef: { $ref: '#/$defs/GatewayModelTargetRef' } }
@@ -121,10 +121,10 @@ export function GatewayForm({
   async function save(current = text, instant = false) {
     setBusy(true);
     try {
-      const draft = { kind: 'instances', text: current, buffers, expected: String(expected), mode: 'form' } as Draft;
-      const next: Data = { ...materialize(draft), revision: expected + 1 };
+      const draft = { kind: 'Instances', text: current, buffers, expected: String(expected), mode: 'form' } as Draft;
+      const next: Data = { ...materialize(draft), Revision: expected + 1 };
       // A route saved under another name: a draft takes the name's next revision, a saved route is renamed.
-      const renamed = kind === 'routes' && typeof next.id === 'string' && next.id !== value.id;
+      const renamed = kind === 'Routes' && typeof next.Id === 'string' && next.Id !== value.Id;
       const routes = routing(api);
       const published = submit
         ? await submit.publish(next)
@@ -132,13 +132,13 @@ export function GatewayForm({
           ? await send<Data>(api, publication(kind, next, expected, operationId()))
           : fresh
             ? await (async () => {
-                const last = await routes.lastRevision(String(next.id));
-                return send<Data>(api, publication(kind, { ...next, revision: last + 1 }, last, operationId()));
+                const last = await routes.lastRevision(String(next.Id));
+                return send<Data>(api, publication(kind, { ...next, Revision: last + 1 }, last, operationId()));
               })()
-            : await routes.rename({ ...next, id: value.id, revision: expected }, String(next.id));
+            : await routes.rename({ ...next, Id: value.Id, Revision: expected }, String(next.Id));
       toast(t('configPublished'));
       // A gateway publication answers with the configuration and its kind.
-      saved(object(published.value) && typeof published.kind === 'string' ? published.value : published);
+      saved(object(published.Value) && typeof published.Kind === 'string' ? published.Value : published);
     } catch (error) {
       if (instant) setText(opened);
       report(error);
@@ -162,14 +162,14 @@ export function GatewayForm({
       </header>
       {json || !context ? (
         <CodeEditor value={text} onChange={setText} t={t} />
-      ) : kind === 'routes' ? (
+      ) : kind === 'Routes' ? (
         <RouteFields context={context} root={root} t={t} />
       ) : (
         <Fields
           context={context}
           schema={{ $ref: `#/$defs/${submit?.type ?? gatewayConfigTypes[kind as keyof typeof gatewayConfigTypes]}` }}
           root={root}
-          omit={[...(expected > 0 ? ['id'] : []), ...omit]}
+          omit={[...(expected > 0 ? ['Id'] : []), ...omit]}
         />
       )}
     </section>

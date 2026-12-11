@@ -34,28 +34,28 @@ export function SessionRow({
   choose: (id: string) => void;
 }) {
   const row = useRef<HTMLButtonElement>(null);
-  const title = useSessionTitle(api, session.id, row, currentTitle);
-  const name = title || session.worktree?.name || session.recipe.id;
+  const title = useSessionTitle(api, session.Id, row, currentTitle);
+  const name = title || session.Worktree?.Name || session.Recipe.Id;
   return (
     <button
       ref={row}
       className={selected ? 'session chosen' : 'session'}
       aria-current={selected ? 'page' : undefined}
       draggable
-      onDragStart={(event) => dragView(event, { kind: 'session', session: session.id })}
-      onClick={() => choose(session.id)}
-      title={name + ' · ' + place(session) + ' · ' + session.id + ' · ' + formatDate(session.createdAt)}
+      onDragStart={(event) => dragView(event, { kind: 'session', session: session.Id })}
+      onClick={() => choose(session.Id)}
+      title={name + ' · ' + place(session) + ' · ' + session.Id + ' · ' + formatDate(session.CreatedAt)}
     >
       <strong>
         {mark && (
-          <i className="session-mark" data-kind={mark} role="img" aria-label={t('attentionKind', { kind: mark })} />
+          <i className="session-mark" data-kind={mark} role="img" aria-label={t('attentionKind', { Kind: mark })} />
         )}
         {name}
       </strong>
-      {session.tags?.map((tag) => (
+      {session.Tags?.map((tag) => (
         <span key={tag}>#{tag}</span>
       ))}
-      {session.state !== 'active' && <span>{stateText(t, session.state)}</span>}
+      {session.State !== 'Active' && <span>{stateText(t, session.State)}</span>}
     </button>
   );
 }

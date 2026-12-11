@@ -17,17 +17,17 @@ export function Artifacts({
   report: (error: unknown) => void;
 }) {
   const c = useArtifacts(api, session, report),
-    unique = [...new Map(items.map((ref) => [ref.id, ref])).values()];
+    unique = [...new Map(items.map((ref) => [ref.Id, ref])).values()];
   // The record a call keeps beside its pictures is in the details of the call.
-  const media = unique.filter((ref) => ref.mediaType !== 'application/json');
+  const media = unique.filter((ref) => ref.MediaType !== 'application/json');
   return (
     <div className="artifact-actions">
       {(media.length ? media : unique).map((ref) => (
-        <div key={ref.id} className="artifact">
+        <div key={ref.Id} className="artifact">
           <Preview api={api} session={session} artifact={ref} t={t} report={report} />
           <div className="artifact-foot">
-            <span title={ref.id}>
-              {ref.mediaType.split('/').at(-1)!.toUpperCase()} · {size(Number(ref.size))}
+            <span title={ref.Id}>
+              {ref.MediaType.split('/').at(-1)!.toUpperCase()} · {size(Number(ref.Size))}
             </span>
             <button disabled={c.busy} onClick={() => void c.download(ref)}>
               {t('artifactDownload')}
@@ -59,16 +59,16 @@ function Preview({
   report: (error: unknown) => void;
 }) {
   // A link may name the picture it opens.
-  const [open, setOpen] = useState(() => new URLSearchParams(location.search).get('artifact') === artifact.id);
+  const [open, setOpen] = useState(() => new URLSearchParams(location.search).get('artifact') === artifact.Id);
   function close() {
     const address = new URL(location.href);
     address.searchParams.delete('artifact');
     history.replaceState(history.state, '', address);
     setOpen(false);
   }
-  const image = IMAGES.includes(artifact.mediaType);
-  const audio = artifact.mediaType === 'audio/wav';
-  const video = artifact.mediaType === 'video/mp4';
+  const image = IMAGES.includes(artifact.MediaType);
+  const audio = artifact.MediaType === 'audio/wav';
+  const video = artifact.MediaType === 'video/mp4';
   const shown = image || audio || video;
   const { url, failed } = useArtifactUrl(api, session, artifact, shown, report);
   if (!shown || failed) return null;
@@ -133,7 +133,7 @@ function useArtifactUrl(
       cancelled = true;
       if (mediaUrl) URL.revokeObjectURL(mediaUrl);
     };
-  }, [api, artifact.id, enabled, report, session]);
+  }, [api, artifact.Id, enabled, report, session]);
   return { url, failed };
 }
 
@@ -161,8 +161,8 @@ export function Attachments({
   return (
     <ul className="message-attachments" aria-label={t('messageAttachments')}>
       {shown.map((ref) => (
-        <li key={ref.id}>
-          {IMAGES.includes(ref.mediaType) ? (
+        <li key={ref.Id}>
+          {IMAGES.includes(ref.MediaType) ? (
             <Thumbnail api={api} session={session} artifact={ref} t={t} report={report} />
           ) : (
             <FileChip api={api} session={session} artifact={ref} t={t} report={report} />
@@ -172,8 +172,8 @@ export function Attachments({
       {items.length > shown.length && (
         <li className="message-attachments-more">
           {t('messageAttachmentsMore', {
-            count: items.length - shown.length,
-            countText: String(items.length - shown.length),
+            Count: items.length - shown.length,
+            CountText: String(items.length - shown.length),
           })}
         </li>
       )}
@@ -238,9 +238,9 @@ function FileChip({
     }
   }
   return (
-    <button className="attachment-chip" title={artifact.id} disabled={busy} onClick={() => void open()}>
+    <button className="attachment-chip" title={artifact.Id} disabled={busy} onClick={() => void open()}>
       <span className="attachment-badge" aria-hidden="true">
-        {badge(artifact.mediaType)}
+        {badge(artifact.MediaType)}
       </span>
       <span>{busy ? t('loading') : describe(artifact)}</span>
     </button>
@@ -251,12 +251,12 @@ function badge(mediaType: string) {
 }
 /** The type, the dimensions or length, and the size of an artifact. */
 function describe(artifact: ArtifactRef) {
-  const metadata = (artifact.metadata ?? {}) as Record<string, unknown>;
-  const parts = [badge(artifact.mediaType)];
-  if (typeof metadata.width === 'number' && typeof metadata.height === 'number')
-    parts.push(`${metadata.width}×${metadata.height}`);
-  if (typeof metadata.durationMs === 'number') parts.push(duration(metadata.durationMs));
-  parts.push(size(Number(artifact.size)));
+  const metadata = (artifact.Metadata ?? {}) as Record<string, unknown>;
+  const parts = [badge(artifact.MediaType)];
+  if (typeof metadata.Width === 'number' && typeof metadata.Height === 'number')
+    parts.push(`${metadata.Width}×${metadata.Height}`);
+  if (typeof metadata.DurationMs === 'number') parts.push(duration(metadata.DurationMs));
+  parts.push(size(Number(artifact.Size)));
   return parts.join(' · ');
 }
 function duration(milliseconds: number) {

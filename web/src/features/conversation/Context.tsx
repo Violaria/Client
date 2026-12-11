@@ -11,36 +11,36 @@ export function ContextMeasurementView({
   t: Translate;
 }) {
   const used = Math.min(
-    value.effectiveContextTokens,
-    value.inputTokens + (value.sequenceOutputTokens ?? value.reservedOutputTokens),
+    value.EffectiveContextTokens,
+    value.InputTokens + (value.SequenceOutputTokens ?? value.ReservedOutputTokens),
   );
   return (
     <aside className="context-measurement" aria-label={t('contextLast')}>
       <strong>{t('contextLast')}</strong> ·{' '}
       {t(
-        value.source === 'vllmTokenize'
+        value.Source === 'VllmTokenize'
           ? 'contextSourceVllm'
-          : value.source === 'vllmRender'
+          : value.Source === 'VllmRender'
             ? 'contextSourceVllmRender'
-            : value.source === 'vllmRenderLowerBound'
+            : value.Source === 'VllmRenderLowerBound'
               ? 'contextSourceVllmLowerBound'
-              : value.source === 'providerCount'
+              : value.Source === 'ProviderCount'
                 ? 'contextSourceProvider'
                 : 'contextSourceEstimate',
       )}
       <p>
         {t('contextDetail', {
-          input: (value.source === 'vllmRenderLowerBound' ? '≥ ' : '') + String(value.inputTokens),
-          output: String(value.sequenceOutputTokens ?? value.reservedOutputTokens),
-          limit: String(value.effectiveContextTokens),
-          remaining: String(value.remainingInputTokens),
+          Input: (value.Source === 'VllmRenderLowerBound' ? '≥ ' : '') + String(value.InputTokens),
+          Output: String(value.SequenceOutputTokens ?? value.ReservedOutputTokens),
+          Limit: String(value.EffectiveContextTokens),
+          Remaining: String(value.RemainingInputTokens),
         })}
       </p>
       <meter
         className="context-occupancy"
         aria-label={t('contextOccupancy')}
         min={0}
-        max={value.effectiveContextTokens}
+        max={value.EffectiveContextTokens}
         value={used}
       />
       {composition && (
@@ -49,36 +49,52 @@ export function ContextMeasurementView({
           <dl>
             <div>
               <dt>{t('prompt')}</dt>
-              <dd>{composition.systemBytes}</dd>
+              <dd>{composition.SystemBytes}</dd>
             </div>
             <div>
               <dt>{t('contextMessageBytes')}</dt>
-              <dd>{composition.messageBytes}</dd>
+              <dd>{composition.MessageBytes}</dd>
             </div>
             <div>
               <dt>{t('contextToolExchangeBytes')}</dt>
-              <dd>{composition.toolExchangeBytes}</dd>
+              <dd>{composition.ToolExchangeBytes}</dd>
             </div>
             <div>
               <dt>{t('contextToolDefinitionBytes')}</dt>
-              <dd>{composition.toolDefinitionBytes}</dd>
+              <dd>{composition.ToolDefinitionBytes}</dd>
             </div>
+            {composition.ToolBytes && Object.keys(composition.ToolBytes).length > 0 && (
+              <div className="context-tool-sizes">
+                <dt>{t('contextToolSizes')}</dt>
+                <dd>
+                  <ol>
+                    {Object.entries(composition.ToolBytes)
+                      .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+                      .map(([name, bytes]) => (
+                        <li key={name}>
+                          <code>{name}</code> <span>{bytes}</span>
+                        </li>
+                      ))}
+                  </ol>
+                </dd>
+              </div>
+            )}
           </dl>
         </details>
       )}
-      {value.compaction && (
+      {value.Compaction && (
         <p>
           {t('contextCompaction', {
-            window: tokenLabel(value.compaction.windowTokens),
-            source: t(compactionSources[value.compaction.source]),
-            trigger: tokenLabel(value.compaction.triggerTokens),
+            Window: tokenLabel(value.Compaction.WindowTokens),
+            Source: t(compactionSources[value.Compaction.Source]),
+            Trigger: tokenLabel(value.Compaction.TriggerTokens),
           })}
         </p>
       )}
-      {value.sequenceOutputTokens !== undefined && (
-        <p>{t('contextAggregate', { tokens: String(value.reservedOutputTokens) })}</p>
+      {value.SequenceOutputTokens !== undefined && (
+        <p>{t('contextAggregate', { Tokens: String(value.ReservedOutputTokens) })}</p>
       )}
-      {!value.fits && <p role="status">{t('contextBlocked')}</p>}
+      {!value.Fits && <p role="status">{t('contextBlocked')}</p>}
     </aside>
   );
 }

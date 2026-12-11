@@ -1,4 +1,4 @@
-use crate::App::Submission::{CronSubmission, cronDirectory};
+use crate::App::Submission::{CronDirectory, CronSubmission};
 use crate::{
     Locale,
     Ports::{ClientPort, Command, CronCommand, SessionCommand},
@@ -6,137 +6,138 @@ use crate::{
 };
 use ArmillaryProtocol::{SessionCronRequest, ValidateDocument};
 use serde_json::{Value, json};
-pub fn request(bytes: &[u8]) -> Result<SessionCronRequest> {
-    if bytes.len() > 131072 {
-        return Err(Failure::new(
-            "argument.file",
+pub fn Request(Bytes: &[u8]) -> Result<SessionCronRequest> {
+    if Bytes.len() > 131072 {
+        return Err(Failure::New(
+            "Argument.File",
             "Cron request exceeds 128 KiB",
         ));
     }
-    let value: Value = serde_json::from_slice(bytes)
-        .map_err(|error| Failure::new("argument.json", error.to_string()))?;
-    ValidateDocument("SessionCronRequest", &value).map_err(|error| Failure::new("argument.json", error))?;
-    serde_json::from_value(value).map_err(|error| Failure::new("argument.json", error.to_string()))
+    let Value: Value = serde_json::from_slice(Bytes)
+        .map_err(|Error| Failure::New("Argument.Json", Error.to_string()))?;
+    ValidateDocument("SessionCronRequest", &Value)
+        .map_err(|Error| Failure::New("Argument.Json", Error))?;
+    serde_json::from_value(Value).map_err(|Error| Failure::New("Argument.Json", Error.to_string()))
 }
-pub use ArmillaryClient::ResponseIdentity::ValidateCronResponse as validateResponse;
-pub fn format(value: &Value, locale: &Locale) -> Result<String> {
-    Ok(crate::Views::Resources::crons(value, locale, None)?.unstyled())
+pub use ArmillaryClient::ResponseIdentity::ValidateCronResponse as ValidateResponse;
+pub fn Format(Value: &Value, Locale: &Locale) -> Result<String> {
+    Ok(crate::Views::Resources::Crons(Value, Locale, None)?.Unstyled())
 }
 
-pub async fn execute(
-    client: &ClientPort,
-    noun: &clap::ArgMatches,
-    session: &str,
-    scope: &str,
+pub async fn Execute(
+    Client: &ClientPort,
+    Noun: &clap::ArgMatches,
+    Session: &str,
+    Scope: &str,
 ) -> Result<Value> {
-    let (verb, arguments) = noun
+    let (Verb, Arguments) = Noun
         .subcommand()
-        .ok_or_else(|| Failure::new("argument.command", "Cron operation required"))?;
-    let session = session.to_owned();
-    if matches!(verb, "create" | "retry" | "pending") {
-        let submission = CronSubmission::open(&cronDirectory()?, scope, &session)?;
-        if verb == "pending" {
-            return Ok(json!({"pending":submission.pending()?}));
+        .ok_or_else(|| Failure::New("Argument.Command", "Cron operation required"))?;
+    let Session = Session.to_owned();
+    if matches!(Verb, "Create" | "Retry" | "Pending") {
+        let Submission = CronSubmission::Open(&CronDirectory()?, Scope, &Session)?;
+        if Verb == "Pending" {
+            return Ok(json!({"Pending":Submission.Pending()?}));
         }
-        let pending = if verb == "retry" {
-            submission
-                .pending()?
-                .ok_or_else(|| Failure::new("submission.empty", "No pending Cron submission"))?
+        let Pending = if Verb == "Retry" {
+            Submission
+                .Pending()?
+                .ok_or_else(|| Failure::New("Submission.Empty", "No pending Cron submission"))?
         } else {
-            let bytes = tokio::fs::read(arguments.get_one::<String>("file").expect("required"))
+            let Bytes = tokio::fs::read(Arguments.get_one::<String>("File").expect("required"))
                 .await
-                .map_err(|error| Failure::new("argument.file", error.to_string()))?;
-            submission.prepare(
-                request(&bytes)?,
-                arguments.get_one::<String>("key").cloned(),
+                .map_err(|Error| Failure::New("Argument.File", Error.to_string()))?;
+            Submission.Prepare(
+                Request(&Bytes)?,
+                Arguments.get_one::<String>("Key").cloned(),
             )?
         };
-        return submission.submit(client, &pending).await;
+        return Submission.Submit(Client, &Pending).await;
     }
-    let id = || arguments.get_one::<String>("id").expect("required").clone();
-    let operation = match verb {
-        "list" => CronCommand::List { session },
-        "get" => CronCommand::Get { session, id: id() },
-        "delete" => CronCommand::Delete { session, id: id() },
-        "decide" => CronCommand::Decide {
-            session,
-            id: id(),
-            action: arguments
-                .get_one::<String>("action")
+    let Id = || Arguments.get_one::<String>("Id").expect("required").clone();
+    let Operation = match Verb {
+        "List" => CronCommand::List { Session },
+        "Get" => CronCommand::Get { Session, Id: Id() },
+        "Delete" => CronCommand::Delete { Session, Id: Id() },
+        "Decide" => CronCommand::Decide {
+            Session,
+            Id: Id(),
+            Action: Arguments
+                .get_one::<String>("Action")
                 .expect("required")
                 .clone(),
         },
-        "fires" => CronCommand::Fires {
-            session,
-            id: id(),
-            before: arguments
-                .get_one::<String>("before")
-                .map(|cursor| cursor.parse())
+        "Fires" => CronCommand::Fires {
+            Session,
+            Id: Id(),
+            Before: Arguments
+                .get_one::<String>("Before")
+                .map(|Cursor| Cursor.parse())
                 .transpose()
-                .map_err(|_| Failure::new("argument.number", "Invalid cursor"))?,
+                .map_err(|_| Failure::New("Argument.Number", "Invalid cursor"))?,
         },
-        _ => return Err(Failure::new("argument.command", "Unknown Cron operation")),
+        _ => return Err(Failure::New("Argument.Command", "Unknown Cron operation")),
     };
-    client.request(Command::Cron(operation)).await
+    Client.Request(Command::Cron(Operation)).await
 }
 /// A foreground local process owns its scheduled work after the initiating Run ends.
-pub async fn foregroundWork(client: &ClientPort, session: &str) -> Result<bool> {
-    if !client.isLocal() {
+pub async fn ForegroundWork(Client: &ClientPort, Session: &str) -> Result<bool> {
+    if !Client.IsLocal() {
         return Ok(false);
     }
-    let snapshot = client
-        .request(Command::Session(SessionCommand::Snapshot(session.into())))
+    let Snapshot = Client
+        .Request(Command::Session(SessionCommand::Snapshot(Session.into())))
         .await?;
-    if snapshot["session"]["state"] != "active" {
+    if Snapshot["Session"]["State"] != "Active" {
         return Ok(false);
     }
-    if snapshot["runs"].as_array().is_some_and(|runs| {
-        runs.iter().any(|run| {
+    if Snapshot["Runs"].as_array().is_some_and(|Runs| {
+        Runs.iter().any(|Run| {
             matches!(
-                run["state"].as_str(),
-                Some("queued" | "running" | "awaitingPermission")
+                Run["State"].as_str(),
+                Some("Queued" | "Running" | "AwaitingPermission")
             )
         })
     }) {
         return Ok(true);
     }
-    if crate::Registry::Feature::SessionAgents.providedBy(&client.discover().await?) {
-        let agents = client
-            .request(Command::Agent(Box::new(crate::Ports::AgentCommand::List {
-                session: session.into(),
+    if crate::Registry::Feature::SessionAgents.ProvidedBy(&Client.Discover().await?) {
+        let Agents = Client
+            .Request(Command::Agent(Box::new(crate::Ports::AgentCommand::List {
+                Session: Session.into(),
             })))
             .await?;
-        if agents["items"].as_array().is_some_and(|items| {
-            items.iter().any(|agent| {
+        if Agents["Items"].as_array().is_some_and(|Items| {
+            Items.iter().any(|Agent| {
                 matches!(
-                    agent["execution"]["state"].as_str(),
-                    Some("queued" | "running" | "waitingApproval" | "paused")
+                    Agent["Execution"]["State"].as_str(),
+                    Some("Queued" | "Running" | "WaitingApproval" | "Paused")
                 )
             })
         }) {
             return Ok(true);
         }
     }
-    let inputs = client
-        .request(Command::Input(crate::Ports::InputCommand::List {
-            session: session.into(),
+    let Inputs = Client
+        .Request(Command::Input(crate::Ports::InputCommand::List {
+            Session: Session.into(),
         }))
         .await?;
-    if inputs.get("blockedReason").is_some() {
+    if Inputs.get("BlockedReason").is_some() {
         return Ok(false);
     }
-    let list = client
-        .request(Command::Cron(CronCommand::List {
-            session: session.into(),
+    let List = Client
+        .Request(Command::Cron(CronCommand::List {
+            Session: Session.into(),
         }))
         .await?;
-    if list["items"]
+    if List["Items"]
         .as_array()
-        .is_some_and(|items| items.iter().any(|task| task["state"] == "scheduled"))
+        .is_some_and(|Items| Items.iter().any(|Task| Task["State"] == "Scheduled"))
     {
         return Ok(true);
     }
-    Ok(inputs["pending"]
+    Ok(Inputs["Pending"]
         .as_array()
-        .is_some_and(|items| items.iter().any(|input| input.get("source").is_some())))
+        .is_some_and(|Items| Items.iter().any(|Input| Input.get("Source").is_some())))
 }

@@ -2,428 +2,428 @@
 //! global options, a noun's help its verbs, a verb's help its arguments and
 //! its own options. The argument parser only parses.
 use super::{
-    Arguments::GLOBALS,
-    Commands::{Accepts, COMMANDS, CommandSpec, Form, Group, NOUNS, Noun, Parameter},
+    Arguments::Globals,
+    Commands::{Accepts, CommandSpec, Commands, Form, Group, Noun, NounTable, Parameter},
 };
 use crate::{
     Locale,
     Messages::Message as M,
-    Present::{Role, Row, Text, dim, plain, span, width},
+    Present::{Dim, Plain, Role, Row, Span, Text, Width},
 };
 
-const PROGRAM: &str = "armillary";
-const INDENT: &str = "  ";
-const GUTTER: usize = 2;
+const Program: &str = "armillary";
+const Indent: &str = "  ";
+const Gutter: usize = 2;
 /// Choices beyond this many are listed on their own row.
-const INLINE_CHOICES: usize = 6;
+const InlineChoices: usize = 6;
 
 /// The words that stand for a noun and a verb.
-pub(super) const SHORTCUTS: &[(&str, [&str; 2])] = &[
-    ("update", ["client", "update"]),
-    ("upgrade", ["client", "update"]),
-    ("ssh", ["project", "ssh"]),
+pub(super) const ShortcutRows: &[(&str, [&str; 2])] = &[
+    ("Update", ["Client", "Update"]),
+    ("Upgrade", ["Client", "Update"]),
+    ("Ssh", ["Project", "Ssh"]),
 ];
 /// The positions of the words of a command line that are neither options nor
 /// the values of global options. Arguments after `--` are values.
-fn words(arguments: &[String]) -> impl Iterator<Item = usize> {
-    let mut tokens = arguments
+pub(super) fn Words(Arguments: &[String]) -> impl Iterator<Item = usize> {
+    let mut Tokens = Arguments
         .iter()
         .enumerate()
         .skip(1)
-        .take_while(|(_, token)| *token != "--");
+        .take_while(|(_, Token)| *Token != "--");
     std::iter::from_fn(move || {
-        while let Some((index, token)) = tokens.next() {
-            if let Some(name) = token.strip_prefix("--") {
+        while let Some((Index, Token)) = Tokens.next() {
+            if let Some(Name) = Token.strip_prefix("--") {
                 // A global option written apart from its value takes the next token.
-                if GLOBALS
+                if Globals
                     .iter()
-                    .any(|global| global.value && global.name == name)
+                    .any(|Global| Global.Value && Global.Name == Name)
                 {
-                    tokens.next();
+                    Tokens.next();
                 }
-            } else if !token.starts_with('-') {
-                return Some(index);
+            } else if !Token.starts_with('-') {
+                return Some(Index);
             }
         }
         None
     })
 }
 /// A command line with the shortcut it begins with written in full.
-pub(super) fn written(mut arguments: Vec<String>) -> Vec<String> {
-    let first = words(&arguments).next();
-    if let Some(index) = first
-        && let Some((_, full)) = SHORTCUTS
+pub(super) fn Written(mut Arguments: Vec<String>) -> Vec<String> {
+    let First = Words(&Arguments).next();
+    if let Some(Index) = First
+        && let Some((_, Full)) = ShortcutRows
             .iter()
-            .find(|(shortcut, _)| *shortcut == arguments[index])
+            .find(|(Shortcut, _)| Shortcut.eq_ignore_ascii_case(&Arguments[Index]))
     {
-        arguments.splice(index..=index, full.map(str::to_owned));
+        Arguments.splice(Index..=Index, Full.map(str::to_owned));
     }
-    arguments
+    super::Spelling::Line(Arguments)
 }
 /// The noun and the verb a command line reaches, read without parsing it,
 /// so that help and a refused line can name the command the person meant.
 /// Arguments after `--` are values.
-pub(super) fn reached(
-    arguments: &[String],
+pub(super) fn Reached(
+    Arguments: &[String],
 ) -> (Option<&'static Noun>, Option<&'static CommandSpec>) {
-    let mut words = words(arguments).map(|index| arguments[index].as_str());
-    let Some(entry) = words
+    let mut Words = Words(Arguments).map(|Index| Arguments[Index].as_str());
+    let Some(Entry) = Words
         .next()
-        .and_then(|word| NOUNS.iter().find(|entry| entry.name == word))
+        .and_then(|Word| NounTable.iter().find(|Entry| Entry.Name == Word))
     else {
         return (None, None);
     };
-    let verb = words
+    let Verb = Words
         .next()
-        .and_then(|word| super::Commands::find(entry.name, word));
-    (Some(entry), verb)
+        .and_then(|Word| super::Commands::Find(Entry.Name, Word));
+    (Some(Entry), Verb)
 }
 /// Whether a command line asks for help.
-pub(super) fn requested(arguments: &[String]) -> bool {
-    arguments
+pub(super) fn Requested(Arguments: &[String]) -> bool {
+    Arguments
         .iter()
         .skip(1)
-        .take_while(|argument| *argument != "--")
-        .any(|argument| argument == "--help" || argument == "-h")
+        .take_while(|Argument| *Argument != "--")
+        .any(|Argument| Argument == "--Help" || Argument == "-h")
 }
 /// Help for the command a line reaches.
-pub(super) fn of(locale: &Locale, arguments: &[String]) -> Text {
-    match reached(arguments) {
-        (_, Some(command)) => verb(locale, command),
-        (Some(entry), None) => noun(locale, entry),
-        (None, _) => root(locale),
+pub(super) fn Of(Locale: &Locale, Arguments: &[String]) -> Text {
+    match Reached(Arguments) {
+        (_, Some(Command)) => Verb(Locale, Command),
+        (Some(Entry), None) => Noun(Locale, Entry),
+        (None, _) => Root(Locale),
     }
 }
 
-fn placeholder(parameter: &Parameter) -> String {
-    if parameter.required {
-        format!("<{}>", parameter.name)
+fn Placeholder(Parameter: &Parameter) -> String {
+    if Parameter.Required {
+        format!("<{}>", Parameter.Name)
     } else {
-        format!("[{}]", parameter.name)
+        format!("[{}]", Parameter.Name)
     }
 }
-fn positional(parameter: &Parameter) -> bool {
-    matches!(parameter.form, Form::Positional)
+fn Positional(Parameter: &Parameter) -> bool {
+    matches!(Parameter.Form, Form::Positional)
 }
 /// An option as it is written: its name, and its value's name when it takes one.
-fn optionText(parameter: &Parameter) -> String {
-    match parameter.form {
-        Form::Flag => format!("--{}", parameter.name),
+fn OptionText(Parameter: &Parameter) -> String {
+    match Parameter.Form {
+        Form::Flag => format!("--{}", Parameter.Name),
         // Control values are written `--set name=value`; `--control` stays accepted.
-        Form::Repeated if parameter.name == "control" => "--set, --control <control>".into(),
-        _ => format!("--{0} <{0}>", parameter.name),
+        Form::Repeated if Parameter.Name == "Control" => "--Set, --Control <Control>".into(),
+        _ => format!("--{0} <{0}>", Parameter.Name),
     }
 }
 /// The arguments of a command on one line: positional arguments in order,
 /// then required options, then a marker when optional ones exist.
-fn signature(locale: &Locale, command: &CommandSpec) -> String {
-    let mut parts: Vec<String> = command
-        .parameters
+fn Signature(Locale: &Locale, Command: &CommandSpec) -> String {
+    let mut Parts: Vec<String> = Command
+        .Parameters
         .iter()
-        .filter(|parameter| positional(parameter))
-        .map(placeholder)
+        .filter(|Parameter| Positional(Parameter))
+        .map(Placeholder)
         .collect();
-    parts.extend(
-        command
-            .parameters
+    Parts.extend(
+        Command
+            .Parameters
             .iter()
-            .filter(|parameter| !positional(parameter) && parameter.required)
-            .map(optionText),
+            .filter(|Parameter| !Positional(Parameter) && Parameter.Required)
+            .map(OptionText),
     );
-    if command
-        .parameters
+    if Command
+        .Parameters
         .iter()
-        .any(|parameter| !positional(parameter) && !parameter.required)
+        .any(|Parameter| !Positional(Parameter) && !Parameter.Required)
     {
-        parts.push(format!("[{}]", locale.t(M::Options)));
+        Parts.push(format!("[{}]", Locale.T(M::Options)));
     }
-    parts.join(" ")
+    Parts.join(" ")
 }
 /// How a command is written, for help and for a refused command line.
-pub(super) fn usage(locale: &Locale, command: &CommandSpec) -> String {
-    let signature = signature(locale, command);
-    let path = format!("{PROGRAM} {} {}", command.noun, command.verb);
-    if signature.is_empty() {
-        path
+pub(super) fn Usage(Locale: &Locale, Command: &CommandSpec) -> String {
+    let Signature = Signature(Locale, Command);
+    let Path = format!("{Program} {} {}", Command.Noun, Command.Verb);
+    if Signature.is_empty() {
+        Path
     } else {
-        format!("{path} {signature}")
+        format!("{Path} {Signature}")
     }
 }
 /// How the verbs of a noun are written.
-pub(super) fn nounUsage(locale: &Locale, entry: &Noun) -> String {
+pub(super) fn NounUsage(Locale: &Locale, Entry: &Noun) -> String {
     format!(
-        "{PROGRAM} {} <{}> [{}]",
-        entry.name,
-        locale.t(M::HelpAction),
-        locale.t(M::Options)
+        "{Program} {} <{}> [{}]",
+        Entry.Name,
+        Locale.T(M::HelpAction),
+        Locale.T(M::Options)
     )
 }
 /// How any command is written.
-pub(super) fn rootUsage(locale: &Locale) -> String {
+pub(super) fn RootUsage(Locale: &Locale) -> String {
     format!(
-        "{PROGRAM} <{}> <{}> [{}]",
-        locale.t(M::Commands),
-        locale.t(M::HelpAction),
-        locale.t(M::Options)
+        "{Program} <{}> <{}> [{}]",
+        Locale.T(M::Commands),
+        Locale.T(M::HelpAction),
+        Locale.T(M::Options)
     )
 }
 /// The help command that describes the command a line reaches.
-pub(super) fn helpCommand(arguments: &[String]) -> String {
-    match reached(arguments) {
-        (_, Some(command)) => format!("{PROGRAM} {} {} --help", command.noun, command.verb),
-        (Some(entry), None) => format!("{PROGRAM} {} --help", entry.name),
-        (None, _) => format!("{PROGRAM} --help"),
+pub(super) fn HelpCommand(Arguments: &[String]) -> String {
+    match Reached(Arguments) {
+        (_, Some(Command)) => format!("{Program} {} {} --Help", Command.Noun, Command.Verb),
+        (Some(Entry), None) => format!("{Program} {} --Help", Entry.Name),
+        (None, _) => format!("{Program} --Help"),
     }
 }
 /// The usage line of the command a line reaches.
-pub(super) fn reachedUsage(locale: &Locale, arguments: &[String]) -> String {
-    match reached(arguments) {
-        (_, Some(command)) => usage(locale, command),
-        (Some(entry), None) => nounUsage(locale, entry),
-        (None, _) => rootUsage(locale),
+pub(super) fn ReachedUsage(Locale: &Locale, Arguments: &[String]) -> String {
+    match Reached(Arguments) {
+        (_, Some(Command)) => Usage(Locale, Command),
+        (Some(Entry), None) => NounUsage(Locale, Entry),
+        (None, _) => RootUsage(Locale),
     }
 }
 
 /// Indented rows of a name and its description, the names padded to the widest.
-fn entries(text: &mut Text, entries: Vec<(Row, String)>) {
-    let widest = entries
+fn Entries(Text: &mut Text, Entries: Vec<(Row, String)>) {
+    let Widest = Entries
         .iter()
-        .map(|(name, _)| width(name))
+        .map(|(Name, _)| Width(Name))
         .fold(0, usize::max);
-    for (name, description) in entries {
-        let mut row = vec![plain(INDENT)];
-        let gap = widest - width(&name) + GUTTER;
-        row.extend(name);
-        if !description.is_empty() {
-            row.push(plain(" ".repeat(gap)));
-            row.push(plain(description));
+    for (Name, Description) in Entries {
+        let mut Row = vec![Plain(Indent)];
+        let Gap = Widest - Width(&Name) + Gutter;
+        Row.extend(Name);
+        if !Description.is_empty() {
+            Row.push(Plain(" ".repeat(Gap)));
+            Row.push(Plain(Description));
         }
-        text.row(row);
+        Text.Row(Row);
     }
 }
-fn usageRow(text: &mut Text, locale: &Locale, usage: String) {
-    text.blank();
-    text.row(vec![dim(locale.t(M::Usage)), plain(INDENT), plain(usage)]);
+fn UsageRow(Text: &mut Text, Locale: &Locale, Usage: String) {
+    Text.Blank();
+    Text.Row(vec![Dim(Locale.T(M::Usage)), Plain(Indent), Plain(Usage)]);
 }
 /// What a parameter accepts beyond its label: its default, and its choices
 /// when they are few.
-fn description(locale: &Locale, parameter: &Parameter) -> String {
-    let mut text = locale.t((parameter.label)());
-    if let Accepts::Choice(values) = parameter.accepts
-        && values.len() <= INLINE_CHOICES
+fn Description(Locale: &Locale, Parameter: &Parameter) -> String {
+    let mut Text = Locale.T((Parameter.Label)());
+    if let Accepts::Choice(Values) = Parameter.Accepts
+        && Values.len() <= InlineChoices
     {
-        text.push_str(&format!(" [{}]", values.join("|")));
+        Text.push_str(&format!(" [{}]", Values.join("|")));
     }
-    if let Some(value) = parameter.default {
-        text.push_str(&format!(" ({})", locale.t(M::HelpDefault { value })));
+    if let Some(Value) = Parameter.Default {
+        Text.push_str(&format!(" ({})", Locale.T(M::HelpDefault { Value })));
     }
-    text
+    Text
 }
 /// Choices too many for the description, on rows of their own.
-fn choices(text: &mut Text, parameters: &[&Parameter]) {
-    for parameter in parameters {
-        if let Accepts::Choice(values) = parameter.accepts
-            && values.len() > INLINE_CHOICES
+fn Choices(Text: &mut Text, Parameters: &[&Parameter]) {
+    for Parameter in Parameters {
+        if let Accepts::Choice(Values) = Parameter.Accepts
+            && Values.len() > InlineChoices
         {
-            text.blank();
-            text.row(vec![dim(placeholder(parameter).replace(['[', ']'], ""))]);
-            text.row(vec![plain(INDENT), plain(values.join(", "))]);
+            Text.Blank();
+            Text.Row(vec![Dim(Placeholder(Parameter).replace(['[', ']'], ""))]);
+            Text.Row(vec![Plain(Indent), Plain(Values.join(", "))]);
         }
     }
 }
 
-fn shortcuts() -> String {
-    SHORTCUTS
+fn Shortcuts() -> String {
+    ShortcutRows
         .iter()
-        .map(|row| row.0)
+        .map(|Row| Row.0)
         .collect::<Vec<_>>()
         .join(", ")
 }
-pub(super) fn root(locale: &Locale) -> Text {
-    let mut text = Text::default();
-    text.row(vec![
-        span("Armillary CLI", Role::Accent),
-        dim(format!(" {}", env!("CARGO_PKG_VERSION"))),
+pub(super) fn Root(Locale: &Locale) -> Text {
+    let mut Text = Text::default();
+    Text.Row(vec![
+        Span("Armillary CLI", Role::Accent),
+        Dim(format!(" {}", env!("CARGO_PKG_VERSION"))),
     ]);
-    text.line(locale.t(M::AppAbout));
-    usageRow(&mut text, locale, rootUsage(locale));
-    text.line(locale.t(M::RootOpens));
-    for group in Group::ORDER {
-        text.heading(locale.t(group.label()));
-        entries(
-            &mut text,
-            NOUNS
+    Text.Line(Locale.T(M::AppAbout));
+    UsageRow(&mut Text, Locale, RootUsage(Locale));
+    Text.Line(Locale.T(M::RootOpens));
+    for Group in Group::Order {
+        Text.Heading(Locale.T(Group.Label()));
+        Entries(
+            &mut Text,
+            NounTable
                 .iter()
-                .filter(|entry| entry.group == group)
-                .map(|entry| (entry.name.to_owned(), (entry.label)()))
-                .chain((group == Group::Client).then(|| (shortcuts(), M::UpdateCommand)))
-                .map(|(name, label)| (vec![span(name, Role::Strong)], locale.t(label)))
+                .filter(|Entry| Entry.Group == Group)
+                .map(|Entry| (Entry.Name.to_owned(), (Entry.Label)()))
+                .chain((Group == Group::Client).then(|| (Shortcuts(), M::UpdateCommand)))
+                .map(|(Name, Label)| (vec![Span(Name, Role::Strong)], Locale.T(Label)))
                 .collect(),
         );
     }
-    text.heading(locale.t(M::HelpGlobalOptions));
-    entries(
-        &mut text,
-        GLOBALS
+    Text.Heading(Locale.T(M::HelpGlobalOptions));
+    Entries(
+        &mut Text,
+        Globals
             .iter()
-            .map(|global| {
-                let short = match global.short {
-                    Some(short) => format!("-{short}, "),
+            .map(|Global| {
+                let Short = match Global.Short {
+                    Some(Short) => format!("-{Short}, "),
                     None => "    ".into(),
                 };
-                let value = if global.value {
-                    format!(" <{}>", global.name)
+                let Value = if Global.Value {
+                    format!(" <{}>", Global.Name)
                 } else {
                     String::new()
                 };
                 (
-                    vec![plain(format!("{short}--{}{value}", global.name))],
-                    locale.t((global.label)()),
+                    vec![Plain(format!("{Short}--{}{Value}", Global.Name))],
+                    Locale.T((Global.Label)()),
                 )
             })
             .collect(),
     );
-    text.heading(locale.t(M::HelpExamples));
-    for line in locale.t(M::CliExamples).lines() {
-        text.row(vec![plain(INDENT), plain(line.trim())]);
+    Text.Heading(Locale.T(M::HelpExamples));
+    for Line in Locale.T(M::CliExamples).lines() {
+        Text.Row(vec![Plain(Indent), Plain(Line.trim())]);
     }
-    text.summary(locale.t(M::HelpMore {
-        command: &format!("{PROGRAM} <{}>", locale.t(M::Commands)),
+    Text.Summary(Locale.T(M::HelpMore {
+        Command: &format!("{Program} <{}>", Locale.T(M::Commands)),
     }));
-    text
+    Text
 }
-pub(super) fn noun(locale: &Locale, entry: &Noun) -> Text {
-    let mut text = Text::default();
-    text.row(vec![
-        span(format!("{PROGRAM} {}", entry.name), Role::Accent),
-        dim(format!(" — {}", locale.t((entry.label)()))),
+pub(super) fn Noun(Locale: &Locale, Entry: &Noun) -> Text {
+    let mut Text = Text::default();
+    Text.Row(vec![
+        Span(format!("{Program} {}", Entry.Name), Role::Accent),
+        Dim(format!(" — {}", Locale.T((Entry.Label)()))),
     ]);
-    usageRow(&mut text, locale, nounUsage(locale, entry));
-    text.heading(locale.t(M::HelpAction));
-    entries(
-        &mut text,
-        COMMANDS
+    UsageRow(&mut Text, Locale, NounUsage(Locale, Entry));
+    Text.Heading(Locale.T(M::HelpAction));
+    Entries(
+        &mut Text,
+        Commands
             .iter()
-            .filter(|command| command.noun == entry.name)
-            .map(|command| {
-                let signature = signature(locale, command);
-                let mut name = vec![span(command.verb, Role::Strong)];
-                if !signature.is_empty() {
-                    name.push(dim(format!(" {signature}")));
+            .filter(|Command| Command.Noun == Entry.Name)
+            .map(|Command| {
+                let Signature = Signature(Locale, Command);
+                let mut Name = vec![Span(Command.Verb, Role::Strong)];
+                if !Signature.is_empty() {
+                    Name.push(Dim(format!(" {Signature}")));
                 }
-                (name, locale.t((command.label)()))
+                (Name, Locale.T((Command.Label)()))
             })
             .collect(),
     );
-    text.summary(locale.t(M::HelpMore {
-        command: &format!("{PROGRAM} {} <{}>", entry.name, locale.t(M::HelpAction)),
+    Text.Summary(Locale.T(M::HelpMore {
+        Command: &format!("{Program} {} <{}>", Entry.Name, Locale.T(M::HelpAction)),
     }));
-    text
+    Text
 }
-pub(super) fn verb(locale: &Locale, command: &CommandSpec) -> Text {
-    let mut text = Text::default();
-    text.row(vec![
-        span(
-            format!("{PROGRAM} {} {}", command.noun, command.verb),
+pub(super) fn Verb(Locale: &Locale, Command: &CommandSpec) -> Text {
+    let mut Text = Text::default();
+    Text.Row(vec![
+        Span(
+            format!("{Program} {} {}", Command.Noun, Command.Verb),
             Role::Accent,
         ),
-        dim(format!(" — {}", locale.t((command.label)()))),
+        Dim(format!(" — {}", Locale.T((Command.Label)()))),
     ]);
-    usageRow(&mut text, locale, usage(locale, command));
-    let (arguments, options): (Vec<&Parameter>, Vec<&Parameter>) = command
-        .parameters
+    UsageRow(&mut Text, Locale, Usage(Locale, Command));
+    let (Arguments, Options): (Vec<&Parameter>, Vec<&Parameter>) = Command
+        .Parameters
         .iter()
-        .partition(|parameter| positional(parameter));
-    if !arguments.is_empty() {
-        text.heading(locale.t(M::HelpArguments));
-        entries(
-            &mut text,
-            arguments
+        .partition(|Parameter| Positional(Parameter));
+    if !Arguments.is_empty() {
+        Text.Heading(Locale.T(M::HelpArguments));
+        Entries(
+            &mut Text,
+            Arguments
                 .iter()
-                .map(|parameter| {
+                .map(|Parameter| {
                     (
-                        vec![plain(placeholder(parameter))],
-                        description(locale, parameter),
+                        vec![Plain(Placeholder(Parameter))],
+                        Description(Locale, Parameter),
                     )
                 })
                 .collect(),
         );
     }
-    if !options.is_empty() {
-        text.heading(locale.t(M::Options));
-        entries(
-            &mut text,
-            options
+    if !Options.is_empty() {
+        Text.Heading(Locale.T(M::Options));
+        Entries(
+            &mut Text,
+            Options
                 .iter()
-                .map(|parameter| {
+                .map(|Parameter| {
                     (
-                        vec![plain(optionText(parameter))],
-                        description(locale, parameter),
+                        vec![Plain(OptionText(Parameter))],
+                        Description(Locale, Parameter),
                     )
                 })
                 .collect(),
         );
     }
-    choices(
-        &mut text,
-        &arguments.into_iter().chain(options).collect::<Vec<_>>(),
+    Choices(
+        &mut Text,
+        &Arguments.into_iter().chain(Options).collect::<Vec<_>>(),
     );
-    text.summary(locale.t(M::HelpGlobalHint));
-    text
+    Text.Summary(Locale.T(M::HelpGlobalHint));
+    Text
 }
 
 #[cfg(test)]
 mod Tests {
     use super::*;
-    fn shown(text: &Text) -> String {
-        text.rows
+    fn Shown(Text: &Text) -> String {
+        Text.Rows
             .iter()
-            .map(|row| {
-                row.iter()
-                    .map(|span| span.text.as_str())
+            .map(|Row| {
+                Row.iter()
+                    .map(|Span| Span.Text.as_str())
                     .collect::<String>()
             })
             .collect::<Vec<_>>()
             .join("\n")
     }
-    fn line(arguments: &[&str]) -> Vec<String> {
-        arguments.iter().map(|text| text.to_string()).collect()
+    fn Line(Arguments: &[&str]) -> Vec<String> {
+        Arguments.iter().map(|Text| Text.to_string()).collect()
     }
     #[test]
-    fn helpListsEveryNounVerbArgumentAndOptionInEachLanguage() {
-        for language in ["en", "zh-Hans", "la"] {
-            let locale = Locale::new(language);
-            let rootHelp = shown(&root(&locale));
-            assert!(rootHelp.contains(&locale.t(M::RootOpens)));
-            for global in GLOBALS {
-                assert!(rootHelp.contains(&format!("--{}", global.name)));
+    fn HelpListsEveryNounVerbArgumentAndOptionInEachLanguage() {
+        for Language in ["en", "zh-Hans", "la"] {
+            let Locale = Locale::New(Language);
+            let RootHelp = Shown(&Root(&Locale));
+            assert!(RootHelp.contains(&Locale.T(M::RootOpens)));
+            for Global in Globals {
+                assert!(RootHelp.contains(&format!("--{}", Global.Name)));
             }
-            for entry in NOUNS {
+            for Entry in NounTable {
                 assert!(
-                    rootHelp.contains(&format!("  {} ", entry.name)),
+                    RootHelp.contains(&format!("  {} ", Entry.Name)),
                     "{}",
-                    entry.name
+                    Entry.Name
                 );
-                let help = shown(&noun(&locale, entry));
-                for command in COMMANDS.iter().filter(|command| command.noun == entry.name) {
+                let Help = Shown(&Noun(&Locale, Entry));
+                for Command in Commands.iter().filter(|Command| Command.Noun == Entry.Name) {
                     assert!(
-                        help.contains(&format!("\n  {}", command.verb)),
+                        Help.contains(&format!("\n  {}", Command.Verb)),
                         "{} {}",
-                        entry.name,
-                        command.verb
+                        Entry.Name,
+                        Command.Verb
                     );
-                    let detail = shown(&verb(&locale, command));
-                    for parameter in command.parameters {
-                        let written = if positional(parameter) {
-                            placeholder(parameter)
+                    let Detail = Shown(&Verb(&Locale, Command));
+                    for Parameter in Command.Parameters {
+                        let Written = if Positional(Parameter) {
+                            Placeholder(Parameter)
                         } else {
-                            optionText(parameter)
+                            OptionText(Parameter)
                         };
                         assert!(
-                            detail.contains(&format!("\n  {written}")),
-                            "{} {} {written}",
-                            entry.name,
-                            command.verb
+                            Detail.contains(&format!("\n  {Written}")),
+                            "{} {} {Written}",
+                            Entry.Name,
+                            Command.Verb
                         );
                     }
                 }
@@ -431,72 +431,72 @@ mod Tests {
         }
     }
     #[test]
-    fn verbHelpListsArgumentsInOrderAndLeavesGlobalOptionsToRootHelp() {
-        let locale = Locale::new("en");
-        let command = super::super::Commands::find("run", "start").unwrap();
-        let help = shown(&verb(&locale, command));
-        assert!(help.contains("armillary run start <session> <message> [Options]"));
-        let session = help.find("\n  <session>").unwrap();
-        let message = help.find("\n  <message>").unwrap();
-        let detach = help.find("\n  --detach").unwrap();
-        assert!(session < message && message < detach, "{help}");
+    fn VerbHelpListsArgumentsInOrderAndLeavesGlobalOptionsToRootHelp() {
+        let Locale = Locale::New("en");
+        let Command = super::super::Commands::Find("Run", "Start").unwrap();
+        let Help = Shown(&Verb(&Locale, Command));
+        assert!(Help.contains("armillary run start <session> <message> [Options]"));
+        let Session = Help.find("\n  <session>").unwrap();
+        let Message = Help.find("\n  <message>").unwrap();
+        let Detach = Help.find("\n  --detach").unwrap();
+        assert!(Session < Message && Message < Detach, "{Help}");
         assert!(
-            !help.contains("--server") && !help.contains("--json"),
-            "{help}"
+            !Help.contains("--Server") && !Help.contains("--Json"),
+            "{Help}"
         );
-        let decide = super::super::Commands::find("approval", "decide").unwrap();
-        assert!(shown(&verb(&locale, decide)).contains("[approve|deny]"));
+        let Decide = super::super::Commands::Find("Approval", "Decide").unwrap();
+        assert!(Shown(&Verb(&Locale, Decide)).contains("[approve|deny]"));
     }
     #[test]
-    fn aShortcutIsWrittenInFullWhereItBeginsTheCommand() {
-        let full = |arguments: &[&str]| written(line(arguments)).join(" ");
+    fn AShortcutIsWrittenInFullWhereItBeginsTheCommand() {
+        let Full = |Arguments: &[&str]| Written(Line(Arguments)).join(" ");
         assert_eq!(
-            full(&["armillary", "--lang", "update", "upgrade", "--check"]),
+            Full(&["armillary", "--Lang", "Update", "Upgrade", "--Check"]),
             "armillary --lang update client update --check"
         );
         assert_eq!(
-            full(&["armillary", "task", "update", "1"]),
+            Full(&["armillary", "Task", "Update", "1"]),
             "armillary task update 1"
         );
     }
     #[test]
-    fn theReachedCommandIsReadPastGlobalOptionsAndStopsAtValues() {
-        let path = |arguments: &[&str]| {
-            let (noun, verb) = reached(&line(arguments));
-            (noun.map(|noun| noun.name), verb.map(|verb| verb.verb))
+    fn TheReachedCommandIsReadPastGlobalOptionsAndStopsAtValues() {
+        let Path = |Arguments: &[&str]| {
+            let (Noun, Verb) = Reached(&Line(Arguments));
+            (Noun.map(|Noun| Noun.Name), Verb.map(|Verb| Verb.Verb))
         };
-        assert_eq!(path(&["armillary"]), (None, None));
-        assert_eq!(path(&["armillary", "sesion", "list"]), (None, None));
+        assert_eq!(Path(&["armillary"]), (None, None));
+        assert_eq!(Path(&["armillary", "Sesion", "List"]), (None, None));
         assert_eq!(
-            path(&["armillary", "--server", "session", "job", "cancel", "s"]),
-            (Some("job"), Some("cancel"))
+            Path(&["armillary", "--Server", "Session", "Job", "Cancel", "s"]),
+            (Some("Job"), Some("Cancel"))
         );
         assert_eq!(
-            path(&["armillary", "--lang=en", "session", "--help"]),
-            (Some("session"), None)
+            Path(&["armillary", "--Lang=en", "Session", "--Help"]),
+            (Some("Session"), None)
         );
         assert_eq!(
-            path(&["armillary", "job", "frobnicate"]),
-            (Some("job"), None)
+            Path(&["armillary", "Job", "Frobnicate"]),
+            (Some("Job"), None)
         );
-        assert_eq!(path(&["armillary", "--", "job", "list"]), (None, None));
-        assert!(requested(&line(&["armillary", "job", "-h"])));
-        assert!(!requested(&line(&[
+        assert_eq!(Path(&["armillary", "--", "Job", "List"]), (None, None));
+        assert!(Requested(&Line(&["armillary", "Job", "-h"])));
+        assert!(!Requested(&Line(&[
             "armillary",
-            "run",
-            "start",
+            "Run",
+            "Start",
             "s",
             "--",
-            "--help"
+            "--Help"
         ])));
         assert_eq!(
-            helpCommand(&line(&["armillary", "job", "cancel", "s"])),
+            HelpCommand(&Line(&["armillary", "Job", "Cancel", "s"])),
             "armillary job cancel --help"
         );
         assert_eq!(
-            reachedUsage(
-                &Locale::new("en"),
-                &line(&["armillary", "job", "cancel", "s"])
+            ReachedUsage(
+                &Locale::New("en"),
+                &Line(&["armillary", "Job", "Cancel", "s"])
             ),
             "armillary job cancel <session> <id>"
         );

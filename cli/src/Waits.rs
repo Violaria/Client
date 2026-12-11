@@ -1,43 +1,44 @@
 use crate::Transport::{Failure, Result};
-use ArmillaryProtocol::{WorkflowSignalRequest, ValidateDocument};
+use ArmillaryProtocol::{ValidateDocument, WorkflowSignalRequest};
 use serde_json::Value;
 /// A Unix millisecond time as RFC 3339; a value that is no time of the
 /// calendar is shown as received.
-pub fn timestamp(value: &Value) -> String {
-    value
+pub fn Timestamp(Value: &Value) -> String {
+    Value
         .as_i64()
-        .and_then(|milliseconds| {
-            time::OffsetDateTime::from_unix_timestamp_nanos(milliseconds as i128 * 1_000_000).ok()
+        .and_then(|Milliseconds| {
+            time::OffsetDateTime::from_unix_timestamp_nanos(Milliseconds as i128 * 1_000_000).ok()
         })
-        .and_then(|moment| {
-            moment
+        .and_then(|Moment| {
+            Moment
                 .format(&time::format_description::well_known::Rfc3339)
                 .ok()
         })
-        .unwrap_or_else(|| value.to_string())
+        .unwrap_or_else(|| Value.to_string())
 }
-pub fn request(bytes: &[u8]) -> Result<WorkflowSignalRequest> {
-    if bytes.len() > 131072 {
-        return Err(Failure::new(
-            "argument.file",
+pub fn Request(Bytes: &[u8]) -> Result<WorkflowSignalRequest> {
+    if Bytes.len() > 131072 {
+        return Err(Failure::New(
+            "Argument.File",
             "Signal request exceeds 128 KiB",
         ));
     }
-    let value: Value = serde_json::from_slice(bytes)
-        .map_err(|error| Failure::new("argument.json", error.to_string()))?;
-    ValidateDocument("WorkflowSignalRequest", &value)
-        .map_err(|error| Failure::new("argument.json", error))?;
-    serde_json::from_value(value).map_err(|error| Failure::new("argument.json", error.to_string()))
+    let Value: Value = serde_json::from_slice(Bytes)
+        .map_err(|Error| Failure::New("Argument.Json", Error.to_string()))?;
+    ValidateDocument("WorkflowSignalRequest", &Value)
+        .map_err(|Error| Failure::New("Argument.Json", Error))?;
+    serde_json::from_value(Value).map_err(|Error| Failure::New("Argument.Json", Error.to_string()))
 }
-pub fn validateResponse(value: &Value, request: &WorkflowSignalRequest) -> Result<()> {
-    ValidateDocument("WorkflowWait", value).map_err(|error| Failure::new("protocol.invalid", error))?;
-    if value["stepPath"] != request.stepPath
-        || value["signal"] != request.signal
-        || value["idempotencyKey"] != request.idempotencyKey
-        || value["kind"] != "signal"
+pub fn ValidateResponse(Value: &Value, Request: &WorkflowSignalRequest) -> Result<()> {
+    ValidateDocument("WorkflowWait", Value)
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    if Value["StepPath"] != Request.StepPath
+        || Value["Signal"] != Request.Signal
+        || Value["IdempotencyKey"] != Request.IdempotencyKey
+        || Value["Kind"] != "Signal"
     {
-        return Err(Failure::new(
-            "protocol.identity",
+        return Err(Failure::New(
+            "Protocol.Identity",
             "Signal response belongs to another wait",
         ));
     }
@@ -47,17 +48,17 @@ pub fn validateResponse(value: &Value, request: &WorkflowSignalRequest) -> Resul
 mod Tests {
     use super::*;
     #[test]
-    fn signalIdentityAndPathAreChecked() {
-        let signalRequest = request(
+    fn SignalIdentityAndPathAreChecked() {
+        let SignalRequest = Request(
             br#"{"stepPath":"outer/0/gate","signal":"go","idempotencyKey":"one","payload":null}"#,
         )
         .unwrap();
-        let mut reply = serde_json::json!({"stepPath":signalRequest.stepPath,"signal":"go","idempotencyKey":"one","kind":"signal","state":"ready","deadlineUnixMs":1000});
-        validateResponse(&reply, &signalRequest).unwrap();
-        reply["stepPath"] = serde_json::json!("other");
-        assert!(validateResponse(&reply, &signalRequest).is_err());
+        let mut Reply = serde_json::json!({"StepPath":SignalRequest.StepPath,"Signal":"go","IdempotencyKey":"one","Kind":"Signal","State":"Ready","DeadlineUnixMs":1000});
+        ValidateResponse(&Reply, &SignalRequest).unwrap();
+        Reply["StepPath"] = serde_json::json!("other");
+        assert!(ValidateResponse(&Reply, &SignalRequest).is_err());
         assert!(
-            request(
+            Request(
                 br#"{"stepPath":"../gate","signal":"go","idempotencyKey":"one","payload":null}"#
             )
             .is_err()

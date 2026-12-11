@@ -1,40 +1,40 @@
 use super::*;
 impl App {
-    pub(super) fn researchTextCommand(&mut self, text: &str) -> Result<bool> {
-        let Some(action) =
-            crate::Research::terminalAction(text, self.session.as_deref(), &self.locale)?
+    pub(super) fn ResearchTextCommand(&mut self, Text: &str) -> Result<bool> {
+        let Some(Action) =
+            crate::Research::TerminalAction(Text, self.Session.as_deref(), &self.Locale)?
         else {
             return Ok(false);
         };
-        if self.researchBusy {
-            return Err(Failure::new(
-                "submission.busy",
+        if self.ResearchBusy {
+            return Err(Failure::New(
+                "Submission.Busy",
                 "A research operation is already pending",
             ));
         }
         // The selected Session is captured before dispatch. A later UI switch
         // cannot retarget the operation or display its response in another Session.
-        let owner = self.session.clone();
-        self.dialog = Dialog::Research;
-        self.dialogScroll = 0;
-        self.researchView = None;
-        self.researchBusy = true;
-        self.notice = self.locale.t(M::ResearchPending);
-        let client = self.client.clone();
-        let scope = self.scope.clone();
-        self.jobs.spawn(async move {
-            let result = crate::Research::execute(&client, action, &scope)
+        let Owner = self.Session.clone();
+        self.Dialog = Dialog::Research;
+        self.DialogScroll = 0;
+        self.ResearchView = None;
+        self.ResearchBusy = true;
+        self.Notice = self.Locale.T(M::ResearchPending);
+        let Client = self.Client.clone();
+        let Scope = self.Scope.clone();
+        self.Jobs.spawn(async move {
+            let Result = crate::Research::Execute(&Client, Action, &Scope)
                 .await
-                .and_then(|output| {
-                    serde_json::to_value(output)
-                        .map_err(|error| Failure::new("protocol.invalid", error.to_string()))
+                .and_then(|Output| {
+                    serde_json::to_value(Output)
+                        .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))
                 });
             Reply {
-                request: Request::Research(owner),
-                result,
+                Request: Request::Research(Owner),
+                Result,
             }
         });
-        self.consumeCommand(text)?;
+        self.ConsumeCommand(Text)?;
         Ok(true)
     }
 }
@@ -43,41 +43,41 @@ impl App {
 mod Tests {
     use super::*;
     #[tokio::test]
-    async fn lateResearchReplyDoesNotReplaceTheNewSessionView() {
-        let root = tempfile::tempdir().unwrap();
-        let token = root.path().join("token");
-        crate::Durable::ReplaceFile(&token, b"fixture").unwrap();
-        let client = ClientPort::remote("http://127.0.0.1:1", &token)
+    async fn LateResearchReplyDoesNotReplaceTheNewSessionView() {
+        let Root = tempfile::tempdir().unwrap();
+        let Token = Root.path().join("token");
+        crate::Durable::ReplaceFile(&Token, b"Fixture").unwrap();
+        let Client = ClientPort::ConnectRemote("http://127.0.0.1:1", &Token)
             .await
             .unwrap();
-        let mut app = App::newIn(
-            client,
+        let mut App = App::NewIn(
+            Client,
             "en",
-            "host",
-            "fixture",
-            Keys::load(None).unwrap(),
-            root.path().join("drafts"),
+            "Host",
+            "Fixture",
+            Keys::Load(None).unwrap(),
+            Root.path().join("drafts"),
             None,
         )
         .unwrap();
-        app.session = Some("new-session".into());
-        app.dialog = Dialog::Research;
-        app.researchBusy = true;
-        let view = crate::Research::View {
-            kind: crate::Research::ViewKind::Providers,
-            value: json!({"providers":[]}),
+        App.Session = Some("new-session".into());
+        App.Dialog = Dialog::Research;
+        App.ResearchBusy = true;
+        let View = crate::Research::View {
+            Kind: crate::Research::ViewKind::Providers,
+            Value: json!({"Providers":[]}),
         };
-        app.reply(Reply {
-            request: Request::Research(Some("old-session".into())),
-            result: Ok(serde_json::to_value(&view).unwrap()),
+        App.Reply(Reply {
+            Request: Request::Research(Some("old-session".into())),
+            Result: Ok(serde_json::to_value(&View).unwrap()),
         })
         .unwrap();
-        assert!(!app.researchBusy && app.researchView.is_none());
-        app.reply(Reply {
-            request: Request::Research(Some("new-session".into())),
-            result: Ok(serde_json::to_value(view).unwrap()),
+        assert!(!App.ResearchBusy && App.ResearchView.is_none());
+        App.Reply(Reply {
+            Request: Request::Research(Some("new-session".into())),
+            Result: Ok(serde_json::to_value(View).unwrap()),
         })
         .unwrap();
-        assert!(app.researchView.is_some());
+        assert!(App.ResearchView.is_some());
     }
 }

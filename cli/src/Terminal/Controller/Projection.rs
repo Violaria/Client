@@ -2,73 +2,73 @@ use super::*;
 use crate::{
     Present::{Role, Text},
     Terminal::{
-        Style::{paragraph, shown},
+        Style::{Paragraph, Shown},
         ToolPresentation::{self, Made, ToolWork},
     },
-    Wire::{optionalText, text},
+    Wire::{OptionalText, Text},
 };
 /// The key of text that belongs to no Run: the Protocol leaves `Event.runId` optional.
-const NO_RUN: &str = "";
+const NoRun: &str = "";
 impl App {
-    pub(super) fn setSnapshot(&mut self, snapshot: Value) -> Result<()> {
-        let id = snapshot["session"]["id"]
+    pub(super) fn SetSnapshot(&mut self, Snapshot: Value) -> Result<()> {
+        let Id = Snapshot["Session"]["Id"]
             .as_str()
-            .ok_or_else(|| Failure::new("protocol.invalid", "Missing session"))?
+            .ok_or_else(|| Failure::New("Protocol.Invalid", "Missing session"))?
             .to_string();
-        self.select(&id, Some(snapshot))
+        self.Select(&Id, Some(Snapshot))
     }
     /// Selects a Session: its draft, its pending work and the pane showing
     /// it. A fresh snapshot replaces the one followed.
-    pub(super) fn select(&mut self, id: &str, snapshot: Option<Value>) -> Result<()> {
-        if let Some(snapshot) = snapshot {
-            validateSnapshot(&snapshot, id)?;
-            self.admit(snapshot, id)?;
+    pub(super) fn Select(&mut self, Id: &str, Snapshot: Option<Value>) -> Result<()> {
+        if let Some(Snapshot) = Snapshot {
+            ValidateSnapshot(&Snapshot, Id)?;
+            self.Admit(Snapshot, Id)?;
         }
-        if self.session.as_deref() != Some(id) {
-            self.selectionEpoch = self.selectionEpoch.wrapping_add(1);
-            self.selecting = false;
-            self.persist()?;
-            let (store, mut draft) = DraftStore::open(&self.directory, &self.scope, id)?;
-            if self.session.is_none() {
-                self.store.transfer(&mut self.draft, &store, &mut draft)?;
+        if self.Session.as_deref() != Some(Id) {
+            self.SelectionEpoch = self.SelectionEpoch.wrapping_add(1);
+            self.Selecting = false;
+            self.Persist()?;
+            let (Store, mut Draft) = DraftStore::Open(&self.Directory, &self.Scope, Id)?;
+            if self.Session.is_none() {
+                self.Store.Transfer(&mut self.Draft, &Store, &mut Draft)?;
             }
-            self.store = store;
-            self.editor = Editor::new(draft.Text.clone());
-            self.draft = draft;
-            self.historyIndex = None;
-            self.scroll = 0;
-            self.cronView = None;
-            self.agentView = None;
-            self.candidateView = None;
-            self.candidateQuery = None;
-            self.candidateEpoch = self.candidateEpoch.wrapping_add(1);
-            self.agentQuery = None;
-            self.cronHistory = false;
-            self.inputList = None;
-            self.taskList.clear();
-            self.taskDetail = None;
-            self.taskId = None;
-            self.taskOutput = JobOutput::default();
+            self.Store = Store;
+            self.Editor = Editor::New(Draft.Text.clone());
+            self.Draft = Draft;
+            self.HistoryIndex = None;
+            self.Scroll = 0;
+            self.CronView = None;
+            self.AgentView = None;
+            self.CandidateView = None;
+            self.CandidateQuery = None;
+            self.CandidateEpoch = self.CandidateEpoch.wrapping_add(1);
+            self.AgentQuery = None;
+            self.CronHistory = false;
+            self.InputList = None;
+            self.TaskList.clear();
+            self.TaskDetail = None;
+            self.TaskId = None;
+            self.TaskOutput = JobOutput::default();
         }
-        self.session = Some(id.into());
-        self.pending = Submission::open(&stateDirectory()?, &self.scope, id)?
-            .pending()?
+        self.Session = Some(Id.into());
+        self.Pending = Submission::Open(&StateDirectory()?, &self.Scope, Id)?
+            .Pending()?
             .is_some()
-            || self.inputPending(id)?
-            || self.cronPending(id)?
-            || self.agentPending(id)?
-            || self.candidatePending(id)?;
-        if self.viewing() != Some(id) {
-            self.workbench
-                .reveal(crate::Workbench::View::Session { session: id.into() });
+            || self.InputPending(Id)?
+            || self.CronPending(Id)?
+            || self.AgentPending(Id)?
+            || self.CandidatePending(Id)?;
+        if self.Viewing() != Some(Id) {
+            self.Workbench
+                .Reveal(crate::Workbench::View::Session { Session: Id.into() });
         }
-        self.workbenchChanged()
+        self.WorkbenchChanged()
     }
     /// Rebuilds the transcript of each followed Session that changed.
-    pub(in crate::Terminal) fn rebuild(&mut self) -> Result<()> {
-        for follower in self.followers.values_mut() {
-            if let Some(projection) = &mut follower.projection {
-                projection.rebuild(&self.locale, &self.tools, self.details, self.web.as_deref())?;
+    pub(in crate::Terminal) fn Rebuild(&mut self) -> Result<()> {
+        for Follower in self.Followers.values_mut() {
+            if let Some(Projection) = &mut Follower.Projection {
+                Projection.Rebuild(&self.Locale, &self.Tools, self.Details, self.Web.as_deref())?;
             }
         }
         Ok(())
@@ -78,221 +78,227 @@ impl App {
 /// events applied to it since, and the transcript drawn from both.
 pub(crate) struct SessionProjection {
     pub State: ArmillaryClient::SessionProjection::SessionState,
-    researchProgress: BTreeMap<String, String>,
-    dirty: bool,
-    pub transcript: Document,
+    ResearchProgress: BTreeMap<String, String>,
+    Dirty: bool,
+    pub Transcript: Document,
 }
 impl SessionProjection {
     /// A projection of the snapshot of `session`; returns it with the cursor
     /// to observe after.
-    pub fn new(snapshot: Value, session: &str) -> Result<(Self, u64)> {
-        let (state, cursor) = ArmillaryClient::SessionProjection::SessionState::FromSnapshot(snapshot, session)?;
+    pub fn New(Snapshot: Value, Session: &str) -> Result<(Self, u64)> {
+        let (State, Cursor) =
+            ArmillaryClient::SessionProjection::SessionState::FromSnapshot(Snapshot, Session)?;
         Ok((
             Self {
-                State: state,
-                researchProgress: BTreeMap::new(),
-                dirty: true,
-                transcript: Document::default(),
+                State: State,
+                ResearchProgress: BTreeMap::new(),
+                Dirty: true,
+                Transcript: Document::default(),
             },
-            cursor,
+            Cursor,
         ))
     }
-    pub fn invalidate(&mut self) {
-        self.dirty = true;
+    pub fn Invalidate(&mut self) {
+        self.Dirty = true;
     }
     /// Applies one observed update; returns the notice it gives, if any.
-    pub fn apply(
+    pub fn Apply(
         &mut self,
-        update: Update,
-        locale: &Locale,
-        tools: &ToolCatalog,
+        Update: Update,
+        Locale: &Locale,
+        Tools: &ToolCatalog,
     ) -> Result<Option<String>> {
-        let mut notice = None;
-        match update {
-            Update::Reconnecting => notice = Some(locale.t(M::Reconnect)),
-            Update::Snapshot(value) => {
-                self.State.ReplaceSnapshot(value)?;
-                self.researchProgress.clear();
-                notice = Some(locale.t(M::Resynchronized));
+        let mut Notice = None;
+        match Update {
+            Update::Reconnecting => Notice = Some(Locale.T(M::Reconnect)),
+            Update::Snapshot(Value) => {
+                self.State.ReplaceSnapshot(Value)?;
+                self.ResearchProgress.clear();
+                Notice = Some(Locale.T(M::Resynchronized));
             }
-            Update::Event(event) => {
-                let payload = &event.payload;
-                let run = event.runId.as_deref().unwrap_or(NO_RUN);
-                if let Some(progress) =
-                    crate::Research::progress(&event.r#type, payload, locale, tools)?
+            Update::Event(Event) => {
+                let Payload = &Event.Payload;
+                let Run = Event.RunId.as_deref().unwrap_or(NoRun);
+                if let Some(Progress) =
+                    crate::Research::Progress(&Event.Type, Payload, Locale, Tools)?
                 {
                     // The notice shows the heading of the progress text.
-                    notice = Some(progress.lines().next().unwrap_or_default().into());
-                    let call = if event.r#type == "tool.intent" {
-                        text(&payload["call"], "id")?
+                    Notice = Some(Progress.lines().next().unwrap_or_default().into());
+                    let Call = if Event.Type == "Tool.Intent" {
+                        Text(&Payload["Call"], "Id")?
                     } else {
-                        text(payload, "callId")?
+                        Text(Payload, "CallId")?
                     };
-                    let key = format!("{run}:{call}");
-                    if event.r#type == "tool.intent" {
-                        self.researchProgress.insert(key, progress);
+                    let Key = format!("{Run}:{Call}");
+                    if Event.Type == "Tool.Intent" {
+                        self.ResearchProgress.insert(Key, Progress);
                     } else {
-                        self.researchProgress.remove(&key);
+                        self.ResearchProgress.remove(&Key);
                     }
                 }
 
-                if event.r#type == "run.state" {
-                    let state = text(&event.payload, "state")?;
-                    if self.State.Snapshot()["runs"]
+                if Event.Type == "Run.State" {
+                    let State = Text(&Event.Payload, "State")?;
+                    if self.State.Snapshot()["Runs"]
                         .as_array()
                         .expect("Runs")
                         .iter()
-                        .any(|view| event.runId.as_deref().is_some_and(|id| view["id"] == id))
+                        .any(|View| Event.RunId.as_deref().is_some_and(|Id| View["Id"] == Id))
                     {
-                        if terminal(state) {
-                            let prefix = format!("{run}:");
-                            self.researchProgress
-                                .retain(|key, _| !key.starts_with(&prefix));
+                        if Terminal(State) {
+                            let Prefix = format!("{Run}:");
+                            self.ResearchProgress
+                                .retain(|Key, _| !Key.starts_with(&Prefix));
                         }
-                        if state == "reconcileRequired" {
-                            notice = Some(locale.t(M::RunUnresolved));
+                        if State == "ReconcileRequired" {
+                            Notice = Some(Locale.T(M::RunUnresolved));
                         }
                     }
                 }
-                self.State.ApplyEvent(event)?;
+                self.State.ApplyEvent(Event)?;
             }
         }
-        self.dirty = true;
-        Ok(notice)
+        self.Dirty = true;
+        Ok(Notice)
     }
     /// Rebuilds the transcript from the snapshot the boundary admitted.
-    pub fn rebuild(
+    pub fn Rebuild(
         &mut self,
-        locale: &Locale,
-        tools: &ToolCatalog,
-        details: bool,
-        web: Option<&str>,
+        Locale: &Locale,
+        Tools: &ToolCatalog,
+        Details: bool,
+        Web: Option<&str>,
     ) -> Result<()> {
-        if !self.dirty {
+        if !self.Dirty {
             return Ok(());
         }
-        self.dirty = false;
-        let mut text = Text::default();
-        let mut userRows = std::collections::BTreeSet::new();
+        self.Dirty = false;
+        let mut Text = Text::default();
+        let mut UserRows = std::collections::BTreeSet::new();
         {
-            let snapshot = self.State.Snapshot();
-            let work = ToolWork::of(snapshot, locale, tools, details);
-            let speaker = shown(
-                crate::Wire::text(&snapshot["session"]["recipe"], "id")?,
+            let Snapshot = self.State.Snapshot();
+            let Work = ToolWork::Of(Snapshot, Locale, Tools, Details);
+            let Speaker = Shown(
+                crate::Wire::Text(&Snapshot["Session"]["Recipe"], "Id")?,
                 Role::Strong,
             );
-            let mut last = None;
-            let mut made = Made::of(snapshot, web);
-            for message in snapshot["messages"].as_array().into_iter().flatten() {
-                let role = message["role"].as_str();
-                let source = crate::Inputs::sourceLabel(&message["source"]);
-                let person = role == Some("user") && source.is_none();
-                let given = person || source.is_some();
-                if given {
-                    made.show(&mut text);
-                    if last.is_some() {
-                        text.blank();
+            let mut Last = None;
+            let mut Made = Made::Of(Snapshot, Web);
+            for Message in Snapshot["Messages"].as_array().into_iter().flatten() {
+                let Role = Message["Role"].as_str();
+                let Source = crate::Inputs::SourceLabel(&Message["Source"]);
+                let Person = Role == Some("User") && Source.is_none();
+                let Given = Person || Source.is_some();
+                if Given {
+                    Made.Show(&mut Text);
+                    if Last.is_some() {
+                        Text.Blank();
                     }
-                    last = Some(Part::Given);
+                    Last = Some(Part::Given);
                 } else {
-                    made.add(message);
+                    Made.Add(Message);
                 }
-                if let Some(label) = source {
-                    text.row(vec![shown(locale.t(label), Role::Dim)]);
+                if let Some(Label) = Source {
+                    Text.Row(vec![Shown(Locale.T(Label), Role::Dim)]);
                 }
-                let start = text.rows.len();
+                let Start = Text.Rows.len();
                 // Reasoning stands before the reply it led to.
-                let (reasoning, reply): (Vec<&Value>, Vec<&Value>) = message["blocks"]
+                let (Reasoning, Reply): (Vec<&Value>, Vec<&Value>) = Message["Blocks"]
                     .as_array()
                     .into_iter()
                     .flatten()
-                    .partition(|block| block["kind"] == "reasoning");
-                for block in reasoning.into_iter().chain(reply) {
-                    if !given && block["kind"] == "artifact" {
+                    .partition(|Block| Block["Kind"] == "Reasoning");
+                for Block in Reasoning.into_iter().chain(Reply) {
+                    if !Given && Block["Kind"] == "Artifact" {
                         continue;
                     }
-                    let mut rows = Text::default();
-                    if given && block["kind"] == "artifact" {
-                        ToolPresentation::attachment(&mut rows, &block["artifact"], locale);
-                    } else if role == Some("assistant") && block["kind"] == "text" {
-                        crate::Terminal::Markdown::render(&mut rows, optionalText(block, "text"));
+                    let mut Rows = Text::default();
+                    if Given && Block["Kind"] == "Artifact" {
+                        ToolPresentation::Attachment(&mut Rows, &Block["Artifact"], Locale);
+                    } else if Role == Some("Assistant") && Block["Kind"] == "Text" {
+                        crate::Terminal::Markdown::Render(&mut Rows, OptionalText(Block, "Text"));
                     } else {
-                        blockRows(&mut rows, block, locale, &work, details)?;
+                        BlockRows(&mut Rows, Block, Locale, &Work, Details)?;
                     }
-                    if rows.rows.is_empty() {
+                    if Rows.Rows.is_empty() {
                         continue;
                     }
-                    if !given {
-                        let part = match block["kind"].as_str() {
-                            Some("toolCall" | "toolResult" | "nativeTool") => Part::Work,
+                    if !Given {
+                        let Part = match Block["Kind"].as_str() {
+                            Some("ToolCall" | "ToolResult" | "NativeTool") => Part::Work,
                             _ => Part::Reply,
                         };
-                        match last {
+                        match Last {
                             None => {
-                                text.row(vec![speaker.clone()]);
+                                Text.Row(vec![Speaker.clone()]);
                             }
                             Some(Part::Given) => {
-                                text.blank();
-                                text.row(vec![speaker.clone()]);
+                                Text.Blank();
+                                Text.Row(vec![Speaker.clone()]);
                             }
                             // The calls of one answer stand together.
-                            Some(Part::Work) if part == Part::Work => {}
+                            Some(Part::Work) if Part == Part::Work => {}
                             Some(_) => {
-                                text.blank();
+                                Text.Blank();
                             }
                         }
-                        last = Some(part);
+                        Last = Some(Part);
                     }
-                    text.append(rows);
+                    Text.Append(Rows);
                 }
-                if person {
-                    userRows.extend(start..text.rows.len());
+                if Person {
+                    UserRows.extend(Start..Text.Rows.len());
                 }
             }
             // A turn that is still answering shows what it made under the answer.
-            if self.State.Partial().values().all(|(body, _)| body.is_empty()) {
-                made.show(&mut text);
+            if self
+                .State
+                .Partial()
+                .values()
+                .all(|(Body, _)| Body.is_empty())
+            {
+                Made.Show(&mut Text);
             }
-            if last.is_some() {
-                text.blank();
+            if Last.is_some() {
+                Text.Blank();
             }
-            for progress in self.researchProgress.values() {
-                paragraph(&mut text, progress, Role::Dim);
+            for Progress in self.ResearchProgress.values() {
+                Paragraph(&mut Text, Progress, Role::Dim);
             }
             // Context changes that affect the conversation: compaction and a context that no longer fits.
-            for context in [
-                crate::Context::compaction(&snapshot["compaction"], locale)?,
-                crate::Context::automatic(&snapshot["automaticCompaction"], locale)?,
-                (snapshot["contextMeasurement"]["fits"] == false)
-                    .then(|| locale.t(M::ContextBlocked)),
+            for Context in [
+                crate::Context::Compaction(&Snapshot["Compaction"], Locale)?,
+                crate::Context::Automatic(&Snapshot["AutomaticCompaction"], Locale)?,
+                (Snapshot["ContextMeasurement"]["Fits"] == false)
+                    .then(|| Locale.T(M::ContextBlocked)),
             ]
             .into_iter()
             .flatten()
             {
-                let folded: Vec<&str> = context.lines().take(2).collect();
-                let context = if details {
-                    context.clone()
+                let Folded: Vec<&str> = Context.lines().take(2).collect();
+                let Context = if Details {
+                    Context.clone()
                 } else {
-                    folded.join("\n")
+                    Folded.join("\n")
                 };
-                paragraph(&mut text, &context, Role::Dim);
+                Paragraph(&mut Text, &Context, Role::Dim);
             }
-            for (body, partialReasoning) in self.State.Partial().values() {
-                if body.is_empty() && (!details || partialReasoning.is_empty()) {
+            for (Body, PartialReasoning) in self.State.Partial().values() {
+                if Body.is_empty() && (!Details || PartialReasoning.is_empty()) {
                     continue;
                 }
-                if matches!(last, None | Some(Part::Given)) {
-                    text.row(vec![speaker.clone()]);
+                if matches!(Last, None | Some(Part::Given)) {
+                    Text.Row(vec![Speaker.clone()]);
                 }
-                if details && !partialReasoning.is_empty() {
-                    text.row(vec![shown(locale.t(M::Reasoning), Role::Dim)]);
-                    paragraph(&mut text, partialReasoning, Role::Dim);
+                if Details && !PartialReasoning.is_empty() {
+                    Text.Row(vec![Shown(Locale.T(M::Reasoning), Role::Dim)]);
+                    Paragraph(&mut Text, PartialReasoning, Role::Dim);
                 }
-                crate::Terminal::Markdown::render(&mut text, body);
+                crate::Terminal::Markdown::Render(&mut Text, Body);
             }
-            made.show(&mut text);
+            Made.Show(&mut Text);
         }
-        self.transcript.setTranscript(text, userRows);
+        self.Transcript.SetTranscript(Text, UserRows);
         Ok(())
     }
 }
@@ -305,25 +311,25 @@ enum Part {
     Work,
 }
 /// The rows of one message block; a block without rows is not shown.
-fn blockRows(
-    text: &mut Text,
-    block: &Value,
-    locale: &Locale,
-    work: &ToolWork,
-    details: bool,
+fn BlockRows(
+    Text: &mut Text,
+    Block: &Value,
+    Locale: &Locale,
+    Work: &ToolWork,
+    Details: bool,
 ) -> Result<()> {
     // The schema requires a block's kind and leaves its text optional.
-    match crate::Wire::text(block, "kind")? {
-        "text" => paragraph(text, optionalText(block, "text"), Role::Plain),
-        "reasoning" if details => {
-            text.row(vec![shown(locale.t(M::Reasoning), Role::Dim)]);
-            paragraph(text, optionalText(block, "text"), Role::Dim);
+    match crate::Wire::Text(Block, "Kind")? {
+        "Text" => Paragraph(Text, OptionalText(Block, "Text"), Role::Plain),
+        "Reasoning" if Details => {
+            Text.Row(vec![Shown(Locale.T(M::Reasoning), Role::Dim)]);
+            Paragraph(Text, OptionalText(Block, "Text"), Role::Dim);
         }
-        "reasoning" => {}
-        "toolCall" => work.call(text, &block["toolCall"])?,
-        "toolResult" => work.result(text, &block["toolResult"])?,
-        "nativeTool" => ToolPresentation::native(text, &block["nativeTool"], locale, details),
-        _ => ToolPresentation::artifact(text, &block["artifact"]),
+        "Reasoning" => {}
+        "ToolCall" => Work.Call(Text, &Block["ToolCall"])?,
+        "ToolResult" => Work.Result(Text, &Block["ToolResult"])?,
+        "NativeTool" => ToolPresentation::Native(Text, &Block["NativeTool"], Locale, Details),
+        _ => ToolPresentation::Artifact(Text, &Block["Artifact"]),
     }
     Ok(())
 }

@@ -5,66 +5,66 @@ use futures_util::FutureExt;
 impl App {
     /// Takes an event, with those already waiting behind it where they may belong together;
     /// returns whether the interface ends.
-    pub(super) fn receive(&mut self, event: Event, waiting: &mut EventStream) -> bool {
+    pub(super) fn Receive(&mut self, Event: Event, Waiting: &mut EventStream) -> bool {
         if !cfg!(windows) {
-            return self.handle(event);
+            return self.Handle(Event);
         }
-        let mut events = vec![event];
+        let mut Events = vec![Event];
         // An event the stream cannot read is met again by the next wait for one.
-        while let Some(Some(Ok(next))) = waiting.next().now_or_never() {
-            events.push(next);
+        while let Some(Some(Ok(Next))) = Waiting.next().now_or_never() {
+            Events.push(Next);
         }
-        joinPastes(events)
+        JoinPastes(Events)
             .into_iter()
-            .any(|event| self.handle(event))
+            .any(|Event| self.Handle(Event))
     }
-    fn handle(&mut self, event: Event) -> bool {
-        let outcome = match event {
-            Event::Key(key) => self.key(key),
-            Event::Paste(text) => self.paste(&text).map(|()| false),
-            Event::Mouse(mouse) if matches!(self.dialog, Dialog::None) => {
-                self.mouse(mouse).map(|()| false)
+    fn Handle(&mut self, Event: Event) -> bool {
+        let Outcome = match Event {
+            Event::Key(Key) => self.Key(Key),
+            Event::Paste(Text) => self.Paste(&Text).map(|()| false),
+            Event::Mouse(Mouse) if matches!(self.Dialog, Dialog::None) => {
+                self.Mouse(Mouse).map(|()| false)
             }
             _ => Ok(false),
         };
-        match outcome {
-            Ok(ends) => ends,
-            Err(error) => {
-                self.report(error);
+        match Outcome {
+            Ok(Ends) => Ends,
+            Err(Error) => {
+                self.Report(Error);
                 false
             }
         }
     }
-    fn paste(&mut self, text: &str) -> Result<()> {
-        self.pasteUntil = Some(Instant::now() + Duration::from_millis(200));
-        match self.dialog {
-            Dialog::GatewaySecret => self.secretPaste(text)?,
-            Dialog::Dialogue(_) => self.dialoguePaste(text),
-            Dialog::Terminal => self.terminalPaste(text)?,
+    fn Paste(&mut self, Text: &str) -> Result<()> {
+        self.PasteUntil = Some(Instant::now() + Duration::from_millis(200));
+        match self.Dialog {
+            Dialog::GatewaySecret => self.SecretPaste(Text)?,
+            Dialog::Dialogue(_) => self.DialoguePaste(Text),
+            Dialog::Terminal => self.TerminalPaste(Text)?,
             Dialog::Menu => {
-                if self.menuQuery.len() + text.len() <= 256 && !text.chars().any(char::is_control) {
-                    self.menuQuery.push_str(text);
-                    self.menuSelection = None;
+                if self.MenuQuery.len() + Text.len() <= 256 && !Text.chars().any(char::is_control) {
+                    self.MenuQuery.push_str(Text);
+                    self.MenuSelection = None;
                 }
             }
             Dialog::None => {
-                self.menuSelection = None;
-                self.hideSuggestions = true;
-                if !self.editor.insert(text) {
-                    return Err(Failure::new("terminal.limit", "Paste too large"));
+                self.MenuSelection = None;
+                self.HideSuggestions = true;
+                if !self.Editor.Insert(Text) {
+                    return Err(Failure::New("Terminal.Limit", "Paste too large"));
                 }
-                self.persist()?;
-                self.notice = self.locale.t(M::TuiPaste);
+                self.Persist()?;
+                self.Notice = self.Locale.T(M::TuiPaste);
             }
             _ => {}
         }
         Ok(())
     }
-    fn mouse(&mut self, mouse: crossterm::event::MouseEvent) -> Result<()> {
-        match mouse.kind {
-            MouseEventKind::Down(MouseButton::Left) => self.click(mouse.column, mouse.row)?,
-            MouseEventKind::ScrollUp => self.scroll = self.scroll.saturating_add(3),
-            MouseEventKind::ScrollDown => self.scroll = self.scroll.saturating_sub(3),
+    fn Mouse(&mut self, Mouse: crossterm::event::MouseEvent) -> Result<()> {
+        match Mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => self.Click(Mouse.column, Mouse.row)?,
+            MouseEventKind::ScrollUp => self.Scroll = self.Scroll.saturating_add(3),
+            MouseEventKind::ScrollDown => self.Scroll = self.Scroll.saturating_sub(3),
             _ => {}
         }
         Ok(())
@@ -72,74 +72,74 @@ impl App {
 }
 
 /// The text a key types, if it types any.
-fn typed(event: &Event) -> Option<char> {
-    let Event::Key(key) = event else { return None };
-    let plain = (key.modifiers - KeyModifiers::SHIFT).is_empty();
-    match key.code {
-        KeyCode::Char(letter) if plain => Some(letter),
-        KeyCode::Enter if key.modifiers.is_empty() => Some('\n'),
-        KeyCode::Tab if key.modifiers.is_empty() => Some('\t'),
+fn Typed(Event: &Event) -> Option<char> {
+    let Event::Key(Key) = Event else { return None };
+    let Plain = (Key.modifiers - KeyModifiers::SHIFT).is_empty();
+    match Key.code {
+        KeyCode::Char(Letter) if Plain => Some(Letter),
+        KeyCode::Enter if Key.modifiers.is_empty() => Some('\n'),
+        KeyCode::Tab if Key.modifiers.is_empty() => Some('\t'),
         _ => None,
     }
 }
 /// A Windows console types a paste key by key. Text that waited together and goes on after
 /// the end of a line, or is longer than anyone types at once, was pasted.
-fn joinPastes(events: Vec<Event>) -> Vec<Event> {
-    const TYPED: usize = 32;
-    let mut joined = Vec::new();
-    let mut run = Vec::new();
-    let settle = |run: &mut Vec<Event>, joined: &mut Vec<Event>| {
-        let text: String = run.iter().filter_map(typed).collect();
-        if text.trim_end_matches('\n').contains('\n') || text.chars().count() > TYPED {
-            run.clear();
-            joined.push(Event::Paste(text));
+fn JoinPastes(Events: Vec<Event>) -> Vec<Event> {
+    const TypedLimit: usize = 32;
+    let mut Joined = Vec::new();
+    let mut Run = Vec::new();
+    let Settle = |Run: &mut Vec<Event>, Joined: &mut Vec<Event>| {
+        let Text: String = Run.iter().filter_map(Typed).collect();
+        if Text.trim_end_matches('\n').contains('\n') || Text.chars().count() > TypedLimit {
+            Run.clear();
+            Joined.push(Event::Paste(Text));
         } else {
-            joined.append(run);
+            Joined.append(Run);
         }
     };
-    for event in events {
+    for Event in Events {
         // A key that is let go types nothing and does not end the text.
-        if matches!(&event, Event::Key(key) if key.kind != KeyEventKind::Press) {
+        if matches!(&Event, Event::Key(Key) if Key.kind != KeyEventKind::Press) {
             continue;
         }
-        if typed(&event).is_none() {
-            settle(&mut run, &mut joined);
-            joined.push(event);
+        if Typed(&Event).is_none() {
+            Settle(&mut Run, &mut Joined);
+            Joined.push(Event);
         } else {
-            run.push(event);
+            Run.push(Event);
         }
     }
-    settle(&mut run, &mut joined);
-    joined
+    Settle(&mut Run, &mut Joined);
+    Joined
 }
 
 #[cfg(test)]
 mod Tests {
     use super::*;
-    fn keys(text: &str) -> Vec<Event> {
-        let key = |letter| match letter {
+    fn Keys(Text: &str) -> Vec<Event> {
+        let Key = |Letter| match Letter {
             '\n' => KeyCode::Enter,
-            letter => KeyCode::Char(letter),
+            Letter => KeyCode::Char(Letter),
         };
-        text.chars()
-            .map(|letter| Event::Key(KeyEvent::new(key(letter), KeyModifiers::NONE)))
+        Text.chars()
+            .map(|Letter| Event::Key(KeyEvent::new(Key(Letter), KeyModifiers::NONE)))
             .collect()
     }
     #[test]
-    fn keysOfAPasteBecomeOneText() {
-        for text in ["first\nsecond", "\n\nx", "a\nb\n", &"long ".repeat(10)] {
+    fn KeysOfAPasteBecomeOneText() {
+        for Text in ["first\nsecond", "\n\nx", "a\nb\n", &"long ".repeat(10)] {
             assert_eq!(
-                joinPastes(keys(text)),
-                [Event::Paste(text.into())],
-                "{text}"
+                JoinPastes(Keys(Text)),
+                [Event::Paste(Text.into())],
+                "{Text}"
             );
         }
-        for text in ["", "\n", "fast\n", "中文输入"] {
-            assert_eq!(joinPastes(keys(text)), keys(text), "{text}");
+        for Text in ["", "\n", "fast\n", "中文输入"] {
+            assert_eq!(JoinPastes(Keys(Text)), Keys(Text), "{Text}");
         }
-        let quit = Event::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
-        let mut events = keys("a\nb");
-        events.push(quit.clone());
-        assert_eq!(joinPastes(events), [Event::Paste("a\nb".into()), quit]);
+        let Quit = Event::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+        let mut Events = Keys("a\nb");
+        Events.push(Quit.clone());
+        assert_eq!(JoinPastes(Events), [Event::Paste("a\nb".into()), Quit]);
     }
 }

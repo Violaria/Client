@@ -23,33 +23,33 @@ export function Wait({
 }) {
   const c = useSignal(api, session, job, wait, refresh, report);
   return (
-    <article className="workflow-wait" aria-label={wait.stepPath}>
+    <article className="workflow-wait" aria-label={wait.StepPath}>
       <h5>
-        <code>{wait.stepPath}</code> ·{' '}
+        <code>{wait.StepPath}</code> ·{' '}
         {t(
-          wait.kind === 'retry' ? 'workflowRetry' : wait.kind === 'timer' ? 'workflowWaitTimer' : 'workflowWaitSignal',
+          wait.Kind === 'Retry' ? 'workflowRetry' : wait.Kind === 'Timer' ? 'workflowWaitTimer' : 'workflowWaitSignal',
         )}{' '}
-        · {stateText(t, wait.state)}
+        · {stateText(t, wait.State)}
       </h5>
       <p>
-        {t('workflowWaitDeadline')}: <time>{formatDate(wait.deadlineUnixMs)}</time>
+        {t('workflowWaitDeadline')}: <time>{formatDate(wait.DeadlineUnixMs)}</time>
       </p>
-      {wait.wakeUnixMs !== undefined && (
+      {wait.WakeUnixMs !== undefined && (
         <p>
-          {t('workflowWakeTime')}: <time>{formatDate(wait.wakeUnixMs)}</time>
+          {t('workflowWakeTime')}: <time>{formatDate(wait.WakeUnixMs)}</time>
         </p>
       )}
-      {wait.signal && (
+      {wait.Signal && (
         <p>
-          {t('workflowSignalName')}: <code>{wait.signal}</code>
+          {t('workflowSignalName')}: <code>{wait.Signal}</code>
         </p>
       )}
-      {wait.idempotencyKey && (
+      {wait.IdempotencyKey && (
         <p>
-          {t('workflowSignalKey')}: <code>{wait.idempotencyKey}</code>
+          {t('workflowSignalKey')}: <code>{wait.IdempotencyKey}</code>
         </p>
       )}
-      {wait.kind === 'signal' && wait.state === 'waiting' && canSignal && (
+      {wait.Kind === 'Signal' && wait.State === 'Waiting' && canSignal && (
         <form
           onSubmit={(e) => {
             e.preventDefault();

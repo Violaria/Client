@@ -1,3 +1,4 @@
+import { instanceText } from '../configuration/instanceName.ts';
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { useCapabilities } from './useCapabilities.ts';
@@ -22,31 +23,33 @@ export function Composition({
         <div className="composition-content">
           {!c.data ? (
             <p>{t('loading')}</p>
-          ) : Object.keys(c.data.bindings).length === 0 ? (
+          ) : Object.keys(c.data.Bindings).length === 0 ? (
             <p>{t('compositionEmpty')}</p>
           ) : (
-            Object.entries(c.data.bindings).map(([alias, resolved]) => (
+            Object.entries(c.data.Bindings).map(([alias, resolved]) => (
               <article className="capability-card" key={alias}>
                 <h3>{alias}</h3>
                 <dl>
                   <dt>{t('capabilityBinding')}</dt>
                   <dd>
-                    {resolved.binding.id}@{resolved.binding.revision}
+                    {resolved.Binding.Id}@{resolved.Binding.Revision}
                   </dd>
                   <dt>{t('composition')}</dt>
                   <dd>
-                    {resolved.capability.id}@{resolved.capability.revision}
+                    {resolved.Capability.Id}@{resolved.Capability.Revision}
                   </dd>
                   <dt>{t('capabilityModel')}</dt>
-                  <dd>{resolved.binding.model ?? '—'}</dd>
+                  <dd>{resolved.Binding.Model ?? '—'}</dd>
                   <dt>{t('capabilityDriver')}</dt>
                   <dd>
-                    {resolved.instance.driver} · {resolved.instance.id}@{resolved.instance.revision}
+                    <span title={`${resolved.Instance.Id}@${resolved.Instance.Revision}`}>
+                      {instanceText(resolved.Instance.Id, [resolved.Instance])}
+                    </span>
                   </dd>
                 </dl>
                 <details>
                   <summary>{t('capabilityParameters')}</summary>
-                  <pre>{JSON.stringify(resolved.binding.parameters, null, 2)}</pre>
+                  <pre>{JSON.stringify(resolved.Binding.Parameters, null, 2)}</pre>
                 </details>
               </article>
             ))

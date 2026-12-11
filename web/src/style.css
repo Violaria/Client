@@ -953,6 +953,22 @@ summary:focus-visible {
 .configuration-snapshot dd {
   margin: 0;
 }
+.context-tool-sizes ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.2rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.context-tool-sizes li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.context-tool-sizes span {
+  font-variant-numeric: tabular-nums;
+}
 .configuration-snapshot {
   min-width: 0;
   margin: 0.75rem 0;
@@ -6472,14 +6488,14 @@ dialog.memory-confirm {
   border-radius: 50%;
   background: var(--good);
 }
-[data-state='failed'] > .tool-mark,
-[data-state='interrupted'] > .tool-mark,
-[data-state='cancelled'] > .tool-mark {
+[data-state='Failed'] > .tool-mark,
+[data-state='Interrupted'] > .tool-mark,
+[data-state='Cancelled'] > .tool-mark {
   background: var(--bad);
 }
-[data-state='running'] > .tool-mark,
-[data-state='queued'] > .tool-mark,
-[data-state='waiting'] > .tool-mark {
+[data-state='Running'] > .tool-mark,
+[data-state='Queued'] > .tool-mark,
+[data-state='Waiting'] > .tool-mark {
   background: var(--run);
   animation: tool-pulse 1.2s ease-in-out infinite;
 }
@@ -6505,10 +6521,10 @@ dialog.memory-confirm {
   color: var(--faint);
   font-size: 0.76rem;
 }
-[data-state='completed'] > .tool-state {
+[data-state='Completed'] > .tool-state {
   display: none;
 }
-[data-state='failed'] > .tool-state {
+[data-state='Failed'] > .tool-state {
   color: var(--bad);
 }
 
@@ -6836,22 +6852,6 @@ dialog.memory-confirm {
 }
 
 /* A reference whose target has been saved again since. */
-.reference-stale {
-  margin: 0.3rem 0 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--wait, #f2a65a);
-  font-size: 0.8rem;
-}
-.reference-stale button {
-  min-height: 1.7rem;
-  padding: 0.1rem 0.5rem;
-  font-size: 0.8rem;
-  color: var(--accent);
-}
-
 /* The API key of a backend instance. */
 .api-key {
   margin: 0 0 0.9rem;
@@ -7453,6 +7453,11 @@ dialog.memory-confirm {
   opacity: 0.9;
 }
 
+/* An instance's name heads its page, above its indicator tiles. */
+.instance-name {
+  max-width: 24rem;
+  margin: 0 0 1rem;
+}
 /* The driver, call profiles, API key and connection of a backend instance, as one row of indicator tiles. */
 .instance-facts {
   display: grid;
@@ -7905,12 +7910,12 @@ span.approval-mode.on {
   margin-inline-end: 0.45rem;
   vertical-align: 0.1em;
 }
-.session-mark:is([data-kind='failed'], [data-kind='interrupted']),
-.activity-row:is([data-kind='failed'], [data-kind='interrupted']) .activity-mark {
+.session-mark:is([data-kind='Failed'], [data-kind='Interrupted']),
+.activity-row:is([data-kind='Failed'], [data-kind='Interrupted']) .activity-mark {
   background: var(--bad);
 }
-.session-mark:is([data-kind='approval'], [data-kind='decision'], [data-kind='reconcile']),
-.activity-row:is([data-kind='approval'], [data-kind='decision'], [data-kind='reconcile']) .activity-mark {
+.session-mark:is([data-kind='Approval'], [data-kind='Decision'], [data-kind='Reconcile']),
+.activity-row:is([data-kind='Approval'], [data-kind='Decision'], [data-kind='Reconcile']) .activity-mark {
   background: var(--accent);
 }
 .activity-name {
@@ -7924,14 +7929,14 @@ span.approval-mode.on {
   font-size: 0.76rem;
   color: var(--bad);
 }
-.activity-row[data-kind='completed'] .activity-state {
+.activity-row[data-kind='Completed'] .activity-state {
   position: absolute;
   clip-path: inset(50%);
   width: 1px;
   height: 1px;
   overflow: hidden;
 }
-.activity-row:is([data-kind='approval'], [data-kind='decision'], [data-kind='reconcile']) .activity-state {
+.activity-row:is([data-kind='Approval'], [data-kind='Decision'], [data-kind='Reconcile']) .activity-state {
   color: var(--accent);
 }
 .activity-row time {
@@ -8758,11 +8763,11 @@ dialog.artifact-full {
   gap: 0.5rem;
   padding: 0.15rem 0;
 }
-.task-memo-tasks li[data-state='inProgress'] > span:first-child {
+.task-memo-tasks li[data-state='InProgress'] > span:first-child {
   color: var(--accent, #c9a54a);
 }
-.task-memo-tasks li[data-state='done'],
-.task-memo-tasks li[data-state='dropped'] {
+.task-memo-tasks li[data-state='Done'],
+.task-memo-tasks li[data-state='Dropped'] {
   color: var(--muted, #888);
   text-decoration: line-through;
 }
@@ -9062,4 +9067,224 @@ dialog.artifact-full {
 .dialogue-plan {
   max-block-size: 55vh;
   overflow: auto;
+}
+
+/* Prompt text: a card whose language tabs sit on the text like browser tabs, with the variables below. */
+.prompt-bodies {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+}
+.prompt-bodies > h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.prompt-sheet {
+  display: grid;
+}
+.prompt-tabs {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.15rem;
+  margin-bottom: -1px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.prompt-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  height: 2.3rem;
+  padding: 0 0.85rem;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  color: var(--muted);
+}
+.prompt-tab:has(> .prompt-tab-close) {
+  padding-right: 0.4rem;
+}
+.prompt-tab:not([data-active]):hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.prompt-tab[data-active] {
+  border-color: var(--line);
+  background: var(--well);
+  color: var(--ink);
+}
+.prompt-tab > button[role='tab'] {
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+.prompt-tab-close {
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--faint);
+}
+.prompt-tab-close:hover {
+  background: var(--line-strong);
+  color: var(--ink);
+}
+.prompt-tab-close svg {
+  width: 0.7rem;
+  height: 0.7rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.prompt-tabs > .icon-button {
+  align-self: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-left: 0.3rem;
+  border-radius: 50%;
+}
+.prompt-tabs > .icon-button .icon {
+  width: 1rem;
+  height: 1rem;
+}
+.language-tag {
+  margin-left: 0.3rem;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--faint);
+}
+.menu-box > .menu-title {
+  margin: 0.2rem 0.75rem 0.3rem;
+  font-size: 0.75rem;
+  color: var(--faint);
+}
+textarea.prompt-body {
+  width: 100%;
+  min-height: 28rem;
+  box-sizing: border-box;
+  padding: 0.9rem 1rem;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 0 10px 10px 10px;
+  background: var(--well);
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+.prompt-variables {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.prompt-variables-label {
+  margin-right: 0.35rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.prompt-variable {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  height: 1.8rem;
+  min-height: 0;
+  padding: 0 0.3rem 0 0.65rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 99px;
+  background: var(--well);
+  box-shadow: none;
+  color: var(--ink);
+}
+.prompt-variable code {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+}
+.prompt-variable > button {
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--faint);
+}
+.prompt-variable > button:hover {
+  background: var(--tint-bad);
+  color: var(--bad);
+}
+.prompt-variable svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+button.prompt-variable.undeclared {
+  padding-right: 0.55rem;
+  border-style: dashed;
+  border-color: var(--wait);
+  background: var(--tint-wait);
+  color: var(--wait);
+}
+button.prompt-variable.undeclared:hover {
+  border-style: solid;
+}
+.prompt-variables .icon-button {
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+}
+.menu-box.panel:has(> .prompt-variable-form):popover-open {
+  width: min(20rem, calc(100vw - 1rem));
+  padding: 0.75rem;
+}
+form.prompt-variable-form {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+}
+.prompt-variable-form label {
+  flex: 1;
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.prompt-variable-form button {
+  white-space: nowrap;
+}
+.prompt-variable-form input {
+  font-family: var(--mono);
+}
+@media (max-width: 800px) {
+  textarea.prompt-body {
+    min-height: 18rem;
+  }
 }

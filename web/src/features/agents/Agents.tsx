@@ -7,51 +7,51 @@ import { useAgents } from './useAgents.ts';
 import { HookRequest } from '../hooks/Hooks.tsx';
 import { Select } from '../../app/Select.tsx';
 function Execution({ value, t }: { value: AgentExecution; t: Translate }) {
-  const charged = value.usage.ownTokens + value.usage.reservedTokens + value.usage.delegatedTokens;
+  const charged = value.Usage.OwnTokens + value.Usage.ReservedTokens + value.Usage.DelegatedTokens;
   return (
     <div className="agent-execution">
       <p>
-        {t('agentExecution')}: <code>{value.id}</code> · {stateText(t, value.state)}
+        {t('agentExecution')}: <code>{value.Id}</code> · {stateText(t, value.State)}
       </p>
       <p>
         {t('agentParent')}:{' '}
         <code>
-          {value.origin.kind === 'run' && 'runId' in value.origin
-            ? value.origin.runId
-            : value.origin.kind === 'execution' && 'executionId' in value.origin
-              ? value.origin.executionId
+          {value.Origin.Kind === 'Run' && 'RunId' in value.Origin
+            ? value.Origin.RunId
+            : value.Origin.Kind === 'Execution' && 'ExecutionId' in value.Origin
+              ? value.Origin.ExecutionId
               : 'Host'}
         </code>
       </p>
       <p>
-        {t('agentMode')}: {t(value.mode === 'foreground' ? 'agentForeground' : 'agentBackground')}
+        {t('agentMode')}: {t(value.Mode === 'Foreground' ? 'agentForeground' : 'agentBackground')}
       </p>
       <p>
-        {t('agentBudget')}: {charged} / {value.budget.maxOutputTokens} · {t('agentTurns')}: {value.usage.turns} /{' '}
-        {value.budget.maxTurns}
+        {t('agentBudget')}: {charged} / {value.Budget.MaxOutputTokens} · {t('agentTurns')}: {value.Usage.Turns} /{' '}
+        {value.Budget.MaxTurns}
       </p>
       <p>
-        {t('agentDeadline')}: {formatDate(value.deadlineAt)}
+        {t('agentDeadline')}: {formatDate(value.DeadlineAt)}
       </p>
-      {value.compaction && (
+      {value.Compaction && (
         <p>
           {t('agentCompaction')}:{' '}
           {t('compactDetail', {
-            before: String(value.compaction.before.inputTokens),
-            after: String(value.compaction.after.inputTokens),
-            retained: String(value.compaction.retainedMessages),
+            Before: String(value.Compaction.Before.InputTokens),
+            After: String(value.Compaction.After.InputTokens),
+            Retained: String(value.Compaction.RetainedMessages),
           })}
         </p>
       )}
-      {value.resultText !== undefined && (
+      {value.ResultText !== undefined && (
         <details open>
           <summary>{t('agentResult')}</summary>
-          <pre>{value.resultText}</pre>
+          <pre>{value.ResultText}</pre>
         </details>
       )}
-      {value.error && (
+      {value.Error && (
         <p role="status">
-          {t('agentError')} <code>{value.error.code}</code>
+          {t('agentError')} <code>{value.Error.Code}</code>
         </p>
       )}
     </div>
@@ -81,7 +81,7 @@ interface Props {
 
 /** The draft of an Agent input: started as a new Agent, sent to the selected one, or continued on it. */
 function StartForm({ t, agents, blocked, selected }: Shared & { selected: AgentView | undefined }) {
-  const definition = agents.definitions[agents.draft.alias]?.definition;
+  const definition = agents.definitions[agents.draft.alias]?.Definition;
   return (
     <form
       onSubmit={(event) => {
@@ -97,11 +97,11 @@ function StartForm({ t, agents, blocked, selected }: Shared & { selected: AgentV
             value={agents.draft.alias}
             onChange={(event) => {
               const alias = event.target.value,
-                chosen = agents.definitions[alias]?.definition;
+                chosen = agents.definitions[alias]?.Definition;
               agents.edit({
                 ...agents.draft,
                 alias,
-                budget: chosen ? structuredClone(chosen.budget) : agents.draft.budget,
+                budget: chosen ? structuredClone(chosen.Budget) : agents.draft.budget,
               });
             }}
           >
@@ -127,7 +127,7 @@ function StartForm({ t, agents, blocked, selected }: Shared & { selected: AgentV
           <Select
             value={agents.draft.mode}
             onChange={(event) =>
-              agents.edit({ ...agents.draft, mode: event.target.value as 'foreground' | 'background' })
+              agents.edit({ ...agents.draft, mode: event.target.value as 'Foreground' | 'Background' })
             }
           >
             <option value="background">{t('agentBackground')}</option>
@@ -138,7 +138,7 @@ function StartForm({ t, agents, blocked, selected }: Shared & { selected: AgentV
           {t('agentContext')}
           <Select
             value={agents.draft.contextMode}
-            onChange={(event) => agents.edit({ ...agents.draft, contextMode: event.target.value as 'empty' | 'fork' })}
+            onChange={(event) => agents.edit({ ...agents.draft, contextMode: event.target.value as 'Empty' | 'Fork' })}
           >
             <option value="empty">{t('agentEmpty')}</option>
             <option value="fork">{t('agentFork')}</option>
@@ -147,10 +147,10 @@ function StartForm({ t, agents, blocked, selected }: Shared & { selected: AgentV
         <div className="agent-budget">
           {(
             [
-              ['maxTurns', 'agentTurns'],
-              ['maxOutputTokens', 'agentTokens'],
-              ['maxTokensPerTurn', 'agentPerTurn'],
-              ['timeoutSeconds', 'agentTimeout'],
+              ['MaxTurns', 'agentTurns'],
+              ['MaxOutputTokens', 'agentTokens'],
+              ['MaxTokensPerTurn', 'agentPerTurn'],
+              ['TimeoutSeconds', 'agentTimeout'],
             ] as const
           ).map(([key, label]) => (
             <label key={key}>
@@ -159,7 +159,7 @@ function StartForm({ t, agents, blocked, selected }: Shared & { selected: AgentV
                 type="number"
                 required
                 min={1}
-                max={definition?.budget[key]}
+                max={definition?.Budget[key]}
                 value={agents.draft.budget[key]}
                 onChange={(event) =>
                   agents.edit({
@@ -182,9 +182,9 @@ function StartForm({ t, agents, blocked, selected }: Shared & { selected: AgentV
                 type="button"
                 disabled={
                   !agents.draft.input.trim() ||
-                  !selected.execution ||
-                  !['completed', 'failed', 'cancelled'].includes(selected.execution.state) ||
-                  selected.identity.alias !== agents.draft.alias
+                  !selected.Execution ||
+                  !['Completed', 'Failed', 'Cancelled'].includes(selected.Execution.State) ||
+                  selected.Identity.Alias !== agents.draft.alias
                 }
                 onClick={() => void agents.submit('continue')}
               >
@@ -209,39 +209,39 @@ function Activities({
   return (
     <div>
       <h4>{t('agentActivities')}</h4>
-      {activity.items.map((item) => {
-        const entry = agents.investigation[item.id] ?? { note: '', result: '' };
+      {activity.Items.map((item) => {
+        const entry = agents.investigation[item.Id] ?? { note: '', result: '' };
         return (
-          <details key={item.sequence} open={item.approval?.status === 'pending' || !!item.reconciliationRequired}>
+          <details key={item.Sequence} open={item.Approval?.Status === 'Pending' || !!item.ReconciliationRequired}>
             <summary>
-              {item.sequence} · {t(item.kind === 'model' ? 'activityModel' : 'activityTool')} ·{' '}
-              {stateText(t, item.state)}
+              {item.Sequence} · {t(item.Kind === 'Model' ? 'activityModel' : 'activityTool')} ·{' '}
+              {stateText(t, item.State)}
             </summary>
             <p>
-              {t('activityReserved')}: {item.reservedTokens ?? '—'} · {t('activityUsed')}: {item.outputTokens ?? '—'}
+              {t('activityReserved')}: {item.ReservedTokens ?? '—'} · {t('activityUsed')}: {item.OutputTokens ?? '—'}
             </p>
-            {item.preview && <ToolPreviewView preview={item.preview} t={t} />}
-            <pre>{JSON.stringify(item.request, null, 2)}</pre>
-            <HookRequest notice={item.approval?.hook} t={t} />
-            {item.approval?.judgment && <p>{t('approvalJudgment', { reason: item.approval.judgment })}</p>}
-            {item.approval?.status === 'pending' && (
+            {item.Preview && <ToolPreviewView preview={item.Preview} t={t} />}
+            <pre>{JSON.stringify(item.Request, null, 2)}</pre>
+            <HookRequest notice={item.Approval?.Hook} t={t} />
+            {item.Approval?.Judgment && <p>{t('approvalJudgment', { Reason: item.Approval.Judgment })}</p>}
+            {item.Approval?.Status === 'Pending' && (
               <div className="actions">
-                <code>{item.approval.id}</code>
-                <button disabled={blocked} onClick={() => void agents.decide(item.approval!, 'approve')}>
+                <code>{item.Approval.Id}</code>
+                <button disabled={blocked} onClick={() => void agents.decide(item.Approval!, 'Approve')}>
                   {t('approve')}
                 </button>
-                <button disabled={blocked} onClick={() => void agents.decide(item.approval!, 'deny')}>
+                <button disabled={blocked} onClick={() => void agents.decide(item.Approval!, 'Deny')}>
                   {t('deny')}
                 </button>
               </div>
             )}
-            <pre>{JSON.stringify(item.result ?? null, null, 2)}</pre>
-            {item.reconciliationNote && (
+            <pre>{JSON.stringify(item.Result ?? null, null, 2)}</pre>
+            {item.ReconciliationNote && (
               <p>
-                {t('agentReconcileNote')}: {item.reconciliationNote}
+                {t('agentReconcileNote')}: {item.ReconciliationNote}
               </p>
             )}
-            {item.reconciliationRequired && (
+            {item.ReconciliationRequired && (
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
@@ -254,7 +254,7 @@ function Activities({
                     required
                     maxLength={NOTE_LENGTH}
                     value={entry.note}
-                    onChange={(event) => agents.editInvestigation(item.id, event.target.value, entry.result)}
+                    onChange={(event) => agents.editInvestigation(item.Id, event.target.value, entry.result)}
                   />
                 </label>
                 <label>
@@ -262,7 +262,7 @@ function Activities({
                   <textarea
                     required
                     value={entry.result}
-                    onChange={(event) => agents.editInvestigation(item.id, entry.note, event.target.value)}
+                    onChange={(event) => agents.editInvestigation(item.Id, entry.note, event.target.value)}
                   />
                 </label>
                 <button disabled={disabled || !!agents.pending || !entry.note.trim() || !entry.result.trim()}>
@@ -273,8 +273,8 @@ function Activities({
           </details>
         );
       })}
-      {!activity.complete && (
-        <button disabled={disabled} onClick={() => void agents.page('activities', activity.nextCursor)}>
+      {!activity.Complete && (
+        <button disabled={disabled} onClick={() => void agents.page('activities', activity.NextCursor)}>
           {t('jobMore')}
         </button>
       )}
@@ -297,20 +297,20 @@ function SelectedAgent({
   const execution = agents.execution;
   return (
     <section aria-label={t('agentId')}>
-      <h3>{selected.identity.name ?? selected.identity.alias}</h3>
-      <code>{selected.identity.id}</code>
+      <h3>{selected.Identity.Name ?? selected.Identity.Alias}</h3>
+      <code>{selected.Identity.Id}</code>
       <div className="actions">
         <button
           disabled={blocked}
-          onClick={() => void agents.mutate({ operation: 'stop', agent: selected.identity.id })}
+          onClick={() => void agents.mutate({ operation: 'stop', agent: selected.Identity.Id })}
         >
           {t('agentStop')}
         </button>
-        {execution?.state === 'interrupted' && (
+        {execution?.State === 'Interrupted' && (
           <button
             disabled={blocked}
             onClick={() =>
-              void agents.mutate({ operation: 'recover', agent: selected.identity.id, execution: execution.id })
+              void agents.mutate({ operation: 'recover', agent: selected.Identity.Id, execution: execution.Id })
             }
           >
             {t('agentRecover')}
@@ -336,17 +336,17 @@ function SelectedAgent({
       {agents.executions && (
         <div>
           <h4>{t('agentExecutions')}</h4>
-          {agents.executions.items.map((entry) => (
+          {agents.executions.Items.map((entry) => (
             <button
-              key={entry.id}
-              aria-pressed={execution?.id === entry.id}
+              key={entry.Id}
+              aria-pressed={execution?.Id === entry.Id}
               onClick={() => agents.chooseExecution(entry)}
             >
-              {entry.id} · {stateText(t, entry.state)}
+              {entry.Id} · {stateText(t, entry.State)}
             </button>
           ))}
-          {!agents.executions.complete && (
-            <button disabled={disabled} onClick={() => void agents.page('executions', agents.executions!.nextCursor)}>
+          {!agents.executions.Complete && (
+            <button disabled={disabled} onClick={() => void agents.page('executions', agents.executions!.NextCursor)}>
               {t('jobMore')}
             </button>
           )}
@@ -356,19 +356,19 @@ function SelectedAgent({
       {agents.inbox && (
         <div>
           <h4>{t('agentInbox')}</h4>
-          {agents.inbox.items.map((message) => (
-            <details key={message.id}>
+          {agents.inbox.Items.map((message) => (
+            <details key={message.Id}>
               <summary>
-                {message.sequence} · {stateText(t, message.state)}
+                {message.Sequence} · {stateText(t, message.State)}
               </summary>
               <p>
-                {t('agentParent')}: <code>{JSON.stringify(message.source)}</code>
+                {t('agentParent')}: <code>{JSON.stringify(message.Source)}</code>
               </p>
-              <pre>{message.input}</pre>
+              <pre>{message.Input}</pre>
             </details>
           ))}
-          {!agents.inbox.complete && (
-            <button disabled={disabled} onClick={() => void agents.page('inbox', agents.inbox!.nextCursor)}>
+          {!agents.inbox.Complete && (
+            <button disabled={disabled} onClick={() => void agents.page('inbox', agents.inbox!.NextCursor)}>
               {t('jobMore')}
             </button>
           )}
@@ -380,19 +380,19 @@ function SelectedAgent({
       {agents.transcript && (
         <div>
           <h4>{t('agentTranscript')}</h4>
-          {agents.transcript.items.map((message) => (
+          {agents.transcript.Items.map((message) => (
             <MessageView
-              key={message.id}
+              key={message.Id}
               message={message}
-              tools={snapshot.toolDefinitions}
+              tools={snapshot.ToolDefinitions}
               t={t}
               api={api}
               session={session}
               report={report}
             />
           ))}
-          {!agents.transcript.complete && (
-            <button disabled={disabled} onClick={() => void agents.page('transcript', agents.transcript!.nextCursor)}>
+          {!agents.transcript.Complete && (
+            <button disabled={disabled} onClick={() => void agents.page('transcript', agents.transcript!.NextCursor)}>
               {t('jobMore')}
             </button>
           )}
@@ -431,16 +431,16 @@ export function Agents({ api, session, revision, snapshot, t, report, closed }: 
         ) : (
           <div className="agent-list">
             {agents.items.map((view) => (
-              <article key={view.identity.id} data-agent-id={view.identity.id}>
-                <button aria-pressed={selected?.identity.id === view.identity.id} onClick={() => agents.select(view)}>
-                  {view.identity.name ?? view.identity.alias}
+              <article key={view.Identity.Id} data-agent-id={view.Identity.Id}>
+                <button aria-pressed={selected?.Identity.Id === view.Identity.Id} onClick={() => agents.select(view)}>
+                  {view.Identity.Name ?? view.Identity.Alias}
                 </button>
-                <code>{view.identity.id}</code>
+                <code>{view.Identity.Id}</code>
                 <p>
-                  {t('agentParent')}: <code>{view.identity.parentAgentId ?? '—'}</code> · {t('agentDefinition')}:{' '}
-                  {view.identity.definition.id}@{view.identity.definition.revision}
+                  {t('agentParent')}: <code>{view.Identity.ParentAgentId ?? '—'}</code> · {t('agentDefinition')}:{' '}
+                  {view.Identity.Definition.Id}@{view.Identity.Definition.Revision}
                 </p>
-                {view.execution && <Execution value={view.execution} t={t} />}
+                {view.Execution && <Execution value={view.Execution} t={t} />}
               </article>
             ))}
           </div>

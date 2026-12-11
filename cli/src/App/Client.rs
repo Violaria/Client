@@ -1,18 +1,13 @@
 //! This client itself: its installation, its connection and the failures it recorded.
-use super::{
-    Commands::ClientOperation,
-    Completion,
-    State::stateHome,
-    Update,
-};
+use super::{Commands::ClientOperation, Completion, State::StateHome, Update};
 use crate::{
     Locale,
     Messages::Message as M,
     Output,
     Ports::ClientPort,
-    Present::{Role, Text, dim, plain, span},
-    UsageStatistics::{self, Statistics},
+    Present::{Dim, Plain, Role, Span, Text},
     Transport::{Failure, Result},
+    UsageStatistics::{self, Statistics},
 };
 use clap::ArgMatches;
 use serde_json::{Value, json};
@@ -22,273 +17,273 @@ use std::{
 };
 
 /// What changed in each release, newest first.
-pub(crate) const RELEASE_NOTES: &str = include_str!("../../../RELEASE-NOTES.md");
+pub(crate) const ReleaseNotes: &str = include_str!("../../../RELEASE-NOTES.md");
 /// The time between two lines of the review.
-const REVIEW_PACE: std::time::Duration = std::time::Duration::from_millis(300);
+const ReviewPace: std::time::Duration = std::time::Duration::from_millis(300);
 /// Failures kept.
-const KEPT: usize = 200;
+const KeptFailures: usize = 200;
 
-fn fault(error: impl std::fmt::Display) -> Failure {
-    Failure::new("file.state", error.to_string())
+fn Fault(Error: impl std::fmt::Display) -> Failure {
+    Failure::New("File.State", Error.to_string())
 }
 
-pub(super) async fn execute(
-    operation: ClientOperation,
-    arguments: &ArgMatches,
-    locale: &Locale,
-    server: &str,
-    keyFile: &Path,
-    jsonMode: bool,
+pub(super) async fn Execute(
+    Operation: ClientOperation,
+    Arguments: &ArgMatches,
+    Locale: &Locale,
+    Server: &str,
+    KeyFile: &Path,
+    JsonMode: bool,
 ) -> Result<()> {
-    match operation {
+    match Operation {
         ClientOperation::Completion => {
-            Output::text(Completion::script(super::Arguments::value(
-                arguments, "shell",
+            Output::Text(Completion::Script(super::Arguments::Value(
+                Arguments, "Shell",
             )?));
             Ok(())
         }
         ClientOperation::Statistics => {
-            let days = super::Arguments::value(arguments, "days")?;
-            let span = days
+            let Days = super::Arguments::Value(Arguments, "Days")?;
+            let Span = Days
                 .parse::<u64>()
                 .ok()
-                .and_then(|days| days.checked_mul(UsageStatistics::DAY))
-                .ok_or_else(|| Failure::new("argument.days", days))?;
-            let now = UsageStatistics::now();
-            let from = now.saturating_sub(span);
-            let found = gathered(server, keyFile, (from, now)).await?;
-            if jsonMode {
-                Output::line(json!(found));
+                .and_then(|Days| Days.checked_mul(UsageStatistics::DayMilliseconds))
+                .ok_or_else(|| Failure::New("Argument.Days", Days))?;
+            let Now = UsageStatistics::Now();
+            let From = Now.saturating_sub(Span);
+            let Found = Gathered(Server, KeyFile, (From, Now)).await?;
+            if JsonMode {
+                Output::Line(json!(Found));
             } else {
-                Output::show(&found.text(locale));
+                Output::Show(&Found.Text(Locale));
             }
             Ok(())
         }
         ClientOperation::Review => {
-            let year = match arguments.get_one::<String>("year") {
-                Some(year) => year
+            let Year = match Arguments.get_one::<String>("Year") {
+                Some(Year) => Year
                     .parse()
-                    .map_err(|_| Failure::new("argument.year", year.clone()))?,
-                None => UsageStatistics::thisYear(),
+                    .map_err(|_| Failure::New("Argument.Year", Year.clone()))?,
+                None => UsageStatistics::ThisYear(),
             };
-            let period = UsageStatistics::year(year, UsageStatistics::now())?;
-            let found = gathered(server, keyFile, period).await?;
-            if jsonMode {
-                Output::line(json!(found));
+            let Period = UsageStatistics::Year(Year, UsageStatistics::Now())?;
+            let Found = Gathered(Server, KeyFile, Period).await?;
+            if JsonMode {
+                Output::Line(json!(Found));
                 return Ok(());
             }
-            let animated = std::io::stdout().is_terminal();
-            for row in found.review(locale, year).rows {
-                let mut text = Text::default();
-                text.row(row);
-                Output::show(&text);
-                if animated {
-                    tokio::time::sleep(REVIEW_PACE).await;
+            let Animated = std::io::stdout().is_terminal();
+            for Row in Found.Review(Locale, Year).Rows {
+                let mut Text = Text::default();
+                Text.Row(Row);
+                Output::Show(&Text);
+                if Animated {
+                    tokio::time::sleep(ReviewPace).await;
                 }
             }
             Ok(())
         }
         ClientOperation::Update => {
-            let found = Update::check(server, !arguments.get_flag("check")).await?;
-            if jsonMode {
-                Output::line(json!({"release":found.release,"state":found.name()}));
+            let Found = Update::Check(Server, !Arguments.get_flag("Check")).await?;
+            if JsonMode {
+                Output::Line(json!({"Release":Found.Release,"State":Found.Name()}));
             } else {
-                Output::line(found.text(locale));
+                Output::Line(Found.Text(Locale));
             }
             Ok(())
         }
         ClientOperation::ReleaseNotes => {
             if std::io::stdout().is_terminal() {
-                let mut text = Text::default();
-                crate::Terminal::renderMarkdown(&mut text, RELEASE_NOTES);
-                Output::show(&text);
+                let mut Text = Text::default();
+                crate::Terminal::RenderMarkdown(&mut Text, ReleaseNotes);
+                Output::Show(&Text);
             } else {
-                Output::text(RELEASE_NOTES);
+                Output::Text(ReleaseNotes);
             }
             Ok(())
         }
         ClientOperation::Failures => {
-            let mut failures = failures()?;
-            failures.reverse();
-            if jsonMode {
-                Output::line(json!(failures));
+            let mut Failures = Failures()?;
+            Failures.reverse();
+            if JsonMode {
+                Output::Line(json!(Failures));
             } else {
-                Output::show(&list(&failures));
+                Output::Show(&List(&Failures));
             }
             Ok(())
         }
         ClientOperation::Check => {
-            let checks = inspect(server, keyFile).await;
-            let passed = checks.iter().all(|check| check.state != "failed");
-            if jsonMode {
-                Output::line(json!(checks.iter().map(Check::value).collect::<Vec<_>>()));
+            let Checks = Inspect(Server, KeyFile).await;
+            let Passed = Checks.iter().all(|Check| Check.State != "Failed");
+            if JsonMode {
+                Output::Line(json!(Checks.iter().map(Check::Value).collect::<Vec<_>>()));
             } else {
-                Output::show(&report(locale, &checks));
+                Output::Show(&Report(Locale, &Checks));
             }
-            if passed {
+            if Passed {
                 return Ok(());
             }
-            Err(Failure::new("client.check", "A check failed"))
+            Err(Failure::New("Client.Check", "A check failed"))
         }
     }
 }
 
-async fn gathered(server: &str, keyFile: &Path, period: (u64, u64)) -> Result<Statistics> {
-    let client = ClientPort::remote(server, keyFile).await?;
-    let found = UsageStatistics::gather(&client, period.0, period.1).await;
-    client.shutdown().await;
-    found
+async fn Gathered(Server: &str, KeyFile: &Path, Period: (u64, u64)) -> Result<Statistics> {
+    let Client = ClientPort::ConnectRemote(Server, KeyFile).await?;
+    let Found = UsageStatistics::Gather(&Client, Period.0, Period.1).await;
+    Client.Shutdown().await;
+    Found
 }
-fn failuresPath() -> Result<PathBuf> {
-    Ok(stateHome()?.join("failures.json"))
+fn FailuresPath() -> Result<PathBuf> {
+    Ok(StateHome()?.join("failures.json"))
 }
-fn failures() -> Result<Vec<Value>> {
-    match std::fs::read(failuresPath()?) {
-        Ok(bytes) => serde_json::from_slice(&bytes).map_err(fault),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(error) => Err(fault(error)),
+fn Failures() -> Result<Vec<Value>> {
+    match std::fs::read(FailuresPath()?) {
+        Ok(Bytes) => serde_json::from_slice(&Bytes).map_err(Fault),
+        Err(Error) if Error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(Error) => Err(Fault(Error)),
     }
 }
 /// Keeps a failure that ended a command, without its arguments.
-pub(super) fn record(command: &str, error: &Failure) -> Result<()> {
-    let path = failuresPath()?;
-    let mut kept = failures()?;
-    if kept.len() >= KEPT {
-        kept.drain(..=kept.len() - KEPT);
+pub(super) fn Record(Command: &str, Error: &Failure) -> Result<()> {
+    let Path = FailuresPath()?;
+    let mut Kept = Failures()?;
+    if Kept.len() >= KeptFailures {
+        Kept.drain(..=Kept.len() - KeptFailures);
     }
-    let time = std::time::SystemTime::now()
+    let Time = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map_err(fault)?;
-    kept.push(
-        json!({"atUnixMs":time.as_millis() as u64,"version":env!("CARGO_PKG_VERSION"),
-        "command":command,"code":error.code,"message":error.details}),
+        .map_err(Fault)?;
+    Kept.push(
+        json!({"AtUnixMs":Time.as_millis() as u64,"Version":env!("CARGO_PKG_VERSION"),
+        "Command":Command,"Code":Error.Code,"Message":Error.Details}),
     );
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(fault)?;
+    if let Some(Parent) = Path.parent() {
+        std::fs::create_dir_all(Parent).map_err(Fault)?;
     }
-    crate::Durable::ReplaceFile(&path, &serde_json::to_vec(&kept).map_err(fault)?).map_err(fault)
+    crate::Durable::ReplaceFile(&Path, &serde_json::to_vec(&Kept).map_err(Fault)?).map_err(Fault)
 }
-fn list(failures: &[Value]) -> Text {
-    let mut text = Text::default();
-    for failure in failures {
-        let mut row = Vec::new();
-        for (name, role) in [
-            ("command", Role::Plain),
-            ("code", Role::Bad),
-            ("message", Role::Dim),
+fn List(Failures: &[Value]) -> Text {
+    let mut Text = Text::default();
+    for Failure in Failures {
+        let mut Row = Vec::new();
+        for (Name, Role) in [
+            ("Command", Role::Plain),
+            ("Code", Role::Bad),
+            ("Message", Role::Dim),
         ] {
-            if let Some(field) = failure[name].as_str() {
-                row.push(span(field, role));
-                row.push(plain("  "));
+            if let Some(Field) = Failure[Name].as_str() {
+                Row.push(Span(Field, Role));
+                Row.push(Plain("  "));
             }
         }
-        text.row(row);
+        Text.Row(Row);
     }
-    text
+    Text
 }
 
 /// One thing this client needs or uses.
 struct Check {
-    name: &'static str,
+    Name: &'static str,
     /// `completed`, `failed`, or `omitted` for something optional that is absent.
-    state: &'static str,
-    detail: String,
+    State: &'static str,
+    Detail: String,
 }
 impl Check {
-    fn value(&self) -> Value {
-        json!({"name":self.name,"state":self.state,"detail":self.detail})
+    fn Value(&self) -> Value {
+        json!({"Name":self.Name,"State":self.State,"Detail":self.Detail})
     }
-    fn of(name: &'static str, result: std::result::Result<String, String>) -> Self {
-        match result {
-            Ok(detail) => Self {
-                name,
-                state: "completed",
-                detail,
+    fn Of(Name: &'static str, Result: std::result::Result<String, String>) -> Self {
+        match Result {
+            Ok(Detail) => Self {
+                Name,
+                State: "Completed",
+                Detail,
             },
-            Err(detail) => Self {
-                name,
-                state: "failed",
-                detail,
+            Err(Detail) => Self {
+                Name,
+                State: "Failed",
+                Detail,
             },
         }
     }
-    fn program(name: &'static str, file: &str) -> Self {
-        match found(file) {
-            Some(path) => Self::of(name, Ok(path.display().to_string())),
+    fn Program(Name: &'static str, File: &str) -> Self {
+        match Found(File) {
+            Some(Path) => Self::Of(Name, Ok(Path.display().to_string())),
             None => Self {
-                name,
-                state: "omitted",
-                detail: file.into(),
+                Name,
+                State: "Omitted",
+                Detail: File.into(),
             },
         }
     }
 }
 /// A program on the search path.
-fn found(file: &str) -> Option<PathBuf> {
-    let file = format!("{file}{}", std::env::consts::EXE_SUFFIX);
+fn Found(File: &str) -> Option<PathBuf> {
+    let File = format!("{File}{}", std::env::consts::EXE_SUFFIX);
     std::env::split_paths(&std::env::var_os("PATH")?)
-        .map(|directory| directory.join(&file))
-        .find(|path| path.is_file())
+        .map(|Directory| Directory.join(&File))
+        .find(|Path| Path.is_file())
 }
-async fn inspect(server: &str, keyFile: &Path) -> Vec<Check> {
-    let text = |error: Failure| format!("{}: {}", error.code, error.details);
-    let mut checks = vec![Check::of(
-        "version",
+async fn Inspect(Server: &str, KeyFile: &Path) -> Vec<Check> {
+    let Text = |Error: Failure| format!("{}: {}", Error.Code, Error.Details);
+    let mut Checks = vec![Check::Of(
+        "Version",
         std::env::current_exe()
-            .map(|path| format!("{}  {}", env!("CARGO_PKG_VERSION"), path.display()))
-            .map_err(|error| error.to_string()),
+            .map(|Path| format!("{}  {}", env!("CARGO_PKG_VERSION"), Path.display()))
+            .map_err(|Error| Error.to_string()),
     )];
     // The settings were read before this command ran.
-    checks.push(Check::of(
-        "settings",
+    Checks.push(Check::Of(
+        "Settings",
         ArmillaryClient::Profile::SettingsPath()
-            .map(|path| path.display().to_string())
-            .map_err(text),
+            .map(|Path| Path.display().to_string())
+            .map_err(Text),
     ));
-    checks.push(Check::of(
-        "state",
-        stateHome().map_err(text).and_then(|path| {
-            std::fs::create_dir_all(&path)
-                .and_then(|()| tempfile::NamedTempFile::new_in(&path))
-                .map(|_| path.display().to_string())
-                .map_err(|error| error.to_string())
+    Checks.push(Check::Of(
+        "State",
+        StateHome().map_err(Text).and_then(|Path| {
+            std::fs::create_dir_all(&Path)
+                .and_then(|()| tempfile::NamedTempFile::new_in(&Path))
+                .map(|_| Path.display().to_string())
+                .map_err(|Error| Error.to_string())
         }),
     ));
-    checks.push(Check::of(
-        "server",
-        connect(server, keyFile).await.map_err(text),
+    Checks.push(Check::Of(
+        "Server",
+        Connect(Server, KeyFile).await.map_err(Text),
     ));
-    for (name, file) in [("git", "git"), ("github", "gh")] {
-        checks.push(Check::program(name, file));
+    for (Name, File) in [("git", "git"), ("github", "gh")] {
+        Checks.push(Check::Program(Name, File));
     }
-    checks
+    Checks
 }
-async fn connect(server: &str, keyFile: &Path) -> Result<String> {
-    let client = ClientPort::remote(server, keyFile).await?;
-    let found = async {
-        let meta = client.discover().await?;
-        let principal = super::principalOf(&client).await?;
-        Ok(format!("{server}  {}  {principal}", meta.serverInstanceId))
+async fn Connect(Server: &str, KeyFile: &Path) -> Result<String> {
+    let Client = ClientPort::ConnectRemote(Server, KeyFile).await?;
+    let Found = async {
+        let Meta = Client.Discover().await?;
+        let Principal = super::PrincipalOf(&Client).await?;
+        Ok(format!("{Server}  {}  {Principal}", Meta.ServerInstanceId))
     }
     .await;
-    client.shutdown().await;
-    found
+    Client.Shutdown().await;
+    Found
 }
-fn report(locale: &Locale, checks: &[Check]) -> Text {
-    let mut text = Text::default();
-    for check in checks {
-        let label = locale.t(match check.name {
-            "version" => M::ClientVersion,
-            "settings" => M::ClientSettings,
-            "state" => M::ClientState,
-            "server" => M::Server,
+fn Report(Locale: &Locale, Checks: &[Check]) -> Text {
+    let mut Text = Text::default();
+    for Check in Checks {
+        let Label = Locale.T(match Check.Name {
+            "Version" => M::ClientVersion,
+            "Settings" => M::ClientSettings,
+            "State" => M::ClientState,
+            "Server" => M::Server,
             "git" => M::ClientGit,
             _ => M::ClientGithub,
         });
-        let mut row = crate::Present::state(locale, check.state);
-        row.push(plain(format!("  {label}  ")));
-        row.push(dim(&check.detail));
-        text.row(row);
+        let mut Row = crate::Present::State(Locale, Check.State);
+        Row.push(Plain(format!("  {Label}  ")));
+        Row.push(Dim(&Check.Detail));
+        Text.Row(Row);
     }
-    text
+    Text
 }

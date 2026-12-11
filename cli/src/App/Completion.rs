@@ -1,88 +1,88 @@
 //! Shell completion, generated from the command table.
 use super::{
-    Arguments::GLOBALS,
-    Commands::{Accepts, COMMANDS, CommandSpec, Form, NOUNS},
+    Arguments::Globals,
+    Commands::{Accepts, CommandSpec, Commands, Form, NounTable},
 };
 use std::fmt::Write;
 
-pub(super) const SHELLS: [&str; 4] = ["bash", "zsh", "fish", "powershell"];
+pub(super) const Shells: [&str; 4] = ["bash", "zsh", "fish", "powershell"];
 
-fn globals() -> Vec<String> {
-    GLOBALS
+fn GlobalWords() -> Vec<String> {
+    Globals
         .iter()
-        .map(|global| format!("--{}", global.name))
+        .map(|Global| format!("--{}", Global.Name))
         .collect()
 }
-fn options(command: &CommandSpec) -> Vec<String> {
-    command
-        .parameters
+fn Options(Command: &CommandSpec) -> Vec<String> {
+    Command
+        .Parameters
         .iter()
-        .filter(|parameter| !matches!(parameter.form, Form::Positional))
-        .map(|parameter| format!("--{}", parameter.name))
+        .filter(|Parameter| !matches!(Parameter.Form, Form::Positional))
+        .map(|Parameter| format!("--{}", Parameter.Name))
         .collect()
 }
 /// The values of the positional parameters that have a fixed set of them.
-fn values(command: &CommandSpec) -> Vec<String> {
-    command
-        .parameters
+fn Values(Command: &CommandSpec) -> Vec<String> {
+    Command
+        .Parameters
         .iter()
-        .filter(|parameter| matches!(parameter.form, Form::Positional))
-        .flat_map(|parameter| match parameter.accepts {
-            Accepts::Choice(values) => values,
+        .filter(|Parameter| matches!(Parameter.Form, Form::Positional))
+        .flat_map(|Parameter| match Parameter.Accepts {
+            Accepts::Choice(Values) => Values,
             _ => &[],
         })
-        .map(|value| (*value).to_owned())
+        .map(|Value| (*Value).to_owned())
         .collect()
 }
-fn verbs(noun: &str) -> impl Iterator<Item = &'static CommandSpec> {
-    COMMANDS.iter().filter(move |command| command.noun == noun)
+fn Verbs(Noun: &str) -> impl Iterator<Item = &'static CommandSpec> {
+    Commands.iter().filter(move |Command| Command.Noun == Noun)
 }
 /// What may follow the words typed so far, by those words: none, a noun, or a noun and a verb.
-fn table() -> Vec<(String, Vec<String>)> {
-    let nouns = NOUNS.iter().map(|noun| noun.name.to_owned());
-    let shortcuts = super::Help::SHORTCUTS.iter().map(|row| row.0.to_owned());
-    let mut rows = vec![(
+fn Table() -> Vec<(String, Vec<String>)> {
+    let Nouns = NounTable.iter().map(|Noun| Noun.Name.to_owned());
+    let Shortcuts = super::Help::ShortcutRows.iter().map(|Row| Row.0.to_owned());
+    let mut Rows = vec![(
         String::new(),
-        nouns.chain(shortcuts).chain(globals()).collect(),
+        Nouns.chain(Shortcuts).chain(GlobalWords()).collect(),
     )];
-    for noun in NOUNS {
-        rows.push((
-            noun.name.into(),
-            verbs(noun.name)
-                .map(|command| command.verb.to_owned())
+    for Noun in NounTable {
+        Rows.push((
+            Noun.Name.into(),
+            Verbs(Noun.Name)
+                .map(|Command| Command.Verb.to_owned())
                 .collect(),
         ));
-        for command in verbs(noun.name) {
-            let mut choices = values(command);
-            choices.extend(options(command));
-            choices.extend(globals());
-            rows.push((format!("{} {}", command.noun, command.verb), choices));
+        for Command in Verbs(Noun.Name) {
+            let mut Choices = Values(Command);
+            Choices.extend(Options(Command));
+            Choices.extend(GlobalWords());
+            Rows.push((format!("{} {}", Command.Noun, Command.Verb), Choices));
         }
     }
-    rows
+    Rows
 }
 /// Global options that take the next word as their value.
-fn valued() -> Vec<String> {
-    GLOBALS
+fn Valued() -> Vec<String> {
+    Globals
         .iter()
-        .filter(|global| global.value)
-        .map(|global| format!("--{}", global.name))
+        .filter(|Global| Global.Value)
+        .map(|Global| format!("--{}", Global.Name))
         .collect()
 }
 
 /// The completion script of a shell.
-pub(super) fn script(shell: &str) -> String {
-    match shell {
-        "fish" => fish(),
-        "powershell" => powershell(),
-        "zsh" => format!("autoload -U +X bashcompinit && bashcompinit\n{}", bash()),
-        _ => bash(),
+pub(super) fn Script(Shell: &str) -> String {
+    match Shell {
+        "fish" => Fish(),
+        "powershell" => Powershell(),
+        "zsh" => format!("autoload -U +X bashcompinit && bashcompinit\n{}", Bash()),
+        _ => Bash(),
     }
 }
-fn bash() -> String {
-    let mut cases = String::new();
-    for (typed, choices) in table() {
-        writeln!(cases, "    '{typed}') choices='{}' ;;", choices.join(" "))
+fn Bash() -> String {
+    let mut Cases = String::new();
+    for (Typed, Choices) in Table() {
+        writeln!(Cases, "    '{}') choices='{}' ;;", Typed.to_lowercase(), Choices.join(" "))
             .expect("Writing to a string");
     }
     format!(
@@ -95,17 +95,17 @@ fn bash() -> String {
     *) typed+=(\"${{COMP_WORDS[index]}}\") ;;
     esac
   done
-  case \"${{typed[*]:0:2}}\" in
-{cases}  esac
-  COMPREPLY=($(compgen -W \"$choices\" -- \"$current\"))
+  case \"$(printf %s \"${{typed[*]:0:2}}\" | tr A-Z a-z)\" in
+{Cases}  esac
+  COMPREPLY=($(compgen -W \"$choices\" | grep -i -- \"^$current\"))
 }}
 complete -o default -F _armillary armillary arml
 ",
-        valued().join(" | ")
+        Valued().join(" | ")
     )
 }
-fn fish() -> String {
-    let mut script = String::from(
+fn Fish() -> String {
+    let mut Script = String::from(
         "function __armillary_typed
   set -l typed
   set -l skip 0
@@ -117,8 +117,8 @@ fn fish() -> String {
     switch $word
 ",
     );
-    writeln!(script, "      case {}", valued().join(" ")).expect("Writing to a string");
-    script.push_str(
+    writeln!(Script, "      case {}", Valued().join(" ")).expect("Writing to a string");
+    Script.push_str(
         "        set skip 1
       case '-*'
       case '*'
@@ -130,28 +130,28 @@ end
 for program in armillary arml
 ",
     );
-    for (typed, choices) in table() {
+    for (Typed, Choices) in Table() {
         writeln!(
-            script,
-            "  complete -c $program -n \"test (__armillary_typed) = '{typed}'\" -a '{}'",
-            choices.join(" ")
+            Script,
+            "  complete -c $program -n \"test (__armillary_typed) = '{Typed}'\" -a '{}'",
+            Choices.join(" ")
         )
         .expect("Writing to a string");
     }
-    script.push_str("end\n");
-    script
+    Script.push_str("end\n");
+    Script
 }
-fn powershell() -> String {
-    let mut rows = String::new();
-    for (typed, choices) in table() {
-        writeln!(rows, "    '{typed}' = '{}'", choices.join(" ")).expect("Writing to a string");
+fn Powershell() -> String {
+    let mut Rows = String::new();
+    for (Typed, Choices) in Table() {
+        writeln!(Rows, "    '{Typed}' = '{}'", Choices.join(" ")).expect("Writing to a string");
     }
-    let valued: Vec<_> = valued().iter().map(|name| format!("'{name}'")).collect();
+    let Valued: Vec<_> = Valued().iter().map(|Name| format!("'{Name}'")).collect();
     format!(
         "Register-ArgumentCompleter -Native -CommandName armillary, arml -ScriptBlock {{
   param($word, $line, $position)
   $choices = @{{
-{rows}  }}
+{Rows}  }}
   $typed = @()
   $skip = $false
   foreach ($element in $line.CommandElements | Select-Object -Skip 1) {{
@@ -167,7 +167,7 @@ fn powershell() -> String {
   }}
 }}
 ",
-        valued.join(", ")
+        Valued.join(", ")
     )
 }
 
@@ -175,34 +175,34 @@ fn powershell() -> String {
 mod Tests {
     use super::*;
     #[test]
-    fn choicesFollowTheTypedWords() {
-        let table = table();
-        let of = |typed: &str| &table.iter().find(|row| row.0 == typed).unwrap().1;
-        assert!(of("").contains(&"project".to_owned()));
-        assert!(of("task").contains(&"create".to_owned()));
-        assert!(of("task update").contains(&"--status".to_owned()));
-        assert!(of("language set").contains(&"zh-Hans".to_owned()));
+    fn ChoicesFollowTheTypedWords() {
+        let Table = Table();
+        let Of = |Typed: &str| &Table.iter().find(|Row| Row.0 == Typed).unwrap().1;
+        assert!(Of("").contains(&"Project".to_owned()));
+        assert!(Of("task").contains(&"Create".to_owned()));
+        assert!(Of("task update").contains(&"--status".to_owned()));
+        assert!(Of("language set").contains(&"zh-Hans".to_owned()));
     }
     #[cfg(unix)]
     #[test]
-    fn bashCompletesTheGeneratedScript() {
-        let run = |line: &[&str]| {
-            let words: Vec<_> = line.iter().map(|word| format!("'{word}'")).collect();
-            let program = format!(
+    fn BashCompletesTheGeneratedScript() {
+        let Run = |Line: &[&str]| {
+            let Words: Vec<_> = Line.iter().map(|Word| format!("'{Word}'")).collect();
+            let Program = format!(
                 "{}\nCOMP_WORDS=({}); COMP_CWORD={}; _armillary; echo \"${{COMPREPLY[*]}}\"",
-                script("bash"),
-                words.join(" "),
-                line.len() - 1
+                Script("bash"),
+                Words.join(" "),
+                Line.len() - 1
             );
-            let output = std::process::Command::new("/bin/bash")
-                .args(["--norc", "-c", &program])
+            let Output = std::process::Command::new("/bin/bash")
+                .args(["--norc", "-c", &Program])
                 .output()
                 .unwrap();
-            assert!(output.status.success());
-            String::from_utf8(output.stdout).unwrap().trim().to_owned()
+            assert!(Output.status.success());
+            String::from_utf8(Output.stdout).unwrap().trim().to_owned()
         };
-        assert_eq!(run(&["armillary", "proj"]), "project");
-        assert_eq!(run(&["armillary", "--lang", "en", "task", "cr"]), "create");
-        assert_eq!(run(&["arml", "task", "update", "--stat"]), "--status");
+        assert_eq!(Run(&["armillary", "proj"]), "Project");
+        assert_eq!(Run(&["armillary", "--lang", "en", "task", "cr"]), "Create");
+        assert_eq!(Run(&["arml", "task", "Update", "--stat"]), "--status");
     }
 }

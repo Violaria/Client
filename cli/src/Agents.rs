@@ -1,4 +1,4 @@
-use crate::App::Submission::{DurableSubmission, stateDirectory};
+use crate::App::Submission::{DurableSubmission, StateDirectory};
 use crate::{
     Locale,
     Messages::Message as M,
@@ -7,319 +7,319 @@ use crate::{
 };
 use serde_json::{Value, json};
 pub type AgentSubmission = DurableSubmission<AgentMutation>;
-pub fn directory() -> Result<std::path::PathBuf> {
-    Ok(stateDirectory()?.join("agents"))
+pub fn Directory() -> Result<std::path::PathBuf> {
+    Ok(StateDirectory()?.join("agents"))
 }
 
-pub use ArmillaryClient::ResponseIdentity::ValidateAgentResponse as validateResponse;
-pub fn format(value: &Value, locale: &Locale) -> Result<String> {
-    Ok(crate::Views::Resources::agents(value, locale, None)?.unstyled())
+pub use ArmillaryClient::ResponseIdentity::ValidateAgentResponse as ValidateResponse;
+pub fn Format(Value: &Value, Locale: &Locale) -> Result<String> {
+    Ok(crate::Views::Resources::Agents(Value, Locale, None)?.Unstyled())
 }
 
-pub fn mutation(verb: &str, agent: &str, execution: &str, bytes: &[u8]) -> Result<AgentMutation> {
-    if bytes.len() > 262144 {
-        return Err(Failure::new(
-            "argument.file",
+pub fn Mutation(Verb: &str, Agent: &str, Execution: &str, Bytes: &[u8]) -> Result<AgentMutation> {
+    if Bytes.len() > 262144 {
+        return Err(Failure::New(
+            "Argument.File",
             "Agent request exceeds 256 KiB",
         ));
     }
-    fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T> {
-        serde_json::from_slice(bytes)
-            .map_err(|error| Failure::new("argument.json", error.to_string()))
+    fn Decode<T: serde::de::DeserializeOwned>(Bytes: &[u8]) -> Result<T> {
+        serde_json::from_slice(Bytes)
+            .map_err(|Error| Failure::New("Argument.Json", Error.to_string()))
     }
-    let value = match verb {
-        "start" => AgentMutation::Start {
-            request: decode(bytes)?,
+    let Value = match Verb {
+        "Start" => AgentMutation::Start {
+            Request: Decode(Bytes)?,
         },
-        "continue" => AgentMutation::Continue {
-            agent: agent.into(),
-            request: decode(bytes)?,
+        "Continue" => AgentMutation::Continue {
+            Agent: Agent.into(),
+            Request: Decode(Bytes)?,
         },
-        "send" => AgentMutation::Send {
-            agent: agent.into(),
-            request: ArmillaryProtocol::AgentMessageRequest {
-                input: String::from_utf8(bytes.to_vec())
-                    .map_err(|error| Failure::new("argument.input", error.to_string()))?,
+        "Send" => AgentMutation::Send {
+            Agent: Agent.into(),
+            Request: ArmillaryProtocol::AgentMessageRequest {
+                Input: String::from_utf8(Bytes.to_vec())
+                    .map_err(|Error| Failure::New("Argument.Input", Error.to_string()))?,
             },
         },
-        "stop" => AgentMutation::Stop {
-            agent: agent.into(),
+        "Stop" => AgentMutation::Stop {
+            Agent: Agent.into(),
         },
-        "recover" => AgentMutation::Recover {
-            agent: agent.into(),
-            execution: execution.into(),
+        "Recover" => AgentMutation::Recover {
+            Agent: Agent.into(),
+            Execution: Execution.into(),
         },
-        "reconcile" => AgentMutation::Reconcile {
-            agent: agent.into(),
-            execution: execution.into(),
-            request: decode(bytes)?,
+        "Reconcile" => AgentMutation::Reconcile {
+            Agent: Agent.into(),
+            Execution: Execution.into(),
+            Request: Decode(Bytes)?,
         },
-        _ => return Err(Failure::new("argument.command", "Unknown Agent operation")),
+        _ => return Err(Failure::New("Argument.Command", "Unknown Agent operation")),
     };
-    value.validate()?;
-    Ok(value)
+    Value.Validate()?;
+    Ok(Value)
 }
-pub async fn execute(
-    client: &ClientPort,
-    noun: &clap::ArgMatches,
-    session: &str,
-    scope: &str,
-    locale: &Locale,
-    jsonMode: bool,
+pub async fn Execute(
+    Client: &ClientPort,
+    Noun: &clap::ArgMatches,
+    Session: &str,
+    Scope: &str,
+    Locale: &Locale,
+    JsonMode: bool,
 ) -> Result<Value> {
-    let (verb, arguments) = noun
+    let (Verb, Arguments) = Noun
         .subcommand()
-        .ok_or_else(|| Failure::new("argument.command", "Agent operation required"))?;
-    let session = session.to_owned();
-    if verb == "pending" {
+        .ok_or_else(|| Failure::New("Argument.Command", "Agent operation required"))?;
+    let Session = Session.to_owned();
+    if Verb == "Pending" {
         return Ok(
-            json!({"pending":AgentSubmission::open(&directory()?,scope,&session)?.pending()?}),
+            json!({"Pending":AgentSubmission::Open(&Directory()?,Scope,&Session)?.Pending()?}),
         );
     }
     // The value of an argument only some verbs declare, empty for a verb that
     // does not carry it. The command table makes clap require the arguments a
     // verb needs, so an empty value reaches only the verbs that leave it optional.
-    let get = |name: &str| {
-        arguments
-            .try_get_one::<String>(name)
+    let Get = |Name: &str| {
+        Arguments
+            .try_get_one::<String>(Name)
             .ok()
             .flatten()
             .cloned()
             .unwrap_or_default()
     };
     if matches!(
-        verb,
-        "start" | "continue" | "send" | "stop" | "recover" | "reconcile" | "retry"
+        Verb,
+        "Start" | "Continue" | "Send" | "Stop" | "Recover" | "Reconcile" | "Retry"
     ) {
-        let submission = AgentSubmission::open(&directory()?, scope, &session)?;
-        let pending = if verb == "retry" {
-            submission
-                .pending()?
-                .ok_or_else(|| Failure::new("submission.empty", "No pending Agent operation"))?
+        let Submission = AgentSubmission::Open(&Directory()?, Scope, &Session)?;
+        let Pending = if Verb == "Retry" {
+            Submission
+                .Pending()?
+                .ok_or_else(|| Failure::New("Submission.Empty", "No pending Agent operation"))?
         } else {
-            let bytes = if !get("file").is_empty() {
-                tokio::fs::read(get("file"))
+            let Bytes = if !Get("File").is_empty() {
+                tokio::fs::read(Get("File"))
                     .await
-                    .map_err(|error| Failure::new("argument.file", error.to_string()))?
+                    .map_err(|Error| Failure::New("Argument.File", Error.to_string()))?
             } else {
-                get("input").into_bytes()
+                Get("Input").into_bytes()
             };
-            submission.prepare(
-                mutation(verb, &get("agent"), &get("execution"), &bytes)?,
-                arguments.get_one::<String>("key").cloned(),
+            Submission.Prepare(
+                Mutation(Verb, &Get("Agent"), &Get("Execution"), &Bytes)?,
+                Arguments.get_one::<String>("Key").cloned(),
             )?
         };
-        let response = submission.submit(client, &pending).await?;
+        let Response = Submission.Submit(Client, &Pending).await?;
         // A local process owns background workers too. Keep this foreground
         // command alive until its execution settles or the operator interrupts it.
-        if client.isLocal()
+        if Client.IsLocal()
             && matches!(
-                pending.request,
+                Pending.Request,
                 AgentMutation::Start { .. }
                     | AgentMutation::Continue { .. }
                     | AgentMutation::Recover { .. }
             )
         {
-            let agent = response["agentId"].as_str().expect("receipt");
-            let execution = response["executionId"]
+            let Agent = Response["AgentId"].as_str().expect("receipt");
+            let Execution = Response["ExecutionId"]
                 .as_str()
-                .or_else(|| response["id"].as_str())
+                .or_else(|| Response["Id"].as_str())
                 .expect("receipt");
-            return watch(client, &session, agent, execution, locale, jsonMode).await;
+            return Watch(Client, &Session, Agent, Execution, Locale, JsonMode).await;
         }
-        return Ok(response);
+        return Ok(Response);
     }
-    let agent = get("agent");
-    let execution = get("execution");
-    let after = if get("after").is_empty() {
+    let Agent = Get("Agent");
+    let Execution = Get("Execution");
+    let After = if Get("After").is_empty() {
         0
     } else {
-        get("after")
+        Get("After")
             .parse()
-            .map_err(|_| Failure::new("argument.number", "Invalid cursor"))?
+            .map_err(|_| Failure::New("Argument.Number", "Invalid cursor"))?
     };
-    let command = match verb {
-        "list" => AgentCommand::List { session },
-        "get" => AgentCommand::Get { session, agent },
-        "executions" => AgentCommand::Executions {
-            session,
-            agent,
-            after,
+    let Command = match Verb {
+        "List" => AgentCommand::List { Session },
+        "Get" => AgentCommand::Get { Session, Agent },
+        "Executions" => AgentCommand::Executions {
+            Session,
+            Agent,
+            After,
         },
-        "inbox" => AgentCommand::Inbox {
-            session,
-            agent,
-            after,
+        "Inbox" => AgentCommand::Inbox {
+            Session,
+            Agent,
+            After,
         },
-        "execution" => AgentCommand::Execution {
-            session,
-            agent,
-            execution,
+        "Execution" => AgentCommand::Execution {
+            Session,
+            Agent,
+            Execution,
         },
-        "activities" => AgentCommand::Activities {
-            session,
-            agent,
-            execution,
-            after,
+        "Activities" => AgentCommand::Activities {
+            Session,
+            Agent,
+            Execution,
+            After,
         },
-        "transcript" => AgentCommand::Transcript {
-            session,
-            agent,
-            execution,
-            after,
+        "Transcript" => AgentCommand::Transcript {
+            Session,
+            Agent,
+            Execution,
+            After,
         },
-        "watch" => return watch(client, &session, &agent, &execution, locale, jsonMode).await,
-        "decide" => AgentCommand::Approve {
-            session,
-            agent,
-            execution,
-            id: get("approval"),
-            request: ArmillaryProtocol::ApprovalDecision {
-                decision: get("decision"),
-                previewDigest: arguments.get_one::<String>("digest").cloned(),
-                remember: None,
-                answers: None,
+        "Watch" => return Watch(Client, &Session, &Agent, &Execution, Locale, JsonMode).await,
+        "Decide" => AgentCommand::Approve {
+            Session,
+            Agent,
+            Execution,
+            Id: Get("Approval"),
+            Request: ArmillaryProtocol::ApprovalDecision {
+                Decision: Get("Decision"),
+                PreviewDigest: Arguments.get_one::<String>("Digest").cloned(),
+                Remember: None,
+                Answers: None,
             },
         },
-        _ => return Err(Failure::new("argument.command", "Unknown Agent operation")),
+        _ => return Err(Failure::New("Argument.Command", "Unknown Agent operation")),
     };
-    client.request(Command::Agent(Box::new(command))).await
+    Client.Request(Command::Agent(Box::new(Command))).await
 }
-pub async fn watch(
-    client: &ClientPort,
-    session: &str,
-    agent: &str,
-    execution: &str,
-    locale: &Locale,
-    jsonMode: bool,
+pub async fn Watch(
+    Client: &ClientPort,
+    Session: &str,
+    Agent: &str,
+    Execution: &str,
+    Locale: &Locale,
+    JsonMode: bool,
 ) -> Result<Value> {
-    let mut seen = std::collections::HashSet::new();
+    let mut Seen = std::collections::HashSet::new();
     loop {
-        let value = client
-            .request(Command::Agent(Box::new(AgentCommand::Execution {
-                session: session.into(),
-                agent: agent.into(),
-                execution: execution.into(),
+        let Value = Client
+            .Request(Command::Agent(Box::new(AgentCommand::Execution {
+                Session: Session.into(),
+                Agent: Agent.into(),
+                Execution: Execution.into(),
             })))
             .await?;
         if !matches!(
-            value["state"].as_str(),
-            Some("queued" | "running" | "waitingApproval" | "paused")
+            Value["State"].as_str(),
+            Some("Queued" | "Running" | "WaitingApproval" | "Paused")
         ) {
-            return Ok(value);
+            return Ok(Value);
         }
-        let mut after = 0;
+        let mut After = 0;
         loop {
-            let page = client
-                .request(Command::Agent(Box::new(AgentCommand::Activities {
-                    session: session.into(),
-                    agent: agent.into(),
-                    execution: execution.into(),
-                    after,
+            let Page = Client
+                .Request(Command::Agent(Box::new(AgentCommand::Activities {
+                    Session: Session.into(),
+                    Agent: Agent.into(),
+                    Execution: Execution.into(),
+                    After,
                 })))
                 .await?;
-            for item in page["items"].as_array().into_iter().flatten() {
-                if item["approval"]["status"] == "pending"
-                    && let Some(id) = item["approval"]["id"].as_str()
-                    && seen.insert(id.to_owned())
+            for Item in Page["Items"].as_array().into_iter().flatten() {
+                if Item["Approval"]["Status"] == "Pending"
+                    && let Some(Id) = Item["Approval"]["Id"].as_str()
+                    && Seen.insert(Id.to_owned())
                 {
-                    let approval = serde_json::from_value(item["approval"].clone())
-                        .map_err(|error| Failure::new("protocol.invalid", error.to_string()))?;
-                    handleApproval(client, locale, session, &approval, jsonMode).await?;
+                    let Approval = serde_json::from_value(Item["Approval"].clone())
+                        .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
+                    HandleApproval(Client, Locale, Session, &Approval, JsonMode).await?;
                 }
             }
-            if page["complete"] == true {
+            if Page["Complete"] == true {
                 break;
             }
-            let next = page["nextCursor"]
+            let Next = Page["NextCursor"]
                 .as_str()
-                .and_then(|cursor| cursor.parse().ok())
-                .filter(|cursor| *cursor > after)
+                .and_then(|Cursor| Cursor.parse().ok())
+                .filter(|Cursor| *Cursor > After)
                 .ok_or_else(|| {
-                    Failure::new("protocol.cursor", "Agent activity cursor did not advance")
+                    Failure::New("Protocol.Cursor", "Agent activity cursor did not advance")
                 })?;
-            after = next;
+            After = Next;
         }
-        tokio::select! {_=tokio::signal::ctrl_c()=>return Ok(value),_=tokio::time::sleep(std::time::Duration::from_millis(100))=>{}}
+        tokio::select! {_=tokio::signal::ctrl_c()=>return Ok(Value),_=tokio::time::sleep(std::time::Duration::from_millis(100))=>{}}
     }
 }
 
-pub async fn handleApproval(
-    client: &ClientPort,
-    locale: &Locale,
-    session: &str,
-    approval: &ArmillaryProtocol::AgentApprovalView,
-    jsonMode: bool,
+pub async fn HandleApproval(
+    Client: &ClientPort,
+    Locale: &Locale,
+    Session: &str,
+    Approval: &ArmillaryProtocol::AgentApprovalView,
+    JsonMode: bool,
 ) -> Result<()> {
     use std::io::IsTerminal;
-    if approval.sessionId != session {
-        return Err(Failure::new(
-            "protocol.identity",
+    if Approval.SessionId != Session {
+        return Err(Failure::New(
+            "Protocol.Identity",
             "Approval belongs to another Session",
         ));
     }
-    crate::Output::notice(format_args!(
+    crate::Output::Notice(format_args!(
         "{}: {} · {}: {} · {}",
-        locale.t(M::AgentId),
-        approval.agentId,
-        locale.t(M::AgentExecution),
-        approval.executionId,
-        approval.id
+        Locale.T(M::AgentId),
+        Approval.AgentId,
+        Locale.T(M::AgentExecution),
+        Approval.ExecutionId,
+        Approval.Id
     ));
-    if let Some(notice) = crate::Hooks::notice(&json!(approval), locale)? {
-        crate::Output::notice(notice);
+    if let Some(Notice) = crate::Hooks::Notice(&json!(Approval), Locale)? {
+        crate::Output::Notice(Notice);
     }
-    if let Some(preview) = &approval.preview
-        && let Some(text) = crate::Effects::preview(&json!(preview), locale)?
+    if let Some(Preview) = &Approval.Preview
+        && let Some(Text) = crate::Effects::Preview(&json!(Preview), Locale)?
     {
-        crate::Output::notice(&text);
+        crate::Output::Notice(&Text);
     }
-    crate::Output::notice(format_args!(
+    crate::Output::Notice(format_args!(
         "{} · {}",
-        approval.call.name, approval.call.arguments
+        Approval.Call.Name, Approval.Call.Arguments
     ));
-    if !client.isLocal() {
-        crate::Output::notice(format_args!(
-            "armillary agent approve {session} {} {} {} approve{}",
-            approval.agentId,
-            approval.executionId,
-            approval.id,
+    if !Client.IsLocal() {
+        crate::Output::Notice(format_args!(
+            "armillary agent approve {Session} {} {} {} approve{}",
+            Approval.AgentId,
+            Approval.ExecutionId,
+            Approval.Id,
             // Only an approval with a preview is decided against its digest.
-            approval
-                .preview
+            Approval
+                .Preview
                 .as_ref()
-                .map(|preview| format!(" --digest {}", preview.Digest()))
+                .map(|Preview| format!(" --digest {}", Preview.Digest()))
                 .unwrap_or_default()
         ));
         return Ok(());
     }
-    if jsonMode || !std::io::stdin().is_terminal() {
-        return Err(Failure::new(
-            "approval.localInteractiveRequired",
+    if JsonMode || !std::io::stdin().is_terminal() {
+        return Err(Failure::New(
+            "Approval.LocalInteractiveRequired",
             "Local Agent approval requires an interactive terminal",
         ));
     }
-    crate::Output::notice(locale.t(M::LocalApproval));
-    let answer = crate::App::Observe::approvalInput().await?;
-    client
-        .request(Command::Agent(Box::new(AgentCommand::Approve {
-            session: session.into(),
-            agent: approval.agentId.clone(),
-            execution: approval.executionId.clone(),
-            id: approval.id.clone(),
-            request: ArmillaryProtocol::ApprovalDecision {
-                decision: if answer.trim().eq_ignore_ascii_case("y") {
-                    "approve"
+    crate::Output::Notice(Locale.T(M::LocalApproval));
+    let Answer = crate::App::Observe::ApprovalInput().await?;
+    Client
+        .Request(Command::Agent(Box::new(AgentCommand::Approve {
+            Session: Session.into(),
+            Agent: Approval.AgentId.clone(),
+            Execution: Approval.ExecutionId.clone(),
+            Id: Approval.Id.clone(),
+            Request: ArmillaryProtocol::ApprovalDecision {
+                Decision: if Answer.trim().eq_ignore_ascii_case("y") {
+                    "Approve"
                 } else {
-                    "deny"
+                    "Deny"
                 }
                 .into(),
-                previewDigest: approval
-                    .preview
+                PreviewDigest: Approval
+                    .Preview
                     .as_ref()
-                    .map(|preview| preview.Digest().to_owned()),
-                remember: None,
-                answers: None,
+                    .map(|Preview| Preview.Digest().to_owned()),
+                Remember: None,
+                Answers: None,
             },
         })))
         .await?;

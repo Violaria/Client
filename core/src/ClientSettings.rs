@@ -7,121 +7,129 @@ use std::{
 };
 /// A place on Earth in degrees, north and east positive.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub struct Location {
-    pub latitude: f64,
-    pub longitude: f64,
+    pub Latitude: f64,
+    pub Longitude: f64,
 }
 impl Location {
     /// Whether both angles are within their limits.
-    pub fn onEarth(&self) -> bool {
-        self.latitude.abs() <= LATITUDE_LIMIT && self.longitude.abs() <= LONGITUDE_LIMIT
+    pub fn OnEarth(&self) -> bool {
+        self.Latitude.abs() <= LatitudeLimit && self.Longitude.abs() <= LongitudeLimit
     }
 }
-pub const LATITUDE_LIMIT: f64 = 90.0;
-pub const LONGITUDE_LIMIT: f64 = 180.0;
+pub const LatitudeLimit: f64 = 90.0;
+pub const LongitudeLimit: f64 = 180.0;
 
-pub const MAX_SCENE_OBJECTS: u64 = 2;
-pub const MAX_PERCENT: u64 = 100;
+pub const MaxSceneObjects: u64 = 2;
+pub const MaxPercent: u64 = 100;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+#[serde(default, deny_unknown_fields)]
 pub struct StageLimits {
-    pub maxObjects: u64,
-    pub emptyPercent: u64,
+    pub MaxObjects: u64,
+    pub EmptyPercent: u64,
 }
 
 impl Default for StageLimits {
     fn default() -> Self {
         Self {
-            maxObjects: MAX_SCENE_OBJECTS,
-            emptyPercent: 33,
+            MaxObjects: MaxSceneObjects,
+            EmptyPercent: 33,
         }
     }
 }
 
 impl StageLimits {
-    pub fn valid(self) -> bool {
-        self.maxObjects <= MAX_SCENE_OBJECTS && self.emptyPercent <= MAX_PERCENT
+    pub fn Valid(self) -> bool {
+        self.MaxObjects <= MaxSceneObjects && self.EmptyPercent <= MaxPercent
     }
 
-    pub fn isDefault(&self) -> bool {
+    pub fn IsDefault(&self) -> bool {
         *self == Self::default()
     }
 }
 
 pub const StageElementNames: [&'static str; 29] = [
-    "tree",
-    "owl",
-    "rabbit",
-    "stargazer",
-    "wizard",
-    "cloud",
-    "island",
-    "ufo",
-    "dragon",
-    "rainbow",
-    "christmasTree",
-    "santa",
-    "pumpkinLantern",
-    "blackCat",
-    "bats",
-    "ghost",
-    "skeleton",
-    "vampire",
-    "witch",
-    "lighthouse",
-    "windmill",
-    "whale",
-    "hotAirBalloon",
-    "meteorShower",
-    "cat",
-    "dog",
-    "fireworks",
-    "easterRabbit",
-    "clown",
+    "Tree",
+    "Owl",
+    "Rabbit",
+    "Stargazer",
+    "Wizard",
+    "Cloud",
+    "Island",
+    "Ufo",
+    "Dragon",
+    "Rainbow",
+    "ChristmasTree",
+    "Santa",
+    "PumpkinLantern",
+    "BlackCat",
+    "Bats",
+    "Ghost",
+    "Skeleton",
+    "Vampire",
+    "Witch",
+    "Lighthouse",
+    "Windmill",
+    "Whale",
+    "HotAirBalloon",
+    "MeteorShower",
+    "Cat",
+    "Dog",
+    "Fireworks",
+    "EasterRabbit",
+    "Clown",
 ];
-pub const RetiredStageElements: [&'static str; 3] = ["pianist", "painter", "astronaut"];
+pub const RetiredStageElements: [&'static str; 3] = ["Pianist", "Painter", "Astronaut"];
 #[derive(Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub struct McpIdentitySettings {
-    pub issuer: String,
-    pub clientId: String,
+    pub Issuer: String,
+    pub ClientId: String,
     /// The private file that receives the ID token.
-    pub file: PathBuf,
+    pub File: PathBuf,
     /// The private file that holds the client's password.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub passwordFile: Option<String>,
+    pub PasswordFile: Option<String>,
     /// The port the browser returns to; any free one when the provider takes any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub port: Option<u16>,
+    pub Port: Option<u16>,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(alias = "language")]
+    #[serde(rename = "Language")]
     pub Language: Option<String>,
     #[serde(alias = "sessionId")]
+    #[serde(rename = "SessionId")]
     pub SessionId: Option<String>,
     #[serde(default, alias = "selectedSessions")]
+    #[serde(rename = "SelectedSessions")]
     pub SelectedSessions: BTreeMap<String, String>,
     /// Where the sky clock is observed from; a client that saved none uses its default.
     #[serde(skip_serializing_if = "Option::is_none", alias = "location")]
+    #[serde(rename = "Location")]
     pub Location: Option<Location>,
     /// The names of the elements kept off the stage in front of the sky clock.
     #[serde(default, skip_serializing_if = "Vec::is_empty", alias = "stageWithout")]
+    #[serde(rename = "StageWithout")]
     pub StageWithout: Vec<String>,
     #[serde(
         default,
-        skip_serializing_if = "StageLimits::isDefault",
+        skip_serializing_if = "StageLimits::IsDefault",
         alias = "stageLimits"
     )]
+    #[serde(rename = "StageLimits")]
     pub StageLimits: StageLimits,
-    /// The approval mode new Sessions start in: `ask`, `auto` or `approveAll`.
+    /// The approval mode new Sessions start in: `Ask`, `auto` or `approveAll`.
     #[serde(skip_serializing_if = "Option::is_none", alias = "approvalMode")]
+    #[serde(rename = "ApprovalMode")]
     pub ApprovalMode: Option<ArmillaryProtocol::ApprovalMode>,
     /// The server the stored key belongs to.
     #[serde(default, skip_serializing_if = "Option::is_none", alias = "server")]
+    #[serde(rename = "Server")]
     pub Server: Option<String>,
     /// Whether a client that stays open updates itself; a client that saved none does.
     #[serde(
@@ -129,6 +137,7 @@ pub struct Settings {
         skip_serializing_if = "Option::is_none",
         alias = "automaticUpdate"
     )]
+    #[serde(rename = "AutomaticUpdate")]
     pub AutomaticUpdate: Option<bool>,
     /// The enterprise identity for signing in to MCP servers.
     #[serde(
@@ -136,52 +145,53 @@ pub struct Settings {
         skip_serializing_if = "Option::is_none",
         alias = "mcpIdentity"
     )]
+    #[serde(rename = "McpIdentity")]
     pub McpIdentity: Option<McpIdentitySettings>,
 }
 
 pub fn LoadSettings() -> Result<Settings> {
     ReadSettings(&crate::Profile::SettingsPath()?)
 }
-pub fn ReadSettings(path: &Path) -> Result<Settings> {
-    let invalid = |error: &dyn std::fmt::Display| {
-        Failure::new(
-            "file.settingsInvalid",
-            format!("{}: {error}", path.display()),
+pub fn ReadSettings(Path: &Path) -> Result<Settings> {
+    let Invalid = |Error: &dyn std::fmt::Display| {
+        Failure::New(
+            "File.SettingsInvalid",
+            format!("{}: {Error}", Path.display()),
         )
     };
-    match std::fs::read(path) {
-        Ok(bytes) => {
-            let mut settings: Settings =
-                serde_json::from_slice(&bytes).map_err(|error| invalid(&error))?;
-            if settings
+    match std::fs::read(Path) {
+        Ok(Bytes) => {
+            let mut Settings: Settings =
+                serde_json::from_slice(&Bytes).map_err(|Error| Invalid(&Error))?;
+            if Settings
                 .Location
-                .is_some_and(|location| !location.onEarth())
+                .is_some_and(|Location| !Location.OnEarth())
             {
-                return Err(invalid(
+                return Err(Invalid(
                     &"location is not a latitude and longitude in degrees",
                 ));
             }
-            settings
+            Settings
                 .StageWithout
-                .retain(|name| !RetiredStageElements.contains(&name.as_str()));
-            if let Some(unknown) = settings
+                .retain(|Name| !RetiredStageElements.contains(&Name.as_str()));
+            if let Some(Unknown) = Settings
                 .StageWithout
                 .iter()
-                .find(|name| !StageElementNames.contains(&name.as_str()))
+                .find(|Name| !StageElementNames.contains(&Name.as_str()))
             {
-                return Err(invalid(&format!(
-                    "StageWithout names no element of the stage: {unknown}"
+                return Err(Invalid(&format!(
+                    "StageWithout names no element of the stage: {Unknown}"
                 )));
             }
-            if !settings.StageLimits.valid() {
-                return Err(invalid(
+            if !Settings.StageLimits.Valid() {
+                return Err(Invalid(
                     &"StageLimits is outside the ranges for maxObjects or emptyPercent",
                 ));
             }
-            Ok(settings)
+            Ok(Settings)
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
-        Err(error) => Err(invalid(&error)),
+        Err(Error) if Error.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
+        Err(Error) => Err(Invalid(&Error)),
     }
 }
 /// Apply one client's change to the current profile under a cross-process lock.
@@ -190,7 +200,7 @@ pub fn UpdateSettings(Current: &mut Settings, Change: impl FnOnce(&mut Settings)
     Ok(())
 }
 pub fn UpdateSettingsAt(PathName: &Path, Change: impl FnOnce(&mut Settings)) -> Result<Settings> {
-    let Fail = |Error: std::io::Error| Failure::new("file.settings", Error.to_string());
+    let Fail = |Error: std::io::Error| Failure::New("File.Settings", Error.to_string());
     if let Some(Parent) = PathName.parent() {
         std::fs::create_dir_all(Parent).map_err(Fail)?;
     }
@@ -199,7 +209,7 @@ pub fn UpdateSettingsAt(PathName: &Path, Change: impl FnOnce(&mut Settings)) -> 
         .write(true)
         .create(true)
         .truncate(false)
-        .open(PathName.with_added_extension("lock"))
+        .open(PathName.with_added_extension("Lock"))
         .map_err(Fail)?;
     Lock.lock().map_err(Fail)?;
     let mut Current = ReadSettings(PathName)?;
@@ -207,19 +217,19 @@ pub fn UpdateSettingsAt(PathName: &Path, Change: impl FnOnce(&mut Settings)) -> 
     WriteSettings(PathName, &Current)?;
     Ok(Current)
 }
-pub fn WriteSettings(path: &Path, settings: &Settings) -> Result<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|_| {
-            Failure::new(
-                "file.settings",
+pub fn WriteSettings(Path: &Path, Settings: &Settings) -> Result<()> {
+    if let Some(Parent) = Path.parent() {
+        std::fs::create_dir_all(Parent).map_err(|_| {
+            Failure::New(
+                "File.Settings",
                 "Could not create client settings directory",
             )
         })?;
     }
     crate::Durable::ReplaceFile(
-        path,
-        &serde_json::to_vec_pretty(settings)
-            .map_err(|error| Failure::new("file.settings", error.to_string()))?,
+        Path,
+        &serde_json::to_vec_pretty(Settings)
+            .map_err(|Error| Failure::New("File.Settings", Error.to_string()))?,
     )
-    .map_err(|_| Failure::new("file.settings", "Could not save client settings"))
+    .map_err(|_| Failure::New("File.Settings", "Could not save client settings"))
 }

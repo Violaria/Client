@@ -10,7 +10,6 @@ use unicode_width::UnicodeWidthStr;
 /// the client colours: a 24-bit colour sequence sent to a terminal without
 /// 24-bit colour comes out as other colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub enum Depth {
     /// 24-bit colour.
     Full,
@@ -18,20 +17,20 @@ pub enum Depth {
     Indexed,
 }
 /// The accent colour in 24-bit colour and its entry in the 256-colour palette.
-pub const ACCENT: [u8; 3] = [210, 179, 119];
-pub const ACCENT_ENTRY: u8 = 179;
+pub const AccentColour: [u8; 3] = [210, 179, 119];
+pub const AccentEntry: u8 = 179;
 impl Depth {
     /// The depth of a terminal, by the variables it sets: 24-bit colour, unless it is
     /// one known to lack it.
-    pub fn of(variable: impl Fn(&str) -> Option<String>) -> Self {
-        if let Some("truecolor" | "24bit") = variable("COLORTERM").as_deref() {
+    pub fn Of(Variable: impl Fn(&str) -> Option<String>) -> Self {
+        if let Some("truecolor" | "24bit") = Variable("COLORTERM").as_deref() {
             return Self::Full;
         }
-        if variable("TERM_PROGRAM").as_deref() == Some("Apple_Terminal") {
+        if Variable("TERM_PROGRAM").as_deref() == Some("Apple_Terminal") {
             return Self::Indexed;
         }
         // Windows sets no TERM, and its consoles draw 24-bit colour.
-        let Some(term) = variable("TERM") else {
+        let Some(Term) = Variable("TERM") else {
             return if cfg!(windows) {
                 Self::Full
             } else {
@@ -39,8 +38,8 @@ impl Depth {
             };
         };
         // A multiplexer that does not announce 24-bit colour turns it into the nearest entries.
-        let lacking = ["screen", "tmux", "linux", "vt", "ansi", "dumb", "rxvt"];
-        if term == "xterm" || lacking.iter().any(|name| term.starts_with(name)) {
+        let Lacking = ["screen", "tmux", "linux", "vt", "ansi", "dumb", "rxvt"];
+        if Term == "xterm" || Lacking.iter().any(|Name| Term.starts_with(Name)) {
             Self::Indexed
         } else {
             Self::Full
@@ -48,27 +47,27 @@ impl Depth {
     }
     /// The depth of this process's terminal, read once: the one the operator
     /// chose, else the one its variables tell.
-    pub fn current() -> Self {
-        static CURRENT: std::sync::OnceLock<Depth> = std::sync::OnceLock::new();
-        *CURRENT.get_or_init(|| {
-            crate::App::State::stateHome()
-                .and_then(|home| crate::Terminal::chosenDepth(&home.join("terminal")))
+    pub fn Current() -> Self {
+        static Current: std::sync::OnceLock<Depth> = std::sync::OnceLock::new();
+        *Current.get_or_init(|| {
+            crate::App::State::StateHome()
+                .and_then(|Home| crate::Terminal::ChosenDepth(&Home.join("terminal")))
                 .ok()
                 .flatten()
-                .unwrap_or_else(Self::detected)
+                .unwrap_or_else(Self::Detected)
         })
     }
     /// The depth the variables of this process's terminal tell.
-    pub fn detected() -> Self {
-        Self::of(|name| std::env::var(name).ok())
+    pub fn Detected() -> Self {
+        Self::Of(|Name| std::env::var(Name).ok())
     }
 }
 /// What a span is, which decides how it is styled.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
     Markup {
-        modifiers: ratatui::style::Modifier,
-        accent: bool,
+        Modifiers: ratatui::style::Modifier,
+        Accent: bool,
     },
     Plain,
     Strong,
@@ -80,387 +79,387 @@ pub enum Role {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Span {
-    pub text: String,
-    pub role: Role,
+    pub Text: String,
+    pub Role: Role,
 }
 pub type Row = Vec<Span>;
 
 /// A span of one line: control characters are removed and line breaks and
 /// tabs become spaces, so that a cell cannot break its row.
-pub fn span(text: impl AsRef<str>, role: Role) -> Span {
+pub fn Span(Text: impl AsRef<str>, Role: Role) -> Span {
     Span {
-        text: crate::Output::printable(text.as_ref())
+        Text: crate::Output::Printable(Text.as_ref())
             .chars()
-            .map(|character| match character {
+            .map(|Character| match Character {
                 '\n' | '\t' => ' ',
-                other => other,
+                Other => Other,
             })
             .collect(),
-        role,
+        Role,
     }
 }
-pub fn plain(text: impl AsRef<str>) -> Span {
-    span(text, Role::Plain)
+pub fn Plain(Text: impl AsRef<str>) -> Span {
+    Span(Text, Role::Plain)
 }
-pub fn dim(text: impl AsRef<str>) -> Span {
-    span(text, Role::Dim)
+pub fn Dim(Text: impl AsRef<str>) -> Span {
+    Span(Text, Role::Dim)
 }
 /// The display columns a row takes.
-pub fn width(row: &[Span]) -> usize {
-    row.iter().map(|span| span.text.width()).sum()
+pub fn Width(Row: &[Span]) -> usize {
+    Row.iter().map(|Span| Span.Text.width()).sum()
 }
 
 /// The pieces a row may break between: a run of narrow characters, one
 /// space, or one wide character (text without spaces breaks anywhere).
-fn tokens(text: &str) -> Vec<&str> {
-    let mut tokens = Vec::new();
-    let mut word = None;
-    for (index, grapheme) in text.grapheme_indices(true) {
-        let alone = grapheme.width() != 1 || grapheme.chars().all(char::is_whitespace);
-        if alone {
-            if let Some(start) = word.take() {
-                tokens.push(&text[start..index]);
+fn Tokens(Text: &str) -> Vec<&str> {
+    let mut Tokens = Vec::new();
+    let mut Word = None;
+    for (Index, Grapheme) in Text.grapheme_indices(true) {
+        let Alone = Grapheme.width() != 1 || Grapheme.chars().all(char::is_whitespace);
+        if Alone {
+            if let Some(Start) = Word.take() {
+                Tokens.push(&Text[Start..Index]);
             }
-            tokens.push(grapheme);
-        } else if word.is_none() {
-            word = Some(index);
+            Tokens.push(Grapheme);
+        } else if Word.is_none() {
+            Word = Some(Index);
         }
     }
-    if let Some(start) = word {
-        tokens.push(&text[start..]);
+    if let Some(Start) = Word {
+        Tokens.push(&Text[Start..]);
     }
-    tokens
+    Tokens
 }
 /// The row as rows no wider than `limit` display columns, broken at spaces
 /// and between wide characters, and inside a word only when the word is
 /// wider than a row; each piece keeps the role of its span. A row without
 /// text is one empty row.
-pub fn wrap(row: &[Span], limit: usize) -> Vec<Row> {
-    fn push(rows: &mut [Row], text: &str, role: Role) {
-        let row = rows.last_mut().expect("A row");
-        match row.last_mut() {
-            Some(last) if last.role == role => last.text.push_str(text),
-            _ => row.push(Span {
-                text: text.to_owned(),
-                role,
+pub fn Wrap(Row: &[Span], Limit: usize) -> Vec<Row> {
+    fn Push(Rows: &mut [Row], Text: &str, Role: Role) {
+        let Row = Rows.last_mut().expect("A row");
+        match Row.last_mut() {
+            Some(Last) if Last.Role == Role => Last.Text.push_str(Text),
+            _ => Row.push(Span {
+                Text: Text.to_owned(),
+                Role,
             }),
         }
     }
-    let limit = limit.max(1);
-    let mut rows = vec![Row::new()];
-    let mut taken = 0;
-    for part in row {
-        for token in tokens(&part.text) {
-            let cells = token.width();
-            if taken > 0 && taken + cells > limit {
-                rows.push(Row::new());
-                taken = 0;
+    let Limit = Limit.max(1);
+    let mut Rows = vec![Row::new()];
+    let mut Taken = 0;
+    for Part in Row {
+        for Token in Tokens(&Part.Text) {
+            let Cells = Token.width();
+            if Taken > 0 && Taken + Cells > Limit {
+                Rows.push(Row::new());
+                Taken = 0;
                 // The space a row breaks at is the break.
-                if token.chars().all(char::is_whitespace) {
+                if Token.chars().all(char::is_whitespace) {
                     continue;
                 }
             }
-            if cells <= limit {
-                push(&mut rows, token, part.role);
-                taken += cells;
+            if Cells <= Limit {
+                Push(&mut Rows, Token, Part.Role);
+                Taken += Cells;
                 continue;
             }
-            for grapheme in token.graphemes(true) {
-                let cells = grapheme.width();
-                if taken > 0 && taken + cells > limit {
-                    rows.push(Row::new());
-                    taken = 0;
+            for Grapheme in Token.graphemes(true) {
+                let Cells = Grapheme.width();
+                if Taken > 0 && Taken + Cells > Limit {
+                    Rows.push(Row::new());
+                    Taken = 0;
                 }
-                push(&mut rows, grapheme, part.role);
-                taken += cells;
+                Push(&mut Rows, Grapheme, Part.Role);
+                Taken += Cells;
             }
         }
     }
-    rows
+    Rows
 }
 
 /// The rows a command shows, in order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Text {
-    pub rows: Vec<Row>,
-    tableRows: std::collections::BTreeSet<usize>,
-    hanging: std::collections::BTreeMap<usize, (usize, Row)>,
+    pub Rows: Vec<Row>,
+    TableRows: std::collections::BTreeSet<usize>,
+    Hanging: std::collections::BTreeMap<usize, (usize, Row)>,
 }
 impl Text {
-    pub fn row(&mut self, row: Row) -> &mut Self {
-        self.rows.push(row);
+    pub fn Row(&mut self, Row: Row) -> &mut Self {
+        self.Rows.push(Row);
         self
     }
     /// A prefix on the first display line and a continuation for wrapped lines.
-    pub(crate) fn prefixed(&mut self, mut first: Row, rest: Row, body: Row) {
-        if !first.is_empty() {
-            self.hanging.insert(self.rows.len(), (first.len(), rest));
+    pub(crate) fn Prefixed(&mut self, mut First: Row, Rest: Row, Body: Row) {
+        if !First.is_empty() {
+            self.Hanging.insert(self.Rows.len(), (First.len(), Rest));
         }
-        first.extend(body);
-        self.row(first);
+        First.extend(Body);
+        self.Row(First);
     }
-    pub fn line(&mut self, text: impl AsRef<str>) -> &mut Self {
-        self.row(vec![plain(text)])
+    pub fn Line(&mut self, Text: impl AsRef<str>) -> &mut Self {
+        self.Row(vec![Plain(Text)])
     }
-    pub fn blank(&mut self) -> &mut Self {
-        self.row(Vec::new())
+    pub fn Blank(&mut self) -> &mut Self {
+        self.Row(Vec::new())
     }
     /// A section title, after a blank row unless it opens the text.
-    pub fn heading(&mut self, title: impl AsRef<str>) -> &mut Self {
-        if !self.rows.is_empty() {
-            self.blank();
+    pub fn Heading(&mut self, Title: impl AsRef<str>) -> &mut Self {
+        if !self.Rows.is_empty() {
+            self.Blank();
         }
-        self.row(vec![span(title, Role::Strong)])
+        self.Row(vec![Span(Title, Role::Strong)])
     }
     /// A closing remark such as a count, after a blank row.
-    pub fn summary(&mut self, text: impl AsRef<str>) -> &mut Self {
-        if !self.rows.is_empty() {
-            self.blank();
+    pub fn Summary(&mut self, Text: impl AsRef<str>) -> &mut Self {
+        if !self.Rows.is_empty() {
+            self.Blank();
         }
-        self.row(vec![dim(text)])
+        self.Row(vec![Dim(Text)])
     }
-    pub fn rows(&mut self, rows: impl IntoIterator<Item = Row>) -> &mut Self {
-        self.rows.extend(rows);
+    pub fn Rows(&mut self, Rows: impl IntoIterator<Item = Row>) -> &mut Self {
+        self.Rows.extend(Rows);
         self
     }
     /// Appends a pre-aligned table. These rows are cut rather than wrapped.
-    pub fn table(&mut self, table: &Table, limit: Option<usize>) -> &mut Self {
-        let rows = table.boundedRows(limit);
-        self.tableRows
-            .extend(self.rows.len()..self.rows.len() + rows.len());
-        self.rows(rows)
+    pub fn Table(&mut self, Table: &Table, Limit: Option<usize>) -> &mut Self {
+        let Rows = Table.BoundedRows(Limit);
+        self.TableRows
+            .extend(self.Rows.len()..self.Rows.len() + Rows.len());
+        self.Rows(Rows)
     }
-    pub fn append(&mut self, other: Self) -> &mut Self {
-        let start = self.rows.len();
-        self.tableRows
-            .extend(other.tableRows.into_iter().map(|index| index + start));
-        self.hanging.extend(
-            other
-                .hanging
+    pub fn Append(&mut self, Other: Self) -> &mut Self {
+        let Start = self.Rows.len();
+        self.TableRows
+            .extend(Other.TableRows.into_iter().map(|Index| Index + Start));
+        self.Hanging.extend(
+            Other
+                .Hanging
                 .into_iter()
-                .map(|(index, prefix)| (index + start, prefix)),
+                .map(|(Index, Prefix)| (Index + Start, Prefix)),
         );
-        self.rows(other.rows)
+        self.Rows(Other.Rows)
     }
-    pub fn tableWidth(&self) -> usize {
-        self.tableRows
+    pub fn TableWidth(&self) -> usize {
+        self.TableRows
             .iter()
-            .map(|index| width(&self.rows[*index]))
+            .map(|Index| Width(&self.Rows[*Index]))
             .fold(0, usize::max)
     }
-    pub fn reflow(&self, limit: usize) -> Vec<Row> {
-        (0..self.rows.len())
-            .flat_map(|index| self.reflowRow(index, limit))
+    pub fn Reflow(&self, Limit: usize) -> Vec<Row> {
+        (0..self.Rows.len())
+            .flat_map(|Index| self.ReflowRow(Index, Limit))
             .collect()
     }
-    pub(crate) fn reflowRow(&self, index: usize, limit: usize) -> Vec<Row> {
-        let row = &self.rows[index];
-        if let Some((count, continuation)) = self.hanging.get(&index) {
-            let (first, content) = row.split_at(*count);
-            let gutter = width(first).max(width(continuation));
-            if limit >= gutter + 2 {
-                return wrap(content, limit - gutter)
+    pub(crate) fn ReflowRow(&self, Index: usize, Limit: usize) -> Vec<Row> {
+        let Row = &self.Rows[Index];
+        if let Some((Count, Continuation)) = self.Hanging.get(&Index) {
+            let (First, Content) = Row.split_at(*Count);
+            let Gutter = Width(First).max(Width(Continuation));
+            if Limit >= Gutter + 2 {
+                return Wrap(Content, Limit - Gutter)
                     .into_iter()
                     .enumerate()
-                    .map(|(index, body)| {
-                        let mut line = if index == 0 {
-                            first.to_vec()
+                    .map(|(Index, Body)| {
+                        let mut Line = if Index == 0 {
+                            First.to_vec()
                         } else {
-                            continuation.clone()
+                            Continuation.clone()
                         };
-                        line.extend(body);
-                        line
+                        Line.extend(Body);
+                        Line
                     })
                     .collect();
             }
         }
-        if self.tableRows.contains(&index) {
-            vec![cut(row, limit)]
+        if self.TableRows.contains(&Index) {
+            vec![Cut(Row, Limit)]
         } else {
-            wrap(row, limit)
+            Wrap(Row, Limit)
         }
     }
-    pub fn unstyled(&self) -> String {
-        self.rows
+    pub fn Unstyled(&self) -> String {
+        self.Rows
             .iter()
-            .map(|row| {
-                row.iter()
-                    .map(|part| part.text.as_str())
+            .map(|Row| {
+                Row.iter()
+                    .map(|Part| Part.Text.as_str())
                     .collect::<String>()
             })
             .collect::<Vec<_>>()
             .join("\n")
     }
     /// The widest row, in display columns.
-    pub fn width(&self) -> usize {
-        self.rows.iter().map(|row| width(row)).fold(0, usize::max)
+    pub fn Width(&self) -> usize {
+        self.Rows.iter().map(|Row| Width(Row)).fold(0, usize::max)
     }
     /// Text that has no layout of its own: one plain row per line.
-    pub fn lines(text: &str) -> Self {
+    pub fn Lines(Text: &str) -> Self {
         Self {
-            rows: text.lines().map(|line| vec![plain(line)]).collect(),
+            Rows: Text.lines().map(|Line| vec![Plain(Line)]).collect(),
             ..Self::default()
         }
     }
 }
 
-const GUTTER: usize = 2;
-const CUT: &str = "…";
+const GutterWidth: usize = 2;
+const CutMark: &str = "…";
 /// Narrowest a flexible column is cut to.
-const FLEXIBLE_LEAST: usize = 12;
+const FlexibleLeast: usize = 12;
 
 /// Columns under a header, aligned by display width.
 pub struct Table {
-    header: Vec<String>,
-    cells: Vec<Vec<Row>>,
-    flexible: Option<usize>,
+    Header: Vec<String>,
+    Cells: Vec<Vec<Row>>,
+    Flexible: Option<usize>,
 }
 impl Table {
-    pub fn new(header: impl IntoIterator<Item = String>) -> Self {
+    pub fn New(Header: impl IntoIterator<Item = String>) -> Self {
         Self {
-            header: header.into_iter().collect(),
-            cells: Vec::new(),
-            flexible: None,
+            Header: Header.into_iter().collect(),
+            Cells: Vec::new(),
+            Flexible: None,
         }
     }
     /// Names the column that is cut when the table is wider than the terminal.
-    pub fn flexible(mut self, column: usize) -> Self {
-        self.flexible = Some(column);
+    pub fn Flexible(mut self, Column: usize) -> Self {
+        self.Flexible = Some(Column);
         self
     }
-    pub fn push(&mut self, cells: Vec<Row>) {
-        self.cells.push(cells);
+    pub fn Push(&mut self, Cells: Vec<Row>) {
+        self.Cells.push(Cells);
     }
-    pub fn len(&self) -> usize {
-        self.cells.len()
+    pub fn Len(&self) -> usize {
+        self.Cells.len()
     }
     /// The same table adapted to a bounded width, sharing unused column room.
-    fn boundedRows(&self, limit: Option<usize>) -> Vec<Row> {
-        let Some(limit) = limit.map(|limit| limit.max(1)) else {
-            return self.rows(None);
+    fn BoundedRows(&self, Limit: Option<usize>) -> Vec<Row> {
+        let Some(Limit) = Limit.map(|Limit| Limit.max(1)) else {
+            return self.Rows(None);
         };
-        let mut widths = self.widths();
-        let mut room = limit.saturating_sub(GUTTER * widths.len().saturating_sub(1));
-        let mut order: Vec<_> = (0..widths.len()).collect();
-        order.sort_by_key(|&index| widths[index]);
-        let columns = order.len();
-        for (placed, index) in order.into_iter().enumerate() {
-            widths[index] = widths[index].min((room / (columns - placed)).max(1));
-            room = room.saturating_sub(widths[index]);
+        let mut Widths = self.Widths();
+        let mut Room = Limit.saturating_sub(GutterWidth * Widths.len().saturating_sub(1));
+        let mut Order: Vec<_> = (0..Widths.len()).collect();
+        Order.sort_by_key(|&Index| Widths[Index]);
+        let Columns = Order.len();
+        for (Placed, Index) in Order.into_iter().enumerate() {
+            Widths[Index] = Widths[Index].min((Room / (Columns - Placed)).max(1));
+            Room = Room.saturating_sub(Widths[Index]);
         }
-        self.laidOut(&widths)
+        self.LaidOut(&Widths)
             .into_iter()
-            .map(|row| cut(&row, limit))
+            .map(|Row| Cut(&Row, Limit))
             .collect()
     }
-    fn widths(&self) -> Vec<usize> {
-        let mut widths: Vec<_> = self.header.iter().map(|label| label.width()).collect();
-        for cells in &self.cells {
-            for (index, cell) in cells.iter().enumerate().take(widths.len()) {
-                widths[index] = widths[index].max(width(cell));
+    fn Widths(&self) -> Vec<usize> {
+        let mut Widths: Vec<_> = self.Header.iter().map(|Label| Label.width()).collect();
+        for Cells in &self.Cells {
+            for (Index, Cell) in Cells.iter().enumerate().take(Widths.len()) {
+                Widths[Index] = Widths[Index].max(Width(Cell));
             }
         }
-        widths
+        Widths
     }
-    fn laidOut(&self, widths: &[usize]) -> Vec<Row> {
-        let header: Vec<Row> = self.header.iter().map(|label| vec![dim(label)]).collect();
-        std::iter::once(&header)
-            .chain(self.cells.iter())
-            .map(|cells| layout(cells, widths))
+    fn LaidOut(&self, Widths: &[usize]) -> Vec<Row> {
+        let Header: Vec<Row> = self.Header.iter().map(|Label| vec![Dim(Label)]).collect();
+        std::iter::once(&Header)
+            .chain(self.Cells.iter())
+            .map(|Cells| Layout(Cells, Widths))
             .collect()
     }
     /// The header row and one row per entry. `limit` is the display width
     /// available, when it is known.
-    pub fn rows(&self, limit: Option<usize>) -> Vec<Row> {
-        let columns = self.header.len();
-        let mut widths = self.widths();
-        if let (Some(limit), Some(flexible)) = (limit, self.flexible)
-            && flexible < columns
+    pub fn Rows(&self, Limit: Option<usize>) -> Vec<Row> {
+        let Columns = self.Header.len();
+        let mut Widths = self.Widths();
+        if let (Some(Limit), Some(Flexible)) = (Limit, self.Flexible)
+            && Flexible < Columns
         {
-            let others: usize = widths.iter().sum::<usize>() - widths[flexible]
-                + GUTTER * columns.saturating_sub(1);
-            let room = limit.saturating_sub(others).max(FLEXIBLE_LEAST);
-            widths[flexible] = widths[flexible].min(room);
+            let Others: usize = Widths.iter().sum::<usize>() - Widths[Flexible]
+                + GutterWidth * Columns.saturating_sub(1);
+            let Room = Limit.saturating_sub(Others).max(FlexibleLeast);
+            Widths[Flexible] = Widths[Flexible].min(Room);
         }
-        self.laidOut(&widths)
+        self.LaidOut(&Widths)
     }
 }
 /// One table row: each cell cut to its column and padded, except the last.
-fn layout(cells: &[Row], widths: &[usize]) -> Row {
-    let mut row = Row::new();
-    let last = cells.len().min(widths.len()).saturating_sub(1);
-    for (column, cell) in cells.iter().enumerate().take(widths.len()) {
-        let cell = fit(cell, widths[column]);
-        let taken = width(&cell);
-        row.extend(cell);
-        if column < last {
-            row.push(plain(" ".repeat(widths[column] - taken + GUTTER)));
+fn Layout(Cells: &[Row], Widths: &[usize]) -> Row {
+    let mut Row = Row::new();
+    let Last = Cells.len().min(Widths.len()).saturating_sub(1);
+    for (Column, Cell) in Cells.iter().enumerate().take(Widths.len()) {
+        let Cell = Fit(Cell, Widths[Column]);
+        let Taken = Width(&Cell);
+        Row.extend(Cell);
+        if Column < Last {
+            Row.push(Plain(" ".repeat(Widths[Column] - Taken + GutterWidth)));
         }
     }
-    row
+    Row
 }
 /// A row no wider than `limit`, ending in an ellipsis when it was cut.
-pub fn cut(row: &[Span], limit: usize) -> Row {
-    fit(row, limit)
+pub fn Cut(Row: &[Span], Limit: usize) -> Row {
+    Fit(Row, Limit)
 }
 /// A cell no wider than `limit`, ending in an ellipsis when it was cut.
-fn fit(cell: &[Span], limit: usize) -> Row {
-    if width(cell) <= limit {
-        return cell.to_vec();
+fn Fit(Cell: &[Span], Limit: usize) -> Row {
+    if Width(Cell) <= Limit {
+        return Cell.to_vec();
     }
-    let room = limit.saturating_sub(CUT.width());
-    let mut taken = 0;
-    let mut row = Row::new();
-    for part in cell {
-        let mut kept = String::new();
-        for grapheme in part.text.graphemes(true) {
-            if taken + grapheme.width() > room {
+    let Room = Limit.saturating_sub(CutMark.width());
+    let mut Taken = 0;
+    let mut Row = Row::new();
+    for Part in Cell {
+        let mut Kept = String::new();
+        for Grapheme in Part.Text.graphemes(true) {
+            if Taken + Grapheme.width() > Room {
                 break;
             }
-            taken += grapheme.width();
-            kept.push_str(grapheme);
+            Taken += Grapheme.width();
+            Kept.push_str(Grapheme);
         }
-        let whole = kept.len() == part.text.len();
-        row.push(Span {
-            text: kept,
-            role: part.role,
+        let Whole = Kept.len() == Part.Text.len();
+        Row.push(Span {
+            Text: Kept,
+            Role: Part.Role,
         });
-        if !whole {
+        if !Whole {
             break;
         }
     }
-    row.push(dim(CUT));
-    row
+    Row.push(Dim(CutMark));
+    Row
 }
 
 /// Labels beside their values, the labels padded to the widest.
 #[derive(Default)]
 pub struct Detail {
-    entries: Vec<(String, Row)>,
+    Entries: Vec<(String, Row)>,
 }
 impl Detail {
-    pub fn push(&mut self, label: impl Into<String>, value: Row) -> &mut Self {
-        self.entries.push((label.into(), value));
+    pub fn Push(&mut self, Label: impl Into<String>, Value: Row) -> &mut Self {
+        self.Entries.push((Label.into(), Value));
         self
     }
-    pub fn text(&mut self, label: impl Into<String>, value: impl AsRef<str>) -> &mut Self {
-        self.push(label, vec![plain(value)])
+    pub fn Text(&mut self, Label: impl Into<String>, Value: impl AsRef<str>) -> &mut Self {
+        self.Push(Label, vec![Plain(Value)])
     }
-    pub fn rows(&self) -> Vec<Row> {
-        let widest = self
-            .entries
+    pub fn Rows(&self) -> Vec<Row> {
+        let Widest = self
+            .Entries
             .iter()
-            .map(|(label, _)| label.width())
+            .map(|(Label, _)| Label.width())
             .fold(0, usize::max);
-        self.entries
+        self.Entries
             .iter()
-            .map(|(label, value)| {
-                let mut row = vec![
-                    dim(label),
-                    plain(" ".repeat(widest - label.width() + GUTTER)),
+            .map(|(Label, Value)| {
+                let mut Row = vec![
+                    Dim(Label),
+                    Plain(" ".repeat(Widest - Label.width() + GutterWidth)),
                 ];
-                row.extend(value.iter().cloned());
-                row
+                Row.extend(Value.iter().cloned());
+                Row
             })
             .collect()
     }
@@ -468,108 +467,108 @@ impl Detail {
 
 /// The mark and role of a wire state. One table, so that a state looks the
 /// same in every view; a state it lacks is shown without a mark.
-pub fn stateMark(state: &str) -> Option<(&'static str, Role)> {
-    Some(match state {
-        "active" | "running" | "streaming" | "ready" | "enabled" | "healthy" | "closing"
-        | "pausing" | "dispatched" => ("●", Role::Good),
-        "awaitingPermission" | "waitingApproval" | "waiting" | "pending" | "blocked"
-        | "halfOpen" => ("◐", Role::Accent),
-        "queued" | "scheduled" | "submitted" | "prepared" => ("◌", Role::Dim),
-        "paused" => ("‖", Role::Dim),
-        "completed" | "approved" | "consumed" | "captured" | "exited" | "settled" => {
+pub fn StateMark(State: &str) -> Option<(&'static str, Role)> {
+    Some(match State {
+        "Active" | "Running" | "Streaming" | "Ready" | "Enabled" | "Healthy" | "Closing"
+        | "Pausing" | "Dispatched" => ("●", Role::Good),
+        "AwaitingPermission" | "WaitingApproval" | "Waiting" | "Pending" | "Blocked"
+        | "HalfOpen" => ("◐", Role::Accent),
+        "Queued" | "Scheduled" | "Submitted" | "Prepared" => ("◌", Role::Dim),
+        "Paused" => ("‖", Role::Dim),
+        "Completed" | "Approved" | "Consumed" | "Captured" | "Exited" | "Settled" => {
             ("✓", Role::Good)
         }
-        "failed" | "interrupted" | "timedOut" | "denied" | "exhausted" | "expired" | "missed"
-        | "unavailable" | "revoked" | "open" => ("✗", Role::Bad),
-        "closed" | "cancelled" | "stopped" | "disabled" | "deleted" | "withdrawn" | "skipped"
-        | "omitted" => ("○", Role::Dim),
-        "unknown" | "reconcileRequired" | "uncertain" => ("?", Role::Warn),
+        "Failed" | "Interrupted" | "TimedOut" | "Denied" | "Exhausted" | "Expired" | "Missed"
+        | "Unavailable" | "Revoked" | "Open" => ("✗", Role::Bad),
+        "Closed" | "Cancelled" | "Stopped" | "Disabled" | "Deleted" | "Withdrawn" | "Skipped"
+        | "Omitted" => ("○", Role::Dim),
+        "Unknown" | "ReconcileRequired" | "Uncertain" => ("?", Role::Warn),
         _ => return None,
     })
 }
 /// A state as a cell: its mark, then its name in the selected language.
-pub fn state(locale: &Locale, state: &str) -> Row {
-    let name = locale.state(state);
-    match stateMark(state) {
-        Some((mark, role)) => vec![span(mark, role), plain(format!(" {name}"))],
-        None => vec![plain(name)],
+pub fn State(Locale: &Locale, State: &str) -> Row {
+    let Name = Locale.State(State);
+    match StateMark(State) {
+        Some((Mark, Role)) => vec![Span(Mark, Role), Plain(format!(" {Name}"))],
+        None => vec![Plain(Name)],
     }
 }
 
 /// Characters of an identifier a list shows.
-const SHORT_ID: usize = 8;
+const ShortIdLength: usize = 8;
 /// The start of an identifier, as lists show Sessions and Runs.
-pub fn shortId(id: &str) -> &str {
-    match id.char_indices().nth(SHORT_ID) {
-        Some((end, _)) => &id[..end],
-        None => id,
+pub fn ShortId(Id: &str) -> &str {
+    match Id.char_indices().nth(ShortIdLength) {
+        Some((End, _)) => &Id[..End],
+        None => Id,
     }
 }
 
-const INDENT: usize = 2;
+const IndentWidth: usize = 2;
 /// The fields of an object that has no view of its own: one row per field,
 /// nested objects indented under their name, lists of scalars on one row.
-pub fn record(value: &Value) -> Text {
-    let mut text = Text::default();
-    fields(&mut text, value, 0);
-    text
+pub fn Record(Value: &Value) -> Text {
+    let mut Text = Text::default();
+    Fields(&mut Text, Value, 0);
+    Text
 }
-fn scalar(value: &Value) -> Option<String> {
-    match value {
+fn Scalar(Value: &Value) -> Option<String> {
+    match Value {
         Value::Null => Some("—".into()),
-        Value::Bool(flag) => Some(flag.to_string()),
-        Value::Number(number) => Some(number.to_string()),
-        Value::String(text) => Some(text.clone()),
-        Value::Array(items) => items
+        Value::Bool(Flag) => Some(Flag.to_string()),
+        Value::Number(Number) => Some(Number.to_string()),
+        Value::String(Text) => Some(Text.clone()),
+        Value::Array(Items) => Items
             .iter()
-            .map(|item| match item {
+            .map(|Item| match Item {
                 Value::Array(_) | Value::Object(_) => None,
-                other => scalar(other),
+                Other => Scalar(Other),
             })
             .collect::<Option<Vec<_>>>()
-            .map(|items| items.join(", ")),
+            .map(|Items| Items.join(", ")),
         Value::Object(_) => None,
     }
 }
-fn fields(text: &mut Text, value: &Value, depth: usize) {
-    let pad = " ".repeat(depth * INDENT);
-    match value {
-        Value::Object(object) => {
-            let widest = object
+fn Fields(Text: &mut Text, Value: &Value, Depth: usize) {
+    let Pad = " ".repeat(Depth * IndentWidth);
+    match Value {
+        Value::Object(Object) => {
+            let Widest = Object
                 .iter()
-                .filter(|(_, field)| scalar(field).is_some())
-                .map(|(name, _)| name.width())
+                .filter(|(_, Field)| Scalar(Field).is_some())
+                .map(|(Name, _)| Name.width())
                 .fold(0, usize::max);
-            for (name, field) in object {
-                match scalar(field) {
-                    Some(shown) => {
-                        let gap = " ".repeat(widest - name.width() + GUTTER);
-                        text.row(vec![dim(format!("{pad}{name}")), plain(gap), plain(shown)]);
+            for (Name, Field) in Object {
+                match Scalar(Field) {
+                    Some(Shown) => {
+                        let Gap = " ".repeat(Widest - Name.width() + GutterWidth);
+                        Text.Row(vec![Dim(format!("{Pad}{Name}")), Plain(Gap), Plain(Shown)]);
                     }
                     None => {
-                        text.row(vec![dim(format!("{pad}{name}"))]);
-                        fields(text, field, depth + 1);
+                        Text.Row(vec![Dim(format!("{Pad}{Name}"))]);
+                        Fields(Text, Field, Depth + 1);
                     }
                 }
             }
         }
-        Value::Array(items) => {
-            for item in items {
-                match scalar(item) {
-                    Some(shown) => {
-                        text.row(vec![dim(format!("{pad}- ")), plain(shown)]);
+        Value::Array(Items) => {
+            for Item in Items {
+                match Scalar(Item) {
+                    Some(Shown) => {
+                        Text.Row(vec![Dim(format!("{Pad}- ")), Plain(Shown)]);
                     }
                     None => {
-                        text.row(vec![dim(format!("{pad}-"))]);
-                        fields(text, item, depth + 1);
+                        Text.Row(vec![Dim(format!("{Pad}-"))]);
+                        Fields(Text, Item, Depth + 1);
                     }
                 }
             }
         }
-        other => {
+        Other => {
             // A scalar at the top is the whole record.
-            if let Some(shown) = scalar(other) {
-                text.row(vec![plain(format!("{pad}{shown}"))]);
+            if let Some(Shown) = Scalar(Other) {
+                Text.Row(vec![Plain(format!("{Pad}{Shown}"))]);
             }
         }
     }
@@ -579,16 +578,16 @@ fn fields(text: &mut Text, value: &Value, depth: usize) {
 mod Tests {
     use super::*;
     #[test]
-    fn wrappingBreaksAtSpacesAndWideCharactersAndKeepsRoles() {
-        let shown = |row: &[Span], limit| -> Vec<Vec<(String, Role)>> {
-            wrap(row, limit)
+    fn WrappingBreaksAtSpacesAndWideCharactersAndKeepsRoles() {
+        let Shown = |Row: &[Span], Limit| -> Vec<Vec<(String, Role)>> {
+            Wrap(Row, Limit)
                 .into_iter()
-                .map(|row| row.into_iter().map(|span| (span.text, span.role)).collect())
+                .map(|Row| Row.into_iter().map(|Span| (Span.Text, Span.Role)).collect())
                 .collect()
         };
-        let row = vec![span("ab中文", Role::Accent), dim("cd e\u{301}f")];
+        let Row = vec![Span("ab中文", Role::Accent), Dim("cd e\u{301}f")];
         assert_eq!(
-            shown(&row, 4),
+            Shown(&Row, 4),
             [
                 vec![("ab中".to_owned(), Role::Accent)],
                 vec![
@@ -599,104 +598,104 @@ mod Tests {
             ]
         );
         // A word moves to the next row whole; one wider than a row is cut.
-        let words = shown(&[plain("list the capability abcdefghijkl")], 10);
-        let words: Vec<&str> = words.iter().map(|row| row[0].0.as_str()).collect();
-        assert_eq!(words, ["list the ", "capability", "abcdefghij", "kl"]);
+        let Words = Shown(&[Plain("list the capability abcdefghijkl")], 10);
+        let Words: Vec<&str> = Words.iter().map(|Row| Row[0].0.as_str()).collect();
+        assert_eq!(Words, ["list the ", "Capability", "abcdefghij", "kl"]);
         // A wide character alone on a narrower row still takes a row.
-        assert_eq!(wrap(&[plain("中中")], 1).len(), 2);
-        assert_eq!(wrap(&[], 10), [Row::new()]);
+        assert_eq!(Wrap(&[Plain("中中")], 1).len(), 2);
+        assert_eq!(Wrap(&[], 10), [Row::new()]);
     }
     use serde_json::json;
-    fn shown(row: &[Span]) -> String {
-        row.iter().map(|span| span.text.as_str()).collect()
+    fn Shown(Row: &[Span]) -> String {
+        Row.iter().map(|Span| Span.Text.as_str()).collect()
     }
     #[test]
-    fn columnsStartAtTheSameDisplayColumnWithWideText() {
-        let mut table = Table::new(["会话".to_string(), "State".into(), "工作区".into()]);
-        table.push(vec![
-            vec![plain("7c3576dc")],
-            vec![plain("活动中")],
-            vec![plain("项目")],
+    fn ColumnsStartAtTheSameDisplayColumnWithWideText() {
+        let mut Table = Table::New(["会话".to_string(), "State".into(), "工作区".into()]);
+        Table.Push(vec![
+            vec![Plain("7c3576dc")],
+            vec![Plain("活动中")],
+            vec![Plain("项目")],
         ]);
-        table.push(vec![
-            vec![plain("14")],
-            vec![plain("closed")],
-            vec![plain("w")],
+        Table.Push(vec![
+            vec![Plain("14")],
+            vec![Plain("Closed")],
+            vec![Plain("w")],
         ]);
-        let rows: Vec<String> = table.rows(None).iter().map(|row| shown(row)).collect();
-        let column = |row: &str, text: &str| row[..row.find(text).unwrap()].width();
-        assert_eq!(column(&rows[0], "State"), 10);
-        assert_eq!(column(&rows[1], "活动中"), 10);
-        assert_eq!(column(&rows[2], "closed"), 10);
-        assert_eq!(column(&rows[0], "工作区"), 18);
-        assert_eq!(column(&rows[1], "项目"), 18);
-        assert_eq!(column(&rows[2], "w"), 18);
+        let Rows: Vec<String> = Table.Rows(None).iter().map(|Row| Shown(Row)).collect();
+        let Column = |Row: &str, Text: &str| Row[..Row.find(Text).unwrap()].width();
+        assert_eq!(Column(&Rows[0], "State"), 10);
+        assert_eq!(Column(&Rows[1], "活动中"), 10);
+        assert_eq!(Column(&Rows[2], "Closed"), 10);
+        assert_eq!(Column(&Rows[0], "工作区"), 18);
+        assert_eq!(Column(&Rows[1], "项目"), 18);
+        assert_eq!(Column(&Rows[2], "w"), 18);
         // The last column is not padded.
-        assert!(rows.iter().all(|row| !row.ends_with(' ')));
+        assert!(Rows.iter().all(|Row| !Row.ends_with(' ')));
     }
     #[test]
-    fn theFlexibleColumnIsCutToTheTerminalAndOthersAreKept() {
-        let mut table = Table::new(["ID".to_string(), "Text".into(), "State".into()]).flexible(1);
-        table.push(vec![
-            vec![plain("a")],
-            vec![plain("中文中文中文中文中文中文中文中文")],
-            vec![plain("done")],
+    fn TheFlexibleColumnIsCutToTheTerminalAndOthersAreKept() {
+        let mut Table = Table::New(["ID".to_string(), "Text".into(), "State".into()]).Flexible(1);
+        Table.Push(vec![
+            vec![Plain("a")],
+            vec![Plain("中文中文中文中文中文中文中文中文")],
+            vec![Plain("Done")],
         ]);
-        let rows = table.rows(Some(30));
-        let line = shown(&rows[1]);
-        assert!(line.width() <= 30, "{line}");
-        assert!(line.contains(CUT) && line.ends_with("done"), "{line}");
+        let Rows = Table.Rows(Some(30));
+        let Line = Shown(&Rows[1]);
+        assert!(Line.width() <= 30, "{Line}");
+        assert!(Line.contains(CutMark) && Line.ends_with("Done"), "{Line}");
         // A terminal narrower than the other columns still shows them whole.
-        let narrow = shown(&table.rows(Some(4))[1]);
+        let Narrow = Shown(&Table.Rows(Some(4))[1]);
         assert!(
-            narrow.ends_with("done") && narrow.starts_with('a'),
-            "{narrow}"
+            Narrow.ends_with("Done") && Narrow.starts_with('a'),
+            "{Narrow}"
         );
     }
     #[test]
-    fn spansLoseControlCharactersAndLineBreaks() {
-        assert_eq!(span("a\u{1b}[31mb\nc\td", Role::Bad).text, "a[31mb c d");
+    fn SpansLoseControlCharactersAndLineBreaks() {
+        assert_eq!(Span("a\u{1b}[31mb\nc\td", Role::Bad).Text, "a[31mb c d");
     }
     #[test]
-    fn detailLabelsArePaddedToTheWidest() {
-        let mut detail = Detail::default();
-        detail.text("状态", "a").text("Workspace", "b");
-        let rows: Vec<String> = detail.rows().iter().map(|row| shown(row)).collect();
-        assert_eq!(rows, ["状态       a", "Workspace  b"]);
+    fn DetailLabelsArePaddedToTheWidest() {
+        let mut Detail = Detail::default();
+        Detail.Text("状态", "a").Text("Workspace", "b");
+        let Rows: Vec<String> = Detail.Rows().iter().map(|Row| Shown(Row)).collect();
+        assert_eq!(Rows, ["状态       a", "Workspace  b"]);
     }
     #[test]
-    fn everyStateWithANameHasAMarkAndOneStateHasOneMark() {
-        let locale = Locale::new("en");
-        for name in [
-            "active",
-            "completed",
-            "failed",
-            "closed",
-            "awaitingPermission",
-            "queued",
-            "paused",
-            "reconcileRequired",
+    fn EveryStateWithANameHasAMarkAndOneStateHasOneMark() {
+        let Locale = Locale::New("en");
+        for Name in [
+            "Active",
+            "Completed",
+            "Failed",
+            "Closed",
+            "AwaitingPermission",
+            "Queued",
+            "Paused",
+            "ReconcileRequired",
         ] {
-            assert!(stateMark(name).is_some(), "{name}");
+            assert!(StateMark(Name).is_some(), "{Name}");
         }
-        assert_eq!(stateMark("completed"), Some(("✓", Role::Good)));
-        assert_eq!(shown(&state(&locale, "completed")), "✓ Completed");
-        assert_eq!(shown(&state(&locale, "novel")), "novel");
+        assert_eq!(StateMark("Completed"), Some(("✓", Role::Good)));
+        assert_eq!(Shown(&State(&Locale, "Completed")), "✓ Completed");
+        assert_eq!(Shown(&State(&Locale, "novel")), "novel");
     }
     #[test]
-    fn identifiersAreShortenedOnACharacterBoundary() {
-        assert_eq!(shortId("7c3576dc-4aec-48f1"), "7c3576dc");
-        assert_eq!(shortId("short"), "short");
-        assert_eq!(shortId("中文中文中文中文中文"), "中文中文中文中文");
+    fn IdentifiersAreShortenedOnACharacterBoundary() {
+        assert_eq!(ShortId("7c3576dc-4aec-48f1"), "7c3576dc");
+        assert_eq!(ShortId("short"), "short");
+        assert_eq!(ShortId("中文中文中文中文中文"), "中文中文中文中文");
     }
     #[test]
-    fn recordsShowFieldsNestedObjectsAndScalarLists() {
-        let text = record(
-            &json!({"id":"a","limits":{"turns":4},"tools":["Read","Grep"],"runs":[{"id":"r"}],"none":null}),
+    fn RecordsShowFieldsNestedObjectsAndScalarLists() {
+        let Text = Record(
+            &json!({"Id":"a","Limits":{"Turns":4},"Tools":["Read","Grep"],"Runs":[{"Id":"r"}],"None":null}),
         );
-        let rows: Vec<String> = text.rows.iter().map(|row| shown(row)).collect();
+        let Rows: Vec<String> = Text.Rows.iter().map(|Row| Shown(Row)).collect();
         assert_eq!(
-            rows,
+            Rows,
             [
                 "id     a",
                 "limits",

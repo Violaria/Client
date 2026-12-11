@@ -5,95 +5,95 @@ use std::sync::LazyLock;
 /// A star: its place in degrees and its magnitude.
 #[derive(Clone, Copy, Debug)]
 pub struct Star {
-    pub rightAscension: f64,
-    pub declination: f64,
-    pub magnitude: f64,
+    pub RightAscension: f64,
+    pub Declination: f64,
+    pub Magnitude: f64,
 }
 /// A point of the Milky Way. A picture keeps the points whose weight is under
 /// a threshold that suits its scale, so `weight` is uniform in 0..1.
 #[derive(Clone, Copy, Debug)]
 pub struct Mote {
-    pub rightAscension: f64,
-    pub declination: f64,
-    pub weight: f64,
+    pub RightAscension: f64,
+    pub Declination: f64,
+    pub Weight: f64,
 }
 /// The rows of an embedded table after its heading. The tables are part of
 /// the build; a row that does not parse is a defect of the build, which the
 /// tests of this module catch.
-fn rows(table: &'static str) -> impl Iterator<Item = [f64; 3]> {
-    table.lines().skip(1).map(|line| {
-        let mut fields = line
+fn Rows(Table: &'static str) -> impl Iterator<Item = [f64; 3]> {
+    Table.lines().skip(1).map(|Line| {
+        let mut Fields = Line
             .split(',')
-            .map(|field| field.parse::<f64>().expect("A number of an embedded table"));
-        let row = [(); 3].map(|()| fields.next().expect("Three fields of an embedded table"));
-        assert!(fields.next().is_none(), "Three fields of an embedded table");
-        row
+            .map(|Field| Field.parse::<f64>().expect("A number of an embedded table"));
+        let Row = [(); 3].map(|()| Fields.next().expect("Three fields of an embedded table"));
+        assert!(Fields.next().is_none(), "Three fields of an embedded table");
+        Row
     })
 }
-static STARS: LazyLock<Vec<Star>> = LazyLock::new(|| {
-    rows(include_str!("../../../assets/sky/stars.csv"))
-        .map(|[rightAscension, declination, magnitude]| Star {
-            rightAscension,
-            declination,
-            magnitude,
+static StarTable: LazyLock<Vec<Star>> = LazyLock::new(|| {
+    Rows(include_str!("../../../assets/sky/stars.csv"))
+        .map(|[RightAscension, Declination, Magnitude]| Star {
+            RightAscension,
+            Declination,
+            Magnitude,
         })
         .collect()
 });
-static MILKY_WAY: LazyLock<Vec<Mote>> = LazyLock::new(|| {
-    rows(include_str!("../../../assets/sky/milkyWay.csv"))
-        .map(|[rightAscension, declination, weight]| Mote {
-            rightAscension,
-            declination,
-            weight,
+static MilkyWayTable: LazyLock<Vec<Mote>> = LazyLock::new(|| {
+    Rows(include_str!("../../../assets/sky/milkyWay.csv"))
+        .map(|[RightAscension, Declination, Weight]| Mote {
+            RightAscension,
+            Declination,
+            Weight,
         })
         .collect()
 });
 /// The stars, brightest first.
-pub fn stars() -> &'static [Star] {
-    &STARS
+pub fn Stars() -> &'static [Star] {
+    &StarTable
 }
 /// The points of the Milky Way, lowest weight first.
-pub fn milkyWay() -> &'static [Mote] {
-    &MILKY_WAY
+pub fn MilkyWay() -> &'static [Mote] {
+    &MilkyWayTable
 }
 
 #[cfg(test)]
 mod Tests {
     use super::*;
     #[test]
-    fn theTablesParseAndAreOrderedAsThePictureTakesThem() {
-        let stars = stars();
-        assert!(stars.len() > 2000);
+    fn TheTablesParseAndAreOrderedAsThePictureTakesThem() {
+        let Stars = Stars();
+        assert!(Stars.len() > 2000);
         // Sirius leads the table.
         assert!(
-            (stars[0].rightAscension - 101.29).abs() < 0.01
-                && (stars[0].declination + 16.72).abs() < 0.01
+            (Stars[0].RightAscension - 101.29).abs() < 0.01
+                && (Stars[0].Declination + 16.72).abs() < 0.01
         );
         assert!(
-            stars
+            Stars
                 .windows(2)
-                .all(|pair| pair[0].magnitude <= pair[1].magnitude)
+                .all(|Pair| Pair[0].Magnitude <= Pair[1].Magnitude)
         );
-        let motes = milkyWay();
-        assert!(motes.len() > 3000);
+        let Motes = MilkyWay();
+        assert!(Motes.len() > 3000);
         assert!(
-            motes
+            Motes
                 .windows(2)
-                .all(|pair| pair[0].weight <= pair[1].weight)
+                .all(|Pair| Pair[0].Weight <= Pair[1].Weight)
         );
-        for (rightAscension, declination) in stars
+        for (RightAscension, Declination) in Stars
             .iter()
-            .map(|star| (star.rightAscension, star.declination))
+            .map(|Star| (Star.RightAscension, Star.Declination))
             .chain(
-                motes
+                Motes
                     .iter()
-                    .map(|mote| (mote.rightAscension, mote.declination)),
+                    .map(|Mote| (Mote.RightAscension, Mote.Declination)),
             )
         {
             assert!(
-                (0.0..360.0).contains(&rightAscension) && (-90.0..=90.0).contains(&declination)
+                (0.0..360.0).contains(&RightAscension) && (-90.0..=90.0).contains(&Declination)
             );
         }
-        assert!(motes.iter().all(|mote| (0.0..=1.0).contains(&mote.weight)));
+        assert!(Motes.iter().all(|Mote| (0.0..=1.0).contains(&Mote.Weight)));
     }
 }

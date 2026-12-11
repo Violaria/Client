@@ -1,210 +1,210 @@
 //! Editing preserves original Unicode; offsets are extended-grapheme boundaries.
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
-pub const MAX_INPUT: usize = 65536;
+pub const MaxInput: usize = 65536;
 #[derive(Clone, Default, Debug, PartialEq)]
 pub struct Buffer {
-    pub text: String,
-    pub cursor: usize,
+    pub Text: String,
+    pub Cursor: usize,
 }
 #[derive(Clone, Default)]
 pub struct Editor {
-    pub buffer: Buffer,
-    undo: Vec<Buffer>,
-    redo: Vec<Buffer>,
+    pub Buffer: Buffer,
+    Undo: Vec<Buffer>,
+    Redo: Vec<Buffer>,
 }
 impl Editor {
-    pub fn new(text: String) -> Self {
+    pub fn New(Text: String) -> Self {
         Self {
-            buffer: Buffer {
-                cursor: text.len(),
-                text,
+            Buffer: Buffer {
+                Cursor: Text.len(),
+                Text,
             },
             ..Self::default()
         }
     }
-    fn checkpoint(&mut self) {
-        self.undo.push(self.buffer.clone());
-        if self.undo.len() > 100 {
-            self.undo.remove(0);
+    fn Checkpoint(&mut self) {
+        self.Undo.push(self.Buffer.clone());
+        if self.Undo.len() > 100 {
+            self.Undo.remove(0);
         }
-        self.redo.clear();
+        self.Redo.clear();
     }
-    pub fn insert(&mut self, text: &str) -> bool {
-        if self.buffer.text.len().saturating_add(text.len()) > MAX_INPUT {
+    pub fn Insert(&mut self, Text: &str) -> bool {
+        if self.Buffer.Text.len().saturating_add(Text.len()) > MaxInput {
             return false;
         }
-        if text.is_empty() {
+        if Text.is_empty() {
             return true;
         }
-        self.checkpoint();
-        self.buffer.text.insert_str(self.buffer.cursor, text);
-        self.buffer.cursor += text.len();
+        self.Checkpoint();
+        self.Buffer.Text.insert_str(self.Buffer.Cursor, Text);
+        self.Buffer.Cursor += Text.len();
         // A newly inserted mark may join the next grapheme; never leave a split cursor.
-        while self.buffer.cursor < self.buffer.text.len()
+        while self.Buffer.Cursor < self.Buffer.Text.len()
             && !self
-                .buffer
-                .text
+                .Buffer
+                .Text
                 .grapheme_indices(true)
-                .any(|(index, _)| index == self.buffer.cursor)
+                .any(|(Index, _)| Index == self.Buffer.Cursor)
         {
-            self.buffer.cursor += 1;
+            self.Buffer.Cursor += 1;
         }
         true
     }
     /// Replaces a range and leaves the cursor after the new text. False when it does not fit.
-    pub(super) fn splice(&mut self, range: std::ops::Range<usize>, text: &str) -> bool {
-        if range.is_empty() && text.is_empty() {
+    pub(super) fn Splice(&mut self, Range: std::ops::Range<usize>, Text: &str) -> bool {
+        if Range.is_empty() && Text.is_empty() {
             return true;
         }
-        if self.buffer.text.len() - range.len() + text.len() > MAX_INPUT {
+        if self.Buffer.Text.len() - Range.len() + Text.len() > MaxInput {
             return false;
         }
-        self.checkpoint();
-        let cursor = range.start + text.len();
-        self.buffer.text.replace_range(range, text);
-        self.buffer.cursor = cursor;
+        self.Checkpoint();
+        let Cursor = Range.start + Text.len();
+        self.Buffer.Text.replace_range(Range, Text);
+        self.Buffer.Cursor = Cursor;
         true
     }
-    pub fn replace(&mut self, text: String) {
-        if text.len() <= MAX_INPUT {
-            self.checkpoint();
-            self.buffer = Buffer {
-                cursor: text.len(),
-                text,
+    pub fn Replace(&mut self, Text: String) {
+        if Text.len() <= MaxInput {
+            self.Checkpoint();
+            self.Buffer = Buffer {
+                Cursor: Text.len(),
+                Text,
             };
         }
     }
-    pub fn left(&mut self) {
-        self.buffer.cursor = self.buffer.text[..self.buffer.cursor]
+    pub fn Left(&mut self) {
+        self.Buffer.Cursor = self.Buffer.Text[..self.Buffer.Cursor]
             .grapheme_indices(true)
             .next_back()
-            .map_or(0, |(index, _)| index);
+            .map_or(0, |(Index, _)| Index);
     }
-    pub fn right(&mut self) {
-        self.buffer.cursor += self.buffer.text[self.buffer.cursor..]
+    pub fn Right(&mut self) {
+        self.Buffer.Cursor += self.Buffer.Text[self.Buffer.Cursor..]
             .graphemes(true)
             .next()
             .map_or(0, str::len);
     }
-    pub fn home(&mut self) {
-        self.buffer.cursor = self.buffer.text[..self.buffer.cursor]
+    pub fn Home(&mut self) {
+        self.Buffer.Cursor = self.Buffer.Text[..self.Buffer.Cursor]
             .rfind('\n')
-            .map_or(0, |index| index + 1);
+            .map_or(0, |Index| Index + 1);
     }
-    pub fn end(&mut self) {
+    pub fn End(&mut self) {
         // The last line ends where the text ends.
-        self.buffer.cursor += self.buffer.text[self.buffer.cursor..]
+        self.Buffer.Cursor += self.Buffer.Text[self.Buffer.Cursor..]
             .find('\n')
-            .unwrap_or(self.buffer.text.len() - self.buffer.cursor);
+            .unwrap_or(self.Buffer.Text.len() - self.Buffer.Cursor);
     }
-    pub fn backspace(&mut self) {
-        if self.buffer.cursor > 0 {
-            self.checkpoint();
-            let end = self.buffer.cursor;
-            self.left();
-            self.buffer.text.replace_range(self.buffer.cursor..end, "");
+    pub fn Backspace(&mut self) {
+        if self.Buffer.Cursor > 0 {
+            self.Checkpoint();
+            let End = self.Buffer.Cursor;
+            self.Left();
+            self.Buffer.Text.replace_range(self.Buffer.Cursor..End, "");
         }
     }
-    pub fn delete(&mut self) {
-        if self.buffer.cursor < self.buffer.text.len() {
-            self.checkpoint();
-            let start = self.buffer.cursor;
-            self.right();
-            self.buffer
-                .text
-                .replace_range(start..self.buffer.cursor, "");
-            self.buffer.cursor = start;
+    pub fn Delete(&mut self) {
+        if self.Buffer.Cursor < self.Buffer.Text.len() {
+            self.Checkpoint();
+            let Start = self.Buffer.Cursor;
+            self.Right();
+            self.Buffer
+                .Text
+                .replace_range(Start..self.Buffer.Cursor, "");
+            self.Buffer.Cursor = Start;
         }
     }
-    pub fn undo(&mut self) {
-        if let Some(old) = self.undo.pop() {
-            self.redo.push(std::mem::replace(&mut self.buffer, old));
+    pub fn Undo(&mut self) {
+        if let Some(Old) = self.Undo.pop() {
+            self.Redo.push(std::mem::replace(&mut self.Buffer, Old));
         }
     }
-    pub fn redo(&mut self) {
-        if let Some(new) = self.redo.pop() {
-            self.undo.push(std::mem::replace(&mut self.buffer, new));
+    pub fn Redo(&mut self) {
+        if let Some(New) = self.Redo.pop() {
+            self.Undo.push(std::mem::replace(&mut self.Buffer, New));
         }
     }
-    pub fn vertical(&mut self, down: bool, width: usize) {
-        let rows = rows(&self.buffer.text, width);
-        let (row, column) = position(&self.buffer.text, &rows, self.buffer.cursor);
-        let next = if down {
-            row.saturating_add(1).min(rows.len() - 1)
+    pub fn Vertical(&mut self, Down: bool, Width: usize) {
+        let Rows = Rows(&self.Buffer.Text, Width);
+        let (Row, Column) = Position(&self.Buffer.Text, &Rows, self.Buffer.Cursor);
+        let Next = if Down {
+            Row.saturating_add(1).min(Rows.len() - 1)
         } else {
-            row.saturating_sub(1)
+            Row.saturating_sub(1)
         };
-        let range = &rows[next];
-        let mut target = range.start;
-        let mut cells = 0;
-        for (offset, grapheme) in self.buffer.text[range.clone()].grapheme_indices(true) {
-            if grapheme == "\n" {
+        let Range = &Rows[Next];
+        let mut Target = Range.start;
+        let mut Cells = 0;
+        for (Offset, Grapheme) in self.Buffer.Text[Range.clone()].grapheme_indices(true) {
+            if Grapheme == "\n" {
                 break;
             }
-            let cellWidth = displayWidth(grapheme);
-            if cells + cellWidth > column {
+            let CellWidth = DisplayWidth(Grapheme);
+            if Cells + CellWidth > Column {
                 break;
             }
-            cells += cellWidth;
-            target = range.start + offset + grapheme.len();
+            Cells += CellWidth;
+            Target = Range.start + Offset + Grapheme.len();
         }
-        self.buffer.cursor = target;
+        self.Buffer.Cursor = Target;
     }
 }
-pub fn visible(text: &str) -> String {
-    text.chars()
-        .map(|character| {
-            if character == '\t' {
+pub fn Visible(Text: &str) -> String {
+    Text.chars()
+        .map(|Character| {
+            if Character == '\t' {
                 ' '
-            } else if character.is_control() {
+            } else if Character.is_control() {
                 '�'
             } else {
-                character
+                Character
             }
         })
         .collect()
 }
-pub fn displayWidth(grapheme: &str) -> usize {
-    UnicodeWidthStr::width(visible(grapheme).as_str())
+pub fn DisplayWidth(Grapheme: &str) -> usize {
+    UnicodeWidthStr::width(Visible(Grapheme).as_str())
 }
-pub fn rows(text: &str, width: usize) -> Vec<std::ops::Range<usize>> {
-    let width = width.max(1);
-    let mut result = Vec::new();
-    let mut start = 0;
-    let mut cells = 0;
-    for (index, grapheme) in text.grapheme_indices(true) {
-        if grapheme == "\n" || grapheme == "\r\n" {
-            result.push(start..index);
-            start = index + grapheme.len();
-            cells = 0;
+pub fn Rows(Text: &str, Width: usize) -> Vec<std::ops::Range<usize>> {
+    let Width = Width.max(1);
+    let mut Result = Vec::new();
+    let mut Start = 0;
+    let mut Cells = 0;
+    for (Index, Grapheme) in Text.grapheme_indices(true) {
+        if Grapheme == "\n" || Grapheme == "\r\n" {
+            Result.push(Start..Index);
+            Start = Index + Grapheme.len();
+            Cells = 0;
             continue;
         }
-        let cellWidth = displayWidth(grapheme);
-        if cells > 0 && cells + cellWidth > width {
-            result.push(start..index);
-            start = index;
-            cells = 0;
+        let CellWidth = DisplayWidth(Grapheme);
+        if Cells > 0 && Cells + CellWidth > Width {
+            Result.push(Start..Index);
+            Start = Index;
+            Cells = 0;
         }
-        cells += cellWidth;
+        Cells += CellWidth;
     }
-    result.push(start..text.len());
-    if cells >= width && !text.is_empty() {
-        result.push(text.len()..text.len());
+    Result.push(Start..Text.len());
+    if Cells >= Width && !Text.is_empty() {
+        Result.push(Text.len()..Text.len());
     }
-    result
+    Result
 }
-const FIRST_ROW: usize = 0;
-pub fn position(text: &str, rows: &[std::ops::Range<usize>], cursor: usize) -> (usize, usize) {
+const FirstRow: usize = 0;
+pub fn Position(Text: &str, Rows: &[std::ops::Range<usize>], Cursor: usize) -> (usize, usize) {
     // The first row starts at offset zero, so every cursor has a row at or before it.
-    let row = rows
+    let Row = Rows
         .iter()
-        .rposition(|range| range.start <= cursor)
-        .unwrap_or(FIRST_ROW);
-    let start = rows[row].start;
-    let end = cursor.min(rows[row].end);
+        .rposition(|Range| Range.start <= Cursor)
+        .unwrap_or(FirstRow);
+    let Start = Rows[Row].start;
+    let End = Cursor.min(Rows[Row].end);
     (
-        row,
-        text[start..end].graphemes(true).map(displayWidth).sum(),
+        Row,
+        Text[Start..End].graphemes(true).map(DisplayWidth).sum(),
     )
 }

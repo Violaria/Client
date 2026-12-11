@@ -12,12 +12,12 @@ pub struct Approval {
 }
 impl Approval {
     pub fn FromView(Shown: &Value) -> Result<Self> {
-        let PreviewDigest = match Shown.get("preview") {
+        let PreviewDigest = match Shown.get("Preview") {
             None | Some(Value::Null) => None,
-            Some(Preview) => Some(Wire::text(Preview, "digest")?.to_owned()),
+            Some(Preview) => Some(Wire::Text(Preview, "Digest")?.to_owned()),
         };
         Ok(Self {
-            Id: Wire::text(Shown, "id")?.to_owned(),
+            Id: Wire::Text(Shown, "Id")?.to_owned(),
             PreviewDigest,
         })
     }
@@ -28,11 +28,11 @@ impl Approval {
         Answers: Option<Vec<String>>,
     ) -> Command {
         Command::Session(SessionCommand::Approve {
-            approval: self.Id,
-            previewDigest: self.PreviewDigest,
-            decision: Decision.into(),
-            remember: Remember,
-            answers: Answers,
+            Approval: self.Id,
+            PreviewDigest: self.PreviewDigest,
+            Decision: Decision.into(),
+            Remember: Remember,
+            Answers: Answers,
         })
     }
 }

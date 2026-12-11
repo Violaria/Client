@@ -28,73 +28,73 @@ pub enum Accepts {
 }
 #[derive(Clone, Copy)]
 pub struct Parameter {
-    pub name: &'static str,
-    pub form: Form,
-    pub label: Label,
-    pub required: bool,
-    pub default: Option<&'static str>,
-    pub accepts: Accepts,
-    pub conflicts: &'static [&'static str],
-    pub requires: &'static [&'static str],
+    pub Name: &'static str,
+    pub Form: Form,
+    pub Label: Label,
+    pub Required: bool,
+    pub Default: Option<&'static str>,
+    pub Accepts: Accepts,
+    pub Conflicts: &'static [&'static str],
+    pub Requires: &'static [&'static str],
     /// The parameter is required unless this one is present.
-    pub unless: Option<&'static str>,
+    pub Unless: Option<&'static str>,
 }
-const fn parameter(name: &'static str, form: Form, label: Label) -> Parameter {
+const fn Parameter(Name: &'static str, Form: Form, Label: Label) -> Parameter {
     Parameter {
-        name,
-        form,
-        label,
-        required: false,
-        default: None,
-        accepts: Accepts::Text,
-        conflicts: &[],
-        requires: &[],
-        unless: None,
+        Name,
+        Form,
+        Label,
+        Required: false,
+        Default: None,
+        Accepts: Accepts::Text,
+        Conflicts: &[],
+        Requires: &[],
+        Unless: None,
     }
 }
-const fn positional(name: &'static str, label: Label) -> Parameter {
-    parameter(name, Form::Positional, label)
+const fn Positional(Name: &'static str, Label: Label) -> Parameter {
+    Parameter(Name, Form::Positional, Label)
 }
-const fn option(name: &'static str, label: Label) -> Parameter {
-    parameter(name, Form::Option, label)
+const fn Option(Name: &'static str, Label: Label) -> Parameter {
+    Parameter(Name, Form::Option, Label)
 }
-const fn flag(name: &'static str, label: Label) -> Parameter {
-    parameter(name, Form::Flag, label)
+const fn Flag(Name: &'static str, Label: Label) -> Parameter {
+    Parameter(Name, Form::Flag, Label)
 }
-const fn repeated(name: &'static str, label: Label) -> Parameter {
-    parameter(name, Form::Repeated, label)
+const fn Repeated(Name: &'static str, Label: Label) -> Parameter {
+    Parameter(Name, Form::Repeated, Label)
 }
 impl Parameter {
-    const fn required(mut self) -> Self {
-        self.required = true;
+    const fn Required(mut self) -> Self {
+        self.Required = true;
         self
     }
-    const fn default(mut self, value: &'static str) -> Self {
-        self.default = Some(value);
+    const fn Default(mut self, Value: &'static str) -> Self {
+        self.Default = Some(Value);
         self
     }
-    const fn number(mut self, least: u64) -> Self {
-        self.accepts = Accepts::Number(least);
+    const fn Number(mut self, Least: u64) -> Self {
+        self.Accepts = Accepts::Number(Least);
         self
     }
-    const fn degrees(mut self, limit: f64) -> Self {
-        self.accepts = Accepts::Degrees(limit);
+    const fn Degrees(mut self, Limit: f64) -> Self {
+        self.Accepts = Accepts::Degrees(Limit);
         self
     }
-    const fn choice(mut self, values: &'static [&'static str]) -> Self {
-        self.accepts = Accepts::Choice(values);
+    const fn Choice(mut self, Values: &'static [&'static str]) -> Self {
+        self.Accepts = Accepts::Choice(Values);
         self
     }
-    const fn conflicts(mut self, names: &'static [&'static str]) -> Self {
-        self.conflicts = names;
+    const fn Conflicts(mut self, Names: &'static [&'static str]) -> Self {
+        self.Conflicts = Names;
         self
     }
-    const fn requires(mut self, names: &'static [&'static str]) -> Self {
-        self.requires = names;
+    const fn Requires(mut self, Names: &'static [&'static str]) -> Self {
+        self.Requires = Names;
         self
     }
-    const fn unless(mut self, name: &'static str) -> Self {
-        self.unless = Some(name);
+    const fn Unless(mut self, Name: &'static str) -> Self {
+        self.Unless = Some(Name);
         self
     }
 }
@@ -274,7 +274,7 @@ pub enum Group {
     Client,
 }
 impl Group {
-    pub const ORDER: [Self; 7] = [
+    pub const Order: [Self; 7] = [
         Self::Conversation,
         Self::SessionWork,
         Self::Models,
@@ -283,7 +283,7 @@ impl Group {
         Self::Access,
         Self::Client,
     ];
-    pub fn label(self) -> M<'static> {
+    pub fn Label(self) -> M<'static> {
         match self {
             Self::Conversation => M::GroupConversation,
             Self::SessionWork => M::GroupSessionWork,
@@ -296,2039 +296,2018 @@ impl Group {
     }
 }
 pub struct Noun {
-    pub name: &'static str,
-    pub label: Label,
-    pub group: Group,
+    pub Name: &'static str,
+    pub Label: Label,
+    pub Group: Group,
 }
 pub struct CommandSpec {
-    pub noun: &'static str,
-    pub verb: &'static str,
-    pub label: Label,
-    pub parameters: &'static [Parameter],
-    pub operation: Operation,
+    pub Noun: &'static str,
+    pub Verb: &'static str,
+    pub Label: Label,
+    pub Parameters: &'static [Parameter],
+    pub Operation: Operation,
 }
-const fn command(
-    noun: &'static str,
-    verb: &'static str,
-    label: Label,
-    parameters: &'static [Parameter],
-    operation: Operation,
+const fn Command(
+    Noun: &'static str,
+    Verb: &'static str,
+    Label: Label,
+    Parameters: &'static [Parameter],
+    Operation: Operation,
 ) -> CommandSpec {
     CommandSpec {
-        noun,
-        verb,
-        label,
-        parameters,
-        operation,
+        Noun,
+        Verb,
+        Label,
+        Parameters,
+        Operation,
     }
 }
 
-pub const NOUNS: &[Noun] = &[
+pub const NounTable: &[Noun] = &[
     Noun {
-        name: "project",
-        label: || M::ProjectOpen,
-        group: Group::Conversation,
+        Name: "Project",
+        Label: || M::ProjectOpen,
+        Group: Group::Conversation,
     },
     Noun {
-        name: "plugin",
-        label: || M::PluginList,
-        group: Group::Conversation,
+        Name: "Plugin",
+        Label: || M::PluginList,
+        Group: Group::Conversation,
     },
     Noun {
-        name: "task",
-        label: || M::TaskList,
-        group: Group::Conversation,
+        Name: "Task",
+        Label: || M::TaskList,
+        Group: Group::Conversation,
     },
     Noun {
-        name: "session",
-        label: || M::Sessions,
-        group: Group::Conversation,
+        Name: "Session",
+        Label: || M::Sessions,
+        Group: Group::Conversation,
     },
     Noun {
-        name: "run",
-        label: || M::CommandRun,
-        group: Group::Conversation,
+        Name: "Run",
+        Label: || M::CommandRun,
+        Group: Group::Conversation,
     },
     Noun {
-        name: "approval",
-        label: || M::CommandApproval,
-        group: Group::Conversation,
+        Name: "Approval",
+        Label: || M::CommandApproval,
+        Group: Group::Conversation,
     },
     Noun {
-        name: "permission",
-        label: || M::PermissionRuleTitle,
-        group: Group::Conversation,
+        Name: "Permission",
+        Label: || M::PermissionRuleTitle,
+        Group: Group::Conversation,
     },
     Noun {
-        name: "input",
-        label: || M::Inputs,
-        group: Group::Conversation,
+        Name: "Input",
+        Label: || M::Inputs,
+        Group: Group::Conversation,
     },
     Noun {
-        name: "attention",
-        label: || M::CommandAttention,
-        group: Group::Conversation,
+        Name: "Attention",
+        Label: || M::CommandAttention,
+        Group: Group::Conversation,
     },
     Noun {
-        name: "job",
-        label: || M::Jobs,
-        group: Group::SessionWork,
+        Name: "Job",
+        Label: || M::Jobs,
+        Group: Group::SessionWork,
     },
     Noun {
-        name: "workflow",
-        label: || M::CommandWorkflow,
-        group: Group::SessionWork,
+        Name: "Workflow",
+        Label: || M::CommandWorkflow,
+        Group: Group::SessionWork,
     },
     Noun {
-        name: "agent",
-        label: || M::Agents,
-        group: Group::SessionWork,
+        Name: "Agent",
+        Label: || M::Agents,
+        Group: Group::SessionWork,
     },
     Noun {
-        name: "cron",
-        label: || M::Crons,
-        group: Group::SessionWork,
+        Name: "Cron",
+        Label: || M::Crons,
+        Group: Group::SessionWork,
     },
     Noun {
-        name: "candidate",
-        label: || M::Candidates,
-        group: Group::SessionWork,
+        Name: "Candidate",
+        Label: || M::Candidates,
+        Group: Group::SessionWork,
     },
     Noun {
-        name: "artifact",
-        label: || M::CommandArtifact,
-        group: Group::SessionWork,
+        Name: "Artifact",
+        Label: || M::CommandArtifact,
+        Group: Group::SessionWork,
     },
     Noun {
-        name: "worktree",
-        label: || M::Worktrees,
-        group: Group::SessionWork,
+        Name: "Worktree",
+        Label: || M::Worktrees,
+        Group: Group::SessionWork,
     },
     Noun {
-        name: "skill",
-        label: || M::SkillCommands,
-        group: Group::SessionWork,
+        Name: "Skill",
+        Label: || M::SkillCommands,
+        Group: Group::SessionWork,
     },
     Noun {
-        name: "capability",
-        label: || M::Composition,
-        group: Group::SessionWork,
+        Name: "Capability",
+        Label: || M::Composition,
+        Group: Group::SessionWork,
     },
     Noun {
-        name: "recipe",
-        label: || M::CommandRecipe,
-        group: Group::Models,
+        Name: "Recipe",
+        Label: || M::CommandRecipe,
+        Group: Group::Models,
     },
     Noun {
-        name: "model",
-        label: || M::CallModels,
-        group: Group::Models,
+        Name: "Model",
+        Label: || M::CallModels,
+        Group: Group::Models,
     },
     Noun {
-        name: "call",
-        label: || M::CommandCall,
-        group: Group::Models,
+        Name: "Call",
+        Label: || M::CommandCall,
+        Group: Group::Models,
     },
     Noun {
-        name: "config",
-        label: || M::CommandConfig,
-        group: Group::Configuration,
+        Name: "Config",
+        Label: || M::CommandConfig,
+        Group: Group::Configuration,
     },
     Noun {
-        name: "draft",
-        label: || M::RecipeEditorTitle,
-        group: Group::Configuration,
+        Name: "Draft",
+        Label: || M::RecipeEditorTitle,
+        Group: Group::Configuration,
     },
     Noun {
-        name: "driver",
-        label: || M::Drivers,
-        group: Group::Configuration,
+        Name: "Driver",
+        Label: || M::Drivers,
+        Group: Group::Configuration,
     },
     Noun {
-        name: "gateway",
-        label: || M::GatewayHelp,
-        group: Group::Configuration,
+        Name: "Gateway",
+        Label: || M::GatewayHelp,
+        Group: Group::Configuration,
     },
     Noun {
-        name: "credential",
-        label: || M::CommandCredential,
-        group: Group::Configuration,
+        Name: "Credential",
+        Label: || M::CommandCredential,
+        Group: Group::Configuration,
     },
     Noun {
-        name: "mcp",
-        label: || M::McpHelp,
-        group: Group::Configuration,
+        Name: "Mcp",
+        Label: || M::McpHelp,
+        Group: Group::Configuration,
     },
     Noun {
-        name: "hook",
-        label: || M::HookHelp,
-        group: Group::Configuration,
+        Name: "Hook",
+        Label: || M::HookHelp,
+        Group: Group::Configuration,
     },
     Noun {
-        name: "trigger",
-        label: || M::Triggers,
-        group: Group::Configuration,
+        Name: "Trigger",
+        Label: || M::Triggers,
+        Group: Group::Configuration,
     },
     Noun {
-        name: "memory",
-        label: || M::SourceMemoryTitle,
-        group: Group::MemoryResearch,
+        Name: "Memory",
+        Label: || M::SourceMemoryTitle,
+        Group: Group::MemoryResearch,
     },
     Noun {
-        name: "research",
-        label: || M::ResearchHelp,
-        group: Group::MemoryResearch,
+        Name: "Research",
+        Label: || M::ResearchHelp,
+        Group: Group::MemoryResearch,
     },
     Noun {
-        name: "auth",
-        label: || M::CommandAuth,
-        group: Group::Access,
+        Name: "Auth",
+        Label: || M::CommandAuth,
+        Group: Group::Access,
     },
     Noun {
-        name: "principal",
-        label: || M::CommandPrincipal,
-        group: Group::Access,
+        Name: "Principal",
+        Label: || M::CommandPrincipal,
+        Group: Group::Access,
     },
     Noun {
-        name: "key",
-        label: || M::CommandKey,
-        group: Group::Access,
+        Name: "Key",
+        Label: || M::CommandKey,
+        Group: Group::Access,
     },
     Noun {
-        name: "computer",
-        label: || M::ComputerNoun,
-        group: Group::Client,
+        Name: "Computer",
+        Label: || M::ComputerNoun,
+        Group: Group::Client,
     },
     Noun {
-        name: "client",
-        label: || M::ClientNoun,
-        group: Group::Client,
+        Name: "Client",
+        Label: || M::ClientNoun,
+        Group: Group::Client,
     },
     Noun {
-        name: "language",
-        label: || M::CommandLanguage,
-        group: Group::Client,
+        Name: "Language",
+        Label: || M::CommandLanguage,
+        Group: Group::Client,
     },
     Noun {
-        name: "location",
-        label: || M::CommandLocation,
-        group: Group::Client,
+        Name: "Location",
+        Label: || M::CommandLocation,
+        Group: Group::Client,
     },
     Noun {
-        name: "stage",
-        label: || M::CommandStage,
-        group: Group::Client,
+        Name: "Stage",
+        Label: || M::CommandStage,
+        Group: Group::Client,
     },
 ];
 
-const DECISIONS: &[&str] = &["approve", "deny"];
-const RULE_SCOPES: &[&str] = &["session", "workspace"];
-const RUN_OUTCOMES: &[&str] = &["unknown", "applied", "notApplied"];
-const SESSION: Parameter = positional("session", || M::SessionId).required();
-const STAGE_ELEMENT: Parameter =
-    positional("element", || M::StageElement).choice(&crate::Sky::StageRendering::Element::NAMES);
-const SELECTED_SESSION: Parameter = positional("session", || M::SessionId);
-const JOB: Parameter = positional("id", || M::JobId).required();
-const KEY: Parameter = option("key", || M::Key);
-const IDEMPOTENCY_KEY: Parameter = option("key", || M::IdempotencyKey);
-const AFTER: Parameter = option("after", || M::After);
-const CURSOR: Parameter = option("after", || M::After).number(0);
-const ATTEMPT_OF: Parameter = option("attemptOf", || M::AttemptOf);
-const DETACH: Parameter = flag("detach", || M::Detach);
-const WORKTREE_NAME: Parameter = option("worktree", || M::WorktreeName);
-const REVISION: Parameter = option("revision", || M::Revision);
-const FILE: Parameter = option("file", || M::File).required();
-const KIND: Parameter = positional("kind", || M::Kind)
-    .required()
-    .choice(&crate::Registry::ALL_CONFIGURATION_KIND_NAMES);
-const IDENTIFIER: Parameter = positional("id", || M::Identifier).required();
+const Decisions: &[&str] = &["Approve", "Deny"];
+const RuleScopes: &[&str] = &["Session", "Workspace"];
+const RunOutcomes: &[&str] = &["Unknown", "Applied", "NotApplied"];
+const Session: Parameter = Positional("Session", || M::SessionId).Required();
+const StageElement: Parameter =
+    Positional("Element", || M::StageElement).Choice(&crate::Sky::StageRendering::Element::Names);
+const SelectedSession: Parameter = Positional("Session", || M::SessionId);
+const Job: Parameter = Positional("Id", || M::JobId).Required();
+const Key: Parameter = Option("Key", || M::Key);
+const IdempotencyKey: Parameter = Option("Key", || M::IdempotencyKey);
+const After: Parameter = Option("After", || M::After);
+const Cursor: Parameter = Option("After", || M::After).Number(0);
+const AttemptOf: Parameter = Option("AttemptOf", || M::AttemptOf);
+const Detach: Parameter = Flag("Detach", || M::Detach);
+const WorktreeName: Parameter = Option("Worktree", || M::WorktreeName);
+const Revision: Parameter = Option("Revision", || M::Revision);
+const File: Parameter = Option("File", || M::File).Required();
+const Kind: Parameter = Positional("Kind", || M::Kind)
+    .Required()
+    .Choice(&crate::Registry::AllConfigurationKindNames);
+const Identifier: Parameter = Positional("Id", || M::Identifier).Required();
 
-const AGENT: Parameter = positional("agent", || M::AgentId).required();
-const EXECUTION: Parameter = positional("execution", || M::AgentExecution).required();
-const CRON: Parameter = positional("id", || M::CronId).required();
-const INPUT: Parameter = positional("id", || M::InputId).required();
-const TRIGGER_FILE: Parameter = option("file", || M::TriggerRequestFile).required();
-const ATTEMPT: Parameter = positional("attempt", || M::CandidateAttempt).required();
-const CANDIDATE_DIGEST: Parameter = option("digest", || M::CandidateDigest).required();
+const Agent: Parameter = Positional("Agent", || M::AgentId).Required();
+const Execution: Parameter = Positional("Execution", || M::AgentExecution).Required();
+const Cron: Parameter = Positional("Id", || M::CronId).Required();
+const Input: Parameter = Positional("Id", || M::InputId).Required();
+const TriggerFile: Parameter = Option("File", || M::TriggerRequestFile).Required();
+const Attempt: Parameter = Positional("Attempt", || M::CandidateAttempt).Required();
+const CandidateDigest: Parameter = Option("Digest", || M::CandidateDigest).Required();
 
-const GATEWAY_ID: Parameter = positional("id", || M::Instance).required();
-const GATEWAY_REVISION: Parameter = option("revision", || M::Revision).default("1");
-const GATEWAY_LIMIT: Parameter = option("limit", || M::GatewayList).default("50");
-const REFERENCE: Parameter = positional("reference", || M::GatewayCredential).required();
-const USAGE_STATES: &[&str] = &[
-    "prepared",
-    "dispatched",
-    "streaming",
-    "settled",
-    "cancelled",
-    "uncertain",
+const GatewayId: Parameter = Positional("Id", || M::Instance).Required();
+const GatewayRevision: Parameter = Option("Revision", || M::Revision);
+const GatewayLimit: Parameter = Option("Limit", || M::GatewayList).Default("50");
+const Reference: Parameter = Positional("Reference", || M::GatewayCredential).Required();
+const UsageStates: &[&str] = &[
+    "Prepared",
+    "Dispatched",
+    "Streaming",
+    "Settled",
+    "Cancelled",
+    "Uncertain",
 ];
 
-const RESEARCH_REVISION: Parameter = option("revision", || M::Revision).default("1").number(1);
-const EVIDENCE: Parameter = positional("evidence", || M::ResearchEvidence).required();
+const ResearchRevision: Parameter = Option("Revision", || M::Revision).Default("1").Number(1);
+const Evidence: Parameter = Positional("Evidence", || M::ResearchEvidence).Required();
 
-const ARCHIVE: Parameter = option("archive", || M::SourceMemoryArchives).required();
-const ARCHIVE_REVISION: Parameter = option("revision", || M::Revision).default("1");
-const WORKSPACE: Parameter = option("workspace", || M::Workspace).required();
-const SOURCE: Parameter = option("source", || M::SourceMemorySourceId).required();
-const PAGE_LIMIT: Parameter = option("limit", || M::SourceMemorySources).default("100");
+const Archive: Parameter = Option("Archive", || M::SourceMemoryArchives).Required();
+const ArchiveRevision: Parameter = Option("Revision", || M::Revision).Default("1");
+const Workspace: Parameter = Option("Workspace", || M::Workspace).Required();
+const Source: Parameter = Option("Source", || M::SourceMemorySourceId).Required();
+const PageLimit: Parameter = Option("Limit", || M::SourceMemorySources).Default("100");
 
-const PRINCIPAL: Parameter = positional("principal", || M::PrincipalId).required();
-const KEY_ID: Parameter = positional("keyId", || M::KeyId).required();
-const NAME: Parameter = option("name", || M::DisplayName).required();
-const SCOPE: Parameter = repeated("scope", || M::AccessScope).choice(ArmillaryProtocol::Scopes);
-const MODELS_GRANT: Parameter = option("models", || M::AccessModels);
-const RECIPES_GRANT: Parameter = option("recipes", || M::AccessRecipes);
-const WORKSPACES_GRANT: Parameter = option("workspaces", || M::AccessWorkspaces);
-const CONTROL: Parameter = repeated("control", || M::ControlValue);
-const CALL_MODEL: Parameter = positional("model", || M::ModelId).required();
-const CALL: Parameter = positional("call", || M::CallId).required();
-const SEEN_CURSOR: Parameter = positional("cursor", || M::SeenCursor).required();
-const CALL_MESSAGE: Parameter = positional("message", || M::Message).unless("file");
-const CALL_FILE: Parameter = option("file", || M::CallRequestFile).conflicts(&["message"]);
-const CALL_SYSTEM: Parameter = option("system", || M::CallSystem);
-const CALL_AFTER: Parameter = option("after", || M::CallAfter);
-const MAX_OUTPUT: Parameter = option("maxOutputTokens", || M::MaxOutputTokens).number(1);
-const OUTPUT_SCHEMA: Parameter = option("outputSchema", || M::OutputSchemaFile);
+const Principal: Parameter = Positional("Principal", || M::PrincipalId).Required();
+const KeyId: Parameter = Positional("KeyId", || M::KeyId).Required();
+const NameOption: Parameter = Option("Name", || M::DisplayName).Required();
+const Scope: Parameter = Repeated("Scope", || M::AccessScope).Choice(ArmillaryProtocol::Scopes);
+const ModelsGrant: Parameter = Option("Models", || M::AccessModels);
+const RecipesGrant: Parameter = Option("Recipes", || M::AccessRecipes);
+const WorkspacesGrant: Parameter = Option("Workspaces", || M::AccessWorkspaces);
+const Control: Parameter = Repeated("Control", || M::ControlValue);
+const CallModel: Parameter = Positional("Model", || M::ModelId).Required();
+const Call: Parameter = Positional("Call", || M::CallId).Required();
+const SeenCursor: Parameter = Positional("Cursor", || M::SeenCursor).Required();
+const CallMessage: Parameter = Positional("Message", || M::Message).Unless("File");
+const CallFile: Parameter = Option("File", || M::CallRequestFile).Conflicts(&["Message"]);
+const CallSystem: Parameter = Option("System", || M::CallSystem);
+const CallAfter: Parameter = Option("After", || M::CallAfter);
+const MaxOutput: Parameter = Option("MaxOutputTokens", || M::MaxOutputTokens).Number(1);
+const OutputSchema: Parameter = Option("OutputSchema", || M::OutputSchemaFile);
 
-const MODEL_KIND: Parameter = positional("kind", || M::Kind)
-    .required()
-    .choice(&crate::ModelEditor::KIND_NAMES);
-const POINTER: Parameter = positional("pointer", || M::RecipeEditorPointer).required();
+const ModelKind: Parameter = Positional("Kind", || M::Kind)
+    .Required()
+    .Choice(&crate::ModelEditor::KindNameTable);
+const Pointer: Parameter = Positional("Pointer", || M::RecipeEditorPointer).Required();
 
-const PLUGIN: Parameter = positional("plugin", || M::PluginName).required();
-const CLIENT_API: Operation = Operation::Module(Module::ClientApi);
+const Plugin: Parameter = Positional("Plugin", || M::PluginName).Required();
+const ClientApi: Operation = Operation::Module(Module::ClientApi);
 
-pub const COMMANDS: &[CommandSpec] = &[
-    command(
-        "project",
-        "open",
+pub const Commands: &[CommandSpec] = &[
+    Command(
+        "Project",
+        "Open",
         || M::ProjectOpen,
-        &[SELECTED_SESSION, option("keys", || M::TuiKeys)],
+        &[SelectedSession, Option("Keys", || M::TuiKeys)],
         Operation::Session(SessionOperation::TerminalOpen),
     ),
-    command(
-        "project",
-        "serve",
+    Command(
+        "Project",
+        "Serve",
         || M::ProjectServe,
-        &[flag("changes", || M::ProjectServeChanges)],
+        &[Flag("Changes", || M::ProjectServeChanges)],
         Operation::ProjectServe,
     ),
-    command(
-        "project",
-        "ssh",
+    Command(
+        "Project",
+        "Ssh",
         || M::ProjectSsh,
         &[
-            positional("host", || M::ProjectSshHost).required(),
-            positional("directory", || M::ProjectSshDirectory).default("~"),
+            Positional("Host", || M::ProjectSshHost).Required(),
+            Positional("Directory", || M::ProjectSshDirectory).Default("~"),
         ],
         Operation::ProjectSsh,
     ),
-    command(
-        "plugin",
-        "list",
+    Command(
+        "Plugin",
+        "List",
         || M::PluginList,
         &[],
         Operation::Plugin(PluginOperation::List),
     ),
-    command(
-        "plugin",
-        "validate",
+    Command(
+        "Plugin",
+        "Validate",
         || M::PluginValidate,
-        &[positional("path", || M::PluginPath).required()],
+        &[Positional("Path", || M::PluginPath).Required()],
         Operation::Plugin(PluginOperation::Validate),
     ),
-    command(
-        "plugin",
-        "install",
+    Command(
+        "Plugin",
+        "Install",
         || M::PluginInstall,
-        &[positional("source", || M::PluginSource).required()],
+        &[Positional("Source", || M::PluginSource).Required()],
         Operation::Plugin(PluginOperation::Install),
     ),
-    command(
-        "plugin",
-        "uninstall",
+    Command(
+        "Plugin",
+        "Uninstall",
         || M::PluginUninstall,
-        &[PLUGIN],
+        &[Plugin],
         Operation::Plugin(PluginOperation::Uninstall),
     ),
-    command(
-        "plugin",
-        "enable",
+    Command(
+        "Plugin",
+        "Enable",
         || M::PluginEnable,
-        &[PLUGIN],
+        &[Plugin],
         Operation::Plugin(PluginOperation::Enable),
     ),
-    command(
-        "plugin",
-        "disable",
+    Command(
+        "Plugin",
+        "Disable",
         || M::PluginDisable,
-        &[positional("plugin", || M::PluginName)],
+        &[Positional("Plugin", || M::PluginName)],
         Operation::Plugin(PluginOperation::Disable),
     ),
-    command(
-        "plugin",
-        "update",
+    Command(
+        "Plugin",
+        "Update",
         || M::PluginUpdate,
-        &[PLUGIN],
+        &[Plugin],
         Operation::Plugin(PluginOperation::Update),
     ),
-    command(
-        "task",
-        "create",
+    Command(
+        "Task",
+        "Create",
         || M::TaskCreate,
         &[
-            positional("subject", || M::TaskSubject).required(),
-            option("description", || M::TaskDescription),
+            Positional("Subject", || M::TaskSubject).Required(),
+            Option("Description", || M::TaskDescription),
         ],
         Operation::Task(TaskOperation::Create),
     ),
-    command(
-        "task",
-        "list",
+    Command(
+        "Task",
+        "List",
         || M::TaskList,
         &[],
         Operation::Task(TaskOperation::List),
     ),
-    command(
-        "task",
-        "get",
+    Command(
+        "Task",
+        "Get",
         || M::TaskGet,
-        &[positional("id", || M::TaskId).required()],
+        &[Positional("Id", || M::TaskId).Required()],
         Operation::Task(TaskOperation::Get),
     ),
-    command(
-        "task",
-        "update",
+    Command(
+        "Task",
+        "Update",
         || M::TaskUpdate,
         &[
-            positional("id", || M::TaskId).required(),
-            option("subject", || M::TaskSubject),
-            option("description", || M::TaskDescription),
-            option("status", || M::TaskStatus).choice(&[
-                "pending",
-                "inProgress",
-                "completed",
-                "deleted",
+            Positional("Id", || M::TaskId).Required(),
+            Option("Subject", || M::TaskSubject),
+            Option("Description", || M::TaskDescription),
+            Option("Status", || M::TaskStatus).Choice(&[
+                "Pending",
+                "InProgress",
+                "Completed",
+                "Deleted",
             ]),
         ],
         Operation::Task(TaskOperation::Update),
     ),
-    command(
-        "task",
-        "path",
+    Command(
+        "Task",
+        "Path",
         || M::TaskPath,
         &[],
         Operation::Task(TaskOperation::Path),
     ),
-    command("auth", "whoami", || M::AuthWhoami, &[], CLIENT_API),
-    command(
-        "auth",
-        "login",
+    Command("Auth", "Whoami", || M::AuthWhoami, &[], ClientApi),
+    Command(
+        "Auth",
+        "Login",
         || M::AuthLogin,
         &[
-            option("file", || M::KeyInputFile),
-            flag("stdin", || M::KeyInputStdin).conflicts(&["file"]),
+            Option("File", || M::KeyInputFile),
+            Flag("Stdin", || M::KeyInputStdin).Conflicts(&["File"]),
         ],
         Operation::AuthLogin,
     ),
-    command(
-        "auth",
-        "logout",
+    Command(
+        "Auth",
+        "Logout",
         || M::AuthLogout,
         &[],
         Operation::AuthLogout,
     ),
-    command(
-        "principal",
-        "list",
+    Command(
+        "Principal",
+        "List",
         || M::PrincipalList,
-        &[AFTER],
-        CLIENT_API,
+        &[After],
+        ClientApi,
     ),
-    command(
-        "principal",
-        "get",
+    Command(
+        "Principal",
+        "Get",
         || M::PrincipalGet,
-        &[PRINCIPAL],
-        CLIENT_API,
+        &[Principal],
+        ClientApi,
     ),
-    command(
-        "principal",
-        "create",
+    Command(
+        "Principal",
+        "Create",
         || M::PrincipalCreate,
         &[
-            positional("id", || M::PrincipalId).required(),
-            NAME,
-            SCOPE,
-            MODELS_GRANT,
-            RECIPES_GRANT,
-            WORKSPACES_GRANT,
+            Positional("Id", || M::PrincipalId).Required(),
+            NameOption,
+            Scope,
+            ModelsGrant,
+            RecipesGrant,
+            WorkspacesGrant,
         ],
-        CLIENT_API,
+        ClientApi,
     ),
-    command(
-        "principal",
-        "access",
+    Command(
+        "Principal",
+        "Access",
         || M::PrincipalAccessSet,
-        &[
-            PRINCIPAL,
-            SCOPE,
-            MODELS_GRANT,
-            RECIPES_GRANT,
-            WORKSPACES_GRANT,
-        ],
-        CLIENT_API,
+        &[Principal, Scope, ModelsGrant, RecipesGrant, WorkspacesGrant],
+        ClientApi,
     ),
-    command(
-        "principal",
-        "disable",
+    Command(
+        "Principal",
+        "Disable",
         || M::PrincipalDisable,
-        &[PRINCIPAL],
-        CLIENT_API,
+        &[Principal],
+        ClientApi,
     ),
-    command(
-        "principal",
-        "enable",
+    Command(
+        "Principal",
+        "Enable",
         || M::PrincipalEnable,
-        &[PRINCIPAL],
-        CLIENT_API,
+        &[Principal],
+        ClientApi,
     ),
-    command(
-        "key",
-        "list",
-        || M::KeyList,
-        &[PRINCIPAL, AFTER],
-        CLIENT_API,
-    ),
-    command("key", "get", || M::KeyGet, &[PRINCIPAL, KEY_ID], CLIENT_API),
-    command(
-        "key",
-        "create",
+    Command("Key", "List", || M::KeyList, &[Principal, After], ClientApi),
+    Command("Key", "Get", || M::KeyGet, &[Principal, KeyId], ClientApi),
+    Command(
+        "Key",
+        "Create",
         || M::KeyCreate,
         &[
-            PRINCIPAL,
-            NAME,
-            option("expiresAt", || M::KeyExpiresAt),
-            SCOPE,
-            MODELS_GRANT,
-            RECIPES_GRANT,
-            WORKSPACES_GRANT,
+            Principal,
+            NameOption,
+            Option("ExpiresAt", || M::KeyExpiresAt),
+            Scope,
+            ModelsGrant,
+            RecipesGrant,
+            WorkspacesGrant,
         ],
-        CLIENT_API,
+        ClientApi,
     ),
-    command(
-        "key",
-        "revoke",
+    Command(
+        "Key",
+        "Revoke",
         || M::KeyRevoke,
-        &[PRINCIPAL, KEY_ID],
-        CLIENT_API,
+        &[Principal, KeyId],
+        ClientApi,
     ),
-    command("model", "list", || M::CallModels, &[AFTER], CLIENT_API),
-    command("model", "get", || M::CallModel, &[CALL_MODEL], CLIENT_API),
-    command(
-        "call",
-        "create",
+    Command("Model", "List", || M::CallModels, &[After], ClientApi),
+    Command("Model", "Get", || M::CallModel, &[CallModel], ClientApi),
+    Command(
+        "Call",
+        "Create",
         || M::CallCreate,
         &[
-            CALL_MODEL,
-            CALL_MESSAGE,
-            CALL_FILE,
-            CALL_SYSTEM,
-            CONTROL,
-            MAX_OUTPUT,
-            CALL_AFTER,
-            OUTPUT_SCHEMA,
-            IDEMPOTENCY_KEY,
-            DETACH,
+            CallModel,
+            CallMessage,
+            CallFile,
+            CallSystem,
+            Control,
+            MaxOutput,
+            CallAfter,
+            OutputSchema,
+            IdempotencyKey,
+            Detach,
         ],
-        CLIENT_API,
+        ClientApi,
     ),
-    command(
-        "call",
-        "preview",
+    Command(
+        "Call",
+        "Preview",
         || M::CallPreview,
         &[
-            CALL_MODEL,
-            CALL_MESSAGE,
-            CALL_FILE,
-            CALL_SYSTEM,
-            CONTROL,
-            MAX_OUTPUT,
-            CALL_AFTER,
-            OUTPUT_SCHEMA,
+            CallModel,
+            CallMessage,
+            CallFile,
+            CallSystem,
+            Control,
+            MaxOutput,
+            CallAfter,
+            OutputSchema,
         ],
-        CLIENT_API,
+        ClientApi,
     ),
-    command(
-        "attention",
-        "list",
+    Command(
+        "Attention",
+        "List",
         || M::AttentionList,
-        &[AFTER],
-        CLIENT_API,
+        &[After],
+        ClientApi,
     ),
-    command(
-        "attention",
-        "watch",
+    Command(
+        "Attention",
+        "Watch",
         || M::AttentionWatch,
-        &[CURSOR],
-        CLIENT_API,
+        &[Cursor],
+        ClientApi,
     ),
-    command(
-        "attention",
-        "seen",
+    Command(
+        "Attention",
+        "Seen",
         || M::AttentionSeen,
-        &[SESSION, SEEN_CURSOR],
-        CLIENT_API,
+        &[Session, SeenCursor],
+        ClientApi,
     ),
-    command("call", "list", || M::CallList, &[AFTER], CLIENT_API),
-    command("call", "get", || M::CallGet, &[CALL], CLIENT_API),
-    command("call", "watch", || M::CallWatch, &[CALL], CLIENT_API),
-    command("call", "cancel", || M::CallCancel, &[CALL], CLIENT_API),
-    command(
-        "recipe",
-        "save",
-        || M::RecipeFamilySave,
-        &[FILE],
-        CLIENT_API,
-    ),
-    command("recipe", "list", || M::RecipeList, &[AFTER], CLIENT_API),
-    command(
-        "recipe",
-        "get",
+    Command("Call", "List", || M::CallList, &[After], ClientApi),
+    Command("Call", "Get", || M::CallGet, &[Call], ClientApi),
+    Command("Call", "Watch", || M::CallWatch, &[Call], ClientApi),
+    Command("Call", "Cancel", || M::CallCancel, &[Call], ClientApi),
+    Command("Recipe", "Save", || M::RecipeFamilySave, &[File], ClientApi),
+    Command("Recipe", "List", || M::RecipeList, &[After], ClientApi),
+    Command(
+        "Recipe",
+        "Get",
         || M::RecipeGet,
-        &[positional("recipe", || M::Recipe).required()],
-        CLIENT_API,
+        &[Positional("Recipe", || M::Recipe).Required()],
+        ClientApi,
     ),
-    command(
-        "recipe",
-        "run",
+    Command(
+        "Recipe",
+        "Run",
         || M::RecipeRun,
         &[
-            positional("recipe", || M::Recipe).required(),
-            positional("message", || M::Message).required(),
-            WORKSPACE,
-            option("model", || M::SessionModel),
-            CONTROL,
-            WORKTREE_NAME,
-            IDEMPOTENCY_KEY,
-            DETACH,
+            Positional("Recipe", || M::Recipe).Required(),
+            Positional("Message", || M::Message).Required(),
+            Workspace,
+            Option("Model", || M::SessionModel),
+            Control,
+            WorktreeName,
+            IdempotencyKey,
+            Detach,
         ],
-        CLIENT_API,
+        ClientApi,
     ),
-    command(
-        "worktree",
-        "list",
+    Command(
+        "Worktree",
+        "List",
         || M::WorktreeList,
-        &[option("workspace", || M::WorktreeWorkspace).required()],
-        CLIENT_API,
+        &[Option("Workspace", || M::WorktreeWorkspace).Required()],
+        ClientApi,
     ),
-    command(
-        "worktree",
-        "remove",
+    Command(
+        "Worktree",
+        "Remove",
         || M::WorktreeRemove,
         &[
-            positional("worktree", || M::WorktreeId).required(),
-            flag("discard", || M::WorktreeDiscard),
+            Positional("Worktree", || M::WorktreeId).Required(),
+            Flag("Discard", || M::WorktreeDiscard),
         ],
-        CLIENT_API,
+        ClientApi,
     ),
-    command(
-        "session",
-        "list",
+    Command(
+        "Session",
+        "List",
         || M::Sessions,
         &[],
         Operation::Session(SessionOperation::List),
     ),
-    command(
-        "session",
-        "create",
+    Command(
+        "Session",
+        "Create",
         || M::Create,
         &[
-            option("recipe", || M::Recipe).required(),
-            REVISION,
-            option("workspace", || M::Workspace).required(),
-            option("model", || M::SessionModel),
-            CONTROL,
-            WORKTREE_NAME,
+            Option("Recipe", || M::Recipe).Required(),
+            Revision,
+            Option("Workspace", || M::Workspace).Required(),
+            Option("Model", || M::SessionModel),
+            Control,
+            WorktreeName,
         ],
         Operation::Session(SessionOperation::Create),
     ),
-    command(
-        "session",
-        "select",
+    Command(
+        "Session",
+        "Select",
         || M::Select,
-        &[SESSION],
+        &[Session],
         Operation::Session(SessionOperation::Select),
     ),
-    command(
-        "session",
-        "get",
+    Command(
+        "Session",
+        "Get",
         || M::Show,
-        &[SELECTED_SESSION],
+        &[SelectedSession],
         Operation::Session(SessionOperation::Get),
     ),
-    command(
-        "session",
-        "tasks",
+    Command(
+        "Session",
+        "Tasks",
         || M::SessionTasks,
-        &[SELECTED_SESSION],
+        &[SelectedSession],
         Operation::Session(SessionOperation::Tasks),
     ),
-    command(
-        "session",
-        "history",
+    Command(
+        "Session",
+        "History",
         || M::SessionHistory,
         &[
-            SELECTED_SESSION,
-            option("before", || M::HistoryBefore),
-            option("text", || M::HistoryText),
+            SelectedSession,
+            Option("Before", || M::HistoryBefore),
+            Option("Text", || M::HistoryText),
         ],
         Operation::Session(SessionOperation::History),
     ),
-    command(
-        "session",
-        "language",
+    Command(
+        "Session",
+        "Language",
         || M::WorkspaceLanguage,
         &[
-            SELECTED_SESSION,
-            option("path", || M::WorkspaceLanguagePath).required(),
-            option("kind", || M::WorkspaceLanguageKind)
-                .choice(&["hover", "definition", "documentSymbols"])
-                .required(),
-            option("line", || M::WorkspaceLanguageLine),
-            option("character", || M::WorkspaceLanguageCharacter),
+            SelectedSession,
+            Option("Path", || M::WorkspaceLanguagePath).Required(),
+            Option("Kind", || M::WorkspaceLanguageKind)
+                .Choice(&["Hover", "Definition", "DocumentSymbols"])
+                .Required(),
+            Option("Line", || M::WorkspaceLanguageLine),
+            Option("Character", || M::WorkspaceLanguageCharacter),
         ],
         Operation::Session(SessionOperation::Language),
     ),
-    command(
-        "session",
-        "branch",
+    Command(
+        "Session",
+        "Branch",
         || M::HistoryBranch,
         &[
-            SELECTED_SESSION,
-            option("through", || M::HistoryThrough).required(),
-            IDEMPOTENCY_KEY,
+            SelectedSession,
+            Option("Through", || M::HistoryThrough).Required(),
+            IdempotencyKey,
         ],
         Operation::Session(SessionOperation::Branch),
     ),
-    command(
-        "session",
-        "export",
+    Command(
+        "Session",
+        "Export",
         || M::ExportSession,
-        &[SELECTED_SESSION, positional("file", || M::ExportFile)],
+        &[SelectedSession, Positional("File", || M::ExportFile)],
         Operation::Session(SessionOperation::Export),
     ),
-    command(
-        "session",
-        "importHistory",
+    Command(
+        "Session",
+        "ImportHistory",
         || M::HistoryImport,
-        &[SELECTED_SESSION, FILE, option("agent", || M::HistoryAgent)],
+        &[SelectedSession, File, Option("Agent", || M::HistoryAgent)],
         Operation::Session(SessionOperation::ImportHistory),
     ),
-    command(
-        "session",
-        "rename",
+    Command(
+        "Session",
+        "Rename",
         || M::SessionRename,
-        &[SELECTED_SESSION, option("name", || M::SessionNameOption)],
+        &[SelectedSession, Option("Name", || M::SessionNameOption)],
         Operation::Session(SessionOperation::Rename),
     ),
-    command(
-        "session",
-        "tag",
+    Command(
+        "Session",
+        "Tag",
         || M::SessionTag,
-        &[SELECTED_SESSION, repeated("tag", || M::SessionTagOption)],
+        &[SelectedSession, Repeated("Tag", || M::SessionTagOption)],
         Operation::Session(SessionOperation::Tag),
     ),
-    command(
-        "session",
-        "move",
+    Command(
+        "Session",
+        "Move",
         || M::SessionMove,
-        &[
-            SELECTED_SESSION,
-            option("worktree", || M::SessionMoveOption),
-        ],
+        &[SelectedSession, Option("Worktree", || M::SessionMoveOption)],
         Operation::Session(SessionOperation::Move),
     ),
-    command(
-        "session",
-        "pause",
+    Command(
+        "Session",
+        "Pause",
         || M::Pause,
-        &[SELECTED_SESSION],
+        &[SelectedSession],
         Operation::Session(SessionOperation::Lifecycle),
     ),
-    command(
-        "session",
-        "resume",
+    Command(
+        "Session",
+        "Resume",
         || M::Resume,
-        &[SELECTED_SESSION],
+        &[SelectedSession],
         Operation::Session(SessionOperation::Lifecycle),
     ),
-    command(
-        "session",
-        "close",
+    Command(
+        "Session",
+        "Close",
         || M::Close,
-        &[SELECTED_SESSION],
+        &[SelectedSession],
         Operation::Session(SessionOperation::Lifecycle),
     ),
-    command(
-        "session",
-        "watch",
+    Command(
+        "Session",
+        "Watch",
         || M::Watch,
-        &[SELECTED_SESSION, AFTER, option("run", || M::FilterRun)],
+        &[SelectedSession, After, Option("Run", || M::FilterRun)],
         Operation::Session(SessionOperation::Watch),
     ),
-    command(
-        "session",
-        "compact",
+    Command(
+        "Session",
+        "Compact",
         || M::Compact,
         &[
-            SESSION,
-            option("instructions", || M::CompactInstructions),
-            option("checkpoint", || M::CompactCheckpoint)
-                .requires(&["sourceDigest"])
-                .conflicts(&["instructions"]),
-            option("sourceDigest", || M::CompactSourceDigest).requires(&["checkpoint"]),
-            KEY,
-            ATTEMPT_OF,
-            DETACH,
+            Session,
+            Option("Instructions", || M::CompactInstructions),
+            Option("Checkpoint", || M::CompactCheckpoint)
+                .Requires(&["SourceDigest"])
+                .Conflicts(&["Instructions"]),
+            Option("SourceDigest", || M::CompactSourceDigest).Requires(&["Checkpoint"]),
+            Key,
+            AttemptOf,
+            Detach,
         ],
         Operation::Session(SessionOperation::Compact),
     ),
-    command(
-        "run",
-        "start",
+    Command(
+        "Run",
+        "Start",
         || M::Send,
         &[
-            SESSION,
-            positional("message", || M::Message).required(),
-            KEY,
-            ATTEMPT_OF,
-            CONTROL,
-            DETACH,
+            Session,
+            Positional("Message", || M::Message).Required(),
+            Key,
+            AttemptOf,
+            Control,
+            Detach,
         ],
         Operation::Session(SessionOperation::RunStart),
     ),
-    command(
-        "run",
-        "pending",
+    Command(
+        "Run",
+        "Pending",
         || M::PendingSubmission,
-        &[SELECTED_SESSION],
+        &[SelectedSession],
         Operation::Session(SessionOperation::RunPending),
     ),
-    command(
-        "run",
-        "retry",
+    Command(
+        "Run",
+        "Retry",
         || M::RetrySubmission,
-        &[SESSION, DETACH],
+        &[Session, Detach],
         Operation::Session(SessionOperation::RunRetry),
     ),
-    command(
-        "run",
-        "cancel",
+    Command(
+        "Run",
+        "Cancel",
         || M::Cancel,
-        &[positional("run", || M::RunId).required()],
+        &[Positional("Run", || M::RunId).Required()],
         Operation::Session(SessionOperation::RunCancel),
     ),
-    command(
-        "run",
-        "resolve",
+    Command(
+        "Run",
+        "Resolve",
         || M::RunResolve,
         &[
-            positional("run", || M::RunId).required(),
-            positional("outcome", || M::RunResolveOutcome)
-                .required()
-                .choice(RUN_OUTCOMES),
-            option("note", || M::JobReconcileNote),
+            Positional("Run", || M::RunId).Required(),
+            Positional("Outcome", || M::RunResolveOutcome)
+                .Required()
+                .Choice(RunOutcomes),
+            Option("Note", || M::JobReconcileNote),
         ],
         Operation::Session(SessionOperation::RunResolve),
     ),
-    command(
-        "permission",
-        "list",
+    Command(
+        "Permission",
+        "List",
         || M::PermissionRuleListCommand,
         &[],
         Operation::Module(Module::Permission),
     ),
-    command(
-        "permission",
-        "allow",
+    Command(
+        "Permission",
+        "Allow",
         || M::PermissionRuleAllow,
         &[
-            positional("tool", || M::PermissionRuleToolName).required(),
-            WORKSPACE,
-            option("session", || M::SessionId),
-            option("command", || M::PermissionRuleCommand),
-            flag("more", || M::PermissionRuleMore),
-            flag("readOnly", || M::PermissionRuleReadOnly),
-            option("path", || M::PermissionRulePath),
+            Positional("Tool", || M::PermissionRuleToolName).Required(),
+            Workspace,
+            Option("Session", || M::SessionId),
+            Option("Command", || M::PermissionRuleCommand),
+            Flag("More", || M::PermissionRuleMore),
+            Flag("ReadOnly", || M::PermissionRuleReadOnly),
+            Option("Path", || M::PermissionRulePath),
         ],
         Operation::Module(Module::Permission),
     ),
-    command(
-        "permission",
-        "remove",
+    Command(
+        "Permission",
+        "Remove",
         || M::PermissionRuleRemove,
-        &[positional("rule", || M::PermissionRuleId).required()],
+        &[Positional("Rule", || M::PermissionRuleId).Required()],
         Operation::Module(Module::Permission),
     ),
-    command(
-        "approval",
-        "list",
+    Command(
+        "Approval",
+        "List",
         || M::ApprovalList,
-        &[SELECTED_SESSION],
+        &[SelectedSession],
         Operation::Session(SessionOperation::ApprovalList),
     ),
-    command(
-        "approval",
-        "decide",
+    Command(
+        "Approval",
+        "Decide",
         || M::Approve,
         &[
-            positional("approval", || M::ApprovalId).required(),
-            positional("decision", || M::Decision)
-                .required()
-                .choice(DECISIONS),
-            option("digest", || M::PreviewDigest),
-            option("remember", || M::ApprovalRemember).choice(RULE_SCOPES),
-            repeated("answer", || M::ApprovalAnswer),
+            Positional("Approval", || M::ApprovalId).Required(),
+            Positional("Decision", || M::Decision)
+                .Required()
+                .Choice(Decisions),
+            Option("Digest", || M::PreviewDigest),
+            Option("Remember", || M::ApprovalRemember).Choice(RuleScopes),
+            Repeated("Answer", || M::ApprovalAnswer),
         ],
         Operation::Session(SessionOperation::ApprovalDecide),
     ),
-    command(
-        "input",
-        "list",
+    Command(
+        "Input",
+        "List",
         || M::Inputs,
-        &[SESSION],
+        &[Session],
         Operation::Module(Module::Input),
     ),
-    command(
-        "input",
-        "get",
+    Command(
+        "Input",
+        "Get",
         || M::Show,
-        &[SESSION, INPUT],
+        &[Session, Input],
         Operation::Module(Module::Input),
     ),
-    command(
-        "input",
-        "withdraw",
+    Command(
+        "Input",
+        "Withdraw",
         || M::InputWithdraw,
-        &[SESSION, INPUT],
+        &[Session, Input],
         Operation::Module(Module::Input),
     ),
-    command(
-        "input",
-        "pending",
+    Command(
+        "Input",
+        "Pending",
         || M::InputPending,
-        &[SESSION],
+        &[Session],
         Operation::Module(Module::Input),
     ),
-    command(
-        "input",
-        "retry",
+    Command(
+        "Input",
+        "Retry",
         || M::InputRetry,
-        &[SESSION],
+        &[Session],
         Operation::Module(Module::Input),
     ),
-    command(
-        "input",
-        "send",
+    Command(
+        "Input",
+        "Send",
         || M::InputAdd,
         &[
-            SESSION,
-            positional("input", || M::Message)
-                .unless("file")
-                .conflicts(&["file"]),
-            option("file", || M::File),
-            option("priority", || M::InputPriority)
-                .default("next")
-                .choice(&["now", "next", "later"]),
-            KEY,
+            Session,
+            Positional("Input", || M::Message)
+                .Unless("File")
+                .Conflicts(&["File"]),
+            Option("File", || M::File),
+            Option("Priority", || M::InputPriority)
+                .Default("Next")
+                .Choice(&["Now", "Next", "Later"]),
+            Key,
         ],
         Operation::Module(Module::Input),
     ),
-    command(
-        "job",
-        "list",
+    Command(
+        "Job",
+        "List",
         || M::Jobs,
-        &[SESSION, option("before", || M::JobBefore)],
+        &[Session, Option("Before", || M::JobBefore)],
         Operation::Job(JobOperation::List),
     ),
-    command(
-        "job",
-        "get",
+    Command(
+        "Job",
+        "Get",
         || M::Job,
-        &[SESSION, JOB],
+        &[Session, Job],
         Operation::Job(JobOperation::Get),
     ),
-    command(
-        "job",
-        "notice",
+    Command(
+        "Job",
+        "Notice",
         || M::JobNotice,
-        &[SESSION, JOB],
+        &[Session, Job],
         Operation::Job(JobOperation::Notice),
     ),
-    command(
-        "job",
-        "output",
+    Command(
+        "Job",
+        "Output",
         || M::JobOutput,
-        &[SESSION, JOB, AFTER],
+        &[Session, Job, After],
         Operation::Job(JobOperation::Output),
     ),
-    command(
-        "job",
-        "cancel",
+    Command(
+        "Job",
+        "Cancel",
         || M::CancelJob,
-        &[SESSION, JOB],
+        &[Session, Job],
         Operation::Job(JobOperation::Cancel),
     ),
-    command(
-        "job",
-        "observe",
+    Command(
+        "Job",
+        "Observe",
         || M::ObserveJob,
-        &[SESSION, JOB, AFTER],
+        &[Session, Job, After],
         Operation::Job(JobOperation::Observe),
     ),
-    command(
-        "job",
-        "interact",
+    Command(
+        "Job",
+        "Interact",
         || M::InteractJob,
         &[
-            SESSION,
-            JOB,
-            option("file", || M::JobInteractionFile).required(),
+            Session,
+            Job,
+            Option("File", || M::JobInteractionFile).Required(),
         ],
         Operation::Job(JobOperation::Interact),
     ),
-    command(
-        "job",
-        "reconcile",
+    Command(
+        "Job",
+        "Reconcile",
         || M::ReconcileJob,
         &[
-            SESSION,
-            JOB,
-            option("file", || M::JobReconcileFile).required(),
+            Session,
+            Job,
+            Option("File", || M::JobReconcileFile).Required(),
         ],
         Operation::Job(JobOperation::Reconcile),
     ),
-    command(
-        "workflow",
-        "nodes",
+    Command(
+        "Workflow",
+        "Nodes",
         || M::WorkflowNodes,
         &[],
         Operation::Job(JobOperation::WorkflowNodes),
     ),
-    command(
-        "workflow",
-        "check",
+    Command(
+        "Workflow",
+        "Check",
         || M::WorkflowCheck,
-        &[option("file", || M::WorkflowCheckFile).required()],
+        &[Option("File", || M::WorkflowCheckFile).Required()],
         Operation::Job(JobOperation::WorkflowCheck),
     ),
-    command(
-        "workflow",
-        "start",
+    Command(
+        "Workflow",
+        "Start",
         || M::WorkflowStart,
         &[
-            SESSION,
-            option("file", || M::WorkflowStartFile).required(),
-            KEY,
-            DETACH,
+            Session,
+            Option("File", || M::WorkflowStartFile).Required(),
+            Key,
+            Detach,
         ],
         Operation::Session(SessionOperation::WorkflowStart),
     ),
-    command(
-        "workflow",
-        "signal",
+    Command(
+        "Workflow",
+        "Signal",
         || M::WorkflowSignal,
         &[
-            SESSION,
-            JOB,
-            option("file", || M::WorkflowSignalFile).required(),
+            Session,
+            Job,
+            Option("File", || M::WorkflowSignalFile).Required(),
         ],
         Operation::Job(JobOperation::WorkflowSignal),
     ),
-    command(
-        "workflow",
-        "reconcile",
+    Command(
+        "Workflow",
+        "Reconcile",
         || M::WorkflowReconcile,
         &[
-            SESSION,
-            JOB,
-            positional("sequence", || M::ActivitySequence).required(),
-            option("file", || M::WorkflowReconcileFile).required(),
+            Session,
+            Job,
+            Positional("Sequence", || M::ActivitySequence).Required(),
+            Option("File", || M::WorkflowReconcileFile).Required(),
         ],
         Operation::Job(JobOperation::WorkflowReconcile),
     ),
-    command(
-        "workflow",
-        "activity",
+    Command(
+        "Workflow",
+        "Activity",
         || M::WorkflowActivity,
         &[
-            SESSION,
-            JOB,
-            positional("path", || M::ActivityPath).required(),
-            AFTER,
+            Session,
+            Job,
+            Positional("Path", || M::ActivityPath).Required(),
+            After,
         ],
         Operation::Job(JobOperation::WorkflowActivity),
     ),
-    command(
-        "workflow",
-        "resume",
+    Command(
+        "Workflow",
+        "Resume",
         || M::ResumeWorkflow,
-        &[SESSION, JOB],
+        &[Session, Job],
         Operation::Job(JobOperation::WorkflowResume),
     ),
-    command(
-        "agent",
-        "list",
+    Command(
+        "Agent",
+        "List",
         || M::Agents,
-        &[SESSION],
+        &[Session],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "get",
+    Command(
+        "Agent",
+        "Get",
         || M::Show,
-        &[SESSION, AGENT],
+        &[Session, Agent],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "executions",
+    Command(
+        "Agent",
+        "Executions",
         || M::AgentExecutions,
-        &[SESSION, AGENT, CURSOR],
+        &[Session, Agent, Cursor],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "inbox",
+    Command(
+        "Agent",
+        "Inbox",
         || M::AgentInbox,
-        &[SESSION, AGENT, CURSOR],
+        &[Session, Agent, Cursor],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "execution",
+    Command(
+        "Agent",
+        "Execution",
         || M::AgentExecution,
-        &[SESSION, AGENT, EXECUTION],
+        &[Session, Agent, Execution],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "activities",
+    Command(
+        "Agent",
+        "Activities",
         || M::AgentActivities,
-        &[SESSION, AGENT, EXECUTION, CURSOR],
+        &[Session, Agent, Execution, Cursor],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "transcript",
+    Command(
+        "Agent",
+        "Transcript",
         || M::AgentTranscript,
-        &[SESSION, AGENT, EXECUTION, CURSOR],
+        &[Session, Agent, Execution, Cursor],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "watch",
+    Command(
+        "Agent",
+        "Watch",
         || M::AgentWatch,
-        &[SESSION, AGENT, EXECUTION],
+        &[Session, Agent, Execution],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "start",
+    Command(
+        "Agent",
+        "Start",
         || M::AgentStart,
-        &[SESSION, FILE, IDEMPOTENCY_KEY],
+        &[Session, File, IdempotencyKey],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "continue",
+    Command(
+        "Agent",
+        "Continue",
         || M::AgentContinue,
-        &[SESSION, AGENT, FILE, IDEMPOTENCY_KEY],
+        &[Session, Agent, File, IdempotencyKey],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "send",
+    Command(
+        "Agent",
+        "Send",
         || M::AgentSend,
         &[
-            SESSION,
-            AGENT,
-            positional("input", || M::AgentNewInput)
-                .unless("file")
-                .conflicts(&["file"]),
-            option("file", || M::File),
-            IDEMPOTENCY_KEY,
+            Session,
+            Agent,
+            Positional("Input", || M::AgentNewInput)
+                .Unless("File")
+                .Conflicts(&["File"]),
+            Option("File", || M::File),
+            IdempotencyKey,
         ],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "stop",
+    Command(
+        "Agent",
+        "Stop",
         || M::AgentStop,
-        &[SESSION, AGENT, IDEMPOTENCY_KEY],
+        &[Session, Agent, IdempotencyKey],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "recover",
+    Command(
+        "Agent",
+        "Recover",
         || M::AgentRecover,
-        &[SESSION, AGENT, EXECUTION, IDEMPOTENCY_KEY],
+        &[Session, Agent, Execution, IdempotencyKey],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "reconcile",
+    Command(
+        "Agent",
+        "Reconcile",
         || M::AgentReconcile,
-        &[SESSION, AGENT, EXECUTION, FILE, IDEMPOTENCY_KEY],
+        &[Session, Agent, Execution, File, IdempotencyKey],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "decide",
+    Command(
+        "Agent",
+        "Decide",
         || M::Approve,
         &[
-            SESSION,
-            AGENT,
-            EXECUTION,
-            positional("approval", || M::ApprovalId).required(),
-            positional("decision", || M::Decision)
-                .required()
-                .choice(DECISIONS),
-            option("digest", || M::PreviewDigest),
+            Session,
+            Agent,
+            Execution,
+            Positional("Approval", || M::ApprovalId).Required(),
+            Positional("Decision", || M::Decision)
+                .Required()
+                .Choice(Decisions),
+            Option("Digest", || M::PreviewDigest),
         ],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "pending",
+    Command(
+        "Agent",
+        "Pending",
         || M::AgentPending,
-        &[SESSION],
+        &[Session],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "agent",
-        "retry",
+    Command(
+        "Agent",
+        "Retry",
         || M::AgentRetry,
-        &[SESSION],
+        &[Session],
         Operation::Module(Module::Agent),
     ),
-    command(
-        "cron",
-        "list",
+    Command(
+        "Cron",
+        "List",
         || M::Crons,
-        &[SESSION],
+        &[Session],
         Operation::Module(Module::Cron),
     ),
-    command(
-        "cron",
-        "get",
+    Command(
+        "Cron",
+        "Get",
         || M::Show,
-        &[SESSION, CRON],
+        &[Session, Cron],
         Operation::Module(Module::Cron),
     ),
-    command(
-        "cron",
-        "create",
+    Command(
+        "Cron",
+        "Create",
         || M::CronCreate,
-        &[SESSION, FILE, IDEMPOTENCY_KEY],
+        &[Session, File, IdempotencyKey],
         Operation::Module(Module::Cron),
     ),
-    command(
-        "cron",
-        "delete",
+    Command(
+        "Cron",
+        "Delete",
         || M::CronDelete,
-        &[SESSION, CRON],
+        &[Session, Cron],
         Operation::Module(Module::Cron),
     ),
-    command(
-        "cron",
-        "decide",
+    Command(
+        "Cron",
+        "Decide",
         || M::CronReview,
         &[
-            SESSION,
-            CRON,
-            positional("action", || M::CronDecision)
-                .required()
-                .choice(&["run", "skip"]),
+            Session,
+            Cron,
+            Positional("Action", || M::CronDecision)
+                .Required()
+                .Choice(&["Run", "Skip"]),
         ],
         Operation::Module(Module::Cron),
     ),
-    command(
-        "cron",
-        "fires",
+    Command(
+        "Cron",
+        "Fires",
         || M::CronFires,
-        &[SESSION, CRON, option("before", || M::Before)],
+        &[Session, Cron, Option("Before", || M::Before)],
         Operation::Module(Module::Cron),
     ),
-    command(
-        "cron",
-        "pending",
+    Command(
+        "Cron",
+        "Pending",
         || M::CronPending,
-        &[SESSION],
+        &[Session],
         Operation::Module(Module::Cron),
     ),
-    command(
-        "cron",
-        "retry",
+    Command(
+        "Cron",
+        "Retry",
         || M::CronRetry,
-        &[SESSION],
+        &[Session],
         Operation::Module(Module::Cron),
     ),
-    command(
-        "trigger",
-        "list",
+    Command(
+        "Trigger",
+        "List",
         || M::Triggers,
         &[],
         Operation::Module(Module::Trigger),
     ),
-    command(
-        "trigger",
-        "get",
+    Command(
+        "Trigger",
+        "Get",
         || M::Show,
-        &[IDENTIFIER],
+        &[Identifier],
         Operation::Module(Module::Trigger),
     ),
-    command(
-        "trigger",
-        "publish",
+    Command(
+        "Trigger",
+        "Publish",
         || M::TriggerPublish,
-        &[TRIGGER_FILE],
+        &[TriggerFile],
         Operation::Module(Module::Trigger),
     ),
-    command(
-        "trigger",
-        "preview",
+    Command(
+        "Trigger",
+        "Preview",
         || M::TriggerPreview,
-        &[TRIGGER_FILE],
+        &[TriggerFile],
         Operation::Module(Module::Trigger),
     ),
-    command(
-        "trigger",
-        "state",
+    Command(
+        "Trigger",
+        "State",
         || M::TriggerState,
-        &[IDENTIFIER, TRIGGER_FILE],
+        &[Identifier, TriggerFile],
         Operation::Module(Module::Trigger),
     ),
-    command(
-        "trigger",
-        "event",
+    Command(
+        "Trigger",
+        "Event",
         || M::TriggerEvent,
-        &[IDENTIFIER, TRIGGER_FILE],
+        &[Identifier, TriggerFile],
         Operation::Module(Module::Trigger),
     ),
-    command(
-        "trigger",
-        "history",
+    Command(
+        "Trigger",
+        "History",
         || M::TriggerHistory,
-        &[IDENTIFIER, option("before", || M::JobBefore)],
+        &[Identifier, Option("Before", || M::JobBefore)],
         Operation::Module(Module::Trigger),
     ),
-    command(
-        "trigger",
-        "fire",
+    Command(
+        "Trigger",
+        "Fire",
         || M::TriggerFire,
-        &[IDENTIFIER, positional("fire", || M::TriggerFire).required()],
+        &[Identifier, Positional("Fire", || M::TriggerFire).Required()],
         Operation::Module(Module::Trigger),
     ),
-    command(
-        "trigger",
-        "decide",
+    Command(
+        "Trigger",
+        "Decide",
         || M::TriggerDecide,
         &[
-            IDENTIFIER,
-            positional("fire", || M::TriggerFire).required(),
-            TRIGGER_FILE,
+            Identifier,
+            Positional("Fire", || M::TriggerFire).Required(),
+            TriggerFile,
         ],
         Operation::Module(Module::Trigger),
     ),
-    command(
-        "candidate",
-        "list",
+    Command(
+        "Candidate",
+        "List",
         || M::Candidates,
-        &[SESSION, option("after", || M::CandidateCursor).default("0")],
+        &[Session, Option("After", || M::CandidateCursor).Default("0")],
         Operation::Module(Module::Candidate),
     ),
-    command(
-        "candidate",
-        "get",
+    Command(
+        "Candidate",
+        "Get",
         || M::CandidateShow,
-        &[SESSION, ATTEMPT],
+        &[Session, Attempt],
         Operation::Module(Module::Candidate),
     ),
-    command(
-        "candidate",
-        "choose",
+    Command(
+        "Candidate",
+        "Choose",
         || M::CandidateChoose,
         &[
-            SESSION,
-            ATTEMPT,
-            positional("candidate", || M::CandidateId).required(),
-            CANDIDATE_DIGEST,
+            Session,
+            Attempt,
+            Positional("Candidate", || M::CandidateId).Required(),
+            CandidateDigest,
         ],
         Operation::Module(Module::Candidate),
     ),
-    command(
-        "candidate",
-        "recover",
+    Command(
+        "Candidate",
+        "Recover",
         || M::CandidateRecover,
         &[
-            SESSION,
-            positional("run", || M::RunId).required(),
-            ATTEMPT,
-            CANDIDATE_DIGEST,
-            option("key", || M::CandidateRecoveryKey).required(),
+            Session,
+            Positional("Run", || M::RunId).Required(),
+            Attempt,
+            CandidateDigest,
+            Option("Key", || M::CandidateRecoveryKey).Required(),
         ],
         Operation::Module(Module::Candidate),
     ),
-    command(
-        "artifact",
-        "export",
+    Command(
+        "Artifact",
+        "Export",
         || M::ArtifactExport,
         &[
-            SESSION,
-            positional("id", || M::ArtifactId).required(),
-            option("file", || M::ArtifactFile).required(),
+            Session,
+            Positional("Id", || M::ArtifactId).Required(),
+            Option("File", || M::ArtifactFile).Required(),
         ],
         Operation::Job(JobOperation::ArtifactExport),
     ),
-    command(
-        "artifact",
-        "import",
+    Command(
+        "Artifact",
+        "Import",
         || M::ArtifactImport,
-        &[SESSION, option("file", || M::ArtifactMediaFile).required()],
+        &[Session, Option("File", || M::ArtifactMediaFile).Required()],
         Operation::Job(JobOperation::ArtifactImport),
     ),
-    command(
-        "artifact",
-        "list",
+    Command(
+        "Artifact",
+        "List",
         || M::MediaAttachments,
-        &[SESSION, option("before", || M::Before)],
+        &[Session, Option("Before", || M::Before)],
         Operation::Job(JobOperation::MediaList),
     ),
-    command(
-        "skill",
-        "list",
+    Command(
+        "Skill",
+        "List",
         || M::SkillCommands,
-        &[SESSION],
+        &[Session],
         Operation::Catalog(CatalogOperation::SkillList),
     ),
-    command(
-        "capability",
-        "list",
+    Command(
+        "Capability",
+        "List",
         || M::Composition,
-        &[SESSION],
+        &[Session],
         Operation::Catalog(CatalogOperation::CapabilityList),
     ),
-    command(
-        "config",
-        "list",
+    Command(
+        "Config",
+        "List",
         || M::ConfigList,
-        &[KIND, flag("history", || M::ConfigHistory)],
+        &[Kind, Flag("History", || M::ConfigHistory)],
         Operation::Catalog(CatalogOperation::ConfigList),
     ),
-    command(
-        "config",
-        "get",
+    Command(
+        "Config",
+        "Get",
         || M::ConfigGet,
         &[
-            KIND,
-            IDENTIFIER,
-            option("revision", || M::Revision).number(1),
+            Kind,
+            Identifier,
+            Option("Revision", || M::Revision).Number(1),
         ],
         Operation::Catalog(CatalogOperation::ConfigGet),
     ),
-    command(
-        "config",
-        "publish",
+    Command(
+        "Config",
+        "Publish",
         || M::ConfigPublish,
-        &[KIND, FILE],
+        &[Kind, File],
         Operation::Catalog(CatalogOperation::ConfigPublish),
     ),
-    command(
-        "driver",
-        "list",
+    Command(
+        "Driver",
+        "List",
         || M::Drivers,
         &[],
         Operation::Catalog(CatalogOperation::DriverList),
     ),
-    command(
-        "draft",
-        "begin",
+    Command(
+        "Draft",
+        "Begin",
         || M::RecipeEditorBegin,
         &[
-            MODEL_KIND,
-            IDENTIFIER,
-            positional("revision", || M::Revision).required(),
+            ModelKind,
+            Identifier,
+            Positional("Revision", || M::Revision).Required(),
         ],
         Operation::Module(Module::Draft),
     ),
-    command(
-        "draft",
-        "import",
+    Command(
+        "Draft",
+        "Import",
         || M::RecipeEditorImport,
-        &[MODEL_KIND, FILE],
+        &[ModelKind, File],
         Operation::Module(Module::Draft),
     ),
-    command(
-        "draft",
-        "set",
+    Command(
+        "Draft",
+        "Set",
         || M::RecipeEditorSet,
         &[
-            POINTER,
-            positional("jsonValue", || M::RecipeEditorJson).required(),
+            Pointer,
+            Positional("JsonValue", || M::RecipeEditorJson).Required(),
         ],
         Operation::Module(Module::Draft),
     ),
-    command(
-        "draft",
-        "remove",
+    Command(
+        "Draft",
+        "Remove",
         || M::RecipeEditorRemove,
-        &[POINTER],
+        &[Pointer],
         Operation::Module(Module::Draft),
     ),
-    command(
-        "draft",
-        "pin",
+    Command(
+        "Draft",
+        "Pin",
         || M::RecipeEditorPin,
-        &[positional("revision", || M::Revision).required()],
+        &[Positional("Revision", || M::Revision).Required()],
         Operation::Module(Module::Draft),
     ),
-    command(
-        "draft",
-        "export",
+    Command(
+        "Draft",
+        "Export",
         || M::RecipeEditorExport,
-        &[FILE],
+        &[File],
         Operation::Module(Module::Draft),
     ),
-    command(
-        "draft",
-        "get",
+    Command(
+        "Draft",
+        "Get",
         || M::RecipeEditorShow,
         &[],
         Operation::Module(Module::Draft),
     ),
-    command(
-        "draft",
-        "catalog",
+    Command(
+        "Draft",
+        "Catalog",
         || M::RecipeEditorCatalog,
         &[],
         Operation::Module(Module::Draft),
     ),
-    command(
-        "draft",
-        "validate",
+    Command(
+        "Draft",
+        "Validate",
         || M::RecipeEditorValidate,
         &[],
         Operation::Module(Module::Draft),
     ),
-    command(
-        "draft",
-        "publish",
+    Command(
+        "Draft",
+        "Publish",
         || M::RecipeEditorPublish,
         &[],
         Operation::Module(Module::Draft),
     ),
-    command(
-        "draft",
-        "retry",
+    Command(
+        "Draft",
+        "Retry",
         || M::RecipeEditorRetry,
         &[],
         Operation::Module(Module::Draft),
     ),
-    command(
-        "draft",
-        "discard",
+    Command(
+        "Draft",
+        "Discard",
         || M::RecipeEditorDiscard,
         &[],
         Operation::Module(Module::Draft),
     ),
-    command(
-        "gateway",
-        "roster",
+    Command(
+        "Gateway",
+        "Roster",
         || M::GatewayRoster,
-        &[GATEWAY_ID, GATEWAY_REVISION, GATEWAY_LIMIT, AFTER],
+        &[GatewayId, GatewayRevision, GatewayLimit, After],
         Operation::Module(Module::Gateway),
     ),
-    command(
-        "credential",
-        "get",
+    Command(
+        "Credential",
+        "Get",
         || M::GatewayCredential,
-        &[REFERENCE],
+        &[Reference],
         Operation::Module(Module::Credential),
     ),
-    command(
-        "credential",
-        "set",
+    Command(
+        "Credential",
+        "Set",
         || M::GatewaySecretSet,
         &[
-            REFERENCE,
-            option("expected", || M::Expected).required(),
-            option("operation", || M::GatewayOperation).required(),
-            option("file", || M::GatewayKeyFile),
-            flag("stdin", || M::GatewaySecretPrompt).conflicts(&["file"]),
+            Reference,
+            Option("Expected", || M::Expected).Required(),
+            Option("Operation", || M::GatewayOperation).Required(),
+            Option("File", || M::GatewayKeyFile),
+            Flag("Stdin", || M::GatewaySecretPrompt).Conflicts(&["File"]),
         ],
         Operation::Module(Module::Credential),
     ),
-    command(
-        "gateway",
-        "usage",
+    Command(
+        "Gateway",
+        "Usage",
         || M::GatewayUsage,
         &[
-            option("from", || M::GatewayFrom).required(),
-            option("until", || M::GatewayUntil).required(),
-            option("instance", || M::Instance),
-            option("call", || M::GatewayUsageCall),
-            option("state", || M::GatewayUsageState).choice(USAGE_STATES),
-            option("consumer", || M::GatewayConsumers),
-            GATEWAY_LIMIT,
-            AFTER,
+            Option("From", || M::GatewayFrom).Required(),
+            Option("Until", || M::GatewayUntil).Required(),
+            Option("Instance", || M::Instance),
+            Option("Call", || M::GatewayUsageCall),
+            Option("State", || M::GatewayUsageState).Choice(UsageStates),
+            Option("Consumer", || M::GatewayConsumers),
+            GatewayLimit,
+            After,
         ],
         Operation::Module(Module::Gateway),
     ),
-    command(
-        "gateway",
-        "status",
+    Command(
+        "Gateway",
+        "Status",
         || M::GatewayStatus,
-        &[GATEWAY_ID, GATEWAY_REVISION],
+        &[GatewayId, GatewayRevision],
         Operation::Module(Module::Gateway),
     ),
-    command(
-        "gateway",
-        "health",
+    Command(
+        "Gateway",
+        "Health",
         || M::GatewayHealth,
-        &[GATEWAY_ID, GATEWAY_REVISION],
+        &[GatewayId, GatewayRevision],
         Operation::Module(Module::Gateway),
     ),
-    command(
-        "gateway",
-        "probe",
+    Command(
+        "Gateway",
+        "Probe",
         || M::GatewayTestConnection,
-        &[GATEWAY_ID, GATEWAY_REVISION],
+        &[GatewayId, GatewayRevision],
         Operation::Module(Module::Gateway),
     ),
-    command(
-        "hook",
-        "list",
+    Command(
+        "Hook",
+        "List",
         || M::HookList,
         &[],
         Operation::Module(Module::Hook),
     ),
-    command(
-        "mcp",
-        "list",
+    Command(
+        "Mcp",
+        "List",
         || M::McpList,
         &[],
         Operation::Module(Module::Mcp),
     ),
-    command(
-        "mcp",
-        "probe",
+    Command(
+        "Mcp",
+        "Probe",
         || M::McpProbe,
-        &[positional("id", || M::Instance).required()],
+        &[Positional("Id", || M::Instance).Required()],
         Operation::Module(Module::Mcp),
     ),
-    command(
-        "mcp",
-        "setup",
+    Command(
+        "Mcp",
+        "Setup",
         || M::IdentitySetup,
         &[
-            option("issuer", || M::IdentityIssuer).required(),
-            option("clientId", || M::IdentityClientId).required(),
-            option("file", || M::IdentityFile).required(),
-            option("passwordFile", || M::IdentityPasswordFile),
-            option("port", || M::IdentityPort).number(1),
+            Option("Issuer", || M::IdentityIssuer).Required(),
+            Option("ClientId", || M::IdentityClientId).Required(),
+            Option("File", || M::IdentityFile).Required(),
+            Option("PasswordFile", || M::IdentityPasswordFile),
+            Option("Port", || M::IdentityPort).Number(1),
         ],
         Operation::Identity(IdentityOperation::Setup),
     ),
-    command(
-        "mcp",
-        "login",
+    Command(
+        "Mcp",
+        "Login",
         || M::IdentityLogin,
         &[],
         Operation::Identity(IdentityOperation::Login),
     ),
-    command(
-        "mcp",
-        "show",
+    Command(
+        "Mcp",
+        "Show",
         || M::IdentityShow,
         &[],
         Operation::Identity(IdentityOperation::Show),
     ),
-    command(
-        "mcp",
-        "clear",
+    Command(
+        "Mcp",
+        "Clear",
         || M::IdentityClear,
         &[],
         Operation::Identity(IdentityOperation::Clear),
     ),
-    command(
-        "research",
-        "providers",
+    Command(
+        "Research",
+        "Providers",
         || M::ResearchProviders,
         &[],
         Operation::Module(Module::Research),
     ),
-    command(
-        "research",
-        "session",
+    Command(
+        "Research",
+        "Session",
         || M::ResearchSession,
-        &[SESSION],
+        &[Session],
         Operation::Module(Module::Research),
     ),
-    command(
-        "research",
-        "inspect",
+    Command(
+        "Research",
+        "Inspect",
         || M::ResearchInspect,
-        &[SESSION, EVIDENCE],
+        &[Session, Evidence],
         Operation::Module(Module::Research),
     ),
-    command(
-        "config",
-        "pending",
+    Command(
+        "Config",
+        "Pending",
         || M::ConfigCheck,
         &[],
         Operation::Catalog(CatalogOperation::ConfigPublication),
     ),
-    command(
-        "config",
-        "retry",
+    Command(
+        "Config",
+        "Retry",
         || M::ConfigRetry,
         &[],
         Operation::Catalog(CatalogOperation::ConfigPublication),
     ),
-    command(
-        "research",
-        "collect",
+    Command(
+        "Research",
+        "Collect",
         || M::ResearchCollect,
         &[
-            positional("session", || M::SessionId).unless("file"),
-            positional("evidence", || M::ResearchEvidence).unless("file"),
-            positional("archive", || M::SourceMemoryArchives).unless("file"),
-            RESEARCH_REVISION,
-            option("file", || M::ResearchCollectFile)
-                .conflicts(&["session", "evidence", "archive"]),
+            Positional("Session", || M::SessionId).Unless("File"),
+            Positional("Evidence", || M::ResearchEvidence).Unless("File"),
+            Positional("Archive", || M::SourceMemoryArchives).Unless("File"),
+            ResearchRevision,
+            Option("File", || M::ResearchCollectFile)
+                .Conflicts(&["Session", "Evidence", "Archive"]),
         ],
         Operation::Module(Module::Research),
     ),
-    command(
-        "research",
-        "retry",
+    Command(
+        "Research",
+        "Retry",
         || M::RetrySubmission,
-        &[SESSION],
+        &[Session],
         Operation::Module(Module::Research),
     ),
-    command(
-        "research",
-        "pending",
+    Command(
+        "Research",
+        "Pending",
         || M::PendingSubmission,
-        &[SESSION],
+        &[Session],
         Operation::Module(Module::Research),
     ),
-    command(
-        "memory",
-        "archives",
+    Command(
+        "Memory",
+        "Archives",
         || M::SourceMemoryArchives,
         &[],
         Operation::Module(Module::Memory),
     ),
-    command(
-        "memory",
-        "sources",
+    Command(
+        "Memory",
+        "Sources",
         || M::SourceMemorySources,
-        &[ARCHIVE, ARCHIVE_REVISION, WORKSPACE, AFTER, PAGE_LIMIT],
+        &[Archive, ArchiveRevision, Workspace, After, PageLimit],
         Operation::Module(Module::Memory),
     ),
-    command(
-        "memory",
-        "status",
+    Command(
+        "Memory",
+        "Status",
         || M::SourceMemoryStatus,
-        &[ARCHIVE, ARCHIVE_REVISION, WORKSPACE],
+        &[Archive, ArchiveRevision, Workspace],
         Operation::Module(Module::Memory),
     ),
-    command(
-        "memory",
-        "read",
+    Command(
+        "Memory",
+        "Read",
         || M::SourceMemoryRead,
-        &[ARCHIVE, ARCHIVE_REVISION, WORKSPACE, SOURCE],
+        &[Archive, ArchiveRevision, Workspace, Source],
         Operation::Module(Module::Memory),
     ),
-    command(
-        "memory",
-        "import",
+    Command(
+        "Memory",
+        "Import",
         || M::SourceMemoryImport,
         &[
-            ARCHIVE,
-            ARCHIVE_REVISION,
-            WORKSPACE,
-            SOURCE,
-            FILE,
-            option("expected", || M::Revision).default("0"),
-            option("key", || M::Key).required(),
+            Archive,
+            ArchiveRevision,
+            Workspace,
+            Source,
+            File,
+            Option("Expected", || M::Revision).Default("0"),
+            Option("Key", || M::Key).Required(),
         ],
         Operation::Module(Module::Memory),
     ),
-    command(
-        "memory",
-        "delete",
+    Command(
+        "Memory",
+        "Delete",
         || M::SourceMemoryDelete,
         &[
-            ARCHIVE,
-            ARCHIVE_REVISION,
-            WORKSPACE,
-            SOURCE,
-            option("expected", || M::Revision).required(),
-            option("key", || M::Key).required(),
+            Archive,
+            ArchiveRevision,
+            Workspace,
+            Source,
+            Option("Expected", || M::Revision).Required(),
+            Option("Key", || M::Key).Required(),
         ],
         Operation::Module(Module::Memory),
     ),
-    command(
-        "memory",
-        "search",
+    Command(
+        "Memory",
+        "Search",
         || M::SourceMemorySearch,
         &[
-            ARCHIVE,
-            ARCHIVE_REVISION,
-            WORKSPACE,
-            option("query", || M::SourceMemoryQuery).required(),
-            option("planFile", || M::SourceMemoryPlan),
-            KEY,
+            Archive,
+            ArchiveRevision,
+            Workspace,
+            Option("Query", || M::SourceMemoryQuery).Required(),
+            Option("PlanFile", || M::SourceMemoryPlan),
+            Key,
         ],
         Operation::Module(Module::Memory),
     ),
-    command(
-        "memory",
-        "page",
+    Command(
+        "Memory",
+        "Page",
         || M::SourceMemoryNext,
         &[
-            ARCHIVE,
-            ARCHIVE_REVISION,
-            WORKSPACE,
-            option("queryId", || M::SourceMemoryQuery).required(),
-            option("offset", || M::After).default("0"),
-            PAGE_LIMIT,
+            Archive,
+            ArchiveRevision,
+            Workspace,
+            Option("QueryId", || M::SourceMemoryQuery).Required(),
+            Option("Offset", || M::After).Default("0"),
+            PageLimit,
         ],
         Operation::Module(Module::Memory),
     ),
-    command(
-        "memory",
-        "rebuild",
+    Command(
+        "Memory",
+        "Rebuild",
         || M::SourceMemoryRebuild,
-        &[ARCHIVE, ARCHIVE_REVISION, WORKSPACE, FILE],
+        &[Archive, ArchiveRevision, Workspace, File],
         Operation::Module(Module::Memory),
     ),
-    command(
-        "memory",
-        "inspect",
+    Command(
+        "Memory",
+        "Inspect",
         || M::SourceMemoryInspect,
-        &[ARCHIVE, ARCHIVE_REVISION, WORKSPACE],
+        &[Archive, ArchiveRevision, Workspace],
         Operation::Module(Module::Memory),
     ),
-    command(
-        "memory",
-        "cleanup",
+    Command(
+        "Memory",
+        "Cleanup",
         || M::SourceMemoryCleanup,
-        &[ARCHIVE, ARCHIVE_REVISION, WORKSPACE],
+        &[Archive, ArchiveRevision, Workspace],
         Operation::Module(Module::Memory),
     ),
-    command(
-        "memory",
-        "call",
+    Command(
+        "Memory",
+        "Call",
         || M::SourceMemoryCall,
         &[
             Parameter {
-                accepts: Accepts::MemoryOperation,
-                ..positional("operation", || M::SourceMemoryOperation).required()
+                Accepts: Accepts::MemoryOperation,
+                ..Positional("Operation", || M::SourceMemoryOperation).Required()
             },
-            FILE,
+            File,
         ],
         Operation::Module(Module::Memory),
     ),
-    command(
-        "memory",
-        "relay",
+    Command(
+        "Memory",
+        "Relay",
         || M::SourceMemoryRelay,
         &[
-            ARCHIVE,
-            ARCHIVE_REVISION,
-            WORKSPACE,
-            option("fromLocal", || M::SourceMemoryFromLocal)
-                .conflicts(&["fromServer", "fromTokenFile"])
-                .unless("fromServer"),
-            option("fromServer", || M::SourceMemoryFromServer).requires(&["fromTokenFile"]),
-            option("fromTokenFile", || M::SourceMemoryFromToken).requires(&["fromServer"]),
-            option("fromArchive", || M::SourceMemoryFromArchive).required(),
-            option("fromRevision", || M::Revision).default("1"),
-            option("fromWorkspace", || M::SourceMemoryFromWorkspace).required(),
-            option("grant", || M::SourceMemoryGrant).required(),
-            option("key", || M::Key).required(),
-            option("runFile", || M::SourceMemoryRunFile),
-            DETACH,
+            Archive,
+            ArchiveRevision,
+            Workspace,
+            Option("FromLocal", || M::SourceMemoryFromLocal)
+                .Conflicts(&["FromServer", "FromTokenFile"])
+                .Unless("FromServer"),
+            Option("FromServer", || M::SourceMemoryFromServer).Requires(&["FromTokenFile"]),
+            Option("FromTokenFile", || M::SourceMemoryFromToken).Requires(&["FromServer"]),
+            Option("FromArchive", || M::SourceMemoryFromArchive).Required(),
+            Option("FromRevision", || M::Revision).Default("1"),
+            Option("FromWorkspace", || M::SourceMemoryFromWorkspace).Required(),
+            Option("Grant", || M::SourceMemoryGrant).Required(),
+            Option("Key", || M::Key).Required(),
+            Option("RunFile", || M::SourceMemoryRunFile),
+            Detach,
         ],
         Operation::Module(Module::Memory),
     ),
-    command(
-        "session",
-        "open",
+    Command(
+        "Session",
+        "Open",
         || M::Tui,
-        &[SELECTED_SESSION, option("keys", || M::TuiKeys)],
+        &[SelectedSession, Option("Keys", || M::TuiKeys)],
         Operation::Session(SessionOperation::TerminalOpen),
     ),
-    command(
-        "computer",
-        "connect",
+    Command(
+        "Computer",
+        "Connect",
         || M::ComputerConnect,
         &[],
         Operation::Computer(ComputerOperation::Connect),
     ),
-    command(
-        "computer",
-        "startup",
+    Command(
+        "Computer",
+        "Startup",
         || M::ComputerStartup,
-        &[positional("state", || M::ComputerStartupState)
-            .required()
-            .choice(&["on", "off"])],
+        &[Positional("State", || M::ComputerStartupState)
+            .Required()
+            .Choice(&["On", "Off"])],
         Operation::Computer(ComputerOperation::Startup),
     ),
-    command(
-        "computer",
-        "list",
+    Command(
+        "Computer",
+        "List",
         || M::ComputerList,
         &[],
         Operation::Computer(ComputerOperation::List),
     ),
-    command(
-        "computer",
-        "forget",
+    Command(
+        "Computer",
+        "Forget",
         || M::ComputerForget,
-        &[positional("computer", || M::ComputerReference).required()],
+        &[Positional("Computer", || M::ComputerReference).Required()],
         Operation::Computer(ComputerOperation::Forget),
     ),
-    command(
-        "client",
-        "check",
+    Command(
+        "Client",
+        "Check",
         || M::ClientCheck,
         &[],
         Operation::Client(ClientOperation::Check),
     ),
-    command(
-        "client",
-        "failures",
+    Command(
+        "Client",
+        "Failures",
         || M::ClientFailures,
         &[],
         Operation::Client(ClientOperation::Failures),
     ),
-    command(
-        "client",
-        "completion",
+    Command(
+        "Client",
+        "Completion",
         || M::ClientCompletion,
-        &[positional("shell", || M::ClientShell)
-            .required()
-            .choice(&super::Completion::SHELLS)],
+        &[Positional("Shell", || M::ClientShell)
+            .Required()
+            .Choice(&super::Completion::Shells)],
         Operation::Client(ClientOperation::Completion),
     ),
-    command(
-        "client",
-        "stats",
+    Command(
+        "Client",
+        "Stats",
         || M::StatisticsCommand,
-        &[option("days", || M::StatisticsPeriod)
-            .number(1)
-            .default("30")],
+        &[Option("Days", || M::StatisticsPeriod)
+            .Number(1)
+            .Default("30")],
         Operation::Client(ClientOperation::Statistics),
     ),
-    command(
-        "client",
-        "review",
+    Command(
+        "Client",
+        "Review",
         || M::ReviewCommand,
-        &[option("year", || M::ReviewYear).number(1970)],
+        &[Option("Year", || M::ReviewYear).Number(1970)],
         Operation::Client(ClientOperation::Review),
     ),
-    command(
-        "client",
-        "releaseNotes",
+    Command(
+        "Client",
+        "ReleaseNotes",
         || M::ReleaseNotes,
         &[],
         Operation::Client(ClientOperation::ReleaseNotes),
     ),
-    command(
-        "client",
-        "update",
+    Command(
+        "Client",
+        "Update",
         || M::UpdateCommand,
         &[
-            flag("check", || M::UpdateCheck).conflicts(&["automatic"]),
-            option("automatic", || M::UpdateAutomatic).choice(&["on", "off"]),
+            Flag("Check", || M::UpdateCheck).Conflicts(&["Automatic"]),
+            Option("Automatic", || M::UpdateAutomatic).Choice(&["On", "Off"]),
         ],
         Operation::Client(ClientOperation::Update),
     ),
-    command(
-        "language",
-        "set",
+    Command(
+        "Language",
+        "Set",
         || M::SaveLanguage,
-        &[positional("language", || M::Language)
-            .required()
-            .choice(&crate::Registry::LANGUAGES)],
+        &[Positional("Language", || M::Language)
+            .Required()
+            .Choice(&crate::Registry::Languages)],
         Operation::LanguageSet,
     ),
-    command(
-        "location",
-        "set",
+    Command(
+        "Location",
+        "Set",
         || M::SaveLocation,
         &[
-            positional("latitude", || M::Latitude)
-                .required()
-                .degrees(crate::Sky::LATITUDE_LIMIT),
-            positional("longitude", || M::Longitude)
-                .required()
-                .degrees(crate::Sky::LONGITUDE_LIMIT),
+            Positional("Latitude", || M::Latitude)
+                .Required()
+                .Degrees(crate::Sky::LatitudeLimit),
+            Positional("Longitude", || M::Longitude)
+                .Required()
+                .Degrees(crate::Sky::LongitudeLimit),
         ],
         Operation::LocationSet,
     ),
-    command(
-        "stage",
-        "list",
+    Command(
+        "Stage",
+        "List",
         || M::ListStage,
         &[],
         Operation::Stage(StageOperation::List),
     ),
-    command(
-        "stage",
-        "show",
+    Command(
+        "Stage",
+        "Show",
         || M::ShowStage,
-        &[STAGE_ELEMENT],
+        &[StageElement],
         Operation::Stage(StageOperation::Show),
     ),
-    command(
-        "stage",
-        "enable",
+    Command(
+        "Stage",
+        "Enable",
         || M::EnableStage,
-        &[STAGE_ELEMENT.required()],
+        &[StageElement.Required()],
         Operation::Stage(StageOperation::Enable),
     ),
-    command(
-        "stage",
-        "disable",
+    Command(
+        "Stage",
+        "Disable",
         || M::DisableStage,
-        &[STAGE_ELEMENT.required()],
+        &[StageElement.Required()],
         Operation::Stage(StageOperation::Disable),
     ),
-    command(
-        "stage",
-        "configure",
+    Command(
+        "Stage",
+        "Configure",
         || M::ConfigureStage,
         &[
-            option("maxObjects", || M::StageMaxObjects).number(0),
-            option("emptyPercent", || M::StageEmptyPercent).number(0),
+            Option("MaxObjects", || M::StageMaxObjects).Number(0),
+            Option("EmptyPercent", || M::StageEmptyPercent).Number(0),
         ],
         Operation::Stage(StageOperation::Configure),
     ),
 ];
 
 /// The command a noun and verb name.
-pub fn find(noun: &str, verb: &str) -> Option<&'static CommandSpec> {
-    COMMANDS
+pub fn Find(Noun: &str, Verb: &str) -> Option<&'static CommandSpec> {
+    Commands
         .iter()
-        .find(|command| command.noun == noun && command.verb == verb)
+        .find(|Command| Command.Noun == Noun && Command.Verb == Verb)
 }
 
 #[cfg(test)]
@@ -2336,48 +2315,48 @@ mod Tests {
     use super::*;
     use crate::Locale;
     #[test]
-    fn everyCommandBelongsToADeclaredNounAndIsNamedOnce() {
-        for (index, command) in COMMANDS.iter().enumerate() {
+    fn EveryCommandBelongsToADeclaredNounAndIsNamedOnce() {
+        for (Index, Command) in Commands.iter().enumerate() {
             assert!(
-                NOUNS.iter().any(|noun| noun.name == command.noun),
+                NounTable.iter().any(|Noun| Noun.Name == Command.Noun),
                 "{} {}",
-                command.noun,
-                command.verb
+                Command.Noun,
+                Command.Verb
             );
             assert!(
-                !COMMANDS[..index]
+                !Commands[..Index]
                     .iter()
-                    .any(|other| other.noun == command.noun && other.verb == command.verb),
+                    .any(|Other| Other.Noun == Command.Noun && Other.Verb == Command.Verb),
                 "{} {}",
-                command.noun,
-                command.verb
+                Command.Noun,
+                Command.Verb
             );
-            for word in [command.noun, command.verb]
+            for Word in [Command.Noun, Command.Verb]
                 .into_iter()
-                .chain(command.parameters.iter().map(|parameter| parameter.name))
+                .chain(Command.Parameters.iter().map(|Parameter| Parameter.Name))
             {
                 assert!(
-                    word.starts_with(|first: char| first.is_ascii_lowercase())
-                        && word.chars().all(|letter| letter.is_ascii_alphanumeric()),
-                    "{word} is not camelCase"
+                    Word.starts_with(|First: char| First.is_ascii_lowercase())
+                        && Word.chars().all(|Letter| Letter.is_ascii_alphanumeric()),
+                    "{Word} is not camelCase"
                 );
             }
         }
-        for noun in NOUNS {
-            assert!(COMMANDS.iter().any(|command| command.noun == noun.name));
+        for Noun in NounTable {
+            assert!(Commands.iter().any(|Command| Command.Noun == Noun.Name));
         }
     }
     #[test]
-    fn everyLabelHasTextInEveryLanguage() {
-        for language in ["en", "zh-Hans", "la"] {
-            let locale = Locale::new(language);
-            for noun in NOUNS {
-                assert!(!locale.t((noun.label)()).is_empty());
+    fn EveryLabelHasTextInEveryLanguage() {
+        for Language in ["en", "zh-Hans", "la"] {
+            let Locale = Locale::New(Language);
+            for Noun in NounTable {
+                assert!(!Locale.T((Noun.Label)()).is_empty());
             }
-            for command in COMMANDS {
-                assert!(!locale.t((command.label)()).is_empty());
-                for parameter in command.parameters {
-                    assert!(!locale.t((parameter.label)()).is_empty());
+            for Command in Commands {
+                assert!(!Locale.T((Command.Label)()).is_empty());
+                for Parameter in Command.Parameters {
+                    assert!(!Locale.T((Parameter.Label)()).is_empty());
                 }
             }
         }

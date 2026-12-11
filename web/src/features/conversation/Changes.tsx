@@ -8,7 +8,7 @@ export function ChangesBar({ files, t, open }: { files: readonly ChangedFile[]; 
   const sum = (of: 'added' | 'removed') => files.reduce((total, file) => total + file[of], 0);
   return (
     <button type="button" className="changes-bar" aria-haspopup="dialog" onClick={open}>
-      <span>{t('changesCount', { count: files.length })}</span>
+      <span>{t('changesCount', { Count: files.length })}</span>
       <LineCounts added={sum('added')} removed={sum('removed')} />
     </button>
   );

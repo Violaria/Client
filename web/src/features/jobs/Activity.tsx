@@ -37,7 +37,7 @@ export function Activity({
             <button disabled={c.busy} onClick={c.latest}>
               {t('refresh')}
             </button>
-            <button disabled={c.busy || !c.page || c.page.complete} onClick={c.next}>
+            <button disabled={c.busy || !c.page || c.page.Complete} onClick={c.next}>
               {t('jobMore')}
             </button>
           </div>
@@ -46,58 +46,58 @@ export function Activity({
           ) : (
             <>
               <p>
-                {t('jobOutputCursor')}: <code>{c.page.nextCursor}</code>
+                {t('jobOutputCursor')}: <code>{c.page.NextCursor}</code>
               </p>
-              {c.page.items.map((item) => {
-                const result = item.kind === 'tool' ? (item.result as ToolResult | undefined) : undefined;
-                const input = c.draft(item.sequence);
+              {c.page.Items.map((item) => {
+                const result = item.Kind === 'Tool' ? (item.Result as ToolResult | undefined) : undefined;
+                const input = c.draft(item.Sequence);
                 return (
-                  <details key={item.sequence}>
+                  <details key={item.Sequence}>
                     <summary>
-                      {item.sequence} · {t(item.kind === 'model' ? 'activityModel' : 'activityTool')} ·{' '}
-                      {stateText(t, item.state)}
+                      {item.Sequence} · {t(item.Kind === 'Model' ? 'activityModel' : 'activityTool')} ·{' '}
+                      {stateText(t, item.State)}
                     </summary>
                     <p>
-                      {t('workflowAttempt')}: {item.attempt}
+                      {t('workflowAttempt')}: {item.Attempt}
                     </p>
-                    {item.reservedTokens !== undefined && (
+                    {item.ReservedTokens !== undefined && (
                       <p>
-                        {t('activityReserved')}: {item.reservedTokens} · {t('activityUsed')}: {item.outputTokens ?? '—'}
+                        {t('activityReserved')}: {item.ReservedTokens} · {t('activityUsed')}: {item.OutputTokens ?? '—'}
                       </p>
                     )}
-                    {item.approval?.status === 'pending' ? (
+                    {item.Approval?.Status === 'Pending' ? (
                       <Approval
-                        approval={item.approval}
+                        approval={item.Approval}
                         tools={tools}
                         t={t}
                         remember={grants(api)}
-                        decide={(decision, scope) => c.decide(item.approval!, decision, scope)}
+                        decide={(decision, scope) => c.decide(item.Approval!, decision, scope)}
                       />
                     ) : (
-                      item.preview && <ToolPreviewView preview={item.preview} t={t} />
+                      item.Preview && <ToolPreviewView preview={item.Preview} t={t} />
                     )}
                     <h5>{t('workflowInput')}</h5>
-                    <pre>{JSON.stringify(item.request, null, 2)}</pre>
+                    <pre>{JSON.stringify(item.Request, null, 2)}</pre>
                     <h5>{t('workflowOutput')}</h5>
-                    {result?.receipt ? (
+                    {result?.Receipt ? (
                       <ToolReceiptView
-                        receipt={result.receipt}
-                        content={result.content}
+                        receipt={result.Receipt}
+                        content={result.Content}
                         t={t}
                         api={api}
                         session={session}
                         report={report}
                       />
                     ) : (
-                      <pre>{JSON.stringify(item.result ?? null, null, 2)}</pre>
+                      <pre>{JSON.stringify(item.Result ?? null, null, 2)}</pre>
                     )}
-                    {item.reconciliationNote && (
+                    {item.ReconciliationNote && (
                       <p>
-                        {t('jobReconcileNote')}: {item.reconciliationNote}
+                        {t('jobReconcileNote')}: {item.ReconciliationNote}
                       </p>
                     )}
-                    {item.reconciliationRequired && <p>{t('workflowReconcileHint')}</p>}
-                    {canReconcile && item.reconciliationRequired && supports(api, 'workflowEffects') && (
+                    {item.ReconciliationRequired && <p>{t('workflowReconcileHint')}</p>}
+                    {canReconcile && item.ReconciliationRequired && supports(api, 'WorkflowEffects') && (
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
@@ -110,7 +110,7 @@ export function Activity({
                             required
                             maxLength={4096}
                             value={input.note}
-                            onChange={(e) => c.edit(item.sequence, 'note', e.target.value)}
+                            onChange={(e) => c.edit(item.Sequence, 'note', e.target.value)}
                           />
                         </label>
                         <label>
@@ -118,7 +118,7 @@ export function Activity({
                           <textarea
                             required
                             value={input.result}
-                            onChange={(e) => c.edit(item.sequence, 'result', e.target.value)}
+                            onChange={(e) => c.edit(item.Sequence, 'result', e.target.value)}
                           />
                         </label>
                         <button disabled={c.busy || !input.note.trim() || !input.result.trim()}>

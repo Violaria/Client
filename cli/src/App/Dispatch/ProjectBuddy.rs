@@ -6,104 +6,104 @@ use std::{fs, io, path::Path};
 
 #[derive(Serialize, Deserialize)]
 struct Buddy {
-    name: String,
-    species: String,
-    icon: String,
-    pets: u64,
-    muted: bool,
+    Name: String,
+    Species: String,
+    Icon: String,
+    Pets: u64,
+    Muted: bool,
 }
-const CREATURES: &[(&str, &str)] = &[
-    ("owl", "🦉"),
-    ("cat", "🐈"),
-    ("turtle", "🐢"),
-    ("rabbit", "🐇"),
-    ("snail", "🐌"),
-    ("penguin", "🐧"),
+const Creatures: &[(&str, &str)] = &[
+    ("Owl", "🦉"),
+    ("Cat", "🐈"),
+    ("Turtle", "🐢"),
+    ("Rabbit", "🐇"),
+    ("Snail", "🐌"),
+    ("Penguin", "🐧"),
 ];
-fn invalid(reason: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, reason)
+fn Invalid(Reason: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, Reason)
 }
 
-fn read(home: &Path) -> io::Result<Option<Buddy>> {
-    match fs::read(home.join("buddy.json")) {
-        Ok(bytes) => Ok(Some(serde_json::from_slice(&bytes)?)),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e),
+fn Read(Home: &Path) -> io::Result<Option<Buddy>> {
+    match fs::read(Home.join("buddy.json")) {
+        Ok(Bytes) => Ok(Some(serde_json::from_slice(&Bytes)?)),
+        Err(E) if E.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(E) => Err(E),
     }
 }
 
-pub(super) fn greeting(home: &Path) -> io::Result<Option<String>> {
-    Ok(read(home)?
-        .filter(|b| !b.muted)
-        .map(|b| format!("{} {}", b.icon, b.name)))
+pub(super) fn Greeting(Home: &Path) -> io::Result<Option<String>> {
+    Ok(Read(Home)?
+        .filter(|B| !B.Muted)
+        .map(|B| format!("{} {}", B.Icon, B.Name)))
 }
-pub(super) fn command(home: &Path, args: &[&str]) -> io::Result<Value> {
-    fs::create_dir_all(home)?;
-    let lock = fs::OpenOptions::new()
+pub(super) fn Command(Home: &Path, Args: &[&str]) -> io::Result<Value> {
+    fs::create_dir_all(Home)?;
+    let Lock = fs::OpenOptions::new()
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
-        .open(home.join("buddy.lock"))?;
-    lock.lock()?;
-    let mut buddy = read(home)?;
-    match args {
-        [] | ["card"] => {
-            return Ok(json!({"buddy":buddy,"commands":["hatch [name]","pet","mute","unmute"]}));
+        .open(Home.join("buddy.lock"))?;
+    Lock.lock()?;
+    let mut Buddy = Read(Home)?;
+    match Args {
+        [] | ["Card"] => {
+            return Ok(json!({"Buddy":Buddy,"Commands":["Hatch [Name]","Pet","Mute","Unmute"]}));
         }
-        ["hatch", words @ ..] if buddy.is_none() => {
-            let index = uuid::Uuid::new_v4().as_u128() % CREATURES.len() as u128;
-            let (species, icon) = CREATURES[index as usize];
-            let name = if words.is_empty() {
-                species.into()
+        ["Hatch", Words @ ..] if Buddy.is_none() => {
+            let Index = uuid::Uuid::new_v4().as_u128() % Creatures.len() as u128;
+            let (Species, Icon) = Creatures[Index as usize];
+            let Name = if Words.is_empty() {
+                Species.into()
             } else {
-                words.join(" ")
+                Words.join(" ")
             };
-            if name.len() > 64 || name.chars().any(char::is_control) {
-                return Err(invalid("Invalid companion name"));
+            if Name.len() > 64 || Name.chars().any(char::is_control) {
+                return Err(Invalid("Invalid companion name"));
             }
-            buddy = Some(Buddy {
-                name,
-                species: species.into(),
-                icon: icon.into(),
-                pets: 0,
-                muted: false,
+            Buddy = Some(Buddy {
+                Name,
+                Species: Species.into(),
+                Icon: Icon.into(),
+                Pets: 0,
+                Muted: false,
             });
         }
-        ["hatch", ..] => return Err(invalid("A companion has already hatched")),
-        ["pet"] | ["mute"] | ["unmute"] => {
-            let b = buddy
+        ["Hatch", ..] => return Err(Invalid("A companion has already hatched")),
+        ["Pet"] | ["Mute"] | ["Unmute"] => {
+            let B = Buddy
                 .as_mut()
-                .ok_or_else(|| invalid("Hatch a companion with /buddy hatch"))?;
-            if args == ["pet"] {
-                b.pets = b.pets.saturating_add(1);
+                .ok_or_else(|| Invalid("Hatch a companion with /buddy hatch"))?;
+            if Args == ["Pet"] {
+                B.Pets = B.Pets.saturating_add(1);
             } else {
-                b.muted = args == ["mute"];
+                B.Muted = Args == ["Mute"];
             }
         }
         _ => {
-            return Err(invalid(
+            return Err(Invalid(
                 "Usage: /buddy [card | hatch [name] | pet | mute | unmute]",
             ));
         }
     }
-    Durable::ReplaceFile(&home.join("buddy.json"), &serde_json::to_vec(&buddy)?)?;
-    Ok(json!({"buddy":buddy}))
+    Durable::ReplaceFile(&Home.join("buddy.json"), &serde_json::to_vec(&Buddy)?)?;
+    Ok(json!({"Buddy":Buddy}))
 }
 
 #[cfg(test)]
 mod Tests {
     use super::*;
     #[test]
-    fn petAndMuteSurviveReopen() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path();
-        command(path, &["hatch", "Pip"]).unwrap();
-        assert!(command(path, &["hatch", "Second"]).is_err());
-        assert_eq!(command(path, &["pet"]).unwrap()["buddy"]["pets"], 1);
-        command(path, &["mute"]).unwrap();
-        assert!(greeting(path).unwrap().is_none());
-        command(path, &["unmute"]).unwrap();
-        assert!(greeting(path).unwrap().unwrap().contains("Pip"));
+    fn PetAndMuteSurviveReopen() {
+        let Dir = tempfile::tempdir().unwrap();
+        let Path = Dir.path();
+        Command(Path, &["Hatch", "Pip"]).unwrap();
+        assert!(Command(Path, &["Hatch", "Second"]).is_err());
+        assert_eq!(Command(Path, &["Pet"]).unwrap()["Buddy"]["Pets"], 1);
+        Command(Path, &["Mute"]).unwrap();
+        assert!(Greeting(Path).unwrap().is_none());
+        Command(Path, &["Unmute"]).unwrap();
+        assert!(Greeting(Path).unwrap().unwrap().contains("Pip"));
     }
 }

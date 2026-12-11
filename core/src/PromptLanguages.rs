@@ -1,58 +1,58 @@
 //! Compare language selections by tag casing while keeping all other fields exact.
 use serde_json::Value;
 
-pub fn folded(kind: &str, body: &Value) -> (Value, bool) {
-    let mut copy = body.clone();
-    let mut present = false;
-    fn slot(value: Option<&mut Value>, present: &mut bool) {
-        if let Some(v) = value.and_then(|v| v.get_mut("language")) {
-            *present = true;
-            if let Some(tag) = v.as_str() {
-                *v = tag.to_ascii_lowercase().into();
+pub fn Folded(Kind: &str, Body: &Value) -> (Value, bool) {
+    let mut Copy = Body.clone();
+    let mut Present = false;
+    fn Slot(Value: Option<&mut Value>, Present: &mut bool) {
+        if let Some(V) = Value.and_then(|V| V.get_mut("Language")) {
+            *Present = true;
+            if let Some(Tag) = V.as_str() {
+                *V = Tag.to_ascii_lowercase().into();
             }
         }
     }
-    fn recipe(body: &mut Value, present: &mut bool) {
-        if let Some(slots) = body.get_mut("prompts").and_then(Value::as_object_mut) {
-            for v in slots.values_mut() {
-                slot(v.get_mut("reference"), present);
+    fn Recipe(Body: &mut Value, Present: &mut bool) {
+        if let Some(Slots) = Body.get_mut("Prompts").and_then(Value::as_object_mut) {
+            for V in Slots.values_mut() {
+                Slot(V.get_mut("Reference"), Present);
             }
         }
     }
-    match kind {
-        "prompts" => {
-            if let Some(v) = copy.get_mut("variants").and_then(Value::as_object_mut) {
-                present = true;
-                let lower: serde_json::Map<_, _> = v
+    match Kind {
+        "Prompts" => {
+            if let Some(V) = Copy.get_mut("Variants").and_then(Value::as_object_mut) {
+                Present = true;
+                let Lower: serde_json::Map<_, _> = V
                     .iter()
-                    .map(|(k, b)| (k.to_ascii_lowercase(), b.clone()))
+                    .map(|(K, B)| (K.to_ascii_lowercase(), B.clone()))
                     .collect();
-                if lower.len() == v.len() {
-                    *v = lower;
+                if Lower.len() == V.len() {
+                    *V = Lower;
                 }
             }
         }
-        "recipes" => recipe(&mut copy, &mut present),
-        "agents" => {
-            for field in ["/prompt/reference", "/sourceMemoryPrompt/reference"] {
-                slot(copy.pointer_mut(field), &mut present);
+        "Recipes" => Recipe(&mut Copy, &mut Present),
+        "Agents" => {
+            for Field in ["/Prompt/Reference", "/SourceMemoryPrompt/Reference"] {
+                Slot(Copy.pointer_mut(Field), &mut Present);
             }
         }
-        "bindings" => slot(
-            copy.pointer_mut("/recipe/candidateSelection/prompt"),
-            &mut present,
+        "Bindings" => Slot(
+            Copy.pointer_mut("/Recipe/CandidateSelection/Prompt"),
+            &mut Present,
         ),
-        "recipeFamilies" => {
-            if let Some(root) = copy.get_mut("root") {
-                recipe(root, &mut present);
+        "RecipeFamilies" => {
+            if let Some(Root) = Copy.get_mut("Root") {
+                Recipe(Root, &mut Present);
             }
-            if let Some(branches) = copy.get_mut("branches").and_then(Value::as_object_mut) {
-                for branch in branches.values_mut() {
-                    recipe(branch, &mut present);
+            if let Some(Branches) = Copy.get_mut("Branches").and_then(Value::as_object_mut) {
+                for Branch in Branches.values_mut() {
+                    Recipe(Branch, &mut Present);
                 }
             }
         }
         _ => {}
     }
-    (copy, present)
+    (Copy, Present)
 }

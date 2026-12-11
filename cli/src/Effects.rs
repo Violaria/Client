@@ -3,276 +3,276 @@ use crate::{
     Locale,
     Messages::Message as M,
     Transport::Result,
-    Wire::{optionalText, pretty, text},
+    Wire::{OptionalText, Pretty, Text},
 };
 use serde_json::Value;
 
 /// The text of a tool preview, or nothing for a value that is not one: an
 /// absent optional preview, or the prepared plan of a Job kind without one.
-pub fn preview(value: &Value, locale: &Locale) -> Result<Option<String>> {
-    if value["kind"] == "jobInteraction" {
+pub fn Preview(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
+    if Value["Kind"] == "JobInteraction" {
         return Ok(Some(format!(
             "{}\n{}\n{}: {}",
-            locale.t(M::InteractJob),
-            pretty(&value["jobInteraction"]),
-            locale.t(M::PreviewDigest),
-            text(value, "digest")?
+            Locale.T(M::InteractJob),
+            Pretty(&Value["JobInteraction"]),
+            Locale.T(M::PreviewDigest),
+            Text(Value, "Digest")?
         )));
     }
-    if value["kind"] == "research" {
-        let research = &value["research"];
-        let action = &research["action"];
+    if Value["Kind"] == "Research" {
+        let Research = &Value["Research"];
+        let Action = &Research["Action"];
         // A search action names its query and a fetch action its URL.
-        let input = text(
-            &action["request"],
-            if action["kind"] == "search" {
-                "query"
+        let Input = Text(
+            &Action["Request"],
+            if Action["Kind"] == "Search" {
+                "Query"
             } else {
-                "url"
+                "Url"
             },
         )?;
-        let search = match research.get("search") {
-            Some(search) => format!(
+        let Search = match Research.get("Search") {
+            Some(Search) => format!(
                 "{} · {}@{} · {}@{}",
-                text(&search["instance"], "provider")?,
-                text(&search["instance"], "id")?,
-                search["instance"]["revision"],
-                text(&search["recipe"], "id")?,
-                search["recipe"]["revision"]
+                Text(&Search["Instance"], "Provider")?,
+                Text(&Search["Instance"], "Id")?,
+                Search["Instance"]["Revision"],
+                Text(&Search["Recipe"], "Id")?,
+                Search["Recipe"]["Revision"]
             ),
             None => String::new(),
         };
         return Ok(Some(format!(
             "{}\n{}\n{}: {}\n{}: {}\n{}: {}\n{}",
-            locale.t(M::ResearchPreview),
-            input,
-            locale.t(M::ResearchEgress),
-            text(&research["scope"], "egressRef")?,
-            locale.t(M::ResearchRequestLimit),
-            research["budget"]["maxRequests"],
-            locale.t(M::PreviewDigest),
-            text(value, "digest")?,
-            search
+            Locale.T(M::ResearchPreview),
+            Input,
+            Locale.T(M::ResearchEgress),
+            Text(&Research["Scope"], "EgressRef")?,
+            Locale.T(M::ResearchRequestLimit),
+            Research["Budget"]["MaxRequests"],
+            Locale.T(M::PreviewDigest),
+            Text(Value, "Digest")?,
+            Search
         )));
     }
-    if value["kind"] == "mcp" {
+    if Value["Kind"] == "Mcp" {
         return Ok(Some(format!(
             "{}\n{} · {}\n{}: {}\n{}: {}\n{}: {}",
-            locale.t(M::McpPreview),
-            text(&value["mcp"], "serverId")?,
-            text(&value["mcp"], "remoteName")?,
-            locale.t(M::Workspace),
-            text(&value["mcp"], "workspaceId")?,
-            locale.t(M::McpArgumentsDigest),
-            text(&value["mcp"], "argumentsDigest")?,
-            locale.t(M::PreviewDigest),
-            text(value, "digest")?
+            Locale.T(M::McpPreview),
+            Text(&Value["Mcp"], "ServerId")?,
+            Text(&Value["Mcp"], "RemoteName")?,
+            Locale.T(M::Workspace),
+            Text(&Value["Mcp"], "WorkspaceId")?,
+            Locale.T(M::McpArgumentsDigest),
+            Text(&Value["Mcp"], "ArgumentsDigest")?,
+            Locale.T(M::PreviewDigest),
+            Text(Value, "Digest")?
         )));
     }
 
-    if value["kind"] == "job" {
-        let plan = &value["job"];
+    if Value["Kind"] == "Job" {
+        let Plan = &Value["Job"];
         // A Job kind prepares what it will run; only some kinds prepare a tool preview.
-        let prepared = match preview(&plan["prepared"], locale)? {
-            Some(prepared) => prepared,
-            None => pretty(plan),
+        let Prepared = match Preview(&Plan["Prepared"], Locale)? {
+            Some(Prepared) => Prepared,
+            None => Pretty(Plan),
         };
         return Ok(Some(format!(
             "{}\n{}: {}\n{}: {}\n{}\n{}: {}",
-            locale.t(M::JobPreview),
-            locale.t(M::JobKind),
-            text(plan, "kind")?,
-            locale.t(M::CommandExecutorHash),
-            text(plan, "executorDigest")?,
-            prepared,
-            locale.t(M::PreviewDigest),
-            text(value, "digest")?
+            Locale.T(M::JobPreview),
+            Locale.T(M::JobKind),
+            Text(Plan, "Kind")?,
+            Locale.T(M::CommandExecutorHash),
+            Text(Plan, "ExecutorDigest")?,
+            Prepared,
+            Locale.T(M::PreviewDigest),
+            Text(Value, "Digest")?
         )));
     }
-    if value["kind"] == "command" {
-        let command = &value["command"];
-        if command["isolation"] == "none" {
-            return hostCommand(command, locale).map(Some);
+    if Value["Kind"] == "Command" {
+        let Command = &Value["Command"];
+        if Command["Isolation"] == "None" {
+            return HostCommand(Command, Locale).map(Some);
         }
-        let fields = [
+        let Fields = [
             (
                 M::CommandProgram,
                 format!(
                     "{} · {}",
-                    text(command, "programId")?,
-                    text(command, "program")?
+                    Text(Command, "ProgramId")?,
+                    Text(Command, "Program")?
                 ),
             ),
-            (M::CommandArguments, command["arguments"].to_string()),
+            (M::CommandArguments, Command["Arguments"].to_string()),
             (
                 M::CommandWorkspace,
                 format!(
                     "{} · {}",
-                    text(command, "workspaceId")?,
-                    text(command, "cwd")?
+                    Text(Command, "WorkspaceId")?,
+                    Text(Command, "Cwd")?
                 ),
             ),
-            (M::CommandIsolation, text(command, "isolation")?.into()),
-            (M::CommandNetwork, locale.t(M::CommandNetworkDisabled)),
-            (M::CommandEnvironment, command["environment"].to_string()),
-            (M::CommandTimeout, command["timeoutSeconds"].to_string()),
+            (M::CommandIsolation, Text(Command, "Isolation")?.into()),
+            (M::CommandNetwork, Locale.T(M::CommandNetworkDisabled)),
+            (M::CommandEnvironment, Command["Environment"].to_string()),
+            (M::CommandTimeout, Command["TimeoutSeconds"].to_string()),
             (
                 M::CommandOutputLimit,
-                command["outputLimitBytes"].to_string(),
+                Command["OutputLimitBytes"].to_string(),
             ),
             (
                 M::CommandProgramHash,
-                text(command, "programSha256")?.into(),
+                Text(Command, "ProgramSha256")?.into(),
             ),
             (
                 M::CommandDirectoryHash,
-                text(command, "directoryFingerprint")?.into(),
+                Text(Command, "DirectoryFingerprint")?.into(),
             ),
             (
                 M::CommandExecutorHash,
-                text(command, "executorDigest")?.into(),
+                Text(Command, "ExecutorDigest")?.into(),
             ),
-            (M::PreviewDigest, text(value, "digest")?.into()),
+            (M::PreviewDigest, Text(Value, "Digest")?.into()),
         ];
         return Ok(Some(format!(
             "{}\n{}",
-            locale.t(M::CommandPreview),
-            fields
+            Locale.T(M::CommandPreview),
+            Fields
                 .into_iter()
-                .map(|(key, value)| format!("{}: {value}", locale.t(key)))
+                .map(|(Label, Value)| format!("{}: {Value}", Locale.T(Label)))
                 .collect::<Vec<_>>()
                 .join("\n")
         )));
     }
-    if value["kind"] != "fileChange" {
+    if Value["Kind"] != "FileChange" {
         return Ok(None);
     }
-    let change = &value["fileChange"];
+    let Change = &Value["FileChange"];
     Ok(Some(format!(
         "{}: {}\n{}: {}\nSHA-256: {} → {}\n{}: {}\n{}\n{}",
-        locale.t(M::FileChange),
-        text(change, "path")?,
-        locale.t(M::FileBefore),
-        text(change, "beforeVersion")?,
-        text(change, "beforeSha256")?,
-        text(change, "afterSha256")?,
-        locale.t(M::PreviewDigest),
-        text(value, "digest")?,
-        locale.t(M::FileDiff),
-        text(change, "diff")?
+        Locale.T(M::FileChange),
+        Text(Change, "Path")?,
+        Locale.T(M::FileBefore),
+        Text(Change, "BeforeVersion")?,
+        Text(Change, "BeforeSha256")?,
+        Text(Change, "AfterSha256")?,
+        Locale.T(M::PreviewDigest),
+        Text(Value, "Digest")?,
+        Locale.T(M::FileDiff),
+        Text(Change, "Diff")?
     )))
 }
 /// The preview a receipt carries; every receipt kind requires one of its own kind.
 /// A command that a computer runs as its operator.
-fn hostCommand(command: &Value, locale: &Locale) -> Result<String> {
-    let mut line = vec![text(command, "program")?.to_owned()];
-    for argument in command["arguments"].as_array().into_iter().flatten() {
-        let argument = argument.as_str().unwrap_or_default();
-        line.push(
-            if argument.is_empty() || argument.contains(char::is_whitespace) {
-                format!("'{argument}'")
+fn HostCommand(Command: &Value, Locale: &Locale) -> Result<String> {
+    let mut Line = vec![Text(Command, "Program")?.to_owned()];
+    for Argument in Command["Arguments"].as_array().into_iter().flatten() {
+        let Argument = Argument.as_str().unwrap_or_default();
+        Line.push(
+            if Argument.is_empty() || Argument.contains(char::is_whitespace) {
+                format!("'{Argument}'")
             } else {
-                argument.to_owned()
+                Argument.to_owned()
             },
         );
     }
     Ok(format!(
         "{}\n{}\n{}: {}\n{}: {}",
-        locale.t(M::CommandPreview),
-        line.join(" "),
-        locale.t(M::CommandDirectory),
-        text(command, "cwd")?,
-        locale.t(M::CommandTimeout),
-        command["timeoutSeconds"],
+        Locale.T(M::CommandPreview),
+        Line.join(" "),
+        Locale.T(M::CommandDirectory),
+        Text(Command, "Cwd")?,
+        Locale.T(M::CommandTimeout),
+        Command["TimeoutSeconds"],
     ))
 }
-fn receiptPreview(value: &Value, locale: &Locale) -> Result<String> {
-    preview(value, locale)?.ok_or_else(|| {
-        crate::Transport::Failure::new("protocol.invalid", "Receipt carries no tool preview")
+fn ReceiptPreview(Value: &Value, Locale: &Locale) -> Result<String> {
+    Preview(Value, Locale)?.ok_or_else(|| {
+        crate::Transport::Failure::New("Protocol.Invalid", "Receipt carries no tool preview")
     })
 }
 /// The text of an effect receipt, or nothing for a value that is not one.
-pub fn receipt(value: &Value, locale: &Locale) -> Result<Option<String>> {
-    if value["kind"] == "jobInteraction" {
-        let interaction = &value["jobInteraction"];
+pub fn Receipt(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
+    if Value["Kind"] == "JobInteraction" {
+        let Interaction = &Value["JobInteraction"];
         return Ok(Some(format!(
             "{}\n{}",
-            receiptPreview(&interaction["preview"], locale)?,
-            pretty(&interaction["value"])
+            ReceiptPreview(&Interaction["Preview"], Locale)?,
+            Pretty(&Interaction["Value"])
         )));
     }
-    if value["kind"] == "research" {
-        let research = &value["research"];
+    if Value["Kind"] == "Research" {
+        let Research = &Value["Research"];
         return Ok(Some(format!(
             "{}\n{}: {}\nSHA-256: {}\n{}: {} · {}: {}",
-            locale.t(M::ResearchReceipt),
-            locale.t(M::ResearchEvidence),
-            text(&research["evidence"], "id")?,
-            text(&research["evidence"], "sha256")?,
-            locale.t(M::ResearchWireBytes),
-            research["wireBytes"],
-            locale.t(M::ResearchDecodedBytes),
-            research["decodedBytes"]
+            Locale.T(M::ResearchReceipt),
+            Locale.T(M::ResearchEvidence),
+            Text(&Research["Evidence"], "Id")?,
+            Text(&Research["Evidence"], "Sha256")?,
+            Locale.T(M::ResearchWireBytes),
+            Research["WireBytes"],
+            Locale.T(M::ResearchDecodedBytes),
+            Research["DecodedBytes"]
         )));
     }
-    if value["kind"] == "mcp" {
+    if Value["Kind"] == "Mcp" {
         return Ok(Some(format!(
             "{}\n{}: {}\n{}",
-            locale.t(M::McpReceipt),
-            locale.t(M::McpResultDigest),
-            text(&value["mcp"], "resultDigest")?,
-            receiptPreview(&value["mcp"]["preview"], locale)?
+            Locale.T(M::McpReceipt),
+            Locale.T(M::McpResultDigest),
+            Text(&Value["Mcp"], "ResultDigest")?,
+            ReceiptPreview(&Value["Mcp"]["Preview"], Locale)?
         )));
     }
 
-    if value["kind"] == "jobSubmission" {
+    if Value["Kind"] == "JobSubmission" {
         return Ok(Some(format!(
             "{}\n{}: {}",
-            locale.t(M::JobAccepted),
-            locale.t(M::JobId),
-            text(&value["jobSubmission"], "jobId")?
+            Locale.T(M::JobAccepted),
+            Locale.T(M::JobId),
+            Text(&Value["JobSubmission"], "JobId")?
         )));
     }
-    if value["kind"] == "command" {
-        let command = &value["command"];
+    if Value["Kind"] == "Command" {
+        let Command = &Value["Command"];
         return Ok(Some(format!(
             "{}\n{}: {}\n{}: {}\n{}: {}\n{}{}\n{}\n{}{}\n{}\n{}",
-            locale.t(M::CommandReceipt),
-            locale.t(M::CommandExit),
-            command["exitCode"],
-            locale.t(M::CommandSignal),
-            command["signal"],
-            locale.t(M::CommandDuration),
-            text(command, "durationMs")?,
-            locale.t(M::CommandStdout),
-            truncated(command, "stdoutTruncated", locale),
-            text(command, "stdout")?,
-            locale.t(M::CommandStderr),
-            truncated(command, "stderrTruncated", locale),
-            text(command, "stderr")?,
-            receiptPreview(&command["preview"], locale)?
+            Locale.T(M::CommandReceipt),
+            Locale.T(M::CommandExit),
+            Command["ExitCode"],
+            Locale.T(M::CommandSignal),
+            Command["Signal"],
+            Locale.T(M::CommandDuration),
+            Text(Command, "DurationMs")?,
+            Locale.T(M::CommandStdout),
+            Truncated(Command, "StdoutTruncated", Locale),
+            Text(Command, "Stdout")?,
+            Locale.T(M::CommandStderr),
+            Truncated(Command, "StderrTruncated", Locale),
+            Text(Command, "Stderr")?,
+            ReceiptPreview(&Command["Preview"], Locale)?
         )));
     }
-    if value["kind"] != "fileChange" {
+    if Value["Kind"] != "FileChange" {
         return Ok(None);
     }
-    let change = &value["fileChange"];
+    let Change = &Value["FileChange"];
     Ok(Some(format!(
         "{} · {}\n{}: {}\n{}",
-        locale.t(M::FileReceipt),
-        locale.t(if change["outcome"] == "unchanged" {
+        Locale.T(M::FileReceipt),
+        Locale.T(if Change["Outcome"] == "Unchanged" {
             M::FileUnchanged
         } else {
             M::FileApplied
         }),
-        locale.t(M::FileAfter),
-        text(change, "afterVersion")?,
-        receiptPreview(&change["preview"], locale)?
+        Locale.T(M::FileAfter),
+        Text(Change, "AfterVersion")?,
+        ReceiptPreview(&Change["Preview"], Locale)?
     )))
 }
-fn truncated(value: &Value, field: &str, locale: &Locale) -> String {
-    if value[field] == true {
-        format!(" · {}", locale.t(M::CommandTruncated))
+fn Truncated(Value: &Value, Field: &str, Locale: &Locale) -> String {
+    if Value[Field] == true {
+        format!(" · {}", Locale.T(M::CommandTruncated))
     } else {
         String::new()
     }
@@ -280,258 +280,258 @@ fn truncated(value: &Value, field: &str, locale: &Locale) -> String {
 
 /// One line naming a `JobSummary`: its identifier, kind and state, and why a
 /// queued Job waits.
-pub fn jobLine(summary: &Value, locale: &Locale) -> Result<String> {
-    let mut line = format!(
+pub fn JobLine(Summary: &Value, Locale: &Locale) -> Result<String> {
+    let mut Line = format!(
         "{} · {} · {}",
-        text(summary, "id")?,
-        text(summary, "kind")?,
-        locale.state(text(summary, "state")?)
+        Text(Summary, "Id")?,
+        Text(Summary, "Kind")?,
+        Locale.State(Text(Summary, "State")?)
     );
-    if let Some(waiting) = jobAdmission(summary, locale)? {
-        line.push_str(" · ");
-        line.push_str(&waiting);
+    if let Some(Waiting) = JobAdmission(Summary, Locale)? {
+        Line.push_str(" · ");
+        Line.push_str(&Waiting);
     }
-    Ok(line)
+    Ok(Line)
 }
 /// Why a queued Job waits, from `JobSummary.admission`; None when the Host
 /// reports no reason.
-pub fn jobAdmission(summary: &Value, locale: &Locale) -> Result<Option<String>> {
-    let Some(admission) = summary.get("admission").filter(|value| !value.is_null()) else {
+pub fn JobAdmission(Summary: &Value, Locale: &Locale) -> Result<Option<String>> {
+    let Some(Admission) = Summary.get("Admission").filter(|Value| !Value.is_null()) else {
         return Ok(None);
     };
-    let stamp = text(admission, "since")?;
-    let since = crate::formatDate(stamp)
-        .map_err(|error| crate::Transport::Failure::new("protocol.invalid", error))?;
-    let since = since.as_str();
-    let message = match (text(admission, "waitingFor")?, admission["holder"].as_str()) {
-        ("workspace", Some("job")) => M::JobWaitingWorkspaceJob {
-            job: text(admission, "holderJobId")?,
-            since,
+    let Stamp = Text(Admission, "Since")?;
+    let Since = crate::FormatDate(Stamp)
+        .map_err(|Error| crate::Transport::Failure::New("Protocol.Invalid", Error))?;
+    let Since = Since.as_str();
+    let Phrase = match (Text(Admission, "WaitingFor")?, Admission["Holder"].as_str()) {
+        ("Workspace", Some("Job")) => M::JobWaitingWorkspaceJob {
+            Job: Text(Admission, "HolderJobId")?,
+            Since,
         },
-        ("workspace", Some("otherSession")) => M::JobWaitingWorkspaceOtherSession { since },
-        ("workspace", Some("run")) => M::JobWaitingWorkspaceRun { since },
-        ("workspace", Some("external")) => M::JobWaitingWorkspaceExternal { since },
-        ("workspace", _) => M::JobWaitingWorkspace { since },
-        ("sessionQuota", _) => M::JobWaitingSessionQuota { since },
-        ("principalQuota", _) => M::JobWaitingPrincipalQuota { since },
-        _ => M::JobWaitingHostCapacity { since },
+        ("Workspace", Some("OtherSession")) => M::JobWaitingWorkspaceOtherSession { Since },
+        ("Workspace", Some("Run")) => M::JobWaitingWorkspaceRun { Since },
+        ("Workspace", Some("External")) => M::JobWaitingWorkspaceExternal { Since },
+        ("Workspace", _) => M::JobWaitingWorkspace { Since },
+        ("SessionQuota", _) => M::JobWaitingSessionQuota { Since },
+        ("PrincipalQuota", _) => M::JobWaitingPrincipalQuota { Since },
+        _ => M::JobWaitingHostCapacity { Since },
     };
-    Ok(Some(locale.t(message)))
+    Ok(Some(Locale.T(Phrase)))
 }
 /// The text of a `JobView`.
-pub fn job(value: &Value, locale: &Locale) -> Result<String> {
-    let summary = &value["summary"];
-    let outcome = match value.get("outcome") {
-        None => locale.t(M::JobPendingResult),
+pub fn Job(Value: &Value, Locale: &Locale) -> Result<String> {
+    let Summary = &Value["Summary"];
+    let Outcome = match Value.get("Outcome") {
+        None => Locale.T(M::JobPendingResult),
         // An outcome without a receipt is shown by its content.
-        Some(outcome) => match receipt(&outcome["receipt"], locale)? {
-            Some(receipt) => receipt,
-            None => pretty(&outcome["content"]),
+        Some(Outcome) => match Receipt(&Outcome["Receipt"], Locale)? {
+            Some(Receipt) => Receipt,
+            None => Pretty(&Outcome["Content"]),
         },
     };
-    let state = match jobAdmission(summary, locale)? {
-        Some(waiting) => format!("{} · {waiting}", locale.state(text(summary, "state")?)),
-        None => locale.state(text(summary, "state")?),
+    let State = match JobAdmission(Summary, Locale)? {
+        Some(Waiting) => format!("{} · {Waiting}", Locale.State(Text(Summary, "State")?)),
+        None => Locale.State(Text(Summary, "State")?),
     };
-    let mut display = format!(
+    let mut Display = format!(
         "{}: {} · {}\n{}: {}\n{}: {}\n{}: {}\n{}\n{}\n{}",
-        locale.t(M::JobId),
-        text(summary, "id")?,
-        state,
-        locale.t(M::JobKind),
-        text(summary, "kind")?,
-        locale.t(M::JobParentRun),
-        text(summary, "runId")?,
-        locale.t(M::JobOutputCursor),
-        text(summary, "outputCursor")?,
-        outcome,
-        if value["error"].is_null() {
+        Locale.T(M::JobId),
+        Text(Summary, "Id")?,
+        State,
+        Locale.T(M::JobKind),
+        Text(Summary, "Kind")?,
+        Locale.T(M::JobParentRun),
+        Text(Summary, "RunId")?,
+        Locale.T(M::JobOutputCursor),
+        Text(Summary, "OutputCursor")?,
+        Outcome,
+        if Value["Error"].is_null() {
             String::new()
         } else {
-            value["error"].to_string()
+            Value["Error"].to_string()
         },
-        optionalText(value, "note")
+        OptionalText(Value, "Note")
     );
-    if let Some(waits) = value["workflowWaits"]
+    if let Some(Waits) = Value["WorkflowWaits"]
         .as_array()
-        .filter(|entries| !entries.is_empty())
+        .filter(|Entries| !Entries.is_empty())
     {
-        display.push_str(&format!(
+        Display.push_str(&format!(
             "\n{}\n{}\n{}",
-            locale.t(M::WorkflowWaits),
-            locale.t(M::WorkflowWaitHint),
-            locale.t(M::WorkflowSignalCommand)
+            Locale.T(M::WorkflowWaits),
+            Locale.T(M::WorkflowWaitHint),
+            Locale.T(M::WorkflowSignalCommand)
         ));
-        for wait in waits {
-            display.push_str(&format!(
+        for Wait in Waits {
+            Display.push_str(&format!(
                 "\n{} · {} · {}\n{}: {}",
-                text(wait, "stepPath")?,
-                locale.t(if wait["kind"] == "timer" {
+                Text(Wait, "StepPath")?,
+                Locale.T(if Wait["Kind"] == "Timer" {
                     M::WorkflowWaitTimer
-                } else if wait["kind"] == "retry" {
+                } else if Wait["Kind"] == "Retry" {
                     M::WorkflowRetry
                 } else {
                     M::WorkflowWaitSignal
                 }),
-                locale.state(text(wait, "state")?),
-                locale.t(M::WorkflowWaitDeadline),
-                crate::Waits::timestamp(&wait["deadlineUnixMs"])
+                Locale.State(Text(Wait, "State")?),
+                Locale.T(M::WorkflowWaitDeadline),
+                crate::Waits::Timestamp(&Wait["DeadlineUnixMs"])
             ));
-            if wait["wakeUnixMs"].is_number() {
-                display.push_str(&format!(
+            if Wait["WakeUnixMs"].is_number() {
+                Display.push_str(&format!(
                     "\n{}: {}",
-                    locale.t(M::WorkflowWakeTime),
-                    crate::Waits::timestamp(&wait["wakeUnixMs"])
+                    Locale.T(M::WorkflowWakeTime),
+                    crate::Waits::Timestamp(&Wait["WakeUnixMs"])
                 ));
             }
-            if let Some(signal) = wait["signal"].as_str() {
-                display.push_str(&format!("\n{}: {signal}", locale.t(M::WorkflowSignalName)));
+            if let Some(Signal) = Wait["Signal"].as_str() {
+                Display.push_str(&format!("\n{}: {Signal}", Locale.T(M::WorkflowSignalName)));
             }
-            if let Some(key) = wait["idempotencyKey"].as_str() {
-                display.push_str(&format!("\n{}: {key}", locale.t(M::WorkflowSignalKey)));
+            if let Some(Label) = Wait["IdempotencyKey"].as_str() {
+                Display.push_str(&format!("\n{}: {Label}", Locale.T(M::WorkflowSignalKey)));
             }
         }
     }
-    if let Some(steps) = value["workflowSteps"].as_array() {
-        display.push_str(&format!("\n{}", locale.t(M::WorkflowSteps)));
-        for step in steps {
-            display.push_str(&format!(
+    if let Some(Steps) = Value["WorkflowSteps"].as_array() {
+        Display.push_str(&format!("\n{}", Locale.T(M::WorkflowSteps)));
+        for Step in Steps {
+            Display.push_str(&format!(
                 "\n{} · {} {} · {}\n{}: {}\n{}: {}",
                 // A step outside any loop or branch is addressed by its node alone.
-                match step["stepPath"].as_str() {
-                    Some(path) => path,
-                    None => text(step, "nodeId")?,
+                match Step["StepPath"].as_str() {
+                    Some(Path) => Path,
+                    None => Text(Step, "NodeId")?,
                 },
-                locale.t(M::WorkflowAttempt),
-                step["attempt"],
-                locale.state(text(step, "state")?),
-                locale.t(M::WorkflowInput),
-                step["input"],
-                locale.t(M::WorkflowOutput),
-                step["output"]
+                Locale.T(M::WorkflowAttempt),
+                Step["Attempt"],
+                Locale.State(Text(Step, "State")?),
+                Locale.T(M::WorkflowInput),
+                Step["Input"],
+                Locale.T(M::WorkflowOutput),
+                Step["Output"]
             ));
-            if !step["error"].is_null() {
-                display.push_str(&format!("\n{}", step["error"]));
+            if !Step["Error"].is_null() {
+                Display.push_str(&format!("\n{}", Step["Error"]));
             }
-            display.push_str(&orchestrationStep(step, locale));
+            Display.push_str(&OrchestrationStep(Step, Locale));
         }
     }
-    display.push_str(&orchestration(value, locale)?);
-    Ok(display)
+    Display.push_str(&Orchestration(Value, Locale)?);
+    Ok(Display)
 }
-fn orchestration(value: &Value, locale: &Locale) -> Result<String> {
-    let mut text = String::new();
-    let budget = &value["workflowBudget"];
-    if budget.is_object() {
-        text.push_str(&format!(
+fn Orchestration(Value: &Value, Locale: &Locale) -> Result<String> {
+    let mut Text = String::new();
+    let Budget = &Value["WorkflowBudget"];
+    if Budget.is_object() {
+        Text.push_str(&format!(
             "\n{}\n{}: {} / {}\n{}: {} / {}",
-            locale.t(M::WorkflowBudget),
-            locale.t(M::WorkflowBudgetTurns),
-            budget["turns"],
-            budget["maxTurns"],
-            locale.t(M::WorkflowBudgetTokens),
-            budget["chargedTokens"],
-            budget["maxOutputTokens"]
+            Locale.T(M::WorkflowBudget),
+            Locale.T(M::WorkflowBudgetTurns),
+            Budget["Turns"],
+            Budget["MaxTurns"],
+            Locale.T(M::WorkflowBudgetTokens),
+            Budget["ChargedTokens"],
+            Budget["MaxOutputTokens"]
         ));
     }
-    if let Some(iterations) = value["workflowIterations"].as_array() {
-        for item in iterations {
-            text.push_str(&format!(
+    if let Some(Iterations) = Value["WorkflowIterations"].as_array() {
+        for Item in Iterations {
+            Text.push_str(&format!(
                 "\n{} · {} {} · {} · {}",
-                item["loopPath"],
-                locale.t(M::WorkflowIteration),
-                item["iteration"],
-                locale.state(crate::Wire::text(item, "state")?),
-                item["stateDigest"]
+                Item["LoopPath"],
+                Locale.T(M::WorkflowIteration),
+                Item["Iteration"],
+                Locale.State(crate::Wire::Text(Item, "State")?),
+                Item["StateDigest"]
             ));
         }
     }
-    Ok(text)
+    Ok(Text)
 }
-fn orchestrationStep(step: &Value, locale: &Locale) -> String {
-    let mut text = String::new();
-    if step["iteration"].is_number() {
-        text.push_str(&format!(
+fn OrchestrationStep(Step: &Value, Locale: &Locale) -> String {
+    let mut Text = String::new();
+    if Step["Iteration"].is_number() {
+        Text.push_str(&format!(
             "\n{}: {} · {}",
-            locale.t(M::WorkflowIteration),
-            step["iteration"],
-            step["loopPath"]
+            Locale.T(M::WorkflowIteration),
+            Step["Iteration"],
+            Step["LoopPath"]
         ));
     }
-    let output = &step["output"];
-    if matches!(output["status"].as_str(), Some("completed" | "exhausted"))
-        && output["iterations"].is_number()
+    let Output = &Step["Output"];
+    if matches!(Output["Status"].as_str(), Some("Completed" | "Exhausted"))
+        && Output["Iterations"].is_number()
     {
-        let status = if output["status"] == "exhausted" {
-            locale.t(M::StateExhausted)
+        let Status = if Output["Status"] == "Exhausted" {
+            Locale.T(M::StateExhausted)
         } else {
-            locale.t(M::StateCompleted)
+            Locale.T(M::StateCompleted)
         };
-        text.push_str(&format!(
+        Text.push_str(&format!(
             "\n{}: {} · {}: {}",
-            locale.t(M::WorkflowLoopResult),
-            status,
-            locale.t(M::WorkflowIterations),
-            output["iterations"]
+            Locale.T(M::WorkflowLoopResult),
+            Status,
+            Locale.T(M::WorkflowIterations),
+            Output["Iterations"]
         ));
     }
-    let retry = &step["retry"];
-    if retry.is_object() {
-        let certainty = match retry["certainty"].as_str() {
-            Some("notDispatched") => M::WorkflowNotDispatched,
-            Some("notExecuted") => M::WorkflowNotExecuted,
-            Some("failed") => M::WorkflowKnownFailure,
+    let Retry = &Step["Retry"];
+    if Retry.is_object() {
+        let Certainty = match Retry["Certainty"].as_str() {
+            Some("NotDispatched") => M::WorkflowNotDispatched,
+            Some("NotExecuted") => M::WorkflowNotExecuted,
+            Some("Failed") => M::WorkflowKnownFailure,
             _ => M::WorkflowUnknownResult,
         };
-        text.push_str(&format!(
+        Text.push_str(&format!(
             "\n{}: {}\n{}: {}\n{}: {}",
-            locale.t(M::WorkflowRetryReason),
-            retry["failure"]["code"],
-            locale.t(M::WorkflowCertainty),
-            locale.t(certainty),
-            locale.t(M::WorkflowWakeTime),
-            crate::Waits::timestamp(&retry["nextEligibleUnixMs"])
+            Locale.T(M::WorkflowRetryReason),
+            Retry["Failure"]["Code"],
+            Locale.T(M::WorkflowCertainty),
+            Locale.T(Certainty),
+            Locale.T(M::WorkflowWakeTime),
+            crate::Waits::Timestamp(&Retry["NextEligibleUnixMs"])
         ));
     }
-    text
+    Text
 }
 /// The text of a `JobOutputPage`.
-pub fn jobOutput(value: &Value, locale: &Locale) -> Result<String> {
-    let page: ArmillaryProtocol::JobOutputPage = crate::Wire::decode(value)?;
-    Ok(jobOutputText(
-        &page.entries,
-        page.complete,
-        page.truncated,
-        locale,
+pub fn JobOutput(Value: &Value, Locale: &Locale) -> Result<String> {
+    let Page: ArmillaryProtocol::JobOutputPage = crate::Wire::Decode(Value)?;
+    Ok(JobOutputText(
+        &Page.Entries,
+        Page.Complete,
+        Page.Truncated,
+        Locale,
     ))
 }
 /// The text of Job output chunks, marked when more output exists than is shown.
-pub fn jobOutputText(
-    entries: &[ArmillaryProtocol::JobOutputChunk],
-    complete: bool,
-    truncated: bool,
-    locale: &Locale,
+pub fn JobOutputText(
+    Entries: &[ArmillaryProtocol::JobOutputChunk],
+    Complete: bool,
+    Truncated: bool,
+    Locale: &Locale,
 ) -> String {
-    let mut text = entries
+    let mut Text = Entries
         .iter()
-        .map(|entry| format!("[{}] {}", entry.stream, entry.text))
+        .map(|Entry| format!("[{}] {}", Entry.Stream, Entry.Text))
         .collect::<Vec<_>>()
         .join("");
-    if truncated || !complete {
-        text.push_str(&format!("\n{}", locale.t(M::JobOutputIncomplete)));
+    if Truncated || !Complete {
+        Text.push_str(&format!("\n{}", Locale.T(M::JobOutputIncomplete)));
     }
-    text
+    Text
 }
 
 /// The Workflow step an approval belongs to; empty for an approval outside a Workflow.
-pub fn workflowScope(approval: &Value, locale: &Locale) -> Result<String> {
-    let Some(scope) = approval.get("workflow") else {
+pub fn WorkflowScope(Approval: &Value, Locale: &Locale) -> Result<String> {
+    let Some(Scope) = Approval.get("Workflow") else {
         return Ok(String::new());
     };
-    let scope: ArmillaryProtocol::WorkflowApprovalScope = crate::Wire::decode(scope)?;
-    Ok(locale.t(M::WorkflowApprovalScope {
-        job: &scope.jobId,
-        path: &scope.stepPath,
-        attempt: &scope.attempt.to_string(),
+    let Scope: ArmillaryProtocol::WorkflowApprovalScope = crate::Wire::Decode(Scope)?;
+    Ok(Locale.T(M::WorkflowApprovalScope {
+        Job: &Scope.JobId,
+        Path: &Scope.StepPath,
+        Attempt: &Scope.Attempt.to_string(),
     }))
 }

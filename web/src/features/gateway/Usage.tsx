@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type {
   GatewayAttemptView,
@@ -11,11 +11,19 @@ import type {
 } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
-import { reference, timestamp, word, query, states, UsageReader } from './usage.ts';
+import { reference, savedInstances, timestamp, word, query, states, UsageReader } from './usage.ts';
 import type { Filters, UsageResult } from './usage.ts';
 import { Select } from '../../app/Select.tsx';
+import type { Data } from '../configuration/editor.ts';
+import { instanceName, instanceText, newestInstances } from '../configuration/instanceName.ts';
 
 type Props = { t: Translate };
+/** The saved instances, by which an instance reference is shown with its name and driver. */
+const Instances = createContext<readonly Data[]>([]);
+function InstanceRef({ value, t }: { value: { Id: string; Revision?: number } | undefined } & Props) {
+  const instances = useContext(Instances);
+  return value ? <span title={value.Id}>{instanceText(value.Id, instances)}</span> : <>{t('gatewayMissing')}</>;
+}
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
@@ -35,14 +43,14 @@ function Raw({ value, t }: { value: unknown } & Props) {
 function Quantities({ value, t }: { value?: GatewayUsage } & Props) {
   return (
     <>
-      {value?.quantities.length ? (
-        value.quantities.map((q, i) => (
+      {value?.Quantities.length ? (
+        value.Quantities.map((q, i) => (
           <p key={i}>
-            <code>{q.metric}</code>: {q.quantity ?? t('gatewayMissing')} {q.unit} · {word(t, q.provenance)}
-            {q.includedIn && (
+            <code>{q.Metric}</code>: {q.Quantity ?? t('gatewayMissing')} {q.Unit} · {word(t, q.Provenance)}
+            {q.IncludedIn && (
               <>
                 {' '}
-                · {t('gatewayUsageIncluded')}: <code>{q.includedIn}</code>
+                · {t('gatewayUsageIncluded')}: <code>{q.IncludedIn}</code>
               </>
             )}
           </p>
@@ -62,14 +70,14 @@ function Reservations({ items, t }: { items: GatewayReservation[] | undefined } 
         <p>{t('gatewayUsageNone')}</p>
       ) : (
         items.map((r) => (
-          <p key={r.id}>
+          <p key={r.Id}>
             <code>
-              {r.id} · {reference(r.quotaGroup, t)} / {r.limitId}
+              {r.Id} · {reference(r.QuotaGroup, t)} / {r.LimitId}
             </code>
             <br />
-            {r.quantity} {r.unit} {r.currency} · <code>{r.metric}</code>
+            {r.Quantity} {r.Unit} {r.Currency} · <code>{r.Metric}</code>
             <br />
-            {timestamp(r.periodStartUnixMs, t)} → {timestamp(r.periodEndUnixMs, t)}
+            {timestamp(r.PeriodStartUnixMs, t)} → {timestamp(r.PeriodEndUnixMs, t)}
           </p>
         ))
       )}
@@ -80,52 +88,52 @@ export function Health({ value: h, t }: { value: GatewayHealthView } & Props) {
   return (
     <section className="gateway-health">
       <h4>
-        {t('gatewayHealth')}: {reference(h.instance, t)}
+        {t('gatewayHealth')}: <InstanceRef value={h.Instance} t={t} />
       </h4>
       <dl>
-        <Row label={t('gatewayStatus')}>{word(t, h.health)}</Row>
-        <Row label={t('gatewayHealthObserved')}>{timestamp(h.observedAtUnixMs, t)}</Row>
-        <Row label={t('gatewayHealthWindow')}>{h.windowSeconds}</Row>
-        <Row label={t('gatewayHealthSuccessful')}>{h.successful}</Row>
-        <Row label={t('gatewayHealthFailed')}>{h.failed}</Row>
+        <Row label={t('gatewayStatus')}>{word(t, h.Health)}</Row>
+        <Row label={t('gatewayHealthObserved')}>{timestamp(h.ObservedAtUnixMs, t)}</Row>
+        <Row label={t('gatewayHealthWindow')}>{h.WindowSeconds}</Row>
+        <Row label={t('gatewayHealthSuccessful')}>{h.Successful}</Row>
+        <Row label={t('gatewayHealthFailed')}>{h.Failed}</Row>
         <Row label={t('gatewayHealthCircuit')}>
-          {h.circuitEnabled ? word(t, h.circuit) : t('gatewayHealthDisabled')}
+          {h.CircuitEnabled ? word(t, h.Circuit) : t('gatewayHealthDisabled')}
         </Row>
         <Row label={t('gatewayHealthCooldown')}>
-          {h.cooldownUntilUnixMs === undefined ? t('gatewayUsageNone') : timestamp(h.cooldownUntilUnixMs, t)}
+          {h.CooldownUntilUnixMs === undefined ? t('gatewayUsageNone') : timestamp(h.CooldownUntilUnixMs, t)}
         </Row>
-        <Row label={t('gatewayHealthProbeTime')}>{timestamp(h.lastProbeAtUnixMs, t)}</Row>
+        <Row label={t('gatewayHealthProbeTime')}>{timestamp(h.LastProbeAtUnixMs, t)}</Row>
         <Row label={t('gatewayHealthProbeResult')}>
-          {h.lastProbeOk === undefined
+          {h.LastProbeOk === undefined
             ? t('gatewayMissing')
-            : t(h.lastProbeOk ? 'gatewayHealthYes' : 'gatewayHealthNo')}
+            : t(h.LastProbeOk ? 'gatewayHealthYes' : 'gatewayHealthNo')}
         </Row>
-        <Row label={t('gatewayHealthInflight')}>{t(h.probeInFlight ? 'gatewayHealthYes' : 'gatewayHealthNo')}</Row>
+        <Row label={t('gatewayHealthInflight')}>{t(h.ProbeInFlight ? 'gatewayHealthYes' : 'gatewayHealthNo')}</Row>
       </dl>
       <Raw value={h} t={t} />
     </section>
   );
 }
 const candidateStates = {
-  selected: 'gatewayCandidateSelected',
-  eligible: 'gatewayCandidateEligible',
-  rejected: 'gatewayCandidateRejected',
+  Selected: 'gatewayCandidateSelected',
+  Eligible: 'gatewayCandidateEligible',
+  Rejected: 'gatewayCandidateRejected',
 } as const satisfies Record<GatewayCandidateState, string>;
 
 const rejectionReasons = {
-  disabled: 'gatewayRejectionDisabled',
-  unauthorized: 'gatewayRejectionUnauthorized',
-  capability: 'gatewayRejectionCapability',
-  nativeProfile: 'gatewayRejectionNativeProfile',
-  parameters: 'gatewayRejectionParameters',
-  context: 'gatewayRejectionContext',
-  continuation: 'gatewayRejectionContinuation',
-  embeddingFingerprint: 'gatewayRejectionEmbeddingFingerprint',
-  quota: 'gatewayRejectionQuota',
-  cooldown: 'gatewayRejectionCooldown',
-  circuit: 'gatewayRejectionCircuit',
-  resource: 'gatewayRejectionResource',
-  unready: 'gatewayRejectionUnready',
+  Disabled: 'gatewayRejectionDisabled',
+  Unauthorized: 'gatewayRejectionUnauthorized',
+  Capability: 'gatewayRejectionCapability',
+  NativeProfile: 'gatewayRejectionNativeProfile',
+  Parameters: 'gatewayRejectionParameters',
+  Context: 'gatewayRejectionContext',
+  Continuation: 'gatewayRejectionContinuation',
+  EmbeddingFingerprint: 'gatewayRejectionEmbeddingFingerprint',
+  Quota: 'gatewayRejectionQuota',
+  Cooldown: 'gatewayRejectionCooldown',
+  Circuit: 'gatewayRejectionCircuit',
+  Resource: 'gatewayRejectionResource',
+  Unready: 'gatewayRejectionUnready',
 } as const satisfies Record<GatewayRejection, string>;
 
 function CandidateDecisions({ candidates, t }: { candidates: GatewayCandidateDecision[] } & Props) {
@@ -140,7 +148,7 @@ function CandidateDecisions({ candidates, t }: { candidates: GatewayCandidateDec
         </tr>
       </thead>
       <tbody>
-        {candidates.map(({ candidateId, state, reason }) => (
+        {candidates.map(({ CandidateId: candidateId, State: state, Reason: reason }) => (
           <tr key={candidateId}>
             <th scope="row">
               <code>{candidateId}</code>
@@ -155,88 +163,89 @@ function CandidateDecisions({ candidates, t }: { candidates: GatewayCandidateDec
 }
 
 function Attempt({ item, t }: { item: GatewayAttemptView } & Props) {
-  const { attempt: a, call: c, accounting } = item,
-    d = a.decision,
-    target = d.target;
+  const { Attempt: a, Call: c, Accounting: accounting } = item,
+    d = a.Decision,
+    target = d.Target;
   return (
     <details className="gateway-attempt">
       <summary>
         <span>
-          {timestamp(a.createdAtUnixMs, t)} · {reference(target.instance, t)} · {target.model ?? target.driver}
+          {timestamp(a.CreatedAtUnixMs, t)} · <InstanceRef value={target.Instance} t={t} /> ·{' '}
+          {target.Model ?? target.Driver}
         </span>
         <span>
-          {c.consumer} · {word(t, a.state)} · #{a.number}
+          {c.Consumer} · {word(t, a.State)} · #{a.Number}
         </span>
       </summary>
       <dl>
         <Row label={t('gatewayUsageCall')}>
-          <code>{c.callId}</code>
+          <code>{c.CallId}</code>
         </Row>
         <Row label={t('gatewayUsageAttempt')}>
-          <code>{a.attemptId}</code> / {a.number}
+          <code>{a.AttemptId}</code> / {a.Number}
         </Row>
         <Row label={t('gatewayUsageOwner')}>
-          {c.owner.kind === 'anonymous' ? (
+          {c.Owner.Kind === 'Anonymous' ? (
             t('anonymousSessionOwner')
           ) : (
-            <code>{Object.values(c.owner).join(' / ')}</code>
+            <code>{Object.values(c.Owner).join(' / ')}</code>
           )}
         </Row>
-        <Row label={t('gatewayUsagePurpose')}>{c.purpose}</Row>
+        <Row label={t('gatewayUsagePurpose')}>{c.Purpose}</Row>
         <Row label={t('gatewayUsageTarget')}>
           <code>
-            {reference(target.instance, t)} / {target.model ?? t('gatewayMissing')} / {target.driver}
+            <InstanceRef value={target.Instance} t={t} /> / {target.Model ?? t('gatewayMissing')} / {target.Driver}
           </code>
         </Row>
         <Row label={t('gatewayUsageRoute')}>
           <code>
-            {reference(d.route, t)} / {reference(d.policy, t)}
+            {reference(d.Route, t)} / {reference(d.Policy, t)}
           </code>
         </Row>
         <Row label={t('gatewayUsageSelection')}>
-          <code>{d.selectionId ?? t('gatewayMissing')}</code> / {d.selectionOrdinal}
+          <code>{d.SelectionId ?? t('gatewayMissing')}</code> / {d.SelectionOrdinal}
         </Row>
-        <Row label={t('gatewayUsageEvidence')}>{word(t, a.dispatchEvidence)}</Row>
-        <Row label={t('gatewayUsageDispatched')}>{timestamp(a.dispatchedAtUnixMs, t)}</Row>
-        <Row label={t('gatewayUsageStream')}>{timestamp(a.streamStartedAtUnixMs, t)}</Row>
-        <Row label={t('gatewayUsageSettled')}>{timestamp(a.settledAtUnixMs, t)}</Row>
+        <Row label={t('gatewayUsageEvidence')}>{word(t, a.DispatchEvidence)}</Row>
+        <Row label={t('gatewayUsageDispatched')}>{timestamp(a.DispatchedAtUnixMs, t)}</Row>
+        <Row label={t('gatewayUsageStream')}>{timestamp(a.StreamStartedAtUnixMs, t)}</Row>
+        <Row label={t('gatewayUsageSettled')}>{timestamp(a.SettledAtUnixMs, t)}</Row>
         <Row label={t('gatewayUsageAccounting')}>
-          {accounting ? t(accounting.pending ? 'gatewayUsagePending' : 'gatewayUsageReconciled') : t('gatewayMissing')}
+          {accounting ? t(accounting.Pending ? 'gatewayUsagePending' : 'gatewayUsageReconciled') : t('gatewayMissing')}
         </Row>
         <Row label={t('gatewayUsageError')}>
-          <code>{[a.errorCode, accounting?.issue].filter(Boolean).join(' / ') || t('gatewayUsageNone')}</code>
+          <code>{[a.ErrorCode, accounting?.Issue].filter(Boolean).join(' / ') || t('gatewayUsageNone')}</code>
         </Row>
       </dl>
-      {d.route && <CandidateDecisions candidates={d.candidates} t={t} />}
+      {d.Route && <CandidateDecisions candidates={d.Candidates} t={t} />}
       <h4>{t('gatewayUsageQuantities')}</h4>
-      <Quantities value={a.usage} t={t} />
-      {accounting?.observedUsage && (
+      <Quantities value={a.Usage} t={t} />
+      {accounting?.ObservedUsage && (
         <>
           <h4>{t('gatewayUsageObserved')}</h4>
-          <Quantities value={accounting.observedUsage} t={t} />
+          <Quantities value={accounting.ObservedUsage} t={t} />
         </>
       )}
       <h4>{t('gatewayUsageCosts')}</h4>
-      {a.costs?.length ? (
-        a.costs.map((cost, i) => (
+      {a.Costs?.length ? (
+        a.Costs.map((cost, i) => (
           <div key={i}>
             <p>
-              {cost.amount ?? t('gatewayMissing')} {cost.currency ?? t('gatewayMissing')} · {word(t, cost.provenance)}
+              {cost.Amount ?? t('gatewayMissing')} {cost.Currency ?? t('gatewayMissing')} · {word(t, cost.Provenance)}
             </p>
             <p>
-              {t('gatewayPrices')}: {cost.prices.map((p) => reference(p, t)).join(', ') || t('gatewayMissing')}
+              {t('gatewayPrices')}: {cost.Prices.map((p) => reference(p, t)).join(', ') || t('gatewayMissing')}
             </p>
-            {cost.lines?.map((line, j) => (
+            {cost.Lines?.map((line, j) => (
               <p key={j}>
                 <code>
-                  {reference(line.price, t)} · {line.metric}
+                  {reference(line.Price, t)} · {line.Metric}
                 </code>
-                : {line.quantity} {line.unit} → {line.amount} {cost.currency} ({line.rounding}, {line.precision})
+                : {line.Quantity} {line.Unit} → {line.Amount} {cost.Currency} ({line.Rounding}, {line.Precision})
               </p>
             ))}
-            {!!cost.missingMetrics?.length && (
+            {!!cost.MissingMetrics?.length && (
               <p>
-                {t('gatewayUsageMissingMetrics')}: {cost.missingMetrics.join(', ')}
+                {t('gatewayUsageMissingMetrics')}: {cost.MissingMetrics.join(', ')}
               </p>
             )}
           </div>
@@ -245,34 +254,34 @@ function Attempt({ item, t }: { item: GatewayAttemptView } & Props) {
         <p>{t('gatewayMissing')}</p>
       )}
       <h4>{t('gatewayUsagePrices')}</h4>
-      {a.priceSnapshot?.length ? (
-        a.priceSnapshot.map((p) => (
-          <p key={`${p.id}@${p.revision}`}>
+      {a.PriceSnapshot?.length ? (
+        a.PriceSnapshot.map((p) => (
+          <p key={`${p.Id}@${p.Revision}`}>
             <code>
-              {reference(p, t)} · {reference(p.instance, t)} / {p.model ?? '*'} · {p.metric}
+              {reference(p, t)} · <InstanceRef value={p.Instance} t={t} /> / {p.Model ?? '*'} · {p.Metric}
             </code>
             <br />
-            {p.pricePerUnit} {p.currency} / {p.unit}
+            {p.PricePerUnit} {p.Currency} / {p.Unit}
             <br />
-            {timestamp(p.effectiveFromUnixMs, t)} →{' '}
-            {p.effectiveUntilUnixMs === undefined ? '∞' : timestamp(p.effectiveUntilUnixMs, t)}
+            {timestamp(p.EffectiveFromUnixMs, t)} →{' '}
+            {p.EffectiveUntilUnixMs === undefined ? '∞' : timestamp(p.EffectiveUntilUnixMs, t)}
           </p>
         ))
       ) : (
         <p>{t('gatewayMissing')}</p>
       )}
       <h4>{t('gatewayUsageReservations')}</h4>
-      <Reservations items={a.reservations} t={t} />
+      <Reservations items={a.Reservations} t={t} />
       <h4>{t('gatewayUsageUnresolved')}</h4>
-      <Reservations items={accounting?.unresolvedReservations} t={t} />
+      <Reservations items={accounting?.UnresolvedReservations} t={t} />
       <h4>{t('gatewayUsageExecution')}</h4>
       <p>
-        {a.executionBudget ? (
+        {a.ExecutionBudget ? (
           <>
             <code>
-              {a.executionBudget.accountId} / {a.executionBudget.reservationId}
+              {a.ExecutionBudget.AccountId} / {a.ExecutionBudget.ReservationId}
             </code>
-            : {a.executionBudget.reservedOutputTokens} output_tokens
+            : {a.ExecutionBudget.ReservedOutputTokens} output_tokens
           </>
         ) : (
           t('gatewayUsageNotAttached')
@@ -280,13 +289,13 @@ function Attempt({ item, t }: { item: GatewayAttemptView } & Props) {
       </p>
       <h4>{t('gatewayUsageWorkflow')}</h4>
       <p>
-        {a.workflowBudget ? (
+        {a.WorkflowBudget ? (
           <>
             <code>
-              {a.workflowBudget.sessionId} / {a.workflowBudget.jobId} / {a.workflowBudget.stepId} /{' '}
-              {a.workflowBudget.reservationId}
+              {a.WorkflowBudget.SessionId} / {a.WorkflowBudget.JobId} / {a.WorkflowBudget.StepId} /{' '}
+              {a.WorkflowBudget.ReservationId}
             </code>
-            : {a.workflowBudget.reservedOutputTokens} output_tokens
+            : {a.WorkflowBudget.ReservedOutputTokens} output_tokens
           </>
         ) : (
           t('gatewayUsageNotAttached')
@@ -316,6 +325,18 @@ export function Usage({
       state: '',
     };
   });
+  const [instances, setInstances] = useState<Data[]>([]);
+  useEffect(() => {
+    let live = true;
+    savedInstances(api)
+      .then((items) => {
+        if (live) setInstances(items);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [api]);
   const [result, setResult] = useState<UsageResult | null>(null),
     [busy, setBusy] = useState(false),
     [invalid, setInvalid] = useState(false);
@@ -330,7 +351,7 @@ export function Usage({
   async function load(next = false) {
     let input;
     try {
-      input = next && result ? { ...result.query, afterSequence: result.page.nextSequence } : query(filters);
+      input = next && result ? { ...result.query, AfterSequence: result.page.NextSequence } : query(filters);
     } catch {
       setInvalid(true);
       return;
@@ -351,94 +372,107 @@ export function Usage({
     setFilters((old) => ({ ...old, [key]: value }));
   }
   return (
-    <section className="gateway-usage" aria-label={t('gatewayUsage')}>
-      {showHeading && <h2>{t('gatewayUsage')}</h2>}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void load();
-        }}
-      >
-        <div className="gateway-filters">
-          <label>
-            {t('gatewayUsageStart')}
-            <input
-              type="datetime-local"
-              step="0.001"
-              required
-              value={filters.from}
-              onChange={(e) => edit('from', e.target.value)}
-            />
-          </label>
-          <label>
-            {t('gatewayUsageEnd')}
-            <input
-              type="datetime-local"
-              step="0.001"
-              required
-              value={filters.until}
-              onChange={(e) => edit('until', e.target.value)}
-            />
-          </label>
-          <label>
-            {t('instance')}
-            <input value={filters.instance} onChange={(e) => edit('instance', e.target.value)} />
-          </label>
-          <label>
-            {t('gatewayUsageConsumer')}
-            <input value={filters.consumer} onChange={(e) => edit('consumer', e.target.value)} />
-          </label>
-          <label>
-            {t('gatewayUsageCall')}
-            <input value={filters.call} onChange={(e) => edit('call', e.target.value)} />
-          </label>
-          <label>
-            {t('gatewayUsageState')}
-            <Select value={filters.state} onChange={(e) => edit('state', e.target.value as Filters['state'])}>
-              <option value="">{t('gatewayUsageAll')}</option>
-              {states.map((state) => (
-                <option key={state} value={state}>
-                  {word(t, state)}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label>
-            {t('gatewayUsageLimit')}
-            <input
-              type="number"
-              min="1"
-              max="200"
-              step="1"
-              required
-              value={filters.limit}
-              onChange={(e) => edit('limit', e.target.value)}
-            />
-          </label>
-        </div>
-        <button disabled={busy}>{t('gatewayUsageQuery')}</button>
-        {invalid && <p role="alert">{t('gatewayUsageInvalid')}</p>}
-      </form>
-      {result && (
-        <div aria-busy={busy}>
-          <p>
-            {t('gatewayUsageRange')}: {timestamp(result.query.fromUnixMs, t)} → {timestamp(result.query.untilUnixMs, t)}{' '}
-            · {result.query.instanceId ?? t('gatewayUsageAll')} / {result.query.consumer ?? t('gatewayUsageAll')} /{' '}
-            {result.query.callId ?? t('gatewayUsageAll')} /{' '}
-            {result.query.state ? word(t, result.query.state) : t('gatewayUsageAll')}
-          </p>
-          {result.page.items.length ? (
-            result.page.items.map((item) => <Attempt key={item.sequence} item={item} t={t} />)
-          ) : (
-            <p role="status">{t('gatewayUsageEmpty')}</p>
-          )}
-          {result.page.nextSequence !== undefined && (
-            <button disabled={busy} onClick={() => void load(true)}>
-              {t('gatewayNext')}: {result.page.nextSequence}
-            </button>
-          )}
-        </div>
-      )}
-    </section>
+    <Instances.Provider value={instances}>
+      <section className="gateway-usage" aria-label={t('gatewayUsage')}>
+        {showHeading && <h2>{t('gatewayUsage')}</h2>}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void load();
+          }}
+        >
+          <div className="gateway-filters">
+            <label>
+              {t('gatewayUsageStart')}
+              <input
+                type="datetime-local"
+                step="0.001"
+                required
+                value={filters.from}
+                onChange={(e) => edit('from', e.target.value)}
+              />
+            </label>
+            <label>
+              {t('gatewayUsageEnd')}
+              <input
+                type="datetime-local"
+                step="0.001"
+                required
+                value={filters.until}
+                onChange={(e) => edit('until', e.target.value)}
+              />
+            </label>
+            <label>
+              {t('instance')}
+              <Select value={filters.instance} onChange={(e) => edit('instance', e.target.value)}>
+                <option value="">{t('gatewayUsageAll')}</option>
+                {[...newestInstances(instances).values()]
+                  .map((item) => ({ id: String(item.Id), ...instanceName(item) }))
+                  .toSorted((x, y) => x.label.localeCompare(y.label) || (x.badge ?? '').localeCompare(y.badge ?? ''))
+                  .map((item) => (
+                    <option key={item.id} value={item.id} title={item.id}>
+                      {item.badge ? `${item.label} · ${item.badge}` : item.label}
+                    </option>
+                  ))}
+              </Select>
+            </label>
+            <label>
+              {t('gatewayUsageConsumer')}
+              <input value={filters.consumer} onChange={(e) => edit('consumer', e.target.value)} />
+            </label>
+            <label>
+              {t('gatewayUsageCall')}
+              <input value={filters.call} onChange={(e) => edit('call', e.target.value)} />
+            </label>
+            <label>
+              {t('gatewayUsageState')}
+              <Select value={filters.state} onChange={(e) => edit('state', e.target.value as Filters['state'])}>
+                <option value="">{t('gatewayUsageAll')}</option>
+                {states.map((state) => (
+                  <option key={state} value={state}>
+                    {word(t, state)}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label>
+              {t('gatewayUsageLimit')}
+              <input
+                type="number"
+                min="1"
+                max="200"
+                step="1"
+                required
+                value={filters.limit}
+                onChange={(e) => edit('limit', e.target.value)}
+              />
+            </label>
+          </div>
+          <button disabled={busy}>{t('gatewayUsageQuery')}</button>
+          {invalid && <p role="alert">{t('gatewayUsageInvalid')}</p>}
+        </form>
+        {result && (
+          <div aria-busy={busy}>
+            <p>
+              {t('gatewayUsageRange')}: {timestamp(result.query.FromUnixMs, t)} →{' '}
+              {timestamp(result.query.UntilUnixMs, t)} ·{' '}
+              {result.query.InstanceId ? instanceText(result.query.InstanceId, instances) : t('gatewayUsageAll')} /{' '}
+              {result.query.Consumer ?? t('gatewayUsageAll')} / {result.query.CallId ?? t('gatewayUsageAll')} /{' '}
+              {result.query.State ? word(t, result.query.State) : t('gatewayUsageAll')}
+            </p>
+            {result.page.Items.length ? (
+              result.page.Items.map((item) => <Attempt key={item.Sequence} item={item} t={t} />)
+            ) : (
+              <p role="status">{t('gatewayUsageEmpty')}</p>
+            )}
+            {result.page.NextSequence !== undefined && (
+              <button disabled={busy} onClick={() => void load(true)}>
+                {t('gatewayNext')}: {result.page.NextSequence}
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+    </Instances.Provider>
   );
 }

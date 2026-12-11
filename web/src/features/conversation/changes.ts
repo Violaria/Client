@@ -25,12 +25,12 @@ export interface ChangedFile {
 export function changedFiles(messages: readonly Message[]): ChangedFile[] {
   const files = new Map<string, ChangedFile>();
   for (const message of messages)
-    for (const { toolResult } of message.blocks) {
-      const receipt = toolResult?.receipt;
-      if (receipt?.kind !== 'fileChange' || receipt.fileChange.outcome !== 'applied') continue;
-      const { preview } = receipt.fileChange;
-      if (preview.kind !== 'fileChange') continue;
-      const { path, diff } = preview.fileChange;
+    for (const { ToolResult: toolResult } of message.Blocks) {
+      const receipt = toolResult?.Receipt;
+      if (receipt?.Kind !== 'FileChange' || receipt.FileChange.Outcome !== 'Applied') continue;
+      const { Preview: preview } = receipt.FileChange;
+      if (preview.Kind !== 'FileChange') continue;
+      const { Path: path, Diff: diff } = preview.FileChange;
       const file = files.get(path) ?? { path, added: 0, removed: 0, diffs: [] };
       const { added, removed } = counted(diff);
       file.added += added;

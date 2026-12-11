@@ -6,230 +6,230 @@ pub enum Action {
     Providers,
     Session(String),
     Inspect {
-        session: String,
-        id: String,
+        Session: String,
+        Id: String,
     },
     RetryPublish,
     PendingPublish,
     PublishConfig {
-        kind: String,
-        file: String,
+        Kind: String,
+        File: String,
     },
     ReadConfig {
-        kind: String,
-        id: String,
-        revision: Option<u64>,
+        Kind: String,
+        Id: String,
+        Revision: Option<u64>,
     },
     /// A collection described by a request file instead of evidence.
     CollectRequest(String),
     Collect {
-        session: String,
-        evidence: String,
-        archive: String,
-        revision: u64,
+        Session: String,
+        Evidence: String,
+        Archive: String,
+        Revision: u64,
     },
     Retry(String),
     Pending(String),
 }
 impl Action {
-    pub fn setSession(&mut self, session: &str) {
+    pub fn SetSession(&mut self, Session: &str) {
         match self {
-            Self::Session(current)
-            | Self::Retry(current)
-            | Self::Pending(current)
+            Self::Session(Current)
+            | Self::Retry(Current)
+            | Self::Pending(Current)
             | Self::Inspect {
-                session: current, ..
+                Session: Current, ..
             }
             | Self::Collect {
-                session: current, ..
+                Session: Current, ..
             } => {
-                *current = session.to_owned();
+                *Current = Session.to_owned();
             }
             _ => {}
         }
     }
-    pub fn session(&self) -> Option<&str> {
+    pub fn SessionArgument(&self) -> Option<&str> {
         match self {
-            Self::Session(session)
-            | Self::Retry(session)
-            | Self::Pending(session)
-            | Self::Inspect { session, .. }
-            | Self::Collect { session, .. } => Some(session),
+            Self::Session(Session)
+            | Self::Retry(Session)
+            | Self::Pending(Session)
+            | Self::Inspect { Session, .. }
+            | Self::Collect { Session, .. } => Some(Session),
             _ => None,
         }
     }
 }
-pub fn cli(locale: &Locale) -> Cli {
-    crate::App::Arguments::noun(locale, "research")
+pub fn Cli(Locale: &Locale) -> Cli {
+    crate::App::Arguments::Noun(Locale, "Research")
 }
-pub fn parse(args: &ArgMatches) -> Result<Action> {
-    let (verb, arguments) = args
+pub fn Parse(Args: &ArgMatches) -> Result<Action> {
+    let (Verb, Arguments) = Args
         .subcommand()
-        .ok_or_else(|| Failure::new("argument.command", "Research command is required"))?;
-    let text = |key: &str| {
-        arguments
-            .get_one::<String>(key)
+        .ok_or_else(|| Failure::New("Argument.Command", "Research command is required"))?;
+    let Text = |Key: &str| {
+        Arguments
+            .get_one::<String>(Key)
             .expect("Required argument")
             .clone()
     };
-    let number = |key: &str| {
-        text(key)
+    let Number = |Key: &str| {
+        Text(Key)
             .parse::<u64>()
             .expect("The parser accepts only decimal numbers")
     };
-    Ok(match verb {
-        "providers" => Action::Providers,
-        "session" => Action::Session(text("session")),
-        "inspect" => Action::Inspect {
-            session: text("session"),
-            id: text("evidence"),
+    Ok(match Verb {
+        "Providers" => Action::Providers,
+        "Session" => Action::Session(Text("Session")),
+        "Inspect" => Action::Inspect {
+            Session: Text("Session"),
+            Id: Text("Evidence"),
         },
-        "collect" if arguments.contains_id("file") => Action::CollectRequest(text("file")),
-        "collect" => Action::Collect {
-            session: text("session"),
-            evidence: text("evidence"),
-            archive: text("archive"),
-            revision: number("revision"),
+        "Collect" if Arguments.contains_id("File") => Action::CollectRequest(Text("File")),
+        "Collect" => Action::Collect {
+            Session: Text("Session"),
+            Evidence: Text("Evidence"),
+            Archive: Text("Archive"),
+            Revision: Number("Revision"),
         },
-        "retry" => Action::Retry(text("session")),
-        "pending" => Action::Pending(text("session")),
-        _ => return Err(Failure::new("argument.command", "Unknown research command")),
+        "Retry" => Action::Retry(Text("Session")),
+        "Pending" => Action::Pending(Text("Session")),
+        _ => return Err(Failure::New("Argument.Command", "Unknown research command")),
     })
 }
 /// The pending configuration publication, or its retry.
-fn parsePublication(noun: &ArgMatches) -> Result<Action> {
-    match noun.subcommand_name() {
-        Some("pending") => Ok(Action::PendingPublish),
-        Some("retry") => Ok(Action::RetryPublish),
-        Some("publish") => {
-            let arguments = noun
-                .subcommand_matches("publish")
+fn ParsePublication(Noun: &ArgMatches) -> Result<Action> {
+    match Noun.subcommand_name() {
+        Some("Pending") => Ok(Action::PendingPublish),
+        Some("Retry") => Ok(Action::RetryPublish),
+        Some("Publish") => {
+            let Arguments = Noun
+                .subcommand_matches("Publish")
                 .expect("selected publish");
             Ok(Action::PublishConfig {
-                kind: arguments
-                    .get_one::<String>("kind")
+                Kind: Arguments
+                    .get_one::<String>("Kind")
                     .expect("required kind")
                     .clone(),
-                file: arguments
-                    .get_one::<String>("file")
+                File: Arguments
+                    .get_one::<String>("File")
                     .expect("required file")
                     .clone(),
             })
         }
-        Some("get") => {
-            let arguments = noun.subcommand_matches("get").expect("selected get");
+        Some("Get") => {
+            let Arguments = Noun.subcommand_matches("Get").expect("selected get");
             Ok(Action::ReadConfig {
-                kind: arguments
-                    .get_one::<String>("kind")
+                Kind: Arguments
+                    .get_one::<String>("Kind")
                     .expect("required kind")
                     .clone(),
-                id: arguments
-                    .get_one::<String>("id")
+                Id: Arguments
+                    .get_one::<String>("Id")
                     .expect("required ID")
                     .clone(),
-                revision: arguments
-                    .get_one::<String>("revision")
-                    .map(|revision| {
-                        revision
+                Revision: Arguments
+                    .get_one::<String>("Revision")
+                    .map(|Revision| {
+                        Revision
                             .parse::<u64>()
-                            .map_err(|error| Failure::new("argument.number", error.to_string()))
+                            .map_err(|Error| Failure::New("Argument.Number", Error.to_string()))
                     })
                     .transpose()?,
             })
         }
-        _ => Err(Failure::new(
-            "argument.command",
+        _ => Err(Failure::New(
+            "Argument.Command",
             "Unknown publication command",
         )),
     }
 }
 /// Terminal commands use the CLI grammar; `.` explicitly selects the current Session.
-pub fn terminalAction(
-    text: &str,
-    current: Option<&str>,
-    locale: &Locale,
+pub fn TerminalAction(
+    Text: &str,
+    Current: Option<&str>,
+    Locale: &Locale,
 ) -> Result<Option<Action>> {
-    let noun = match text.split_whitespace().next() {
-        Some("/research") => "research",
-        Some("/config") => "config",
+    let Noun = match Text.split_whitespace().next() {
+        Some("/research") => "Research",
+        Some("/config") => "Config",
         _ => return Ok(None),
     };
-    let invalid = |_| {
-        Failure::new(
-            "research.command",
+    let Invalid = |_| {
+        Failure::New(
+            "Research.Command",
             "Invalid research command; inspect the research help",
         )
     };
-    let mut args = words(text)?;
-    args[0] = noun.into();
-    if noun == "config" {
-        let matches = crate::App::Arguments::noun(locale, noun)
-            .try_get_matches_from(args)
-            .map_err(invalid)?;
-        return parsePublication(&matches).map(Some);
+    let mut Args = Words(Text)?;
+    Args[0] = Noun.into();
+    if Noun == "Config" {
+        let Matches = crate::App::Arguments::Noun(Locale, Noun)
+            .try_get_matches_from(Args)
+            .map_err(Invalid)?;
+        return ParsePublication(&Matches).map(Some);
     }
-    if args.len() == 1 {
-        args.push("providers".into());
+    if Args.len() == 1 {
+        Args.push("Providers".into());
     }
     if matches!(
-        args.get(1).map(String::as_str),
-        Some("session" | "inspect" | "collect" | "pending" | "retry")
-    ) && args.get(2).map(String::as_str) == Some(".")
+        Args.get(1).map(String::as_str),
+        Some("Session" | "Inspect" | "Collect" | "Pending" | "Retry")
+    ) && Args.get(2).map(String::as_str) == Some(".")
     {
-        args[2] = current
-            .ok_or_else(|| Failure::new("argument.session", "Select a Session"))?
+        Args[2] = Current
+            .ok_or_else(|| Failure::New("Argument.Session", "Select a Session"))?
             .into();
     }
-    let matches = cli(locale).try_get_matches_from(args).map_err(invalid)?;
-    parse(&matches).map(Some)
+    let Matches = Cli(Locale).try_get_matches_from(Args).map_err(Invalid)?;
+    Parse(&Matches).map(Some)
 }
-fn words(text: &str) -> Result<Vec<String>> {
-    let mut out = Vec::new();
-    let mut word = String::new();
-    let mut quote = None;
-    let mut escaped = false;
-    let mut started = false;
-    for character in text.chars() {
-        if escaped {
-            word.push(character);
-            escaped = false;
-            started = true;
+fn Words(Text: &str) -> Result<Vec<String>> {
+    let mut Out = Vec::new();
+    let mut Word = String::new();
+    let mut Quote = None;
+    let mut Escaped = false;
+    let mut Started = false;
+    for Character in Text.chars() {
+        if Escaped {
+            Word.push(Character);
+            Escaped = false;
+            Started = true;
             continue;
         }
-        if character == '\\' && quote != Some('\'') {
-            escaped = true;
-            started = true;
+        if Character == '\\' && Quote != Some('\'') {
+            Escaped = true;
+            Started = true;
             continue;
         }
-        if let Some(delimiter) = quote {
-            if character == delimiter {
-                quote = None;
+        if let Some(Delimiter) = Quote {
+            if Character == Delimiter {
+                Quote = None;
             } else {
-                word.push(character);
+                Word.push(Character);
             }
             continue;
         }
-        if matches!(character, '\'' | '"') {
-            quote = Some(character);
-            started = true;
-        } else if character.is_whitespace() {
-            if started {
-                out.push(std::mem::take(&mut word));
-                started = false;
+        if matches!(Character, '\'' | '"') {
+            Quote = Some(Character);
+            Started = true;
+        } else if Character.is_whitespace() {
+            if Started {
+                Out.push(std::mem::take(&mut Word));
+                Started = false;
             }
         } else {
-            word.push(character);
-            started = true;
+            Word.push(Character);
+            Started = true;
         }
     }
-    if quote.is_some() || escaped {
-        return Err(Failure::new(
-            "research.command",
+    if Quote.is_some() || Escaped {
+        return Err(Failure::New(
+            "Research.Command",
             "Unterminated quoted argument",
         ));
     }
-    if started {
-        out.push(word);
+    if Started {
+        Out.push(Word);
     }
-    Ok(out)
+    Ok(Out)
 }

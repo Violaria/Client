@@ -9,9 +9,9 @@ export function signalRequest(wait: WorkflowWait, key: string, payload: string):
   try {
     value = JSON.parse(payload);
   } catch {
-    throw new Failure('request.invalidJson', 'Signal payload must be JSON');
+    throw new Failure('Request.InvalidJson', 'Signal payload must be JSON');
   }
-  const request = { stepPath: wait.stepPath, signal: wait.signal, idempotencyKey: key, payload: value };
+  const request = { StepPath: wait.StepPath, Signal: wait.Signal, IdempotencyKey: key, Payload: value };
   validate('WorkflowSignalRequest', request);
   return request as WorkflowSignalRequest;
 }
@@ -19,12 +19,12 @@ export function signalResponse(value: unknown, request: WorkflowSignalRequest): 
   validate('WorkflowWait', value);
   const wait = value as WorkflowWait;
   if (
-    wait.kind !== 'signal' ||
-    wait.stepPath !== request.stepPath ||
-    wait.signal !== request.signal ||
-    wait.idempotencyKey !== request.idempotencyKey
+    wait.Kind !== 'Signal' ||
+    wait.StepPath !== request.StepPath ||
+    wait.Signal !== request.Signal ||
+    wait.IdempotencyKey !== request.IdempotencyKey
   )
-    throw new Failure('protocol.identity', 'Signal response belongs to another wait');
+    throw new Failure('Protocol.Identity', 'Signal response belongs to another wait');
   return wait;
 }
 export function useSignal(
@@ -45,7 +45,7 @@ export function useSignal(
     setBusy(true);
     try {
       const request = signalRequest(wait, key, payload);
-      signalResponse(await api.request(route('signalWorkflow', { sessionId: session, jobId: job }), request), request);
+      signalResponse(await api.request(route('SignalWorkflow', { SessionId: session, JobId: job }), request), request);
       refresh();
     } catch (error) {
       report(error);

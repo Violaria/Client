@@ -26,15 +26,15 @@ export function useTerminal(api: Api, session: string, job: string, screenLabel:
     [attached, setAttached] = useState(true),
     [version, setVersion] = useState(0);
   const [running, setRunning] = useState(false);
-  const scope = JSON.stringify([api.hostId, api.identity?.principal.id]);
+  const scope = JSON.stringify([api.hostId, api.identity?.Principal.Id]);
   const journal = useMemo(
     () =>
       new TerminalSubmissions(localStorage, scope, browserExclusive, job, (p) =>
         api.request(
-          route('interactJob', { sessionId: session, jobId: job }),
+          route('InteractJob', { SessionId: session, JobId: job }),
           p.mutation.request,
           {},
-          { bytes: ProtocolLimits.jobObservationBytes + ProtocolLimits.jobInteractionBytes },
+          { bytes: ProtocolLimits.JobObservationBytes + ProtocolLimits.JobInteractionBytes },
         ),
       ),
     [api, scope, session, job],
@@ -55,7 +55,7 @@ export function useTerminal(api: Api, session: string, job: string, screenLabel:
     loadPending();
     const terminal = new Terminal({
       disableStdin: true,
-      scrollback: ProtocolLimits.terminalScrollbackLines,
+      scrollback: ProtocolLimits.TerminalScrollbackLines,
       cols: 80,
       rows: 24,
       convertEol: false,
@@ -89,16 +89,16 @@ export function useTerminal(api: Api, session: string, job: string, screenLabel:
       clearTimeout(timer);
       try {
         const value = await api.request(
-          route('observeJob', { sessionId: session, jobId: job }, { after: screen.current.cursor }),
+          route('ObserveJob', { SessionId: session, JobId: job }, { After: screen.current.cursor }),
           undefined,
           {},
-          { bytes: ProtocolLimits.jobObservationBytes, signal: connection.signal },
+          { bytes: ProtocolLimits.JobObservationBytes, signal: connection.signal },
         );
         if (connection.signal.aborted) return;
         const frame = screen.current.accept(value, session, job),
           terminal = emulator.current!;
         if (frame.reset) terminal.reset();
-        terminal.resize(frame.view.size.columns, frame.view.size.rows);
+        terminal.resize(frame.view.Size.Columns, frame.view.Size.Rows);
         await new Promise<void>((resolve) => {
           if (frame.text) terminal.write(frame.text, resolve);
           else resolve();
@@ -106,12 +106,12 @@ export function useTerminal(api: Api, session: string, job: string, screenLabel:
         if (connection.signal.aborted) return;
         setVersion((value) => value + 1);
         setRunning(
-          frame.view.state === 'running' &&
-            !frame.view.cancelRequested &&
-            BigInt(frame.view.appliedSequence) >= acknowledged.current,
+          frame.view.State === 'Running' &&
+            !frame.view.CancelRequested &&
+            BigInt(frame.view.AppliedSequence) >= acknowledged.current,
         );
-        if (frame.view.state === 'running')
-          timer = setTimeout(() => void poll(), ProtocolLimits.terminalPollMilliseconds);
+        if (frame.view.State === 'Running')
+          timer = setTimeout(() => void poll(), ProtocolLimits.TerminalPollMilliseconds);
       } catch (error) {
         if (!connection.signal.aborted) {
           stopped = true;
@@ -147,9 +147,9 @@ export function useTerminal(api: Api, session: string, job: string, screenLabel:
       epoch = generation.current;
     try {
       const view = screen.current.view;
-      if (operation && !view) throw new Failure('submission.empty', 'Observe the terminal first');
-      const next = operation ? { identity: view!.identity, request: request(view!, operation) } : undefined;
-      const sequence = next?.request.sequence ?? journal.pending(session)?.mutation.request.sequence;
+      if (operation && !view) throw new Failure('Submission.Empty', 'Observe the terminal first');
+      const next = operation ? { identity: view!.Identity, request: request(view!, operation) } : undefined;
+      const sequence = next?.request.Sequence ?? journal.pending(session)?.mutation.request.Sequence;
       await journal.send(session, next);
       acknowledged.current = BigInt(sequence!);
       if (alive.current && generation.current === epoch) {

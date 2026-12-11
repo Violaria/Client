@@ -34,42 +34,42 @@ export function FileDiff({ diff, t }: { diff: string; t: Translate }) {
   );
 }
 export function FileChange({ preview, t }: { preview: ToolPreview; t: Translate }) {
-  if (preview.kind !== 'fileChange') return null;
-  const change = preview.fileChange;
+  if (preview.Kind !== 'FileChange') return null;
+  const change = preview.FileChange;
   return (
     <section className="file-change" aria-label={t('fileChange')}>
       <h4>
-        <code>{change.path}</code>
-        <LineCounts {...counted(change.diff)} />
+        <code>{change.Path}</code>
+        <LineCounts {...counted(change.Diff)} />
       </h4>
-      <FileDiff diff={change.diff} t={t} />
+      <FileDiff diff={change.Diff} t={t} />
       <details className="disclosure">
         <summary>SHA-256</summary>
         <p>
-          {t('fileBefore')}: <code>{change.beforeVersion}</code>
+          {t('fileBefore')}: <code>{change.BeforeVersion}</code>
         </p>
         <p>
-          <code>{change.beforeSha256 || '∅'}</code> → <code>{change.afterSha256}</code>
+          <code>{change.BeforeSha256 || '∅'}</code> → <code>{change.AfterSha256}</code>
         </p>
         <p>
-          {t('previewDigest')}: <code>{preview.digest}</code>
+          {t('previewDigest')}: <code>{preview.Digest}</code>
         </p>
       </details>
     </section>
   );
 }
 export function FileReceipt({ receipt, t }: { receipt: EffectReceipt; t: Translate }) {
-  if (receipt.kind !== 'fileChange') return null;
-  const change = receipt.fileChange;
+  if (receipt.Kind !== 'FileChange') return null;
+  const change = receipt.FileChange;
   return (
     <section className="file-receipt" aria-label={t('fileReceipt')}>
       <p>
-        {t('fileReceipt')} · {t(change.outcome === 'unchanged' ? 'fileUnchanged' : 'fileApplied')}
+        {t('fileReceipt')} · {t(change.Outcome === 'Unchanged' ? 'fileUnchanged' : 'fileApplied')}
       </p>
       <p>
-        {t('fileAfter')}: <code>{change.afterVersion}</code>
+        {t('fileAfter')}: <code>{change.AfterVersion}</code>
       </p>
-      <FileChange preview={change.preview} t={t} />
+      <FileChange preview={change.Preview} t={t} />
     </section>
   );
 }

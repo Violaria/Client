@@ -18,7 +18,7 @@ export function useArtifacts(api: Api, session: string, report: (error: unknown)
         'audio/wav': '.wav',
         'video/mp4': '.mp4',
       };
-      a.download = `${ref.id}${extensions[ref.mediaType] ?? '.bin'}`;
+      a.download = `${ref.Id}${extensions[ref.MediaType] ?? '.bin'}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {

@@ -42,30 +42,30 @@ export function ResearchCatalog({
             <div className="overview-tile">
               <span>{t('researchSessionTools')}</span>
               <strong>
-                <span className={catalog.sessionToolsAvailable ? 'tag good' : 'tag wait'}>
-                  {t(catalog.sessionToolsAvailable ? 'researchToolsOn' : 'researchToolsOff')}
+                <span className={catalog.SessionToolsAvailable ? 'tag good' : 'tag wait'}>
+                  {t(catalog.SessionToolsAvailable ? 'researchToolsOn' : 'researchToolsOff')}
                 </span>
               </strong>
-              <small>{t(catalog.sessionToolsAvailable ? 'researchToolsAvailable' : 'researchToolsUnavailable')}</small>
+              <small>{t(catalog.SessionToolsAvailable ? 'researchToolsAvailable' : 'researchToolsUnavailable')}</small>
             </div>
             <div className="overview-tile">
               <span>{t('researchProviderList')}</span>
-              <strong>{catalog.providers.length}</strong>
+              <strong>{catalog.Providers.length}</strong>
             </div>
             <div className="overview-tile">
               <span>{t('researchEgress')}</span>
-              <strong>{catalog.egressRefs.length}</strong>
+              <strong>{catalog.EgressRefs.length}</strong>
             </div>
           </div>
           <section className="overview-block">
             <h3>{t('researchProviderList')}</h3>
             <div className="card-grid">
-              {catalog.providers.map((provider) => (
-                <article key={provider.id} className="card">
-                  <h4>{provider.id}</h4>
+              {catalog.Providers.map((provider) => (
+                <article key={provider.Id} className="card">
+                  <h4>{provider.Id}</h4>
                   <details>
                     <summary>{t('researchParameters')}</summary>
-                    <pre>{JSON.stringify(provider.parametersSchema, null, 2)}</pre>
+                    <pre>{JSON.stringify(provider.ParametersSchema, null, 2)}</pre>
                   </details>
                 </article>
               ))}
@@ -73,9 +73,9 @@ export function ResearchCatalog({
           </section>
           <section className="overview-block">
             <h3>{t('researchEgress')}</h3>
-            {catalog.egressRefs.length ? (
+            {catalog.EgressRefs.length ? (
               <ul className="chips">
-                {catalog.egressRefs.map((ref) => (
+                {catalog.EgressRefs.map((ref) => (
                   <li key={ref} className="chip">
                     <code>{ref}</code>
                   </li>
@@ -88,7 +88,7 @@ export function ResearchCatalog({
           <section className="overview-block">
             <h3>{t('researchMedia')}</h3>
             <ul className="chips">
-              {catalog.mediaTypes.map((type) => (
+              {catalog.MediaTypes.map((type) => (
                 <li key={type} className="chip">
                   <code>{type}</code>
                 </li>

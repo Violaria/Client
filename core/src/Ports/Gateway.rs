@@ -4,178 +4,178 @@ use ArmillaryProtocol::{LimitRequestBytes, ValidateDocument};
 
 #[derive(Clone)]
 pub struct GatewayCommand {
-    pub operation: GatewayOperation,
-    pub input: Value,
+    pub Operation: GatewayOperation,
+    pub Input: Value,
 }
 impl std::fmt::Debug for GatewayCommand {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
+    fn fmt(&self, Formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        Formatter
             .debug_struct("GatewayCommand")
-            .field("operation", &self.operation)
+            .field("Operation", &self.Operation)
             .finish_non_exhaustive()
     }
 }
 impl GatewayCommand {
-    pub(super) async fn remote(self, client: &Transport::Client) -> Result<Value> {
-        let operation = self.operation;
-        ValidateDocument(operation.request(), &self.input)
-            .map_err(|_| Failure::new("request.invalid", "Invalid gateway request"))?;
-        if serde_json::to_vec(&self.input)
-            .map_err(|_| Failure::new("request.invalid", "Invalid gateway request"))?
+    pub(super) async fn Remote(self, Client: &Transport::Client) -> Result<Value> {
+        let Operation = self.Operation;
+        ValidateDocument(Operation.Request(), &self.Input)
+            .map_err(|_| Failure::New("Request.Invalid", "Invalid gateway request"))?;
+        if serde_json::to_vec(&self.Input)
+            .map_err(|_| Failure::New("Request.Invalid", "Invalid gateway request"))?
             .len() as u64
             > LimitRequestBytes
         {
-            return Err(Failure::new(
-                "request.tooLarge",
+            return Err(Failure::New(
+                "Request.TooLarge",
                 "Gateway request exceeds 1 MiB",
             ));
         }
-        let meta = client.discover().await?;
-        if !Feature::ModelGatewayManagement.providedBy(&meta)
-            || (operation == GatewayOperation::CredentialsWrite
-                && !Feature::ManagedModelCredentials.providedBy(&meta))
+        let Meta = Client.Discover().await?;
+        if !Feature::ModelGatewayManagement.ProvidedBy(&Meta)
+            || (Operation == GatewayOperation::CredentialsWrite
+                && !Feature::ManagedModelCredentials.ProvidedBy(&Meta))
         {
-            return Err(Failure::unsupported(
-                "gateway.unsupported",
+            return Err(Failure::Unsupported(
+                "Gateway.Unsupported",
                 "Host does not support this gateway operation",
             ));
         }
-        let value = client
-            .json(&operation.endpoint()?, Some(self.input.clone()), None, None)
+        let Value = Client
+            .Json(&Operation.Endpoint()?, Some(self.Input.clone()), None, None)
             .await
-            .map_err(|mut error| {
-                if operation == GatewayOperation::CredentialsWrite {
-                    error.details = "Credential write could not be confirmed".into();
-                    error.params = Box::new(json!({}));
+            .map_err(|mut Error| {
+                if Operation == GatewayOperation::CredentialsWrite {
+                    Error.Details = "Credential write could not be confirmed".into();
+                    Error.Params = Box::new(json!({}));
                 }
-                error
+                Error
             })?;
-        ValidateDocument(operation.response(), &value)
-            .map_err(|_| Failure::new("protocol.invalid", "Invalid gateway response"))?;
-        validateIdentity(operation, &self.input, &value)?;
-        Ok(value)
+        ValidateDocument(Operation.Response(), &Value)
+            .map_err(|_| Failure::New("Protocol.Invalid", "Invalid gateway response"))?;
+        ValidateIdentity(Operation, &self.Input, &Value)?;
+        Ok(Value)
     }
     #[cfg(feature = "embedded")]
-    pub(super) async fn embedded(self, host: &ArmillaryHost::Host) -> ArmillaryHost::Result<Value> {
-        host.gatewayOperation(super::OWNER, self.operation.name(), self.input)
+    pub(super) async fn Embedded(self, Host: &ArmillaryHost::Host) -> ArmillaryHost::Result<Value> {
+        Host.GatewayOperation(super::LocalOwner, self.Operation.Name(), self.Input)
             .await
     }
 }
 /// The revision a credential write expects when its request names none: the
 /// Protocol leaves `expectedRevision` optional for a credential never written.
-const UNWRITTEN_REVISION: u64 = 0;
+const UnwrittenRevision: u64 = 0;
 /// The position before the first item of an identifier-ordered list: the
 /// Protocol leaves `afterId` optional.
-const FIRST_ID: &str = "";
+const FirstId: &str = "";
 /// The position before the first usage record: the Protocol leaves
 /// `afterSequence` optional.
-const FIRST_SEQUENCE: u64 = 0;
+const FirstSequence: u64 = 0;
 /// Whether a page of configurations answers the list request: its items are
 /// of the requested kind and instance, ordered after the requested position,
 /// within the requested limit, and a next position is named only by a full page.
-fn listAgrees(operation: GatewayOperation, input: &Value, value: &Value) -> Result<bool> {
-    let limit = crate::Wire::number(input, "limit")?;
-    let items = crate::Wire::items(value, "items")?;
-    let kind = if operation == GatewayOperation::RostersList {
-        json!(ConfigurationKind::Bindings.name())
+fn ListAgrees(Operation: GatewayOperation, Input: &Value, Value: &Value) -> Result<bool> {
+    let Limit = crate::Wire::Number(Input, "Limit")?;
+    let Items = crate::Wire::Items(Value, "Items")?;
+    let Kind = if Operation == GatewayOperation::RostersList {
+        json!(ConfigurationKind::Bindings.Name())
     } else {
-        input["kind"].clone()
+        Input["Kind"].clone()
     };
-    let mut previous = input["afterId"].as_str().unwrap_or(FIRST_ID);
-    for item in items {
-        let id = crate::Wire::text(&item["value"], "id")?;
-        if id <= previous
-            || item["kind"] != kind
-            || input
-                .get("instance")
-                .is_some_and(|instance| &item["value"]["instance"] != instance)
+    let mut Previous = Input["AfterId"].as_str().unwrap_or(FirstId);
+    for Item in Items {
+        let Id = crate::Wire::Text(&Item["Value"], "Id")?;
+        if Id <= Previous
+            || Item["Kind"] != Kind
+            || Input
+                .get("Instance")
+                .is_some_and(|Instance| &Item["Value"]["Instance"] != Instance)
         {
             return Ok(false);
         }
-        previous = id;
+        Previous = Id;
     }
-    Ok(items.len() as u64 <= limit
-        && value
-            .get("nextId")
-            .is_none_or(|next| next.as_str() == Some(previous) && items.len() as u64 == limit))
+    Ok(Items.len() as u64 <= Limit
+        && Value
+            .get("NextId")
+            .is_none_or(|Next| Next.as_str() == Some(Previous) && Items.len() as u64 == Limit))
 }
 /// Whether a page of usage records answers the query: its records are
 /// consistent, ordered after the requested position, inside the requested
 /// period and filters, within the requested limit, and a next position is
 /// named only by a full page.
-fn usageAgrees(input: &Value, value: &Value) -> Result<bool> {
-    let limit = crate::Wire::number(input, "limit")?;
-    let from = crate::Wire::number(input, "fromUnixMs")?;
-    let until = crate::Wire::number(input, "untilUnixMs")?;
-    let items = crate::Wire::items(value, "items")?;
-    let mut previous = input["afterSequence"].as_u64().unwrap_or(FIRST_SEQUENCE);
-    for item in items {
-        let sequence = crate::Wire::number(item, "sequence")?;
-        let time = crate::Wire::number(&item["attempt"], "createdAtUnixMs")?;
-        let decision = &item["attempt"]["decision"];
-        let agrees = sequence > previous
-            && item["call"]["callId"] == item["attempt"]["callId"]
-            && item["call"]["callId"] == decision["callId"]
-            && item["attempt"]["attemptId"] == decision["attemptId"]
-            && item["call"]["consumer"] == decision["consumer"]
-            && time >= from
-            && time < until
-            && input
-                .get("instanceId")
-                .is_none_or(|id| &decision["target"]["instance"]["id"] == id)
-            && input
-                .get("consumer")
-                .is_none_or(|id| &item["call"]["consumer"] == id)
-            && input
-                .get("callId")
-                .is_none_or(|id| &item["call"]["callId"] == id)
-            && input
-                .get("state")
-                .is_none_or(|state| &item["attempt"]["state"] == state);
-        if !agrees {
+fn UsageAgrees(Input: &Value, Value: &Value) -> Result<bool> {
+    let Limit = crate::Wire::Number(Input, "Limit")?;
+    let From = crate::Wire::Number(Input, "FromUnixMs")?;
+    let Until = crate::Wire::Number(Input, "UntilUnixMs")?;
+    let Items = crate::Wire::Items(Value, "Items")?;
+    let mut Previous = Input["AfterSequence"].as_u64().unwrap_or(FirstSequence);
+    for Item in Items {
+        let Sequence = crate::Wire::Number(Item, "Sequence")?;
+        let Time = crate::Wire::Number(&Item["Attempt"], "CreatedAtUnixMs")?;
+        let Decision = &Item["Attempt"]["Decision"];
+        let Agrees = Sequence > Previous
+            && Item["Call"]["CallId"] == Item["Attempt"]["CallId"]
+            && Item["Call"]["CallId"] == Decision["CallId"]
+            && Item["Attempt"]["AttemptId"] == Decision["AttemptId"]
+            && Item["Call"]["Consumer"] == Decision["Consumer"]
+            && Time >= From
+            && Time < Until
+            && Input
+                .get("InstanceId")
+                .is_none_or(|Id| &Decision["Target"]["Instance"]["Id"] == Id)
+            && Input
+                .get("Consumer")
+                .is_none_or(|Id| &Item["Call"]["Consumer"] == Id)
+            && Input
+                .get("CallId")
+                .is_none_or(|Id| &Item["Call"]["CallId"] == Id)
+            && Input
+                .get("State")
+                .is_none_or(|State| &Item["Attempt"]["State"] == State);
+        if !Agrees {
             return Ok(false);
         }
-        previous = sequence;
+        Previous = Sequence;
     }
-    Ok(items.len() as u64 <= limit
-        && value
-            .get("nextSequence")
-            .is_none_or(|next| next.as_u64() == Some(previous) && items.len() as u64 == limit))
+    Ok(Items.len() as u64 <= Limit
+        && Value
+            .get("NextSequence")
+            .is_none_or(|Next| Next.as_u64() == Some(Previous) && Items.len() as u64 == Limit))
 }
-pub fn validateIdentity(operation: GatewayOperation, input: &Value, value: &Value) -> Result<()> {
-    let agrees = match operation {
-        GatewayOperation::CredentialsStatus => value["secretRef"] == input["secretRef"],
+pub fn ValidateIdentity(Operation: GatewayOperation, Input: &Value, Value: &Value) -> Result<()> {
+    let Agrees = match Operation {
+        GatewayOperation::CredentialsStatus => Value["SecretRef"] == Input["SecretRef"],
         GatewayOperation::CredentialsWrite => {
-            value["secretRef"] == input["secretRef"]
-                && value["operationId"] == input["operationId"]
-                && value["status"]["secretRef"] == input["secretRef"]
-                && value["appliedRevision"].as_u64()
-                    == input["expectedRevision"]
+            Value["SecretRef"] == Input["SecretRef"]
+                && Value["OperationId"] == Input["OperationId"]
+                && Value["Status"]["SecretRef"] == Input["SecretRef"]
+                && Value["AppliedRevision"].as_u64()
+                    == Input["ExpectedRevision"]
                         .as_u64()
-                        .unwrap_or(UNWRITTEN_REVISION)
+                        .unwrap_or(UnwrittenRevision)
                         .checked_add(1)
         }
         GatewayOperation::InstancesStatus
         | GatewayOperation::InstancesProbe
-        | GatewayOperation::HealthRead => value["instance"] == input["instance"],
+        | GatewayOperation::HealthRead => Value["Instance"] == Input["Instance"],
         GatewayOperation::CatalogRead | GatewayOperation::ConfigurationsRead => {
-            value["kind"] == input["kind"]
-                && value["value"]["id"] == input["reference"]["id"]
-                && value["value"]["revision"] == input["reference"]["revision"]
+            Value["Kind"] == Input["Kind"]
+                && Value["Value"]["Id"] == Input["Reference"]["Id"]
+                && Value["Value"]["Revision"] == Input["Reference"]["Revision"]
         }
         GatewayOperation::CatalogPublish | GatewayOperation::ConfigurationsPublish => {
-            value == &input["configuration"]
+            Value == &Input["Configuration"]
         }
         GatewayOperation::CatalogList
         | GatewayOperation::ConfigurationsList
-        | GatewayOperation::RostersList => listAgrees(operation, input, value)?,
-        GatewayOperation::UsageQuery => usageAgrees(input, value)?,
+        | GatewayOperation::RostersList => ListAgrees(Operation, Input, Value)?,
+        GatewayOperation::UsageQuery => UsageAgrees(Input, Value)?,
     };
-    if agrees {
+    if Agrees {
         Ok(())
     } else {
-        Err(Failure::new(
-            "protocol.identity",
+        Err(Failure::New(
+            "Protocol.Identity",
             "Gateway response belongs to another selection",
         ))
     }
@@ -185,89 +185,89 @@ pub fn validateIdentity(operation: GatewayOperation, input: &Value, value: &Valu
 mod Tests {
     use super::*;
     #[test]
-    fn usagePagesPreserveAttemptOwnershipAndFilterIdentity() {
-        let fixture: Value =
+    fn UsagePagesPreserveAttemptOwnershipAndFilterIdentity() {
+        let Fixture: Value =
             serde_json::from_str(include_str!("../../../testdata/gateway-usage.json")).unwrap();
-        ValidateDocument("GatewayUsagePage", &fixture).unwrap();
-        let input = json!({"fromUnixMs":1794182400000_u64,"untilUnixMs":1794268800000_u64,"limit":1,"instanceId":"accountA","consumer":"deferent.generate","callId":"call-evidence","state":"uncertain"});
-        validateIdentity(GatewayOperation::UsageQuery, &input, &fixture).unwrap();
-        for path in [
-            "/items/0/attempt/callId",
-            "/items/0/attempt/decision/callId",
-            "/items/0/attempt/decision/attemptId",
-            "/items/0/attempt/decision/consumer",
-            "/items/0/attempt/decision/target/instance/id",
+        ValidateDocument("GatewayUsagePage", &Fixture).unwrap();
+        let Input = json!({"FromUnixMs":1794182400000_u64,"UntilUnixMs":1794268800000_u64,"Limit":1,"InstanceId":"accountA","Consumer":"Deferent.Generate","CallId":"call-evidence","State":"Uncertain"});
+        ValidateIdentity(GatewayOperation::UsageQuery, &Input, &Fixture).unwrap();
+        for Path in [
+            "/Items/0/Attempt/CallId",
+            "/Items/0/Attempt/Decision/CallId",
+            "/Items/0/Attempt/Decision/AttemptId",
+            "/Items/0/Attempt/Decision/Consumer",
+            "/Items/0/Attempt/Decision/Target/Instance/Id",
         ] {
-            let mut wrong = fixture.clone();
-            *wrong.pointer_mut(path).unwrap() = json!("foreign");
+            let mut Wrong = Fixture.clone();
+            *Wrong.pointer_mut(Path).unwrap() = json!("foreign");
             assert_eq!(
-                validateIdentity(GatewayOperation::UsageQuery, &input, &wrong)
+                ValidateIdentity(GatewayOperation::UsageQuery, &Input, &Wrong)
                     .unwrap_err()
-                    .code,
-                "protocol.identity"
+                    .Code,
+                "Protocol.Identity"
             );
         }
     }
     #[test]
-    fn usageAndListPagesWithoutTheirRequiredPositionsAreProtocolFaults() {
-        let fixture: Value =
+    fn UsageAndListPagesWithoutTheirRequiredPositionsAreProtocolFaults() {
+        let Fixture: Value =
             serde_json::from_str(include_str!("../../../testdata/gateway-usage.json")).unwrap();
-        let input =
-            json!({"fromUnixMs":1794182400000_u64,"untilUnixMs":1794268800000_u64,"limit":1});
-        validateIdentity(GatewayOperation::UsageQuery, &input, &fixture).unwrap();
-        let invalid = |input: &Value, value: &Value| {
-            validateIdentity(GatewayOperation::UsageQuery, input, value)
+        let Input =
+            json!({"FromUnixMs":1794182400000_u64,"UntilUnixMs":1794268800000_u64,"Limit":1});
+        ValidateIdentity(GatewayOperation::UsageQuery, &Input, &Fixture).unwrap();
+        let Invalid = |Input: &Value, Value: &Value| {
+            ValidateIdentity(GatewayOperation::UsageQuery, Input, Value)
                 .unwrap_err()
-                .code
+                .Code
         };
-        for path in ["/items/0/sequence", "/items/0/attempt/createdAtUnixMs"] {
-            let (parent, member) = path.rsplit_once('/').unwrap();
-            let mut wrong = fixture.clone();
-            wrong
-                .pointer_mut(parent)
+        for Path in ["/Items/0/Sequence", "/Items/0/Attempt/CreatedAtUnixMs"] {
+            let (Parent, Member) = Path.rsplit_once('/').unwrap();
+            let mut Wrong = Fixture.clone();
+            Wrong
+                .pointer_mut(Parent)
                 .unwrap()
                 .as_object_mut()
                 .unwrap()
-                .remove(member);
-            assert_eq!(invalid(&input, &wrong), "protocol.invalid", "{path}");
+                .remove(Member);
+            assert_eq!(Invalid(&Input, &Wrong), "Protocol.Invalid", "{Path}");
         }
-        for member in ["limit", "fromUnixMs", "untilUnixMs"] {
-            let mut request = input.clone();
-            request.as_object_mut().unwrap().remove(member);
-            assert_eq!(invalid(&request, &fixture), "protocol.invalid", "{member}");
+        for Member in ["Limit", "FromUnixMs", "UntilUnixMs"] {
+            let mut Request = Input.clone();
+            Request.as_object_mut().unwrap().remove(Member);
+            assert_eq!(Invalid(&Request, &Fixture), "Protocol.Invalid", "{Member}");
         }
-        let list = json!({"kind":"routes","limit":2});
-        let page = json!({"items":[{"kind":"routes","value":{"id":"a"}},{"kind":"routes","value":{"id":"b"}}]});
-        validateIdentity(GatewayOperation::ConfigurationsList, &list, &page).unwrap();
-        let unnamed = json!({"items":[{"kind":"routes","value":{}}]});
+        let List = json!({"Kind":"Routes","Limit":2});
+        let Page = json!({"Items":[{"Kind":"Routes","Value":{"Id":"a"}},{"Kind":"Routes","Value":{"Id":"b"}}]});
+        ValidateIdentity(GatewayOperation::ConfigurationsList, &List, &Page).unwrap();
+        let Unnamed = json!({"Items":[{"Kind":"Routes","Value":{}}]});
         assert_eq!(
-            validateIdentity(GatewayOperation::ConfigurationsList, &list, &unnamed)
+            ValidateIdentity(GatewayOperation::ConfigurationsList, &List, &Unnamed)
                 .unwrap_err()
-                .code,
-            "protocol.invalid"
+                .Code,
+            "Protocol.Invalid"
         );
-        let unordered = json!({"items":[{"kind":"routes","value":{"id":"b"}},{"kind":"routes","value":{"id":"a"}}]});
+        let Unordered = json!({"Items":[{"Kind":"Routes","Value":{"Id":"b"}},{"Kind":"Routes","Value":{"Id":"a"}}]});
         assert_eq!(
-            validateIdentity(GatewayOperation::ConfigurationsList, &list, &unordered)
+            ValidateIdentity(GatewayOperation::ConfigurationsList, &List, &Unordered)
                 .unwrap_err()
-                .code,
-            "protocol.identity"
+                .Code,
+            "Protocol.Identity"
         );
     }
     #[test]
-    fn credentialPayloadIsRedactedAndForeignReceiptsAreRejected() {
-        let command = GatewayCommand {
-            operation: GatewayOperation::CredentialsWrite,
-            input: json!({"secretRef":"managed:a","operationId":"op","value":"never-in-debug","expectedRevision":2}),
+    fn CredentialPayloadIsRedactedAndForeignReceiptsAreRejected() {
+        let Command = GatewayCommand {
+            Operation: GatewayOperation::CredentialsWrite,
+            Input: json!({"SecretRef":"managed:a","OperationId":"op","Value":"never-in-debug","ExpectedRevision":2}),
         };
-        assert!(!format!("{:?}", Command::Gateway(command.clone())).contains("never-in-debug"));
-        let good = json!({"secretRef":"managed:a","operationId":"op","appliedRevision":3,"status":{"secretRef":"managed:a"}});
-        validateIdentity(command.operation, &command.input, &good).unwrap();
-        let mut wrong = good.clone();
-        wrong["operationId"] = json!("other");
-        assert!(validateIdentity(command.operation, &command.input, &wrong).is_err());
-        let mut wrong = good;
-        wrong["appliedRevision"] = json!(4);
-        assert!(validateIdentity(command.operation, &command.input, &wrong).is_err());
+        assert!(!format!("{:?}", Command::Gateway(Command.clone())).contains("never-in-debug"));
+        let Good = json!({"SecretRef":"managed:a","OperationId":"op","AppliedRevision":3,"Status":{"SecretRef":"managed:a"}});
+        ValidateIdentity(Command.Operation, &Command.Input, &Good).unwrap();
+        let mut Wrong = Good.clone();
+        Wrong["OperationId"] = json!("other");
+        assert!(ValidateIdentity(Command.Operation, &Command.Input, &Wrong).is_err());
+        let mut Wrong = Good;
+        Wrong["AppliedRevision"] = json!(4);
+        assert!(ValidateIdentity(Command.Operation, &Command.Input, &Wrong).is_err());
     }
 }

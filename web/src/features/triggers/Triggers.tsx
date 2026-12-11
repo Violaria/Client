@@ -23,35 +23,35 @@ function TriggerState({ t, triggers, blocked, current }: Shared & { current: Tri
   return (
     <section className="approval">
       <h2>
-        {current.definition.id} · {stateText(t, current.state)}
+        {current.Definition.Id} · {stateText(t, current.State)}
       </h2>
       <p>
-        {t('revision')}: {current.definition.revision}
+        {t('revision')}: {current.Definition.Revision}
       </p>
-      {current.nextDueUnixMs !== undefined && (
+      {current.NextDueUnixMs !== undefined && (
         <p>
-          {t('triggerNext')}: <time>{formatDate(current.nextDueUnixMs)}</time>
+          {t('triggerNext')}: <time>{formatDate(current.NextDueUnixMs)}</time>
         </p>
       )}
-      {current.error && (
+      {current.Error && (
         <p role="status">
-          <code>{current.error.code}</code> · {current.error.message}
+          <code>{current.Error.Code}</code> · {current.Error.Message}
         </p>
       )}
       <div className="actions">
         <button
-          disabled={blocked || current.state === 'deleted'}
-          onClick={() => void triggers.change(current.state === 'enabled' ? 'paused' : 'enabled')}
+          disabled={blocked || current.State === 'Deleted'}
+          onClick={() => void triggers.change(current.State === 'Enabled' ? 'Paused' : 'Enabled')}
         >
-          {current.state === 'enabled' ? t('triggerPause') : t('triggerEnable')}
+          {current.State === 'Enabled' ? t('triggerPause') : t('triggerEnable')}
         </button>
-        <button disabled={blocked || current.state !== 'paused'} onClick={triggers.revise}>
+        <button disabled={blocked || current.State !== 'Paused'} onClick={triggers.revise}>
           {t('triggerEdit')}
         </button>
         <button
-          disabled={blocked || current.state === 'deleted'}
+          disabled={blocked || current.State === 'Deleted'}
           onClick={() => {
-            if (confirm(t('triggerDeleteConfirm'))) void triggers.change('deleted');
+            if (confirm(t('triggerDeleteConfirm'))) void triggers.change('Deleted');
           }}
         >
           {t('triggerDelete')}
@@ -108,7 +108,7 @@ function DefinitionForm({
         void triggers.publish();
       }}
     >
-      <fieldset disabled={blocked || triggers.current?.state === 'deleted'}>
+      <fieldset disabled={blocked || triggers.current?.State === 'Deleted'}>
         <legend>{t('triggerPublish')}</legend>
         <div className="trigger-grid">
           {text('id', t('identifier'))}
@@ -117,14 +117,14 @@ function DefinitionForm({
             <Select
               value={`${draft.recipe}:${draft.recipeRevision}`}
               onChange={(event) => {
-                const recipe = recipes.find((item) => `${item.id}:${item.revision}` === event.target.value);
-                if (recipe) triggers.edit({ ...draft, recipe: recipe.id, recipeRevision: String(recipe.revision) });
+                const recipe = recipes.find((item) => `${item.Id}:${item.Revision}` === event.target.value);
+                if (recipe) triggers.edit({ ...draft, recipe: recipe.Id, recipeRevision: String(recipe.Revision) });
               }}
             >
               <option value=":1">—</option>
               {recipes.map((recipe) => (
-                <option key={`${recipe.id}:${recipe.revision}`} value={`${recipe.id}:${recipe.revision}`}>
-                  {recipe.id} · {recipe.revision}
+                <option key={`${recipe.Id}:${recipe.Revision}`} value={`${recipe.Id}:${recipe.Revision}`}>
+                  {recipe.Id} · {recipe.Revision}
                 </option>
               ))}
             </Select>
@@ -134,11 +134,11 @@ function DefinitionForm({
             ...workspaces.map((workspace) => [workspace, workspace] as [string, string]),
           ])}
           {select('schedule', t('triggerSchedule'), [
-            ['cron', t('triggerCron')],
-            ['event', t('triggerEventKind')],
+            ['Cron', t('triggerCron')],
+            ['Event', t('triggerEventKind')],
           ])}
         </div>
-        {draft.schedule === 'cron' ? (
+        {draft.schedule === 'Cron' ? (
           <div className="trigger-grid">
             {text('expression', t('triggerExpression'))}
             {text('timezone', t('triggerTimezone'))}
@@ -160,9 +160,9 @@ function DefinitionForm({
               {t('triggerRecurring')}
             </label>
             {select('missed', t('triggerMissed'), [
-              ['skip', t('triggerSkip')],
-              ['once', t('triggerOnce')],
-              ['review', t('triggerReview')],
+              ['Skip', t('triggerSkip')],
+              ['Once', t('triggerOnce')],
+              ['Review', t('triggerReview')],
             ])}
             {text('grace', t('triggerGrace'))}
             {text('jitter', t('triggerJitter'))}
@@ -174,10 +174,10 @@ function DefinitionForm({
           </>
         )}
         {select('action', t('triggerAction'), [
-          ['prompt', t('triggerPrompt')],
-          ['workflow', t('triggerWorkflow')],
+          ['Prompt', t('triggerPrompt')],
+          ['Workflow', t('triggerWorkflow')],
         ])}
-        {draft.action === 'prompt' ? (
+        {draft.action === 'Prompt' ? (
           text('input', t('triggerPrompt'), true)
         ) : (
           <>
@@ -185,7 +185,7 @@ function DefinitionForm({
             {text('workflowInput', t('workflowInput') + ' (JSON)', true)}
           </>
         )}
-        {draft.schedule === 'event' && (
+        {draft.schedule === 'Event' && (
           <label>
             <input
               type="checkbox"
@@ -197,8 +197,8 @@ function DefinitionForm({
         )}
         <div className="trigger-grid">
           {select('overlap', t('triggerOverlap'), [
-            ['defer', t('triggerDefer')],
-            ['skip', t('triggerSkip')],
+            ['Defer', t('triggerDefer')],
+            ['Skip', t('triggerSkip')],
           ])}
           <div className="trigger-expiry">
             <label className="config-check">
@@ -228,15 +228,15 @@ function DefinitionForm({
         </div>
         {triggers.conflict && (
           <aside className="config-pending" role="status">
-            <p>{t('revisionConflict', { target: draft.id })}</p>
+            <p>{t('revisionConflict', { Target: draft.id })}</p>
             <button type="button" onClick={() => void triggers.rebase()}>
               {t('rebaseDraft')}
             </button>
           </aside>
         )}
         <div className="actions">
-          <button disabled={triggers.current?.state === 'enabled'}>{t('triggerPublish')}</button>
-          {draft.schedule === 'cron' && (
+          <button disabled={triggers.current?.State === 'Enabled'}>{t('triggerPublish')}</button>
+          {draft.schedule === 'Cron' && (
             <button type="button" onClick={() => void triggers.inspect()}>
               {t('triggerPreview')}
             </button>
@@ -253,13 +253,13 @@ function SchedulePreview({ t, preview }: { t: Translate; preview: NonNullable<Co
     <section>
       <h2>{t('triggerPreview')}</h2>
       <ol>
-        {preview.occurrences.map((occurrence) => (
-          <li key={occurrence.nominalUnixMs}>
-            <time>{formatDate(occurrence.dueUnixMs)}</time>
+        {preview.Occurrences.map((occurrence) => (
+          <li key={occurrence.NominalUnixMs}>
+            <time>{formatDate(occurrence.DueUnixMs)}</time>
           </li>
         ))}
       </ol>
-      <small>IANA {preview.timezoneDatabaseVersion}</small>
+      <small>IANA {preview.TimezoneDatabaseVersion}</small>
     </section>
   );
 }
@@ -273,7 +273,7 @@ function EventDelivery({ t, triggers, blocked, current }: Shared & { current: Tr
         void triggers.deliver();
       }}
     >
-      <fieldset disabled={blocked || current.state !== 'enabled'}>
+      <fieldset disabled={blocked || current.State !== 'Enabled'}>
         <legend>{t('triggerEvent')}</legend>
         <label>
           {t('workflowSignalKey')}
@@ -304,44 +304,44 @@ function FireHistory({ t, triggers, blocked, open }: Shared & { open: (session: 
   return (
     <section>
       <h2>{t('triggerHistory')}</h2>
-      {triggers.history.items.length === 0 && <p>{t('triggerEmpty')}</p>}
-      {triggers.history.items.map((fire) => (
-        <article className="approval" key={fire.id}>
-          <h3>{stateText(t, fire.state)}</h3>
-          <code>{fire.id}</code>
+      {triggers.history.Items.length === 0 && <p>{t('triggerEmpty')}</p>}
+      {triggers.history.Items.map((fire) => (
+        <article className="approval" key={fire.Id}>
+          <h3>{stateText(t, fire.State)}</h3>
+          <code>{fire.Id}</code>
           <button disabled={triggers.busy} onClick={() => void triggers.detail(fire)}>
             {t('details')}
           </button>
           <p>
-            <time>{formatDate(fire.nominalUnixMs)}</time> · {t('revision')} {fire.revision}
+            <time>{formatDate(fire.NominalUnixMs)}</time> · {t('revision')} {fire.Revision}
           </p>
-          <code>{fire.occurrenceKey}</code>
-          {fire.state === 'submitted' && <p>{t('triggerAccepted')}</p>}
-          {fire.error && (
+          <code>{fire.OccurrenceKey}</code>
+          {fire.State === 'Submitted' && <p>{t('triggerAccepted')}</p>}
+          {fire.Error && (
             <p>
-              <code>{fire.error.code}</code> · {fire.error.message}
+              <code>{fire.Error.Code}</code> · {fire.Error.Message}
             </p>
           )}
-          {fire.run && <p>Run: {stateText(t, fire.run.state)}</p>}
-          {fire.jobs?.map((job) => (
-            <p key={job.id}>
-              Job {job.id}: {stateText(t, job.state)}
+          {fire.Run && <p>Run: {stateText(t, fire.Run.State)}</p>}
+          {fire.Jobs?.map((job) => (
+            <p key={job.Id}>
+              Job {job.Id}: {stateText(t, job.State)}
             </p>
           ))}
-          {fire.sessionId && <button onClick={() => open(fire.sessionId!)}>{t('triggerOpen')}</button>}
-          {fire.state === 'missed' && (
+          {fire.SessionId && <button onClick={() => open(fire.SessionId!)}>{t('triggerOpen')}</button>}
+          {fire.State === 'Missed' && (
             <div className="actions">
-              <button disabled={blocked} onClick={() => void triggers.decide(fire, 'run')}>
+              <button disabled={blocked} onClick={() => void triggers.decide(fire, 'Run')}>
                 {t('triggerRun')}
               </button>
-              <button disabled={blocked} onClick={() => void triggers.decide(fire, 'skip')}>
+              <button disabled={blocked} onClick={() => void triggers.decide(fire, 'Skip')}>
                 {t('triggerSkip')}
               </button>
             </div>
           )}
         </article>
       ))}
-      {triggers.history.nextCursor && (
+      {triggers.history.NextCursor && (
         <button disabled={triggers.busy} onClick={() => void triggers.page()}>
           {t('triggerMore')}
         </button>
@@ -384,15 +384,15 @@ export function Triggers({
         add={{ label: t('triggerNew'), select: () => void triggers.select('new') }}
         rows={[
           ...triggers.items,
-          ...(triggers.current && !triggers.items.some((item) => item.definition.id === triggers.current!.definition.id)
+          ...(triggers.current && !triggers.items.some((item) => item.Definition.Id === triggers.current!.Definition.Id)
             ? [triggers.current]
             : []),
         ].map((item) => ({
-          key: item.definition.id,
-          label: item.definition.id,
-          badge: stateText(t, item.state),
-          current: triggers.book?.active === item.definition.id,
-          select: () => void triggers.select(item.definition.id),
+          key: item.Definition.Id,
+          label: item.Definition.Id,
+          badge: stateText(t, item.State),
+          current: triggers.book?.active === item.Definition.Id,
+          select: () => void triggers.select(item.Definition.Id),
         }))}
       />
       <div className="trigger-editor">
@@ -411,7 +411,7 @@ export function Triggers({
         {triggers.current && <TriggerState {...shared} current={triggers.current} />}
         <DefinitionForm {...shared} recipes={recipes} workspaces={workspaces} />
         {triggers.preview && <SchedulePreview t={t} preview={triggers.preview} />}
-        {triggers.current?.definition.schedule.kind === 'event' && (
+        {triggers.current?.Definition.Schedule.Kind === 'Event' && (
           <EventDelivery {...shared} current={triggers.current} />
         )}
         {triggers.current && <FireHistory {...shared} open={open} />}

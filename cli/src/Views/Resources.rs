@@ -1,64 +1,64 @@
 //! Resource views shared by command output and the terminal workbench.
-use super::{cell, header, reference};
+use super::{Cell, Header, Reference};
 use crate::{
     Locale,
     Messages::Message as M,
-    Present::{Detail, Role, Row, Table, Text, dim, plain, record, span, state},
+    Present::{Detail, Dim, Plain, Record, Role, Row, Span, State, Table, Text},
     Research::{View, ViewKind},
     Transport::Result,
-    Wire::{items, number, optionalText, pretty, text},
+    Wire::{Items, Number, OptionalText, Pretty, Text},
 };
 use serde_json::Value;
 
-fn appendTable(
-    output: &mut Text,
-    table: &Table,
-    empty: M<'_>,
-    locale: &Locale,
-    limit: Option<usize>,
+fn AppendTable(
+    Output: &mut Text,
+    Table: &Table,
+    Empty: M<'_>,
+    Locale: &Locale,
+    Limit: Option<usize>,
 ) {
-    if table.len() == 0 {
-        output.row(vec![dim(locale.t(empty))]);
+    if Table.Len() == 0 {
+        Output.Row(vec![Dim(Locale.T(Empty))]);
     } else {
-        output.table(table, limit).summary(locale.t(M::ListTotal {
-            total: &table.len().to_string(),
+        Output.Table(Table, Limit).Summary(Locale.T(M::ListTotal {
+            Total: &Table.Len().to_string(),
         }));
     }
 }
 
-fn cursor(output: &mut Text, label: M<'_>, value: Option<&Value>, locale: &Locale) {
-    if let Some(value) = value.filter(|value| !value.is_null()) {
-        output.row(vec![
-            dim(locale.t(label)),
-            plain("  "),
-            plain(display(value)),
+fn Cursor(Output: &mut Text, Label: M<'_>, Value: Option<&Value>, Locale: &Locale) {
+    if let Some(Value) = Value.filter(|Value| !Value.is_null()) {
+        Output.Row(vec![
+            Dim(Locale.T(Label)),
+            Plain("  "),
+            Plain(Display(Value)),
         ]);
     }
 }
 
-fn display(value: &Value) -> String {
-    match value {
-        Value::String(text) => text.clone(),
+fn Display(Value: &Value) -> String {
+    match Value {
+        Value::String(Text) => Text.clone(),
         Value::Null => "—".into(),
-        other => other.to_string(),
+        Other => Other.to_string(),
     }
 }
 
-fn stateCell(value: &Value, locale: &Locale) -> Row {
-    if let Some(name) = value.as_str() {
-        state(locale, name)
+fn StateCell(Value: &Value, Locale: &Locale) -> Row {
+    if let Some(Name) = Value.as_str() {
+        State(Locale, Name)
     } else {
-        vec![dim(locale.t(M::ValueNone))]
+        vec![Dim(Locale.T(M::ValueNone))]
     }
 }
 
-pub fn agents(value: &Value, locale: &Locale, limit: Option<usize>) -> Result<Text> {
-    let Some(entries) = value["items"].as_array() else {
-        return agentDetail(value, locale);
+pub fn Agents(Value: &Value, Locale: &Locale, Limit: Option<usize>) -> Result<Text> {
+    let Some(Entries) = Value["Items"].as_array() else {
+        return AgentDetail(Value, Locale);
     };
-    let mut output = Text::lines(&locale.t(M::AgentHelp));
-    let mut table = header(
-        locale,
+    let mut Output = Text::Lines(&Locale.T(M::AgentHelp));
+    let mut Table = Header(
+        Locale,
         [
             M::ColumnItem,
             M::ColumnName,
@@ -66,223 +66,223 @@ pub fn agents(value: &Value, locale: &Locale, limit: Option<usize>) -> Result<Te
             M::ColumnState,
         ],
     );
-    for item in entries {
-        let identity = &item["identity"];
-        let (id, name) = if identity.is_object() {
-            let name = match identity["name"].as_str() {
-                Some(name) => name,
-                None => text(identity, "alias")?,
+    for Item in Entries {
+        let Identity = &Item["Identity"];
+        let (Id, Name) = if Identity.is_object() {
+            let Name = match Identity["Name"].as_str() {
+                Some(Name) => Name,
+                None => Text(Identity, "Alias")?,
             };
-            (text(identity, "id")?, name)
+            (Text(Identity, "Id")?, Name)
         } else {
-            (text(item, "id")?, optionalText(item, "kind"))
+            (Text(Item, "Id")?, OptionalText(Item, "Kind"))
         };
-        let execution = &item["execution"];
-        let status = if execution.is_object() {
-            &execution["state"]
+        let Execution = &Item["Execution"];
+        let Condition = if Execution.is_object() {
+            &Execution["State"]
         } else {
-            &item["state"]
+            &Item["State"]
         };
-        table.push(vec![
-            cell(id),
-            cell(name),
-            cell(display(match item.get("execution") {
-                Some(execution) => &execution["id"],
-                None => &item["id"],
+        Table.Push(vec![
+            Cell(Id),
+            Cell(Name),
+            Cell(Display(match Item.get("Execution") {
+                Some(Execution) => &Execution["Id"],
+                None => &Item["Id"],
             })),
-            stateCell(status, locale),
+            StateCell(Condition, Locale),
         ]);
     }
-    appendTable(&mut output, &table, M::AgentEmptyList, locale, limit);
-    cursor(&mut output, M::After, value.get("nextCursor"), locale);
-    for item in entries {
-        if item.get("identity").is_some()
-            || item.get("budget").is_some()
-            || item.get("preview").is_some()
+    AppendTable(&mut Output, &Table, M::AgentEmptyList, Locale, Limit);
+    Cursor(&mut Output, M::After, Value.get("NextCursor"), Locale);
+    for Item in Entries {
+        if Item.get("Identity").is_some()
+            || Item.get("Budget").is_some()
+            || Item.get("Preview").is_some()
         {
-            output.blank().append(agentDetail(item, locale)?);
+            Output.Blank().Append(AgentDetail(Item, Locale)?);
         }
     }
-    output.blank().line(locale.t(M::AgentCommands));
-    Ok(output)
+    Output.Blank().Line(Locale.T(M::AgentCommands));
+    Ok(Output)
 }
 
-fn agentDetail(value: &Value, locale: &Locale) -> Result<Text> {
-    let mut output = Text::default();
-    let mut fields = Detail::default();
-    if let Some(identity) = value.get("identity") {
-        fields
-            .text(locale.t(M::ColumnItem), text(identity, "id")?)
-            .text(
-                locale.t(M::ColumnName),
-                match identity["name"].as_str() {
-                    Some(name) => name,
-                    None => text(identity, "alias")?,
+fn AgentDetail(Value: &Value, Locale: &Locale) -> Result<Text> {
+    let mut Output = Text::default();
+    let mut Fields = Detail::default();
+    if let Some(Identity) = Value.get("Identity") {
+        Fields
+            .Text(Locale.T(M::ColumnItem), Text(Identity, "Id")?)
+            .Text(
+                Locale.T(M::ColumnName),
+                match Identity["Name"].as_str() {
+                    Some(Name) => Name,
+                    None => Text(Identity, "Alias")?,
                 },
             )
-            .text(
-                locale.t(M::AgentParent),
-                display(&identity["parentAgentId"]),
+            .Text(
+                Locale.T(M::AgentParent),
+                Display(&Identity["ParentAgentId"]),
             )
-            .text(
-                locale.t(M::AgentDefinition),
-                reference(&identity["definition"])?,
+            .Text(
+                Locale.T(M::AgentDefinition),
+                Reference(&Identity["Definition"])?,
             );
     }
-    let execution = match value.get("execution") {
-        Some(execution) => execution,
-        None => value,
+    let Execution = match Value.get("Execution") {
+        Some(Execution) => Execution,
+        None => Value,
     };
-    if execution.get("budget").is_some() {
-        let usage = &execution["usage"];
-        let allocated = ["ownTokens", "reservedTokens", "delegatedTokens"]
+    if Execution.get("Budget").is_some() {
+        let Usage = &Execution["Usage"];
+        let Allocated = ["OwnTokens", "ReservedTokens", "DelegatedTokens"]
             .into_iter()
-            .try_fold(0u128, |total, key| {
-                number(usage, key).map(|count| total + u128::from(count))
+            .try_fold(0u128, |Total, Key| {
+                Number(Usage, Key).map(|Count| Total + u128::from(Count))
             })?;
-        fields
-            .text(locale.t(M::AgentExecution), text(execution, "id")?)
-            .push(
-                locale.t(M::ColumnState),
-                state(locale, text(execution, "state")?),
+        Fields
+            .Text(Locale.T(M::AgentExecution), Text(Execution, "Id")?)
+            .Push(
+                Locale.T(M::ColumnState),
+                State(Locale, Text(Execution, "State")?),
             )
-            .text(locale.t(M::AgentParent), display(&execution["origin"]))
-            .text(
-                locale.t(M::AgentMode),
-                locale.t(if execution["mode"] == "foreground" {
+            .Text(Locale.T(M::AgentParent), Display(&Execution["Origin"]))
+            .Text(
+                Locale.T(M::AgentMode),
+                Locale.T(if Execution["Mode"] == "Foreground" {
                     M::AgentForeground
                 } else {
                     M::AgentBackground
                 }),
             )
-            .text(locale.t(M::AgentDeadline), text(execution, "deadlineAt")?)
-            .text(
-                locale.t(M::AgentBudget),
-                format!("{allocated} / {}", execution["budget"]["maxOutputTokens"]),
+            .Text(Locale.T(M::AgentDeadline), Text(Execution, "DeadlineAt")?)
+            .Text(
+                Locale.T(M::AgentBudget),
+                format!("{Allocated} / {}", Execution["Budget"]["MaxOutputTokens"]),
             )
-            .text(
-                locale.t(M::AgentTurns),
-                format!("{} / {}", usage["turns"], execution["budget"]["maxTurns"]),
+            .Text(
+                Locale.T(M::AgentTurns),
+                format!("{} / {}", Usage["Turns"], Execution["Budget"]["MaxTurns"]),
             );
-        if let Some(checkpoint) = execution.get("compaction") {
-            fields.text(
-                locale.t(M::AgentCompaction),
-                crate::Context::compactionDetail(checkpoint, locale)?,
+        if let Some(Checkpoint) = Execution.get("Compaction") {
+            Fields.Text(
+                Locale.T(M::AgentCompaction),
+                crate::Context::CompactionDetail(Checkpoint, Locale)?,
             );
         }
-        if let Some(error) = execution.get("error") {
-            fields.text(locale.t(M::ColumnReason), display(&error["code"]));
+        if let Some(Error) = Execution.get("Error") {
+            Fields.Text(Locale.T(M::ColumnReason), Display(&Error["Code"]));
         }
-        output.rows(fields.rows());
-        if let Some(text) = execution["resultText"].as_str() {
-            output.append(Text::lines(text));
+        Output.Rows(Fields.Rows());
+        if let Some(Text) = Execution["ResultText"].as_str() {
+            Output.Append(Text::Lines(Text));
         }
-    } else if let Some(kind) = value["kind"].as_str() {
-        fields
-            .text(
-                locale.t(M::ColumnKind),
-                locale.t(if kind == "model" {
+    } else if let Some(Kind) = Value["Kind"].as_str() {
+        Fields
+            .Text(
+                Locale.T(M::ColumnKind),
+                Locale.T(if Kind == "Model" {
                     M::ActivityModel
                 } else {
                     M::ActivityTool
                 }),
             )
-            .text(locale.t(M::ColumnItem), text(value, "id")?)
-            .push(
-                locale.t(M::ColumnState),
-                state(locale, text(value, "state")?),
+            .Text(Locale.T(M::ColumnItem), Text(Value, "Id")?)
+            .Push(
+                Locale.T(M::ColumnState),
+                State(Locale, Text(Value, "State")?),
             );
-        output.rows(fields.rows()).append(record(value));
-        if let Some(preview) = crate::Effects::preview(&value["preview"], locale)? {
-            output.append(Text::lines(&preview));
+        Output.Rows(Fields.Rows()).Append(Record(Value));
+        if let Some(Preview) = crate::Effects::Preview(&Value["Preview"], Locale)? {
+            Output.Append(Text::Lines(&Preview));
         }
-    } else if value.get("identity").is_some() {
-        output.rows(fields.rows());
+    } else if Value.get("Identity").is_some() {
+        Output.Rows(Fields.Rows());
     } else {
-        if value.get("pending").is_some() {
-            output.line(locale.t(M::AgentPending));
+        if Value.get("Pending").is_some() {
+            Output.Line(Locale.T(M::AgentPending));
         }
-        output.append(record(value));
+        Output.Append(Record(Value));
     }
-    Ok(output)
+    Ok(Output)
 }
 
-pub fn crons(value: &Value, locale: &Locale, limit: Option<usize>) -> Result<Text> {
-    let mut output = Text::lines(&locale.t(M::CronHelp));
-    let mut details = Text::default();
-    if let Some(pending) = value.get("pending") {
-        output
-            .heading(locale.t(M::CronPending))
-            .append(record(pending));
+pub fn Crons(Value: &Value, Locale: &Locale, Limit: Option<usize>) -> Result<Text> {
+    let mut Output = Text::Lines(&Locale.T(M::CronHelp));
+    let mut Details = Text::default();
+    if let Some(Pending) = Value.get("Pending") {
+        Output
+            .Heading(Locale.T(M::CronPending))
+            .Append(Record(Pending));
     }
-    let mut schedules = header(
-        locale,
+    let mut Schedules = Header(
+        Locale,
         [M::ColumnItem, M::ColumnState, M::ColumnKind, M::CronNext],
     );
-    let mut fires = header(locale, [M::ColumnItem, M::InputId, M::CronNominal]);
-    let entries = ["items", "recent"]
+    let mut Fires = Header(Locale, [M::ColumnItem, M::InputId, M::CronNominal]);
+    let Entries = ["Items", "Recent"]
         .into_iter()
-        .flat_map(|key| value[key].as_array().into_iter().flatten());
-    let entries = entries.chain(value.get("id").map(|_| value));
-    for entry in entries {
-        let id = text(entry, "id")?;
-        if let Some(request) = entry.get("request") {
-            let when = format!(
+        .flat_map(|Key| Value[Key].as_array().into_iter().flatten());
+    let Entries = Entries.chain(Value.get("Id").map(|_| Value));
+    for Entry in Entries {
+        let Id = Text(Entry, "Id")?;
+        if let Some(Request) = Entry.get("Request") {
+            let When = format!(
                 "{} · {}",
-                text(request, "cron")?,
-                text(request, "timezone")?
+                Text(Request, "Cron")?,
+                Text(Request, "Timezone")?
             );
-            schedules.push(vec![
-                cell(id),
-                state(locale, text(entry, "state")?),
-                cell(when),
-                cell(display(&entry["nextDueUnixMs"])),
+            Schedules.Push(vec![
+                Cell(Id),
+                State(Locale, Text(Entry, "State")?),
+                Cell(When),
+                Cell(Display(&Entry["NextDueUnixMs"])),
             ]);
-            let mut detail = Detail::default();
-            detail.text(locale.t(M::ColumnItem), id).text(
-                locale.t(M::ColumnKind),
-                locale.t(if entry["durable"] == true {
+            let mut Detail = Detail::default();
+            Detail.Text(Locale.T(M::ColumnItem), Id).Text(
+                Locale.T(M::ColumnKind),
+                Locale.T(if Entry["Durable"] == true {
                     M::CronDurable
                 } else {
                     M::CronHostLifetime
                 }),
             );
-            details
-                .blank()
-                .rows(detail.rows())
-                .append(Text::lines(text(request, "prompt")?));
+            Details
+                .Blank()
+                .Rows(Detail.Rows())
+                .Append(Text::Lines(Text(Request, "Prompt")?));
         } else {
-            fires.push(vec![
-                cell(id),
-                cell(text(entry, "inputId")?),
-                cell(display(&entry["nominalUnixMs"])),
+            Fires.Push(vec![
+                Cell(Id),
+                Cell(Text(Entry, "InputId")?),
+                Cell(Display(&Entry["NominalUnixMs"])),
             ]);
         }
-        if let Some(error) = entry.get("error") {
-            details.row(vec![span(text(error, "code")?, Role::Bad)]);
+        if let Some(Error) = Entry.get("Error") {
+            Details.Row(vec![Span(Text(Error, "Code")?, Role::Bad)]);
         }
     }
-    if schedules.len() > 0 {
-        output.heading(locale.t(M::Crons)).table(&schedules, limit);
+    if Schedules.Len() > 0 {
+        Output.Heading(Locale.T(M::Crons)).Table(&Schedules, Limit);
     }
-    if fires.len() > 0 {
-        output.heading(locale.t(M::CronFires)).table(&fires, limit);
+    if Fires.Len() > 0 {
+        Output.Heading(Locale.T(M::CronFires)).Table(&Fires, Limit);
     }
-    if schedules.len() + fires.len() == 0 && value.get("pending").is_none() {
-        output.line(locale.t(M::CronEmpty));
+    if Schedules.Len() + Fires.Len() == 0 && Value.get("Pending").is_none() {
+        Output.Line(Locale.T(M::CronEmpty));
     }
-    output.append(details);
-    cursor(&mut output, M::Before, value.get("before"), locale);
-    output.blank().line(locale.t(M::CronCommands));
-    Ok(output)
+    Output.Append(Details);
+    Cursor(&mut Output, M::Before, Value.get("Before"), Locale);
+    Output.Blank().Line(Locale.T(M::CronCommands));
+    Ok(Output)
 }
 
-pub fn hooks(value: &Value, locale: &Locale, limit: Option<usize>) -> Result<Text> {
+pub fn Hooks(Value: &Value, Locale: &Locale, Limit: Option<usize>) -> Result<Text> {
     use ArmillaryProtocol::HookEvent;
-    let hooks: ArmillaryProtocol::HookList = crate::Wire::decode(value)?;
-    let mut output = Text::default();
-    let mut table = header(
-        locale,
+    let Hooks: ArmillaryProtocol::HookList = crate::Wire::Decode(Value)?;
+    let mut Output = Text::default();
+    let mut Table = Header(
+        Locale,
         [
             M::ColumnItem,
             M::ColumnVersion,
@@ -292,74 +292,74 @@ pub fn hooks(value: &Value, locale: &Locale, limit: Option<usize>) -> Result<Tex
             M::CommandTimeout,
         ],
     );
-    for item in hooks.items {
-        table.push(vec![
-            cell(item.hook),
-            cell(item.version),
-            cell(locale.t(crate::Hooks::eventLabel(&item.event))),
-            cell(match (item.event, item.tools) {
-                (_, Some(tools)) => tools.join(", "),
-                (HookEvent::PreToolUse | HookEvent::PostToolUse, None) => locale.t(M::HookAllTools),
+    for Item in Hooks.Items {
+        Table.Push(vec![
+            Cell(Item.Hook),
+            Cell(Item.Version),
+            Cell(Locale.T(crate::Hooks::EventLabel(&Item.Event))),
+            Cell(match (Item.Event, Item.Tools) {
+                (_, Some(Tools)) => Tools.join(", "),
+                (HookEvent::PreToolUse | HookEvent::PostToolUse, None) => Locale.T(M::HookAllTools),
                 _ => "—".into(),
             }),
-            cell(item.workspaces.join(", ")),
-            cell(item.timeoutSeconds.to_string()),
+            Cell(Item.Workspaces.join(", ")),
+            Cell(Item.TimeoutSeconds.to_string()),
         ]);
     }
-    appendTable(&mut output, &table, M::HookEmpty, locale, limit);
-    Ok(output)
+    AppendTable(&mut Output, &Table, M::HookEmpty, Locale, Limit);
+    Ok(Output)
 }
 
-pub fn permissionRules(value: &Value, locale: &Locale, limit: Option<usize>) -> Result<Text> {
-    let mut output = Text::default();
-    let mut table = header(
-        locale,
+pub fn PermissionRules(Value: &Value, Locale: &Locale, Limit: Option<usize>) -> Result<Text> {
+    let mut Output = Text::default();
+    let mut Table = Header(
+        Locale,
         [
             M::PermissionRuleCovers,
             M::PermissionRuleScope,
             M::ColumnItem,
         ],
     );
-    for item in crate::PermissionRules::list(value)?.items {
-        table.push(vec![
-            cell(crate::PermissionRules::label(&item.rule, locale)),
-            cell(match &item.sessionId {
-                Some(session) => format!("{} · {session}", item.workspaceId),
-                None => item.workspaceId,
+    for Item in crate::PermissionRules::List(Value)?.Items {
+        Table.Push(vec![
+            Cell(crate::PermissionRules::Label(&Item.Rule, Locale)),
+            Cell(match &Item.SessionId {
+                Some(Session) => format!("{} · {Session}", Item.WorkspaceId),
+                None => Item.WorkspaceId,
             }),
-            cell(item.id),
+            Cell(Item.Id),
         ]);
     }
-    appendTable(&mut output, &table, M::PermissionRuleEmpty, locale, limit);
-    Ok(output)
+    AppendTable(&mut Output, &Table, M::PermissionRuleEmpty, Locale, Limit);
+    Ok(Output)
 }
 
-pub fn mcp(value: &Value, locale: &Locale, limit: Option<usize>) -> Result<Text> {
-    let mut output = Text::lines(&locale.t(M::McpProbeNote));
-    if value.get("serverId").is_some() {
-        let discovery: ArmillaryProtocol::McpDiscovery = crate::Wire::decode(value)?;
-        let mut detail = Detail::default();
-        detail
-            .text(locale.t(M::ColumnItem), &discovery.serverId)
-            .text(locale.t(M::ColumnProtocol), &discovery.protocolVersion);
-        if let Some(info) = discovery.serverInfo {
-            detail
-                .text(locale.t(M::ColumnName), info.name)
-                .text(locale.t(M::ColumnVersion), info.version);
+pub fn Mcp(Value: &Value, Locale: &Locale, Limit: Option<usize>) -> Result<Text> {
+    let mut Output = Text::Lines(&Locale.T(M::McpProbeNote));
+    if Value.get("ServerId").is_some() {
+        let Discovery: ArmillaryProtocol::McpDiscovery = crate::Wire::Decode(Value)?;
+        let mut Detail = Detail::default();
+        Detail
+            .Text(Locale.T(M::ColumnItem), &Discovery.ServerId)
+            .Text(Locale.T(M::ColumnProtocol), &Discovery.ProtocolVersion);
+        if let Some(Info) = Discovery.ServerInfo {
+            Detail
+                .Text(Locale.T(M::ColumnName), Info.Name)
+                .Text(Locale.T(M::ColumnVersion), Info.Version);
         }
-        output.rows(detail.rows());
-        let mut table = header(locale, [M::ColumnTool, M::CandidateDigest]);
-        for item in &discovery.tools {
-            table.push(vec![cell(&item.name), cell(&item.digest)]);
+        Output.Rows(Detail.Rows());
+        let mut Table = Header(Locale, [M::ColumnTool, M::CandidateDigest]);
+        for Item in &Discovery.Tools {
+            Table.Push(vec![Cell(&Item.Name), Cell(&Item.Digest)]);
         }
-        appendTable(&mut output, &table, M::McpEmpty, locale, limit);
-        for item in discovery.tools {
-            output.heading(item.name).append(record(&item.descriptor));
+        AppendTable(&mut Output, &Table, M::McpEmpty, Locale, Limit);
+        for Item in Discovery.Tools {
+            Output.Heading(Item.Name).Append(Record(&Item.Descriptor));
         }
     } else {
-        let connections: ArmillaryProtocol::McpConnectionList = crate::Wire::decode(value)?;
-        let mut table = header(
-            locale,
+        let Connections: ArmillaryProtocol::McpConnectionList = crate::Wire::Decode(Value)?;
+        let mut Table = Header(
+            Locale,
             [
                 M::ColumnItem,
                 M::ColumnProtocol,
@@ -371,36 +371,36 @@ pub fn mcp(value: &Value, locale: &Locale, limit: Option<usize>) -> Result<Text>
                 M::McpTools,
             ],
         );
-        for item in connections.items {
-            let status = match item.state {
+        for Item in Connections.Items {
+            let Condition = match Item.State {
                 ArmillaryProtocol::McpConnectionState::Idle => M::McpIdle,
                 ArmillaryProtocol::McpConnectionState::Connected => M::McpConnected,
                 ArmillaryProtocol::McpConnectionState::Unavailable => M::McpUnavailable,
             };
-            table.push(vec![
-                cell(item.id),
-                cell(item.protocolVersion),
-                cell(crate::Wire::name(&item.transport)?),
-                cell(locale.t(status)),
-                cell(format!(
+            Table.Push(vec![
+                Cell(Item.Id),
+                Cell(Item.ProtocolVersion),
+                Cell(crate::Wire::Name(&Item.Transport)?),
+                Cell(Locale.T(Condition)),
+                Cell(format!(
                     "{}/{}",
-                    item.activeConnections, item.maxConnections
+                    Item.ActiveConnections, Item.MaxConnections
                 )),
-                cell(item.timeoutSeconds.to_string()),
-                cell(item.workspaces.join(", ")),
-                cell(item.tools.join(", ")),
+                Cell(Item.TimeoutSeconds.to_string()),
+                Cell(Item.Workspaces.join(", ")),
+                Cell(Item.Tools.join(", ")),
             ]);
         }
-        appendTable(&mut output, &table, M::McpEmpty, locale, limit);
+        AppendTable(&mut Output, &Table, M::McpEmpty, Locale, Limit);
     }
-    Ok(output)
+    Ok(Output)
 }
 
-pub fn composition(value: &Value, locale: &Locale, limit: Option<usize>) -> Result<Text> {
-    let capabilities: ArmillaryProtocol::SessionCapabilities = crate::Wire::decode(value)?;
-    let mut output = Text::default();
-    let mut table = header(
-        locale,
+pub fn Composition(Value: &Value, Locale: &Locale, Limit: Option<usize>) -> Result<Text> {
+    let Capabilities: ArmillaryProtocol::SessionCapabilities = crate::Wire::Decode(Value)?;
+    let mut Output = Text::default();
+    let mut Table = Header(
+        Locale,
         [
             M::CapabilityAlias,
             M::CapabilityBinding,
@@ -409,81 +409,81 @@ pub fn composition(value: &Value, locale: &Locale, limit: Option<usize>) -> Resu
             M::CapabilityDriver,
         ],
     );
-    for (alias, resolved) in &capabilities.bindings {
-        let binding = &resolved.binding;
-        let instance = &resolved.instance;
-        table.push(vec![
-            cell(alias),
-            cell(format!("{}@{}", binding.id, binding.revision)),
-            cell(format!(
+    for (Alias, Resolved) in &Capabilities.Bindings {
+        let Binding = &Resolved.Binding;
+        let Instance = &Resolved.Instance;
+        Table.Push(vec![
+            Cell(Alias),
+            Cell(format!("{}@{}", Binding.Id, Binding.Revision)),
+            Cell(format!(
                 "{}@{}",
-                resolved.capability.id, resolved.capability.revision
+                Resolved.Capability.Id, Resolved.Capability.Revision
             )),
-            cell(match &binding.model {
-                Some(model) => model.as_str(),
+            Cell(match &Binding.Model {
+                Some(Model) => Model.as_str(),
                 None => "—",
             }),
-            cell(format!(
+            Cell(format!(
                 "{} · {}@{}",
-                instance.driver, instance.id, instance.revision
+                Instance.Driver, Instance.Id, Instance.Revision
             )),
         ]);
     }
-    appendTable(&mut output, &table, M::CompositionEmpty, locale, limit);
-    for (alias, resolved) in capabilities.bindings {
-        if resolved
-            .binding
-            .parameters
+    AppendTable(&mut Output, &Table, M::CompositionEmpty, Locale, Limit);
+    for (Alias, Resolved) in Capabilities.Bindings {
+        if Resolved
+            .Binding
+            .Parameters
             .as_object()
-            .is_some_and(|parameters| !parameters.is_empty())
+            .is_some_and(|Parameters| !Parameters.is_empty())
         {
-            output
-                .heading(format!("{} · {alias}", locale.t(M::CapabilityParameters)))
-                .append(record(&resolved.binding.parameters));
+            Output
+                .Heading(format!("{} · {Alias}", Locale.T(M::CapabilityParameters)))
+                .Append(Record(&Resolved.Binding.Parameters));
         }
     }
-    Ok(output)
+    Ok(Output)
 }
 
-pub fn skills(snapshot: Option<&Value>, locale: &Locale, limit: Option<usize>) -> Result<Text> {
-    let mut output = Text::lines(&locale.t(M::SkillCommandsHelp));
-    output.line(locale.t(M::CompactHelp));
-    output.line(locale.t(M::AutocompactHelp));
-    output.line(locale.t(M::SettingsHelp));
-    let mut table = header(
-        locale,
+pub fn Skills(Snapshot: Option<&Value>, Locale: &Locale, Limit: Option<usize>) -> Result<Text> {
+    let mut Output = Text::Lines(&Locale.T(M::SkillCommandsHelp));
+    Output.Line(Locale.T(M::CompactHelp));
+    Output.Line(Locale.T(M::AutocompactHelp));
+    Output.Line(Locale.T(M::SettingsHelp));
+    let mut Table = Header(
+        Locale,
         [M::SkillCommands, M::ColumnVersion, M::ColumnDescription],
     );
-    if let Some(definitions) =
-        snapshot.and_then(|snapshot| snapshot["configSnapshot"]["skillDefinitions"].as_object())
+    if let Some(Definitions) =
+        Snapshot.and_then(|Snapshot| Snapshot["ConfigSnapshot"]["SkillDefinitions"].as_object())
     {
-        for (alias, skill) in definitions
+        for (Alias, Skill) in Definitions
             .iter()
-            .filter(|(_, skill)| skill["userInvocable"] != false)
+            .filter(|(_, Skill)| Skill["UserInvocable"] != false)
         {
-            table.push(vec![
-                cell(format!("/{alias}")),
-                cell(reference(skill)?),
-                cell(text(skill, "description")?),
+            Table.Push(vec![
+                Cell(format!("/{Alias}")),
+                Cell(Reference(Skill)?),
+                Cell(Text(Skill, "Description")?),
             ]);
         }
     }
-    appendTable(&mut output, &table, M::SkillCommandsEmpty, locale, limit);
-    Ok(output)
+    AppendTable(&mut Output, &Table, M::SkillCommandsEmpty, Locale, Limit);
+    Ok(Output)
 }
 
-pub fn candidates(value: &Value, locale: &Locale, limit: Option<usize>) -> Result<Text> {
-    let mut output = Text::lines(&locale.t(M::CandidateTerminalHelp));
-    output.line(locale.t(M::CandidatePreviewHelp));
-    if value.get("mutation").is_some() {
-        output
-            .heading(locale.t(M::CandidatePending))
-            .append(record(value));
-        return Ok(output);
+pub fn Candidates(Value: &Value, Locale: &Locale, Limit: Option<usize>) -> Result<Text> {
+    let mut Output = Text::Lines(&Locale.T(M::CandidateTerminalHelp));
+    Output.Line(Locale.T(M::CandidatePreviewHelp));
+    if Value.get("Mutation").is_some() {
+        Output
+            .Heading(Locale.T(M::CandidatePending))
+            .Append(Record(Value));
+        return Ok(Output);
     }
-    if let Some(entries) = value["items"].as_array() {
-        let mut table = header(
-            locale,
+    if let Some(Entries) = Value["Items"].as_array() {
+        let mut Table = Header(
+            Locale,
             [
                 M::CandidateAttempt,
                 M::CandidateDigest,
@@ -492,400 +492,400 @@ pub fn candidates(value: &Value, locale: &Locale, limit: Option<usize>) -> Resul
                 M::ColumnKind,
             ],
         );
-        for selection in entries {
-            table.push(vec![
-                cell(text(selection, "attemptId")?),
-                cell(text(selection, "resultDigest")?),
-                cell(display(&selection["candidateId"])),
-                cell(display(&selection["owner"])),
-                cell(locale.t(candidatePolicy(selection))),
+        for Selection in Entries {
+            Table.Push(vec![
+                Cell(Text(Selection, "AttemptId")?),
+                Cell(Text(Selection, "ResultDigest")?),
+                Cell(Display(&Selection["CandidateId"])),
+                Cell(Display(&Selection["Owner"])),
+                Cell(Locale.T(CandidatePolicy(Selection))),
             ]);
         }
-        appendTable(&mut output, &table, M::CandidateEmpty, locale, limit);
-        if limit.is_some_and(|limit| {
-            table
-                .rows(None)
+        AppendTable(&mut Output, &Table, M::CandidateEmpty, Locale, Limit);
+        if Limit.is_some_and(|Limit| {
+            Table
+                .Rows(None)
                 .iter()
-                .any(|row| crate::Present::width(row) > limit)
+                .any(|Row| crate::Present::Width(Row) > Limit)
         }) {
-            let mut attempts = Detail::default();
-            for selection in entries {
-                attempts.text(locale.t(M::CandidateAttempt), text(selection, "attemptId")?);
+            let mut Attempts = Detail::default();
+            for Selection in Entries {
+                Attempts.Text(Locale.T(M::CandidateAttempt), Text(Selection, "AttemptId")?);
             }
-            output.blank().rows(attempts.rows());
+            Output.Blank().Rows(Attempts.Rows());
         }
     } else {
-        let selected = value
-            .get("selection")
-            .or_else(|| value.get("attemptId").map(|_| value));
-        if let Some(selection) = selected {
-            let mut detail = Detail::default();
-            detail
-                .text(locale.t(M::CandidateAttempt), text(selection, "attemptId")?)
-                .text(
-                    locale.t(M::CandidateDigest),
-                    text(selection, "resultDigest")?,
+        let Selected = Value
+            .get("Selection")
+            .or_else(|| Value.get("AttemptId").map(|_| Value));
+        if let Some(Selection) = Selected {
+            let mut Detail = Detail::default();
+            Detail
+                .Text(Locale.T(M::CandidateAttempt), Text(Selection, "AttemptId")?)
+                .Text(
+                    Locale.T(M::CandidateDigest),
+                    Text(Selection, "ResultDigest")?,
                 )
-                .text(locale.t(M::CandidateOwner), display(&selection["owner"]));
-            output.blank().rows(detail.rows());
-            output.line(locale.t(candidatePolicy(selection)));
-            output.line(match selection["candidateId"].as_str() {
-                Some(id) => locale.t(M::CandidateSelected { id }),
-                None => locale.t(M::CandidateUnselected),
+                .Text(Locale.T(M::CandidateOwner), Display(&Selection["Owner"]));
+            Output.Blank().Rows(Detail.Rows());
+            Output.Line(Locale.T(CandidatePolicy(Selection)));
+            Output.Line(match Selection["CandidateId"].as_str() {
+                Some(Id) => Locale.T(M::CandidateSelected { Id }),
+                None => Locale.T(M::CandidateUnselected),
             });
         }
-        if let Some(entries) = value["candidates"].as_array() {
-            let mut table = header(locale, [M::CandidateId, M::ColumnItem]);
-            for candidate in entries {
-                let id = text(candidate, "id")?;
-                table.push(vec![cell(id), cell(display(&candidate["index"]))]);
+        if let Some(Entries) = Value["Candidates"].as_array() {
+            let mut Table = Header(Locale, [M::CandidateId, M::ColumnItem]);
+            for Candidate in Entries {
+                let Id = Text(Candidate, "Id")?;
+                Table.Push(vec![Cell(Id), Cell(Display(&Candidate["Index"]))]);
             }
-            appendTable(&mut output, &table, M::CandidateEmpty, locale, limit);
-            for candidate in entries {
-                output.heading(text(candidate, "id")?);
+            AppendTable(&mut Output, &Table, M::CandidateEmpty, Locale, Limit);
+            for Candidate in Entries {
+                Output.Heading(Text(Candidate, "Id")?);
                 // JSON preserves the exact inert preview, including escaped control characters.
-                output.append(Text::lines(&pretty(&candidate["blocks"])));
+                Output.Append(Text::Lines(&Pretty(&Candidate["Blocks"])));
             }
         }
     }
-    if value.get("items").is_none()
-        && value.get("selection").is_none()
-        && value.get("attemptId").is_none()
-        && value.get("candidates").is_none()
+    if Value.get("Items").is_none()
+        && Value.get("Selection").is_none()
+        && Value.get("AttemptId").is_none()
+        && Value.get("Candidates").is_none()
     {
-        if value.is_null() {
-            output.line(locale.t(M::CandidateEmpty));
+        if Value.is_null() {
+            Output.Line(Locale.T(M::CandidateEmpty));
         } else {
-            output.append(record(value));
+            Output.Append(Record(Value));
         }
     }
-    if let Some(next) = value["nextSequence"].as_u64() {
-        output.row(vec![dim(format!("/candidate list {next}"))]);
+    if let Some(Next) = Value["NextSequence"].as_u64() {
+        Output.Row(vec![Dim(format!("/candidate List {Next}"))]);
     }
-    Ok(output)
+    Ok(Output)
 }
 
-fn candidatePolicy(selection: &Value) -> M<'static> {
-    match selection["policy"]["kind"].as_str() {
-        Some("manual") => M::CandidatePolicyManual,
-        Some("index") => M::CandidatePolicyIndex,
+fn CandidatePolicy(Selection: &Value) -> M<'static> {
+    match Selection["Policy"]["Kind"].as_str() {
+        Some("Manual") => M::CandidatePolicyManual,
+        Some("Index") => M::CandidatePolicyIndex,
         _ => M::CandidatePolicyModel,
     }
 }
 
-pub fn draft(value: &Value, locale: &Locale, _limit: Option<usize>) -> Result<Text> {
-    let mut output = Text::lines(&locale.t(M::RecipeEditorHint));
-    if let Some(configuration) = value.get("configuration") {
-        let mut metadata = value.clone();
-        metadata
+pub fn Draft(Value: &Value, Locale: &Locale, _Limit: Option<usize>) -> Result<Text> {
+    let mut Output = Text::Lines(&Locale.T(M::RecipeEditorHint));
+    if let Some(Configuration) = Value.get("Configuration") {
+        let mut Metadata = Value.clone();
+        Metadata
             .as_object_mut()
             .expect("Draft response is an object")
-            .remove("configuration");
-        output
-            .blank()
-            .append(record(&metadata))
-            .blank()
-            .append(Text::lines(&pretty(configuration)));
+            .remove("Configuration");
+        Output
+            .Blank()
+            .Append(Record(&Metadata))
+            .Blank()
+            .Append(Text::Lines(&Pretty(Configuration)));
     } else {
-        output.blank().append(record(value));
+        Output.Blank().Append(Record(Value));
     }
-    Ok(output)
+    Ok(Output)
 }
 
-pub fn research(view: &View, locale: &Locale, limit: Option<usize>) -> Result<Text> {
-    let value = &view.value;
-    let mut output = Text::default();
-    match view.kind {
+pub fn Research(View: &View, Locale: &Locale, Limit: Option<usize>) -> Result<Text> {
+    let Value = &View.Value;
+    let mut Output = Text::default();
+    match View.Kind {
         ViewKind::Providers => {
-            output.line(locale.t(if value["sessionToolsAvailable"] == true {
+            Output.Line(Locale.T(if Value["SessionToolsAvailable"] == true {
                 M::ResearchToolsAvailable
             } else {
                 M::ResearchToolsUnavailable
             }));
-            let mut detail = Detail::default();
-            detail.text(locale.t(M::ResearchEgress), display(&value["egressRefs"]));
-            output.rows(detail.rows());
-            let mut table = header(locale, [M::ColumnItem, M::ColumnDescription]);
-            for provider in items(value, "providers")? {
-                table.push(vec![
-                    cell(text(provider, "id")?),
-                    cell(optionalText(provider, "description")),
+            let mut Detail = Detail::default();
+            Detail.Text(Locale.T(M::ResearchEgress), Display(&Value["EgressRefs"]));
+            Output.Rows(Detail.Rows());
+            let mut Table = Header(Locale, [M::ColumnItem, M::ColumnDescription]);
+            for Provider in Items(Value, "Providers")? {
+                Table.Push(vec![
+                    Cell(Text(Provider, "Id")?),
+                    Cell(OptionalText(Provider, "Description")),
                 ]);
             }
-            appendTable(&mut output, &table, M::ListEmpty, locale, limit);
-            for provider in items(value, "providers")? {
-                output
-                    .heading(format!(
+            AppendTable(&mut Output, &Table, M::ListEmpty, Locale, Limit);
+            for Provider in Items(Value, "Providers")? {
+                Output
+                    .Heading(format!(
                         "{} · {}",
-                        text(provider, "id")?,
-                        locale.t(M::ResearchParameters)
+                        Text(Provider, "Id")?,
+                        Locale.T(M::ResearchParameters)
                     ))
-                    .append(record(&provider["parametersSchema"]));
+                    .Append(Record(&Provider["ParametersSchema"]));
             }
         }
-        ViewKind::Evidence if value.get("originalUrl").is_none() => {
-            let mut detail = Detail::default();
-            detail
-                .text(locale.t(M::SessionId), text(value, "sessionId")?)
-                .text(
-                    locale.t(M::ResearchRetrievedAt),
-                    display(&value["retrievedAt"]),
+        ViewKind::Evidence if Value.get("OriginalUrl").is_none() => {
+            let mut Detail = Detail::default();
+            Detail
+                .Text(Locale.T(M::SessionId), Text(Value, "SessionId")?)
+                .Text(
+                    Locale.T(M::ResearchRetrievedAt),
+                    Display(&Value["RetrievedAt"]),
                 )
-                .text(locale.t(M::Instance), reference(&value["instance"])?);
-            output
-                .line(locale.t(M::ResearchStoredNote))
-                .rows(detail.rows());
-            if value["truncated"] == true {
-                output.line(locale.t(M::ResearchTruncated));
+                .Text(Locale.T(M::Instance), Reference(&Value["Instance"])?);
+            Output
+                .Line(Locale.T(M::ResearchStoredNote))
+                .Rows(Detail.Rows());
+            if Value["Truncated"] == true {
+                Output.Line(Locale.T(M::ResearchTruncated));
             }
-            output.append(Text::lines(text(value, "query")?));
-            let mut table = header(locale, [M::ColumnItem, M::ColumnName, M::ResearchFinalUrl]);
-            for item in items(value, "results")? {
-                table.push(vec![
-                    cell(number(item, "rank")?.to_string()),
-                    cell(text(item, "title")?),
-                    cell(text(item, "url")?),
+            Output.Append(Text::Lines(Text(Value, "Query")?));
+            let mut Table = Header(Locale, [M::ColumnItem, M::ColumnName, M::ResearchFinalUrl]);
+            for Item in Items(Value, "Results")? {
+                Table.Push(vec![
+                    Cell(Number(Item, "Rank")?.to_string()),
+                    Cell(Text(Item, "Title")?),
+                    Cell(Text(Item, "Url")?),
                 ]);
             }
-            appendTable(&mut output, &table, M::ListEmpty, locale, limit);
-            for item in items(value, "results")? {
-                output
-                    .heading(text(item, "title")?)
-                    .line(text(item, "url")?)
-                    .append(Text::lines(text(item, "snippet")?));
+            AppendTable(&mut Output, &Table, M::ListEmpty, Locale, Limit);
+            for Item in Items(Value, "Results")? {
+                Output
+                    .Heading(Text(Item, "Title")?)
+                    .Line(Text(Item, "Url")?)
+                    .Append(Text::Lines(Text(Item, "Snippet")?));
             }
-            if value["partialErrors"]
+            if Value["PartialErrors"]
                 .as_array()
-                .is_some_and(|entries| !entries.is_empty())
+                .is_some_and(|Entries| !Entries.is_empty())
             {
-                output
-                    .heading(locale.t(M::ResearchPartialErrors))
-                    .append(record(&value["partialErrors"]));
+                Output
+                    .Heading(Locale.T(M::ResearchPartialErrors))
+                    .Append(Record(&Value["PartialErrors"]));
             }
         }
-        ViewKind::Evidence => return researchPage(value, locale),
+        ViewKind::Evidence => return ResearchPage(Value, Locale),
         ViewKind::Configuration => {
-            output
-                .line(locale.t(M::ConfigEffect))
-                .append(Text::lines(&pretty(value)));
+            Output
+                .Line(Locale.T(M::ConfigEffect))
+                .Append(Text::Lines(&Pretty(Value)));
         }
         ViewKind::Session => {
-            output
-                .line(locale.t(M::ResearchSession))
-                .line(locale.t(M::ConfigEffect));
-            if value["resolved"].is_null() {
-                output.line(locale.t(M::ResearchNoBinding));
+            Output
+                .Line(Locale.T(M::ResearchSession))
+                .Line(Locale.T(M::ConfigEffect));
+            if Value["Resolved"].is_null() {
+                Output.Line(Locale.T(M::ResearchNoBinding));
             }
-            output.append(record(value));
+            Output.Append(Record(Value));
         }
         ViewKind::Pending | ViewKind::Collection => {
-            output
-                .line(locale.t(if matches!(view.kind, ViewKind::Pending) {
+            Output
+                .Line(Locale.T(if matches!(View.Kind, ViewKind::Pending) {
                     M::ResearchPendingHelp
                 } else {
                     M::ResearchCollected
                 }))
-                .append(record(value));
+                .Append(Record(Value));
         }
     }
-    Ok(output)
+    Ok(Output)
 }
 
-fn researchPage(value: &Value, locale: &Locale) -> Result<Text> {
-    let mut output = Text::lines(&locale.t(M::ResearchStoredNote));
-    let mut detail = Detail::default();
-    detail
-        .text(locale.t(M::SessionId), text(value, "sessionId")?)
-        .text(
-            locale.t(M::ResearchRetrievedAt),
-            display(&value["retrievedAt"]),
+fn ResearchPage(Value: &Value, Locale: &Locale) -> Result<Text> {
+    let mut Output = Text::Lines(&Locale.T(M::ResearchStoredNote));
+    let mut Detail = Detail::default();
+    Detail
+        .Text(Locale.T(M::SessionId), Text(Value, "SessionId")?)
+        .Text(
+            Locale.T(M::ResearchRetrievedAt),
+            Display(&Value["RetrievedAt"]),
         )
-        .text(
-            locale.t(M::ResearchOriginalUrl),
-            text(value, "originalUrl")?,
+        .Text(
+            Locale.T(M::ResearchOriginalUrl),
+            Text(Value, "OriginalUrl")?,
         )
-        .text(locale.t(M::ResearchFinalUrl), text(value, "finalUrl")?)
-        .text(
-            locale.t(M::ColumnKind),
+        .Text(Locale.T(M::ResearchFinalUrl), Text(Value, "FinalUrl")?)
+        .Text(
+            Locale.T(M::ColumnKind),
             format!(
                 "HTTP {} · {} · {}",
-                value["status"],
-                text(value, "mediaType")?,
-                text(value, "parser")?
+                Value["Status"],
+                Text(Value, "MediaType")?,
+                Text(Value, "Parser")?
             ),
         )
-        .text(
-            locale.t(M::ResearchTextRange),
-            format!("{}–{}", value["text"]["start"], value["text"]["end"]),
+        .Text(
+            Locale.T(M::ResearchTextRange),
+            format!("{}–{}", Value["Text"]["Start"], Value["Text"]["End"]),
         )
-        .text("SHA-256", text(&value["raw"], "sha256")?);
-    output.rows(detail.rows());
-    if value["truncated"] == true {
-        output.line(locale.t(M::ResearchTruncated));
+        .Text("SHA-256", Text(&Value["Raw"], "Sha256")?);
+    Output.Rows(Detail.Rows());
+    if Value["Truncated"] == true {
+        Output.Line(Locale.T(M::ResearchTruncated));
     }
-    if let Some(reason) = value.get("unsupportedReason") {
-        output.append(record(reason));
+    if let Some(Reason) = Value.get("UnsupportedReason") {
+        Output.Append(Record(Reason));
     }
-    output
-        .blank()
-        .append(Text::lines(text(&value["text"], "text")?));
-    Ok(output)
+    Output
+        .Blank()
+        .Append(Text::Lines(Text(&Value["Text"], "Text")?));
+    Ok(Output)
 }
 
-pub fn sourceMemory(value: &Value, locale: &Locale, limit: Option<usize>) -> Result<Text> {
-    let mut output = Text::lines(&locale.t(M::SourceMemoryTitle));
-    let entries = value.as_array().or_else(|| value["items"].as_array());
-    if let Some(entries) = entries {
-        let mut table = header(
-            locale,
+pub fn SourceMemory(Value: &Value, Locale: &Locale, Limit: Option<usize>) -> Result<Text> {
+    let mut Output = Text::Lines(&Locale.T(M::SourceMemoryTitle));
+    let Entries = Value.as_array().or_else(|| Value["Items"].as_array());
+    if let Some(Entries) = Entries {
+        let mut Table = Header(
+            Locale,
             [M::SourceMemorySourceId, M::ColumnRevision, M::ColumnState],
         );
-        for entry in entries {
-            let source = entry.get("source").unwrap_or(&entry["citation"]["source"]);
-            table.push(vec![
-                cell(display(match source.get("sourceId") {
-                    Some(id) => id,
-                    None => &entry["id"],
+        for Entry in Entries {
+            let Source = Entry.get("Source").unwrap_or(&Entry["Citation"]["Source"]);
+            Table.Push(vec![
+                Cell(Display(match Source.get("SourceId") {
+                    Some(Id) => Id,
+                    None => &Entry["Id"],
                 })),
-                cell(display(&source["revision"])),
-                stateCell(&entry["state"], locale),
+                Cell(Display(&Source["Revision"])),
+                StateCell(&Entry["State"], Locale),
             ]);
         }
-        appendTable(&mut output, &table, M::SourceMemoryEmpty, locale, limit);
-        for entry in entries {
-            sourceMemoryDetail(entry, locale, &mut output)?;
+        AppendTable(&mut Output, &Table, M::SourceMemoryEmpty, Locale, Limit);
+        for Entry in Entries {
+            SourceMemoryDetail(Entry, Locale, &mut Output)?;
         }
     } else {
-        sourceMemoryDetail(value, locale, &mut output)?;
-        if output.rows.len() == 1 {
-            output.line(locale.t(M::SourceMemoryEmpty));
+        SourceMemoryDetail(Value, Locale, &mut Output)?;
+        if Output.Rows.len() == 1 {
+            Output.Line(Locale.T(M::SourceMemoryEmpty));
         }
     }
-    for key in ["nextOffset", "nextAfterId"] {
-        cursor(&mut output, M::After, value.get(key), locale);
+    for Key in ["NextOffset", "NextAfterId"] {
+        Cursor(&mut Output, M::After, Value.get(Key), Locale);
     }
-    Ok(output)
+    Ok(Output)
 }
 
-fn sourceMemoryDetail(value: &Value, locale: &Locale, output: &mut Text) -> Result<()> {
-    if let Some(entries) = value.as_array() {
-        for entry in entries {
-            sourceMemoryDetail(entry, locale, output)?;
+fn SourceMemoryDetail(Value: &Value, Locale: &Locale, Output: &mut Text) -> Result<()> {
+    if let Some(Entries) = Value.as_array() {
+        for Entry in Entries {
+            SourceMemoryDetail(Entry, Locale, Output)?;
         }
         return Ok(());
     }
-    let mut detail = Detail::default();
-    if let Some(source) = value.get("source").filter(|_| value.get("bytes").is_some()) {
-        detail
-            .text(locale.t(M::SourceMemorySourceId), text(source, "sourceId")?)
-            .text(locale.t(M::ColumnRevision), display(&source["revision"]))
-            .push(
-                locale.t(M::ColumnState),
-                state(locale, text(value, "state")?),
+    let mut Detail = Detail::default();
+    if let Some(Source) = Value.get("Source").filter(|_| Value.get("Bytes").is_some()) {
+        Detail
+            .Text(Locale.T(M::SourceMemorySourceId), Text(Source, "SourceId")?)
+            .Text(Locale.T(M::ColumnRevision), Display(&Source["Revision"]))
+            .Push(
+                Locale.T(M::ColumnState),
+                State(Locale, Text(Value, "State")?),
             )
-            .text(locale.t(M::FieldOutputBytes), display(&value["bytes"]));
-    } else if let Some(id) = value["id"].as_str() {
-        detail.text(locale.t(M::ColumnItem), id);
-        if value.get("state").is_some() {
-            detail.push(locale.t(M::ColumnState), stateCell(&value["state"], locale));
+            .Text(Locale.T(M::FieldOutputBytes), Display(&Value["Bytes"]));
+    } else if let Some(Id) = Value["Id"].as_str() {
+        Detail.Text(Locale.T(M::ColumnItem), Id);
+        if Value.get("State").is_some() {
+            Detail.Push(Locale.T(M::ColumnState), StateCell(&Value["State"], Locale));
         }
     }
-    let source = &value["citation"]["source"];
-    if source.is_object() {
-        let space = &source["space"];
-        detail
-            .text(
-                locale.t(M::SourceMemoryScope),
+    let Source = &Value["Citation"]["Source"];
+    if Source.is_object() {
+        let Space = &Source["Space"];
+        Detail
+            .Text(
+                Locale.T(M::SourceMemoryScope),
                 format!(
                     "{} / {}",
-                    display(&space["authority"]),
-                    display(&space["spaceId"])
+                    Display(&Space["Authority"]),
+                    Display(&Space["SpaceId"])
                 ),
             )
-            .text(
-                locale.t(M::SourceMemorySourceId),
-                display(&source["sourceId"]),
+            .Text(
+                Locale.T(M::SourceMemorySourceId),
+                Display(&Source["SourceId"]),
             )
-            .text(locale.t(M::ColumnRevision), display(&source["revision"]));
+            .Text(Locale.T(M::ColumnRevision), Display(&Source["Revision"]));
     }
-    for (key, label) in [
-        ("identity", M::SourceMemoryScope),
-        ("grantId", M::SourceMemoryGrant),
-        ("errorCode", M::ColumnReason),
+    for (Key, Label) in [
+        ("Identity", M::SourceMemoryScope),
+        ("GrantId", M::SourceMemoryGrant),
+        ("ErrorCode", M::ColumnReason),
     ] {
-        if let Some(field) = value.get(key) {
-            detail.text(locale.t(label), display(field));
+        if let Some(Field) = Value.get(Key) {
+            Detail.Text(Locale.T(Label), Display(Field));
         }
     }
-    output.rows(detail.rows());
-    if let Some(content) = value["content"].as_str() {
-        output.blank().append(Text::lines(content));
+    Output.Rows(Detail.Rows());
+    if let Some(Content) = Value["Content"].as_str() {
+        Output.Blank().Append(Text::Lines(Content));
     }
-    if value.get("publicKey").is_some() {
-        output.heading(locale.t(M::SourceMemoryIdentity));
+    if Value.get("PublicKey").is_some() {
+        Output.Heading(Locale.T(M::SourceMemoryIdentity));
     }
-    if value.get("publicKey").is_some() || value.get("payload").is_some() {
-        output.append(Text::lines(&pretty(value)));
+    if Value.get("PublicKey").is_some() || Value.get("Payload").is_some() {
+        Output.Append(Text::Lines(&Pretty(Value)));
     }
-    if value.get("preparedSources").is_some() {
-        for (done, total) in [
-            ("preparedSources", "sourceCount"),
-            ("writtenChunks", "chunkCount"),
+    if Value.get("PreparedSources").is_some() {
+        for (Done, Total) in [
+            ("PreparedSources", "SourceCount"),
+            ("WrittenChunks", "ChunkCount"),
         ] {
-            output.line(locale.t(M::SourceMemoryProgress {
-                id: text(value, "id")?,
-                state: &locale.state(text(value, "state")?),
-                done: &display(&value[done]),
-                total: &display(&value[total]),
+            Output.Line(Locale.T(M::SourceMemoryProgress {
+                Id: Text(Value, "Id")?,
+                State: &Locale.State(Text(Value, "State")?),
+                Done: &Display(&Value[Done]),
+                Total: &Display(&Value[Total]),
             }));
         }
     }
-    if let Some(stages) = value["stages"].as_array() {
-        for stage in stages {
-            output.line(locale.t(M::SourceMemoryStage {
-                stage: text(stage, "name")?,
-                state: &locale.state(text(stage, "state")?),
-                reason: optionalText(stage, "reason"),
+    if let Some(Stages) = Value["Stages"].as_array() {
+        for Stage in Stages {
+            Output.Line(Locale.T(M::SourceMemoryStage {
+                Stage: Text(Stage, "Name")?,
+                State: &Locale.State(Text(Stage, "State")?),
+                Reason: OptionalText(Stage, "Reason"),
             }));
         }
     }
-    if value.get("sourceWatermark").is_some() {
-        output.line(locale.t(M::SourceMemoryWatermarks {
-            source: &display(&value["sourceWatermark"]),
-            index: &display(&value["indexWatermark"]),
+    if Value.get("SourceWatermark").is_some() {
+        Output.Line(Locale.T(M::SourceMemoryWatermarks {
+            Source: &Display(&Value["SourceWatermark"]),
+            Index: &Display(&Value["IndexWatermark"]),
         }));
     }
-    if value.get("withheld").is_some() {
-        output.line(locale.t(M::SourceMemoryWithheld {
-            withheld: &display(&value["withheld"]),
-            truncated: &display(&value["truncated"]),
+    if Value.get("Withheld").is_some() {
+        Output.Line(Locale.T(M::SourceMemoryWithheld {
+            Withheld: &Display(&Value["Withheld"]),
+            Truncated: &Display(&Value["Truncated"]),
         }));
     }
-    for key in [
-        "document", "version", "receipt", "captures", "indexes", "grants",
+    for Key in [
+        "Document", "Version", "Receipt", "Captures", "Indexes", "Grants",
     ] {
-        if let Some(nested) = value.get(key) {
-            sourceMemoryDetail(nested, locale, output)?;
+        if let Some(Nested) = Value.get(Key) {
+            SourceMemoryDetail(Nested, Locale, Output)?;
         }
     }
     Ok(())
 }
 
-pub fn gateway(
-    value: &Value,
-    locale: &Locale,
-    limit: Option<usize>,
-    detail: Option<Text>,
+pub fn Gateway(
+    Value: &Value,
+    Locale: &Locale,
+    Limit: Option<usize>,
+    Detail: Option<Text>,
 ) -> Result<Text> {
-    let mut output = Text::default();
-    if let Some(entries) = value["items"].as_array() {
-        let usage = entries
+    let mut Output = Text::default();
+    if let Some(Entries) = Value["Items"].as_array() {
+        let Usage = Entries
             .first()
-            .is_some_and(|item| item.get("attempt").is_some());
-        let mut table = header(
-            locale,
+            .is_some_and(|Item| Item.get("Attempt").is_some());
+        let mut Table = Header(
+            Locale,
             [
-                if usage {
+                if Usage {
                     M::GatewayUsageAttempt
                 } else {
                     M::ColumnItem
@@ -894,39 +894,39 @@ pub fn gateway(
                 M::ColumnState,
             ],
         );
-        for item in entries {
-            if let Some(attempt) = item.get("attempt") {
-                table.push(vec![
-                    cell(text(attempt, "attemptId")?),
-                    cell(display(&attempt["decision"]["target"]["model"])),
-                    stateCell(&attempt["state"], locale),
+        for Item in Entries {
+            if let Some(Attempt) = Item.get("Attempt") {
+                Table.Push(vec![
+                    Cell(Text(Attempt, "AttemptId")?),
+                    Cell(Display(&Attempt["Decision"]["Target"]["Model"])),
+                    StateCell(&Attempt["State"], Locale),
                 ]);
             } else {
-                let id = item["id"]
+                let Id = Item["Id"]
                     .as_str()
-                    .or_else(|| item["name"].as_str())
-                    .or_else(|| item["model"].as_str());
-                table.push(vec![
-                    id.map_or_else(|| vec![dim(locale.t(M::ValueNone))], cell),
-                    cell(display(&item["providerModel"])),
-                    stateCell(&item["state"], locale),
+                    .or_else(|| Item["Name"].as_str())
+                    .or_else(|| Item["Model"].as_str());
+                Table.Push(vec![
+                    Id.map_or_else(|| vec![Dim(Locale.T(M::ValueNone))], Cell),
+                    Cell(Display(&Item["ProviderModel"])),
+                    StateCell(&Item["State"], Locale),
                 ]);
             }
         }
-        appendTable(&mut output, &table, M::GatewayUsageNone, locale, limit);
-        if detail.is_none() && !entries.is_empty() {
-            output.blank().append(record(value));
+        AppendTable(&mut Output, &Table, M::GatewayUsageNone, Locale, Limit);
+        if Detail.is_none() && !Entries.is_empty() {
+            Output.Blank().Append(Record(Value));
         }
-        if detail.is_none() {
-            for key in ["nextId", "nextSequence"] {
-                cursor(&mut output, M::GatewayNext, value.get(key), locale);
+        if Detail.is_none() {
+            for Key in ["NextId", "NextSequence"] {
+                Cursor(&mut Output, M::GatewayNext, Value.get(Key), Locale);
             }
         }
     }
-    if let Some(detail) = detail {
-        output.blank().append(detail);
-    } else if value.get("items").is_none() {
-        output.append(record(value));
+    if let Some(Detail) = Detail {
+        Output.Blank().Append(Detail);
+    } else if Value.get("Items").is_none() {
+        Output.Append(Record(Value));
     }
-    Ok(output)
+    Ok(Output)
 }

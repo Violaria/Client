@@ -1,11 +1,11 @@
 //! Worktrees of a workspace as lines of text: state, holder and what removal
 //! would discard.
-use crate::{Locale, Messages::Message as M, Transport::Result, Wire::decode};
+use crate::{Locale, Messages::Message as M, Transport::Result, Wire::Decode};
 use ArmillaryProtocol::{WorktreeRemoval, WorktreeState, WorktreeView};
 use serde_json::Value;
 
-pub fn state(locale: &Locale, state: &WorktreeState) -> String {
-    locale.t(match state {
+pub fn State(Locale: &Locale, State: &WorktreeState) -> String {
+    Locale.T(match State {
         WorktreeState::Creating => M::WorktreeStateCreating,
         WorktreeState::Ready => M::WorktreeStateReady,
         WorktreeState::Removing => M::WorktreeStateRemoving,
@@ -14,52 +14,52 @@ pub fn state(locale: &Locale, state: &WorktreeState) -> String {
     })
 }
 /// Who uses a live worktree.
-pub fn holder(locale: &Locale, view: &WorktreeView) -> String {
-    match &view.sessionId {
-        Some(session) => locale.t(M::WorktreeHeldBy { session }),
-        None => locale.t(M::WorktreeFree),
+pub fn Holder(Locale: &Locale, View: &WorktreeView) -> String {
+    match &View.SessionId {
+        Some(Session) => Locale.T(M::WorktreeHeldBy { Session }),
+        None => Locale.T(M::WorktreeFree),
     }
 }
 /// What removing a ready worktree would discard.
-pub fn changes(locale: &Locale, view: &WorktreeView) -> String {
-    match &view.changes {
-        Some(changes) => locale.t(M::WorktreeChanges {
-            files: &changes.files.to_string(),
-            commits: &changes.commits.to_string(),
+pub fn Changes(Locale: &Locale, View: &WorktreeView) -> String {
+    match &View.Changes {
+        Some(Changes) => Locale.T(M::WorktreeChanges {
+            Files: &Changes.Files.to_string(),
+            Commits: &Changes.Commits.to_string(),
         }),
-        None => locale.t(M::WorktreeChangesUnknown),
+        None => Locale.T(M::WorktreeChangesUnknown),
     }
 }
 /// One worktree: ID, name, branch and state, then holder and changes while
 /// it is ready, or the failure.
-pub fn line(locale: &Locale, view: &WorktreeView) -> String {
-    let mut parts = vec![
-        view.id.clone(),
-        view.name.clone(),
-        view.branch.clone(),
-        state(locale, &view.state),
+pub fn Line(Locale: &Locale, View: &WorktreeView) -> String {
+    let mut Parts = vec![
+        View.Id.clone(),
+        View.Name.clone(),
+        View.Branch.clone(),
+        State(Locale, &View.State),
     ];
-    if view.state == WorktreeState::Ready {
-        parts.push(holder(locale, view));
-        parts.push(changes(locale, view));
+    if View.State == WorktreeState::Ready {
+        Parts.push(Holder(Locale, View));
+        Parts.push(Changes(Locale, View));
     }
-    if let Some(error) = &view.error {
-        parts.push(error.clone());
+    if let Some(Error) = &View.Error {
+        Parts.push(Error.clone());
     }
-    parts.join("  ")
+    Parts.join("  ")
 }
-pub fn printRemoval(locale: &Locale, response: &Value) -> Result<()> {
-    let removal: WorktreeRemoval = decode(response)?;
-    crate::Output::line(locale.t(M::WorktreeRemoved {
-        name: &removal.worktree.name,
+pub fn PrintRemoval(Locale: &Locale, Response: &Value) -> Result<()> {
+    let Removal: WorktreeRemoval = Decode(Response)?;
+    crate::Output::Line(Locale.T(M::WorktreeRemoved {
+        Name: &Removal.Worktree.Name,
     }));
-    if let Some(discarded) = removal
-        .discarded
-        .filter(|discarded| discarded.files > 0 || discarded.commits > 0)
+    if let Some(Discarded) = Removal
+        .Discarded
+        .filter(|Discarded| Discarded.Files > 0 || Discarded.Commits > 0)
     {
-        crate::Output::line(locale.t(M::WorktreeDiscarded {
-            files: &discarded.files.to_string(),
-            commits: &discarded.commits.to_string(),
+        crate::Output::Line(Locale.T(M::WorktreeDiscarded {
+            Files: &Discarded.Files.to_string(),
+            Commits: &Discarded.Commits.to_string(),
         }));
     }
     Ok(())

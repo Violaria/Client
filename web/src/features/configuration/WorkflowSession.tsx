@@ -71,10 +71,10 @@ export function WorkflowSession({
     /* The editor reports invalid fields. */
   }
   const effects =
-    definition && snapshot ? trialEffects(definition, snapshot.configSnapshot.workflowDefinitions ?? {}, nodes) : [];
+    definition && snapshot ? trialEffects(definition, snapshot.ConfigSnapshot.WorkflowDefinitions ?? {}, nodes) : [];
   const writable =
-    api.holds('sessions:write') && snapshot?.session.id === session && snapshot.session.state === 'active';
-  const canPreview = supports(api, 'workflowSubmissionPreview');
+    api.holds('Sessions:Write') && snapshot?.Session.Id === session && snapshot.Session.State === 'Active';
+  const canPreview = supports(api, 'WorkflowSubmissionPreview');
   const submitting = useRef(false);
   async function perform(action: () => Promise<unknown>) {
     if (!writable || submitting.current) return;
@@ -89,7 +89,7 @@ export function WorkflowSession({
       setBusy(false);
     }
   }
-  const bindings = snapshot?.configSnapshot.workflowDefinitions ?? {};
+  const bindings = snapshot?.ConfigSnapshot.WorkflowDefinitions ?? {};
   let alias = 'trial';
   for (let n = 1; Object.hasOwn(bindings, alias); n++) alias = 'trial' + n;
   return (
@@ -99,7 +99,7 @@ export function WorkflowSession({
         <Select value={session} onChange={(e) => selectSession(e.target.value)}>
           <option value="">—</option>
           {sessions.map((s) => (
-            <option key={s.id}>{s.id}</option>
+            <option key={s.Id}>{s.Id}</option>
           ))}
         </Select>
       </label>
@@ -115,26 +115,26 @@ export function WorkflowSession({
           <button
             type="button"
             disabled={!instructions.trim() || busy || !writable}
-            onClick={() => void perform(() => send(session, { input: candidatePrompt(instructions, nodes, draft) }))}
+            onClick={() => void perform(() => send(session, { Input: candidatePrompt(instructions, nodes, draft) }))}
           >
             {t('workflowAskAgent')}
           </button>
-          {snapshot.messages.map((message) => {
+          {snapshot.Messages.map((message) => {
             const candidate = messageCandidate(message);
             return (
               candidate && (
                 <button
                   type="button"
-                  key={message.id}
-                  onClick={() => void openCandidate(session, message.id).catch(report)}
+                  key={message.Id}
+                  onClick={() => void openCandidate(session, message.Id).catch(report)}
                 >
-                  {t('workflowOpenCandidate')} · {candidate.definition.id}@{candidate.definition.revision} ·{' '}
-                  {message.id}
+                  {t('workflowOpenCandidate')} · {candidate.Definition.Id}@{candidate.Definition.Revision} ·{' '}
+                  {message.Id}
                 </button>
               )
             );
           })}
-          {draft && api.holds('configuration:write') && (
+          {draft && api.holds('Configuration:Write') && (
             <>
               <label>
                 {t('workflowTrialInput')}
@@ -153,11 +153,11 @@ export function WorkflowSession({
               <WorkflowTrial
                 key={JSON.stringify([
                   api.hostId,
-                  api.identity?.principal.id,
-                  api.identity?.credential,
-                  api.identity?.access,
+                  api.identity?.Principal.Id,
+                  api.identity?.Credential,
+                  api.identity?.Access,
                   session,
-                  snapshot.session.workspaceId,
+                  snapshot.Session.WorkspaceId,
                   writable,
                   alias,
                   input,
@@ -168,7 +168,7 @@ export function WorkflowSession({
                 previewTrial={previewTrial}
                 t={t}
                 session={session}
-                workspace={snapshot.session.workspaceId}
+                workspace={snapshot.Session.WorkspaceId}
                 alias={alias}
                 input={input}
                 definition={definition}
@@ -178,48 +178,42 @@ export function WorkflowSession({
               />
             </>
           )}
-          {snapshot.runs
-            .filter((r) => r.workflow?.candidate)
-            .map((run) => (
-              <details key={run.id}>
-                <summary>
-                  {run.workflow!.candidate!.id} · {run.id} · {stateText(t, run.state)}
-                </summary>
-                <p>{t(equal(definition, run.workflow!.candidate) ? 'workflowTrialSame' : 'workflowTrialDifferent')}</p>
-                <p>
-                  {t('candidateDigest')} · <code>{digest(run.workflow!.candidate)}</code>
+          {snapshot.Runs.filter((r) => r.Workflow?.Candidate).map((run) => (
+            <details key={run.Id}>
+              <summary>
+                {run.Workflow!.Candidate!.Id} · {run.Id} · {stateText(t, run.State)}
+              </summary>
+              <p>{t(equal(definition, run.Workflow!.Candidate) ? 'workflowTrialSame' : 'workflowTrialDifferent')}</p>
+              <p>
+                {t('candidateDigest')} · <code>{digest(run.Workflow!.Candidate)}</code>
+              </p>
+              <pre>{JSON.stringify(run.Workflow, null, 2)}</pre>
+              {run.Error && <pre>{JSON.stringify(run.Error, null, 2)}</pre>}
+              {snapshot.Approvals.filter((a) => a.SessionId === session && a.RunId === run.Id).map((a) => (
+                <p key={a.Id}>
+                  {a.Call.Name} · {stateText(t, a.Status)}
                 </p>
-                <pre>{JSON.stringify(run.workflow, null, 2)}</pre>
-                {run.error && <pre>{JSON.stringify(run.error, null, 2)}</pre>}
-                {snapshot.approvals
-                  .filter((a) => a.sessionId === session && a.runId === run.id)
-                  .map((a) => (
-                    <p key={a.id}>
-                      {a.call.name} · {stateText(t, a.status)}
-                    </p>
-                  ))}
-                {run.state === 'completed' && !snapshot.jobs?.some((j) => j.runId === run.id) && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void findJob(session, run.id)
-                        .then((found) => (found ? setJob(found.id) : setAbsent(run.id)))
-                        .catch(report)
-                    }
-                  >
-                    {t('jobId')} · {t('refresh')}
-                  </button>
-                )}
-                {absent === run.id && <p>{t('jobEmpty')}</p>}
-                {snapshot.jobs
-                  ?.filter((j) => j.runId === run.id)
-                  .map((j) => (
-                    <button key={j.id} type="button" onClick={() => setJob(j.id)}>
-                      {t('jobId')} · {j.id} · {stateText(t, j.state)}
-                    </button>
-                  ))}
-              </details>
-            ))}
+              ))}
+              {run.State === 'Completed' && !snapshot.Jobs?.some((j) => j.RunId === run.Id) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void findJob(session, run.Id)
+                      .then((found) => (found ? setJob(found.Id) : setAbsent(run.Id)))
+                      .catch(report)
+                  }
+                >
+                  {t('jobId')} · {t('refresh')}
+                </button>
+              )}
+              {absent === run.Id && <p>{t('jobEmpty')}</p>}
+              {snapshot.Jobs?.filter((j) => j.RunId === run.Id).map((j) => (
+                <button key={j.Id} type="button" onClick={() => setJob(j.Id)}>
+                  {t('jobId')} · {j.Id} · {stateText(t, j.State)}
+                </button>
+              ))}
+            </details>
+          ))}
           {job && (
             <Jobs
               key={session + job}
@@ -227,7 +221,7 @@ export function WorkflowSession({
               t={t}
               report={report}
               session={session}
-              tools={snapshot.configSnapshot.toolDefinitions}
+              tools={snapshot.ConfigSnapshot.ToolDefinitions}
               initialJob={job}
               revision={revision}
               fixedJob

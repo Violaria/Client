@@ -2,86 +2,86 @@
 //! for single objects. A view reads a response that its boundary has
 //! validated and returns rows; it writes nothing.
 use crate::{
-    Locale,
     App::Commands::CommandSpec,
+    Locale,
     Messages::Message as M,
-    Present::{Detail, Role, Row, Table, Text, dim, plain, shortId, span, state},
+    Present::{Detail, Dim, Plain, Role, Row, ShortId, Span, State, Table, Text},
     Transport::{Failure, Result},
-    Wire::{decode, items, optionalText, pretty, text},
+    Wire::{Decode, Items, OptionalText, Pretty, Text},
 };
 pub mod Resources;
 use ArmillaryProtocol::{AttentionKind, AttentionList, WorktreeList, WorktreeState};
 use serde_json::Value;
 
-fn cell(text: impl AsRef<str>) -> Row {
-    vec![plain(text)]
+fn Cell(Text: impl AsRef<str>) -> Row {
+    vec![Plain(Text)]
 }
-fn header<const COUNT: usize>(locale: &Locale, labels: [M<'static>; COUNT]) -> Table {
-    Table::new(labels.map(|label| locale.t(label)))
+fn Header<const Count: usize>(Locale: &Locale, Labels: [M<'static>; Count]) -> Table {
+    Table::New(Labels.map(|Label| Locale.T(Label)))
 }
 /// A date as lists and details show it.
-fn date(stamp: &str) -> Result<String> {
-    crate::formatDate(stamp).map_err(|error| Failure::new("protocol.invalid", error))
+fn Date(Stamp: &str) -> Result<String> {
+    crate::FormatDate(Stamp).map_err(|Error| Failure::New("Protocol.Invalid", Error))
 }
-fn none(locale: &Locale) -> Row {
-    vec![dim(locale.t(M::ValueNone))]
+fn EmptyValue(Locale: &Locale) -> Row {
+    vec![Dim(Locale.T(M::ValueNone))]
 }
 /// A versioned reference as `id@revision`.
-pub(crate) fn reference(value: &Value) -> Result<String> {
+pub(crate) fn Reference(Value: &Value) -> Result<String> {
     Ok(format!(
         "{}@{}",
-        text(value, "id")?,
-        crate::Wire::number(value, "revision")?
+        Text(Value, "Id")?,
+        crate::Wire::Number(Value, "Revision")?
     ))
 }
 /// A table with its count, or the text that says it is empty.
-fn listed(locale: &Locale, table: Table, empty: M<'_>, limit: Option<usize>) -> Text {
-    let mut shown = Text::default();
-    if table.len() == 0 {
-        shown.row(vec![dim(locale.t(empty))]);
-        return shown;
+fn Listed(Locale: &Locale, Table: Table, Empty: M<'_>, Limit: Option<usize>) -> Text {
+    let mut Shown = Text::default();
+    if Table.Len() == 0 {
+        Shown.Row(vec![Dim(Locale.T(Empty))]);
+        return Shown;
     }
-    shown.rows(table.rows(limit));
-    shown.summary(locale.t(M::ListTotal {
-        total: &table.len().to_string(),
+    Shown.Rows(Table.Rows(Limit));
+    Shown.Summary(Locale.T(M::ListTotal {
+        Total: &Table.Len().to_string(),
     }));
-    shown
+    Shown
 }
 /// The cursor of the next page, when the Host says there is one.
-fn more(locale: &Locale, shown: &mut Text, next: Option<&str>) {
-    if let Some(after) = next {
-        shown.row(vec![dim(locale.t(M::ListNext { after }))]);
+fn More(Locale: &Locale, Shown: &mut Text, Next: Option<&str>) {
+    if let Some(After) = Next {
+        Shown.Row(vec![Dim(Locale.T(M::ListNext { After }))]);
     }
 }
-fn worktree(locale: &Locale, session: &Value) -> Result<Row> {
-    Ok(match session.get("worktree") {
-        Some(worktree) => vec![
-            plain(text(worktree, "name")?),
-            dim(format!(" · {}", text(worktree, "branch")?)),
+fn Worktree(Locale: &Locale, Session: &Value) -> Result<Row> {
+    Ok(match Session.get("Worktree") {
+        Some(Worktree) => vec![
+            Plain(Text(Worktree, "Name")?),
+            Dim(format!(" · {}", Text(Worktree, "Branch")?)),
         ],
-        None => none(locale),
+        None => EmptyValue(Locale),
     })
 }
 
 /// A Session by its short identifier, with its name and tags.
-fn titled(session: &Value) -> Result<Row> {
-    let mut row = vec![span(shortId(text(session, "id")?), Role::Strong)];
-    if let Some(name) = session["name"].as_str() {
-        row.push(plain(format!("  {name}")));
+fn Titled(Session: &Value) -> Result<Row> {
+    let mut Row = vec![Span(ShortId(Text(Session, "Id")?), Role::Strong)];
+    if let Some(Name) = Session["Name"].as_str() {
+        Row.push(Plain(format!("  {Name}")));
     }
-    for tag in session["tags"].as_array().into_iter().flatten() {
-        row.push(dim(format!(" #{}", tag.as_str().unwrap_or_default())));
+    for Tag in Session["Tags"].as_array().into_iter().flatten() {
+        Row.push(Dim(format!(" #{}", Tag.as_str().unwrap_or_default())));
     }
-    Ok(row)
+    Ok(Row)
 }
 
 /// The Sessions of a Host as a table.
-pub fn sessionTable<'a>(
-    locale: &Locale,
-    sessions: impl IntoIterator<Item = &'a Value>,
+pub fn SessionTable<'a>(
+    Locale: &Locale,
+    Sessions: impl IntoIterator<Item = &'a Value>,
 ) -> Result<Table> {
-    let mut table = header(
-        locale,
+    let mut Table = Header(
+        Locale,
         [
             M::ColumnSession,
             M::ColumnState,
@@ -91,93 +91,93 @@ pub fn sessionTable<'a>(
             M::ColumnCreated,
         ],
     );
-    for session in sessions {
-        table.push(vec![
-            titled(session)?,
-            state(locale, text(session, "state")?),
-            cell(&place(session)?),
-            worktree(locale, session)?,
-            cell(text(&session["recipe"], "id")?),
-            vec![dim(date(text(session, "createdAt")?)?)],
+    for Session in Sessions {
+        Table.Push(vec![
+            Titled(Session)?,
+            State(Locale, Text(Session, "State")?),
+            Cell(&Place(Session)?),
+            Worktree(Locale, Session)?,
+            Cell(Text(&Session["Recipe"], "Id")?),
+            vec![Dim(Date(Text(Session, "CreatedAt")?)?)],
         ]);
     }
-    Ok(table)
+    Ok(Table)
 }
 /// The Sessions of a Host.
-pub fn sessions(locale: &Locale, list: &Value, limit: Option<usize>) -> Result<Text> {
-    let sessions = list
+pub fn Sessions(Locale: &Locale, List: &Value, Limit: Option<usize>) -> Result<Text> {
+    let Sessions = List
         .as_array()
-        .ok_or_else(|| Failure::new("protocol.invalid", "Expected session list"))?;
-    Ok(listed(
-        locale,
-        sessionTable(locale, sessions)?,
+        .ok_or_else(|| Failure::New("Protocol.Invalid", "Expected session list"))?;
+    Ok(Listed(
+        Locale,
+        SessionTable(Locale, Sessions)?,
         M::ListEmpty,
-        limit,
+        Limit,
     ))
 }
 /// Where a Session works: a folder of a computer, or a workspace of the Host.
-pub(crate) fn place(session: &Value) -> Result<String> {
-    Ok(match session.get("folder") {
-        Some(place) => {
-            let folder = &place["folder"];
-            format!("{} · {}", text(folder, "computer")?, text(folder, "path")?)
+pub(crate) fn Place(Session: &Value) -> Result<String> {
+    Ok(match Session.get("Folder") {
+        Some(Place) => {
+            let Folder = &Place["Folder"];
+            format!("{} · {}", Text(Folder, "Computer")?, Text(Folder, "Path")?)
         }
-        None => text(session, "workspaceId")?.to_owned(),
+        None => Text(Session, "WorkspaceId")?.to_owned(),
     })
 }
-fn sessionDetail(locale: &Locale, session: &Value) -> Result<Detail> {
-    let mut detail = Detail::default();
-    detail.push(
-        locale.t(M::ColumnSession),
-        vec![span(text(session, "id")?, Role::Strong)],
+fn SessionDetail(Locale: &Locale, Session: &Value) -> Result<Detail> {
+    let mut Detail = Detail::default();
+    Detail.Push(
+        Locale.T(M::ColumnSession),
+        vec![Span(Text(Session, "Id")?, Role::Strong)],
     );
-    let mut status = state(locale, text(session, "state")?);
-    status.push(dim(format!(
+    let mut Status = State(Locale, Text(Session, "State")?);
+    Status.push(Dim(format!(
         " · {}",
-        locale.state(text(session, "activity")?)
+        Locale.State(Text(Session, "Activity")?)
     )));
-    detail.push(locale.t(M::ColumnState), status);
-    if let Some(name) = session["name"].as_str() {
-        detail.text(locale.t(M::ColumnName), name);
+    Detail.Push(Locale.T(M::ColumnState), Status);
+    if let Some(Name) = Session["Name"].as_str() {
+        Detail.Text(Locale.T(M::ColumnName), Name);
     }
-    if let Some(tags) = session["tags"].as_array() {
-        detail.text(locale.t(M::SessionTags), words(tags));
+    if let Some(Tags) = Session["Tags"].as_array() {
+        Detail.Text(Locale.T(M::SessionTags), Words(Tags));
     }
-    detail.text(locale.t(M::ColumnRecipe), text(&session["recipe"], "id")?);
-    if let Some(model) = session.get("model") {
-        detail.text(locale.t(M::ColumnModel), reference(model)?);
+    Detail.Text(Locale.T(M::ColumnRecipe), Text(&Session["Recipe"], "Id")?);
+    if let Some(Model) = Session.get("Model") {
+        Detail.Text(Locale.T(M::ColumnModel), Reference(Model)?);
     }
-    detail.text(locale.t(M::ColumnWorkspace), place(session)?);
-    if session.get("worktree").is_some() {
-        detail.push(locale.t(M::ColumnWorktree), worktree(locale, session)?);
+    Detail.Text(Locale.T(M::ColumnWorkspace), Place(Session)?);
+    if Session.get("Worktree").is_some() {
+        Detail.Push(Locale.T(M::ColumnWorktree), Worktree(Locale, Session)?);
     }
-    detail.text(
-        locale.t(M::ColumnCreated),
-        date(text(session, "createdAt")?)?,
+    Detail.Text(
+        Locale.T(M::ColumnCreated),
+        Date(Text(Session, "CreatedAt")?)?,
     );
-    Ok(detail)
+    Ok(Detail)
 }
 /// One Session, as a lifecycle command answers.
-pub fn session(locale: &Locale, session: &Value) -> Result<Text> {
-    let mut shown = Text::default();
-    shown.rows(sessionDetail(locale, session)?.rows());
-    Ok(shown)
+pub fn Session(Locale: &Locale, Session: &Value) -> Result<Text> {
+    let mut Shown = Text::default();
+    Shown.Rows(SessionDetail(Locale, Session)?.Rows());
+    Ok(Shown)
 }
-fn runs(locale: &Locale, list: &[Value]) -> Result<Table> {
-    let mut table = header(locale, [M::ColumnRun, M::ColumnState, M::ColumnCreated]);
-    for run in list {
-        table.push(vec![
-            cell(text(run, "id")?),
-            state(locale, text(run, "state")?),
-            vec![dim(date(text(run, "createdAt")?)?)],
+fn Runs(Locale: &Locale, List: &[Value]) -> Result<Table> {
+    let mut Table = Header(Locale, [M::ColumnRun, M::ColumnState, M::ColumnCreated]);
+    for Run in List {
+        Table.Push(vec![
+            Cell(Text(Run, "Id")?),
+            State(Locale, Text(Run, "State")?),
+            vec![Dim(Date(Text(Run, "CreatedAt")?)?)],
         ]);
     }
-    Ok(table)
+    Ok(Table)
 }
 /// The approvals a Session waits for, with the ID a decision takes.
-pub fn approvals(locale: &Locale, list: &[Value]) -> Result<Table> {
-    let mut table = header(
-        locale,
+pub fn Approvals(Locale: &Locale, List: &[Value]) -> Result<Table> {
+    let mut Table = Header(
+        Locale,
         [
             M::ColumnApproval,
             M::ColumnTool,
@@ -185,138 +185,138 @@ pub fn approvals(locale: &Locale, list: &[Value]) -> Result<Table> {
             M::ColumnRun,
         ],
     );
-    for approval in list {
-        table.push(vec![
-            cell(text(approval, "id")?),
-            vec![span(text(&approval["call"], "name")?, Role::Accent)],
-            state(locale, text(approval, "status")?),
-            vec![dim(shortId(text(approval, "runId")?))],
+    for Approval in List {
+        Table.Push(vec![
+            Cell(Text(Approval, "Id")?),
+            vec![Span(Text(&Approval["Call"], "Name")?, Role::Accent)],
+            State(Locale, Text(Approval, "Status")?),
+            vec![Dim(ShortId(Text(Approval, "RunId")?))],
         ]);
     }
-    Ok(table)
+    Ok(Table)
 }
 /// A Session snapshot: the Session, its Runs and the approvals it waits for.
-pub fn snapshot(locale: &Locale, snapshot: &Value, limit: Option<usize>) -> Result<Text> {
-    let mut detail = sessionDetail(locale, &snapshot["session"])?;
-    detail.text(
-        locale.t(M::ColumnMessages),
-        items(snapshot, "messages")?.len().to_string(),
+pub fn Snapshot(Locale: &Locale, Snapshot: &Value, Limit: Option<usize>) -> Result<Text> {
+    let mut Detail = SessionDetail(Locale, &Snapshot["Session"])?;
+    Detail.Text(
+        Locale.T(M::ColumnMessages),
+        Items(Snapshot, "Messages")?.len().to_string(),
     );
-    let mut shown = Text::default();
-    shown.rows(detail.rows());
-    let runs = runs(locale, items(snapshot, "runs")?)?;
-    if runs.len() > 0 {
-        shown.heading(locale.t(M::SectionRuns));
-        shown.rows(runs.rows(limit));
+    let mut Shown = Text::default();
+    Shown.Rows(Detail.Rows());
+    let Runs = Runs(Locale, Items(Snapshot, "Runs")?)?;
+    if Runs.Len() > 0 {
+        Shown.Heading(Locale.T(M::SectionRuns));
+        Shown.Rows(Runs.Rows(Limit));
     }
-    let approvals = approvals(locale, items(snapshot, "approvals")?)?;
-    if approvals.len() > 0 {
-        shown.heading(locale.t(M::SectionApprovals));
-        shown.rows(approvals.rows(limit));
+    let Approvals = Approvals(Locale, Items(Snapshot, "Approvals")?)?;
+    if Approvals.Len() > 0 {
+        Shown.Heading(Locale.T(M::SectionApprovals));
+        Shown.Rows(Approvals.Rows(Limit));
     }
-    Ok(shown)
+    Ok(Shown)
 }
 /// The task memo of a Session's workspace: original words, summary, plan,
 /// and the tasks with their state marks, open ones first.
-pub fn taskMemo(locale: &Locale, memo: &Value) -> Text {
-    let mut shown = Text::default();
-    if !memo.is_object() {
-        shown.row(vec![dim(locale.t(M::TaskMemoEmpty))]);
-        return shown;
+pub fn TaskMemo(Locale: &Locale, Memo: &Value) -> Text {
+    let mut Shown = Text::default();
+    if !Memo.is_object() {
+        Shown.Row(vec![Dim(Locale.T(M::TaskMemoEmpty))]);
+        return Shown;
     }
-    let revision = memo["revision"].to_string();
-    shown.row(vec![
-        span(locale.t(M::TaskMemoTitle), Role::Strong),
-        dim(format!(
+    let Revision = Memo["Revision"].to_string();
+    Shown.Row(vec![
+        Span(Locale.T(M::TaskMemoTitle), Role::Strong),
+        Dim(format!(
             "  {}",
-            locale.t(M::TaskMemoRevision {
-                revision: &revision
+            Locale.T(M::TaskMemoRevision {
+                Revision: &Revision
             })
         )),
     ]);
-    let quotes = memo["quotes"].as_array().cloned().unwrap_or_default();
-    if !quotes.is_empty() {
-        shown.heading(locale.t(M::TaskMemoQuotes));
-        for quote in &quotes {
-            for line in quote["text"].as_str().unwrap_or_default().lines() {
-                shown.row(vec![dim("│ "), plain(line.to_owned())]);
+    let Quotes = Memo["Quotes"].as_array().cloned().unwrap_or_default();
+    if !Quotes.is_empty() {
+        Shown.Heading(Locale.T(M::TaskMemoQuotes));
+        for Quote in &Quotes {
+            for Line in Quote["Text"].as_str().unwrap_or_default().lines() {
+                Shown.Row(vec![Dim("│ "), Plain(Line.to_owned())]);
             }
-            if quote["truncated"] == true {
-                let message = quote["messageId"].as_str().unwrap_or_default();
-                shown.row(vec![dim(locale.t(M::TaskMemoQuoteTruncated { message }))]);
-            }
-        }
-    }
-    for (key, heading) in [("summary", M::TaskMemoSummary), ("plan", M::TaskMemoPlan)] {
-        if let Some(text) = memo[key].as_str().filter(|text| !text.is_empty()) {
-            shown.heading(locale.t(heading));
-            for line in text.lines() {
-                shown.row(vec![plain(line.to_owned())]);
+            if Quote["Truncated"] == true {
+                let Message = Quote["MessageId"].as_str().unwrap_or_default();
+                Shown.Row(vec![Dim(Locale.T(M::TaskMemoQuoteTruncated { Message }))]);
             }
         }
     }
-    let tasks = memo["tasks"].as_array().cloned().unwrap_or_default();
-    if !tasks.is_empty() {
-        shown.heading(locale.t(M::TaskMemoTasks));
-        let open = |task: &&Value| matches!(task["state"].as_str(), Some("pending" | "inProgress"));
-        let ordered = tasks
+    for (Key, Heading) in [("Summary", M::TaskMemoSummary), ("Plan", M::TaskMemoPlan)] {
+        if let Some(Text) = Memo[Key].as_str().filter(|Text| !Text.is_empty()) {
+            Shown.Heading(Locale.T(Heading));
+            for Line in Text.lines() {
+                Shown.Row(vec![Plain(Line.to_owned())]);
+            }
+        }
+    }
+    let Tasks = Memo["Tasks"].as_array().cloned().unwrap_or_default();
+    if !Tasks.is_empty() {
+        Shown.Heading(Locale.T(M::TaskMemoTasks));
+        let Open = |Task: &&Value| matches!(Task["State"].as_str(), Some("Pending" | "InProgress"));
+        let Ordered = Tasks
             .iter()
-            .filter(open)
-            .chain(tasks.iter().filter(|task| !open(task)));
-        for task in ordered {
-            let (mark, role, state) = match task["state"].as_str().unwrap_or_default() {
-                "inProgress" => ("◐", Role::Accent, M::TaskStateInProgress),
-                "done" => ("●", Role::Dim, M::TaskStateDone),
-                "dropped" => ("×", Role::Dim, M::TaskStateDropped),
+            .filter(Open)
+            .chain(Tasks.iter().filter(|Task| !Open(Task)));
+        for Task in Ordered {
+            let (Mark, Role, State) = match Task["State"].as_str().unwrap_or_default() {
+                "InProgress" => ("◐", Role::Accent, M::TaskStateInProgress),
+                "Done" => ("●", Role::Dim, M::TaskStateDone),
+                "Dropped" => ("×", Role::Dim, M::TaskStateDropped),
                 _ => ("○", Role::Plain, M::TaskStatePending),
             };
-            let title = task["title"].as_str().unwrap_or_default().to_owned();
-            shown.row(vec![
-                span(format!("{mark} "), role),
-                span(title, role),
-                dim(format!("  {}", locale.t(state))),
+            let Title = Task["Title"].as_str().unwrap_or_default().to_owned();
+            Shown.Row(vec![
+                Span(format!("{Mark} "), Role),
+                Span(Title, Role),
+                Dim(format!("  {}", Locale.T(State))),
             ]);
         }
     }
-    shown
+    Shown
 }
 /// One Run, as a cancellation or a detached submission answers.
-pub fn run(locale: &Locale, run: &Value) -> Result<Text> {
-    let mut detail = Detail::default();
-    detail.text(locale.t(M::ColumnRun), text(run, "id")?);
-    detail.push(locale.t(M::ColumnState), state(locale, text(run, "state")?));
-    detail.text(locale.t(M::ColumnCreated), date(text(run, "createdAt")?)?);
-    let mut shown = Text::default();
-    shown.rows(detail.rows());
-    Ok(shown)
+pub fn Run(Locale: &Locale, Run: &Value) -> Result<Text> {
+    let mut Detail = Detail::default();
+    Detail.Text(Locale.T(M::ColumnRun), Text(Run, "Id")?);
+    Detail.Push(Locale.T(M::ColumnState), State(Locale, Text(Run, "State")?));
+    Detail.Text(Locale.T(M::ColumnCreated), Date(Text(Run, "CreatedAt")?)?);
+    let mut Shown = Text::default();
+    Shown.Rows(Detail.Rows());
+    Ok(Shown)
 }
 /// The end of a Run: the mark of its state, the Run and the state.
-pub fn runEnded(locale: &Locale, run: &str, ended: &str) -> Text {
-    let mut row = Row::new();
-    if let Some((mark, role)) = crate::Present::stateMark(ended) {
-        row.extend([span(mark, role), plain(" ")]);
+pub fn RunEnded(Locale: &Locale, Run: &str, Ended: &str) -> Text {
+    let mut Row = Row::new();
+    if let Some((Mark, Role)) = crate::Present::StateMark(Ended) {
+        Row.extend([Span(Mark, Role), Plain(" ")]);
     }
-    row.push(plain(locale.t(M::RunEnded {
-        run,
-        state: &locale.state(ended),
+    Row.push(Plain(Locale.T(M::RunEnded {
+        Run,
+        State: &Locale.State(Ended),
     })));
-    let mut shown = Text::default();
-    shown.row(row);
-    shown
+    let mut Shown = Text::default();
+    Shown.Row(Row);
+    Shown
 }
 /// An approval that a Run waits for.
-pub fn approvalPending(locale: &Locale, approval: &str) -> Text {
-    let mut shown = Text::default();
-    shown.row(vec![
-        span("◐ ", Role::Accent),
-        span(locale.t(M::ApprovalPending { approval }), Role::Strong),
+pub fn ApprovalPending(Locale: &Locale, Approval: &str) -> Text {
+    let mut Shown = Text::default();
+    Shown.Row(vec![
+        Span("◐ ", Role::Accent),
+        Span(Locale.T(M::ApprovalPending { Approval }), Role::Strong),
     ]);
-    shown
+    Shown
 }
 /// The Jobs of a Session as a table.
-pub fn jobTable<'a>(locale: &Locale, jobs: impl IntoIterator<Item = &'a Value>) -> Result<Table> {
-    let mut table = header(
-        locale,
+pub fn JobTable<'a>(Locale: &Locale, Jobs: impl IntoIterator<Item = &'a Value>) -> Result<Table> {
+    let mut Table = Header(
+        Locale,
         [
             M::ColumnJob,
             M::ColumnKind,
@@ -325,34 +325,34 @@ pub fn jobTable<'a>(locale: &Locale, jobs: impl IntoIterator<Item = &'a Value>) 
             M::ColumnWaiting,
         ],
     )
-    .flexible(4);
-    for job in jobs {
-        table.push(vec![
-            cell(text(job, "id")?),
-            cell(text(job, "kind")?),
-            state(locale, text(job, "state")?),
-            vec![dim(date(text(job, "updatedAt")?)?)],
-            match crate::Effects::jobAdmission(job, locale)? {
-                Some(waiting) => cell(waiting),
+    .Flexible(4);
+    for Job in Jobs {
+        Table.Push(vec![
+            Cell(Text(Job, "Id")?),
+            Cell(Text(Job, "Kind")?),
+            State(Locale, Text(Job, "State")?),
+            vec![Dim(Date(Text(Job, "UpdatedAt")?)?)],
+            match crate::Effects::JobAdmission(Job, Locale)? {
+                Some(Waiting) => Cell(Waiting),
                 None => Row::new(),
             },
         ]);
     }
-    Ok(table)
+    Ok(Table)
 }
 /// The Jobs of a Session.
-pub fn jobs(locale: &Locale, list: &Value, limit: Option<usize>) -> Result<Text> {
-    Ok(listed(
-        locale,
-        jobTable(locale, items(list, "items")?)?,
+pub fn Jobs(Locale: &Locale, List: &Value, Limit: Option<usize>) -> Result<Text> {
+    Ok(Listed(
+        Locale,
+        JobTable(Locale, Items(List, "Items")?)?,
         M::JobEmpty,
-        limit,
+        Limit,
     ))
 }
 /// The registered drivers.
-pub fn drivers(locale: &Locale, catalog: &Value, limit: Option<usize>) -> Result<Text> {
-    let mut table = header(
-        locale,
+pub fn Drivers(Locale: &Locale, Catalog: &Value, Limit: Option<usize>) -> Result<Text> {
+    let mut Table = Header(
+        Locale,
         [
             M::ColumnDriver,
             M::ColumnVersion,
@@ -360,79 +360,82 @@ pub fn drivers(locale: &Locale, catalog: &Value, limit: Option<usize>) -> Result
             M::ColumnCapabilities,
         ],
     )
-    .flexible(3);
-    for driver in items(catalog, "items")? {
-        table.push(vec![
-            vec![span(text(driver, "id")?, Role::Strong)],
-            cell(text(driver, "version")?),
-            cell(text(driver, "protocol")?),
-            cell(words(items(driver, "capabilities")?)),
+    .Flexible(3);
+    for Driver in Items(Catalog, "Items")? {
+        Table.Push(vec![
+            vec![Span(Text(Driver, "Id")?, Role::Strong)],
+            Cell(Text(Driver, "Version")?),
+            Cell(Text(Driver, "Protocol")?),
+            Cell(Words(Items(Driver, "Capabilities")?)),
         ]);
     }
-    Ok(listed(locale, table, M::ListEmpty, limit))
+    Ok(Listed(Locale, Table, M::ListEmpty, Limit))
 }
-fn words(values: &[Value]) -> String {
-    values
+fn Words(Values: &[Value]) -> String {
+    Values
         .iter()
         .filter_map(Value::as_str)
         .collect::<Vec<_>>()
         .join(", ")
 }
 /// The revisions of a configuration kind.
-pub fn configurations(
-    locale: &Locale,
-    list: &Value,
-    history: bool,
-    limit: Option<usize>,
+pub fn Configurations(
+    Locale: &Locale,
+    List: &Value,
+    History: bool,
+    Limit: Option<usize>,
 ) -> Result<Text> {
-    let mut table = if history {
-        header(locale, [M::ColumnItem, M::ColumnRevision])
+    let mut Table = if History {
+        Header(Locale, [M::ColumnItem, M::ColumnRevision])
     } else {
-        header(
-            locale,
+        Header(
+            Locale,
             [M::ColumnItem, M::ColumnRevision, M::ColumnRevisionCount],
         )
     };
-    for revision in list
+    for Revision in List
         .as_array()
-        .ok_or_else(|| Failure::new("protocol.invalid", "Expected configuration list"))?
+        .ok_or_else(|| Failure::New("Protocol.Invalid", "Expected configuration list"))?
     {
-        let number = crate::Wire::number(revision, "revision")?.to_string();
-        let mut row = vec![
-            vec![span(text(revision, "id")?, Role::Strong)],
-            cell(number.clone()),
-        ];
-        if !history {
+        let Number = crate::Wire::Number(Revision, "Revision")?.to_string();
+        // An instance is shown by its name, with the ID that references use after it.
+        let Id = Text(Revision, "Id")?;
+        let Item = match Revision["DisplayName"].as_str() {
+            Some(Name) => vec![Span(Name, Role::Strong), Span(format!(" {Id}"), Role::Dim)],
+            None => vec![Span(Id, Role::Strong)],
+        };
+        let mut Row = vec![Item, Cell(Number.clone())];
+        if !History {
             // Configurations start at revision 1 and publications always advance by one.
-            row.push(cell(number));
+            Row.push(Cell(Number));
         }
-        table.push(row);
+        Table.Push(Row);
     }
-    Ok(listed(locale, table, M::ListEmpty, limit))
+    Ok(Listed(Locale, Table, M::ListEmpty, Limit))
 }
 /// A page of principals, keys, models, calls or recipes.
-pub fn page(
-    locale: &Locale,
-    command: &CommandSpec,
-    response: &Value,
-    limit: Option<usize>,
+pub fn Page(
+    Locale: &Locale,
+    Command: &CommandSpec,
+    Response: &Value,
+    Limit: Option<usize>,
 ) -> Result<Text> {
-    let entries = items(response, "items")?;
-    let table = match (command.noun, command.verb) {
-        ("principal", _) => {
-            let mut table = header(locale, [M::ColumnPrincipal, M::ColumnState, M::ColumnName]);
-            for item in entries {
-                table.push(vec![
-                    vec![span(text(item, "id")?, Role::Strong)],
-                    state(locale, text(item, "status")?),
-                    cell(text(item, "name")?),
+    let Entries = Items(Response, "Items")?;
+    let Table = match (Command.Noun, Command.Verb) {
+        ("Principal", _) => {
+            let mut Table = Header(Locale, [M::ColumnPrincipal, M::ColumnState, M::ColumnName]);
+            for Item in Entries {
+                Table.Push(vec![
+                    vec![Span(Text(Item, "Id")?, Role::Strong)],
+                    State(Locale, Text(Item, "Status")?),
+                    Cell(Text(Item, "Name")?),
                 ]);
             }
-            table
+            Table
         }
-        ("key", _) => {
-            let mut table = header(
-                locale,
+        ("Key", _) => {
+            let mut Table = Header(
+                Locale,
                 [
                     M::ColumnKey,
                     M::ColumnState,
@@ -440,44 +443,44 @@ pub fn page(
                     M::ColumnExpires,
                 ],
             );
-            for item in entries {
-                table.push(vec![
-                    vec![span(text(item, "keyId")?, Role::Strong)],
-                    state(locale, text(item, "status")?),
-                    cell(text(item, "name")?),
-                    match item["expiresAt"].as_str() {
-                        Some(stamp) => vec![dim(date(stamp)?)],
-                        None => none(locale),
+            for Item in Entries {
+                Table.Push(vec![
+                    vec![Span(Text(Item, "KeyId")?, Role::Strong)],
+                    State(Locale, Text(Item, "Status")?),
+                    Cell(Text(Item, "Name")?),
+                    match Item["ExpiresAt"].as_str() {
+                        Some(Stamp) => vec![Dim(Date(Stamp)?)],
+                        None => EmptyValue(Locale),
                     },
                 ]);
             }
-            table
+            Table
         }
-        ("recipe", _) => {
-            let mut table =
-                header(locale, [M::ColumnRecipe, M::ColumnModels, M::ColumnTools]).flexible(2);
-            for item in entries {
-                table.push(vec![
-                    vec![span(text(&item["recipe"], "id")?, Role::Strong)],
-                    cell(words(items(item, "selectableModels")?)),
-                    cell(words(items(item, "tools")?)),
+        ("Recipe", _) => {
+            let mut Table =
+                Header(Locale, [M::ColumnRecipe, M::ColumnModels, M::ColumnTools]).Flexible(2);
+            for Item in Entries {
+                Table.Push(vec![
+                    vec![Span(Text(&Item["Recipe"], "Id")?, Role::Strong)],
+                    Cell(Words(Items(Item, "SelectableModels")?)),
+                    Cell(Words(Items(Item, "Tools")?)),
                 ]);
             }
-            table
+            Table
         }
-        ("model", "list") => {
-            let mut table = header(locale, [M::ColumnModel, M::ColumnCapabilities]);
-            for item in entries {
-                table.push(vec![
-                    vec![span(text(item, "model")?, Role::Strong)],
-                    cell(words(items(item, "capabilities")?)),
+        ("Model", "List") => {
+            let mut Table = Header(Locale, [M::ColumnModel, M::ColumnCapabilities]);
+            for Item in Entries {
+                Table.Push(vec![
+                    vec![Span(Text(Item, "Model")?, Role::Strong)],
+                    Cell(Words(Items(Item, "Capabilities")?)),
                 ]);
             }
-            table
+            Table
         }
-        ("call", _) => {
-            let mut table = header(
-                locale,
+        ("Call", _) => {
+            let mut Table = Header(
+                Locale,
                 [
                     M::ColumnCall,
                     M::ColumnState,
@@ -485,62 +488,62 @@ pub fn page(
                     M::ColumnCreated,
                 ],
             );
-            for item in entries {
-                table.push(vec![
-                    cell(text(item, "id")?),
-                    state(locale, text(item, "status")?),
-                    cell(text(&item["model"]["route"], "id")?),
-                    vec![dim(date(text(item, "createdAt")?)?)],
+            for Item in Entries {
+                Table.Push(vec![
+                    Cell(Text(Item, "Id")?),
+                    State(Locale, Text(Item, "Status")?),
+                    Cell(Text(&Item["Model"]["Route"], "Id")?),
+                    vec![Dim(Date(Text(Item, "CreatedAt")?)?)],
                 ]);
             }
-            table
+            Table
         }
         _ => {
-            let mut table = header(locale, [M::ColumnItem, M::ColumnDescription]).flexible(1);
-            for item in entries {
-                table.push(vec![
-                    vec![span(text(item, "id")?, Role::Strong)],
-                    cell(optionalText(item, "description")),
+            let mut Table = Header(Locale, [M::ColumnItem, M::ColumnDescription]).Flexible(1);
+            for Item in Entries {
+                Table.Push(vec![
+                    vec![Span(Text(Item, "Id")?, Role::Strong)],
+                    Cell(OptionalText(Item, "Description")),
                 ]);
             }
-            table
+            Table
         }
     };
-    let mut shown = listed(locale, table, M::ListEmpty, limit);
-    more(locale, &mut shown, response["next"].as_str());
-    Ok(shown)
+    let mut Shown = Listed(Locale, Table, M::ListEmpty, Limit);
+    More(Locale, &mut Shown, Response["Next"].as_str());
+    Ok(Shown)
 }
 /// The mark of an attention kind: needs the person, went wrong, finished.
-pub fn attentionMark(kind: &AttentionKind) -> (&'static str, Role) {
-    match crate::Workbench::Model::priority(kind) {
+pub fn AttentionMark(Kind: &AttentionKind) -> (&'static str, Role) {
+    match crate::Workbench::Model::Priority(Kind) {
         3 => ("◐", Role::Accent),
         2 => ("✗", Role::Bad),
         _ => ("✓", Role::Good),
     }
 }
 /// One attention item as a table row: kind, Session, reason, identity.
-pub fn attentionCells(
-    locale: &Locale,
-    item: &ArmillaryProtocol::AttentionItem,
+pub fn AttentionCells(
+    Locale: &Locale,
+    Item: &ArmillaryProtocol::AttentionItem,
 ) -> Result<Vec<Row>> {
-    let (mark, role) = attentionMark(&item.kind);
-    let kind = crate::Wire::name(&item.kind)?;
+    let (Mark, Role) = AttentionMark(&Item.Kind);
+    let Kind = crate::Wire::Name(&Item.Kind)?;
     Ok(vec![
         vec![
-            span(mark, role),
-            plain(format!(" {}", locale.t(M::AttentionKind { kind: &kind }))),
+            Span(Mark, Role),
+            Plain(format!(" {}", Locale.T(M::AttentionKind { Kind: &Kind }))),
         ],
-        match &item.subject.sessionId {
-            Some(session) => cell(shortId(session)),
-            None => none(locale),
+        match &Item.Subject.SessionId {
+            Some(Session) => Cell(ShortId(Session)),
+            None => EmptyValue(Locale),
         },
-        cell(&item.reason),
-        vec![dim(&item.id)],
+        Cell(&Item.Reason),
+        vec![Dim(&Item.Id)],
     ])
 }
-fn attentionTable(locale: &Locale) -> Table {
-    header(
-        locale,
+fn AttentionTable(Locale: &Locale) -> Table {
+    Header(
+        Locale,
         [
             M::ColumnKind,
             M::ColumnSession,
@@ -551,24 +554,24 @@ fn attentionTable(locale: &Locale) -> Table {
 }
 /// The attention items, those that need the person first, then the
 /// sequence the list was read at.
-pub fn attention(locale: &Locale, response: &Value, limit: Option<usize>) -> Result<Text> {
-    let list: AttentionList = decode(response)?;
-    let mut table = attentionTable(locale);
-    for item in &list.items {
-        table.push(attentionCells(locale, item)?);
+pub fn Attention(Locale: &Locale, Response: &Value, Limit: Option<usize>) -> Result<Text> {
+    let List: AttentionList = Decode(Response)?;
+    let mut Table = AttentionTable(Locale);
+    for Item in &List.Items {
+        Table.Push(AttentionCells(Locale, Item)?);
     }
-    let mut shown = listed(locale, table, M::AttentionClear, limit);
-    more(locale, &mut shown, list.next.as_deref());
-    shown.row(vec![dim(locale.t(M::AttentionCursor {
-        cursor: &list.cursor,
+    let mut Shown = Listed(Locale, Table, M::AttentionClear, Limit);
+    More(Locale, &mut Shown, List.Next.as_deref());
+    Shown.Row(vec![Dim(Locale.T(M::AttentionCursor {
+        Cursor: &List.Cursor,
     }))]);
-    Ok(shown)
+    Ok(Shown)
 }
 /// The worktrees of a workspace as a table: state, holder and what removal
 /// would discard.
-pub fn worktreeTable(locale: &Locale, views: &[ArmillaryProtocol::WorktreeView]) -> Table {
-    let mut table = header(
-        locale,
+pub fn WorktreeTable(Locale: &Locale, Views: &[ArmillaryProtocol::WorktreeView]) -> Table {
+    let mut Table = Header(
+        Locale,
         [
             M::ColumnWorktree,
             M::ColumnName,
@@ -578,90 +581,90 @@ pub fn worktreeTable(locale: &Locale, views: &[ArmillaryProtocol::WorktreeView])
             M::ColumnChanges,
         ],
     );
-    for view in views {
-        let ready = view.state == WorktreeState::Ready;
-        let (mark, role) = match view.state {
+    for View in Views {
+        let Ready = View.State == WorktreeState::Ready;
+        let (Mark, Role) = match View.State {
             WorktreeState::Ready => ("●", Role::Good),
             WorktreeState::Failed => ("✗", Role::Bad),
             WorktreeState::Removed => ("○", Role::Dim),
             WorktreeState::Creating | WorktreeState::Removing => ("◌", Role::Dim),
         };
-        table.push(vec![
-            cell(&view.id),
-            vec![span(&view.name, Role::Strong)],
-            cell(&view.branch),
+        Table.Push(vec![
+            Cell(&View.Id),
+            vec![Span(&View.Name, Role::Strong)],
+            Cell(&View.Branch),
             vec![
-                span(mark, role),
-                plain(format!(" {}", crate::Worktrees::state(locale, &view.state))),
+                Span(Mark, Role),
+                Plain(format!(" {}", crate::Worktrees::State(Locale, &View.State))),
             ],
-            match (&view.sessionId, ready) {
-                (Some(session), true) => cell(shortId(session)),
-                (None, true) => vec![dim(locale.t(M::WorktreeFree))],
+            match (&View.SessionId, Ready) {
+                (Some(Session), true) => Cell(ShortId(Session)),
+                (None, true) => vec![Dim(Locale.T(M::WorktreeFree))],
                 _ => Row::new(),
             },
-            match (&view.error, ready) {
-                (Some(error), _) => vec![span(error, Role::Bad)],
-                (None, true) => cell(crate::Worktrees::changes(locale, view)),
+            match (&View.Error, Ready) {
+                (Some(Error), _) => vec![Span(Error, Role::Bad)],
+                (None, true) => Cell(crate::Worktrees::Changes(Locale, View)),
                 (None, false) => Row::new(),
             },
         ]);
     }
-    table
+    Table
 }
 /// The worktrees of a workspace.
-pub fn worktrees(locale: &Locale, response: &Value, limit: Option<usize>) -> Result<Text> {
-    let list: WorktreeList = decode(response)?;
-    Ok(listed(
-        locale,
-        worktreeTable(locale, &list.items),
+pub fn Worktrees(Locale: &Locale, Response: &Value, Limit: Option<usize>) -> Result<Text> {
+    let List: WorktreeList = Decode(Response)?;
+    Ok(Listed(
+        Locale,
+        WorktreeTable(Locale, &List.Items),
         M::WorktreeNone,
-        limit,
+        Limit,
     ))
 }
-pub fn history(locale: &Locale, value: &Value) -> Result<Text> {
-    let page: ArmillaryProtocol::SessionHistoryPage = decode(value)?;
-    let mut table = header(
-        locale,
+pub fn History(Locale: &Locale, Value: &Value) -> Result<Text> {
+    let Page: ArmillaryProtocol::SessionHistoryPage = Decode(Value)?;
+    let mut Table = Header(
+        Locale,
         [M::HistoryOrdinal, M::HistoryRole, M::HistoryPreview],
     );
-    for item in page.items {
-        table.push(vec![
-            cell(item.ordinal),
-            cell(item.role),
-            cell(item.preview),
+    for Item in Page.Items {
+        Table.Push(vec![
+            Cell(Item.Ordinal),
+            Cell(Item.Role),
+            Cell(Item.Preview),
         ]);
     }
-    let mut shown = listed(locale, table, M::HistoryEmpty, None);
-    if let Some(before) = page.before {
-        shown.row(vec![dim(locale.t(M::HistoryNext { before: &before }))]);
+    let mut Shown = Listed(Locale, Table, M::HistoryEmpty, None);
+    if let Some(Before) = Page.Before {
+        Shown.Row(vec![Dim(Locale.T(M::HistoryNext { Before: &Before }))]);
     }
-    Ok(shown)
+    Ok(Shown)
 }
 
 /// A document the person edits and publishes, as the JSON it is.
-pub fn document(value: &Value) -> Text {
-    Text::lines(&pretty(value))
+pub fn Document(Value: &Value) -> Text {
+    Text::Lines(&Pretty(Value))
 }
 
 /// The view of a response that a command returns for the dispatcher to show.
-pub fn response(
-    locale: &Locale,
-    command: &CommandSpec,
-    value: &Value,
-    limit: Option<usize>,
+pub fn Response(
+    Locale: &Locale,
+    Command: &CommandSpec,
+    Value: &Value,
+    Limit: Option<usize>,
 ) -> Result<Text> {
-    Ok(match (command.noun, command.verb) {
-        ("session", "list") => sessions(locale, value, limit)?,
-        ("session", "get") => snapshot(locale, value, limit)?,
-        ("session", "tasks") => taskMemo(locale, value),
-        ("session", "history") => history(locale, value)?,
-        ("session", "pause" | "resume" | "close" | "rename" | "tag" | "move") => {
-            session(locale, value)?
+    Ok(match (Command.Noun, Command.Verb) {
+        ("Session", "List") => Sessions(Locale, Value, Limit)?,
+        ("Session", "Get") => Snapshot(Locale, Value, Limit)?,
+        ("Session", "Tasks") => TaskMemo(Locale, Value),
+        ("Session", "History") => History(Locale, Value)?,
+        ("Session", "Pause" | "Resume" | "Close" | "Rename" | "Tag" | "Move") => {
+            Session(Locale, Value)?
         }
-        ("run", _) | ("session", "compact") | ("workflow", "start") => run(locale, value)?,
-        ("driver", "list") => drivers(locale, value, limit)?,
-        ("config", "get" | "publish") => document(value),
-        _ => crate::Present::record(value),
+        ("Run", _) | ("Session", "Compact") | ("Workflow", "Start") => Run(Locale, Value)?,
+        ("Driver", "List") => Drivers(Locale, Value, Limit)?,
+        ("Config", "Get" | "Publish") => Document(Value),
+        _ => crate::Present::Record(Value),
     })
 }
 
@@ -669,84 +672,84 @@ pub fn response(
 mod Tests {
     use super::*;
     use serde_json::json;
-    fn shown(text: &Text) -> Vec<String> {
-        text.rows
+    fn Shown(Text: &Text) -> Vec<String> {
+        Text.Rows
             .iter()
-            .map(|row| row.iter().map(|span| span.text.as_str()).collect())
+            .map(|Row| Row.iter().map(|Span| Span.Text.as_str()).collect())
             .collect()
     }
-    fn sessionValue(id: &str, state: &str) -> Value {
-        json!({"id":id,"state":state,"recipe":{"id":"local","revision":2},"workspaceId":"项目","createdAt":"2026-12-05T23:54:29.327Z","cursor":"1","lifetime":"persistent","activity":"idle"})
+    fn SessionValue(Id: &str, State: &str) -> Value {
+        json!({"Id":Id,"State":State,"Recipe":{"Id":"local","Revision":2},"WorkspaceId":"项目","CreatedAt":"2026-12-05T23:54:29.327Z","Cursor":"1","Lifetime":"Persistent","Activity":"Idle"})
     }
     #[test]
-    fn sessionsAreATableWithShortIdentifiersInEveryLanguage() {
-        for language in ["en", "zh-Hans", "la"] {
-            let locale = Locale::new(language);
-            let mut held = sessionValue("7c3576dc-4aec-48f1-8926-69c8a2021c88", "active");
-            held["worktree"] = json!({"id":"w","name":"fix","branch":"armillary/fix"});
-            let list = json!([
-                held,
-                sessionValue("140d76f7-7ba5-4170-91a1-92c8d51c16c2", "closed")
+    fn SessionsAreATableWithShortIdentifiersInEveryLanguage() {
+        for Language in ["en", "zh-Hans", "la"] {
+            let Locale = Locale::New(Language);
+            let mut Held = SessionValue("7c3576dc-4aec-48f1-8926-69c8a2021c88", "Active");
+            Held["Worktree"] = json!({"Id":"w","Name":"fix","Branch":"armillary/fix"});
+            let List = json!([
+                Held,
+                SessionValue("140d76f7-7ba5-4170-91a1-92c8d51c16c2", "Closed")
             ]);
-            let rows = shown(&sessions(&locale, &list, None).unwrap());
-            assert_eq!(rows.len(), 5, "{rows:?}");
-            assert!(rows[0].starts_with(&locale.t(M::ColumnSession)));
-            assert!(rows[1].starts_with("7c3576dc  ●") && rows[1].contains("fix · armillary/fix"));
+            let Rows = Shown(&Sessions(&Locale, &List, None).unwrap());
+            assert_eq!(Rows.len(), 5, "{Rows:?}");
+            assert!(Rows[0].starts_with(&Locale.T(M::ColumnSession)));
+            assert!(Rows[1].starts_with("7c3576dc  ●") && Rows[1].contains("fix · armillary/fix"));
             assert!(
-                rows[1].split_whitespace().any(|column| column == "local")
-                    && rows[1].ends_with("2026-12-05 23:54 UTC")
+                Rows[1].split_whitespace().any(|Column| Column == "Local")
+                    && Rows[1].ends_with("2026-12-05 23:54 UTC")
             );
-            assert!(rows[2].starts_with("140d76f7  ○"), "{rows:?}");
-            assert_eq!(rows[4], locale.t(M::ListTotal { total: "2" }));
-            let empty = shown(&sessions(&locale, &json!([]), None).unwrap());
-            assert_eq!(empty, [locale.t(M::ListEmpty)]);
+            assert!(Rows[2].starts_with("140d76f7  ○"), "{Rows:?}");
+            assert_eq!(Rows[4], Locale.T(M::ListTotal { Total: "2" }));
+            let Empty = Shown(&Sessions(&Locale, &json!([]), None).unwrap());
+            assert_eq!(Empty, [Locale.T(M::ListEmpty)]);
         }
     }
     #[test]
-    fn aSnapshotShowsTheSessionItsRunsAndPendingApprovals() {
-        let locale = Locale::new("en");
-        let id = "7c3576dc-4aec-48f1-8926-69c8a2021c88";
-        let snapshot = json!({"session":sessionValue(id,"active"),"cursor":"3","messages":[{},{}],
-            "runs":[{"id":"626ba4e6-dab5-4579-8bb4-db1443be7249","sessionId":id,"state":"awaitingPermission","createdAt":"2026-12-05T23:54:31.103Z"}],
-            "approvals":[{"id":"approval-1","sessionId":id,"runId":"626ba4e6-dab5-4579-8bb4-db1443be7249","call":{"id":"c","name":"Read","arguments":{}},"status":"pending"}]});
-        let rows = shown(&super::snapshot(&locale, &snapshot, None).unwrap());
-        assert!(rows[0].ends_with(id), "{rows:?}");
-        assert!(rows.iter().any(|row| row == "Runs"));
+    fn ASnapshotShowsTheSessionItsRunsAndPendingApprovals() {
+        let Locale = Locale::New("en");
+        let Id = "7c3576dc-4aec-48f1-8926-69c8a2021c88";
+        let Snapshot = json!({"Session":SessionValue(Id,"Active"),"Cursor":"3","Messages":[{},{}],
+            "Runs":[{"Id":"626ba4e6-dab5-4579-8bb4-db1443be7249","SessionId":Id,"State":"AwaitingPermission","CreatedAt":"2026-12-05T23:54:31.103Z"}],
+            "Approvals":[{"Id":"approval-1","SessionId":Id,"RunId":"626ba4e6-dab5-4579-8bb4-db1443be7249","Call":{"Id":"c","Name":"Read","Arguments":{}},"Status":"Pending"}]});
+        let Rows = Shown(&super::Snapshot(&Locale, &Snapshot, None).unwrap());
+        assert!(Rows[0].ends_with(Id), "{Rows:?}");
+        assert!(Rows.iter().any(|Row| Row == "Runs"));
         assert!(
-            rows.iter()
-                .any(|row| row.starts_with("626ba4e6-dab5-4579-8bb4-db1443be7249  ◐"))
+            Rows.iter()
+                .any(|Row| Row.starts_with("626ba4e6-dab5-4579-8bb4-db1443be7249  ◐"))
         );
-        assert!(rows.iter().any(|row| row == "Pending Approvals"));
-        assert!(rows.iter().any(|row| row.starts_with("approval-1  Read")));
+        assert!(Rows.iter().any(|Row| Row == "Pending Approvals"));
+        assert!(Rows.iter().any(|Row| Row.starts_with("approval-1  Read")));
         // A response that lacks a required field is a protocol fault, not an empty cell.
         assert_eq!(
-            super::snapshot(&locale, &json!({"session":{}}), None)
+            super::Snapshot(&Locale, &json!({"Session":{}}), None)
                 .unwrap_err()
-                .code,
-            "protocol.invalid"
+                .Code,
+            "Protocol.Invalid"
         );
     }
     #[test]
-    fn aCommandWithoutAViewShowsFieldsAndAConfigurationShowsItsDocument() {
-        let locale = Locale::new("en");
-        let find = crate::App::Commands::find;
-        let nodes = response(
-            &locale,
-            find("workflow", "nodes").unwrap(),
-            &json!({"items":[{"id":"n@1"}]}),
+    fn ACommandWithoutAViewShowsFieldsAndAConfigurationShowsItsDocument() {
+        let Locale = Locale::New("en");
+        let Find = crate::App::Commands::Find;
+        let Nodes = Response(
+            &Locale,
+            Find("Workflow", "Nodes").unwrap(),
+            &json!({"Items":[{"Id":"n@1"}]}),
             None,
         )
         .unwrap();
-        assert_eq!(shown(&nodes), ["items", "  -", "    id  n@1"]);
-        let document = response(
-            &locale,
-            find("config", "get").unwrap(),
-            &json!({"id":"a","revision":1}),
+        assert_eq!(Shown(&Nodes), ["Items", "  -", "    id  n@1"]);
+        let Document = Response(
+            &Locale,
+            Find("Config", "Get").unwrap(),
+            &json!({"Id":"a","Revision":1}),
             None,
         )
         .unwrap();
         assert_eq!(
-            shown(&document).join("\n"),
+            Shown(&Document).join("\n"),
             "{\n  \"id\": \"a\",\n  \"revision\": 1\n}"
         );
     }

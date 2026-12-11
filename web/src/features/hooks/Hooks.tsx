@@ -5,18 +5,18 @@ import type { Translate } from '../../l10n.ts';
 import { hooks } from './client.ts';
 
 const events = {
-  preToolUse: 'hookPreToolUse',
-  postToolUse: 'hookPostToolUse',
-  stop: 'hookStop',
-  sessionStart: 'hookSessionStart',
-  sessionPause: 'hookSessionPause',
-  sessionResume: 'hookSessionResume',
-  sessionClose: 'hookSessionClose',
+  PreToolUse: 'hookPreToolUse',
+  PostToolUse: 'hookPostToolUse',
+  Stop: 'hookStop',
+  SessionStart: 'hookSessionStart',
+  SessionPause: 'hookSessionPause',
+  SessionResume: 'hookSessionResume',
+  SessionClose: 'hookSessionClose',
 } as const;
 
 /** The hook that asked for an approval and its message. */
 export function HookRequest({ notice, t }: { notice: HookNotice | undefined; t: Translate }) {
-  return notice ? <p>{t('hookNotice', { hook: notice.hook, message: notice.message })}</p> : null;
+  return notice ? <p>{t('hookNotice', { Hook: notice.Hook, Message: notice.Message })}</p> : null;
 }
 
 export function Hooks({ api, t, report }: { api: Api; t: Translate; report: (error: unknown) => void }) {
@@ -27,7 +27,7 @@ export function Hooks({ api, t, report }: { api: Api; t: Translate; report: (err
     setBusy(true);
     try {
       const value = await hooks(api);
-      if (current.current === api) setItems(value.items);
+      if (current.current === api) setItems(value.Items);
     } catch (error) {
       if (current.current === api) report(error);
     } finally {
@@ -55,36 +55,36 @@ export function Hooks({ api, t, report }: { api: Api; t: Translate; report: (err
         {!busy && !items.length && <p className="muted">{t('hookEmpty')}</p>}
         <div className="mcp-grid" aria-busy={busy}>
           {items.map((item) => (
-            <article className="mcp-card" key={item.hook}>
+            <article className="mcp-card" key={item.Hook}>
               <header>
                 <span className="mcp-mark" aria-hidden="true">
-                  {item.plugin.charAt(0).toUpperCase()}
+                  {item.Plugin.charAt(0).toUpperCase()}
                 </span>
-                <h2>{item.hook}</h2>
-                {item.readsWorkspace && <span className="tag">{t('hookReads')}</span>}
-                <span className="tag">{t(events[item.event])}</span>
+                <h2>{item.Hook}</h2>
+                {item.ReadsWorkspace && <span className="tag">{t('hookReads')}</span>}
+                <span className="tag">{t(events[item.Event])}</span>
               </header>
               <dl className="mcp-facts">
                 <div>
                   <dt>{t('columnVersion')}</dt>
-                  <dd>{item.version}</dd>
+                  <dd>{item.Version}</dd>
                 </div>
                 <div>
                   <dt>{t('commandTimeout')}</dt>
-                  <dd>{item.timeoutSeconds}</dd>
+                  <dd>{item.TimeoutSeconds}</dd>
                 </div>
                 <div>
                   <dt>{t('workspace')}</dt>
-                  <dd>{item.workspaces.join(', ')}</dd>
+                  <dd>{item.Workspaces.join(', ')}</dd>
                 </div>
               </dl>
-              {(item.event === 'preToolUse' || item.event === 'postToolUse') && (
+              {(item.Event === 'PreToolUse' || item.Event === 'PostToolUse') && (
                 <div className="mcp-local-tools">
                   <h3>{t('hookTools')}</h3>
                   <ul className="chips">
-                    {(item.tools ?? [t('hookAllTools')]).map((tool) => (
+                    {(item.Tools ?? [t('hookAllTools')]).map((tool) => (
                       <li key={tool} className="chip">
-                        {item.tools ? <code>{tool}</code> : tool}
+                        {item.Tools ? <code>{tool}</code> : tool}
                       </li>
                     ))}
                   </ul>

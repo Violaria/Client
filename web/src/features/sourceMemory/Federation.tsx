@@ -45,35 +45,35 @@ export function Federation(props: FederationProps) {
       <button disabled={disabled} onClick={() => void create()}>
         {t('sourceMemoryGrantCreate')}
       </button>
-      {grants?.items.map((g) => (
-        <details key={g.id}>
+      {grants?.Items.map((g) => (
+        <details key={g.Id}>
           <summary>
-            {g.id} · {stateText(t, g.state)} · {g.definition.mode}
+            {g.Id} · {stateText(t, g.State)} · {g.Definition.Mode}
           </summary>
           <p>
-            {g.definition.peer.authority} / {g.definition.peer.keyId}
+            {g.Definition.Peer.Authority} / {g.Definition.Peer.KeyId}
           </p>
           <p>
             {t('sourceMemoryLease')}:{' '}
-            {new Date(g.latestReceipt?.expiresAtUnixMs ?? g.definition.expiresAtUnixMs).toISOString()}
+            {new Date(g.LatestReceipt?.ExpiresAtUnixMs ?? g.Definition.ExpiresAtUnixMs).toISOString()}
           </p>
           <pre>{JSON.stringify(g, null, 2)}</pre>
-          {g.definition.kind === 'receive' &&
-            g.definition.mode === 'transient' &&
-            g.state === 'ready' &&
-            g.definition.sessionId &&
-            g.definition.submissionKey && (
-              <button disabled={disabled} onClick={() => setAccepted(transientDelivery(g.definition))}>
+          {g.Definition.Kind === 'Receive' &&
+            g.Definition.Mode === 'Transient' &&
+            g.State === 'Ready' &&
+            g.Definition.SessionId &&
+            g.Definition.SubmissionKey && (
+              <button disabled={disabled} onClick={() => setAccepted(transientDelivery(g.Definition))}>
                 {t('sourceMemorySubmit')}
               </button>
             )}
-          {g.definition.kind === 'export' && (
-            <button disabled={disabled} onClick={() => void exportPacket(g.id)}>
+          {g.Definition.Kind === 'Export' && (
+            <button disabled={disabled} onClick={() => void exportPacket(g.Id)}>
               {t('sourceMemoryExport')}
             </button>
           )}
-          {g.state !== 'revoked' && (
-            <button disabled={disabled} onClick={() => void revoke(g.id, g.revision)}>
+          {g.State !== 'Revoked' && (
+            <button disabled={disabled} onClick={() => void revoke(g.Id, g.Revision)}>
               {t('sourceMemoryGrantRevoke')}
             </button>
           )}

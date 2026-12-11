@@ -28,7 +28,7 @@ export function useSlashMenu(snapshot: Snapshot | null, draft: string, edit: (te
       ? []
       : Object.entries(skillCatalog(snapshot))
           .filter(
-            ([alias, skill]) => skill.userInvocable !== false && alias.toLowerCase().startsWith(query.toLowerCase()),
+            ([alias, skill]) => skill.UserInvocable !== false && alias.toLowerCase().startsWith(query.toLowerCase()),
           )
           .sort(([a], [b]) => a.localeCompare(b));
   const at = Math.min(index, Math.max(items.length - 1, 0));
@@ -73,8 +73,8 @@ export function SlashMenu({ menu }: { menu: Menu }) {
             onClick={() => menu.pick(alias)}
           >
             <span className="slash-name">/{alias}</span>
-            {skill.argumentHint && <span className="slash-hint">{skill.argumentHint}</span>}
-            <span className="slash-description">{skill.description}</span>
+            {skill.ArgumentHint && <span className="slash-hint">{skill.ArgumentHint}</span>}
+            <span className="slash-description">{skill.Description}</span>
           </button>
         </li>
       ))}

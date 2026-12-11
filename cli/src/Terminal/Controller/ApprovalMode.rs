@@ -9,60 +9,60 @@ use ArmillaryProtocol::{ApprovalMode, ApprovalModeUpdate};
 
 impl App {
     /// The approval mode of the Session shown.
-    pub(crate) fn approvalMode(&self) -> ApprovalMode {
-        self.snapshot()
-            .and_then(|snapshot| {
-                crate::Wire::decode(&snapshot["session"]["approvalMode"]["mode"]).ok()
+    pub(crate) fn ApprovalMode(&self) -> ApprovalMode {
+        self.Snapshot()
+            .and_then(|Snapshot| {
+                crate::Wire::Decode(&Snapshot["Session"]["ApprovalMode"]["Mode"]).ok()
             })
             .unwrap_or(ApprovalMode::Ask)
     }
     /// Asks the Host to put `session` in `mode`.
-    pub(super) fn setApprovalMode(&mut self, session: String, mode: ApprovalMode) {
-        self.spawn(
-            Request::ApprovalMode(session.clone(), mode.clone()),
+    pub(super) fn SetApprovalMode(&mut self, Session: String, Mode: ApprovalMode) {
+        self.Spawn(
+            Request::ApprovalMode(Session.clone(), Mode.clone()),
             Command::Session(SessionCommand::SetApprovalMode {
-                session,
-                update: ApprovalModeUpdate { mode },
+                Session,
+                Update: ApprovalModeUpdate { Mode },
             }),
         );
     }
     /// Shift+Tab: asking, automatic, approving all, planning.
-    pub(super) fn cycleApprovalMode(&mut self) {
-        let Some(session) = self.session.clone() else {
+    pub(super) fn CycleApprovalMode(&mut self) {
+        let Some(Session) = self.Session.clone() else {
             return;
         };
-        let mode = match self.approvalMode() {
+        let Mode = match self.ApprovalMode() {
             ApprovalMode::Ask => ApprovalMode::Auto,
             ApprovalMode::Auto => ApprovalMode::ApproveAll,
             ApprovalMode::ApproveAll => ApprovalMode::Plan,
             ApprovalMode::Plan => ApprovalMode::Ask,
         };
-        self.setApprovalMode(session, mode);
+        self.SetApprovalMode(Session, Mode);
     }
     /// `/approve auto`, `/approve all` and `/approve ask`; `/approve` alone shows the usage.
-    pub(super) fn approveCommand(&mut self, words: &[&str]) -> Result<Handled> {
-        let mode = match words {
-            ["all"] => ApprovalMode::ApproveAll,
-            ["auto"] => ApprovalMode::Auto,
-            ["ask"] => ApprovalMode::Ask,
-            ["plan"] => ApprovalMode::Plan,
+    pub(super) fn ApproveCommand(&mut self, Words: &[&str]) -> Result<Handled> {
+        let Mode = match Words {
+            ["All"] => ApprovalMode::ApproveAll,
+            ["Auto"] => ApprovalMode::Auto,
+            ["Ask"] => ApprovalMode::Ask,
+            ["Plan"] => ApprovalMode::Plan,
             _ => {
-                self.notice = self.locale.t(M::ApprovalModeHelp);
+                self.Notice = self.Locale.T(M::ApprovalModeHelp);
                 return Ok(Handled::Keep);
             }
         };
-        let session = self.selectedSession()?;
-        self.setApprovalMode(session, mode);
+        let Session = self.SelectedSession()?;
+        self.SetApprovalMode(Session, Mode);
         Ok(Handled::Clear)
     }
     /// The status line after the Host set the mode.
-    pub(super) fn approvalModeSet(&mut self, mode: &ApprovalMode) {
-        let name = self.locale.t(match mode {
+    pub(super) fn ApprovalModeSet(&mut self, Mode: &ApprovalMode) {
+        let Name = self.Locale.T(match Mode {
             ApprovalMode::ApproveAll => M::ApprovalModeApproveAll,
             ApprovalMode::Ask => M::ApprovalModeAsk,
             ApprovalMode::Plan => M::ApprovalModePlan,
             ApprovalMode::Auto => M::ApprovalModeAuto,
         });
-        self.notice = self.locale.t(M::ApprovalModeSet { mode: &name });
+        self.Notice = self.Locale.T(M::ApprovalModeSet { Mode: &Name });
     }
 }

@@ -29,9 +29,9 @@ export function Controls({
         const text = fields[name] ?? '';
         const set = (value: string) => setFields({ ...fields, [name]: value });
         const fallback =
-          control.default === null
+          control.Default === null
             ? t('settingsControlDefault')
-            : t('controlDefault', { value: controlText(control.default) });
+            : t('controlDefault', { Value: controlText(control.Default) });
         if (pinned.includes(name)) {
           return (
             <p key={name} className="muted">
@@ -43,25 +43,25 @@ export function Controls({
         return (
           <label key={name}>
             {name}
-            {control.description && <small>{control.description}</small>}
-            {control.kind === 'enum' || control.kind === 'boolean' ? (
+            {control.Description && <small>{control.Description}</small>}
+            {control.Kind === 'Enum' || control.Kind === 'Boolean' ? (
               <Select value={text} onChange={(event) => set(event.target.value)}>
                 <option value="">{fallback}</option>
-                {(control.kind === 'enum' ? (control.values ?? []) : ['true', 'false']).map((value) => (
+                {(control.Kind === 'Enum' ? (control.Values ?? []) : ['true', 'false']).map((value) => (
                   <option key={value} value={value}>
                     {value}
                   </option>
                 ))}
               </Select>
-            ) : control.kind === 'list' ? (
+            ) : control.Kind === 'List' ? (
               <textarea rows={2} placeholder={fallback} value={text} onChange={(event) => set(event.target.value)} />
             ) : (
               <input
                 type="number"
-                inputMode={control.kind === 'integer' ? 'numeric' : 'decimal'}
-                step={control.kind === 'integer' ? 1 : 'any'}
-                min={control.minimum}
-                max={control.maximum}
+                inputMode={control.Kind === 'Integer' ? 'numeric' : 'decimal'}
+                step={control.Kind === 'Integer' ? 1 : 'any'}
+                min={control.Minimum}
+                max={control.Maximum}
                 placeholder={fallback}
                 value={text}
                 onChange={(event) => set(event.target.value)}
@@ -72,8 +72,8 @@ export function Controls({
             {error === 'range' && (
               <small role="alert">
                 {t('controlRange', {
-                  minimum: controlText(control.minimum),
-                  maximum: controlText(control.maximum),
+                  Minimum: controlText(control.Minimum),
+                  Maximum: controlText(control.Maximum),
                 })}
               </small>
             )}

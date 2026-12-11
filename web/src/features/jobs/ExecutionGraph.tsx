@@ -19,10 +19,10 @@ export function ExecutionGraph({
     [node, setNode] = useState('');
   const definition = groups.get(scope) ?? groups.get('');
   if (!definition) return <p>{t('workflowEvidenceMissing')}</p>;
-  const selected = definition.nodes.some((n) => n.id === node) ? node : (definition.nodes[0]?.id ?? '');
+  const selected = definition.Nodes.some((n) => n.Id === node) ? node : (definition.Nodes[0]?.Id ?? '');
   const path = (id: string) => (scope ? scope + '/' + id : id);
   const records = steps.get(path(selected)) ?? [];
-  const attempts = job.workflowSteps ?? [];
+  const attempts = job.WorkflowSteps ?? [];
   return (
     <section aria-label={t('workflowExecutionGraph')}>
       <h4>{t('workflowExecutionGraph')}</h4>
@@ -38,7 +38,7 @@ export function ExecutionGraph({
           >
             {[...groups].map(([prefix, flow]) => (
               <option key={prefix} value={prefix}>
-                {prefix || '/'} · {flow.id}@{flow.revision}
+                {prefix || '/'} · {flow.Id}@{flow.Revision}
               </option>
             ))}
           </Select>
@@ -46,17 +46,17 @@ export function ExecutionGraph({
       )}
       <p>
         <code>
-          {definition.id}@{definition.revision}
+          {definition.Id}@{definition.Revision}
         </code>
       </p>
       <WorkflowBoard
-        nodes={definition.nodes.map((n) => ({ ...n }))}
+        nodes={definition.Nodes.map((n) => ({ ...n }))}
         layout={{}}
         selected={selected}
         select={setNode}
         caption={(id) => {
           const last = steps.get(path(id))?.at(-1);
-          return last ? stateText(t, last.state) : t('workflowEvidenceMissing');
+          return last ? stateText(t, last.State) : t('workflowEvidenceMissing');
         }}
       />
       <p>
@@ -66,13 +66,13 @@ export function ExecutionGraph({
       {records.map((step) => {
         const overlaps = overlapping(step, attempts);
         return (
-          <div key={step.attempt}>
-            <button type="button" onClick={() => show(path(selected), step.attempt)}>
-              {t('workflowAttempt')} {step.attempt} · {stateText(t, step.state)}
+          <div key={step.Attempt}>
+            <button type="button" onClick={() => show(path(selected), step.Attempt)}>
+              {t('workflowAttempt')} {step.Attempt} · {stateText(t, step.State)}
             </button>
             {overlaps.length > 0 && (
               <p>
-                {t('workflowOverlap')} · {overlaps.map((s) => (s.stepPath ?? s.nodeId) + ' #' + s.attempt).join(', ')}
+                {t('workflowOverlap')} · {overlaps.map((s) => (s.StepPath ?? s.NodeId) + ' #' + s.Attempt).join(', ')}
               </p>
             )}
           </div>

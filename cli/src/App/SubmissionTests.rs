@@ -1,37 +1,37 @@
 use super::Submission::*;
 use serde_json::json;
 #[test]
-fn compactionIntentIsDurableAndRetriesPreserveTheOriginalSelector() {
-    let empty = json!({});
-    let request = runRequest("/compact Keep paths".into(), None, Some(&empty)).unwrap();
-    assert_eq!(request.input, "/compact");
+fn CompactionIntentIsDurableAndRetriesPreserveTheOriginalSelector() {
+    let Empty = json!({});
+    let Request = RunRequest("/compact Keep paths".into(), None, Some(&Empty)).unwrap();
+    assert_eq!(Request.Input, "/compact");
     assert_eq!(
-        request.compaction.as_ref().unwrap().instructions.as_deref(),
+        Request.Compaction.as_ref().unwrap().Instructions.as_deref(),
         Some("Keep paths")
     );
-    assert_eq!(crate::Context::draft(&request), "/compact Keep paths");
-    let literal = runRequest("//compact literal".into(), None, Some(&empty)).unwrap();
-    assert!(literal.compaction.is_none());
-    assert_eq!(literal.input, "/compact literal");
-    let snapshot = json!({"runs":[{"id":"r","compaction":{"instructions":"original"}}]});
-    let retry = runRequest("edited".into(), Some("r".into()), Some(&snapshot)).unwrap();
+    assert_eq!(crate::Context::Draft(&Request), "/compact Keep paths");
+    let Literal = RunRequest("//compact literal".into(), None, Some(&Empty)).unwrap();
+    assert!(Literal.Compaction.is_none());
+    assert_eq!(Literal.Input, "/compact literal");
+    let Snapshot = json!({"Runs":[{"Id":"r","Compaction":{"Instructions":"original"}}]});
+    let Retry = RunRequest("Edited".into(), Some("R".into()), Some(&Snapshot)).unwrap();
     assert_eq!(
-        retry.compaction.unwrap().instructions.as_deref(),
-        Some("original")
+        Retry.Compaction.unwrap().Instructions.as_deref(),
+        Some("Original")
     );
-    let dir = tempfile::tempdir().unwrap();
+    let Dir = tempfile::tempdir().unwrap();
     {
-        let submission = Submission::open(dir.path(), "host", "s").unwrap();
-        submission
-            .prepare(request.clone(), Some("key".into()))
+        let Submission = Submission::Open(Dir.path(), "Host", "s").unwrap();
+        Submission
+            .Prepare(Request.clone(), Some("Key".into()))
             .unwrap();
     }
-    let submission = Submission::open(dir.path(), "host", "s").unwrap();
-    assert_eq!(submission.pending().unwrap().unwrap().request, request);
-    let changed = runRequest("/compact changed".into(), None, Some(&empty)).unwrap();
+    let Submission = Submission::Open(Dir.path(), "Host", "s").unwrap();
+    assert_eq!(Submission.Pending().unwrap().unwrap().Request, Request);
+    let Changed = RunRequest("/compact changed".into(), None, Some(&Empty)).unwrap();
     assert_eq!(
-        submission.prepare(changed, None).unwrap_err().code,
-        "submission.pending"
+        Submission.Prepare(Changed, None).unwrap_err().Code,
+        "Submission.Pending"
     );
-    assert_eq!(submission.pending().unwrap().unwrap().key, "key");
+    assert_eq!(Submission.Pending().unwrap().unwrap().Key, "Key");
 }

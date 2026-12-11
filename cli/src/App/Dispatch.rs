@@ -12,8 +12,8 @@ pub(super) mod ProjectTasks;
 mod Resources;
 mod Sessions;
 use super::{
-    Arguments::{number, value},
-    Commands::{CommandSpec, Operation, find},
+    Arguments::{Number, Value},
+    Commands::{CommandSpec, Find, Operation},
     State::Settings,
 };
 use crate::{
@@ -25,125 +25,125 @@ use clap::ArgMatches;
 use serde_json::Value;
 
 /// A failure of what works on a folder of this computer.
-fn folderFault(error: impl std::fmt::Display) -> Failure {
-    Failure::new("project.failed", error.to_string())
+fn FolderFault(Error: impl std::fmt::Display) -> Failure {
+    Failure::New("Project.Failed", Error.to_string())
 }
 
 /// One parsed command line and the Host it addresses.
 pub(super) struct Invocation<'a> {
-    pub(super) root: &'a ArgMatches,
+    pub(super) Root: &'a ArgMatches,
     /// Matches of the noun; modules that interpret their own verbs read these.
-    pub(super) noun: &'a ArgMatches,
+    pub(super) Noun: &'a ArgMatches,
     /// Matches of the verb.
-    pub(super) arguments: &'a ArgMatches,
-    pub(super) session: Option<&'a str>,
-    pub(super) command: &'static CommandSpec,
-    pub(super) locale: &'a Locale,
-    pub(super) client: &'a ClientPort,
-    pub(super) scope: &'a str,
-    pub(super) submissionScope: &'a str,
-    pub(super) jsonMode: bool,
+    pub(super) Arguments: &'a ArgMatches,
+    pub(super) Session: Option<&'a str>,
+    pub(super) Command: &'static CommandSpec,
+    pub(super) Locale: &'a Locale,
+    pub(super) Client: &'a ClientPort,
+    pub(super) Scope: &'a str,
+    pub(super) SubmissionScope: &'a str,
+    pub(super) JsonMode: bool,
 }
 impl Invocation<'_> {
-    fn text(&self, key: &str) -> Result<&str> {
-        if key == "session" {
+    fn Text(&self, Key: &str) -> Result<&str> {
+        if Key == "Session" {
             return self
-                .session
-                .ok_or_else(|| Failure::new("argument.session", "Select a Session"));
+                .Session
+                .ok_or_else(|| Failure::New("Argument.Session", "Select a Session"));
         }
-        value(self.arguments, key)
+        Value(self.Arguments, Key)
     }
-    fn number(&self, key: &str, default: u64) -> Result<u64> {
-        number(self.arguments, key, default)
+    fn Number(&self, Key: &str, Default: u64) -> Result<u64> {
+        Number(self.Arguments, Key, Default)
     }
-    fn optional(&self, key: &str) -> Option<&str> {
-        if key == "session" {
-            return self.session;
+    fn Optional(&self, Key: &str) -> Option<&str> {
+        if Key == "Session" {
+            return self.Session;
         }
-        self.arguments
-            .try_get_one::<String>(key)
+        self.Arguments
+            .try_get_one::<String>(Key)
             .ok()
             .flatten()
             .map(String::as_str)
     }
     /// Prints a module's response as JSON or through its formatter.
-    fn show(
+    fn Show(
         &self,
-        response: &Value,
-        format: fn(&Value, &Locale, Option<usize>) -> Result<crate::Present::Text>,
+        Response: &Value,
+        Format: fn(&Value, &Locale, Option<usize>) -> Result<crate::Present::Text>,
     ) -> Result<()> {
-        if self.jsonMode {
-            crate::Output::line(response);
+        if self.JsonMode {
+            crate::Output::Line(Response);
         } else {
-            crate::Output::show(&format(response, self.locale, crate::Output::columns())?);
+            crate::Output::Show(&Format(Response, self.Locale, crate::Output::Columns())?);
         }
         Ok(())
     }
 }
 /// The command a parsed line names, with the matches of its noun and verb.
-pub(super) fn invoked(
-    matches: &ArgMatches,
+pub(super) fn Invoked(
+    Matches: &ArgMatches,
 ) -> Result<(&'static CommandSpec, &ArgMatches, &ArgMatches)> {
-    let required = || Failure::new("argument.command", "Command is required");
-    let (noun, nounMatches) = matches.subcommand().ok_or_else(required)?;
-    let (verb, arguments) = nounMatches.subcommand().ok_or_else(required)?;
-    let command =
-        find(noun, verb).ok_or_else(|| Failure::new("argument.command", "Unknown command"))?;
-    Ok((command, nounMatches, arguments))
+    let Required = || Failure::New("Argument.Command", "Command is required");
+    let (Noun, NounMatches) = Matches.subcommand().ok_or_else(Required)?;
+    let (Verb, Arguments) = NounMatches.subcommand().ok_or_else(Required)?;
+    let Command =
+        Find(Noun, Verb).ok_or_else(|| Failure::New("Argument.Command", "Unknown command"))?;
+    Ok((Command, NounMatches, Arguments))
 }
-pub(super) async fn executeCommand(
-    matches: &ArgMatches,
-    locale: &Locale,
-    settings: &mut Settings,
-    client: &ClientPort,
-    scope: &str,
-    submissionScope: &str,
+pub(super) async fn ExecuteCommand(
+    Matches: &ArgMatches,
+    Locale: &Locale,
+    Settings: &mut Settings,
+    Client: &ClientPort,
+    Scope: &str,
+    SubmissionScope: &str,
 ) -> Result<()> {
-    let (command, noun, arguments) = invoked(matches)?;
-    let session = match command
-        .parameters
+    let (Command, Noun, Arguments) = Invoked(Matches)?;
+    let Session = match Command
+        .Parameters
         .iter()
-        .find(|parameter| parameter.name == "session")
+        .find(|Parameter| Parameter.Name == "Session")
     {
-        Some(parameter) => {
-            let selected = settings.SelectedSessions.get(scope).map(String::as_str);
-            if let Some(reference) = arguments.get_one::<String>("session") {
-                Some(resolveSession(client, reference, selected).await?)
-            } else if parameter.unless.is_none() {
-                selected.map(str::to_owned)
+        Some(Parameter) => {
+            let Selected = Settings.SelectedSessions.get(Scope).map(String::as_str);
+            if let Some(Reference) = Arguments.get_one::<String>("Session") {
+                Some(ResolveSession(Client, Reference, Selected).await?)
+            } else if Parameter.Unless.is_none() {
+                Selected.map(str::to_owned)
             } else {
                 None
             }
         }
         None => None,
     };
-    let invocation = Invocation {
-        root: matches,
-        noun,
-        arguments,
-        session: session.as_deref(),
-        command,
-        locale,
-        client,
-        scope,
-        submissionScope,
-        jsonMode: matches.get_flag("json"),
+    let Invocation = Invocation {
+        Root: Matches,
+        Noun,
+        Arguments,
+        Session: Session.as_deref(),
+        Command,
+        Locale,
+        Client,
+        Scope,
+        SubmissionScope,
+        JsonMode: Matches.get_flag("Json"),
     };
-    let response = match command.operation {
-        Operation::Session(operation) => {
-            Sessions::execute(&invocation, operation, settings).await?
+    let Response = match Command.Operation {
+        Operation::Session(Operation) => {
+            Sessions::Execute(&Invocation, Operation, Settings).await?
         }
-        Operation::Job(operation) => Jobs::execute(&invocation, operation).await?,
-        Operation::Catalog(operation) => Catalog::execute(&invocation, operation).await?,
-        Operation::Module(module) => Resources::execute(&invocation, module).await?,
-        Operation::Stage(operation) => {
-            super::Stage::execute(
-                operation,
-                arguments,
-                locale,
-                settings,
-                client,
-                invocation.jsonMode,
+        Operation::Job(Operation) => Jobs::Execute(&Invocation, Operation).await?,
+        Operation::Catalog(Operation) => Catalog::Execute(&Invocation, Operation).await?,
+        Operation::Module(Module) => Resources::Execute(&Invocation, Module).await?,
+        Operation::Stage(Operation) => {
+            super::Stage::Execute(
+                Operation,
+                Arguments,
+                Locale,
+                Settings,
+                Client,
+                Invocation.JsonMode,
             )
             .await?;
             None
@@ -161,94 +161,94 @@ pub(super) async fn executeCommand(
         | Operation::AuthLogin
         | Operation::AuthLogout => None,
     };
-    if let Some(response) = response {
-        if invocation.jsonMode {
-            crate::Output::line(
-                serde_json::to_string_pretty(&response)
-                    .map_err(|error| Failure::new("protocol.json", error.to_string()))?,
+    if let Some(Response) = Response {
+        if Invocation.JsonMode {
+            crate::Output::Line(
+                serde_json::to_string_pretty(&Response)
+                    .map_err(|Error| Failure::New("Protocol.Json", Error.to_string()))?,
             );
         } else {
-            crate::Output::show(&crate::Views::response(
-                locale,
-                command,
-                &response,
-                crate::Output::columns(),
+            crate::Output::Show(&crate::Views::Response(
+                Locale,
+                Command,
+                &Response,
+                crate::Output::Columns(),
             )?);
         }
     }
     Ok(())
 }
 
-pub(crate) async fn resolveSession(
-    client: &ClientPort,
-    reference: &str,
-    selected: Option<&str>,
+pub(crate) async fn ResolveSession(
+    Client: &ClientPort,
+    Reference: &str,
+    Selected: Option<&str>,
 ) -> Result<String> {
-    if reference == "." {
-        return selected
+    if Reference == "." {
+        return Selected
             .map(str::to_owned)
-            .ok_or_else(|| Failure::new("argument.session", "Select a Session"));
+            .ok_or_else(|| Failure::New("Argument.Session", "Select a Session"));
     }
-    crate::Transport::segment(reference)?;
-    if uuid::Uuid::try_parse(reference).is_ok()
-        || reference.strip_prefix("branch-").is_some_and(|digest| {
-            digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit())
+    crate::Transport::Segment(Reference)?;
+    if uuid::Uuid::try_parse(Reference).is_ok()
+        || Reference.strip_prefix("branch-").is_some_and(|Digest| {
+            Digest.len() == 64 && Digest.bytes().all(|Byte| Byte.is_ascii_hexdigit())
         })
     {
-        return Ok(reference.to_owned());
+        return Ok(Reference.to_owned());
     }
-    let response = client
-        .request(Command::Session(SessionCommand::List))
+    let Response = Client
+        .Request(Command::Session(SessionCommand::List))
         .await?;
-    let sessions = response
+    let Sessions = Response
         .as_array()
-        .ok_or_else(|| Failure::new("protocol.invalid", "Expected Session list"))?;
-    let mut matches = Vec::new();
-    for session in sessions {
-        let id = crate::Wire::text(session, "id")?;
-        if id == reference {
-            return Ok(id.to_owned());
+        .ok_or_else(|| Failure::New("Protocol.Invalid", "Expected Session list"))?;
+    let mut Matches = Vec::new();
+    for Session in Sessions {
+        let Id = crate::Wire::Text(Session, "Id")?;
+        if Id == Reference {
+            return Ok(Id.to_owned());
         }
-        if id.starts_with(reference) {
-            matches.push(id);
+        if Id.starts_with(Reference) {
+            Matches.push(Id);
         }
     }
-    match matches.as_slice() {
-        [id] => Ok((*id).to_owned()),
-        [] => Err(Failure::new(
-            "session.notFound",
+    match Matches.as_slice() {
+        [Id] => Ok((*Id).to_owned()),
+        [] => Err(Failure::New(
+            "Session.NotFound",
             "No visible Session matches",
         )),
         _ => {
-            let mut failure = Failure::new(
-                "argument.sessionAmbiguous",
+            let mut Failure = Failure::New(
+                "Argument.SessionAmbiguous",
                 "Prefix matches more than one Session",
             );
-            failure.params["sessions"] = serde_json::json!(matches);
-            Err(failure)
+            Failure.Params["Sessions"] = serde_json::json!(Matches);
+            Err(Failure)
         }
     }
 }
 /// Reads a request file of at most `limit` bytes as JSON.
-async fn requestFile(path: &str, limit: u64, subject: &str) -> Result<Value> {
+async fn RequestFile(Path: &str, Limit: u64, Subject: &str) -> Result<Value> {
     use tokio::io::AsyncReadExt;
-    let mut bytes = Vec::new();
-    tokio::fs::File::open(path)
+    let mut Bytes = Vec::new();
+    tokio::fs::File::open(Path)
         .await
-        .map_err(|error| Failure::new("argument.file", error.to_string()))?
-        .take(limit + 1)
-        .read_to_end(&mut bytes)
+        .map_err(|Error| Failure::New("Argument.File", Error.to_string()))?
+        .take(Limit + 1)
+        .read_to_end(&mut Bytes)
         .await
-        .map_err(|error| Failure::new("argument.file", error.to_string()))?;
-    if bytes.len() as u64 > limit {
-        return Err(Failure::new(
-            "argument.file",
-            format!("{subject} exceeds {} KiB", limit / 1024),
+        .map_err(|Error| Failure::New("Argument.File", Error.to_string()))?;
+    if Bytes.len() as u64 > Limit {
+        return Err(Failure::New(
+            "Argument.File",
+            format!("{Subject} exceeds {} KiB", Limit / 1024),
         ));
     }
-    serde_json::from_slice(&bytes).map_err(|error| Failure::new("argument.json", error.to_string()))
+    serde_json::from_slice(&Bytes).map_err(|Error| Failure::New("Argument.Json", Error.to_string()))
 }
-fn valid(schema: &str, response: &Value) -> Result<()> {
-    ArmillaryProtocol::ValidateDocument(schema, response)
-        .map_err(|error| Failure::new("protocol.invalid", error))
+fn Valid(Schema: &str, Response: &Value) -> Result<()> {
+    ArmillaryProtocol::ValidateDocument(Schema, Response)
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error))
 }

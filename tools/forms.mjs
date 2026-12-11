@@ -7,7 +7,7 @@ const protocol = JSON.parse(readFileSync('vendor/armillaryProtocolTypescript/pro
 const kinds = Object.fromEntries(ConfigurationKinds);
 const gatewayKinds = Object.fromEntries(GatewayConfigurationKinds);
 // The registered kinds the gateway serves through its catalog are the kinds its catalog query accepts.
-const catalogKinds = protocol.$defs.GatewayCatalogQuery?.properties?.kind?.enum;
+const catalogKinds = protocol.$defs.GatewayCatalogQuery?.properties?.Kind?.enum;
 if (!Array.isArray(catalogKinds) || catalogKinds.some((kind) => !Object.hasOwn(kinds, kind))) {
   throw Error('GatewayCatalogQuery does not list registered configuration kinds');
 }

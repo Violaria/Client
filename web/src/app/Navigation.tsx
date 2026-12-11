@@ -54,19 +54,19 @@ export function tabFromLocation(): Tab {
 function availableTabs(api: Api): Record<Tab, boolean> {
   return {
     hosts: true,
-    sessions: api.holds('sessions:read'),
-    memory: api.holds('memory:read'),
-    models: api.holds('models:read'),
-    configuration: api.holds('configuration:read'),
-    triggers: api.holds('triggers:read'),
+    sessions: api.holds('Sessions:Read'),
+    memory: api.holds('Memory:Read'),
+    models: api.holds('Models:Read'),
+    configuration: api.holds('Configuration:Read'),
+    triggers: api.holds('Triggers:Read'),
     access: true,
-    gateway: supports(api, 'modelGatewayManagement') && api.holds('gateway:read'),
-    mcp: supports(api, 'mcpTools') && api.holds('configuration:read'),
-    permissions: supports(api, 'permissionRules') && api.holds('sessions:read'),
-    hooks: supports(api, 'agentHooks') && api.holds('configuration:read'),
-    research: supports(api, 'researchProviders') && api.holds('configuration:read'),
-    knowledge: supports(api, 'modelGatewayManagement') && api.holds('configuration:read') && api.holds('gateway:read'),
-    stage: supports(api, 'stageSettings') && api.holds('configuration:read'),
+    gateway: supports(api, 'ModelGatewayManagement') && api.holds('Gateway:Read'),
+    mcp: supports(api, 'McpTools') && api.holds('Configuration:Read'),
+    permissions: supports(api, 'PermissionRules') && api.holds('Sessions:Read'),
+    hooks: supports(api, 'AgentHooks') && api.holds('Configuration:Read'),
+    research: supports(api, 'ResearchProviders') && api.holds('Configuration:Read'),
+    knowledge: supports(api, 'ModelGatewayManagement') && api.holds('Configuration:Read') && api.holds('Gateway:Read'),
+    stage: supports(api, 'StageSettings') && api.holds('Configuration:Read'),
   };
 }
 

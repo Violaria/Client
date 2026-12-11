@@ -2,83 +2,86 @@ use super::*;
 use ArmillaryProtocol::*;
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "operation", rename_all = "camelCase", deny_unknown_fields)]
+#[serde(
+    tag = "Operation",
+    deny_unknown_fields
+)]
 pub enum AgentMutation {
     Start {
-        request: AgentStartRequest,
+        Request: AgentStartRequest,
     },
     Continue {
-        agent: String,
-        request: AgentContinueRequest,
+        Agent: String,
+        Request: AgentContinueRequest,
     },
     Send {
-        agent: String,
-        request: AgentMessageRequest,
+        Agent: String,
+        Request: AgentMessageRequest,
     },
     Stop {
-        agent: String,
+        Agent: String,
     },
     Recover {
-        agent: String,
-        execution: String,
+        Agent: String,
+        Execution: String,
     },
     Reconcile {
-        agent: String,
-        execution: String,
-        request: Box<AgentReconcileRequest>,
+        Agent: String,
+        Execution: String,
+        Request: Box<AgentReconcileRequest>,
     },
 }
 #[derive(Clone, Debug)]
 pub enum AgentCommand {
     List {
-        session: String,
+        Session: String,
     },
     Get {
-        session: String,
-        agent: String,
+        Session: String,
+        Agent: String,
     },
     Executions {
-        session: String,
-        agent: String,
-        after: u64,
+        Session: String,
+        Agent: String,
+        After: u64,
     },
     Inbox {
-        session: String,
-        agent: String,
-        after: u64,
+        Session: String,
+        Agent: String,
+        After: u64,
     },
     Execution {
-        session: String,
-        agent: String,
-        execution: String,
+        Session: String,
+        Agent: String,
+        Execution: String,
     },
     Activities {
-        session: String,
-        agent: String,
-        execution: String,
-        after: u64,
+        Session: String,
+        Agent: String,
+        Execution: String,
+        After: u64,
     },
     Transcript {
-        session: String,
-        agent: String,
-        execution: String,
-        after: u64,
+        Session: String,
+        Agent: String,
+        Execution: String,
+        After: u64,
     },
     Mutate {
-        session: String,
-        key: String,
-        mutation: AgentMutation,
+        Session: String,
+        Key: String,
+        Mutation: AgentMutation,
     },
     Approve {
-        session: String,
-        agent: String,
-        execution: String,
-        id: String,
-        request: ApprovalDecision,
+        Session: String,
+        Agent: String,
+        Execution: String,
+        Id: String,
+        Request: ApprovalDecision,
     },
 }
 impl AgentMutation {
-    pub fn schema(&self) -> &'static str {
+    pub fn Schema(&self) -> &'static str {
         match self {
             Self::Start { .. } | Self::Continue { .. } => "AgentAcceptance",
             Self::Send { .. } => "AgentInboxMessage",
@@ -86,412 +89,424 @@ impl AgentMutation {
             _ => "AgentExecution",
         }
     }
-    pub fn validate(&self) -> Result<()> {
-        let (schema, body) = match self {
-            Self::Start { request } => ("AgentStartRequest", json!(request)),
-            Self::Continue { agent, request } => {
-                segment(agent)?;
-                ("AgentContinueRequest", json!(request))
+    pub fn Validate(&self) -> Result<()> {
+        let (Schema, Body) = match self {
+            Self::Start { Request } => ("AgentStartRequest", json!(Request)),
+            Self::Continue { Agent, Request } => {
+                Segment(Agent)?;
+                ("AgentContinueRequest", json!(Request))
             }
-            Self::Send { agent, request } => {
-                segment(agent)?;
-                ("AgentMessageRequest", json!(request))
+            Self::Send { Agent, Request } => {
+                Segment(Agent)?;
+                ("AgentMessageRequest", json!(Request))
             }
-            Self::Stop { agent } => {
-                segment(agent)?;
+            Self::Stop { Agent } => {
+                Segment(Agent)?;
                 return Ok(());
             }
-            Self::Recover { agent, execution } => {
-                segment(agent)?;
-                segment(execution)?;
+            Self::Recover { Agent, Execution } => {
+                Segment(Agent)?;
+                Segment(Execution)?;
                 return Ok(());
             }
             Self::Reconcile {
-                agent,
-                execution,
-                request,
+                Agent,
+                Execution,
+                Request,
             } => {
-                segment(agent)?;
-                segment(execution)?;
-                ("AgentReconcileRequest", json!(request))
+                Segment(Agent)?;
+                Segment(Execution)?;
+                ("AgentReconcileRequest", json!(Request))
             }
         };
-        ArmillaryProtocol::ValidateDocument(schema, &body)
-            .map_err(|error| Failure::new("argument.request", error))
+        ArmillaryProtocol::ValidateDocument(Schema, &Body)
+            .map_err(|Error| Failure::New("Argument.Request", Error))
     }
-    pub fn target(&self) -> Option<&str> {
+    pub fn Target(&self) -> Option<&str> {
         match self {
             Self::Start { .. } => None,
-            Self::Continue { agent, .. }
-            | Self::Send { agent, .. }
-            | Self::Stop { agent }
-            | Self::Recover { agent, .. }
-            | Self::Reconcile { agent, .. } => Some(agent),
+            Self::Continue { Agent, .. }
+            | Self::Send { Agent, .. }
+            | Self::Stop { Agent }
+            | Self::Recover { Agent, .. }
+            | Self::Reconcile { Agent, .. } => Some(Agent),
         }
     }
-    pub fn receipt(&self, value: &Value, session: &str) -> Result<()> {
-        self.validate()?;
-        crate::ResponseIdentity::ValidateAgentResponse(self.schema(), value, session, self.target(), None)?;
+    pub fn Receipt(&self, Value: &Value, Session: &str) -> Result<()> {
+        self.Validate()?;
+        crate::ResponseIdentity::ValidateAgentResponse(
+            self.Schema(),
+            Value,
+            Session,
+            self.Target(),
+            None,
+        )?;
         // Only accepted intents carry a request digest.
-        let intent = match self {
-            Self::Start { request } => Some(json!({"operation":"start","request":request})),
-            Self::Continue { agent, request } => {
-                Some(json!({"operation":"continue","agent":agent,"request":request}))
+        let Intent = match self {
+            Self::Start { Request } => Some(json!({"Operation":"Start","Request":Request})),
+            Self::Continue { Agent, Request } => {
+                Some(json!({"Operation":"Continue","Agent":Agent,"Request":Request}))
             }
             Self::Send { .. }
             | Self::Stop { .. }
             | Self::Recover { .. }
             | Self::Reconcile { .. } => None,
         };
-        if let Some(mut body) = intent {
+        if let Some(mut Body) = Intent {
             use sha2::{Digest, Sha256};
             // Runtime hashes sorted JSON objects, independent of optional
             // embedded-index features enabling serde_json/preserve_order.
-            body.sort_all_objects();
-            let digest = format!(
+            Body.sort_all_objects();
+            let Digest = format!(
                 "{:x}",
-                Sha256::digest(serde_json::to_vec(&body).expect("JSON"))
+                Sha256::digest(serde_json::to_vec(&Body).expect("JSON"))
             );
-            if value["requestDigest"] != digest {
-                return Err(Failure::new(
-                    "protocol.identity",
+            if Value["RequestDigest"] != Digest {
+                return Err(Failure::New(
+                    "Protocol.Identity",
                     "Agent acceptance differs from submitted intent",
                 ));
             }
         }
-        if let Self::Send { request, .. } = self
-            && value["input"] != request.input
+        if let Self::Send { Request, .. } = self
+            && Value["Input"] != Request.Input
         {
-            return Err(Failure::new(
-                "protocol.identity",
+            return Err(Failure::New(
+                "Protocol.Identity",
                 "Message receipt differs from submitted input",
             ));
         }
-        if let Self::Recover { execution, .. } | Self::Reconcile { execution, .. } = self
-            && value["id"] != *execution
+        if let Self::Recover { Execution, .. } | Self::Reconcile { Execution, .. } = self
+            && Value["Id"] != *Execution
         {
-            return Err(Failure::new(
-                "protocol.identity",
+            return Err(Failure::New(
+                "Protocol.Identity",
                 "Receipt belongs to another execution",
             ));
         }
         Ok(())
     }
     /// The remote call of this mutation: its route in `session` and its body.
-    fn call(&self, session: &str) -> Result<(Endpoint, Option<Value>)> {
-        let session = ("sessionId", Identifier(session));
+    fn Call(&self, Session: &str) -> Result<(Endpoint, Option<Value>)> {
+        let Session = ("SessionId", Identifier(Session));
         Ok(match self {
-            Self::Start { request } => (
-                Operation::StartAgent.endpoint(&[session])?,
-                Some(json!(request)),
+            Self::Start { Request } => (
+                Operation::StartAgent.Endpoint(&[Session])?,
+                Some(json!(Request)),
             ),
-            Self::Continue { agent, request } => (
-                Operation::ContinueAgent.endpoint(&[session, ("agentId", Identifier(agent))])?,
-                Some(json!(request)),
+            Self::Continue { Agent, Request } => (
+                Operation::ContinueAgent.Endpoint(&[Session, ("AgentId", Identifier(Agent))])?,
+                Some(json!(Request)),
             ),
-            Self::Send { agent, request } => (
-                Operation::SendAgentMessage.endpoint(&[session, ("agentId", Identifier(agent))])?,
-                Some(json!(request)),
+            Self::Send { Agent, Request } => (
+                Operation::SendAgentMessage.Endpoint(&[Session, ("AgentId", Identifier(Agent))])?,
+                Some(json!(Request)),
             ),
-            Self::Stop { agent } => (
-                Operation::StopAgent.endpoint(&[session, ("agentId", Identifier(agent))])?,
+            Self::Stop { Agent } => (
+                Operation::StopAgent.Endpoint(&[Session, ("AgentId", Identifier(Agent))])?,
                 None,
             ),
-            Self::Recover { agent, execution } => (
-                Operation::RecoverAgent.endpoint(&[
-                    session,
-                    ("agentId", Identifier(agent)),
-                    ("executionId", Identifier(execution)),
+            Self::Recover { Agent, Execution } => (
+                Operation::RecoverAgent.Endpoint(&[
+                    Session,
+                    ("AgentId", Identifier(Agent)),
+                    ("ExecutionId", Identifier(Execution)),
                 ])?,
                 None,
             ),
             Self::Reconcile {
-                agent,
-                execution,
-                request,
+                Agent,
+                Execution,
+                Request,
             } => (
-                Operation::ReconcileAgent.endpoint(&[
-                    session,
-                    ("agentId", Identifier(agent)),
-                    ("executionId", Identifier(execution)),
+                Operation::ReconcileAgent.Endpoint(&[
+                    Session,
+                    ("AgentId", Identifier(Agent)),
+                    ("ExecutionId", Identifier(Execution)),
                 ])?,
-                Some(json!(request)),
+                Some(json!(Request)),
             ),
         })
     }
 }
 /// One resolved agent request and the identity its response must carry.
 struct AgentCall {
-    agent: Option<String>,
-    execution: Option<String>,
-    endpoint: Endpoint,
-    body: Option<Value>,
-    key: Option<String>,
-    schema: &'static str,
-    mutation: Option<AgentMutation>,
+    Agent: Option<String>,
+    Execution: Option<String>,
+    Endpoint: Endpoint,
+    Body: Option<Value>,
+    Key: Option<String>,
+    Schema: &'static str,
+    Mutation: Option<AgentMutation>,
 }
 impl AgentCommand {
-    fn session(&self) -> &str {
+    fn Session(&self) -> &str {
         match self {
-            Self::List { session }
-            | Self::Get { session, .. }
-            | Self::Executions { session, .. }
-            | Self::Inbox { session, .. }
-            | Self::Execution { session, .. }
-            | Self::Activities { session, .. }
-            | Self::Transcript { session, .. }
-            | Self::Mutate { session, .. }
-            | Self::Approve { session, .. } => session,
+            Self::List { Session }
+            | Self::Get { Session, .. }
+            | Self::Executions { Session, .. }
+            | Self::Inbox { Session, .. }
+            | Self::Execution { Session, .. }
+            | Self::Activities { Session, .. }
+            | Self::Transcript { Session, .. }
+            | Self::Mutate { Session, .. }
+            | Self::Approve { Session, .. } => Session,
         }
     }
-    fn call(self) -> Result<AgentCall> {
-        let owner = self.session().to_owned();
-        let session = ("sessionId", Identifier(owner.as_str()));
-        let read = |agent: Option<String>,
-                    execution: Option<String>,
-                    endpoint: Endpoint,
-                    schema: &'static str| AgentCall {
-            agent,
-            execution,
-            endpoint,
-            body: None,
-            key: None,
-            schema,
-            mutation: None,
+    fn Call(self) -> Result<AgentCall> {
+        let Owner = self.Session().to_owned();
+        let Session = ("SessionId", Identifier(Owner.as_str()));
+        let Read = |Agent: Option<String>,
+                    Execution: Option<String>,
+                    Endpoint: Endpoint,
+                    Schema: &'static str| AgentCall {
+            Agent,
+            Execution,
+            Endpoint,
+            Body: None,
+            Key: None,
+            Schema,
+            Mutation: None,
         };
         Ok(match self {
-            Self::List { .. } => read(
+            Self::List { .. } => Read(
                 None,
                 None,
-                Operation::ListAgents.endpoint(&[session])?,
+                Operation::ListAgents.Endpoint(&[Session])?,
                 "AgentList",
             ),
-            Self::Get { agent, .. } => {
-                let endpoint =
-                    Operation::GetAgent.endpoint(&[session, ("agentId", Identifier(&agent))])?;
-                read(Some(agent), None, endpoint, "AgentView")
+            Self::Get { Agent, .. } => {
+                let Endpoint =
+                    Operation::GetAgent.Endpoint(&[Session, ("AgentId", Identifier(&Agent))])?;
+                Read(Some(Agent), None, Endpoint, "AgentView")
             }
-            Self::Executions { agent, after, .. } => {
-                let endpoint = Operation::AgentExecutions
-                    .endpoint(&[session, ("agentId", Identifier(&agent))])?
-                    .with("after", after);
-                read(Some(agent), None, endpoint, "AgentExecutionPage")
+            Self::Executions { Agent, After, .. } => {
+                let Endpoint = Operation::AgentExecutions
+                    .Endpoint(&[Session, ("AgentId", Identifier(&Agent))])?
+                    .With("After", After);
+                Read(Some(Agent), None, Endpoint, "AgentExecutionPage")
             }
-            Self::Inbox { agent, after, .. } => {
-                let endpoint = Operation::AgentInbox
-                    .endpoint(&[session, ("agentId", Identifier(&agent))])?
-                    .with("after", after);
-                read(Some(agent), None, endpoint, "AgentInboxPage")
+            Self::Inbox { Agent, After, .. } => {
+                let Endpoint = Operation::AgentInbox
+                    .Endpoint(&[Session, ("AgentId", Identifier(&Agent))])?
+                    .With("After", After);
+                Read(Some(Agent), None, Endpoint, "AgentInboxPage")
             }
             Self::Execution {
-                agent, execution, ..
+                Agent, Execution, ..
             } => {
-                let endpoint = Operation::GetAgentExecution.endpoint(&[
-                    session,
-                    ("agentId", Identifier(&agent)),
-                    ("executionId", Identifier(&execution)),
+                let Endpoint = Operation::GetAgentExecution.Endpoint(&[
+                    Session,
+                    ("AgentId", Identifier(&Agent)),
+                    ("ExecutionId", Identifier(&Execution)),
                 ])?;
-                read(Some(agent), Some(execution), endpoint, "AgentExecution")
+                Read(Some(Agent), Some(Execution), Endpoint, "AgentExecution")
             }
             Self::Activities {
-                agent,
-                execution,
-                after,
+                Agent,
+                Execution,
+                After,
                 ..
             } => {
-                let endpoint = Operation::AgentActivities
-                    .endpoint(&[
-                        session,
-                        ("agentId", Identifier(&agent)),
-                        ("executionId", Identifier(&execution)),
+                let Endpoint = Operation::AgentActivities
+                    .Endpoint(&[
+                        Session,
+                        ("AgentId", Identifier(&Agent)),
+                        ("ExecutionId", Identifier(&Execution)),
                     ])?
-                    .with("after", after);
-                read(Some(agent), Some(execution), endpoint, "AgentActivityPage")
+                    .With("After", After);
+                Read(Some(Agent), Some(Execution), Endpoint, "AgentActivityPage")
             }
             Self::Transcript {
-                agent,
-                execution,
-                after,
+                Agent,
+                Execution,
+                After,
                 ..
             } => {
-                let endpoint = Operation::AgentTranscript
-                    .endpoint(&[
-                        session,
-                        ("agentId", Identifier(&agent)),
-                        ("executionId", Identifier(&execution)),
+                let Endpoint = Operation::AgentTranscript
+                    .Endpoint(&[
+                        Session,
+                        ("AgentId", Identifier(&Agent)),
+                        ("ExecutionId", Identifier(&Execution)),
                     ])?
-                    .with("after", after);
-                read(
-                    Some(agent),
-                    Some(execution),
-                    endpoint,
+                    .With("After", After);
+                Read(
+                    Some(Agent),
+                    Some(Execution),
+                    Endpoint,
                     "AgentTranscriptPage",
                 )
             }
-            Self::Mutate { key, mutation, .. } => {
-                mutation.validate()?;
-                let (endpoint, body) = mutation.call(&owner)?;
+            Self::Mutate { Key, Mutation, .. } => {
+                Mutation.Validate()?;
+                let (Endpoint, Body) = Mutation.Call(&Owner)?;
                 AgentCall {
-                    agent: mutation.target().map(str::to_owned),
-                    execution: None,
-                    endpoint,
-                    body,
-                    key: Some(key),
-                    schema: mutation.schema(),
-                    mutation: Some(mutation),
+                    Agent: Mutation.Target().map(str::to_owned),
+                    Execution: None,
+                    Endpoint,
+                    Body,
+                    Key: Some(Key),
+                    Schema: Mutation.Schema(),
+                    Mutation: Some(Mutation),
                 }
             }
             Self::Approve {
-                agent,
-                execution,
-                id,
-                request,
+                Agent,
+                Execution,
+                Id,
+                Request,
                 ..
             } => {
-                let endpoint = Operation::DecideAgentApproval.endpoint(&[
-                    session,
-                    ("agentId", Identifier(&agent)),
-                    ("executionId", Identifier(&execution)),
-                    ("approvalId", Identifier(&id)),
+                let Endpoint = Operation::DecideAgentApproval.Endpoint(&[
+                    Session,
+                    ("AgentId", Identifier(&Agent)),
+                    ("ExecutionId", Identifier(&Execution)),
+                    ("ApprovalId", Identifier(&Id)),
                 ])?;
                 AgentCall {
-                    body: Some(json!(request)),
-                    ..read(Some(agent), Some(execution), endpoint, "AgentApprovalView")
+                    Body: Some(json!(Request)),
+                    ..Read(Some(Agent), Some(Execution), Endpoint, "AgentApprovalView")
                 }
             }
         })
     }
-    pub(super) async fn remote(self, client: &Transport::Client) -> Result<Value> {
-        let session = self.session().to_owned();
-        let call = self.call()?;
-        let value = client
-            .json(&call.endpoint, call.body, call.key.as_deref(), None)
+    pub(super) async fn Remote(self, Client: &Transport::Client) -> Result<Value> {
+        let Session = self.Session().to_owned();
+        let Call = self.Call()?;
+        let Value = Client
+            .Json(&Call.Endpoint, Call.Body, Call.Key.as_deref(), None)
             .await?;
         crate::ResponseIdentity::ValidateAgentResponse(
-            call.schema,
-            &value,
-            &session,
-            call.agent.as_deref(),
-            call.execution.as_deref(),
+            Call.Schema,
+            &Value,
+            &Session,
+            Call.Agent.as_deref(),
+            Call.Execution.as_deref(),
         )?;
-        if let Some(mutation) = call.mutation {
-            mutation.receipt(&value, &session)?;
+        if let Some(Mutation) = Call.Mutation {
+            Mutation.Receipt(&Value, &Session)?;
         }
-        if call.schema == "AgentAcceptance" {
-            let agent = value["agentId"].as_str().expect("validated");
-            let execution = value["executionId"].as_str().expect("validated");
-            let owned = client
-                .json(
-                    &Operation::GetAgentExecution.endpoint(&[
-                        ("sessionId", Identifier(&session)),
-                        ("agentId", Identifier(agent)),
-                        ("executionId", Identifier(execution)),
+        if Call.Schema == "AgentAcceptance" {
+            let Agent = Value["AgentId"].as_str().expect("validated");
+            let Execution = Value["ExecutionId"].as_str().expect("validated");
+            let Owned = Client
+                .Json(
+                    &Operation::GetAgentExecution.Endpoint(&[
+                        ("SessionId", Identifier(&Session)),
+                        ("AgentId", Identifier(Agent)),
+                        ("ExecutionId", Identifier(Execution)),
                     ])?,
                     None,
                     None,
                     None,
                 )
                 .await
-                .map_err(|mut error| {
-                    error.rejected = false;
-                    error
+                .map_err(|mut Error| {
+                    Error.Rejected = false;
+                    Error
                 })?;
             crate::ResponseIdentity::ValidateAgentResponse(
                 "AgentExecution",
-                &owned,
-                &session,
-                Some(agent),
-                Some(execution),
+                &Owned,
+                &Session,
+                Some(Agent),
+                Some(Execution),
             )?;
         }
-        Ok(value)
+        Ok(Value)
     }
     #[cfg(feature = "embedded")]
-    pub(super) async fn embedded(
+    pub(super) async fn Embedded(
         self,
-        host: &std::sync::Arc<ArmillaryHost::Host>,
+        Host: &std::sync::Arc<ArmillaryHost::Host>,
     ) -> ArmillaryHost::Result<Value> {
         Ok(match self {
-            Self::List { session } => json!(host.agents(OWNER, &session).await?),
-            Self::Get { session, agent } => json!(host.agent(OWNER, &session, &agent).await?),
+            Self::List { Session } => json!(Host.Agents(LocalOwner, &Session).await?),
+            Self::Get { Session, Agent } => json!(Host.Agent(LocalOwner, &Session, &Agent).await?),
             Self::Executions {
-                session,
-                agent,
-                after,
-            } => json!(host.agentExecutions(OWNER, &session, &agent, after).await?),
-            Self::Inbox {
-                session,
-                agent,
-                after,
-            } => json!(host.agentInbox(OWNER, &session, &agent, after).await?),
-            Self::Execution {
-                session,
-                agent,
-                execution,
+                Session,
+                Agent,
+                After,
             } => json!(
-                host.agentExecution(OWNER, &session, &agent, &execution)
+                Host.AgentExecutions(LocalOwner, &Session, &Agent, After)
+                    .await?
+            ),
+            Self::Inbox {
+                Session,
+                Agent,
+                After,
+            } => json!(Host.AgentInbox(LocalOwner, &Session, &Agent, After).await?),
+            Self::Execution {
+                Session,
+                Agent,
+                Execution,
+            } => json!(
+                Host.AgentExecution(LocalOwner, &Session, &Agent, &Execution)
                     .await?
             ),
             Self::Activities {
-                session,
-                agent,
-                execution,
-                after,
+                Session,
+                Agent,
+                Execution,
+                After,
             } => json!(
-                host.agentActivities(OWNER, &session, &agent, &execution, after)
+                Host.AgentActivities(LocalOwner, &Session, &Agent, &Execution, After)
                     .await?
             ),
             Self::Transcript {
-                session,
-                agent,
-                execution,
-                after,
+                Session,
+                Agent,
+                Execution,
+                After,
             } => json!(
-                host.agentTranscript(OWNER, &session, &agent, &execution, after)
+                Host.AgentTranscript(LocalOwner, &Session, &Agent, &Execution, After)
                     .await?
             ),
             Self::Mutate {
-                session,
-                key,
-                mutation,
-            } => match mutation {
-                AgentMutation::Start { request } => {
-                    json!(host.startAgent(OWNER, &session, &key, &request).await?)
-                }
-                AgentMutation::Continue { agent, request } => {
+                Session,
+                Key,
+                Mutation,
+            } => match Mutation {
+                AgentMutation::Start { Request } => {
                     json!(
-                        host.continueAgent(OWNER, &session, &agent, &key, &request)
+                        Host.StartAgent(LocalOwner, &Session, &Key, &Request)
                             .await?
                     )
                 }
-                AgentMutation::Send { agent, request } => json!(
-                    host.sendAgentMessage(OWNER, &session, &agent, &key, &request)
+                AgentMutation::Continue { Agent, Request } => {
+                    json!(
+                        Host.ContinueAgent(LocalOwner, &Session, &Agent, &Key, &Request)
+                            .await?
+                    )
+                }
+                AgentMutation::Send { Agent, Request } => json!(
+                    Host.SendAgentMessage(LocalOwner, &Session, &Agent, &Key, &Request)
                         .await?
                 ),
-                AgentMutation::Stop { agent } => {
-                    json!(host.stopAgent(OWNER, &session, &agent, &key).await?)
+                AgentMutation::Stop { Agent } => {
+                    json!(Host.StopAgent(LocalOwner, &Session, &Agent, &Key).await?)
                 }
-                AgentMutation::Recover { agent, execution } => json!(
-                    host.recoverAgent(OWNER, &session, &agent, &execution, &key)
+                AgentMutation::Recover { Agent, Execution } => json!(
+                    Host.RecoverAgent(LocalOwner, &Session, &Agent, &Execution, &Key)
                         .await?
                 ),
                 AgentMutation::Reconcile {
-                    agent,
-                    execution,
-                    request,
+                    Agent,
+                    Execution,
+                    Request,
                 } => json!(
-                    host.reconcileAgent(OWNER, &session, &agent, &execution, &key, &request)
+                    Host.ReconcileAgent(LocalOwner, &Session, &Agent, &Execution, &Key, &Request)
                         .await?
                 ),
             },
             Self::Approve {
-                session,
-                agent,
-                execution,
-                id,
-                request,
+                Session,
+                Agent,
+                Execution,
+                Id,
+                Request,
             } => json!(
-                host.decideAgentApproval(OWNER, &session, &agent, &execution, &id, &request)
+                Host.DecideAgentApproval(LocalOwner, &Session, &Agent, &Execution, &Id, &Request)
                     .await?
             ),
         })

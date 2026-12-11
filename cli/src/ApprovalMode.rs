@@ -6,31 +6,31 @@
 use ArmillaryProtocol::ApprovalMode;
 use std::sync::OnceLock;
 
-static MODE: OnceLock<(Option<ApprovalMode>, Option<ApprovalMode>)> = OnceLock::new();
-static ANONYMOUS: OnceLock<bool> = OnceLock::new();
+static ModeCell: OnceLock<(Option<ApprovalMode>, Option<ApprovalMode>)> = OnceLock::new();
+static AnonymousCell: OnceLock<bool> = OnceLock::new();
 
 /// Records whether this launch creates anonymous Sessions.
-pub fn setAnonymous(anonymous: bool) {
-    let _ = ANONYMOUS.set(anonymous);
+pub fn SetAnonymous(Anonymous: bool) {
+    let _ = AnonymousCell.set(Anonymous);
 }
 /// `Some(true)` when the Sessions this process creates are anonymous.
-pub fn anonymous() -> Option<bool> {
-    ANONYMOUS.get().copied().filter(|anonymous| *anonymous)
+pub fn Anonymous() -> Option<bool> {
+    AnonymousCell.get().copied().filter(|Anonymous| *Anonymous)
 }
 
 /// Records the launch flag and the saved default once per process.
-pub fn set(launch: Option<ApprovalMode>, configured: Option<ApprovalMode>) {
-    let _ = MODE.set((launch, configured));
+pub fn Set(Launch: Option<ApprovalMode>, Configured: Option<ApprovalMode>) {
+    let _ = ModeCell.set((Launch, Configured));
 }
 /// The mode this launch asked for.
-pub fn launch() -> Option<ApprovalMode> {
-    MODE.get().and_then(|(launch, _)| launch.clone())
+pub fn Launch() -> Option<ApprovalMode> {
+    ModeCell.get().and_then(|(Launch, _)| Launch.clone())
 }
 /// The mode a Session created by this process starts in.
-pub fn forNew() -> Option<ApprovalMode> {
-    let (launch, configured) = MODE.get()?;
-    launch
+pub fn ForNew() -> Option<ApprovalMode> {
+    let (Launch, Configured) = ModeCell.get()?;
+    Launch
         .clone()
-        .or_else(|| configured.clone())
-        .filter(|mode| *mode != ApprovalMode::Ask)
+        .or_else(|| Configured.clone())
+        .filter(|Mode| *Mode != ApprovalMode::Ask)
 }

@@ -33,22 +33,22 @@ import { inUseMessage } from '../configuration/deletion.ts';
 
 /** The gateway's own kinds: how calls reach the backend instances. Instances, bindings and recipes are edited elsewhere. */
 // Instance policies and prices are edited on the instance page, routes on the Models page.
-const accessKinds = kinds.filter((kind) => ['policies', 'quotas', 'consumers'].includes(kind));
+const accessKinds = kinds.filter((kind) => ['Policies', 'Quotas', 'Consumers'].includes(kind));
 // Every kind the page edits to the message that names it.
 const labels: Partial<Record<Kind, Parameters<Translate>[0]>> = {
-  routes: 'gatewayRoutes',
-  policies: 'gatewayPolicies',
-  consumers: 'gatewayConsumers',
-  quotas: 'gatewayQuotas',
-  instancePolicies: 'gatewayInstancePolicies',
-  prices: 'gatewayPrices',
+  Routes: 'gatewayRoutes',
+  Policies: 'gatewayPolicies',
+  Consumers: 'gatewayConsumers',
+  Quotas: 'gatewayQuotas',
+  InstancePolicies: 'gatewayInstancePolicies',
+  Prices: 'gatewayPrices',
 };
-const identity = (item: Configuration) => `${item.value.id}@${item.value.revision}`;
+const identity = (item: Configuration) => `${item.Value.Id}@${item.Value.Revision}`;
 /** The highest listed revision of an ID. */
 function latestOf(items: Configuration[], id: string): Configuration | undefined {
   let latest: Configuration | undefined;
   for (const item of items)
-    if (item.value.id === id && item.value.revision > (latest?.value.revision ?? 0)) latest = item;
+    if (item.Value.Id === id && item.Value.Revision > (latest?.Value.Revision ?? 0)) latest = item;
   return latest;
 }
 export { operationId } from './client.ts';
@@ -64,7 +64,7 @@ export function InstanceStatus({
   tiles,
   observed,
 }: {
-  instance: { id: string; revision: number };
+  instance: { Id: string; Revision: number };
   roster?: Roster | undefined;
   /** Indicator tiles the page shows before the connection, such as the driver and the API key. */
   tiles?: ReactNode;
@@ -96,8 +96,8 @@ export function InstanceStatus({
           (error: unknown) => setFault(testFault(t, error)),
         );
       const [state, view] = await Promise.all([
-        send<GatewayInstanceStatus>(api, { operation: 'instances/status', input: { instance } }),
-        send<GatewayHealthView>(api, { operation: 'health/read', input: { instance } }),
+        send<GatewayInstanceStatus>(api, { operation: 'Instances/Status', input: { Instance: instance } }),
+        send<GatewayHealthView>(api, { operation: 'Health/Read', input: { Instance: instance } }),
       ]);
       setStatus(state);
       setHealth(view);
@@ -112,24 +112,24 @@ export function InstanceStatus({
   useEffect(() => {
     // A revision without a model list, such as a new or changed instance, is tested once.
     void load().then((read) => {
-      if (read && read.state.ready && !read.view.models) void load(true);
+      if (read && read.state.Ready && !read.view.Models) void load(true);
     });
-  }, [instance.id, instance.revision]);
+  }, [instance.Id, instance.Revision]);
   // Reasons the Host cannot use the instance, from its own configuration.
   const problems = status
     ? [
-        !status.implemented && t('gatewayDriverMissing'),
-        !status.enabled && t('gatewayInstanceDisabled'),
-        status.credential && !status.credential.ready && t('gatewayKeyMissing'),
-        status.implemented && status.enabled && !status.ready && !(status.credential && !status.credential.ready)
+        !status.Implemented && t('gatewayDriverMissing'),
+        !status.Enabled && t('gatewayInstanceDisabled'),
+        status.Credential && !status.Credential.Ready && t('gatewayKeyMissing'),
+        status.Implemented && status.Enabled && !status.Ready && !(status.Credential && !status.Credential.Ready)
           ? t('gatewayConfigInvalid')
           : false,
       ].filter((text): text is string => !!text)
     : [];
-  const tested = health?.lastProbeOk;
+  const tested = health?.LastProbeOk;
   const state = problems.length ? 'blocked' : tested === undefined ? 'untested' : tested ? 'reachable' : 'unreachable';
-  const now = health?.observedAtUnixMs ?? 0;
-  const models = health?.models;
+  const now = health?.ObservedAtUnixMs ?? 0;
+  const models = health?.Models;
   const connected = [...new Set(roster?.bound.map((item) => item.model) ?? [])].sort(naturalOrder);
   const wanted = filter.trim().toLowerCase();
   const listed = [...(models ?? [])].sort(naturalOrder).filter((model) => model.toLowerCase().includes(wanted));
@@ -159,9 +159,9 @@ export function InstanceStatus({
             </button>
           </dd>
           {fault && !busy && state !== 'reachable' && <dd className="connection-fault">{fault}</dd>}
-          {health?.lastProbeAtUnixMs !== undefined && (
+          {health?.LastProbeAtUnixMs !== undefined && (
             <dd className="muted connection-time">
-              {t('gatewayLastTest', { time: timestamp(health.lastProbeAtUnixMs, t) })}
+              {t('gatewayLastTest', { Time: timestamp(health.LastProbeAtUnixMs, t) })}
             </dd>
           )}
         </div>
@@ -174,7 +174,7 @@ export function InstanceStatus({
           {roster && (
             <div className="gateway-models">
               <h4>
-                {t('gatewayConnectedModels', { count: roster.bound.length })}
+                {t('gatewayConnectedModels', { Count: roster.bound.length })}
                 <button
                   type="button"
                   className="quiet model-choose"
@@ -197,9 +197,9 @@ export function InstanceStatus({
                       report={report}
                       model={model}
                       instance={instance}
-                      roster={roster && { ...roster, modelDetails: health.modelDetails }}
+                      roster={roster && { ...roster, modelDetails: health.ModelDetails }}
                       routes={routes}
-                      reported={health?.modelCapabilities}
+                      reported={health?.ModelCapabilities}
                       connectable={false}
                     />
                   ))}
@@ -209,24 +209,24 @@ export function InstanceStatus({
               )}
             </div>
           )}
-          {health.successful + health.failed > 0 && (
-            <p>{t('gatewayRecentCalls', { ok: String(health.successful), failed: String(health.failed) })}</p>
+          {health.Successful + health.Failed > 0 && (
+            <p>{t('gatewayRecentCalls', { Succeeded: String(health.Successful), Failed: String(health.Failed) })}</p>
           )}
-          {health.cooldownUntilUnixMs !== undefined && health.cooldownUntilUnixMs > now && (
-            <p>{t('gatewayCooldownUntil', { time: timestamp(health.cooldownUntilUnixMs, t) })}</p>
+          {health.CooldownUntilUnixMs !== undefined && health.CooldownUntilUnixMs > now && (
+            <p>{t('gatewayCooldownUntil', { Time: timestamp(health.CooldownUntilUnixMs, t) })}</p>
           )}
-          {health.circuitEnabled && health.circuit !== 'closed' && <p>{t('gatewayCircuitOpenNote')}</p>}
+          {health.CircuitEnabled && health.Circuit !== 'Closed' && <p>{t('gatewayCircuitOpenNote')}</p>}
         </div>
       )}
       <dialog ref={picker} className="branch-dialog model-picker" onClose={() => setPicking(false)}>
         {picking && models && (
           <>
             <h3>
-              {t('gatewayModels', { count: models.length })}
-              {health?.modelsObservedAtUnixMs !== undefined && (
+              {t('gatewayModels', { Count: models.length })}
+              {health?.ModelsObservedAtUnixMs !== undefined && (
                 <span className="muted">
                   {' '}
-                  · {t('gatewayModelsObserved', { time: timestamp(health.modelsObservedAtUnixMs, t) })}
+                  · {t('gatewayModelsObserved', { Time: timestamp(health.ModelsObservedAtUnixMs, t) })}
                 </span>
               )}
             </h3>
@@ -248,16 +248,16 @@ export function InstanceStatus({
                     report={report}
                     model={model}
                     instance={instance}
-                    roster={roster && { ...roster, modelDetails: health.modelDetails }}
+                    roster={roster && { ...roster, modelDetails: health.ModelDetails }}
                     routes={routes}
-                    reported={health?.modelCapabilities}
+                    reported={health?.ModelCapabilities}
                     connectable
                   />
                 ))}
               </ul>
             ) : (
               <p className="muted">
-                {models.length ? t('gatewayModelsMatchNone', { text: filter.trim() }) : t('gatewayModelsNone')}
+                {models.length ? t('gatewayModelsMatchNone', { Text: filter.trim() }) : t('gatewayModelsNone')}
               </p>
             )}
             <div className="actions">
@@ -288,7 +288,7 @@ function ModelRow({
   t: Translate;
   report: (error: unknown) => void;
   model: string;
-  instance: { id: string; revision: number };
+  instance: { Id: string; Revision: number };
   roster?: Roster | undefined;
   routes: Routing;
   /** The provider tools and media the instance's last probe reported, by model. */
@@ -304,10 +304,10 @@ function ModelRow({
   const named = open?.name.trim() ?? '';
   async function connect() {
     if (!roster || !open) return;
-    const chosen = roster.family.find((item) => item.id === open.driver);
+    const chosen = roster.family.find((item) => item.Id === open.driver);
     const made = bindingFor(roster, instance, model, named, open.tags, chosen);
     if ('missing' in made) {
-      report(new Failure('config.missing', t('gatewayCapabilityMissing', { capability: made.missing }), true));
+      report(new Failure('Config.Missing', t('gatewayCapabilityMissing', { Capability: made.missing }), true));
       return;
     }
     setBusy(true);
@@ -315,9 +315,9 @@ function ModelRow({
       await roster.publish(made.kind, made.body);
       setOpen(null);
       toast(
-        t(made.kind === 'bindings' && open.tags.includes('chat') ? 'gatewayModelUnrouted' : 'gatewayModelConnected', {
-          model,
-          name: named,
+        t(made.kind === 'Bindings' && open.tags.includes('Chat') ? 'gatewayModelUnrouted' : 'gatewayModelConnected', {
+          Model: model,
+          Name: named,
         }),
       );
     } catch (error) {
@@ -327,16 +327,16 @@ function ModelRow({
     }
   }
   async function disconnect(item: Bound) {
-    if (!roster?.disconnect || !confirm(t('gatewayDisconnectConfirm', { name: item.id, model }))) return;
+    if (!roster?.disconnect || !confirm(t('gatewayDisconnectConfirm', { Name: item.Id, Model: model }))) return;
     setBusy(true);
     let removed: Data | undefined;
     try {
       removed = await routes.remove(item);
       await roster.disconnect(item);
       removed = undefined;
-      toast(t('gatewayModelDisconnected', { name: item.id }));
+      toast(t('gatewayModelDisconnected', { Name: item.Id }));
     } catch (error) {
-      const refused = inUseMessage(t, error, item.id);
+      const refused = inUseMessage(t, error, item.Id);
       if (refused) toast(refused, 'bad');
       else report(error);
       // The binding stays, so its route is published again.
@@ -350,18 +350,18 @@ function ModelRow({
       <div className="model-row">
         <code>{model}</code>
         {bound.map((item) => (
-          <span key={item.id} className="model-bound">
+          <span key={item.Id} className="model-bound">
             {roster && !connectable ? (
               <button
                 type="button"
                 className="quiet model-binding"
-                aria-expanded={editing === item.id}
-                onClick={() => setEditing(editing === item.id ? null : item.id)}
+                aria-expanded={editing === item.Id}
+                onClick={() => setEditing(editing === item.Id ? null : item.Id)}
               >
-                {item.id}
+                {item.Id}
               </button>
             ) : (
-              <span className="model-binding">{item.id}</span>
+              <span className="model-binding">{item.Id}</span>
             )}
             {item.tags.map((tag) => (
               <span key={tag} className="model-tag">
@@ -393,7 +393,7 @@ function ModelRow({
               setOpen({
                 name: suggestedName(model, roster.names),
                 tags,
-                driver: proposedDriver(roster, tags)?.id ?? driver.id,
+                driver: proposedDriver(roster, tags)?.Id ?? driver.Id,
               });
             }}
           >
@@ -403,23 +403,23 @@ function ModelRow({
       </div>
       {roster &&
         bound
-          .filter((item) => item.id === editing)
+          .filter((item) => item.Id === editing)
           .map((item) => (
             <GatewayForm
-              key={`${item.id}:${item.revision}`}
+              key={`${item.Id}:${item.Revision}`}
               api={api}
               t={t}
               report={report}
               kind={item.kind as never}
               value={item.body}
-              expected={item.revision}
+              expected={item.Revision}
               catalog={roster.catalog}
-              heading={<h4>{t('gatewayBindingSettings', { name: item.id })}</h4>}
-              omit={['instance']}
+              heading={<h4>{t('gatewayBindingSettings', { Name: item.Id })}</h4>}
+              omit={['Instance']}
               submit={{
-                type: item.kind === 'bindings' ? 'ModelBinding' : 'CapabilityBinding',
+                type: item.kind === 'Bindings' ? 'ModelBinding' : 'CapabilityBinding',
                 publish: async (next) => {
-                  await roster.update(item.kind, next, item.revision);
+                  await roster.update(item.kind, next, item.Revision);
                   return next;
                 },
               }}
@@ -451,7 +451,7 @@ function ModelRow({
                 aria-pressed={open.tags.includes(tag)}
                 onClick={() => {
                   const tags = toggledTags(roster, open.tags, tag);
-                  setOpen({ ...open, tags, driver: proposedDriver(roster, tags)?.id ?? open.driver });
+                  setOpen({ ...open, tags, driver: proposedDriver(roster, tags)?.Id ?? open.driver });
                 }}
               >
                 {tagName(t, tag)}
@@ -463,8 +463,8 @@ function ModelRow({
               {t('fieldDriver')}
               <Select value={open.driver} onChange={(event) => setOpen({ ...open, driver: event.target.value })}>
                 {driversFor(roster, open.tags).map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.id}
+                  <option key={item.Id} value={item.Id}>
+                    {item.Id}
                   </option>
                 ))}
               </Select>
@@ -481,7 +481,7 @@ function ModelRow({
                 !named ||
                 roster.names.has(named) ||
                 !open.tags.length ||
-                !driversFor(roster, open.tags).some((item) => item.id === open.driver)
+                !driversFor(roster, open.tags).some((item) => item.Id === open.driver)
               }
             >
               {t('gatewayConnectModel')}
@@ -526,20 +526,20 @@ function KindNavigation({ t, navigation }: { t: Translate; navigation: Navigatio
           ))}
         </Select>
       }
-      add={{ label: t('configNewKind', { kind: t(labels[kind] ?? 'configuration') }), select: create }}
+      add={{ label: t('configNewKind', { Kind: t(labels[kind] ?? 'configuration') }), select: create }}
       rows={latestItems(
-        (page?.items ?? []).map((item) => ({
+        (page?.Items ?? []).map((item) => ({
           key: identity(item),
-          id: item.value.id,
-          revision: item.value.revision,
-          current: navigation.selected?.value.id === item.value.id,
-          select: () => select(latestOf(page?.items ?? [], item.value.id) ?? item),
+          id: item.Value.Id,
+          revision: item.Value.Revision,
+          current: navigation.selected?.Value.Id === item.Value.Id,
+          select: () => select(latestOf(page?.Items ?? [], item.Value.Id) ?? item),
         })),
       )}
     >
-      {page?.items.length === 0 && <p className="muted">{t('listEmpty')}</p>}
-      {page?.nextId && (
-        <button disabled={busy} onClick={() => load(page.nextId)}>
+      {page?.Items.length === 0 && <p className="muted">{t('listEmpty')}</p>}
+      {page?.NextId && (
+        <button disabled={busy} onClick={() => load(page.NextId)}>
           {t('gatewayNext')}
         </button>
       )}
@@ -551,7 +551,7 @@ function KindNavigation({ t, navigation }: { t: Translate; navigation: Navigatio
 function draftId(text: string): string | null {
   try {
     const body = parse(text);
-    return object(body) && typeof body.id === 'string' && body.id ? body.id : null;
+    return object(body) && typeof body.Id === 'string' && body.Id ? body.Id : null;
   } catch {
     return null;
   }
@@ -591,7 +591,7 @@ export function Gateway({
       const result = await send<Page>(api, list(kind, after));
       if (request === epoch.current) {
         setPage(result);
-        const first = result.items[0] && latestOf(result.items, result.items[0].value.id);
+        const first = result.Items[0] && latestOf(result.Items, result.Items[0].Value.Id);
         if (selectFirst.current && first) select(first);
         return result;
       }
@@ -615,7 +615,7 @@ export function Gateway({
   function select(item: Configuration) {
     selectFirst.current = false;
     setSelected(item);
-    open(opening(item.value), item.value.revision);
+    open(opening(item.Value), item.Value.Revision);
   }
   const navigation: Navigation = {
     selected,
@@ -665,7 +665,7 @@ export function Gateway({
                 saved={(value) => {
                   void changed();
                   void load(kind).then((result) => {
-                    const latest = result && latestOf(result.items, String(value.id));
+                    const latest = result && latestOf(result.Items, String(value.Id));
                     if (latest) select(latest);
                   });
                 }}

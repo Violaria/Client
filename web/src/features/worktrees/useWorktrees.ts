@@ -24,7 +24,9 @@ export function useWorktrees(api: Api, workspace: string, revision: number, repo
   async function remove(view: WorktreeView, discardChanges: boolean) {
     setBusy(true);
     try {
-      const value = await api.request(route('removeWorktree', { worktreeId: view.id }), { discardChanges });
+      const value = await api.request(route('RemoveWorktree', { WorktreeId: view.Id }), {
+        DiscardChanges: discardChanges,
+      });
       validate('WorktreeRemoval', value);
       await load();
     } catch (error) {

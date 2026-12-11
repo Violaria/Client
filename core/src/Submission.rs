@@ -13,436 +13,436 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub fn bashScript(input: &str) -> Option<&str> {
-    input
+pub fn BashScript(Input: &str) -> Option<&str> {
+    Input
         .trim_start()
         .strip_prefix('!')
-        .filter(|script| script.starts_with(char::is_whitespace))
+        .filter(|Script| Script.starts_with(char::is_whitespace))
         .map(str::trim_start)
 }
 
-pub fn runRequest(
-    input: String,
-    attemptOf: Option<String>,
-    snapshot: Option<&Value>,
+pub fn RunRequest(
+    Input: String,
+    AttemptOf: Option<String>,
+    Snapshot: Option<&Value>,
 ) -> Result<RunRequest> {
-    let prior = attemptOf.as_ref().and_then(|id| {
-        snapshot?["runs"]
+    let Prior = AttemptOf.as_ref().and_then(|Id| {
+        Snapshot?["Runs"]
             .as_array()?
             .iter()
-            .find(|run| run["id"] == *id)
+            .find(|Run| Run["Id"] == *Id)
     });
-    let priorCompaction = prior.and_then(|run| run.get("compaction"));
-    let trimmed = input.trim();
-    let manual = trimmed
+    let PriorCompaction = Prior.and_then(|Run| Run.get("Compaction"));
+    let Trimmed = Input.trim();
+    let Manual = Trimmed
         .strip_prefix("/compact")
-        .filter(|tail| tail.is_empty() || tail.starts_with(char::is_whitespace));
-    if priorCompaction.is_some() || manual.is_some() {
-        let compaction = if let Some(value) = priorCompaction {
-            serde_json::from_value(value.clone())
-                .map_err(|error| Failure::new("protocol.invalid", error.to_string()))?
+        .filter(|Tail| Tail.is_empty() || Tail.starts_with(char::is_whitespace));
+    if PriorCompaction.is_some() || Manual.is_some() {
+        let Compaction = if let Some(Value) = PriorCompaction {
+            serde_json::from_value(Value.clone())
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?
         } else {
             ArmillaryProtocol::CompactionRequest {
-                origin: None,
-                reuse: None,
-                instructions: manual
+                Origin: None,
+                Reuse: None,
+                Instructions: Manual
                     .map(str::trim)
-                    .filter(|text| !text.is_empty())
+                    .filter(|Text| !Text.is_empty())
                     .map(str::to_owned),
             }
         };
         return Ok(RunRequest {
-            compactionWindow: None,
-            controls: None,
-            input: "/compact".into(),
-            compaction: Some(compaction),
-            attemptOf,
-            workflow: None,
-            skill: None,
-            attachments: None,
+            CompactionWindow: None,
+            Controls: None,
+            Input: "/compact".into(),
+            Compaction: Some(Compaction),
+            AttemptOf,
+            Workflow: None,
+            Skill: None,
+            Attachments: None,
         });
     }
-    let bash = bashScript(&input)
-        .map(|script| {
-            if script.trim().is_empty() {
-                return Err(Failure::new(
-                    "request.invalid",
+    let Bash = BashScript(&Input)
+        .map(|Script| {
+            if Script.trim().is_empty() {
+                return Err(Failure::New(
+                    "Request.Invalid",
                     "Bash mode requires a script",
                 ));
             }
-            if snapshot
-                .and_then(|snapshot| snapshot["configSnapshot"]["workflowDefinitions"].get("bash"))
+            if Snapshot
+                .and_then(|Snapshot| Snapshot["ConfigSnapshot"]["WorkflowDefinitions"].get("bash"))
                 .is_none()
             {
-                return Err(Failure::new(
-                    "workflow.input",
+                return Err(Failure::New(
+                    "Workflow.Input",
                     "This Session has no pinned bash workflow",
                 ));
             }
             Ok(ArmillaryProtocol::WorkflowRunInput {
-                confirmationDigest: None,
-                candidate: None,
-                workflow: "bash".into(),
-                input: serde_json::json!({"script":script}),
+                ConfirmationDigest: None,
+                Candidate: None,
+                Workflow: "bash".into(),
+                Input: serde_json::json!({"script":Script}),
             })
         })
         .transpose()?;
-    let (input, skill) = crate::SkillInput::input(input, snapshot)?;
-    let workflow = attemptOf
+    let (Input, Skill) = crate::SkillInput::Input(Input, Snapshot)?;
+    let Workflow = AttemptOf
         .as_ref()
-        .and_then(|id| {
-            snapshot?["runs"]
+        .and_then(|Id| {
+            Snapshot?["Runs"]
                 .as_array()?
                 .iter()
-                .find(|run| run["id"] == *id)
+                .find(|Run| Run["Id"] == *Id)
         })
-        .and_then(|run| run.get("workflow"))
-        .map(|value| {
-            serde_json::from_value(value.clone())
-                .map_err(|error| Failure::new("protocol.invalid", error.to_string()))
+        .and_then(|Run| Run.get("Workflow"))
+        .map(|Value| {
+            serde_json::from_value(Value.clone())
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))
         })
         .transpose()?;
     Ok(RunRequest {
-        compactionWindow: None,
+        CompactionWindow: None,
         // A retry keeps the control values of the Run it replaces.
-        controls: prior
-            .and_then(|run| run.get("controls"))
-            .map(|controls| {
-                serde_json::from_value(controls.clone())
-                    .map_err(|_| Failure::new("protocol.invalid", "Invalid prior control values"))
+        Controls: Prior
+            .and_then(|Run| Run.get("Controls"))
+            .map(|Controls| {
+                serde_json::from_value(Controls.clone())
+                    .map_err(|_| Failure::New("Protocol.Invalid", "Invalid prior control values"))
             })
             .transpose()?,
-        compaction: None,
-        skill,
-        input,
-        attemptOf,
-        workflow: bash.or(workflow),
-        attachments: None,
+        Compaction: None,
+        Skill,
+        Input,
+        AttemptOf,
+        Workflow: Bash.or(Workflow),
+        Attachments: None,
     })
 }
 
 /// Share the proven durable-intent mechanics; only request/receipt and routing vary.
 pub trait SubmissionRequest: Serialize + serde::de::DeserializeOwned + Clone + PartialEq {
-    const SCHEMA: &'static str;
-    const RECEIPT: &'static str;
+    const Schema: &'static str;
+    const Receipt: &'static str;
     /// An effect may precede even an explicit rejection of its acknowledgement.
-    const RETAIN_REJECTED: bool = false;
-    const MAX_PENDING_BYTES: u64 = u64::MAX;
-    fn decodeRequest(value: Value) -> Result<Self> {
-        let request: Self = serde_json::from_value(value).map_err(storage)?;
-        request.validateRequest()?;
-        Ok(request)
+    const RetainRejected: bool = false;
+    const MaxPendingBytes: u64 = u64::MAX;
+    fn DecodeRequest(Value: Value) -> Result<Self> {
+        let Request: Self = serde_json::from_value(Value).map_err(Storage)?;
+        Request.ValidateRequest()?;
+        Ok(Request)
     }
-    fn command(&self, session: String, key: String) -> Command;
-    fn validateRequest(&self) -> Result<()> {
-        ValidateDocument(Self::SCHEMA, &serde_json::to_value(self).map_err(storage)?)
-            .map_err(|error| Failure::new("argument.request", error))
+    fn Command(&self, Session: String, Key: String) -> Command;
+    fn ValidateRequest(&self) -> Result<()> {
+        ValidateDocument(Self::Schema, &serde_json::to_value(self).map_err(Storage)?)
+            .map_err(|Error| Failure::New("Argument.Request", Error))
     }
     /// Specialized receipts may omit Session IDs (Agent acceptances bind a digest).
-    fn customReceipt(&self, _value: &Value, _session: &str) -> Result<bool> {
+    fn CustomReceipt(&self, _Value: &Value, _Session: &str) -> Result<bool> {
         Ok(false)
     }
 }
 impl SubmissionRequest for RunRequest {
-    const SCHEMA: &'static str = "RunRequest";
-    const RECEIPT: &'static str = "RunView";
-    fn command(&self, session: String, key: String) -> Command {
+    const Schema: &'static str = "RunRequest";
+    const Receipt: &'static str = "RunView";
+    fn Command(&self, Session: String, Key: String) -> Command {
         Command::Session(SessionCommand::Start {
-            session,
-            key,
-            request: Box::new(self.clone()),
+            Session,
+            Key,
+            Request: Box::new(self.clone()),
         })
     }
 }
 impl SubmissionRequest for SessionInputRequest {
-    const SCHEMA: &'static str = "SessionInputRequest";
-    const RECEIPT: &'static str = "SessionInput";
-    fn command(&self, session: String, key: String) -> Command {
+    const Schema: &'static str = "SessionInputRequest";
+    const Receipt: &'static str = "SessionInput";
+    fn Command(&self, Session: String, Key: String) -> Command {
         Command::Input(crate::Ports::InputCommand::Enqueue {
-            session,
-            key,
-            request: self.clone(),
+            Session,
+            Key,
+            Request: self.clone(),
         })
     }
 }
 impl SubmissionRequest for SessionCronRequest {
-    const SCHEMA: &'static str = "SessionCronRequest";
-    const RECEIPT: &'static str = "SessionCronView";
-    fn command(&self, session: String, key: String) -> Command {
+    const Schema: &'static str = "SessionCronRequest";
+    const Receipt: &'static str = "SessionCronView";
+    fn Command(&self, Session: String, Key: String) -> Command {
         Command::Cron(crate::Ports::CronCommand::Create {
-            session,
-            key,
-            request: self.clone(),
+            Session,
+            Key,
+            Request: self.clone(),
         })
     }
 }
 pub type CronSubmission = DurableSubmission<SessionCronRequest>;
-pub fn cronDirectory() -> Result<PathBuf> {
-    Ok(stateDirectory()?.join("crons"))
+pub fn CronDirectory() -> Result<PathBuf> {
+    Ok(StateDirectory()?.join("crons"))
 }
 pub type Submission = DurableSubmission<RunRequest>;
 pub type InputSubmission = DurableSubmission<SessionInputRequest>;
-pub fn inputDirectory() -> Result<PathBuf> {
-    Ok(stateDirectory()?.join("inputs"))
+pub fn InputDirectory() -> Result<PathBuf> {
+    Ok(StateDirectory()?.join("inputs"))
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub struct Pending<R = RunRequest> {
-    pub schemaVersion: u32,
-    pub scope: String,
-    pub session: String,
-    pub key: String,
-    pub request: R,
-    pub attempts: u32,
+    pub SchemaVersion: u32,
+    pub Scope: String,
+    pub Session: String,
+    pub Key: String,
+    pub Request: R,
+    pub Attempts: u32,
 }
 pub struct DurableSubmission<R> {
-    _request: std::marker::PhantomData<R>,
-    path: PathBuf,
-    scope: String,
-    session: String,
-    _lock: File,
+    _Request: std::marker::PhantomData<R>,
+    Path: PathBuf,
+    Scope: String,
+    Session: String,
+    _Lock: File,
 }
 impl<R> Drop for DurableSubmission<R> {
     fn drop(&mut self) {
         // Explicitly release ownership before close: another thread may have
         // forked a child that still holds this file until exec closes it. An
         // unlock that fails leaves the lock to the close that follows.
-        let _ = self._lock.unlock();
+        let _ = self._Lock.unlock();
     }
 }
-fn storage(error: impl std::fmt::Display) -> Failure {
-    Failure::new("submission.storage", error.to_string())
+fn Storage(Error: impl std::fmt::Display) -> Failure {
+    Failure::New("Submission.Storage", Error.to_string())
 }
 /// The directory of durable submissions.
-pub fn stateDirectory() -> Result<PathBuf> {
+pub fn StateDirectory() -> Result<PathBuf> {
     Ok(crate::Profile::StateHome()?.join("submissions"))
 }
 impl<R: SubmissionRequest> DurableSubmission<R> {
-    pub fn open(directory: &Path, scope: &str, session: &str) -> Result<Self> {
-        fs::create_dir_all(directory).map_err(storage)?;
+    pub fn Open(Directory: &Path, Scope: &str, Session: &str) -> Result<Self> {
+        fs::create_dir_all(Directory).map_err(Storage)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(directory, fs::Permissions::from_mode(0o700)).map_err(storage)?;
+            fs::set_permissions(Directory, fs::Permissions::from_mode(0o700)).map_err(Storage)?;
         }
-        let scope = scope.to_string();
-        let name = format!("{:x}", Sha256::digest(format!("{scope}\0{session}")));
-        let mut options = OpenOptions::new();
-        options.read(true).write(true).create(true).truncate(false);
+        let Scope = Scope.to_string();
+        let Name = format!("{:x}", Sha256::digest(format!("{Scope}\0{Session}")));
+        let mut Options = OpenOptions::new();
+        Options.read(true).write(true).create(true).truncate(false);
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
+            Options.mode(0o600);
         }
-        let lock = options
-            .open(directory.join(format!("{name}.lock")))
-            .map_err(storage)?;
-        lock.try_lock().map_err(|_| {
-            Failure::new(
-                "submission.busy",
+        let Lock = Options
+            .open(Directory.join(format!("{Name}.lock")))
+            .map_err(Storage)?;
+        Lock.try_lock().map_err(|_| {
+            Failure::New(
+                "Submission.Busy",
                 "Another process is submitting to this session",
             )
         })?;
         Ok(Self {
-            _request: std::marker::PhantomData,
-            path: directory.join(format!("{name}.json")),
-            scope,
-            session: session.into(),
-            _lock: lock,
+            _Request: std::marker::PhantomData,
+            Path: Directory.join(format!("{Name}.json")),
+            Scope,
+            Session: Session.into(),
+            _Lock: Lock,
         })
     }
-    pub fn pending(&self) -> Result<Option<Pending<R>>> {
-        let file = match File::open(&self.path) {
-            Ok(file) => file,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(storage(error)),
+    pub fn Pending(&self) -> Result<Option<Pending<R>>> {
+        let File = match File::open(&self.Path) {
+            Ok(File) => File,
+            Err(Error) if Error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(Error) => return Err(Storage(Error)),
         };
-        let mut bytes = Vec::new();
-        file.take(R::MAX_PENDING_BYTES.saturating_add(1))
-            .read_to_end(&mut bytes)
-            .map_err(storage)?;
-        if bytes.len() as u64 > R::MAX_PENDING_BYTES {
-            return Err(storage("Pending intent exceeds its byte limit"));
+        let mut Bytes = Vec::new();
+        File.take(R::MaxPendingBytes.saturating_add(1))
+            .read_to_end(&mut Bytes)
+            .map_err(Storage)?;
+        if Bytes.len() as u64 > R::MaxPendingBytes {
+            return Err(Storage("Pending intent exceeds its byte limit"));
         }
-        let pending: Pending<Value> = serde_json::from_slice(&bytes).map_err(storage)?;
-        if pending.schemaVersion != 1
-            || pending.scope != self.scope
-            || pending.session != self.session
-            || pending.key.is_empty()
-            || pending.key.len() > 128
-            || !pending.key.bytes().all(|byte| byte.is_ascii_graphic())
+        let Pending: Pending<Value> = serde_json::from_slice(&Bytes).map_err(Storage)?;
+        if Pending.SchemaVersion != 1
+            || Pending.Scope != self.Scope
+            || Pending.Session != self.Session
+            || Pending.Key.is_empty()
+            || Pending.Key.len() > 128
+            || !Pending.Key.bytes().all(|Byte| Byte.is_ascii_graphic())
         {
-            return Err(storage("Invalid pending submission identity"));
+            return Err(Storage("Invalid pending submission identity"));
         }
         Ok(Some(Pending {
-            schemaVersion: pending.schemaVersion,
-            scope: pending.scope,
-            session: pending.session,
-            key: pending.key,
-            attempts: pending.attempts,
-            request: R::decodeRequest(pending.request)?,
+            SchemaVersion: Pending.SchemaVersion,
+            Scope: Pending.Scope,
+            Session: Pending.Session,
+            Key: Pending.Key,
+            Attempts: Pending.Attempts,
+            Request: R::DecodeRequest(Pending.Request)?,
         }))
     }
-    pub fn prepare(&self, request: R, key: Option<String>) -> Result<Pending<R>> {
-        request.validateRequest()?;
-        if let Some(saved) = self.pending()? {
-            if saved.request != request || key.as_ref().is_some_and(|key| key != &saved.key) {
-                return Err(Failure::new(
-                    "submission.pending",
+    pub fn Prepare(&self, Request: R, Key: Option<String>) -> Result<Pending<R>> {
+        Request.ValidateRequest()?;
+        if let Some(Saved) = self.Pending()? {
+            if Saved.Request != Request || Key.as_ref().is_some_and(|Key| Key != &Saved.Key) {
+                return Err(Failure::New(
+                    "Submission.Pending",
                     "An uncertain request exists; inspect pending and retry-submission first",
                 ));
             }
-            return Ok(saved);
+            return Ok(Saved);
         }
-        let pending = Pending {
-            schemaVersion: 1,
-            scope: self.scope.clone(),
-            session: self.session.clone(),
+        let Pending = Pending {
+            SchemaVersion: 1,
+            Scope: self.Scope.clone(),
+            Session: self.Session.clone(),
             // A submission the caller gives no key gets a fresh one, kept with it.
-            key: key.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
-            request,
-            attempts: 0,
+            Key: Key.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
+            Request,
+            Attempts: 0,
         };
-        if pending.key.is_empty()
-            || pending.key.len() > 128
-            || !pending.key.bytes().all(|byte| byte.is_ascii_graphic())
+        if Pending.Key.is_empty()
+            || Pending.Key.len() > 128
+            || !Pending.Key.bytes().all(|Byte| Byte.is_ascii_graphic())
         {
-            return Err(Failure::new("argument.key", "Invalid idempotency key"));
+            return Err(Failure::New("Argument.Key", "Invalid idempotency key"));
         }
-        self.save(&pending)?;
-        Ok(pending)
+        self.Save(&Pending)?;
+        Ok(Pending)
     }
-    fn save(&self, pending: &Pending<R>) -> Result<()> {
-        let bytes = serde_json::to_vec(pending).map_err(storage)?;
-        if bytes.len() as u64 > R::MAX_PENDING_BYTES {
-            return Err(storage("Pending intent exceeds its byte limit"));
+    fn Save(&self, Pending: &Pending<R>) -> Result<()> {
+        let Bytes = serde_json::to_vec(Pending).map_err(Storage)?;
+        if Bytes.len() as u64 > R::MaxPendingBytes {
+            return Err(Storage("Pending intent exceeds its byte limit"));
         }
-        crate::Durable::ReplaceFile(&self.path, &bytes).map_err(storage)
+        crate::Durable::ReplaceFile(&self.Path, &Bytes).map_err(Storage)
     }
-    fn syncDirectory(&self) -> Result<()> {
-        crate::Durable::SyncDirectory(self.path.parent().expect("State directory")).map_err(storage)
+    fn SyncDirectory(&self) -> Result<()> {
+        crate::Durable::SyncDirectory(self.Path.parent().expect("State directory")).map_err(Storage)
     }
-    pub fn confirmed(&self) -> Result<()> {
-        fs::remove_file(&self.path).map_err(storage)?;
-        self.syncDirectory()
+    pub fn Confirmed(&self) -> Result<()> {
+        fs::remove_file(&self.Path).map_err(Storage)?;
+        self.SyncDirectory()
     }
-    fn begin(&self, pending: &Pending<R>) -> Result<Pending<R>> {
-        let mut stored = self
-            .pending()?
-            .ok_or_else(|| Failure::new("submission.empty", "No persisted submission"))?;
-        if stored.key != pending.key
-            || stored.request != pending.request
-            || stored.session != pending.session
-            || stored.scope != pending.scope
+    fn Begin(&self, Pending: &Pending<R>) -> Result<Pending<R>> {
+        let mut Stored = self
+            .Pending()?
+            .ok_or_else(|| Failure::New("Submission.Empty", "No persisted submission"))?;
+        if Stored.Key != Pending.Key
+            || Stored.Request != Pending.Request
+            || Stored.Session != Pending.Session
+            || Stored.Scope != Pending.Scope
         {
-            return Err(Failure::new(
-                "submission.pending",
+            return Err(Failure::New(
+                "Submission.Pending",
                 "Submission differs from persisted intent",
             ));
         }
-        let pending = &mut stored;
-        pending.attempts = pending
-            .attempts
+        let Pending = &mut Stored;
+        Pending.Attempts = Pending
+            .Attempts
             .checked_add(1)
-            .ok_or_else(|| storage("Submission attempt limit"))?;
-        self.save(pending)?;
-        Ok(stored)
+            .ok_or_else(|| Storage("Submission attempt limit"))?;
+        self.Save(Pending)?;
+        Ok(Stored)
     }
-    pub async fn submit(&self, client: &ClientPort, pending: &Pending<R>) -> Result<Value> {
-        let pending = self.begin(pending)?;
-        let result = client
-            .request(
-                pending
-                    .request
-                    .command(pending.session.clone(), pending.key.clone()),
+    pub async fn Submit(&self, Client: &ClientPort, Pending: &Pending<R>) -> Result<Value> {
+        let Pending = self.Begin(Pending)?;
+        let Result = Client
+            .Request(
+                Pending
+                    .Request
+                    .Command(Pending.Session.clone(), Pending.Key.clone()),
             )
             .await;
-        self.finish(&pending, result)
+        self.Finish(&Pending, Result)
     }
     /// Keep the lease while moving journal I/O and receipt parsing off the executor.
-    pub async fn submitOwned(self, client: &ClientPort, pending: Pending<R>) -> Result<Value>
+    pub async fn SubmitOwned(self, Client: &ClientPort, Pending: Pending<R>) -> Result<Value>
     where
         R: Send + 'static,
     {
-        let (submission, pending) = tokio::task::spawn_blocking(move || {
-            let pending = self.begin(&pending)?;
-            Ok::<_, Failure>((self, pending))
+        let (Submission, Pending) = tokio::task::spawn_blocking(move || {
+            let Pending = self.Begin(&Pending)?;
+            Ok::<_, Failure>((self, Pending))
         })
         .await
-        .map_err(storage)??;
-        let result = client
-            .request(
-                pending
-                    .request
-                    .command(pending.session.clone(), pending.key.clone()),
+        .map_err(Storage)??;
+        let Result = Client
+            .Request(
+                Pending
+                    .Request
+                    .Command(Pending.Session.clone(), Pending.Key.clone()),
             )
             .await;
-        tokio::task::spawn_blocking(move || submission.finish(&pending, result))
+        tokio::task::spawn_blocking(move || Submission.Finish(&Pending, Result))
             .await
-            .map_err(storage)?
+            .map_err(Storage)?
     }
-    fn finish(&self, pending: &Pending<R>, result: Result<Value>) -> Result<Value> {
-        let value = match result {
-            Ok(value) => value,
-            Err(error) => {
-                if !R::RETAIN_REJECTED && error.rejected && pending.attempts == 1 {
-                    self.confirmed()?;
+    fn Finish(&self, Pending: &Pending<R>, Result: Result<Value>) -> Result<Value> {
+        let Value = match Result {
+            Ok(Value) => Value,
+            Err(Error) => {
+                if !R::RetainRejected && Error.Rejected && Pending.Attempts == 1 {
+                    self.Confirmed()?;
                 }
-                return Err(error);
+                return Err(Error);
             }
         };
-        if pending.request.customReceipt(&value, &pending.session)? {
-            self.confirmed()?;
-            return Ok(value);
+        if Pending.Request.CustomReceipt(&Value, &Pending.Session)? {
+            self.Confirmed()?;
+            return Ok(Value);
         }
-        ValidateDocument(R::RECEIPT, &value).map_err(|error| Failure::new("protocol.invalid", error))?;
-        if value["sessionId"] != pending.session {
-            return Err(Failure::new(
-                "protocol.identity",
+        ValidateDocument(R::Receipt, &Value)
+            .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+        if Value["SessionId"] != Pending.Session {
+            return Err(Failure::New(
+                "Protocol.Identity",
                 "Receipt belongs to another session",
             ));
         }
-        if R::SCHEMA == "RunRequest" {
-            let body = serde_json::to_value(&pending.request).map_err(storage)?;
-            for selector in ["skill", "workflow", "compaction", "controls"] {
-                if value[selector] != body[selector] {
-                    return Err(Failure::new(
-                        "protocol.identity",
+        if R::Schema == "RunRequest" {
+            let Body = serde_json::to_value(&Pending.Request).map_err(Storage)?;
+            for Selector in ["Skill", "Workflow", "Compaction", "Controls"] {
+                if Value[Selector] != Body[Selector] {
+                    return Err(Failure::New(
+                        "Protocol.Identity",
                         "Receipt operation differs from submitted intent",
                     ));
                 }
             }
         }
-        if R::SCHEMA != "RunRequest"
-            && value["request"] != serde_json::to_value(&pending.request).map_err(storage)?
+        if R::Schema != "RunRequest"
+            && Value["Request"] != serde_json::to_value(&Pending.Request).map_err(Storage)?
         {
-            return Err(Failure::new(
-                "protocol.identity",
+            return Err(Failure::New(
+                "Protocol.Identity",
                 "Receipt differs from submitted request",
             ));
         }
-        self.confirmed()?;
-        Ok(value)
+        self.Confirmed()?;
+        Ok(Value)
     }
 }
 
-
 impl SubmissionRequest for crate::Ports::AgentMutation {
-    const SCHEMA: &'static str = "AgentMutation";
-    const RECEIPT: &'static str = "AgentAcceptance";
-    fn command(&self, session: String, key: String) -> Command {
+    const Schema: &'static str = "AgentMutation";
+    const Receipt: &'static str = "AgentAcceptance";
+    fn Command(&self, Session: String, Key: String) -> Command {
         Command::Agent(Box::new(crate::Ports::AgentCommand::Mutate {
-            session,
-            key,
-            mutation: self.clone(),
+            Session,
+            Key,
+            Mutation: self.clone(),
         }))
     }
-    fn validateRequest(&self) -> Result<()> {
-        self.validate()
+    fn ValidateRequest(&self) -> Result<()> {
+        self.Validate()
     }
-    fn customReceipt(&self, value: &Value, session: &str) -> Result<bool> {
-        self.receipt(value, session)?;
+    fn CustomReceipt(&self, Value: &Value, Session: &str) -> Result<bool> {
+        self.Receipt(Value, Session)?;
         Ok(true)
     }
 }

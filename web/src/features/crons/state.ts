@@ -10,11 +10,11 @@ export interface Form {
   timezone: string;
   recurring: boolean;
   durable: boolean;
-  fold: 'first' | 'second' | 'both';
+  fold: 'First' | 'Second' | 'Both';
   expiry: string;
 }
 export function blank(): Form {
-  return { cron: '* * * * *', prompt: '', timezone: 'UTC', recurring: true, durable: false, fold: 'first', expiry: '' };
+  return { cron: '* * * * *', prompt: '', timezone: 'UTC', recurring: true, durable: false, fold: 'First', expiry: '' };
 }
 export function stored(value: unknown): Form {
   if (value === null) return blank();
@@ -23,24 +23,24 @@ export function stored(value: unknown): Form {
     !f ||
     Object.keys(f).length !== 7 ||
     Object.entries(blank()).some(([k, v]) => typeof f[k as keyof Form] !== typeof v) ||
-    !['first', 'second', 'both'].includes(f.fold)
+    !['First', 'Second', 'Both'].includes(f.fold)
   )
-    throw new Failure('submission.storage', 'Invalid schedule draft');
+    throw new Failure('Submission.Storage', 'Invalid schedule draft');
   return f;
 }
 export function request(f: Form): SessionCronRequest {
   const result: SessionCronRequest = {
-    cron: f.cron,
-    prompt: f.prompt,
-    timezone: f.timezone,
-    recurring: f.recurring,
-    durable: f.durable,
-    fold: f.fold,
+    Cron: f.cron,
+    Prompt: f.prompt,
+    Timezone: f.timezone,
+    Recurring: f.recurring,
+    Durable: f.durable,
+    Fold: f.fold,
   };
   if (f.expiry !== '') {
     if (!/^(0|[1-9][0-9]*)$/.test(f.expiry) || !Number.isSafeInteger(Number(f.expiry)))
-      throw new Failure('cron.expiry', 'Invalid expiry');
-    result.expiresAtUnixMs = Number(f.expiry);
+      throw new Failure('Cron.Expiry', 'Invalid expiry');
+    result.ExpiresAtUnixMs = Number(f.expiry);
   }
   validate('SessionCronRequest', result);
   return result;
@@ -48,8 +48,8 @@ export function request(f: Form): SessionCronRequest {
 export function receipt(value: unknown, session: string, id?: string): SessionCronView {
   validate('SessionCronView', value);
   const v = value as SessionCronView;
-  if (v.sessionId !== session || (id && v.id !== id))
-    throw new Failure('protocol.identity', 'Schedule belongs to another owner');
+  if (v.SessionId !== session || (id && v.Id !== id))
+    throw new Failure('Protocol.Identity', 'Schedule belongs to another owner');
   return v;
 }
 export class CronSubmissions {
@@ -68,32 +68,32 @@ export class CronSubmissions {
   async send(session: string, body?: SessionCronRequest): Promise<SessionCronView> {
     return this.exclusive(this.state.key('cron-send-lock', session), async () => {
       let p = this.state.cronPending(session);
-      if (p && body && !equal(p.request, body))
-        throw new Failure('submission.pending', 'Retry original schedule request');
+      if (p && body && !equal(p.Request, body))
+        throw new Failure('Submission.Pending', 'Retry original schedule request');
       if (!p) {
-        if (!body) throw new Failure('submission.empty', 'No schedule submission');
+        if (!body) throw new Failure('Submission.Empty', 'No schedule submission');
         validate('SessionCronRequest', body);
         p = {
-          schemaVersion: 1,
-          scope: this.state.scope,
-          session,
-          key: randomId(),
-          request: structuredClone(body),
-          attempts: 0,
+          SchemaVersion: 1,
+          Scope: this.state.scope,
+          Session: session,
+          Key: randomId(),
+          Request: structuredClone(body),
+          Attempts: 0,
         };
       }
-      p.attempts++;
-      if (!Number.isSafeInteger(p.attempts)) throw new Failure('submission.storage', 'Attempt limit');
+      p.Attempts++;
+      if (!Number.isSafeInteger(p.Attempts)) throw new Failure('Submission.Storage', 'Attempt limit');
       this.state.saveCron(p);
       let value: unknown;
       try {
         value = await this.request(session, p);
       } catch (e) {
-        if (e instanceof Failure && e.rejected && p.attempts === 1) this.state.clearCron(session);
+        if (e instanceof Failure && e.rejected && p.Attempts === 1) this.state.clearCron(session);
         throw e;
       }
       const v = receipt(value, session);
-      if (!equal(v.request, p.request)) throw new Failure('protocol.identity', 'Schedule receipt differs from request');
+      if (!equal(v.Request, p.Request)) throw new Failure('Protocol.Identity', 'Schedule receipt differs from request');
       this.state.clearCron(session);
       return v;
     });

@@ -27,5 +27,5 @@ writeFileSync(
 );
 walk(root);
 const provenance = JSON.parse(readFileSync('vendor/armillaryProtocolTypescript/provenance.json', 'utf8'));
-const manifest = { protocolVersion: CurrentProtocolVersion, protocolRevision: provenance.revision, files };
+const manifest = { ProtocolVersion: CurrentProtocolVersion, ProtocolRevision: provenance.revision, Files: files };
 writeFileSync(resolve(root, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);

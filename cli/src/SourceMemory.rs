@@ -11,123 +11,123 @@ use clap::{ArgMatches, Command as Cli};
 use serde_json::{Value, json};
 use std::{io::Read, path::Path, time::Duration};
 
-pub fn cli(locale: &Locale) -> Cli {
-    crate::App::Arguments::noun(locale, "memory")
+pub fn Cli(Locale: &Locale) -> Cli {
+    crate::App::Arguments::Noun(Locale, "Memory")
 }
-fn value<'a>(arguments: &'a ArgMatches, name: &str) -> Result<&'a str> {
-    arguments
-        .get_one::<String>(name)
+fn Value<'a>(Arguments: &'a ArgMatches, Name: &str) -> Result<&'a str> {
+    Arguments
+        .get_one::<String>(Name)
         .map(String::as_str)
-        .ok_or_else(|| Failure::new("argument.required", name))
+        .ok_or_else(|| Failure::New("Argument.Required", Name))
 }
-fn number(arguments: &ArgMatches, name: &str) -> Result<u64> {
-    value(arguments, name)?
+fn Number(Arguments: &ArgMatches, Name: &str) -> Result<u64> {
+    Value(Arguments, Name)?
         .parse()
-        .map_err(|_| Failure::new("argument.number", "Invalid unsigned decimal number"))
+        .map_err(|_| Failure::New("Argument.Number", "Invalid unsigned decimal number"))
 }
-fn access(arguments: &ArgMatches) -> Result<Value> {
+fn Access(Arguments: &ArgMatches) -> Result<Value> {
     Ok(
-        json!({"archive":{"id":value(arguments,"archive")?,"revision":number(arguments,"revision")?},"workspaceId":value(arguments,"workspace")?}),
+        json!({"Archive":{"Id":Value(Arguments,"Archive")?,"Revision":Number(Arguments,"Revision")?},"WorkspaceId":Value(Arguments,"Workspace")?}),
     )
 }
-fn textFile(path: &str, limit: usize) -> Result<String> {
-    let mut bytes = vec![];
-    std::fs::File::open(path)
-        .and_then(|file| file.take(limit as u64 + 1).read_to_end(&mut bytes))
-        .map_err(|_| Failure::new("file.read", "Cannot read input file"))?;
-    if bytes.len() > limit {
-        return Err(Failure::new(
-            "file.limit",
+fn TextFile(Path: &str, Limit: usize) -> Result<String> {
+    let mut Bytes = vec![];
+    std::fs::File::open(Path)
+        .and_then(|File| File.take(Limit as u64 + 1).read_to_end(&mut Bytes))
+        .map_err(|_| Failure::New("File.Read", "Cannot read input file"))?;
+    if Bytes.len() > Limit {
+        return Err(Failure::New(
+            "File.Limit",
             "Input file exceeds operation limit",
         ));
     }
-    String::from_utf8(bytes).map_err(|_| Failure::new("file.utf8", "Input must be UTF-8"))
+    String::from_utf8(Bytes).map_err(|_| Failure::New("File.Utf8", "Input must be UTF-8"))
 }
-fn jsonFile(path: &str) -> Result<Value> {
-    serde_json::from_str(&textFile(path, 16_777_216)?)
-        .map_err(|_| Failure::new("file.json", "Input must be JSON"))
+fn JsonFile(Path: &str) -> Result<Value> {
+    serde_json::from_str(&TextFile(Path, 16_777_216)?)
+        .map_err(|_| Failure::New("File.Json", "Input must be JSON"))
 }
-async fn call(port: &ClientPort, operation: MemoryOperation, input: Value) -> Result<Value> {
+async fn Call(Port: &ClientPort, Operation: MemoryOperation, Input: Value) -> Result<Value> {
     // Management variants contain the complete embedded Host dispatch future.
     // Keep that state on the heap rather than multiplying it across CLI arms.
-    Box::pin(port.request(Command::SourceMemory(SourceMemoryCommand {
-        operation,
-        input,
+    Box::pin(Port.Request(Command::SourceMemory(SourceMemoryCommand {
+        Operation,
+        Input,
     })))
     .await
 }
-fn with(base: &Value, key: &str, value: Value) -> Value {
-    let mut out = base.clone();
-    out[key] = value;
-    out
+fn With(Base: &Value, Key: &str, Value: Value) -> Value {
+    let mut Out = Base.clone();
+    Out[Key] = Value;
+    Out
 }
 pub enum Output {
     Data(Value),
     Run {
-        session: String,
-        run: Value,
-        cursor: u64,
-        detach: bool,
+        Session: String,
+        Run: Value,
+        Cursor: u64,
+        Detach: bool,
     },
 }
-async fn latest(port: &ClientPort, base: &Value, id: &str) -> Result<MemorySourceVersion> {
-    let mut after = None::<String>;
+async fn Latest(Port: &ClientPort, Base: &Value, Id: &str) -> Result<MemorySourceVersion> {
+    let mut After = None::<String>;
     loop {
-        let page = call(
-            port,
+        let Page = Call(
+            Port,
             MemoryOperation::SourcesList,
-            with(
-                base,
-                "page",
-                match &after {
-                    Some(id) => json!({"limit":100,"afterId":id}),
-                    None => json!({"limit":100}),
+            With(
+                Base,
+                "Page",
+                match &After {
+                    Some(Id) => json!({"Limit":100,"AfterId":Id}),
+                    None => json!({"Limit":100}),
                 },
             ),
         )
         .await?;
-        let items: Vec<MemorySourceVersion> = serde_json::from_value(page["items"].clone())
-            .map_err(|_| Failure::new("protocol.invalid", "Invalid source inventory"))?;
-        for item in items {
-            if item.source.sourceId == id {
-                return Ok(item);
+        let Items: Vec<MemorySourceVersion> = serde_json::from_value(Page["Items"].clone())
+            .map_err(|_| Failure::New("Protocol.Invalid", "Invalid source inventory"))?;
+        for Item in Items {
+            if Item.Source.SourceId == Id {
+                return Ok(Item);
             }
-            if item.source.sourceId.as_str() > id {
-                return Err(Failure::new("memory.sourceMissing", "Source not found"));
+            if Item.Source.SourceId.as_str() > Id {
+                return Err(Failure::New("Memory.SourceMissing", "Source not found"));
             }
         }
-        let next = page["nextAfterId"].as_str().map(str::to_owned);
-        if next.is_none() {
-            return Err(Failure::new("memory.sourceMissing", "Source not found"));
+        let Next = Page["NextAfterId"].as_str().map(str::to_owned);
+        if Next.is_none() {
+            return Err(Failure::New("Memory.SourceMissing", "Source not found"));
         }
-        if next <= after {
-            return Err(Failure::new(
-                "protocol.invalid",
+        if Next <= After {
+            return Err(Failure::New(
+                "Protocol.Invalid",
                 "Source page did not advance",
             ));
         }
-        after = next;
+        After = Next;
     }
 }
-async fn awaitQuery(port: &ClientPort, base: &Value, id: &str) -> Result<Value> {
+async fn AwaitQuery(Port: &ClientPort, Base: &Value, Id: &str) -> Result<Value> {
     tokio::time::timeout(Duration::from_secs(60), async {
         loop {
-            let status = call(
-                port,
+            let Status = Call(
+                Port,
                 MemoryOperation::QueriesStatus,
-                with(base, "queryId", json!(id)),
+                With(Base, "QueryId", json!(Id)),
             )
             .await?;
-            match status["state"].as_str() {
-                Some("ready") => {
-                    return call(
-                        port,
+            match Status["State"].as_str() {
+                Some("Ready") => {
+                    return Call(
+                        Port,
                         MemoryOperation::QueriesPage,
-                        with(base, "page", json!({"queryId":id,"offset":0,"limit":100})),
+                        With(Base, "Page", json!({"QueryId":Id,"Offset":0,"Limit":100})),
                     )
                     .await;
                 }
-                Some("failed" | "cancelled") => return Ok(status),
+                Some("Failed" | "Cancelled") => return Ok(Status),
                 _ => {}
             }
             tokio::time::sleep(Duration::from_millis(150)).await;
@@ -135,184 +135,184 @@ async fn awaitQuery(port: &ClientPort, base: &Value, id: &str) -> Result<Value> 
     })
     .await
     .map_err(|_| {
-        Failure::new(
-            "memory.pending",
-            format!("Query {id} is still pending; inspect queries/status with the same ID"),
+        Failure::New(
+            "Memory.Pending",
+            format!("Query {Id} is still pending; inspect queries/status with the same ID"),
         )
     })?
 }
-pub async fn execute(port: &ClientPort, noun: &ArgMatches, scope: &str) -> Result<Output> {
-    Box::pin(executeInner(port, noun, scope)).await
+pub async fn Execute(Port: &ClientPort, Noun: &ArgMatches, Scope: &str) -> Result<Output> {
+    Box::pin(ExecuteInner(Port, Noun, Scope)).await
 }
-async fn executeInner(port: &ClientPort, noun: &ArgMatches, scope: &str) -> Result<Output> {
-    let (operation, arguments) = noun
+async fn ExecuteInner(Port: &ClientPort, Noun: &ArgMatches, Scope: &str) -> Result<Output> {
+    let (Operation, Arguments) = Noun
         .subcommand()
-        .ok_or_else(|| Failure::new("argument.required", "Memory operation is required"))?;
-    if operation == "archives" {
+        .ok_or_else(|| Failure::New("Argument.Required", "Memory operation is required"))?;
+    if Operation == "Archives" {
         return Ok(Output::Data(
-            port.request(Command::Config(ConfigCommand::List(
+            Port.Request(Command::Config(ConfigCommand::List(
                 crate::Registry::ConfigurationKind::MemoryArchives
-                    .name()
+                    .Name()
                     .into(),
             )))
             .await?,
         ));
     }
-    if operation == "call" {
+    if Operation == "Call" {
         return Ok(Output::Data(
-            call(
-                port,
-                MemoryOperation::named(value(arguments, "operation")?).ok_or_else(|| {
-                    Failure::new("memory.operationNotFound", "Unknown memory operation")
+            Call(
+                Port,
+                MemoryOperation::Named(Value(Arguments, "Operation")?).ok_or_else(|| {
+                    Failure::New("Memory.OperationNotFound", "Unknown memory operation")
                 })?,
-                jsonFile(value(arguments, "file")?)?,
+                JsonFile(Value(Arguments, "File")?)?,
             )
             .await?,
         ));
     }
-    let base = access(arguments)?;
-    if operation == "relay" {
-        return relay(port, arguments, &base, scope).await;
+    let Base = Access(Arguments)?;
+    if Operation == "Relay" {
+        return Relay(Port, Arguments, &Base, Scope).await;
     }
-    let output=match operation {
-        "sources"=>{let mut page=json!({"limit":number(arguments,"limit")?});if let Some(id)=arguments.get_one::<String>("after"){page["afterId"]=json!(id);}call(port,MemoryOperation::SourcesList,with(&base,"page",page)).await?},
-        "status"=>{
-            let (captures,indexes)=tokio::try_join!(call(port,MemoryOperation::CapturesList,base.clone()),call(port,MemoryOperation::IndexesList,base.clone()))?;
-            let grants=if crate::Registry::Feature::SourceMemoryFederation.providedBy(&port.discover().await?){Some(call(port,MemoryOperation::FederationGrantsList,base).await?)}else{None};
-            json!({"captures":captures,"indexes":indexes,"grants":grants})
+    let Output=match Operation {
+        "Sources"=>{let mut Page=json!({"Limit":Number(Arguments,"Limit")?});if let Some(Id)=Arguments.get_one::<String>("After"){Page["AfterId"]=json!(Id);}Call(Port,MemoryOperation::SourcesList,With(&Base,"Page",Page)).await?},
+        "Status"=>{
+            let (Captures,Indexes)=tokio::try_join!(Call(Port,MemoryOperation::CapturesList,Base.clone()),Call(Port,MemoryOperation::IndexesList,Base.clone()))?;
+            let Grants=if crate::Registry::Feature::SourceMemoryFederation.ProvidedBy(&Port.Discover().await?){Some(Call(Port,MemoryOperation::FederationGrantsList,Base).await?)}else{None};
+            json!({"Captures":Captures,"Indexes":Indexes,"Grants":Grants})
         },
-        "read"=>{let source=latest(port,&base,value(arguments,"source")?).await?;call(port,MemoryOperation::SourcesRead,with(&base,"source",json!(source.source))).await?},
-        "import"=>call(port,MemoryOperation::SourcesImport,with(&base,"source",json!({"operationId":value(arguments,"key")?,"sourceId":value(arguments,"source")?,"expectedRevision":number(arguments,"expected")?,"actor":"user","provenance":{"kind":"document","recordId":value(arguments,"source")?},"mediaType":if value(arguments,"file")?.ends_with(".md"){"text/markdown"}else{"text/plain"},"content":textFile(value(arguments,"file")?,2_097_152)?}))).await?,
-        "delete"=>call(port,MemoryOperation::SourcesDelete,with(&base,"source",json!({"operationId":value(arguments,"key")?,"sourceId":value(arguments,"source")?,"expectedRevision":number(arguments,"expected")?}))).await?,
-        "search"=>{let plan=if let Some(path)=arguments.get_one::<String>("planFile"){jsonFile(path)?}else{json!({"lexicalCandidates":50,"denseCandidates":0,"resultLimit":20,"rankConstant":60,"lexicalWeight":1,"denseWeight":0,"vectorFailure":"error","rerankFailure":"error","rerankCandidates":0,"expandParent":true,"neighborChunks":0,"maxEvidenceBytes":8192})};
-            let recall=call(port,MemoryOperation::QueriesRecall,with(&base,"recall",json!({"operationId":arguments.get_one::<String>("key").cloned().unwrap_or_else(||uuid::Uuid::new_v4().to_string()),"query":value(arguments,"query")?,"plan":plan}))).await?;
-            awaitQuery(port,&base,recall["id"].as_str().ok_or_else(||Failure::new("protocol.invalid","Missing query ID"))?).await?
+        "Read"=>{let Source=Latest(Port,&Base,Value(Arguments,"Source")?).await?;Call(Port,MemoryOperation::SourcesRead,With(&Base,"Source",json!(Source.Source))).await?},
+        "Import"=>Call(Port,MemoryOperation::SourcesImport,With(&Base,"Source",json!({"OperationId":Value(Arguments,"Key")?,"SourceId":Value(Arguments,"Source")?,"ExpectedRevision":Number(Arguments,"Expected")?,"Actor":"User","Provenance":{"Kind":"Document","RecordId":Value(Arguments,"Source")?},"MediaType":if Value(Arguments,"File")?.ends_with(".md"){"text/markdown"}else{"text/plain"},"Content":TextFile(Value(Arguments,"File")?,2_097_152)?}))).await?,
+        "Delete"=>Call(Port,MemoryOperation::SourcesDelete,With(&Base,"Source",json!({"OperationId":Value(Arguments,"Key")?,"SourceId":Value(Arguments,"Source")?,"ExpectedRevision":Number(Arguments,"Expected")?}))).await?,
+        "Search"=>{let Plan=if let Some(Path)=Arguments.get_one::<String>("PlanFile"){JsonFile(Path)?}else{json!({"LexicalCandidates":50,"DenseCandidates":0,"ResultLimit":20,"RankConstant":60,"LexicalWeight":1,"DenseWeight":0,"VectorFailure":"Error","RerankFailure":"Error","RerankCandidates":0,"ExpandParent":true,"NeighborChunks":0,"MaxEvidenceBytes":8192})};
+            let Recall=Call(Port,MemoryOperation::QueriesRecall,With(&Base,"Recall",json!({"OperationId":Arguments.get_one::<String>("Key").cloned().unwrap_or_else(||uuid::Uuid::new_v4().to_string()),"Query":Value(Arguments,"Query")?,"Plan":Plan}))).await?;
+            AwaitQuery(Port,&Base,Recall["Id"].as_str().ok_or_else(||Failure::New("Protocol.Invalid","Missing query ID"))?).await?
         },
-        "page"=>call(port,MemoryOperation::QueriesPage,with(&base,"page",json!({"queryId":value(arguments,"queryId")?,"offset":number(arguments,"offset")?,"limit":number(arguments,"limit")?}))).await?,
-        "rebuild"=>{let job=call(port,MemoryOperation::IndexesRebuild,with(&base,"rebuild",jsonFile(value(arguments,"file")?)?)).await?;
-            if port.isLocal(){let id=job["id"].as_str().ok_or_else(||Failure::new("protocol.invalid","Missing generation ID"))?;tokio::time::timeout(Duration::from_secs(60),async{loop{let list=call(port,MemoryOperation::IndexesList,base.clone()).await?;if let Some(item)=list["items"].as_array().and_then(|items|items.iter().find(|candidate|candidate["id"]==id))&&matches!(item["state"].as_str(),Some("ready"|"failed"|"cancelled")){break Ok(item.clone());}tokio::time::sleep(Duration::from_millis(150)).await;}}).await.map_err(|_|Failure::new("memory.pending",format!("Generation {id} is still pending")))??}else{job}},
-        "inspect"=>call(port,MemoryOperation::IndexesInspect,base).await?,
-        "cleanup"=>call(port,MemoryOperation::IndexesCleanup,base).await?,
-        _=>return Err(Failure::new("argument.command","Unknown memory operation")),
+        "Page"=>Call(Port,MemoryOperation::QueriesPage,With(&Base,"Page",json!({"QueryId":Value(Arguments,"QueryId")?,"Offset":Number(Arguments,"Offset")?,"Limit":Number(Arguments,"Limit")?}))).await?,
+        "Rebuild"=>{let Job=Call(Port,MemoryOperation::IndexesRebuild,With(&Base,"Rebuild",JsonFile(Value(Arguments,"File")?)?)).await?;
+            if Port.IsLocal(){let Id=Job["Id"].as_str().ok_or_else(||Failure::New("Protocol.Invalid","Missing generation ID"))?;tokio::time::timeout(Duration::from_secs(60),async{loop{let List=Call(Port,MemoryOperation::IndexesList,Base.clone()).await?;if let Some(Item)=List["Items"].as_array().and_then(|Items|Items.iter().find(|Candidate|Candidate["Id"]==Id))&&matches!(Item["State"].as_str(),Some("Ready"|"Failed"|"Cancelled")){break Ok(Item.clone());}tokio::time::sleep(Duration::from_millis(150)).await;}}).await.map_err(|_|Failure::New("Memory.Pending",format!("Generation {Id} is still pending")))??}else{Job}},
+        "Inspect"=>Call(Port,MemoryOperation::IndexesInspect,Base).await?,
+        "Cleanup"=>Call(Port,MemoryOperation::IndexesCleanup,Base).await?,
+        _=>return Err(Failure::New("Argument.Command","Unknown memory operation")),
     };
-    Ok(Output::Data(output))
+    Ok(Output::Data(Output))
 }
-async fn relay(
-    target: &ClientPort,
-    arguments: &ArgMatches,
-    base: &Value,
-    scope: &str,
+async fn Relay(
+    Target: &ClientPort,
+    Arguments: &ArgMatches,
+    Base: &Value,
+    Scope: &str,
 ) -> Result<Output> {
-    if target.isLocal() && arguments.get_flag("detach") {
-        return Err(Failure::new(
-            "argument.localDetach",
+    if Target.IsLocal() && Arguments.get_flag("Detach") {
+        return Err(Failure::New(
+            "Argument.LocalDetach",
             "Embedded contribution Run cannot detach",
         ));
     }
-    let runRequest = arguments
-        .get_one::<String>("runFile")
-        .map(|path| {
-            let document = jsonFile(path)?;
-            ValidateDocument("RunRequest", &document)
-                .map_err(|error| Failure::new("request.invalid", error))?;
-            serde_json::from_value::<RunRequest>(document)
-                .map_err(|_| Failure::new("request.invalid", "Invalid Run request"))
+    let RunRequest = Arguments
+        .get_one::<String>("RunFile")
+        .map(|Path| {
+            let Document = JsonFile(Path)?;
+            ValidateDocument("RunRequest", &Document)
+                .map_err(|Error| Failure::New("Request.Invalid", Error))?;
+            serde_json::from_value::<RunRequest>(Document)
+                .map_err(|_| Failure::New("Request.Invalid", "Invalid Run request"))
         })
         .transpose()?;
-    if runRequest
+    if RunRequest
         .as_ref()
-        .is_some_and(|request| request.workflow.is_some() || request.compaction.is_some())
+        .is_some_and(|Request| Request.Workflow.is_some() || Request.Compaction.is_some())
     {
-        return Err(Failure::new(
-            "memory.contributionScope",
+        return Err(Failure::New(
+            "Memory.ContributionScope",
             "Transient contribution requires a conversational Run",
         ));
     }
-    let source = if let Some(config) = arguments.get_one::<String>("fromLocal") {
-        ClientPort::local(Path::new(config)).await?
+    let Source = if let Some(Config) = Arguments.get_one::<String>("FromLocal") {
+        ClientPort::Local(Path::new(Config)).await?
     } else {
-        ClientPort::remote(
-            value(arguments, "fromServer")?,
-            Path::new(value(arguments, "fromTokenFile")?),
+        ClientPort::ConnectRemote(
+            Value(Arguments, "FromServer")?,
+            Path::new(Value(Arguments, "FromTokenFile")?),
         )
         .await?
     };
-    let result=async{
-        let packet=call(&source,MemoryOperation::FederationExport,json!({"archive":{"id":value(arguments,"fromArchive")?,"revision":number(arguments,"fromRevision")?},"workspaceId":value(arguments,"fromWorkspace")?,"grantId":value(arguments,"grant")?,"operationId":value(arguments,"key")?})).await?;
-        let transient=packet["payload"]["mode"]=="transient";
-        if !transient&&runRequest.is_some() || transient&&target.isLocal()&&runRequest.is_none(){return Err(Failure::new("memory.contributionScope","Embedded transient relay needs --run-file; durable relay cannot start a contribution Run"));}
-        let receipt=call(target,MemoryOperation::FederationReceive,with(base,"packet",packet.clone())).await?;
-        if let Some(request)=runRequest {
-            if receipt["state"]!="ready"{return Err(Failure::new("memory.contributionUnavailable","Received contribution is not ready"));}
-            let session=packet["payload"]["sessionId"].as_str().ok_or_else(||Failure::new("protocol.invalid","Missing receiving Session"))?;
-            let key=packet["payload"]["submissionKey"].as_str().ok_or_else(||Failure::new("protocol.invalid","Missing submission key"))?;
-            let snapshot=target.request(Command::Session(SessionCommand::Snapshot(session.into()))).await?;
-            let cursor=crate::Transport::validateSnapshot(&snapshot,session)?;
-            let submission=crate::App::Submission::Submission::open(&crate::App::Submission::stateDirectory()?,scope,session)?;
-            let pending=submission.prepare(request,Some(key.into()))?;
-            let run=submission.submit(target,&pending).await?;
-            Ok(Output::Run{session:session.into(),run,cursor,detach:arguments.get_flag("detach")})
-        }else{Ok(Output::Data(receipt))}
+    let Result=async{
+        let Packet=Call(&Source,MemoryOperation::FederationExport,json!({"Archive":{"Id":Value(Arguments,"FromArchive")?,"Revision":Number(Arguments,"FromRevision")?},"WorkspaceId":Value(Arguments,"FromWorkspace")?,"GrantId":Value(Arguments,"Grant")?,"OperationId":Value(Arguments,"Key")?})).await?;
+        let Transient=Packet["Payload"]["Mode"]=="Transient";
+        if !Transient&&RunRequest.is_some() || Transient&&Target.IsLocal()&&RunRequest.is_none(){return Err(Failure::New("Memory.ContributionScope","Embedded transient relay needs --run-file; durable relay cannot start a contribution Run"));}
+        let Receipt=Call(Target,MemoryOperation::FederationReceive,With(Base,"Packet",Packet.clone())).await?;
+        if let Some(Request)=RunRequest {
+            if Receipt["State"]!="Ready"{return Err(Failure::New("Memory.ContributionUnavailable","Received contribution is not ready"));}
+            let Session=Packet["Payload"]["SessionId"].as_str().ok_or_else(||Failure::New("Protocol.Invalid","Missing receiving Session"))?;
+            let Key=Packet["Payload"]["SubmissionKey"].as_str().ok_or_else(||Failure::New("Protocol.Invalid","Missing submission key"))?;
+            let Snapshot=Target.Request(Command::Session(SessionCommand::Snapshot(Session.into()))).await?;
+            let Cursor=crate::Transport::ValidateSnapshot(&Snapshot,Session)?;
+            let Submission=crate::App::Submission::Submission::Open(&crate::App::Submission::StateDirectory()?,Scope,Session)?;
+            let Pending=Submission.Prepare(Request,Some(Key.into()))?;
+            let Run=Submission.Submit(Target,&Pending).await?;
+            Ok(Output::Run{Session:Session.into(),Run,Cursor,Detach:Arguments.get_flag("Detach")})
+        }else{Ok(Output::Data(Receipt))}
     }.await;
-    source.shutdown().await;
-    result
+    Source.Shutdown().await;
+    Result
 }
 
 /// The text of a memory response. Responses of many operations pass through
 /// here, so each object is recognised by the fields that identify its type and
 /// then read as that type: its required fields must be present.
-pub fn format(value: &Value, locale: &Locale) -> Result<String> {
-    Ok(crate::Views::Resources::sourceMemory(value, locale, None)?.unstyled())
+pub fn Format(Value: &Value, Locale: &Locale) -> Result<String> {
+    Ok(crate::Views::Resources::SourceMemory(Value, Locale, None)?.Unstyled())
 }
 
 /// The text of a `SourceMemoryContext`.
-pub fn context(value: &Value, locale: &Locale) -> Result<Option<String>> {
-    let Some(frozen) = crate::Context::admitted::<ArmillaryProtocol::SourceMemoryContext>(
+pub fn Context(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
+    let Some(Frozen) = crate::Context::Admitted::<ArmillaryProtocol::SourceMemoryContext>(
         "SourceMemoryContext",
-        value,
+        Value,
     )?
     else {
         return Ok(None);
     };
-    let mut lines = vec![locale.t(M::SourceMemoryFrozen { run: &frozen.runId })];
-    for recall in frozen.recalls {
-        lines.push(format!(
+    let mut Lines = vec![Locale.T(M::SourceMemoryFrozen { Run: &Frozen.RunId })];
+    for Recall in Frozen.Recalls {
+        Lines.push(format!(
             "{} · {}",
-            recall.memory,
-            locale.state(&recall.state)
+            Recall.Memory,
+            Locale.State(&Recall.State)
         ));
         // A recall that read no index reports no watermarks; they show as zero.
-        lines.push(locale.t(M::SourceMemoryWatermarks {
-            source: &recall.sourceWatermark.unwrap_or_default().to_string(),
-            index: &recall.indexWatermark.unwrap_or_default().to_string(),
+        Lines.push(Locale.T(M::SourceMemoryWatermarks {
+            Source: &Recall.SourceWatermark.unwrap_or_default().to_string(),
+            Index: &Recall.IndexWatermark.unwrap_or_default().to_string(),
         }));
-        for stage in recall.stages {
-            lines.push(locale.t(M::SourceMemoryStage {
-                stage: &stage.name,
-                state: &locale.state(&crate::Wire::name(&stage.state)?),
+        for Stage in Recall.Stages {
+            Lines.push(Locale.T(M::SourceMemoryStage {
+                Stage: &Stage.Name,
+                State: &Locale.State(&crate::Wire::Name(&Stage.State)?),
                 // A stage that ran normally gives no reason.
-                reason: stage.reason.as_deref().unwrap_or(""),
+                Reason: Stage.Reason.as_deref().unwrap_or(""),
             }));
         }
-        for selection in recall.selections {
-            lines.push(format!(
+        for Selection in Recall.Selections {
+            Lines.push(format!(
                 "{}/{} · {}@{} · {}–{}",
-                selection.citation.source.space.authority,
-                selection.citation.source.space.spaceId,
-                selection.citation.source.sourceId,
-                selection.citation.source.revision,
-                selection.citation.range.start,
-                selection.citation.range.end
+                Selection.Citation.Source.Space.Authority,
+                Selection.Citation.Source.Space.SpaceId,
+                Selection.Citation.Source.SourceId,
+                Selection.Citation.Source.Revision,
+                Selection.Citation.Range.Start,
+                Selection.Citation.Range.End
             ));
         }
     }
     // The schema leaves contributions optional: a Run may have received none.
-    for contribution in frozen.contributions.unwrap_or_default() {
-        lines.push(locale.t(M::SourceMemoryContribution {
-            grant: &contribution.grantId,
-            sources: &contribution.sources.len().to_string(),
-            policy: &contribution.disconnect,
+    for Contribution in Frozen.Contributions.unwrap_or_default() {
+        Lines.push(Locale.T(M::SourceMemoryContribution {
+            Grant: &Contribution.GrantId,
+            Sources: &Contribution.Sources.len().to_string(),
+            Policy: &Contribution.Disconnect,
         }));
     }
-    Ok(Some(lines.join("\n")))
+    Ok(Some(Lines.join("\n")))
 }

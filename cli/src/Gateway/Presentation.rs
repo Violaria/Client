@@ -2,417 +2,421 @@
 //! are inferred from a bounded page, cached tokens, or reservation history.
 use super::*;
 
-fn word(value: &Value, locale: &Locale) -> String {
-    let Some(name) = value.as_str() else {
-        return scalar(value, locale);
+fn Word(Value: &Value, Locale: &Locale) -> String {
+    let Some(Name) = Value.as_str() else {
+        return Scalar(Value, Locale);
     };
-    let key = match name {
-        "prepared" => M::GatewayUsagePrepared,
-        "dispatched" => M::GatewayUsageDispatchedState,
-        "streaming" => M::GatewayUsageStreaming,
-        "settled" => M::GatewayUsageSettledState,
-        "cancelled" => M::GatewayUsageCancelled,
-        "uncertain" => M::GatewayUsageUncertain,
-        "notSent" => M::GatewayUsageNotSent,
-        "providerRejected" => M::GatewayUsageRejected,
-        "mayHaveExecuted" => M::GatewayUsageMayExecuted,
-        "responseAccepted" => M::GatewayUsageAccepted,
-        "reported" => M::GatewayUsageReported,
-        "estimated" => M::GatewayUsageEstimated,
-        "providerConfirmed" => M::GatewayUsageConfirmed,
-        "partial" => M::GatewayUsagePartial,
-        "unavailable" => M::GatewayUsageUnavailable,
-        "healthy" => M::GatewayHealthHealthy,
-        "degraded" => M::GatewayHealthDegraded,
-        "open" => M::GatewayHealthOpen,
-        "closed" => M::GatewayHealthClosed,
-        "halfOpen" => M::GatewayHealthHalfOpen,
-        "unknown" => M::GatewayMissing,
-        _ => return scalar(value, locale),
+    let Term = match Name {
+        "Prepared" => M::GatewayUsagePrepared,
+        "Dispatched" => M::GatewayUsageDispatchedState,
+        "Streaming" => M::GatewayUsageStreaming,
+        "Settled" => M::GatewayUsageSettledState,
+        "Cancelled" => M::GatewayUsageCancelled,
+        "Uncertain" => M::GatewayUsageUncertain,
+        "NotSent" => M::GatewayUsageNotSent,
+        "ProviderRejected" => M::GatewayUsageRejected,
+        "MayHaveExecuted" => M::GatewayUsageMayExecuted,
+        "ResponseAccepted" => M::GatewayUsageAccepted,
+        "Reported" => M::GatewayUsageReported,
+        "Estimated" => M::GatewayUsageEstimated,
+        "ProviderConfirmed" => M::GatewayUsageConfirmed,
+        "Partial" => M::GatewayUsagePartial,
+        "Unavailable" => M::GatewayUsageUnavailable,
+        "Healthy" => M::GatewayHealthHealthy,
+        "Degraded" => M::GatewayHealthDegraded,
+        "Open" => M::GatewayHealthOpen,
+        "Closed" => M::GatewayHealthClosed,
+        "HalfOpen" => M::GatewayHealthHalfOpen,
+        "Unknown" => M::GatewayMissing,
+        _ => return Scalar(Value, Locale),
     };
-    locale.t(key)
+    Locale.T(Term)
 }
-fn scalar(value: &Value, locale: &Locale) -> String {
-    match value {
-        Value::Null => locale.t(M::GatewayMissing),
-        Value::Bool(flag) => locale.t(if *flag {
+/// An instance reference: `Name · Driver (ID@revision)` when its name is known.
+fn Instance(Value: &Value, Locale: &Locale) -> String {
+    super::InstanceLabel(Value).unwrap_or_else(|| Scalar(Value, Locale))
+}
+fn Scalar(Value: &Value, Locale: &Locale) -> String {
+    match Value {
+        Value::Null => Locale.T(M::GatewayMissing),
+        Value::Bool(Flag) => Locale.T(if *Flag {
             M::GatewayHealthYes
         } else {
             M::GatewayHealthNo
         }),
-        Value::String(text) => text.clone(),
-        Value::Number(number) => number.to_string(),
-        Value::Array(items) => items
+        Value::String(Text) => Text.clone(),
+        Value::Number(Number) => Number.to_string(),
+        Value::Array(Items) => Items
             .iter()
-            .map(|item| scalar(item, locale))
+            .map(|Item| Scalar(Item, Locale))
             .collect::<Vec<_>>()
             .join(", "),
-        Value::Object(object) if object.contains_key("id") && object.contains_key("revision") => {
+        Value::Object(Object) if Object.contains_key("Id") && Object.contains_key("Revision") => {
             format!(
                 "{}@{}",
-                scalar(&value["id"], locale),
-                scalar(&value["revision"], locale)
+                Scalar(&Value["Id"], Locale),
+                Scalar(&Value["Revision"], Locale)
             )
         }
-        Value::Object(object) => object
+        Value::Object(Object) => Object
             .values()
-            .map(|item| scalar(item, locale))
+            .map(|Item| Scalar(Item, Locale))
             .collect::<Vec<_>>()
             .join(" / "),
     }
 }
 /// Shown for a price that names no model: it applies to every model of its instance.
-const EVERY_MODEL: &str = "*";
+const EveryModel: &str = "*";
 /// A Unix millisecond time as RFC 3339; a time outside the calendar range is
 /// shown as the number received.
-fn timestamp(value: &Value, locale: &Locale) -> String {
-    let Some(milliseconds) = value.as_u64() else {
-        return locale.t(M::GatewayMissing);
+fn Timestamp(Value: &Value, Locale: &Locale) -> String {
+    let Some(Milliseconds) = Value.as_u64() else {
+        return Locale.T(M::GatewayMissing);
     };
-    time::OffsetDateTime::from_unix_timestamp_nanos(i128::from(milliseconds) * 1_000_000)
+    time::OffsetDateTime::from_unix_timestamp_nanos(i128::from(Milliseconds) * 1_000_000)
         .ok()
-        .and_then(|moment| {
-            moment
+        .and_then(|Moment| {
+            Moment
                 .format(&time::format_description::well_known::Rfc3339)
                 .ok()
         })
-        .unwrap_or_else(|| format!("{milliseconds} ms (Unix)"))
+        .unwrap_or_else(|| format!("{Milliseconds} ms (Unix)"))
 }
 use crate::Present::{Detail, Text};
 
 struct View<'a> {
-    locale: &'a Locale,
-    text: Text,
-    detail: Detail,
+    Locale: &'a Locale,
+    Text: Text,
+    Detail: Detail,
 }
 impl View<'_> {
-    fn flush(&mut self) {
-        self.text.rows(std::mem::take(&mut self.detail).rows());
+    fn Flush(&mut self) {
+        self.Text.Rows(std::mem::take(&mut self.Detail).Rows());
     }
-    fn prose(&mut self, text: impl AsRef<str>) {
-        self.flush();
-        self.text
-            .append(Text::lines(text.as_ref().trim_start_matches('\n')));
+    fn Prose(&mut self, Text: impl AsRef<str>) {
+        self.Flush();
+        self.Text
+            .Append(Text::Lines(Text.as_ref().trim_start_matches('\n')));
     }
-    fn row(&mut self, label: M<'_>, value: impl AsRef<str>) {
-        self.detail.text(self.locale.t(label), value);
+    fn Row(&mut self, Label: M<'_>, Value: impl AsRef<str>) {
+        self.Detail.Text(self.Locale.T(Label), Value);
     }
-    fn field(&mut self, label: M<'_>, value: &Value) {
-        self.row(label, scalar(value, self.locale));
+    fn Field(&mut self, Label: M<'_>, Value: &Value) {
+        self.Row(Label, Scalar(Value, self.Locale));
     }
-    fn heading(&mut self, label: M<'_>) {
-        self.flush();
-        self.text.heading(self.locale.t(label));
+    fn Heading(&mut self, Label: M<'_>) {
+        self.Flush();
+        self.Text.Heading(self.Locale.T(Label));
     }
-    fn quantities(&mut self, value: &Value) {
-        let Some(entries) = value["quantities"]
+    fn Quantities(&mut self, Value: &Value) {
+        let Some(Entries) = Value["Quantities"]
             .as_array()
-            .filter(|entries| !entries.is_empty())
+            .filter(|Entries| !Entries.is_empty())
         else {
-            self.prose(format!("\n{}", self.locale.t(M::GatewayMissing)));
+            self.Prose(format!("\n{}", self.Locale.T(M::GatewayMissing)));
             return;
         };
-        for entry in entries {
-            self.prose(format!(
+        for Entry in Entries {
+            self.Prose(format!(
                 "\n  {}: {} {} · {}",
-                scalar(&entry["metric"], self.locale),
-                scalar(&entry["quantity"], self.locale),
-                scalar(&entry["unit"], self.locale),
-                word(&entry["provenance"], self.locale)
+                Scalar(&Entry["Metric"], self.Locale),
+                Scalar(&Entry["Quantity"], self.Locale),
+                Scalar(&Entry["Unit"], self.Locale),
+                Word(&Entry["Provenance"], self.Locale)
             ));
-            if let Some(included) = entry.get("includedIn") {
-                self.row(M::GatewayUsageIncluded, scalar(included, self.locale));
+            if let Some(Included) = Entry.get("IncludedIn") {
+                self.Row(M::GatewayUsageIncluded, Scalar(Included, self.Locale));
             }
         }
     }
-    fn reservations(&mut self, value: &Value) {
-        match value.as_array() {
-            None => self.prose(format!("\n{}", self.locale.t(M::GatewayMissing))),
-            Some(items) if items.is_empty() => {
-                self.prose(format!("\n{}", self.locale.t(M::GatewayUsageNone)))
+    fn Reservations(&mut self, Value: &Value) {
+        match Value.as_array() {
+            None => self.Prose(format!("\n{}", self.Locale.T(M::GatewayMissing))),
+            Some(Items) if Items.is_empty() => {
+                self.Prose(format!("\n{}", self.Locale.T(M::GatewayUsageNone)))
             }
-            Some(items) => {
-                for reservation in items {
-                    self.prose(format!(
+            Some(Items) => {
+                for Reservation in Items {
+                    self.Prose(format!(
                         "\n  {} / {} / {}: {} {} {} · {}\n  {} → {}",
-                        scalar(&reservation["id"], self.locale),
-                        scalar(&reservation["quotaGroup"], self.locale),
-                        scalar(&reservation["limitId"], self.locale),
-                        scalar(&reservation["quantity"], self.locale),
-                        scalar(&reservation["unit"], self.locale),
+                        Scalar(&Reservation["Id"], self.Locale),
+                        Scalar(&Reservation["QuotaGroup"], self.Locale),
+                        Scalar(&Reservation["LimitId"], self.Locale),
+                        Scalar(&Reservation["Quantity"], self.Locale),
+                        Scalar(&Reservation["Unit"], self.Locale),
                         // Only money reservations name a currency.
-                        crate::Wire::optionalText(reservation, "currency"),
-                        scalar(&reservation["metric"], self.locale),
-                        timestamp(&reservation["periodStartUnixMs"], self.locale),
-                        timestamp(&reservation["periodEndUnixMs"], self.locale)
+                        crate::Wire::OptionalText(Reservation, "Currency"),
+                        Scalar(&Reservation["Metric"], self.Locale),
+                        Timestamp(&Reservation["PeriodStartUnixMs"], self.Locale),
+                        Timestamp(&Reservation["PeriodEndUnixMs"], self.Locale)
                     ));
                 }
             }
         }
     }
-    fn attempt(&mut self, item: &Value) {
-        let attempt = &item["attempt"];
-        let call = &item["call"];
-        let decision = &attempt["decision"];
-        let accounting = &item["accounting"];
-        self.heading(M::GatewayUsageAttempt);
-        for (label, value) in [
-            (M::GatewayUsageCall, &call["callId"]),
-            (M::GatewayUsageAttempt, &attempt["attemptId"]),
-            (M::GatewayUsageConsumer, &call["consumer"]),
-            (M::GatewayUsagePurpose, &call["purpose"]),
-            (M::GatewayUsageOwner, &call["owner"]),
+    fn Attempt(&mut self, Item: &Value) {
+        let Attempt = &Item["Attempt"];
+        let Call = &Item["Call"];
+        let Decision = &Attempt["Decision"];
+        let Accounting = &Item["Accounting"];
+        self.Heading(M::GatewayUsageAttempt);
+        for (Label, Value) in [
+            (M::GatewayUsageCall, &Call["CallId"]),
+            (M::GatewayUsageAttempt, &Attempt["AttemptId"]),
+            (M::GatewayUsageConsumer, &Call["Consumer"]),
+            (M::GatewayUsagePurpose, &Call["Purpose"]),
+            (M::GatewayUsageOwner, &Call["Owner"]),
         ] {
-            self.field(label, value);
+            self.Field(Label, Value);
         }
-        self.row(
+        self.Row(
             M::GatewayUsageState,
             format!(
                 "{} · #{}",
-                word(&attempt["state"], self.locale),
-                scalar(&attempt["number"], self.locale)
+                Word(&Attempt["State"], self.Locale),
+                Scalar(&Attempt["Number"], self.Locale)
             ),
         );
-        self.row(
+        self.Row(
             M::GatewayUsageTarget,
             format!(
                 "{} / {} / {}",
-                scalar(&decision["target"]["instance"], self.locale),
-                scalar(&decision["target"]["model"], self.locale),
-                scalar(&decision["target"]["driver"], self.locale)
+                Instance(&Decision["Target"]["Instance"], self.Locale),
+                Scalar(&Decision["Target"]["Model"], self.Locale),
+                Scalar(&Decision["Target"]["Driver"], self.Locale)
             ),
         );
-        self.row(
+        self.Row(
             M::GatewayUsageRoute,
             format!(
                 "{} / {}",
-                scalar(&decision["route"], self.locale),
-                scalar(&decision["policy"], self.locale)
+                Scalar(&Decision["Route"], self.Locale),
+                Scalar(&Decision["Policy"], self.Locale)
             ),
         );
-        self.row(
+        self.Row(
             M::GatewayUsageSelection,
             format!(
                 "{} / {}",
-                scalar(&decision["selectionId"], self.locale),
-                scalar(&decision["selectionOrdinal"], self.locale)
+                Scalar(&Decision["SelectionId"], self.Locale),
+                Scalar(&Decision["SelectionOrdinal"], self.Locale)
             ),
         );
-        self.row(
+        self.Row(
             M::GatewayUsageEvidence,
-            word(&attempt["dispatchEvidence"], self.locale),
+            Word(&Attempt["DispatchEvidence"], self.Locale),
         );
-        for (label, key) in [
-            (M::GatewayUsageCreated, "createdAtUnixMs"),
-            (M::GatewayUsageDispatched, "dispatchedAtUnixMs"),
-            (M::GatewayUsageStream, "streamStartedAtUnixMs"),
-            (M::GatewayUsageSettled, "settledAtUnixMs"),
+        for (Label, Term) in [
+            (M::GatewayUsageCreated, "CreatedAtUnixMs"),
+            (M::GatewayUsageDispatched, "DispatchedAtUnixMs"),
+            (M::GatewayUsageStream, "StreamStartedAtUnixMs"),
+            (M::GatewayUsageSettled, "SettledAtUnixMs"),
         ] {
-            self.row(label, timestamp(&attempt[key], self.locale));
+            self.Row(Label, Timestamp(&Attempt[Term], self.Locale));
         }
-        self.row(
+        self.Row(
             M::GatewayUsageAccounting,
-            self.locale.t(match accounting["pending"].as_bool() {
+            self.Locale.T(match Accounting["Pending"].as_bool() {
                 Some(true) => M::GatewayUsagePending,
                 Some(false) => M::GatewayUsageReconciled,
                 None => M::GatewayMissing,
             }),
         );
-        for issue in [&attempt["errorCode"], &accounting["issue"]] {
-            if !issue.is_null() {
-                self.field(M::GatewayUsageError, issue);
+        for Issue in [&Attempt["ErrorCode"], &Accounting["Issue"]] {
+            if !Issue.is_null() {
+                self.Field(M::GatewayUsageError, Issue);
             }
         }
-        self.heading(M::GatewayUsageQuantities);
-        self.quantities(&attempt["usage"]);
-        if !accounting["observedUsage"].is_null() {
-            self.heading(M::GatewayUsageObserved);
-            self.quantities(&accounting["observedUsage"]);
+        self.Heading(M::GatewayUsageQuantities);
+        self.Quantities(&Attempt["Usage"]);
+        if !Accounting["ObservedUsage"].is_null() {
+            self.Heading(M::GatewayUsageObserved);
+            self.Quantities(&Accounting["ObservedUsage"]);
         }
-        self.heading(M::GatewayUsageCosts);
-        if let Some(costs) = attempt["costs"]
+        self.Heading(M::GatewayUsageCosts);
+        if let Some(Costs) = Attempt["Costs"]
             .as_array()
-            .filter(|costs| !costs.is_empty())
+            .filter(|Costs| !Costs.is_empty())
         {
-            for cost in costs {
-                self.prose(format!(
+            for Cost in Costs {
+                self.Prose(format!(
                     "\n  {} {} · {}",
-                    scalar(&cost["amount"], self.locale),
-                    scalar(&cost["currency"], self.locale),
-                    word(&cost["provenance"], self.locale)
+                    Scalar(&Cost["Amount"], self.Locale),
+                    Scalar(&Cost["Currency"], self.Locale),
+                    Word(&Cost["Provenance"], self.Locale)
                 ));
-                self.row(
+                self.Row(
                     M::GatewayPrices,
-                    if cost["prices"]
+                    if Cost["Prices"]
                         .as_array()
-                        .is_none_or(|prices| prices.is_empty())
+                        .is_none_or(|Prices| Prices.is_empty())
                     {
-                        self.locale.t(M::GatewayMissing)
+                        self.Locale.T(M::GatewayMissing)
                     } else {
-                        scalar(&cost["prices"], self.locale)
+                        Scalar(&Cost["Prices"], self.Locale)
                     },
                 );
-                if let Some(lines) = cost["lines"].as_array() {
-                    for line in lines {
-                        self.prose(format!(
+                if let Some(Lines) = Cost["Lines"].as_array() {
+                    for Line in Lines {
+                        self.Prose(format!(
                             "\n  {} / {}: {} {} → {} {} ({}, {})",
-                            scalar(&line["price"], self.locale),
-                            scalar(&line["metric"], self.locale),
-                            scalar(&line["quantity"], self.locale),
-                            scalar(&line["unit"], self.locale),
-                            scalar(&line["amount"], self.locale),
-                            scalar(&cost["currency"], self.locale),
-                            scalar(&line["rounding"], self.locale),
-                            scalar(&line["precision"], self.locale)
+                            Scalar(&Line["Price"], self.Locale),
+                            Scalar(&Line["Metric"], self.Locale),
+                            Scalar(&Line["Quantity"], self.Locale),
+                            Scalar(&Line["Unit"], self.Locale),
+                            Scalar(&Line["Amount"], self.Locale),
+                            Scalar(&Cost["Currency"], self.Locale),
+                            Scalar(&Line["Rounding"], self.Locale),
+                            Scalar(&Line["Precision"], self.Locale)
                         ));
                     }
                 }
-                if let Some(missing) = cost.get("missingMetrics") {
-                    self.field(M::GatewayUsageMissingMetrics, missing);
+                if let Some(Missing) = Cost.get("MissingMetrics") {
+                    self.Field(M::GatewayUsageMissingMetrics, Missing);
                 }
             }
         } else {
-            self.prose(format!("\n{}", self.locale.t(M::GatewayMissing)));
+            self.Prose(format!("\n{}", self.Locale.T(M::GatewayMissing)));
         }
-        self.heading(M::GatewayUsagePrices);
-        if let Some(prices) = attempt["priceSnapshot"]
+        self.Heading(M::GatewayUsagePrices);
+        if let Some(Prices) = Attempt["PriceSnapshot"]
             .as_array()
-            .filter(|prices| !prices.is_empty())
+            .filter(|Prices| !Prices.is_empty())
         {
-            for price in prices {
-                self.prose(format!(
+            for Price in Prices {
+                self.Prose(format!(
                     "\n  {} / {} / {} / {}: {} {} / {}\n  {} → {}",
-                    scalar(price, self.locale),
-                    scalar(&price["instance"], self.locale),
-                    price["model"].as_str().unwrap_or(EVERY_MODEL),
-                    scalar(&price["metric"], self.locale),
-                    scalar(&price["pricePerUnit"], self.locale),
-                    scalar(&price["currency"], self.locale),
-                    scalar(&price["unit"], self.locale),
-                    timestamp(&price["effectiveFromUnixMs"], self.locale),
-                    if price["effectiveUntilUnixMs"].is_null() {
+                    Scalar(Price, self.Locale),
+                    Instance(&Price["Instance"], self.Locale),
+                    Price["Model"].as_str().unwrap_or(EveryModel),
+                    Scalar(&Price["Metric"], self.Locale),
+                    Scalar(&Price["PricePerUnit"], self.Locale),
+                    Scalar(&Price["Currency"], self.Locale),
+                    Scalar(&Price["Unit"], self.Locale),
+                    Timestamp(&Price["EffectiveFromUnixMs"], self.Locale),
+                    if Price["EffectiveUntilUnixMs"].is_null() {
                         "∞".into()
                     } else {
-                        timestamp(&price["effectiveUntilUnixMs"], self.locale)
+                        Timestamp(&Price["EffectiveUntilUnixMs"], self.Locale)
                     }
                 ));
             }
         } else {
-            self.prose(format!("\n{}", self.locale.t(M::GatewayMissing)));
+            self.Prose(format!("\n{}", self.Locale.T(M::GatewayMissing)));
         }
-        self.heading(M::GatewayUsageReservations);
-        self.reservations(&attempt["reservations"]);
-        self.heading(M::GatewayUsageUnresolved);
-        self.reservations(&accounting["unresolvedReservations"]);
-        for (label, key, fields) in [
+        self.Heading(M::GatewayUsageReservations);
+        self.Reservations(&Attempt["Reservations"]);
+        self.Heading(M::GatewayUsageUnresolved);
+        self.Reservations(&Accounting["UnresolvedReservations"]);
+        for (Label, Term, Fields) in [
             (
                 M::GatewayUsageExecution,
-                "executionBudget",
-                &["accountId", "reservationId"][..],
+                "ExecutionBudget",
+                &["AccountId", "ReservationId"][..],
             ),
             (
                 M::GatewayUsageWorkflow,
-                "workflowBudget",
-                &["sessionId", "jobId", "stepId", "reservationId"][..],
+                "WorkflowBudget",
+                &["SessionId", "JobId", "StepId", "ReservationId"][..],
             ),
         ] {
-            let budget = &attempt[key];
-            self.row(
-                label,
-                if budget.is_null() {
-                    self.locale.t(M::GatewayUsageNotAttached)
+            let Budget = &Attempt[Term];
+            self.Row(
+                Label,
+                if Budget.is_null() {
+                    self.Locale.T(M::GatewayUsageNotAttached)
                 } else {
                     format!(
                         "{}: {} output_tokens",
-                        fields
+                        Fields
                             .iter()
-                            .map(|field| scalar(&budget[*field], self.locale))
+                            .map(|Field| Scalar(&Budget[*Field], self.Locale))
                             .collect::<Vec<_>>()
                             .join(" / "),
-                        scalar(&budget["reservedOutputTokens"], self.locale)
+                        Scalar(&Budget["ReservedOutputTokens"], self.Locale)
                     )
                 },
             );
         }
     }
 }
-pub(super) fn document(value: &Value, locale: &Locale) -> Option<Text> {
-    let mut view = View {
-        locale,
-        text: Text::default(),
-        detail: Detail::default(),
+pub(super) fn Document(Value: &Value, Locale: &Locale) -> Option<Text> {
+    let mut View = View {
+        Locale,
+        Text: Text::default(),
+        Detail: Detail::default(),
     };
-    if value.get("health").is_some() && value.get("windowSeconds").is_some() {
-        view.heading(M::GatewayHealth);
-        view.field(M::Instance, &value["instance"]);
-        view.row(M::GatewayStatus, word(&value["health"], locale));
-        view.row(
+    if Value.get("Health").is_some() && Value.get("WindowSeconds").is_some() {
+        View.Heading(M::GatewayHealth);
+        View.Row(M::Instance, Instance(&Value["Instance"], Locale));
+        View.Row(M::GatewayStatus, Word(&Value["Health"], Locale));
+        View.Row(
             M::GatewayHealthObserved,
-            timestamp(&value["observedAtUnixMs"], locale),
+            Timestamp(&Value["ObservedAtUnixMs"], Locale),
         );
-        for (label, key) in [
-            (M::GatewayHealthWindow, "windowSeconds"),
-            (M::GatewayHealthSuccessful, "successful"),
-            (M::GatewayHealthFailed, "failed"),
-            (M::GatewayHealthInflight, "probeInFlight"),
+        for (Label, Term) in [
+            (M::GatewayHealthWindow, "WindowSeconds"),
+            (M::GatewayHealthSuccessful, "Successful"),
+            (M::GatewayHealthFailed, "Failed"),
+            (M::GatewayHealthInflight, "ProbeInFlight"),
         ] {
-            view.field(label, &value[key]);
+            View.Field(Label, &Value[Term]);
         }
-        view.row(
+        View.Row(
             M::GatewayHealthCircuit,
-            if value["circuitEnabled"] == false {
-                locale.t(M::GatewayHealthDisabled)
+            if Value["CircuitEnabled"] == false {
+                Locale.T(M::GatewayHealthDisabled)
             } else {
-                word(&value["circuit"], locale)
+                Word(&Value["Circuit"], Locale)
             },
         );
-        view.row(
+        View.Row(
             M::GatewayHealthCooldown,
-            if value["cooldownUntilUnixMs"].is_null() {
-                locale.t(M::GatewayUsageNone)
+            if Value["CooldownUntilUnixMs"].is_null() {
+                Locale.T(M::GatewayUsageNone)
             } else {
-                timestamp(&value["cooldownUntilUnixMs"], locale)
+                Timestamp(&Value["CooldownUntilUnixMs"], Locale)
             },
         );
-        view.row(
+        View.Row(
             M::GatewayHealthProbe,
             format!(
                 "{} / {}",
-                timestamp(&value["lastProbeAtUnixMs"], locale),
-                scalar(&value["lastProbeOk"], locale)
+                Timestamp(&Value["LastProbeAtUnixMs"], Locale),
+                Scalar(&Value["LastProbeOk"], Locale)
             ),
         );
     } else {
-        let items = value["items"].as_array().filter(|items| {
-            items
+        let Items = Value["Items"].as_array().filter(|Items| {
+            Items
                 .first()
-                .is_some_and(|item| item.get("attempt").is_some())
+                .is_some_and(|Item| Item.get("Attempt").is_some())
         })?;
-        view.heading(M::GatewayUsage);
-        for item in items {
-            view.attempt(item);
+        View.Heading(M::GatewayUsage);
+        for Item in Items {
+            View.Attempt(Item);
         }
-        if let Some(cursor) = value.get("nextSequence") {
-            view.field(M::GatewayNext, cursor);
+        if let Some(Cursor) = Value.get("NextSequence") {
+            View.Field(M::GatewayNext, Cursor);
         }
     }
-    view.flush();
-    Some(view.text)
+    View.Flush();
+    Some(View.Text)
 }
 
 #[cfg(test)]
 mod Tests {
     use super::*;
     #[test]
-    fn trilingualViewsPreserveUnknownZeroPrecisionAndUnresolvedLiability() {
-        let value: Value =
+    fn TrilingualViewsPreserveUnknownZeroPrecisionAndUnresolvedLiability() {
+        let Value: Value =
             serde_json::from_str(include_str!("../../../testdata/gateway-usage.json")).unwrap();
         // The same fixture is validated and rendered by the browser acceptance.
-        let _: ArmillaryProtocol::GatewayUsagePage = serde_json::from_value(value.clone()).unwrap();
-        for language in ["en", "zh-Hans", "la"] {
-            let locale = Locale::new(language);
-            let output = document(&value, &locale).unwrap().unstyled();
-            for expected in [
+        let _: ArmillaryProtocol::GatewayUsagePage = serde_json::from_value(Value.clone()).unwrap();
+        for Language in ["en", "zh-Hans", "la"] {
+            let Locale = Locale::New(Language);
+            let Output = Document(&Value, &Locale).unwrap().Unstyled();
+            for Expected in [
                 "accountA@1",
                 "call-evidence",
                 "0.000000000123456789",
@@ -424,30 +428,30 @@ mod Tests {
                 "2026-11-09T00:00:00Z",
             ] {
                 assert!(
-                    output.contains(expected),
-                    "{language}: {expected}\n{output}"
+                    Output.contains(Expected),
+                    "{Language}: {Expected}\n{Output}"
                 );
             }
-            assert!(output.contains(&format!(
+            assert!(Output.contains(&format!(
                 "output_tokens: {} token",
-                locale.t(M::GatewayMissing)
+                Locale.T(M::GatewayMissing)
             )));
-            for label in [
+            for Label in [
                 M::GatewayUsageReconciled,
                 M::GatewayUsageUnresolved,
                 M::GatewayUsageIncluded,
                 M::GatewayUsageObserved,
             ] {
-                assert!(output.contains(&locale.t(label)));
+                assert!(Output.contains(&Locale.T(Label)));
             }
-            assert!(!output.contains("output_tokens: 0"));
-            let health = json!({"instance":{"id":"accountA","revision":1},"health":"unknown","observedAtUnixMs":0,"circuit":"closed","circuitEnabled":false,"windowSeconds":60,"successful":0,"failed":0,"probeInFlight":false});
-            let output = document(&health, &locale).unwrap().unstyled();
-            assert!(output.contains(&locale.t(M::GatewayHealthDisabled)));
-            assert!(output.contains(&format!(
+            assert!(!Output.contains("output_tokens: 0"));
+            let Health = json!({"Instance":{"Id":"accountA","Revision":1},"Health":"Unknown","ObservedAtUnixMs":0,"Circuit":"Closed","CircuitEnabled":false,"WindowSeconds":60,"Successful":0,"Failed":0,"ProbeInFlight":false});
+            let Output = Document(&Health, &Locale).unwrap().Unstyled();
+            assert!(Output.contains(&Locale.T(M::GatewayHealthDisabled)));
+            assert!(Output.contains(&format!(
                 "{} / {}",
-                locale.t(M::GatewayMissing),
-                locale.t(M::GatewayMissing)
+                Locale.T(M::GatewayMissing),
+                Locale.T(M::GatewayMissing)
             )));
         }
     }

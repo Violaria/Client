@@ -8,8 +8,8 @@ import { initialConfiguration } from './client.ts';
 import { GatewayForm } from './GatewayForm.tsx';
 import { listAll } from './routing.ts';
 
-type Reference = { id: string; revision: number };
-const belongs = (item: Data, instance: Reference) => object(item.instance) && item.instance.id === instance.id;
+type Reference = { Id: string; Revision: number };
+const belongs = (item: Data, instance: Reference) => object(item.Instance) && item.Instance.Id === instance.Id;
 
 /** The gateway settings of one backend instance: its instance policy and its prices. */
 export function InstanceSettings({
@@ -32,9 +32,9 @@ export function InstanceSettings({
   const [creating, setCreating] = useState(false);
   async function load() {
     try {
-      const [policies, all] = await Promise.all([listAll(api, 'instancePolicies'), listAll(api, 'prices')]);
+      const [policies, all] = await Promise.all([listAll(api, 'InstancePolicies'), listAll(api, 'Prices')]);
       setPolicy(policies.find((item) => belongs(item, instance)) ?? null);
-      setPrices(all.filter((item) => belongs(item, instance)).sort((a, b) => naturalOrder(String(a.id), String(b.id))));
+      setPrices(all.filter((item) => belongs(item, instance)).sort((a, b) => naturalOrder(String(a.Id), String(b.Id))));
     } catch (error) {
       report(error);
     }
@@ -43,13 +43,13 @@ export function InstanceSettings({
     setPrice(null);
     setCreating(false);
     void load();
-  }, [instance.id, instance.revision]);
-  const fresh = (kind: 'instancePolicies' | 'prices', fields: Data) => ({
+  }, [instance.Id, instance.Revision]);
+  const fresh = (kind: 'InstancePolicies' | 'Prices', fields: Data) => ({
     ...(initialConfiguration(kind) as Data),
     ...fields,
-    instance,
+    Instance: instance,
   });
-  const opened = price === null ? undefined : price === '' ? undefined : prices.find((item) => item.id === price);
+  const opened = price === null ? undefined : price === '' ? undefined : prices.find((item) => item.Id === price);
   return (
     <>
       <section className="gateway-instance instance-settings">
@@ -59,12 +59,12 @@ export function InstanceSettings({
             api={api}
             t={t}
             report={report}
-            kind="instancePolicies"
+            kind="InstancePolicies"
             heading={<h3>{t('gatewayInstancePolicies')}</h3>}
             value={policy}
-            expected={Number(policy.revision)}
+            expected={Number(policy.Revision)}
             catalog={catalog}
-            omit={['instance']}
+            omit={['Instance']}
             saved={() => void load()}
           />
         ) : policy === null && creating ? (
@@ -72,13 +72,13 @@ export function InstanceSettings({
             api={api}
             t={t}
             report={report}
-            kind="instancePolicies"
+            kind="InstancePolicies"
             heading={<h3>{t('gatewayInstancePolicies')}</h3>}
-            value={fresh('instancePolicies', { id: instance.id })}
+            value={fresh('InstancePolicies', { Id: instance.Id })}
             expected={0}
             fresh
             catalog={catalog}
-            omit={['instance']}
+            omit={['Instance']}
             saved={() => {
               setCreating(false);
               void load();
@@ -100,7 +100,7 @@ export function InstanceSettings({
       </section>
       <section className="gateway-instance instance-settings">
         <h3>
-          {t('gatewayPricesOf', { count: prices.length })}
+          {t('gatewayPricesOf', { Count: prices.length })}
           <button type="button" className="quiet model-choose" onClick={() => setPrice('')}>
             {t('gatewayPriceAdd')}
           </button>
@@ -108,29 +108,29 @@ export function InstanceSettings({
         {prices.length > 0 && (
           <ul className="price-list">
             {prices.map((item) => (
-              <li key={String(item.id)}>
+              <li key={String(item.Id)}>
                 <button
                   type="button"
-                  aria-expanded={price === item.id}
-                  onClick={() => setPrice(price === item.id ? null : String(item.id))}
+                  aria-expanded={price === item.Id}
+                  onClick={() => setPrice(price === item.Id ? null : String(item.Id))}
                 >
-                  <span className="price-name">{String(item.id)}</span>
-                  <code>{String(item.model ?? '')}</code>
+                  <span className="price-name">{String(item.Id)}</span>
+                  <code>{String(item.Model ?? '')}</code>
                   <span className="muted">
-                    {String(item.metric ?? '')} · {String(item.pricePerUnit ?? '')} {String(item.currency ?? '')} /{' '}
-                    {String(item.unit ?? '')}
+                    {String(item.Metric ?? '')} · {String(item.PricePerUnit ?? '')} {String(item.Currency ?? '')} /{' '}
+                    {String(item.Unit ?? '')}
                   </span>
                 </button>
-                {price === item.id && opened && (
+                {price === item.Id && opened && (
                   <GatewayForm
                     api={api}
                     t={t}
                     report={report}
-                    kind="prices"
+                    kind="Prices"
                     value={opened}
-                    expected={Number(opened.revision)}
+                    expected={Number(opened.Revision)}
                     catalog={catalog}
-                    omit={['instance']}
+                    omit={['Instance']}
                     saved={() => void load()}
                   />
                 )}
@@ -143,12 +143,12 @@ export function InstanceSettings({
             api={api}
             t={t}
             report={report}
-            kind="prices"
-            value={fresh('prices', {})}
+            kind="Prices"
+            value={fresh('Prices', {})}
             expected={0}
             fresh
             catalog={catalog}
-            omit={['instance']}
+            omit={['Instance']}
             saved={() => {
               setPrice(null);
               void load();

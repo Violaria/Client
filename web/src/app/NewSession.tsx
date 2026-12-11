@@ -25,25 +25,25 @@ type Controller = ReturnType<typeof useController>;
 /** What a new Session runs with. */
 function Options({ api, app }: { api: Api; app: Controller }) {
   const { t, chosenRecipe, sessionModelContract, worktree, folders } = app;
-  const inFolder = folders.some((folder) => folder.id === app.workspace);
+  const inFolder = folders.some((folder) => folder.Id === app.workspace);
   return (
     <div className="create-form">
       <label>
         {t('recipe')}
         <Select value={app.recipe} onChange={(event) => app.setRecipe(event.target.value)}>
-          {app.catalog.map(({ recipe }) => (
-            <option key={recipe.id} value={recipe.id}>
-              {recipe.id}
+          {app.catalog.map(({ Recipe: recipe }) => (
+            <option key={recipe.Id} value={recipe.Id}>
+              {recipe.Id}
             </option>
           ))}
         </Select>
       </label>
-      {chosenRecipe && chosenRecipe.selectableModels.length > 0 && (
+      {chosenRecipe && chosenRecipe.SelectableModels.length > 0 && (
         <label>
           {t('conversationModel')}
           <Select value={app.sessionModel} onChange={(event) => app.setSessionModel(event.target.value)}>
             <option value="">{t('sessionModelDefault')}</option>
-            {chosenRecipe.selectableModels.map((id) => (
+            {chosenRecipe.SelectableModels.map((id) => (
               <option key={id}>{id}</option>
             ))}
           </Select>
@@ -52,10 +52,10 @@ function Options({ api, app }: { api: Api; app: Controller }) {
       {sessionModelContract && (
         <Controls
           t={t}
-          controls={sessionModelContract.controls}
+          controls={sessionModelContract.Controls}
           fields={app.controlFields}
           setFields={app.setControlFields}
-          pinned={chosenRecipe?.pinnedControls}
+          pinned={chosenRecipe?.PinnedControls}
         />
       )}
       {app.workspaces.length + folders.length > 1 && (
@@ -66,7 +66,7 @@ function Options({ api, app }: { api: Api; app: Controller }) {
               <option key={id}>{id}</option>
             ))}
             {folders.map((folder) => (
-              <option key={folder.id} value={folder.id}>
+              <option key={folder.Id} value={folder.Id}>
                 {folderName(folder)}
               </option>
             ))}
@@ -89,13 +89,13 @@ function Options({ api, app }: { api: Api; app: Controller }) {
           <input value={worktree} onChange={(event) => app.setWorktree(event.target.value)} />
         </label>
       )}
-      {supports(api, 'anonymousSessions') && (
+      {supports(api, 'AnonymousSessions') && (
         <label className="checkbox" title={t('anonymousSessionHint')}>
           <input type="checkbox" checked={app.anonymous} onChange={(event) => app.setAnonymous(event.target.checked)} />
           {t('anonymousSessionOption')}
         </label>
       )}
-      {supports(api, 'approvalModes') && api.holds('approvals:auto') && (
+      {supports(api, 'ApprovalModes') && api.holds('Approvals:Auto') && (
         <label>
           {t('approvalModes')}
           <Select
@@ -126,14 +126,14 @@ export function NewSession({ api, app }: { api: Api; app: Controller }) {
       })),
     ]),
   );
-  if (!api.holds('sessions:write')) return null;
+  if (!api.holds('Sessions:Write')) return null;
   const ready = !app.busy && !!app.recipe && !!app.workspace && !!text.trim();
-  const folder = app.folders.find((folder) => folder.id === app.workspace);
+  const folder = app.folders.find((folder) => folder.Id === app.workspace);
   const marks = [
     ...(folder ? [folderName(folder)] : app.workspaces.length + app.folders.length > 1 ? [app.workspace] : []),
     ...(folder || app.worktree === null ? [] : [t('worktreeNew')]),
     ...(app.anonymous ? [t('anonymousSession')] : []),
-    ...(app.approvalMode === 'ask' ? [] : [t(approvalModeName[app.approvalMode])]),
+    ...(app.approvalMode === 'Ask' ? [] : [t(approvalModeName[app.approvalMode])]),
   ];
   return (
     <form

@@ -8,8 +8,8 @@ import { Failure, validate } from '../../protocol.ts';
 export function inputReceipt(value: unknown, session: string, id?: string): SessionInput {
   validate('SessionInput', value);
   const item = value as SessionInput;
-  if (item.sessionId !== session || (id && item.id !== id))
-    throw new Failure('protocol.identity', 'Input belongs to another Session');
+  if (item.SessionId !== session || (id && item.Id !== id))
+    throw new Failure('Protocol.Identity', 'Input belongs to another Session');
   return item;
 }
 export class InputSubmissions {
@@ -31,41 +31,41 @@ export class InputSubmissions {
       if (
         pending &&
         body &&
-        (pending.request.input !== body.input ||
-          pending.request.priority !== body.priority ||
-          !sameSkill(pending.request.skill, body.skill))
+        (pending.Request.Input !== body.Input ||
+          pending.Request.Priority !== body.Priority ||
+          !sameSkill(pending.Request.Skill, body.Skill))
       )
-        throw new Failure('submission.pending', 'Retry the original queue request');
+        throw new Failure('Submission.Pending', 'Retry the original queue request');
       if (!pending) {
-        if (!body) throw new Failure('submission.empty', 'No queued submission');
+        if (!body) throw new Failure('Submission.Empty', 'No queued submission');
         validate('SessionInputRequest', body);
         pending = {
-          schemaVersion: 1,
-          scope: this.state.scope,
-          session,
-          key: randomId(),
-          request: structuredClone(body),
-          attempts: 0,
+          SchemaVersion: 1,
+          Scope: this.state.scope,
+          Session: session,
+          Key: randomId(),
+          Request: structuredClone(body),
+          Attempts: 0,
         };
       }
-      pending.attempts++;
-      if (!Number.isSafeInteger(pending.attempts)) throw new Failure('submission.storage', 'Attempt limit');
+      pending.Attempts++;
+      if (!Number.isSafeInteger(pending.Attempts)) throw new Failure('Submission.Storage', 'Attempt limit');
       this.state.saveInput(pending);
       let value: unknown;
       try {
         value = await this.request(session, pending);
       } catch (error) {
-        if (error instanceof Failure && error.rejected && pending.attempts === 1) this.state.clearInput(session);
+        if (error instanceof Failure && error.rejected && pending.Attempts === 1) this.state.clearInput(session);
         throw error;
       }
       const receipt = inputReceipt(value, session);
       if (
-        receipt.request.input !== pending.request.input ||
-        receipt.request.priority !== pending.request.priority ||
-        !sameSkill(receipt.request.skill, pending.request.skill)
+        receipt.Request.Input !== pending.Request.Input ||
+        receipt.Request.Priority !== pending.Request.Priority ||
+        !sameSkill(receipt.Request.Skill, pending.Request.Skill)
       )
-        throw new Failure('protocol.identity', 'Input receipt differs from submitted text');
-      if (this.state.draft(session) === inputDraft(pending.request.input, pending.request.skill))
+        throw new Failure('Protocol.Identity', 'Input receipt differs from submitted text');
+      if (this.state.draft(session) === inputDraft(pending.Request.Input, pending.Request.Skill))
         this.state.setDraft(session, '');
       this.state.clearInput(session);
       return receipt;
@@ -75,7 +75,7 @@ export class InputSubmissions {
 
 export function withdrawnHuman(value: unknown, session: string, id: string): SessionInput {
   const item = inputReceipt(value, session, id);
-  if (item.source || item.state !== 'withdrawn')
-    throw new Failure('protocol.invalid', 'Human withdrawal was not confirmed');
+  if (item.Source || item.State !== 'Withdrawn')
+    throw new Failure('Protocol.Invalid', 'Human withdrawal was not confirmed');
   return item;
 }

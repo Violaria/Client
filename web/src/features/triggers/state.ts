@@ -11,7 +11,7 @@ export interface Form {
   recipe: string;
   recipeRevision: string;
   workspace: string;
-  schedule: 'cron' | 'event';
+  schedule: 'Cron' | 'Event';
   expression: string;
   timezone: string;
   fold: string;
@@ -21,7 +21,7 @@ export interface Form {
   jitter: string;
   name: string;
   schema: string;
-  action: 'prompt' | 'workflow';
+  action: 'Prompt' | 'Workflow';
   input: string;
   workflow: string;
   workflowInput: string;
@@ -37,56 +37,56 @@ export function blank(): Form {
     recipe: '',
     recipeRevision: '1',
     workspace: '',
-    schedule: 'cron',
+    schedule: 'Cron',
     expression: '0 * * * *',
     timezone: 'UTC',
-    fold: 'first',
+    fold: 'First',
     recurring: true,
-    missed: 'review',
+    missed: 'Review',
     grace: '60',
     jitter: '0',
-    name: 'ready',
+    name: 'Ready',
     schema: '{}',
-    action: 'prompt',
+    action: 'Prompt',
     input: '',
     workflow: '',
     workflowInput: '{}',
     eventPayload: false,
-    overlap: 'defer',
+    overlap: 'Defer',
     expiration: '0',
   };
 }
 export function form(view: TriggerView): Form {
-  const d = view.definition,
-    s = d.schedule,
-    a = d.action;
+  const d = view.Definition,
+    s = d.Schedule,
+    a = d.Action;
   return {
     ...blank(),
-    id: d.id,
-    revision: String(d.revision + 1),
-    expected: String(view.version),
-    recipe: d.recipe.id,
-    recipeRevision: String(d.recipe.revision),
-    workspace: d.workspaceId,
-    schedule: s.kind,
-    ...(s.kind === 'cron'
+    id: d.Id,
+    revision: String(d.Revision + 1),
+    expected: String(view.Version),
+    recipe: d.Recipe.Id,
+    recipeRevision: String(d.Recipe.Revision),
+    workspace: d.WorkspaceId,
+    schedule: s.Kind,
+    ...(s.Kind === 'Cron'
       ? {
-          expression: s.expression,
-          timezone: s.timezone,
-          fold: s.fold,
-          recurring: s.recurring,
-          missed: s.missedPolicy,
-          grace: String(s.graceSeconds),
-          jitter: String(s.jitterSeconds),
+          expression: s.Expression,
+          timezone: s.Timezone,
+          fold: s.Fold,
+          recurring: s.Recurring,
+          missed: s.MissedPolicy,
+          grace: String(s.GraceSeconds),
+          jitter: String(s.JitterSeconds),
         }
-      : { name: s.name, schema: JSON.stringify(s.payloadSchema, null, 2) }),
-    action: a.kind,
-    ...(a.kind === 'prompt'
-      ? { input: a.input }
-      : { workflow: a.workflow, workflowInput: JSON.stringify(a.input, null, 2) }),
-    eventPayload: a.eventPayload,
-    overlap: d.overlap,
-    expiration: String(d.expiresAtUnixMs),
+      : { name: s.Name, schema: JSON.stringify(s.PayloadSchema, null, 2) }),
+    action: a.Kind,
+    ...(a.Kind === 'Prompt'
+      ? { input: a.Input }
+      : { workflow: a.Workflow, workflowInput: JSON.stringify(a.Input, null, 2) }),
+    eventPayload: a.EventPayload,
+    overlap: d.Overlap,
+    expiration: String(d.ExpiresAtUnixMs),
   };
 }
 /** The `datetime-local` text of an expiry in the browser's time zone, or empty for 0, which never expires. */
@@ -104,67 +104,67 @@ export function expiryValue(text: string): string {
 }
 export function number(value: string): number {
   if (!/^(0|[1-9][0-9]*)$/.test(value) || !Number.isSafeInteger(Number(value)))
-    throw new Failure('trigger.invalid', 'Expected a nonnegative safe integer');
+    throw new Failure('Trigger.Invalid', 'Expected a nonnegative safe integer');
   return Number(value);
 }
 export function definition(f: Form): TriggerDefinition {
   const value = {
-    id: f.id,
-    revision: number(f.revision),
-    recipe: { id: f.recipe, revision: number(f.recipeRevision) },
-    workspaceId: f.workspace,
-    schedule:
-      f.schedule === 'cron'
+    Id: f.id,
+    Revision: number(f.revision),
+    Recipe: { Id: f.recipe, Revision: number(f.recipeRevision) },
+    WorkspaceId: f.workspace,
+    Schedule:
+      f.schedule === 'Cron'
         ? {
-            kind: 'cron',
-            expression: f.expression,
-            timezone: f.timezone,
-            fold: f.fold,
-            gap: 'skip',
-            recurring: f.recurring,
-            missedPolicy: f.missed,
-            graceSeconds: number(f.grace),
-            jitterSeconds: number(f.jitter),
+            Kind: 'Cron',
+            Expression: f.expression,
+            Timezone: f.timezone,
+            Fold: f.fold,
+            Gap: 'Skip',
+            Recurring: f.recurring,
+            MissedPolicy: f.missed,
+            GraceSeconds: number(f.grace),
+            JitterSeconds: number(f.jitter),
           }
-        : { kind: 'event', name: f.name, payloadSchema: parse(f.schema) },
-    action:
-      f.action === 'prompt'
-        ? { kind: 'prompt', input: f.input, eventPayload: f.eventPayload }
-        : { kind: 'workflow', workflow: f.workflow, input: parse(f.workflowInput), eventPayload: f.eventPayload },
-    overlap: f.overlap,
-    expiresAtUnixMs: number(f.expiration),
+        : { Kind: 'Event', Name: f.name, PayloadSchema: parse(f.schema) },
+    Action:
+      f.action === 'Prompt'
+        ? { Kind: 'prompt', Input: f.input, EventPayload: f.eventPayload }
+        : { Kind: 'workflow', Workflow: f.workflow, Input: parse(f.workflowInput), EventPayload: f.eventPayload },
+    Overlap: f.overlap,
+    ExpiresAtUnixMs: number(f.expiration),
   };
   validate('TriggerDefinition', value);
   return value as TriggerDefinition;
 }
 /** A trigger mutation: the operation that performs it, the identities in its path, and its request body. */
 export type Intent =
-  | { operation: 'publishTrigger'; body: unknown }
-  | { operation: 'setTriggerState'; triggerId: string; body: unknown }
-  | { operation: 'deliverTriggerEvent'; triggerId: string; body: unknown }
-  | { operation: 'decideTriggerFire'; triggerId: string; fireId: string; body: unknown };
+  | { operation: 'PublishTrigger'; body: unknown }
+  | { operation: 'SetTriggerState'; triggerId: string; body: unknown }
+  | { operation: 'DeliverTriggerEvent'; triggerId: string; body: unknown }
+  | { operation: 'DecideTriggerFire'; triggerId: string; fireId: string; body: unknown };
 export type Pending = Intent & { attempts: number };
 const identifier = /^[A-Za-z0-9_-]+$/;
 /** The request target of an intent. It names the body type in `request` and the receipt type in `response`. */
 function target(intent: Intent): Route {
   switch (intent.operation) {
-    case 'publishTrigger':
+    case 'PublishTrigger':
       return route(intent.operation);
-    case 'setTriggerState':
-    case 'deliverTriggerEvent':
-      return route(intent.operation, { triggerId: intent.triggerId });
-    case 'decideTriggerFire':
-      return route(intent.operation, { triggerId: intent.triggerId, fireId: intent.fireId });
+    case 'SetTriggerState':
+    case 'DeliverTriggerEvent':
+      return route(intent.operation, { TriggerId: intent.triggerId });
+    case 'DecideTriggerFire':
+      return route(intent.operation, { TriggerId: intent.triggerId, FireId: intent.fireId });
   }
 }
 /** A pending intent read back from storage names a trigger operation, exactly the identities of its path, and a body of its request type. */
 function checkStored(pending: Pending) {
-  if (!['publishTrigger', 'setTriggerState', 'deliverTriggerEvent', 'decideTriggerFire'].includes(pending.operation))
+  if (!['PublishTrigger', 'SetTriggerState', 'DeliverTriggerEvent', 'DecideTriggerFire'].includes(pending.operation))
     throw Error('Invalid pending trigger operation');
   const identities =
-    pending.operation === 'publishTrigger'
+    pending.operation === 'PublishTrigger'
       ? []
-      : pending.operation === 'decideTriggerFire'
+      : pending.operation === 'DecideTriggerFire'
         ? [pending.triggerId, pending.fireId]
         : [pending.triggerId];
   if (
@@ -183,19 +183,19 @@ function checkReceipt(p: Pending, receipt: unknown) {
   validate(target(p).response!, receipt);
   const value = receipt as Record<string, unknown>,
     body = p.body as Record<string, unknown>;
-  if (p.operation === 'publishTrigger') {
-    if (!equal((receipt as TriggerView).definition, body.definition))
-      throw new Failure('protocol.identity', 'Published definition differs');
-  } else if (p.operation === 'setTriggerState') {
-    if ((receipt as TriggerView).definition.id !== p.triggerId || (receipt as TriggerView).state !== body.state)
-      throw new Failure('protocol.identity', 'Trigger state response differs');
+  if (p.operation === 'PublishTrigger') {
+    if (!equal((receipt as TriggerView).Definition, body.Definition))
+      throw new Failure('Protocol.Identity', 'Published definition differs');
+  } else if (p.operation === 'SetTriggerState') {
+    if ((receipt as TriggerView).Definition.Id !== p.triggerId || (receipt as TriggerView).State !== body.State)
+      throw new Failure('Protocol.Identity', 'Trigger state response differs');
   } else if (
-    value.triggerId !== p.triggerId ||
-    (p.operation === 'deliverTriggerEvent'
-      ? value.occurrenceKey !== `event:${body.idempotencyKey}` || value.revision !== body.revision
-      : value.id !== p.fireId)
+    value.TriggerId !== p.triggerId ||
+    (p.operation === 'DeliverTriggerEvent'
+      ? value.OccurrenceKey !== `event:${body.IdempotencyKey}` || value.Revision !== body.Revision
+      : value.Id !== p.fireId)
   )
-    throw new Failure('protocol.identity', 'Occurrence response differs');
+    throw new Failure('Protocol.Identity', 'Occurrence response differs');
 }
 export interface Book {
   version: 1;
@@ -215,7 +215,7 @@ export class TriggerState {
   private storage: Storage;
   constructor(storage: Storage, host: string) {
     this.storage = storage;
-    this.key = `armillary.triggers.v2.${encodeURIComponent(host)}`;
+    this.key = `Armillary.Triggers.${encodeURIComponent(host)}`;
     try {
       const raw = storage.getItem(this.key);
       const book = raw
@@ -239,20 +239,20 @@ export class TriggerState {
       if (b.pending) checkStored(b.pending);
       this.book = b;
     } catch {
-      throw new Failure('config.storage', 'Trigger drafts are unavailable or corrupt');
+      throw new Failure('Config.Storage', 'Trigger drafts are unavailable or corrupt');
     }
   }
   save(next: Book) {
     try {
       const encoded = JSON.stringify(next);
       if (
-        new TextEncoder().encode(encoded).length > ProtocolLimits.requestBytes ||
+        new TextEncoder().encode(encoded).length > ProtocolLimits.RequestBytes ||
         Object.keys(next.drafts).length > 64
       )
         throw Error('Draft limit');
       this.storage.setItem(this.key, encoded);
     } catch {
-      throw new Failure('config.storage', 'Could not persist trigger intent');
+      throw new Failure('Config.Storage', 'Could not persist trigger intent');
     }
     this.book = next;
   }
@@ -264,9 +264,9 @@ export class TriggerState {
   }
   async submit(request: (target: Route, body?: unknown) => Promise<unknown>, next?: Intent): Promise<unknown> {
     if (this.book.pending && next && !equal({ ...this.book.pending, attempts: 0 }, { ...next, attempts: 0 }))
-      throw new Failure('trigger.uncertain', 'Retry saved trigger intent');
+      throw new Failure('Trigger.Uncertain', 'Retry saved trigger intent');
     const p = this.book.pending ?? (next ? { ...next, attempts: 0 } : undefined);
-    if (!p) throw new Failure('submission.empty', 'No saved trigger request');
+    if (!p) throw new Failure('Submission.Empty', 'No saved trigger request');
     const pending: Pending = { ...p, attempts: p.attempts + 1 };
     checkPending(pending);
     this.save({ ...this.book, pending });
@@ -277,12 +277,12 @@ export class TriggerState {
     } catch (error) {
       receipt = undefined;
       // A publish retry is a CAS conflict after a lost successful response.
-      if (pending.operation === 'publishTrigger') {
-        const original = pending.body as { definition: TriggerDefinition; expectedVersion: number };
+      if (pending.operation === 'PublishTrigger') {
+        const original = pending.body as { Definition: TriggerDefinition; ExpectedVersion: number };
         try {
-          const current = (await request(route('getTrigger', { triggerId: original.definition.id }))) as TriggerView;
+          const current = (await request(route('GetTrigger', { TriggerId: original.Definition.Id }))) as TriggerView;
           validate('TriggerView', current);
-          if (equal(current.definition, original.definition) && current.version >= original.expectedVersion + 1)
+          if (equal(current.Definition, original.Definition) && current.Version >= original.ExpectedVersion + 1)
             receipt = current;
         } catch {
           /* Preserve uncertainty when the current definition cannot be read. */

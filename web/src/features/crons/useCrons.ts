@@ -16,19 +16,19 @@ export function useCrons(api: Api, session: string, revision: string, report: (e
     [busy, setBusy] = useState(false),
     [draft, setDraft] = useState(blank),
     [pending, setPending] = useState<CronPending | null>(null),
-    [list, setList] = useState<SessionCronList>({ items: [], recent: [] }),
+    [list, setList] = useState<SessionCronList>({ Items: [], Recent: [] }),
     [current, setCurrent] = useState<SessionCronView | null>(null),
-    [history, setHistory] = useState<SessionCronFirePage>({ items: [] });
+    [history, setHistory] = useState<SessionCronFirePage>({ Items: [] });
   async function refresh() {
     const serial = ++epoch.current;
-    const value = await api.request(route('listSessionCrons', { sessionId: session }));
+    const value = await api.request(route('ListSessionCrons', { SessionId: session }));
     validate('SessionCronList', value);
     const v = value as SessionCronList;
-    if ([...v.items, ...v.recent].some((t) => t.sessionId !== session))
-      throw new Failure('protocol.identity', 'Schedule list belongs to another Session');
+    if ([...v.Items, ...v.Recent].some((t) => t.SessionId !== session))
+      throw new Failure('Protocol.Identity', 'Schedule list belongs to another Session');
     if (serial === epoch.current) {
       setList(v);
-      setCurrent((old) => (old ? ([...v.items, ...v.recent].find((t) => t.id === old.id) ?? old) : null));
+      setCurrent((old) => (old ? ([...v.Items, ...v.Recent].find((t) => t.Id === old.Id) ?? old) : null));
     }
   }
   async function guard(fn: () => Promise<void>) {
@@ -82,7 +82,7 @@ export function useCrons(api: Api, session: string, revision: string, report: (e
   }, [session, report]);
   function edit(next: Form) {
     try {
-      if (!store.current) throw new Failure('submission.storage', 'Schedule storage unavailable');
+      if (!store.current) throw new Failure('Submission.Storage', 'Schedule storage unavailable');
       store.current.setCronDraft(session, next);
       setDraft(next);
     } catch (e) {
@@ -92,10 +92,10 @@ export function useCrons(api: Api, session: string, revision: string, report: (e
   const create = (retry = false) =>
     guard(async () => {
       const s = store.current;
-      if (!s) throw new Failure('submission.storage', 'Schedule storage unavailable');
+      if (!s) throw new Failure('Submission.Storage', 'Schedule storage unavailable');
       const submissions = new CronSubmissions(s, browserExclusive, (sid, p) =>
-        api.request(route('createSessionCron', { sessionId: sid }), p.request, {
-          [ProtocolHeaders.idempotencyKey]: p.key,
+        api.request(route('CreateSessionCron', { SessionId: sid }), p.Request, {
+          [ProtocolHeaders.IdempotencyKey]: p.Key,
         }),
       );
       const v = await submissions.send(session, retry ? undefined : request(draft));
@@ -104,24 +104,24 @@ export function useCrons(api: Api, session: string, revision: string, report: (e
     });
   const mutate = (item: SessionCronView, op: 'delete' | 'run' | 'skip') =>
     guard(async () => {
-      const owner = { sessionId: session, cronId: item.id };
+      const owner = { SessionId: session, CronId: item.Id };
       const value =
         op === 'delete'
-          ? await api.request(route('deleteSessionCron', owner))
-          : await api.request(route('decideSessionCron', owner), { action: op });
-      const v = receipt(value, session, item.id);
+          ? await api.request(route('DeleteSessionCron', owner))
+          : await api.request(route('DecideSessionCron', owner), { Action: op });
+      const v = receipt(value, session, item.Id);
       setCurrent(v);
       await refresh();
     });
   const page = (item: SessionCronView, before?: string) =>
     guard(async () => {
       const value = await api.request(
-        route('sessionCronHistory', { sessionId: session, cronId: item.id }, before ? { before } : undefined),
+        route('SessionCronHistory', { SessionId: session, CronId: item.Id }, before ? { Before: before } : undefined),
       );
       validate('SessionCronFirePage', value);
       const v = value as SessionCronFirePage;
-      if (v.items.some((f) => f.sessionId !== session || f.taskId !== item.id))
-        throw new Failure('protocol.identity', 'Fire history belongs to another task');
+      if (v.Items.some((f) => f.SessionId !== session || f.TaskId !== item.Id))
+        throw new Failure('Protocol.Identity', 'Fire history belongs to another task');
       setCurrent(item);
       setHistory(v);
     });

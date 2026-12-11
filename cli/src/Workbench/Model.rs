@@ -8,7 +8,7 @@
 // and their tests.
 //! The workbench: spaces, each with tabs, each with panes in a split tree, and
 //! the view each pane shows. Pure data; the terminal and the page drive it.
-use super::Split::{NavDirection, PaneId, TileLayout, findInDirection};
+use super::Split::{FindInDirection, NavDirection, PaneId, TileLayout};
 use ArmillaryProtocol::{AttentionItem, AttentionKind, AttentionSubject};
 use ratatui::layout::{Direction, Rect};
 use serde::{Deserialize, Serialize};
@@ -16,21 +16,22 @@ use std::collections::BTreeMap;
 
 /// What a pane shows. Closing a pane closes the view; the work it shows goes on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(
+    tag = "Kind"
+)]
 pub enum View {
     /// A Session's conversation.
-    Session { session: String },
+    Session { Session: String },
     /// One Run of a Session with its approvals.
-    Run { session: String, run: String },
+    Run { Session: String, Run: String },
     /// One execution of a sub-agent.
-    #[serde(rename_all = "camelCase")]
     AgentExecution {
-        session: String,
-        agent: String,
-        execution: String,
+        Session: String,
+        Agent: String,
+        Execution: String,
     },
     /// A job's output.
-    Job { session: String, job: String },
+    Job { Session: String, Job: String },
     /// The attention list.
     Attention,
     /// Gateway usage.
@@ -38,459 +39,459 @@ pub enum View {
 }
 impl View {
     /// The Session the view belongs to.
-    pub fn session(&self) -> Option<&str> {
+    pub fn BoundSession(&self) -> Option<&str> {
         match self {
-            Self::Session { session }
-            | Self::Run { session, .. }
-            | Self::AgentExecution { session, .. }
-            | Self::Job { session, .. } => Some(session),
+            Self::Session { Session }
+            | Self::Run { Session, .. }
+            | Self::AgentExecution { Session, .. }
+            | Self::Job { Session, .. } => Some(Session),
             Self::Attention | Self::GatewayUsage => None,
         }
     }
     /// Whether the view shows an attention item's subject: its own object, or
     /// the conversation of its Session.
-    pub fn shows(&self, subject: &AttentionSubject) -> bool {
-        let session = subject.sessionId.as_deref();
+    pub fn Shows(&self, Subject: &AttentionSubject) -> bool {
+        let Session = Subject.SessionId.as_deref();
         match self {
-            Self::Session { session: shown } => session == Some(shown.as_str()),
-            Self::Run { run, .. } => subject.runId.as_deref() == Some(run.as_str()),
-            Self::AgentExecution { execution, .. } => {
-                subject.executionId.as_deref() == Some(execution.as_str())
+            Self::Session { Session: Shown } => Session == Some(Shown.as_str()),
+            Self::Run { Run, .. } => Subject.RunId.as_deref() == Some(Run.as_str()),
+            Self::AgentExecution { Execution, .. } => {
+                Subject.ExecutionId.as_deref() == Some(Execution.as_str())
             }
-            Self::Job { job, .. } => subject.jobId.as_deref() == Some(job.as_str()),
+            Self::Job { Job, .. } => Subject.JobId.as_deref() == Some(Job.as_str()),
             Self::Attention | Self::GatewayUsage => false,
         }
     }
     /// The view that shows an item's subject when no pane does: its Run, job or
     /// execution, else its Session's conversation, else the attention list.
-    pub fn of(subject: &AttentionSubject) -> Self {
-        let Some(session) = subject.sessionId.clone() else {
+    pub fn Of(Subject: &AttentionSubject) -> Self {
+        let Some(Session) = Subject.SessionId.clone() else {
             return Self::Attention;
         };
-        if let Some(job) = &subject.jobId {
+        if let Some(Job) = &Subject.JobId {
             return Self::Job {
-                session,
-                job: job.clone(),
+                Session,
+                Job: Job.clone(),
             };
         }
-        if let (Some(agent), Some(execution)) = (&subject.agentId, &subject.executionId) {
+        if let (Some(Agent), Some(Execution)) = (&Subject.AgentId, &Subject.ExecutionId) {
             return Self::AgentExecution {
-                session,
-                agent: agent.clone(),
-                execution: execution.clone(),
+                Session,
+                Agent: Agent.clone(),
+                Execution: Execution.clone(),
             };
         }
-        match &subject.runId {
-            Some(run) => Self::Run {
-                session,
-                run: run.clone(),
+        match &Subject.RunId {
+            Some(Run) => Self::Run {
+                Session,
+                Run: Run.clone(),
             },
-            None => Self::Session { session },
+            None => Self::Session { Session },
         }
     }
 }
 
 /// Herdr's attention priority, from Protocol items: what needs the person,
 /// then interruptions and failures, then completions.
-pub fn priority(kind: &AttentionKind) -> u8 {
-    match kind {
+pub fn Priority(Kind: &AttentionKind) -> u8 {
+    match Kind {
         AttentionKind::Approval | AttentionKind::Decision | AttentionKind::Reconcile => 3,
         AttentionKind::Interrupted | AttentionKind::Failed => 2,
         AttentionKind::Completed => 1,
     }
 }
 /// Whether an item needs the person.
-pub fn needsPerson(kind: &AttentionKind) -> bool {
-    priority(kind) == 3
+pub fn NeedsPerson(Kind: &AttentionKind) -> bool {
+    Priority(Kind) == 3
 }
 
 /// A named piece of work in a space: its panes and the view in each.
 #[derive(Debug)]
 pub struct Tab {
-    pub id: String,
-    pub name: String,
-    pub layout: TileLayout,
-    pub views: BTreeMap<PaneId, View>,
+    pub Id: String,
+    pub Name: String,
+    pub Layout: TileLayout,
+    pub Views: BTreeMap<PaneId, View>,
     /// Put away (ms since the epoch): out of the tab list, still running. Comes
     /// back when it's shown or something in it needs the person.
-    pub settled: Option<u64>,
+    pub Settled: Option<u64>,
 }
 impl Tab {
-    fn new(id: String, name: String, view: View) -> Self {
-        let (layout, pane) = TileLayout::new();
+    fn New(Id: String, Name: String, View: View) -> Self {
+        let (Layout, Pane) = TileLayout::New();
         Self {
-            id,
-            name,
-            layout,
-            views: BTreeMap::from([(pane, view)]),
-            settled: None,
+            Id,
+            Name,
+            Layout,
+            Views: BTreeMap::from([(Pane, View)]),
+            Settled: None,
         }
     }
-    pub fn focusedView(&self) -> Option<&View> {
-        self.views.get(&self.layout.focused())
+    pub fn FocusedView(&self) -> Option<&View> {
+        self.Views.get(&self.Layout.Focused())
     }
     /// The Sessions the tab's panes show.
-    pub fn sessions(&self) -> impl Iterator<Item = &str> {
-        self.views.values().filter_map(View::session)
+    pub fn Sessions(&self) -> impl Iterator<Item = &str> {
+        self.Views.values().filter_map(View::BoundSession)
     }
 }
 
 /// A place to work: its tabs and the selected one.
 #[derive(Debug)]
 pub struct Space {
-    pub id: String,
-    pub name: String,
-    pub tabs: Vec<Tab>,
-    pub active: Option<String>,
+    pub Id: String,
+    pub Name: String,
+    pub Tabs: Vec<Tab>,
+    pub Active: Option<String>,
 }
 impl Space {
-    pub fn tab(&self, id: &str) -> Option<&Tab> {
-        self.tabs.iter().find(|tab| tab.id == id)
+    pub fn Tab(&self, Id: &str) -> Option<&Tab> {
+        self.Tabs.iter().find(|Tab| Tab.Id == Id)
     }
     /// The selected tab, else the first.
-    pub fn activeTab(&self) -> Option<&Tab> {
-        self.active
+    pub fn ActiveTab(&self) -> Option<&Tab> {
+        self.Active
             .as_deref()
-            .and_then(|active| self.tab(active))
-            .or(self.tabs.first())
+            .and_then(|Active| self.Tab(Active))
+            .or(self.Tabs.first())
     }
 }
 
 #[derive(Debug)]
 pub struct Workbench {
-    pub spaces: Vec<Space>,
+    pub Spaces: Vec<Space>,
     /// The selected space.
-    pub active: Option<String>,
+    pub Active: Option<String>,
     /// The number the next new space or tab id takes.
-    pub next: u64,
+    pub Next: u64,
 }
 impl Default for Workbench {
     fn default() -> Self {
-        Self::new(View::Attention)
+        Self::New(View::Attention)
     }
 }
 impl Workbench {
     /// One space with one tab showing `view`.
-    pub fn new(view: View) -> Self {
-        let mut workbench = Self {
-            spaces: Vec::new(),
-            active: None,
-            next: 1,
+    pub fn New(View: View) -> Self {
+        let mut Workbench = Self {
+            Spaces: Vec::new(),
+            Active: None,
+            Next: 1,
         };
-        workbench.addSpace(view);
-        workbench
+        Workbench.AddSpace(View);
+        Workbench
     }
-    fn freshId(&mut self, prefix: &str) -> String {
-        let id = format!("{prefix}{}", self.next);
-        self.next += 1;
-        id
+    fn FreshId(&mut self, Prefix: &str) -> String {
+        let Id = format!("{Prefix}{}", self.Next);
+        self.Next += 1;
+        Id
     }
-    pub fn activeSpace(&self) -> Option<&Space> {
-        self.active
+    pub fn ActiveSpace(&self) -> Option<&Space> {
+        self.Active
             .as_deref()
-            .and_then(|active| self.spaces.iter().find(|space| space.id == active))
-            .or(self.spaces.first())
+            .and_then(|Active| self.Spaces.iter().find(|Space| Space.Id == Active))
+            .or(self.Spaces.first())
     }
-    fn activeSpaceMut(&mut self) -> Option<&mut Space> {
-        let id = self.activeSpace()?.id.clone();
-        self.spaces.iter_mut().find(|space| space.id == id)
+    fn ActiveSpaceMut(&mut self) -> Option<&mut Space> {
+        let Id = self.ActiveSpace()?.Id.clone();
+        self.Spaces.iter_mut().find(|Space| Space.Id == Id)
     }
-    pub fn activeTab(&self) -> Option<&Tab> {
-        self.activeSpace()?.activeTab()
+    pub fn ActiveTab(&self) -> Option<&Tab> {
+        self.ActiveSpace()?.ActiveTab()
     }
-    pub fn activeTabMut(&mut self) -> Option<&mut Tab> {
-        let space = self.activeSpaceMut()?;
-        let id = space.activeTab()?.id.clone();
-        space.tabs.iter_mut().find(|tab| tab.id == id)
+    pub fn ActiveTabMut(&mut self) -> Option<&mut Tab> {
+        let Space = self.ActiveSpaceMut()?;
+        let Id = Space.ActiveTab()?.Id.clone();
+        Space.Tabs.iter_mut().find(|Tab| Tab.Id == Id)
     }
-    pub fn tabs(&self) -> impl Iterator<Item = &Tab> {
-        self.spaces.iter().flat_map(|space| space.tabs.iter())
+    pub fn Tabs(&self) -> impl Iterator<Item = &Tab> {
+        self.Spaces.iter().flat_map(|Space| Space.Tabs.iter())
     }
-    fn tabMut(&mut self, id: &str) -> Option<&mut Tab> {
-        self.spaces
+    fn TabMut(&mut self, Id: &str) -> Option<&mut Tab> {
+        self.Spaces
             .iter_mut()
-            .flat_map(|space| space.tabs.iter_mut())
-            .find(|tab| tab.id == id)
+            .flat_map(|Space| Space.Tabs.iter_mut())
+            .find(|Tab| Tab.Id == Id)
     }
     /// The view of the focused pane of the selected tab.
-    pub fn focusedView(&self) -> Option<&View> {
-        self.activeTab()?.focusedView()
+    pub fn FocusedView(&self) -> Option<&View> {
+        self.ActiveTab()?.FocusedView()
     }
     /// Adds a space with one tab showing `view` and selects it.
-    pub fn addSpace(&mut self, view: View) -> String {
-        let id = self.freshId("s");
-        let tabId = self.freshId("t");
-        let name = (self.spaces.len() + 1).to_string();
-        self.spaces.push(Space {
-            id: id.clone(),
-            name,
-            tabs: vec![Tab::new(tabId.clone(), "1".into(), view)],
-            active: Some(tabId),
+    pub fn AddSpace(&mut self, View: View) -> String {
+        let Id = self.FreshId("s");
+        let TabId = self.FreshId("t");
+        let Name = (self.Spaces.len() + 1).to_string();
+        self.Spaces.push(Space {
+            Id: Id.clone(),
+            Name,
+            Tabs: vec![Tab::New(TabId.clone(), "1".into(), View)],
+            Active: Some(TabId),
         });
-        self.active = Some(id.clone());
-        id
+        self.Active = Some(Id.clone());
+        Id
     }
     /// Adds a tab showing `view` to the selected space and selects it.
-    pub fn addTab(&mut self, view: View) -> Option<String> {
-        let id = self.freshId("t");
-        let space = self.activeSpaceMut()?;
-        let name = (space.tabs.len() + 1).to_string();
-        space.tabs.push(Tab::new(id.clone(), name, view));
-        space.active = Some(id.clone());
-        Some(id)
+    pub fn AddTab(&mut self, View: View) -> Option<String> {
+        let Id = self.FreshId("t");
+        let Space = self.ActiveSpaceMut()?;
+        let Name = (Space.Tabs.len() + 1).to_string();
+        Space.Tabs.push(Tab::New(Id.clone(), Name, View));
+        Space.Active = Some(Id.clone());
+        Some(Id)
     }
     /// Shows `view` in the focused pane.
-    pub fn show(&mut self, view: View) {
-        if let Some(tab) = self.activeTabMut() {
-            let pane = tab.layout.focused();
-            tab.views.insert(pane, view);
+    pub fn Show(&mut self, View: View) {
+        if let Some(Tab) = self.ActiveTabMut() {
+            let Pane = Tab.Layout.Focused();
+            Tab.Views.insert(Pane, View);
         }
     }
     /// Focuses a pane showing `view`, the selected tab's first; without one,
     /// the focused pane shows it.
-    pub fn reveal(&mut self, view: View) {
-        let active = self.activeTab().map(|tab| tab.id.clone());
-        let found = self
-            .tabs()
-            .filter_map(|tab| {
-                let pane = tab.views.iter().find(|(_, shown)| **shown == view)?.0;
-                Some((tab.id.clone(), *pane))
+    pub fn Reveal(&mut self, View: View) {
+        let Active = self.ActiveTab().map(|Tab| Tab.Id.clone());
+        let Found = self
+            .Tabs()
+            .filter_map(|Tab| {
+                let Pane = Tab.Views.iter().find(|(_, Shown)| **Shown == View)?.0;
+                Some((Tab.Id.clone(), *Pane))
             })
-            .min_by_key(|(tab, _)| Some(tab) != active.as_ref());
-        match found {
-            Some((tab, pane)) => {
-                self.selectTab(&tab);
-                if let Some(tab) = self.tabMut(&tab) {
-                    tab.layout.focusPane(pane);
+            .min_by_key(|(Tab, _)| Some(Tab) != Active.as_ref());
+        match Found {
+            Some((Tab, Pane)) => {
+                self.SelectTab(&Tab);
+                if let Some(Tab) = self.TabMut(&Tab) {
+                    Tab.Layout.FocusPane(Pane);
                 }
             }
-            None => self.show(view),
+            None => self.Show(View),
         }
     }
     /// Splits the focused pane and shows `view` in the new pane, which takes focus.
-    pub fn split(&mut self, direction: Direction, view: View) -> Option<PaneId> {
-        let tab = self.activeTabMut()?;
-        let target = tab.layout.focused();
-        let pane = tab.layout.splitPane(target, direction, 0.5)?;
-        tab.views.insert(pane, view);
-        tab.layout.focusPane(pane);
-        Some(pane)
+    pub fn Split(&mut self, Direction: Direction, View: View) -> Option<PaneId> {
+        let Tab = self.ActiveTabMut()?;
+        let Target = Tab.Layout.Focused();
+        let Pane = Tab.Layout.SplitPane(Target, Direction, 0.5)?;
+        Tab.Views.insert(Pane, View);
+        Tab.Layout.FocusPane(Pane);
+        Some(Pane)
     }
     /// Closes the focused pane; the last pane closes its tab, the last tab its
     /// space, and the last space leaves a fresh one showing attention. Only the
     /// view closes: no Session, Run, execution or job is touched.
-    pub fn closePane(&mut self) {
-        let Some(tab) = self.activeTabMut() else {
+    pub fn ClosePane(&mut self) {
+        let Some(Tab) = self.ActiveTabMut() else {
             return;
         };
-        let pane = tab.layout.focused();
-        if tab.layout.closeFocused() {
-            tab.views.remove(&pane);
+        let Pane = Tab.Layout.Focused();
+        if Tab.Layout.CloseFocused() {
+            Tab.Views.remove(&Pane);
             return;
         }
-        let id = tab.id.clone();
-        self.closeTab(&id);
+        let Id = Tab.Id.clone();
+        self.CloseTab(&Id);
     }
     /// Closes a tab and, with its last tab, its space.
-    pub fn closeTab(&mut self, id: &str) {
-        let Some(index) = self.spaces.iter().position(|space| space.tab(id).is_some()) else {
+    pub fn CloseTab(&mut self, Id: &str) {
+        let Some(Index) = self.Spaces.iter().position(|Space| Space.Tab(Id).is_some()) else {
             return;
         };
-        let space = &mut self.spaces[index];
-        let position = space
-            .tabs
+        let Space = &mut self.Spaces[Index];
+        let Position = Space
+            .Tabs
             .iter()
-            .position(|tab| tab.id == id)
+            .position(|Tab| Tab.Id == Id)
             .expect("the space holds the tab");
-        space.tabs.remove(position);
-        if space.active.as_deref() == Some(id) {
+        Space.Tabs.remove(Position);
+        if Space.Active.as_deref() == Some(Id) {
             // The tab that slides into the slot, or the last one.
-            space.active = space
-                .tabs
-                .get(position)
-                .or(space.tabs.last())
-                .map(|tab| tab.id.clone());
+            Space.Active = Space
+                .Tabs
+                .get(Position)
+                .or(Space.Tabs.last())
+                .map(|Tab| Tab.Id.clone());
         }
-        if space.tabs.is_empty() {
-            let spaceId = space.id.clone();
-            self.closeSpace(&spaceId);
+        if Space.Tabs.is_empty() {
+            let SpaceId = Space.Id.clone();
+            self.CloseSpace(&SpaceId);
         }
     }
     /// Closes a space. Without spaces left, a fresh one shows attention.
-    pub fn closeSpace(&mut self, id: &str) {
-        let Some(index) = self.spaces.iter().position(|space| space.id == id) else {
+    pub fn CloseSpace(&mut self, Id: &str) {
+        let Some(Index) = self.Spaces.iter().position(|Space| Space.Id == Id) else {
             return;
         };
-        let wasActive = self.activeSpace().is_some_and(|space| space.id == id);
-        self.spaces.remove(index);
-        if self.spaces.is_empty() {
-            self.addSpace(View::Attention);
-        } else if wasActive {
-            self.active = self
-                .spaces
-                .get(index)
-                .or(self.spaces.last())
-                .map(|space| space.id.clone());
+        let WasActive = self.ActiveSpace().is_some_and(|Space| Space.Id == Id);
+        self.Spaces.remove(Index);
+        if self.Spaces.is_empty() {
+            self.AddSpace(View::Attention);
+        } else if WasActive {
+            self.Active = self
+                .Spaces
+                .get(Index)
+                .or(self.Spaces.last())
+                .map(|Space| Space.Id.clone());
         }
     }
     /// Moves focus to the nearest pane in a direction within the selected tab.
-    pub fn focusToward(&mut self, nav: NavDirection, area: Rect) {
-        let Some(tab) = self.activeTabMut() else {
+    pub fn FocusToward(&mut self, Nav: NavDirection, Area: Rect) {
+        let Some(Tab) = self.ActiveTabMut() else {
             return;
         };
-        let panes = tab.layout.panes(area);
-        let Some(focused) = panes.iter().find(|pane| pane.isFocused) else {
+        let Panes = Tab.Layout.Panes(Area);
+        let Some(Focused) = Panes.iter().find(|Pane| Pane.IsFocused) else {
             return;
         };
-        if let Some(target) = findInDirection(focused, nav, &panes) {
-            tab.layout.focusPane(target);
+        if let Some(Target) = FindInDirection(Focused, Nav, &Panes) {
+            Tab.Layout.FocusPane(Target);
         }
     }
     /// The tabs of the selected space the tab list shows: the ones not put away.
-    pub fn listedTabs(&self) -> Vec<&Tab> {
-        match self.activeSpace() {
-            Some(space) => space
-                .tabs
+    pub fn ListedTabs(&self) -> Vec<&Tab> {
+        match self.ActiveSpace() {
+            Some(Space) => Space
+                .Tabs
                 .iter()
-                .filter(|tab| tab.settled.is_none())
+                .filter(|Tab| Tab.Settled.is_none())
                 .collect(),
             None => Vec::new(),
         }
     }
     /// Selects the listed tab `offset` places from the selected one.
-    pub fn cycleTab(&mut self, offset: isize) {
-        let listed: Vec<String> = self.listedTabs().iter().map(|tab| tab.id.clone()).collect();
-        let Some(current) = self.activeTab().map(|tab| tab.id.clone()) else {
+    pub fn CycleTab(&mut self, Offset: isize) {
+        let Listed: Vec<String> = self.ListedTabs().iter().map(|Tab| Tab.Id.clone()).collect();
+        let Some(Current) = self.ActiveTab().map(|Tab| Tab.Id.clone()) else {
             return;
         };
-        let Some(position) = listed.iter().position(|id| *id == current) else {
-            if let Some(first) = listed.first() {
-                self.selectTab(&first.clone());
+        let Some(Position) = Listed.iter().position(|Id| *Id == Current) else {
+            if let Some(First) = Listed.first() {
+                self.SelectTab(&First.clone());
             }
             return;
         };
-        let count = listed.len() as isize;
-        let next = (position as isize + offset).rem_euclid(count) as usize;
-        self.selectTab(&listed[next]);
+        let Count = Listed.len() as isize;
+        let Next = (Position as isize + Offset).rem_euclid(Count) as usize;
+        self.SelectTab(&Listed[Next]);
     }
     /// Selects the space `offset` places from the selected one.
-    pub fn cycleSpace(&mut self, offset: isize) {
-        let Some(current) = self.activeSpace().map(|space| space.id.clone()) else {
+    pub fn CycleSpace(&mut self, Offset: isize) {
+        let Some(Current) = self.ActiveSpace().map(|Space| Space.Id.clone()) else {
             return;
         };
-        let position = self
-            .spaces
+        let Position = self
+            .Spaces
             .iter()
-            .position(|space| space.id == current)
+            .position(|Space| Space.Id == Current)
             .expect("the selected space exists");
-        let count = self.spaces.len() as isize;
-        let next = (position as isize + offset).rem_euclid(count) as usize;
-        self.active = Some(self.spaces[next].id.clone());
+        let Count = self.Spaces.len() as isize;
+        let Next = (Position as isize + Offset).rem_euclid(Count) as usize;
+        self.Active = Some(self.Spaces[Next].Id.clone());
     }
     /// Selects a tab and its space. Shown again, a settled tab is back.
-    pub fn selectTab(&mut self, id: &str) -> bool {
-        let Some(space) = self.spaces.iter_mut().find(|space| space.tab(id).is_some()) else {
+    pub fn SelectTab(&mut self, Id: &str) -> bool {
+        let Some(Space) = self.Spaces.iter_mut().find(|Space| Space.Tab(Id).is_some()) else {
             return false;
         };
-        space.active = Some(id.into());
-        self.active = Some(space.id.clone());
-        self.unsettle(id);
+        Space.Active = Some(Id.into());
+        self.Active = Some(Space.Id.clone());
+        self.Unsettle(Id);
         true
     }
     /// Puts a tab away. The shown one hands over to the next listed tab of its
     /// space, if there is one.
-    pub fn settle(&mut self, id: &str, now: u64) -> bool {
-        let Some(tab) = self.tabMut(id) else {
+    pub fn Settle(&mut self, Id: &str, Now: u64) -> bool {
+        let Some(Tab) = self.TabMut(Id) else {
             return false;
         };
-        tab.settled = Some(now);
-        let Some(space) = self.spaces.iter_mut().find(|space| space.tab(id).is_some()) else {
+        Tab.Settled = Some(Now);
+        let Some(Space) = self.Spaces.iter_mut().find(|Space| Space.Tab(Id).is_some()) else {
             return true;
         };
-        if space.activeTab().is_some_and(|tab| tab.id == id) {
-            let position = space
-                .tabs
+        if Space.ActiveTab().is_some_and(|Tab| Tab.Id == Id) {
+            let Position = Space
+                .Tabs
                 .iter()
-                .position(|tab| tab.id == id)
+                .position(|Tab| Tab.Id == Id)
                 .expect("the space holds the tab");
-            let count = space.tabs.len();
-            if let Some(next) = (1..count)
-                .map(|offset| &space.tabs[(position + offset) % count])
-                .find(|tab| tab.settled.is_none())
+            let Count = Space.Tabs.len();
+            if let Some(Next) = (1..Count)
+                .map(|Offset| &Space.Tabs[(Position + Offset) % Count])
+                .find(|Tab| Tab.Settled.is_none())
             {
-                space.active = Some(next.id.clone());
+                Space.Active = Some(Next.Id.clone());
             }
         }
         true
     }
-    pub fn unsettle(&mut self, id: &str) -> bool {
-        self.tabMut(id)
-            .is_some_and(|tab| tab.settled.take().is_some())
+    pub fn Unsettle(&mut self, Id: &str) -> bool {
+        self.TabMut(Id)
+            .is_some_and(|Tab| Tab.Settled.take().is_some())
     }
     /// The pane showing an item's subject: its space, tab and pane.
-    pub fn locate(&self, subject: &AttentionSubject) -> Option<(String, String, PaneId)> {
+    pub fn Locate(&self, Subject: &AttentionSubject) -> Option<(String, String, PaneId)> {
         // A pane of the object itself beats one of its Session's conversation.
-        let mut best: Option<(String, String, PaneId, bool)> = None;
-        for space in &self.spaces {
-            for tab in &space.tabs {
-                for (pane, view) in &tab.views {
-                    if !view.shows(subject) {
+        let mut Best: Option<(String, String, PaneId, bool)> = None;
+        for Space in &self.Spaces {
+            for Tab in &Space.Tabs {
+                for (Pane, View) in &Tab.Views {
+                    if !View.Shows(Subject) {
                         continue;
                     }
-                    let exact = !matches!(view, View::Session { .. });
-                    if best.as_ref().is_none_or(|found| exact && !found.3) {
-                        best = Some((space.id.clone(), tab.id.clone(), *pane, exact));
+                    let Exact = !matches!(View, View::Session { .. });
+                    if Best.as_ref().is_none_or(|Found| Exact && !Found.3) {
+                        Best = Some((Space.Id.clone(), Tab.Id.clone(), *Pane, Exact));
                     }
                 }
             }
         }
-        best.map(|(space, tab, pane, _)| (space, tab, pane))
+        Best.map(|(Space, Tab, Pane, _)| (Space, Tab, Pane))
     }
     /// Jumps to the pane showing an item's subject; without one, a new pane
     /// of the selected tab shows it.
-    pub fn jump(&mut self, subject: &AttentionSubject) {
-        if let Some((_, tab, pane)) = self.locate(subject) {
-            self.selectTab(&tab);
-            if let Some(tab) = self.tabMut(&tab) {
-                tab.layout.focusPane(pane);
+    pub fn Jump(&mut self, Subject: &AttentionSubject) {
+        if let Some((_, Tab, Pane)) = self.Locate(Subject) {
+            self.SelectTab(&Tab);
+            if let Some(Tab) = self.TabMut(&Tab) {
+                Tab.Layout.FocusPane(Pane);
             }
             return;
         }
-        self.split(Direction::Horizontal, View::of(subject));
+        self.Split(Direction::Horizontal, View::Of(Subject));
     }
     /// The most urgent kind among the items of the Sessions a tab shows.
-    pub fn rollup(tab: &Tab, items: &[AttentionItem]) -> Option<AttentionKind> {
-        let sessions: Vec<&str> = tab.sessions().collect();
-        items
+    pub fn Rollup(Tab: &Tab, Items: &[AttentionItem]) -> Option<AttentionKind> {
+        let Sessions: Vec<&str> = Tab.Sessions().collect();
+        Items
             .iter()
-            .filter(|item| {
-                item.subject
-                    .sessionId
+            .filter(|Item| {
+                Item.Subject
+                    .SessionId
                     .as_deref()
-                    .is_some_and(|session| sessions.contains(&session))
+                    .is_some_and(|Session| Sessions.contains(&Session))
             })
-            .map(|item| item.kind.clone())
-            .max_by_key(priority)
+            .map(|Item| Item.Kind.clone())
+            .max_by_key(Priority)
     }
     /// Brings back every settled tab that shows a Session with an item that
     /// needs the person. Returns whether any came back.
-    pub fn recall(&mut self, items: &[AttentionItem]) -> bool {
-        let urgent: Vec<&str> = items
+    pub fn Recall(&mut self, Items: &[AttentionItem]) -> bool {
+        let Urgent: Vec<&str> = Items
             .iter()
-            .filter(|item| needsPerson(&item.kind))
-            .filter_map(|item| item.subject.sessionId.as_deref())
+            .filter(|Item| NeedsPerson(&Item.Kind))
+            .filter_map(|Item| Item.Subject.SessionId.as_deref())
             .collect();
-        let mut recalled = false;
-        for tab in self
-            .spaces
+        let mut Recalled = false;
+        for Tab in self
+            .Spaces
             .iter_mut()
-            .flat_map(|space| space.tabs.iter_mut())
+            .flat_map(|Space| Space.Tabs.iter_mut())
         {
-            if tab.settled.is_some() && tab.sessions().any(|session| urgent.contains(&session)) {
-                tab.settled = None;
-                recalled = true;
+            if Tab.Settled.is_some() && Tab.Sessions().any(|Session| Urgent.contains(&Session)) {
+                Tab.Settled = None;
+                Recalled = true;
             }
         }
-        recalled
+        Recalled
     }
 }

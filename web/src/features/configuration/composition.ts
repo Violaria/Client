@@ -9,7 +9,7 @@ import { declaredToolName } from '../conversation/nativeTools.ts';
 
 /** A gateway target whose calls the usage ledger counts. */
 export interface Target {
-  kind: 'model' | 'capability';
+  kind: 'Model' | 'Capability';
   id: string;
 }
 export type ArmKind =
@@ -97,97 +97,97 @@ export type Configs = Partial<Record<string, readonly unknown[]>>;
 
 /** The published version a reference names, else the latest version of that ID. */
 export function resolve(configs: Configs, kind: string, ref: unknown): Data | undefined {
-  const id = object(ref) ? ref.id : typeof ref === 'string' ? ref : undefined;
+  const id = object(ref) ? ref.Id : typeof ref === 'string' ? ref : undefined;
   if (typeof id !== 'string') return undefined;
-  const versions = (configs[kind] ?? []).filter((item): item is Data => object(item) && item.id === id);
+  const versions = (configs[kind] ?? []).filter((item): item is Data => object(item) && item.Id === id);
   if (!versions.length) return undefined;
-  const revision = object(ref) ? ref.revision : undefined;
+  const revision = object(ref) ? ref.Revision : undefined;
   return (
-    versions.find((item) => item.revision === revision) ??
-    versions.reduce((top, item) => (Number(item.revision) > Number(top.revision) ? item : top))
+    versions.find((item) => item.Revision === revision) ??
+    versions.reduce((top, item) => (Number(item.Revision) > Number(top.Revision) ? item : top))
   );
 }
 const idOf = (ref: unknown): string | undefined =>
-  object(ref) && typeof ref.id === 'string' ? ref.id : typeof ref === 'string' ? ref : undefined;
+  object(ref) && typeof ref.Id === 'string' ? ref.Id : typeof ref === 'string' ? ref : undefined;
 const entries = (value: unknown): [string, unknown][] => (object(value) ? Object.entries(value) : []);
 
 export const TOOL_GROUPS = [
-  'files',
-  'execution',
-  'capabilities',
-  'memory',
-  'agents',
-  'schedule',
-  'web',
-  'other',
+  'Files',
+  'Execution',
+  'Capabilities',
+  'Memory',
+  'Agents',
+  'Schedule',
+  'Web',
+  'Other',
 ] as const;
 export type ToolGroup = (typeof TOOL_GROUPS)[number];
 export function toolGroup(name: string): ToolGroup {
-  if (['Read', 'InspectFile', 'Write', 'Edit', 'Glob', 'Grep'].includes(name)) return 'files';
-  if (name === 'Exec' || /Job$/.test(name)) return 'execution';
-  if (name === 'CallCapability') return 'capabilities';
-  if (name.startsWith('Memory')) return 'memory';
-  if (name.startsWith('Agent')) return 'agents';
-  if (name.startsWith('Cron')) return 'schedule';
-  if (name.startsWith('Web')) return 'web';
-  return 'other';
+  if (['Read', 'InspectFile', 'Write', 'Edit', 'Glob', 'Grep'].includes(name)) return 'Files';
+  if (name === 'Exec' || /Job$/.test(name)) return 'Execution';
+  if (name === 'CallCapability') return 'Capabilities';
+  if (name.startsWith('Memory')) return 'Memory';
+  if (name.startsWith('Agent')) return 'Agents';
+  if (name.startsWith('Cron')) return 'Schedule';
+  if (name.startsWith('Web')) return 'Web';
+  return 'Other';
 }
 
 /** A model binding's instance and model, as an arm continues to them. */
 function modelBinding(configs: Configs, ref: unknown) {
-  const binding = resolve(configs, 'bindings', ref);
+  const binding = resolve(configs, 'Bindings', ref);
   const id = idOf(ref);
   return {
     missing: !binding,
     ...(id
       ? {
-          binding: { kind: 'bindings', id, ...modelName(binding?.providerModel) },
-          target: { kind: 'model', id } as Target,
+          binding: { kind: 'Bindings', id, ...modelName(binding?.ProviderModel) },
+          target: { kind: 'Model', id } as Target,
         }
       : {}),
     ...instanceOf(binding),
   };
 }
 function capabilityBinding(configs: Configs, ref: unknown) {
-  const binding = resolve(configs, 'capabilityBindings', ref);
+  const binding = resolve(configs, 'CapabilityBindings', ref);
   const id = idOf(ref);
   return {
     missing: !binding,
     ...(id
       ? {
-          binding: { kind: 'capabilityBindings', id, ...modelName(binding?.model) },
-          target: { kind: 'capability', id } as Target,
+          binding: { kind: 'CapabilityBindings', id, ...modelName(binding?.Model) },
+          target: { kind: 'Capability', id } as Target,
         }
       : {}),
-    ...(binding && idOf(binding.capability) ? { detail: idOf(binding.capability)! } : {}),
+    ...(binding && idOf(binding.Capability) ? { detail: idOf(binding.Capability)! } : {}),
     ...instanceOf(binding),
   };
 }
 const modelName = (model: unknown) => (typeof model === 'string' ? { model } : {});
 const instanceOf = (binding: Data | undefined) => {
-  const id = idOf(binding?.instance);
+  const id = idOf(binding?.Instance);
   return {
     ...(id ? { instance: id } : {}),
-    ...(typeof binding?.driver === 'string' ? { driver: binding.driver } : {}),
+    ...(typeof binding?.Driver === 'string' ? { driver: binding.Driver } : {}),
   };
 };
 
 /** The model a route serves first: the lowest priority value, then the candidate ID. */
 function firstModel(route: Data | undefined): unknown {
-  const models = (Array.isArray(route?.candidates) ? route.candidates : [])
-    .filter((c): c is Data => object(c) && object(c.target) && c.target.kind === 'model')
-    .sort((a, b) => Number(a.priority) - Number(b.priority) || String(a.id).localeCompare(String(b.id)));
-  return object(models[0]?.target) ? models[0].target.reference : undefined;
+  const models = (Array.isArray(route?.Candidates) ? route.Candidates : [])
+    .filter((c): c is Data => object(c) && object(c.Target) && c.Target.Kind === 'Model')
+    .sort((a, b) => Number(a.Priority) - Number(b.Priority) || String(a.Id).localeCompare(String(b.Id)));
+  return object(models[0]?.Target) ? models[0].Target.Reference : undefined;
 }
 
 export function compose(recipe: Data, configs: Configs): Composition {
-  const own = idOf(recipe.modelRoute);
+  const own = idOf(recipe.ModelRoute);
   const main = modelBinding(
     configs,
-    own ? firstModel(resolve(configs, 'routes', recipe.modelRoute)) : recipe.modelBinding,
+    own ? firstModel(resolve(configs, 'Routes', recipe.ModelRoute)) : recipe.ModelBinding,
   );
   const selected =
-    object(recipe.modelSelection) && Array.isArray(recipe.modelSelection.routes) ? recipe.modelSelection.routes : [];
+    object(recipe.ModelSelection) && Array.isArray(recipe.ModelSelection.Routes) ? recipe.ModelSelection.Routes : [];
   const body: Body = {
     missing: main.missing,
     ...(own ? { route: own } : {}),
@@ -199,7 +199,7 @@ export function compose(recipe: Data, configs: Configs): Composition {
     ...(main.driver ? { driver: main.driver } : {}),
   };
   body.alternatives = body.switchable.map((route) => {
-    const b = modelBinding(configs, firstModel(resolve(configs, 'routes', route)));
+    const b = modelBinding(configs, firstModel(resolve(configs, 'Routes', route)));
     return {
       route,
       missing: b.missing,
@@ -208,11 +208,11 @@ export function compose(recipe: Data, configs: Configs): Composition {
     };
   });
   const arms: Arm[] = [];
-  for (const [alias, ref] of entries(recipe.modelBindings)) {
+  for (const [alias, ref] of entries(recipe.ModelBindings)) {
     const b = modelBinding(configs, ref);
     arms.push({ key: `model:${alias}`, kind: 'model', label: alias, ...b, ...(b.binding ? { opens: b.binding } : {}) });
   }
-  for (const [alias, ref] of entries(recipe.capabilityBindings)) {
+  for (const [alias, ref] of entries(recipe.CapabilityBindings)) {
     const b = capabilityBinding(configs, ref);
     arms.push({
       key: `capability:${alias}`,
@@ -222,42 +222,42 @@ export function compose(recipe: Data, configs: Configs): Composition {
       ...(b.binding ? { opens: b.binding } : {}),
     });
   }
-  const memory = object(recipe.sourceMemory) ? recipe.sourceMemory.bindings : undefined;
+  const memory = object(recipe.SourceMemory) ? recipe.SourceMemory.Bindings : undefined;
   for (const [name, binding] of entries(memory)) {
     if (!object(binding)) continue;
-    const archive = idOf(binding.archive);
-    const plan = object(binding.recall) && object(binding.recall.plan) ? binding.recall.plan : undefined;
-    const rerank = plan?.rerank ? capabilityBinding(configs, plan.rerank) : undefined;
+    const archive = idOf(binding.Archive);
+    const plan = object(binding.Recall) && object(binding.Recall.Plan) ? binding.Recall.Plan : undefined;
+    const rerank = plan?.Rerank ? capabilityBinding(configs, plan.Rerank) : undefined;
     arms.push({
       key: `sourceMemory:${name}`,
       kind: 'sourceMemory',
       label: name,
-      ...(archive ? { detail: archive, opens: { kind: 'memoryArchives', id: archive } } : {}),
-      missing: !resolve(configs, 'memoryArchives', binding.archive) || !!rerank?.missing,
+      ...(archive ? { detail: archive, opens: { kind: 'MemoryArchives', id: archive } } : {}),
+      missing: !resolve(configs, 'MemoryArchives', binding.Archive) || !!rerank?.missing,
       ...(rerank?.binding ? { binding: rerank.binding, target: rerank.target! } : {}),
       ...(rerank?.instance ? { instance: rerank.instance } : {}),
       ...(rerank?.driver ? { driver: rerank.driver } : {}),
     });
   }
-  const spaces = object(recipe.memory) ? recipe.memory.bindings : undefined;
+  const spaces = object(recipe.Memory) ? recipe.Memory.Bindings : undefined;
   for (const [name, binding] of entries(spaces)) {
-    const space = object(binding) ? idOf(binding.space) : undefined;
+    const space = object(binding) ? idOf(binding.Space) : undefined;
     arms.push({
       key: `memory:${name}`,
       kind: 'memory',
       label: name,
-      missing: !object(binding) || !resolve(configs, 'memorySpaces', binding.space),
-      ...(space ? { detail: space, opens: { kind: 'memorySpaces', id: space } } : {}),
+      missing: !object(binding) || !resolve(configs, 'MemorySpaces', binding.Space),
+      ...(space ? { detail: space, opens: { kind: 'MemorySpaces', id: space } } : {}),
     });
   }
-  const roles = object(recipe.agents) ? recipe.agents.bindings : undefined;
+  const roles = object(recipe.Agents) ? recipe.Agents.Bindings : undefined;
   for (const [alias, ref] of entries(roles)) {
-    const role = resolve(configs, 'agents', ref);
+    const role = resolve(configs, 'Agents', ref);
     const id = idOf(ref);
     const b = role
       ? modelBinding(
           configs,
-          role.modelRoute ? firstModel(resolve(configs, 'routes', role.modelRoute)) : role.modelBinding,
+          role.ModelRoute ? firstModel(resolve(configs, 'Routes', role.ModelRoute)) : role.ModelBinding,
         )
       : undefined;
     arms.push({
@@ -265,7 +265,7 @@ export function compose(recipe: Data, configs: Configs): Composition {
       kind: 'agent',
       label: alias,
       missing: !role || !!b?.missing,
-      ...(id ? { detail: id, opens: { kind: 'agents', id } } : {}),
+      ...(id ? { detail: id, opens: { kind: 'Agents', id } } : {}),
       ...(b?.binding ? { binding: b.binding } : {}),
       ...(b?.instance ? { instance: b.instance } : {}),
       ...(b?.driver ? { driver: b.driver } : {}),
@@ -283,15 +283,15 @@ export function compose(recipe: Data, configs: Configs): Composition {
       });
     }
   };
-  named(recipe.workflowBindings, 'workflow', 'workflows');
-  named(recipe.skillBindings, 'skill', 'skills');
-  named(object(recipe.research) ? recipe.research.search : undefined, 'search', 'searchRecipes');
+  named(recipe.WorkflowBindings, 'workflow', 'Workflows');
+  named(recipe.SkillBindings, 'skill', 'Skills');
+  named(object(recipe.Research) ? recipe.Research.Search : undefined, 'search', 'SearchRecipes');
   const allowed =
-    object(recipe.permissions) && Array.isArray(recipe.permissions.allowedTools) ? recipe.permissions.allowedTools : [];
+    object(recipe.Permissions) && Array.isArray(recipe.Permissions.AllowedTools) ? recipe.Permissions.AllowedTools : [];
   const tools = allowed.filter((t): t is string => typeof t === 'string');
   if (tools.length)
     arms.push({
-      key: 'tools',
+      key: 'Tools',
       kind: 'tools',
       label: String(tools.length),
       tools: TOOL_GROUPS.map((group) => ({ group, names: tools.filter((t) => toolGroup(t) === group) })).filter(
@@ -301,21 +301,21 @@ export function compose(recipe: Data, configs: Configs): Composition {
 
   // The provider tools the primary model declares; each needs a grant in the Recipe.
   const primary = own
-    ? resolve(configs, 'bindings', firstModel(resolve(configs, 'routes', recipe.modelRoute)))
-    : resolve(configs, 'bindings', recipe.modelBinding);
+    ? resolve(configs, 'Bindings', firstModel(resolve(configs, 'Routes', recipe.ModelRoute)))
+    : resolve(configs, 'Bindings', recipe.ModelBinding);
   const declared = (
-    object(primary?.parameters) && Array.isArray(primary.parameters.tools) ? primary.parameters.tools : []
+    object(primary?.Parameters) && Array.isArray(primary.Parameters.tools) ? primary.Parameters.tools : []
   )
     .map(declaredToolName)
     .filter((name): name is string => !!name);
   if (declared.length) {
     const driver =
-      typeof primary?.driver === 'string' ? primary.driver : resolve(configs, 'instances', primary?.instance)?.driver;
+      typeof primary?.Driver === 'string' ? primary.Driver : resolve(configs, 'Instances', primary?.Instance)?.Driver;
     const grants =
-      object(recipe.permissions) && Array.isArray(recipe.permissions.nativeTools) ? recipe.permissions.nativeTools : [];
+      object(recipe.Permissions) && Array.isArray(recipe.Permissions.NativeTools) ? recipe.Permissions.NativeTools : [];
     const providerTools = declared.map((name) => ({
       name,
-      granted: grants.some((g) => object(g) && g.tool === name && (driver === undefined || g.driver === driver)),
+      granted: grants.some((g) => object(g) && g.Tool === name && (driver === undefined || g.Driver === driver)),
     }));
     arms.push({
       key: 'providerTools',
@@ -332,14 +332,14 @@ export function compose(recipe: Data, configs: Configs): Composition {
   const order = [body.instance, ...arms.map((a) => a.instance)].filter((id): id is string => !!id);
   const shelves: Shelf[] = [];
   for (const id of new Set(order)) {
-    const config = resolve(configs, 'instances', id);
-    const group = typeof config?.resourceGroup === 'string' ? config.resourceGroup : id;
+    const config = resolve(configs, 'Instances', id);
+    const group = typeof config?.ResourceGroup === 'string' ? config.ResourceGroup : id;
     const node: InstanceNode = {
       id,
-      name: instanceName(config ?? { id }).label,
-      revision: Number(config?.revision ?? 0),
-      driver: typeof config?.driver === 'string' ? config.driver : '',
-      endpoint: typeof config?.endpoint === 'string' ? config.endpoint : '',
+      name: instanceName(config ?? { Id: id }).label,
+      revision: Number(config?.Revision ?? 0),
+      driver: typeof config?.Driver === 'string' ? config.Driver : '',
+      endpoint: typeof config?.Endpoint === 'string' ? config.Endpoint : '',
       group,
     };
     const shelf = shelves.find((s) => s.group === group);
@@ -400,14 +400,14 @@ export const targetKey = (target: Target) => `${target.kind}:${target.id}`;
 /** Counts distinct calls of usage-ledger attempts per decision target. */
 export function countCalls(items: readonly unknown[], into: Calls = new Map(), seen = new Set<string>()): Calls {
   for (const item of items) {
-    if (!object(item) || !object(item.attempt) || !object(item.call)) continue;
-    const decision = item.attempt.decision;
-    const target = object(decision) && object(decision.target) ? decision.target.target : undefined;
-    if (!object(target) || (target.kind !== 'model' && target.kind !== 'capability')) continue;
-    const id = idOf(target.reference);
-    const call = item.call.callId;
+    if (!object(item) || !object(item.Attempt) || !object(item.Call)) continue;
+    const decision = item.Attempt.Decision;
+    const target = object(decision) && object(decision.Target) ? decision.Target.Target : undefined;
+    if (!object(target) || (target.Kind !== 'Model' && target.Kind !== 'Capability')) continue;
+    const id = idOf(target.Reference);
+    const call = item.Call.CallId;
     if (!id || typeof call !== 'string') continue;
-    const key = targetKey({ kind: target.kind, id });
+    const key = targetKey({ kind: target.Kind, id });
     if (seen.has(`${key}\u0000${call}`)) continue;
     seen.add(`${key}\u0000${call}`);
     into.set(key, (into.get(key) ?? 0) + 1);

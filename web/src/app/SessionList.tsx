@@ -36,35 +36,35 @@ export function SessionList({
   const [trees, setTrees] = useState(false);
   // The newest first.
   const sessions = [...(archived ? app.archivedSessions : app.sessions)].sort((left, right) =>
-    right.createdAt.localeCompare(left.createdAt),
+    right.CreatedAt.localeCompare(left.CreatedAt),
   );
-  const marks = new Map(sessionActivity(activity).map((item) => [item.subject.sessionId, item.kind]));
+  const marks = new Map(sessionActivity(activity).map((item) => [item.Subject.SessionId, item.Kind]));
   const row = (session: SessionView) => (
     <SessionRow
-      key={session.id}
+      key={session.Id}
       api={api}
       session={session}
-      selected={selected === session.id}
-      mark={marks.get(session.id)}
-      currentTitle={session.name ?? (app.snapshot?.session.id === session.id ? conversationTitle(app.snapshot) : '')}
+      selected={selected === session.Id}
+      mark={marks.get(session.Id)}
+      currentTitle={session.Name ?? (app.snapshot?.Session.Id === session.Id ? conversationTitle(app.snapshot) : '')}
       t={t}
       choose={choose}
     />
   );
   const projects = new Map<string, SessionView[]>();
   for (const session of sessions)
-    projects.set(session.workspaceId, [...(projects.get(session.workspaceId) ?? []), session]);
+    projects.set(session.WorkspaceId, [...(projects.get(session.WorkspaceId) ?? []), session]);
   // The last part of a folder's path names it.
   const heading = ([first]: SessionView[]) =>
-    first!.folder?.folder.path.split(/[\\/]/).findLast(Boolean) ?? place(first!);
+    first!.Folder?.Folder.Path.split(/[\\/]/).findLast(Boolean) ?? place(first!);
   // The project of the open Session is unfolded; with none open, that of the newest.
-  const current = (sessions.find((session) => session.id === selected) ?? sessions[0])?.workspaceId;
+  const current = (sessions.find((session) => session.Id === selected) ?? sessions[0])?.WorkspaceId;
   return (
     <aside className="sidebar" hidden={hidden} id={id}>
       <div className="section-head">
         <h2>{archived ? t('archivedSessions') : t('sessions')}</h2>
         <div className="head-actions">
-          {api.holds('sessions:write') && (
+          {api.holds('Sessions:Write') && (
             <button
               type="button"
               className="icon-button"
@@ -80,15 +80,15 @@ export function SessionList({
             label={t('sessionActions')}
             content={
               <>
-                {supports(api, 'sessionArchive') && (
+                {supports(api, 'SessionArchive') && (
                   <button onClick={() => setArchived(!archived)}>
                     {archived ? t('sessions') : t('archivedSessions')}
                   </button>
                 )}
-                {workspace && api.holds('sessions:read') && (
+                {workspace && api.holds('Sessions:Read') && (
                   <button onClick={() => setTrees(true)}>{t('worktrees')}</button>
                 )}
-                {supports(api, 'attentionView') && <button onClick={arrange}>{t('workbenchToolbar')}</button>}
+                {supports(api, 'AttentionView') && <button onClick={arrange}>{t('workbenchToolbar')}</button>}
                 <button onClick={() => void app.action(app.refresh)}>{t('refresh')}</button>
               </>
             }

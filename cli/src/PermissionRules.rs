@@ -10,101 +10,101 @@ use ArmillaryProtocol::{PermissionRule, PermissionRuleCreate, PermissionRuleList
 use clap::ArgMatches;
 use serde_json::Value;
 
-pub async fn execute(client: &ClientPort, args: &ArgMatches) -> Result<Value> {
-    match args.subcommand() {
-        Some(("list", _)) => (),
-        Some(("allow", args)) => {
-            let request = PermissionRuleCreate {
-                rule: rule(args)?,
-                workspaceId: text(args, "workspace").unwrap_or_default().into(),
-                sessionId: text(args, "session").map(str::to_owned),
+pub async fn Execute(Client: &ClientPort, Args: &ArgMatches) -> Result<Value> {
+    match Args.subcommand() {
+        Some(("List", _)) => (),
+        Some(("Allow", Args)) => {
+            let Request = PermissionRuleCreate {
+                Rule: Rule(Args)?,
+                WorkspaceId: Text(Args, "Workspace").unwrap_or_default().into(),
+                SessionId: Text(Args, "Session").map(str::to_owned),
             };
-            client
-                .request(Command::Host(HostCommand::AddPermissionRule(Box::new(
-                    request,
+            Client
+                .Request(Command::Host(HostCommand::AddPermissionRule(Box::new(
+                    Request,
                 ))))
                 .await?;
         }
-        Some(("remove", args)) => {
-            let id = text(args, "rule").unwrap_or_default().to_owned();
-            client
-                .request(Command::Host(HostCommand::RemovePermissionRule(id)))
+        Some(("Remove", Args)) => {
+            let Id = Text(Args, "Rule").unwrap_or_default().to_owned();
+            Client
+                .Request(Command::Host(HostCommand::RemovePermissionRule(Id)))
                 .await?;
         }
-        _ => return Err(Failure::new("argument.command", "Unknown rule operation")),
+        _ => return Err(Failure::New("Argument.Command", "Unknown rule operation")),
     }
-    client
-        .request(Command::Host(HostCommand::PermissionRules))
+    Client
+        .Request(Command::Host(HostCommand::PermissionRules))
         .await
 }
-fn text<'a>(args: &'a ArgMatches, name: &str) -> Option<&'a str> {
-    args.get_one::<String>(name).map(String::as_str)
+fn Text<'a>(Args: &'a ArgMatches, Name: &str) -> Option<&'a str> {
+    Args.get_one::<String>(Name).map(String::as_str)
 }
 /// The rule the options describe. `--command` names a program and its
 /// arguments, separated by spaces.
-fn rule(args: &ArgMatches) -> Result<PermissionRule> {
-    let mut words = text(args, "command")
+fn Rule(Args: &ArgMatches) -> Result<PermissionRule> {
+    let mut Words = Text(Args, "Command")
         .unwrap_or_default()
         .split_whitespace()
         .map(str::to_owned);
-    let program = words.next();
-    let more = args.get_flag("more");
-    if args.contains_id("command") && program.is_none() {
-        return Err(Failure::new(
-            "permissionRule.invalid",
+    let Program = Words.next();
+    let More = Args.get_flag("More");
+    if Args.contains_id("Command") && Program.is_none() {
+        return Err(Failure::New(
+            "PermissionRule.Invalid",
             "The command is empty",
         ));
     }
     Ok(PermissionRule {
-        tool: text(args, "tool").unwrap_or_default().into(),
-        readOnly: args.get_flag("readOnly").then_some(true),
-        arguments: program.is_some().then(|| words.collect()),
-        more: (more && program.is_some()).then_some(true),
-        program,
-        path: text(args, "path").map(str::to_owned),
+        Tool: Text(Args, "Tool").unwrap_or_default().into(),
+        ReadOnly: Args.get_flag("ReadOnly").then_some(true),
+        Arguments: Program.is_some().then(|| Words.collect()),
+        More: (More && Program.is_some()).then_some(true),
+        Program,
+        Path: Text(Args, "Path").map(str::to_owned),
     })
 }
 /// What a rule covers, in words.
-pub fn label(rule: &PermissionRule, locale: &Locale) -> String {
-    if rule.readOnly == Some(true) {
-        return locale.t(M::PermissionRuleReadOnly);
+pub fn Label(Rule: &PermissionRule, Locale: &Locale) -> String {
+    if Rule.ReadOnly == Some(true) {
+        return Locale.T(M::PermissionRuleReadOnly);
     }
-    if let Some(program) = &rule.program {
-        let mut words = vec![program.clone()];
-        words.extend(rule.arguments.iter().flatten().map(|word| quoted(word)));
-        if rule.arguments.is_none() || rule.more == Some(true) {
-            words.push("…".into());
+    if let Some(Program) = &Rule.Program {
+        let mut Words = vec![Program.clone()];
+        Words.extend(Rule.Arguments.iter().flatten().map(|Word| Quoted(Word)));
+        if Rule.Arguments.is_none() || Rule.More == Some(true) {
+            Words.push("…".into());
         }
-        return words.join(" ");
+        return Words.join(" ");
     }
-    match &rule.path {
-        Some(path) => format!("{} {path}", rule.tool),
-        None => locale.t(M::PermissionRuleTool { tool: &rule.tool }),
+    match &Rule.Path {
+        Some(Path) => format!("{} {Path}", Rule.Tool),
+        None => Locale.T(M::PermissionRuleTool { Tool: &Rule.Tool }),
     }
 }
-fn quoted(word: &str) -> String {
-    let plain = !word.is_empty()
-        && word
+fn Quoted(Word: &str) -> String {
+    let Plain = !Word.is_empty()
+        && Word
             .chars()
-            .all(|c| c.is_alphanumeric() || "-_./:=@%+,".contains(c));
-    if plain {
-        word.into()
+            .all(|C| C.is_alphanumeric() || "-_./:=@%+,".contains(C));
+    if Plain {
+        Word.into()
     } else {
-        format!("'{}'", word.replace('\'', "'\\''"))
+        format!("'{}'", Word.replace('\'', "'\\''"))
     }
 }
 /// The rules a pending request suggests, in words.
-pub fn suggestions(approval: &Value, locale: &Locale) -> Result<Vec<String>> {
-    let Some(rules) = approval.get("suggestedRules") else {
+pub fn Suggestions(Approval: &Value, Locale: &Locale) -> Result<Vec<String>> {
+    let Some(Rules) = Approval.get("SuggestedRules") else {
         return Ok(vec![]);
     };
-    let rules: Vec<PermissionRule> = crate::Wire::decode(rules)?;
-    Ok(rules.iter().map(|rule| label(rule, locale)).collect())
+    let Rules: Vec<PermissionRule> = crate::Wire::Decode(Rules)?;
+    Ok(Rules.iter().map(|Rule| Label(Rule, Locale)).collect())
 }
-pub fn list(value: &Value) -> Result<PermissionRuleList> {
-    ArmillaryProtocol::ValidateDocument("PermissionRuleList", value)
-        .map_err(|reason| Failure::new("protocol.invalid", reason))?;
-    crate::Wire::decode(value)
+pub fn List(Value: &Value) -> Result<PermissionRuleList> {
+    ArmillaryProtocol::ValidateDocument("PermissionRuleList", Value)
+        .map_err(|Reason| Failure::New("Protocol.Invalid", Reason))?;
+    crate::Wire::Decode(Value)
 }
 
 #[cfg(test)]
@@ -112,25 +112,25 @@ mod Tests {
     use super::*;
 
     #[test]
-    fn rulesReadAsWhatTheyCover() {
-        let locale = Locale::new("zh-Hans");
-        for (value, text) in [
+    fn RulesReadAsWhatTheyCover() {
+        let Locale = Locale::New("zh-Hans");
+        for (Value, Text) in [
             (
-                serde_json::json!({"tool":"Exec","program":"cargo","arguments":["test"],"more":true}),
+                serde_json::json!({"Tool":"Exec","Program":"cargo","Arguments":["test"],"More":true}),
                 "cargo test …",
             ),
             (
-                serde_json::json!({"tool":"Exec","program":"rm","arguments":["-r","a b"]}),
+                serde_json::json!({"Tool":"Exec","Program":"rm","Arguments":["-r","a b"]}),
                 "rm -r 'a b'",
             ),
             (
-                serde_json::json!({"tool":"Edit","path":"src/**"}),
+                serde_json::json!({"Tool":"Edit","Path":"src/**"}),
                 "Edit src/**",
             ),
         ] {
             assert_eq!(
-                label(&serde_json::from_value(value).unwrap(), &locale),
-                text
+                Label(&serde_json::from_value(Value).unwrap(), &Locale),
+                Text
             );
         }
     }

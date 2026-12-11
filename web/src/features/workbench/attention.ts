@@ -5,7 +5,7 @@ import { route } from '../../routes.ts';
 import type { Route } from '../../routes.ts';
 
 /** Attention pages use the same byte budget as an event frame. */
-export const ATTENTION_PAGE_BYTES = ProtocolLimits.eventFrameBytes;
+export const ATTENTION_PAGE_BYTES = ProtocolLimits.EventFrameBytes;
 
 export async function readAttention(read: (target: Route) => Promise<unknown>, signal: AbortSignal) {
   const items = new Map<string, AttentionItem>();
@@ -15,19 +15,19 @@ export async function readAttention(read: (target: Route) => Promise<unknown>, s
   // Replay from the first page's cursor so concurrent changes arrive as events.
   do {
     signal.throwIfAborted();
-    const value = await read(route('listAttention', {}, after === undefined ? undefined : { after }));
+    const value = await read(route('ListAttention', {}, after === undefined ? undefined : { After: after }));
     validate('AttentionList', value);
     const page = value as AttentionList;
-    offset += ProtocolLimits.attentionPage;
+    offset += ProtocolLimits.AttentionPage;
     if (
-      page.items.length > ProtocolLimits.attentionPage ||
-      (page.next !== undefined && (page.items.length !== ProtocolLimits.attentionPage || page.next !== String(offset)))
+      page.Items.length > ProtocolLimits.AttentionPage ||
+      (page.Next !== undefined && (page.Items.length !== ProtocolLimits.AttentionPage || page.Next !== String(offset)))
     ) {
-      throw new Failure('protocol.invalid', 'Invalid attention page');
+      throw new Failure('Protocol.Invalid', 'Invalid attention page');
     }
-    cursor ??= page.cursor;
-    for (const item of page.items) items.set(item.id, item);
-    after = page.next;
+    cursor ??= page.Cursor;
+    for (const item of page.Items) items.set(item.Id, item);
+    after = page.Next;
   } while (after !== undefined);
   return { items: [...items.values()], cursor };
 }

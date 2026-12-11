@@ -1,27 +1,27 @@
 [
   {
-    "name": "TREE",
+    "name": "TreeDrawing",
     "files": [
       "tree.png"
     ],
     "detailed": false
   },
   {
-    "name": "STARGAZER",
+    "name": "StargazerDrawing",
     "files": [
       "stargazer.png"
     ],
     "detailed": false
   },
   {
-    "name": "WIZARD",
+    "name": "WizardDrawing",
     "files": [
       "wizard.png"
     ],
     "detailed": false
   },
   {
-    "name": "OWL",
+    "name": "OwlDrawing",
     "doc": "The tree with the owl in its crown, its eyes open and shut.",
     "files": [
       "treeOwl.png"
@@ -29,14 +29,14 @@
     "detailed": false
   },
   {
-    "name": "OWL_BLINKING",
+    "name": "OwlBlinkingDrawing",
     "files": [
       "treeOwlBlinking.png"
     ],
     "detailed": false
   },
   {
-    "name": "RABBIT",
+    "name": "RabbitDrawing",
     "doc": "The rabbit facing right: sitting, sitting with an ear folded, and in a leap.",
     "files": [
       "rabbit.png"
@@ -44,28 +44,28 @@
     "detailed": false
   },
   {
-    "name": "RABBIT_TWITCHING",
+    "name": "RabbitTwitchingDrawing",
     "files": [
       "rabbitTwitching.png"
     ],
     "detailed": false
   },
   {
-    "name": "RABBIT_LEAPING",
+    "name": "RabbitLeapingDrawing",
     "files": [
       "rabbitLeaping.png"
     ],
     "detailed": false
   },
   {
-    "name": "UFO",
+    "name": "UfoDrawing",
     "files": [
       "ufo.png"
     ],
     "detailed": false
   },
   {
-    "name": "DRAGON",
+    "name": "DragonFrames",
     "doc": "The dragon flying to the right, its wing through a stroke: raised, lowered and raised again.",
     "files": [
       "dragon.png"
@@ -74,21 +74,21 @@
     "detailed": false
   },
   {
-    "name": "ISLAND",
+    "name": "IslandDrawing",
     "files": [
       "island.png"
     ],
     "detailed": false
   },
   {
-    "name": "CHRISTMAS_TREE",
+    "name": "ChristmasTreeDrawing",
     "files": [
       "christmasTree.png"
     ],
     "detailed": false
   },
   {
-    "name": "SLEIGH_STRETCHED",
+    "name": "SleighStretchedDrawing",
     "doc": "Santa Claus in a sleigh drawn to the right by two reindeer, their legs stretched and gathered.",
     "files": [
       "sleighStretched.png"
@@ -96,70 +96,70 @@
     "detailed": false
   },
   {
-    "name": "SLEIGH_GATHERED",
+    "name": "SleighGatheredDrawing",
     "files": [
       "sleighGathered.png"
     ],
     "detailed": false
   },
   {
-    "name": "PUMPKIN_LANTERN",
+    "name": "PumpkinLanternDrawing",
     "files": [
       "pumpkinLantern.png"
     ],
     "detailed": false
   },
   {
-    "name": "BLACK_CAT",
+    "name": "BlackCatDrawing",
     "files": [
       "blackCat.png"
     ],
     "detailed": false
   },
   {
-    "name": "BATS",
+    "name": "BatsDrawing",
     "files": [
       "bats.png"
     ],
     "detailed": false
   },
   {
-    "name": "GHOST",
+    "name": "GhostDrawing",
     "files": [
       "ghost.png"
     ],
     "detailed": false
   },
   {
-    "name": "SKELETON",
+    "name": "SkeletonDrawing",
     "files": [
       "skeleton.png"
     ],
     "detailed": false
   },
   {
-    "name": "VAMPIRE",
+    "name": "VampireDrawing",
     "files": [
       "vampire.png"
     ],
     "detailed": false
   },
   {
-    "name": "WITCH",
+    "name": "WitchDrawing",
     "files": [
       "witch.png"
     ],
     "detailed": false
   },
   {
-    "name": "LIGHTHOUSE",
+    "name": "LighthouseDrawing",
     "files": [
       "lighthouse.png"
     ],
     "detailed": false
   },
   {
-    "name": "WINDMILL",
+    "name": "WindmillFrames",
     "files": [
       "windmill.png"
     ],
@@ -168,7 +168,7 @@
     "doc": "The windmill, its sails in the four places of a quarter turn."
   },
   {
-    "name": "WHALE",
+    "name": "WhaleFrames",
     "doc": "The sky whale swimming to the right: its front is still and its tail sways through the frames.",
     "files": [
       "whale.png"
@@ -177,77 +177,77 @@
     "detailed": false
   },
   {
-    "name": "HOT_AIR_BALLOON",
+    "name": "HotAirBalloonDrawing",
     "files": [
       "hotAirBalloon.png"
     ],
     "detailed": false
   },
   {
-    "name": "METEOR_SHOWER",
+    "name": "MeteorShowerDrawing",
     "files": [
       "meteorShower.png"
     ],
     "detailed": false
   },
   {
-    "name": "CAT",
+    "name": "CatDrawing",
     "files": [
       "cat.png"
     ],
     "detailed": false
   },
   {
-    "name": "DOG",
+    "name": "DogDrawing",
     "files": [
       "dog.png"
     ],
     "detailed": false
   },
   {
-    "name": "FIREWORKS_SMALL",
+    "name": "FireworksSmallDrawing",
     "files": [
       "fireworksSmall.png"
     ],
     "detailed": false
   },
   {
-    "name": "FIREWORKS",
+    "name": "FireworksDrawing",
     "files": [
       "fireworks.png"
     ],
     "detailed": false
   },
   {
-    "name": "EASTER_RABBIT",
+    "name": "EasterRabbitDrawing",
     "files": [
       "easterRabbit.png"
     ],
     "detailed": false
   },
   {
-    "name": "EASTER_RABBIT_TWITCHING",
+    "name": "EasterRabbitTwitchingDrawing",
     "files": [
       "easterRabbitTwitching.png"
     ],
     "detailed": false
   },
   {
-    "name": "EASTER_RABBIT_LEAPING",
+    "name": "EasterRabbitLeapingDrawing",
     "files": [
       "easterRabbitLeaping.png"
     ],
     "detailed": false
   },
   {
-    "name": "CLOWN",
+    "name": "ClownDrawing",
     "files": [
       "clown.png"
     ],
     "detailed": false
   },
   {
-    "name": "CLOUDS",
+    "name": "CloudDrawings",
     "doc": "The clouds; a cloud has no colour of its own.",
     "files": [
       "cloudWide.png",

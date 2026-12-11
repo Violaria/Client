@@ -6,35 +6,35 @@ import type { Api } from '../../api.ts';
 import { tableRoute } from '../../routes.ts';
 export type Operation = (typeof MemoryOperations)[number][0];
 /** The Session and the submission key a transient transfer or grant delivers to. One that names neither cannot be submitted. */
-export function transientDelivery(target: { sessionId?: string; submissionKey?: string }): {
+export function transientDelivery(target: { SessionId?: string; SubmissionKey?: string }): {
   session: string;
   key: string;
 } {
-  if (typeof target.sessionId !== 'string' || typeof target.submissionKey !== 'string') {
-    throw new Failure('protocol.invalid', 'Transient transfer names no Session or submission key');
+  if (typeof target.SessionId !== 'string' || typeof target.SubmissionKey !== 'string') {
+    throw new Failure('Protocol.Invalid', 'Transient transfer names no Session or submission key');
   }
-  return { session: target.sessionId, key: target.submissionKey };
+  return { session: target.SessionId, key: target.SubmissionKey };
 }
 export const defaultPlan = {
-  lexicalCandidates: 50,
-  denseCandidates: 0,
-  resultLimit: 20,
-  rankConstant: 60,
-  lexicalWeight: 1,
-  denseWeight: 0,
-  vectorFailure: 'error',
-  rerankFailure: 'error',
-  rerankCandidates: 0,
-  expandParent: true,
-  neighborChunks: 0,
-  maxEvidenceBytes: 8192,
+  LexicalCandidates: 50,
+  DenseCandidates: 0,
+  ResultLimit: 20,
+  RankConstant: 60,
+  LexicalWeight: 1,
+  DenseWeight: 0,
+  VectorFailure: 'Error',
+  RerankFailure: 'Error',
+  RerankCandidates: 0,
+  ExpandParent: true,
+  NeighborChunks: 0,
+  MaxEvidenceBytes: 8192,
 };
 /** Adds vector search, for an index that has vectors. */
 export const hybridPlan = {
   ...defaultPlan,
-  denseCandidates: 50,
-  denseWeight: 1,
-  vectorFailure: 'lexical',
+  DenseCandidates: 50,
+  DenseWeight: 1,
+  VectorFailure: 'Lexical',
 };
 /** A rebuild that states nothing follows the archive's own configuration. */
 export const defaultRebuild = {};
@@ -54,68 +54,68 @@ function localSpaces(value: unknown, authority: string): boolean {
   if (Array.isArray(value)) return value.every((v) => localSpaces(v, authority));
   if (value && typeof value === 'object') {
     const object = value as Data;
-    if (object.space?.authority !== undefined && object.space.authority !== authority) return false;
+    if (object.Space?.Authority !== undefined && object.Space.Authority !== authority) return false;
     return Object.values(object).every((v) => localSpaces(v, authority));
   }
   return true;
 }
 export function validateResponse(operation: Operation, input: Data, value: Data, authority: string): void {
   const grant = (v: Data) =>
-    same(v.archive, input.archive) &&
-    v.workspaceId === input.workspaceId &&
-    (v.definition.kind === 'export' ? v.definition.sourceSpace.authority : v.definition.destinationSpace.authority) ===
+    same(v.Archive, input.Archive) &&
+    v.WorkspaceId === input.WorkspaceId &&
+    (v.Definition.Kind === 'Export' ? v.Definition.SourceSpace.Authority : v.Definition.DestinationSpace.Authority) ===
       authority;
   let valid = true;
   switch (operation) {
-    case 'federation/identity':
-      valid = value.authority === authority;
+    case 'Federation/Identity':
+      valid = value.Authority === authority;
       break;
-    case 'federation/grants/create':
-      valid = grant(value) && same(value.definition, input.grant);
+    case 'Federation/Grants/Create':
+      valid = grant(value) && same(value.Definition, input.Grant);
       break;
-    case 'federation/grants/status':
-    case 'federation/grants/revoke':
-      valid = grant(value) && value.id === input.grantId;
+    case 'Federation/Grants/Status':
+    case 'Federation/Grants/Revoke':
+      valid = grant(value) && value.Id === input.GrantId;
       break;
-    case 'federation/grants/list':
-      valid = value.space.authority === authority && value.items.every(grant);
+    case 'Federation/Grants/List':
+      valid = value.Space.Authority === authority && value.Items.every(grant);
       break;
-    case 'federation/export':
+    case 'Federation/Export':
       valid =
-        value.identity.authority === authority &&
-        value.payload.sourceSpace.authority === authority &&
-        value.payload.exportId === input.grantId &&
-        value.payload.records.every((r: Data) =>
-          same((r.kind === 'active' ? r.document.version.source : r.source).space, value.payload.sourceSpace),
+        value.Identity.Authority === authority &&
+        value.Payload.SourceSpace.Authority === authority &&
+        value.Payload.ExportId === input.GrantId &&
+        value.Payload.Records.every((r: Data) =>
+          same((r.Kind === 'Active' ? r.Document.Version.Source : r.Source).Space, value.Payload.SourceSpace),
         );
       break;
-    case 'federation/receive': {
-      const p = input.packet.payload;
+    case 'Federation/Receive': {
+      const p = input.Packet.Payload;
       valid =
-        p.destinationSpace.authority === authority &&
-        value.grantId === p.grantId &&
-        value.exportId === p.exportId &&
-        value.sequence === p.sequence &&
-        value.mode === p.mode &&
-        value.items.every(
-          (i: Data) => same(i.origin.space, p.sourceSpace) && (!i.source || same(i.source.space, p.destinationSpace)),
+        p.DestinationSpace.Authority === authority &&
+        value.GrantId === p.GrantId &&
+        value.ExportId === p.ExportId &&
+        value.Sequence === p.Sequence &&
+        value.Mode === p.Mode &&
+        value.Items.every(
+          (i: Data) => same(i.Origin.Space, p.SourceSpace) && (!i.Source || same(i.Source.Space, p.DestinationSpace)),
         );
       break;
     }
     default:
       valid = localSpaces(value, authority);
-      if (operation === 'sources/import' || operation === 'sources/delete')
-        valid &&= value.source.sourceId === input.source.sourceId;
-      if (operation === 'sources/read') valid &&= !value.document || same(value.document.version.source, input.source);
-      if (operation === 'citations/read')
-        valid &&= !value.evidence || same(value.evidence.citation, input.read.citation);
-      if (operation === 'queries/status') valid &&= value.id === input.queryId;
-      if (operation === 'queries/page') valid &&= value.receipt.id === input.page.queryId;
-      if (operation.endsWith('/retry') || operation.endsWith('/cancel')) valid &&= value.id === input.lease.id;
-      if (operation === 'backfill')
-        valid &&= value.operationId === input.backfill.operationId && value.sessionId === input.backfill.sessionId;
+      if (operation === 'Sources/Import' || operation === 'Sources/Delete')
+        valid &&= value.Source.SourceId === input.Source.SourceId;
+      if (operation === 'Sources/Read') valid &&= !value.Document || same(value.Document.Version.Source, input.Source);
+      if (operation === 'Citations/Read')
+        valid &&= !value.Evidence || same(value.Evidence.Citation, input.Read.Citation);
+      if (operation === 'Queries/Status') valid &&= value.Id === input.QueryId;
+      if (operation === 'Queries/Page') valid &&= value.Receipt.Id === input.Page.QueryId;
+      if (operation.endsWith('/Retry') || operation.endsWith('/Cancel')) valid &&= value.Id === input.Lease.Id;
+      if (operation === 'Backfill')
+        valid &&= value.OperationId === input.Backfill.OperationId && value.SessionId === input.Backfill.SessionId;
   }
-  if (!valid) throw new Failure('protocol.identity', 'Memory response has a different authority, source or operation');
+  if (!valid) throw new Failure('Protocol.Identity', 'Memory response has a different authority, source or operation');
 }
 export class MemoryClient {
   readonly api: Api;
@@ -124,15 +124,15 @@ export class MemoryClient {
   }
   async call<T>(operation: Operation, input: MemoryArchiveAccess & Record<string, unknown>): Promise<T> {
     if (
-      !supports(this.api, 'sourceBackedMemory') ||
-      (operation.startsWith('federation/') && !supports(this.api, 'sourceMemoryFederation'))
+      !supports(this.api, 'SourceBackedMemory') ||
+      (operation.startsWith('Federation/') && !supports(this.api, 'SourceMemoryFederation'))
     )
-      throw new Failure('memory.unsupported', 'Host does not support this memory operation', true);
+      throw new Failure('Memory.Unsupported', 'Host does not support this memory operation', true);
     const contract = MemoryOperations.find((r) => r[0] === operation);
-    if (!contract) throw new Failure('memory.operationNotFound', 'Unknown operation', true);
+    if (!contract) throw new Failure('Memory.OperationNotFound', 'Unknown operation', true);
     validate(contract[1], input);
-    if (new TextEncoder().encode(JSON.stringify(input)).length > ProtocolLimits.memoryRequestBytes)
-      throw new Failure('request.tooLarge', 'Memory request exceeds its size limit', true);
+    if (new TextEncoder().encode(JSON.stringify(input)).length > ProtocolLimits.MemoryRequestBytes)
+      throw new Failure('Request.TooLarge', 'Memory request exceeds its size limit', true);
     const result = await this.api.request(tableRoute(contract), input);
     validate(contract[2], result);
     validateResponse(operation, input, result as Data, this.api.hostId);
@@ -147,14 +147,14 @@ export class MemoryMutation {
     this.client = client;
   }
   async send<T>(operation: Operation, input: MemoryArchiveAccess & Record<string, unknown>): Promise<T> {
-    if (this.busy) throw new Failure('memory.pending', 'A memory request is already in flight');
+    if (this.busy) throw new Failure('Memory.Pending', 'A memory request is already in flight');
     if (this.pending && (!same(this.pending.input, input) || this.pending.operation !== operation))
-      throw new Failure('memory.pending', 'Retry the unchanged memory request before editing');
+      throw new Failure('Memory.Pending', 'Retry the unchanged memory request before editing');
     const contract = MemoryOperations.find((r) => r[0] === operation);
-    if (!contract) throw new Failure('memory.operationNotFound', 'Unknown operation', true);
+    if (!contract) throw new Failure('Memory.OperationNotFound', 'Unknown operation', true);
     validate(contract[1], input);
-    if (new TextEncoder().encode(JSON.stringify(input)).length > ProtocolLimits.memoryRequestBytes)
-      throw new Failure('request.tooLarge', 'Memory request exceeds its size limit', true);
+    if (new TextEncoder().encode(JSON.stringify(input)).length > ProtocolLimits.MemoryRequestBytes)
+      throw new Failure('Request.TooLarge', 'Memory request exceeds its size limit', true);
     this.pending ??= { operation, input: structuredClone(input), attempts: 0 };
     this.pending.attempts++;
     this.busy = true;
@@ -170,24 +170,24 @@ export class MemoryMutation {
     }
   }
   retry<T>(): Promise<T> {
-    if (!this.pending) throw new Failure('memory.pending', 'No pending memory request');
+    if (!this.pending) throw new Failure('Memory.Pending', 'No pending memory request');
     return this.send(this.pending.operation, this.pending.input);
   }
 }
 export function contextOwns(context: SourceMemoryContext, session: string, runs: { id: string }[]): void {
   validate('SourceMemoryContext', context);
-  if (context.sessionId !== session || !runs.some((r) => r.id === context.runId) || context.execution)
-    throw new Failure('protocol.identity', 'Main source context has a different owner');
+  if (context.SessionId !== session || !runs.some((r) => r.id === context.RunId) || context.Execution)
+    throw new Failure('Protocol.Identity', 'Main source context has a different owner');
 }
 export function sourceKey(source: MemorySourceRef): string {
-  return `${source.space.authority}/${source.space.spaceId}/${source.sourceId}@${source.revision}:${source.epoch}`;
+  return `${source.Space.Authority}/${source.Space.SpaceId}/${source.SourceId}@${source.Revision}:${source.Epoch}`;
 }
 
 export function decodeOriginal(bytes: Uint8Array, maxBytes: number): string {
-  if (bytes.byteLength > maxBytes) throw new Failure('memory.quota', 'Original exceeds archive source limit', true);
+  if (bytes.byteLength > maxBytes) throw new Failure('Memory.Quota', 'Original exceeds archive source limit', true);
   try {
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
-    throw new Failure('memory.encoding', 'Original file is not valid UTF-8', true);
+    throw new Failure('Memory.Encoding', 'Original file is not valid UTF-8', true);
   }
 }

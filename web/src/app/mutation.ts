@@ -32,7 +32,7 @@ export class MutationSubmissions<M> {
     this.adapter = adapter;
   }
   key(session: string) {
-    return `armillary.v1.${this.adapter.namespace}-pending.${JSON.stringify([this.scope, session])}`;
+    return `Armillary.${this.adapter.namespace}-pending.${JSON.stringify([this.scope, session])}`;
   }
   pending(session: string): MutationPending<M> | null {
     try {
@@ -58,7 +58,7 @@ export class MutationSubmissions<M> {
       this.adapter.mutation(p.mutation);
       return p;
     } catch {
-      throw new Failure('submission.storage', 'Intent is unreadable');
+      throw new Failure('Submission.Storage', 'Intent is unreadable');
     }
   }
   private save(p: MutationPending<M>) {
@@ -68,23 +68,23 @@ export class MutationSubmissions<M> {
         throw Error('Intent exceeds its byte limit');
       this.storage.setItem(this.key(p.session), raw);
     } catch {
-      throw new Failure('submission.storage', 'Intent could not be saved');
+      throw new Failure('Submission.Storage', 'Intent could not be saved');
     }
   }
   private clear(session: string) {
     try {
       this.storage.removeItem(this.key(session));
     } catch {
-      throw new Failure('submission.storage', 'Receipt could not be saved');
+      throw new Failure('Submission.Storage', 'Receipt could not be saved');
     }
   }
   async send(session: string, next?: M): Promise<void> {
     return this.exclusive(this.key(session), async () => {
       let p = this.pending(session);
       if (p && next && (this.adapter.retainRejected || !equal(p.mutation, this.adapter.mutation(next))))
-        throw new Failure('submission.pending', 'Retry the original operation');
+        throw new Failure('Submission.Pending', 'Retry the original operation');
       if (!p) {
-        if (!next) throw new Failure('submission.empty', 'No pending operation');
+        if (!next) throw new Failure('Submission.Empty', 'No pending operation');
         p = {
           version: 1,
           scope: this.scope,
@@ -95,7 +95,7 @@ export class MutationSubmissions<M> {
         };
       }
       p.attempts++;
-      if (!Number.isSafeInteger(p.attempts)) throw new Failure('submission.storage', 'Retry count overflow');
+      if (!Number.isSafeInteger(p.attempts)) throw new Failure('Submission.Storage', 'Retry count overflow');
       this.save(p);
       let value: unknown;
       try {

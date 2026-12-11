@@ -1,52 +1,52 @@
 //! Parse an invocation against the catalog in the Host snapshot.
-use crate::Transport::{Failure,Result};
-use ArmillaryProtocol::{SkillInvocation,ParseSkillCommand};
+use crate::Transport::{Failure, Result};
+use ArmillaryProtocol::{ParseSkillCommand, SkillInvocation};
 use serde_json::Value;
-fn leading(input: &str) -> usize {
-    input.len()
-        - input
-            .trim_start_matches(|character: char| {
-                (character.is_whitespace() && character != '\u{0085}') || character == '\u{feff}'
+fn Leading(Input: &str) -> usize {
+    Input.len()
+        - Input
+            .trim_start_matches(|Character: char| {
+                (Character.is_whitespace() && Character != '\u{0085}') || Character == '\u{feff}'
             })
             .len()
 }
 /// Splits a draft into its text and the skill it invokes. The Session's
 /// catalog comes from its snapshot; until one is loaded no skill is offered.
-pub fn input(
-    mut text: String,
-    snapshot: Option<&Value>,
+pub fn Input(
+    mut Text: String,
+    Snapshot: Option<&Value>,
 ) -> Result<(String, Option<SkillInvocation>)> {
-    let start = leading(&text);
-    if text[start..].starts_with("//") {
-        text.remove(start);
-        return Ok((text, None));
+    let Start = Leading(&Text);
+    if Text[Start..].starts_with("//") {
+        Text.remove(Start);
+        return Ok((Text, None));
     }
-    if !text[start..].starts_with('/') {
-        return Ok((text, None));
+    if !Text[Start..].starts_with('/') {
+        return Ok((Text, None));
     }
-    let selector = ParseSkillCommand(&text).ok_or_else(|| {
-        Failure::new(
-            "skill.command",
+    let Selector = ParseSkillCommand(&Text).ok_or_else(|| {
+        Failure::New(
+            "Skill.Command",
             "Invalid skill command; use // for literal text",
         )
     })?;
-    let invocable = snapshot.is_some_and(|snapshot| {
-        let skill = &snapshot["configSnapshot"]["skillDefinitions"][&selector.skill];
-        skill.is_object() && skill["userInvocable"] != false
+    let Invocable = Snapshot.is_some_and(|Snapshot| {
+        let Skill = &Snapshot["ConfigSnapshot"]["SkillDefinitions"][&Selector.Skill];
+        Skill.is_object() && Skill["UserInvocable"] != false
     });
-    if !invocable {
-        return Err(Failure::new(
-            "skill.notFound",
+    if !Invocable {
+        return Err(Failure::New(
+            "Skill.NotFound",
             "Skill is not available for user invocation in this Session",
         ));
     }
-    Ok((text, Some(selector)))
+    Ok((Text, Some(Selector)))
 }
-pub fn draft(input: &str, skill: Option<&SkillInvocation>) -> String {
-    let mut text = input.to_owned();
-    let start = leading(&text);
-    if skill.is_none() && text[start..].starts_with('/') {
-        text.insert(start, '/');
+pub fn Draft(Input: &str, Skill: Option<&SkillInvocation>) -> String {
+    let mut Text = Input.to_owned();
+    let Start = Leading(&Text);
+    if Skill.is_none() && Text[Start..].starts_with('/') {
+        Text.insert(Start, '/');
     }
-    text
+    Text
 }

@@ -5,73 +5,73 @@ use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
 /// The largest count a command takes.
-const COUNT: usize = 1000;
+const CountLimit: usize = 1000;
 #[derive(Default)]
 pub struct Vim {
-    pub normal: bool,
+    pub Normal: bool,
     /// The keys of a command that is not complete yet.
-    pending: String,
+    Pending: String,
     /// The text last deleted or yanked, and whether it is whole lines.
-    register: (String, bool),
+    Register: (String, bool),
 }
 /// A command of normal mode.
 #[derive(Debug, PartialEq)]
 struct Typed {
-    operator: Option<char>,
-    count: Option<usize>,
+    Operator: Option<char>,
+    Count: Option<usize>,
     /// The motion, or the command when there is no operator.
-    key: char,
-    /// The character a `f`, `t`, `F`, `T`, `g`, `i` or `r` key takes.
-    target: Option<char>,
+    Key: char,
+    /// The character a `f`, `T`, `F`, `T`, `g`, `i` or `r` key takes.
+    Target: Option<char>,
 }
 /// Reads the keys of a command; `Err` when they can form none, `Ok(None)` when more are needed.
-fn typed(keys: &str) -> Result<Option<Typed>, ()> {
-    let mut rest = keys.chars().peekable();
-    let mut operator = None;
-    let mut count: Option<usize> = None;
-    let key = loop {
-        let Some(key) = rest.next() else {
+fn Typed(Keys: &str) -> Result<Option<Typed>, ()> {
+    let mut Rest = Keys.chars().peekable();
+    let mut Operator = None;
+    let mut Count: Option<usize> = None;
+    let Key = loop {
+        let Some(Key) = Rest.next() else {
             return Ok(None);
         };
-        match key {
-            '0' if count.is_none() => break key,
+        match Key {
+            '0' if Count.is_none() => break Key,
             '0'..='9' => {
-                let digit = key as usize - '0' as usize;
-                let before = match count {
-                    Some(count) => count,
+                let Digit = Key as usize - '0' as usize;
+                let Before = match Count {
+                    Some(Count) => Count,
                     None => 0,
                 };
-                count = Some((before * 10 + digit).min(COUNT));
+                Count = Some((Before * 10 + Digit).min(CountLimit));
             }
-            'd' | 'c' | 'y' if operator.is_none() => operator = Some(key),
-            _ => break key,
+            'd' | 'c' | 'y' if Operator.is_none() => Operator = Some(Key),
+            _ => break Key,
         }
     };
-    let takesTarget = match key {
+    let TakesTarget = match Key {
         'f' | 't' | 'F' | 'T' | 'g' => true,
-        'r' => operator.is_none(),
-        'i' => operator.is_some(),
+        'r' => Operator.is_none(),
+        'i' => Operator.is_some(),
         _ => false,
     };
-    let target = if takesTarget {
-        match rest.next() {
-            Some(target) => Some(target),
+    let Target = if TakesTarget {
+        match Rest.next() {
+            Some(Target) => Some(Target),
             None => return Ok(None),
         }
     } else {
         None
     };
-    if rest.next().is_some()
-        || (key == 'g' && target != Some('g'))
-        || (key == 'i' && operator.is_some() && target != Some('w'))
+    if Rest.next().is_some()
+        || (Key == 'g' && Target != Some('g'))
+        || (Key == 'i' && Operator.is_some() && Target != Some('w'))
     {
         return Err(());
     }
     Ok(Some(Typed {
-        operator,
-        count,
-        key,
-        target,
+        Operator,
+        Count,
+        Key,
+        Target,
     }))
 }
 
@@ -81,115 +81,115 @@ enum Class {
     Word,
     Mark,
 }
-fn class(grapheme: &str) -> Class {
-    match grapheme.chars().next() {
-        Some(letter) if letter.is_alphanumeric() || letter == '_' => Class::Word,
-        Some(letter) if !letter.is_whitespace() => Class::Mark,
+fn Class(Grapheme: &str) -> Class {
+    match Grapheme.chars().next() {
+        Some(Letter) if Letter.is_alphanumeric() || Letter == '_' => Class::Word,
+        Some(Letter) if !Letter.is_whitespace() => Class::Mark,
         _ => Class::Blank,
     }
 }
-fn classAt(text: &str, at: usize) -> Option<Class> {
-    text[at..].graphemes(true).next().map(class)
+fn ClassAt(Text: &str, At: usize) -> Option<Class> {
+    Text[At..].graphemes(true).next().map(Class)
 }
-fn after(text: &str, at: usize) -> usize {
-    at + text[at..].graphemes(true).next().map_or(0, str::len)
+fn After(Text: &str, At: usize) -> usize {
+    At + Text[At..].graphemes(true).next().map_or(0, str::len)
 }
-fn before(text: &str, at: usize) -> usize {
-    text[..at]
+fn Before(Text: &str, At: usize) -> usize {
+    Text[..At]
         .grapheme_indices(true)
         .next_back()
-        .map_or(0, |(index, _)| index)
+        .map_or(0, |(Index, _)| Index)
 }
-fn lineStart(text: &str, at: usize) -> usize {
-    text[..at].rfind('\n').map_or(0, |index| index + 1)
+fn LineStart(Text: &str, At: usize) -> usize {
+    Text[..At].rfind('\n').map_or(0, |Index| Index + 1)
 }
-fn lineEnd(text: &str, at: usize) -> usize {
-    text[at..].find('\n').map_or(text.len(), |index| at + index)
+fn LineEnd(Text: &str, At: usize) -> usize {
+    Text[At..].find('\n').map_or(Text.len(), |Index| At + Index)
 }
-fn firstWord(text: &str, at: usize) -> usize {
-    let start = lineStart(text, at);
-    let line = &text[start..lineEnd(text, at)];
-    start
-        + line
-            .find(|letter: char| !letter.is_whitespace())
-            .unwrap_or_else(|| line.len())
+fn FirstWord(Text: &str, At: usize) -> usize {
+    let Start = LineStart(Text, At);
+    let Line = &Text[Start..LineEnd(Text, At)];
+    Start
+        + Line
+            .find(|Letter: char| !Letter.is_whitespace())
+            .unwrap_or_else(|| Line.len())
 }
 /// Where the next word starts.
-fn wordAfter(text: &str, mut at: usize) -> usize {
-    let first = classAt(text, at);
-    while at < text.len() && first != Some(Class::Blank) && classAt(text, at) == first {
-        at = after(text, at);
+fn WordAfter(Text: &str, mut At: usize) -> usize {
+    let First = ClassAt(Text, At);
+    while At < Text.len() && First != Some(Class::Blank) && ClassAt(Text, At) == First {
+        At = After(Text, At);
     }
-    while classAt(text, at) == Some(Class::Blank) {
-        at = after(text, at);
+    while ClassAt(Text, At) == Some(Class::Blank) {
+        At = After(Text, At);
     }
-    at
+    At
 }
 /// Where this word starts, or the one before it.
-fn wordBefore(text: &str, at: usize) -> usize {
-    let mut at = before(text, at);
-    while at > 0 && classAt(text, at) == Some(Class::Blank) {
-        at = before(text, at);
+fn WordBefore(Text: &str, At: usize) -> usize {
+    let mut At = Before(Text, At);
+    while At > 0 && ClassAt(Text, At) == Some(Class::Blank) {
+        At = Before(Text, At);
     }
-    let here = classAt(text, at);
-    while at > 0 && classAt(text, before(text, at)) == here {
-        at = before(text, at);
+    let Here = ClassAt(Text, At);
+    while At > 0 && ClassAt(Text, Before(Text, At)) == Here {
+        At = Before(Text, At);
     }
-    at
+    At
 }
 /// The last character of this word, or of the next one.
-fn wordEnd(text: &str, at: usize) -> usize {
-    let mut at = after(text, at);
-    while classAt(text, at) == Some(Class::Blank) {
-        at = after(text, at);
+fn WordEnd(Text: &str, At: usize) -> usize {
+    let mut At = After(Text, At);
+    while ClassAt(Text, At) == Some(Class::Blank) {
+        At = After(Text, At);
     }
-    let here = classAt(text, at);
-    while after(text, at) < text.len() && classAt(text, after(text, at)) == here {
-        at = after(text, at);
+    let Here = ClassAt(Text, At);
+    while After(Text, At) < Text.len() && ClassAt(Text, After(Text, At)) == Here {
+        At = After(Text, At);
     }
-    at.min(text.len())
+    At.min(Text.len())
 }
 /// The word under the cursor.
-fn word(text: &str, at: usize) -> Range<usize> {
-    let here = classAt(text, at);
-    let (start, end) = (lineStart(text, at), lineEnd(text, at));
-    let (mut from, mut to) = (at, at);
-    while from > start && classAt(text, before(text, from)) == here {
-        from = before(text, from);
+fn Word(Text: &str, At: usize) -> Range<usize> {
+    let Here = ClassAt(Text, At);
+    let (Start, End) = (LineStart(Text, At), LineEnd(Text, At));
+    let (mut From, mut To) = (At, At);
+    while From > Start && ClassAt(Text, Before(Text, From)) == Here {
+        From = Before(Text, From);
     }
-    while to < end && classAt(text, to) == here {
-        to = after(text, to);
+    while To < End && ClassAt(Text, To) == Here {
+        To = After(Text, To);
     }
-    from..to
+    From..To
 }
 /// The place `key` finds `wanted` on the line, `count` times.
-fn found(text: &str, at: usize, key: char, wanted: char, count: usize) -> Option<usize> {
-    let start = lineStart(text, at);
-    let end = lineEnd(text, at);
-    let is = |(_, grapheme): &(usize, &str)| grapheme.starts_with(wanted);
-    if matches!(key, 'f' | 't') {
-        let from = after(text, at).min(end);
-        let (index, _) = text[from..end]
+fn Found(Text: &str, At: usize, Key: char, Wanted: char, Count: usize) -> Option<usize> {
+    let Start = LineStart(Text, At);
+    let End = LineEnd(Text, At);
+    let Is = |(_, Grapheme): &(usize, &str)| Grapheme.starts_with(Wanted);
+    if matches!(Key, 'f' | 't') {
+        let From = After(Text, At).min(End);
+        let (Index, _) = Text[From..End]
             .grapheme_indices(true)
-            .filter(is)
-            .nth(count - 1)?;
-        let place = from + index;
-        Some(if key == 't' {
-            before(text, place)
+            .filter(Is)
+            .nth(Count - 1)?;
+        let Place = From + Index;
+        Some(if Key == 't' {
+            Before(Text, Place)
         } else {
-            place
+            Place
         })
     } else {
-        let (index, _) = text[start..at]
+        let (Index, _) = Text[Start..At]
             .grapheme_indices(true)
             .rev()
-            .filter(is)
-            .nth(count - 1)?;
-        let place = start + index;
-        Some(if key == 'T' {
-            after(text, place)
+            .filter(Is)
+            .nth(Count - 1)?;
+        let Place = Start + Index;
+        Some(if Key == 'T' {
+            After(Text, Place)
         } else {
-            place
+            Place
         })
     }
 }
@@ -202,277 +202,277 @@ enum Reach {
     /// The lines from the cursor to the place.
     Lines(usize),
 }
-fn motion(text: &str, at: usize, typed: &Typed, count: usize) -> Option<Reach> {
-    let repeat = |step: fn(&str, usize) -> usize| (0..count).fold(at, |at, _| step(text, at));
-    Some(match typed.key {
-        'h' => Reach::Until(repeat(before).max(lineStart(text, at))),
-        'l' | ' ' => Reach::Until(repeat(after).min(lineEnd(text, at))),
-        '0' => Reach::Until(lineStart(text, at)),
-        '^' => Reach::Until(firstWord(text, at)),
-        '$' => Reach::Until(lineEnd(text, at)),
-        'w' => Reach::Until(repeat(wordAfter)),
-        'b' => Reach::Until(repeat(wordBefore)),
-        'e' => Reach::Through(repeat(wordEnd)),
-        'f' | 't' => Reach::Through(found(text, at, typed.key, typed.target?, count)?),
-        'F' | 'T' => Reach::Until(found(text, at, typed.key, typed.target?, count)?),
+fn Motion(Text: &str, At: usize, Typed: &Typed, Count: usize) -> Option<Reach> {
+    let Repeat = |Step: fn(&str, usize) -> usize| (0..Count).fold(At, |At, _| Step(Text, At));
+    Some(match Typed.Key {
+        'h' => Reach::Until(Repeat(Before).max(LineStart(Text, At))),
+        'l' | ' ' => Reach::Until(Repeat(After).min(LineEnd(Text, At))),
+        '0' => Reach::Until(LineStart(Text, At)),
+        '^' => Reach::Until(FirstWord(Text, At)),
+        '$' => Reach::Until(LineEnd(Text, At)),
+        'w' => Reach::Until(Repeat(WordAfter)),
+        'b' => Reach::Until(Repeat(WordBefore)),
+        'e' => Reach::Through(Repeat(WordEnd)),
+        'f' | 't' => Reach::Through(Found(Text, At, Typed.Key, Typed.Target?, Count)?),
+        'F' | 'T' => Reach::Until(Found(Text, At, Typed.Key, Typed.Target?, Count)?),
         'g' => Reach::Lines(0),
-        'G' => Reach::Lines(text.len()),
-        'j' => Reach::Lines((0..count).fold(at, |at, _| after(text, lineEnd(text, at)))),
-        'k' => Reach::Lines((0..count).fold(at, |at, _| before(text, lineStart(text, at)))),
+        'G' => Reach::Lines(Text.len()),
+        'j' => Reach::Lines((0..Count).fold(At, |At, _| After(Text, LineEnd(Text, At)))),
+        'k' => Reach::Lines((0..Count).fold(At, |At, _| Before(Text, LineStart(Text, At)))),
         _ => return None,
     })
 }
 /// Whole lines between two places, with their line ends.
-fn lines(text: &str, one: usize, other: usize) -> Range<usize> {
-    let end = lineEnd(text, one.max(other));
-    lineStart(text, one.min(other))..after(text, end)
+fn Lines(Text: &str, One: usize, Other: usize) -> Range<usize> {
+    let End = LineEnd(Text, One.max(Other));
+    LineStart(Text, One.min(Other))..After(Text, End)
 }
 
 impl Vim {
     /// Takes a key of the input; false when the key has its ordinary meaning.
-    pub fn key(&mut self, editor: &mut Editor, key: KeyEvent, width: usize) -> bool {
-        if key.code == KeyCode::Esc {
-            let idle = self.normal && self.pending.is_empty();
-            self.pending.clear();
-            if !self.normal {
-                self.normal = true;
-                let cursor = editor.buffer.cursor;
-                let start = lineStart(&editor.buffer.text, cursor);
-                editor.buffer.cursor = before(&editor.buffer.text, cursor).max(start);
+    pub fn Key(&mut self, Editor: &mut Editor, Key: KeyEvent, Width: usize) -> bool {
+        if Key.code == KeyCode::Esc {
+            let Idle = self.Normal && self.Pending.is_empty();
+            self.Pending.clear();
+            if !self.Normal {
+                self.Normal = true;
+                let Cursor = Editor.Buffer.Cursor;
+                let Start = LineStart(&Editor.Buffer.Text, Cursor);
+                Editor.Buffer.Cursor = Before(&Editor.Buffer.Text, Cursor).max(Start);
             }
-            return !idle;
+            return !Idle;
         }
-        if !self.normal {
+        if !self.Normal {
             return false;
         }
-        match key.code {
-            KeyCode::Char(letter) => self.pending.push(letter),
+        match Key.code {
+            KeyCode::Char(Letter) => self.Pending.push(Letter),
             KeyCode::Backspace => {
-                editor.left();
+                Editor.Left();
                 return true;
             }
             _ => {
-                self.pending.clear();
+                self.Pending.clear();
                 return false;
             }
         }
-        match typed(&self.pending) {
+        match Typed(&self.Pending) {
             Ok(None) => {}
-            Err(()) => self.pending.clear(),
-            Ok(Some(typed)) => {
-                self.pending.clear();
-                self.run(editor, &typed, width);
-                if self.normal {
-                    settle(editor);
+            Err(()) => self.Pending.clear(),
+            Ok(Some(Typed)) => {
+                self.Pending.clear();
+                self.Run(Editor, &Typed, Width);
+                if self.Normal {
+                    Settle(Editor);
                 }
             }
         }
         true
     }
-    fn run(&mut self, editor: &mut Editor, typed: &Typed, width: usize) {
-        let count = match typed.count {
-            Some(count) => count,
+    fn Run(&mut self, Editor: &mut Editor, Typed: &Typed, Width: usize) {
+        let Count = match Typed.Count {
+            Some(Count) => Count,
             None => 1,
         };
-        match typed.operator {
-            Some(operator) => self.operate(editor, operator, typed, count),
-            None => self.plain(editor, typed, count, width),
+        match Typed.Operator {
+            Some(Operator) => self.Operate(Editor, Operator, Typed, Count),
+            None => self.Plain(Editor, Typed, Count, Width),
         }
     }
     /// Removes a range into the register.
-    fn cut(&mut self, editor: &mut Editor, range: Range<usize>, whole: bool) {
-        self.keep(editor, &range, whole);
-        let at = range.start;
-        editor.splice(range, "");
-        editor.buffer.cursor = at.min(editor.buffer.text.len());
+    fn Cut(&mut self, Editor: &mut Editor, Range: Range<usize>, Whole: bool) {
+        self.Keep(Editor, &Range, Whole);
+        let At = Range.start;
+        Editor.Splice(Range, "");
+        Editor.Buffer.Cursor = At.min(Editor.Buffer.Text.len());
     }
-    fn keep(&mut self, editor: &Editor, range: &Range<usize>, whole: bool) {
-        let mut text = editor.buffer.text[range.clone()].to_owned();
-        if whole && !text.ends_with('\n') {
-            text.push('\n');
+    fn Keep(&mut self, Editor: &Editor, Range: &Range<usize>, Whole: bool) {
+        let mut Text = Editor.Buffer.Text[Range.clone()].to_owned();
+        if Whole && !Text.ends_with('\n') {
+            Text.push('\n');
         }
-        self.register = (text, whole);
+        self.Register = (Text, Whole);
     }
-    fn operate(&mut self, editor: &mut Editor, operator: char, typed: &Typed, count: usize) {
-        let text = &editor.buffer.text;
-        let at = editor.buffer.cursor;
-        let mut whole = false;
-        let range = if typed.key == operator {
-            whole = true;
-            let last = (1..count).fold(at, |at, _| after(text, lineEnd(text, at)));
-            lines(text, at, last)
-        } else if typed.key == 'i' {
-            word(text, at)
+    fn Operate(&mut self, Editor: &mut Editor, Operator: char, Typed: &Typed, Count: usize) {
+        let Text = &Editor.Buffer.Text;
+        let At = Editor.Buffer.Cursor;
+        let mut Whole = false;
+        let Range = if Typed.Key == Operator {
+            Whole = true;
+            let Last = (1..Count).fold(At, |At, _| After(Text, LineEnd(Text, At)));
+            Lines(Text, At, Last)
+        } else if Typed.Key == 'i' {
+            Word(Text, At)
         } else {
             // Changing a word leaves the blank after it.
-            let end = Typed {
-                operator: None,
-                count: None,
-                key: 'e',
-                target: None,
+            let End = Typed {
+                Operator: None,
+                Count: None,
+                Key: 'e',
+                Target: None,
             };
-            let onWord = classAt(text, at).is_some_and(|class| class != Class::Blank);
-            let taken = if operator == 'c' && typed.key == 'w' && onWord {
-                motion(text, before(text, at).max(at), &end, count)
+            let OnWord = ClassAt(Text, At).is_some_and(|Class| Class != Class::Blank);
+            let Taken = if Operator == 'c' && Typed.Key == 'w' && OnWord {
+                Motion(Text, Before(Text, At).max(At), &End, Count)
             } else {
-                motion(text, at, typed, count)
+                Motion(Text, At, Typed, Count)
             };
-            match taken {
+            match Taken {
                 None => return,
-                Some(Reach::Lines(place)) => {
-                    whole = true;
-                    lines(text, at, place)
+                Some(Reach::Lines(Place)) => {
+                    Whole = true;
+                    Lines(Text, At, Place)
                 }
-                Some(Reach::Through(place)) => at..after(text, place),
-                Some(Reach::Until(mut place)) => {
+                Some(Reach::Through(Place)) => At..After(Text, Place),
+                Some(Reach::Until(mut Place)) => {
                     // A word motion stays on the line it starts on.
-                    if typed.key == 'w' && place > lineEnd(text, at) && at < lineEnd(text, at) {
-                        place = lineEnd(text, at);
+                    if Typed.Key == 'w' && Place > LineEnd(Text, At) && At < LineEnd(Text, At) {
+                        Place = LineEnd(Text, At);
                     }
-                    at.min(place)..at.max(place)
+                    At.min(Place)..At.max(Place)
                 }
             }
         };
-        match operator {
+        match Operator {
             'y' => {
-                self.keep(editor, &range, whole);
-                editor.buffer.cursor = range.start;
+                self.Keep(Editor, &Range, Whole);
+                Editor.Buffer.Cursor = Range.start;
             }
             'c' => {
                 // The emptied line stays.
-                let mut range = range;
-                if whole && editor.buffer.text[range.clone()].ends_with('\n') {
-                    range.end -= 1;
+                let mut Range = Range;
+                if Whole && Editor.Buffer.Text[Range.clone()].ends_with('\n') {
+                    Range.end -= 1;
                 }
-                self.cut(editor, range, whole);
-                self.normal = false;
+                self.Cut(Editor, Range, Whole);
+                self.Normal = false;
             }
             _ => {
-                let start = range.start;
+                let Start = Range.start;
                 // Deleting the last line takes the line end before it.
-                let mut range = range;
-                if whole && range.end == editor.buffer.text.len() && start > 0 {
-                    self.keep(editor, &range, true);
-                    range.start -= 1;
-                    let at = range.start;
-                    editor.splice(range, "");
-                    editor.buffer.cursor = lineStart(&editor.buffer.text, at);
+                let mut Range = Range;
+                if Whole && Range.end == Editor.Buffer.Text.len() && Start > 0 {
+                    self.Keep(Editor, &Range, true);
+                    Range.start -= 1;
+                    let At = Range.start;
+                    Editor.Splice(Range, "");
+                    Editor.Buffer.Cursor = LineStart(&Editor.Buffer.Text, At);
                 } else {
-                    self.cut(editor, range, whole);
+                    self.Cut(Editor, Range, Whole);
                 }
             }
         }
     }
-    fn plain(&mut self, editor: &mut Editor, typed: &Typed, count: usize, width: usize) {
-        let text = &editor.buffer.text;
-        let at = editor.buffer.cursor;
-        let end = lineEnd(text, at);
-        match typed.key {
-            'i' => self.normal = false,
+    fn Plain(&mut self, Editor: &mut Editor, Typed: &Typed, Count: usize, Width: usize) {
+        let Text = &Editor.Buffer.Text;
+        let At = Editor.Buffer.Cursor;
+        let End = LineEnd(Text, At);
+        match Typed.Key {
+            'i' => self.Normal = false,
             'a' => {
-                editor.buffer.cursor = after(text, at).min(end);
-                self.normal = false;
+                Editor.Buffer.Cursor = After(Text, At).min(End);
+                self.Normal = false;
             }
             'I' => {
-                editor.buffer.cursor = firstWord(text, at);
-                self.normal = false;
+                Editor.Buffer.Cursor = FirstWord(Text, At);
+                self.Normal = false;
             }
             'A' => {
-                editor.buffer.cursor = end;
-                self.normal = false;
+                Editor.Buffer.Cursor = End;
+                self.Normal = false;
             }
             'o' => {
-                editor.splice(end..end, "\n");
-                editor.buffer.cursor = end + 1;
-                self.normal = false;
+                Editor.Splice(End..End, "\n");
+                Editor.Buffer.Cursor = End + 1;
+                self.Normal = false;
             }
             'O' => {
-                let start = lineStart(text, at);
-                editor.splice(start..start, "\n");
-                editor.buffer.cursor = start;
-                self.normal = false;
+                let Start = LineStart(Text, At);
+                Editor.Splice(Start..Start, "\n");
+                Editor.Buffer.Cursor = Start;
+                self.Normal = false;
             }
             'x' | 's' => {
-                let to = (0..count).fold(at, |at, _| after(text, at)).min(end);
-                self.cut(editor, at..to, false);
-                self.normal = typed.key == 'x';
+                let To = (0..Count).fold(At, |At, _| After(Text, At)).min(End);
+                self.Cut(Editor, At..To, false);
+                self.Normal = Typed.Key == 'x';
             }
             'X' => {
-                let from = (0..count)
-                    .fold(at, |at, _| before(text, at))
-                    .max(lineStart(text, at));
-                self.cut(editor, from..at, false);
+                let From = (0..Count)
+                    .fold(At, |At, _| Before(Text, At))
+                    .max(LineStart(Text, At));
+                self.Cut(Editor, From..At, false);
             }
             'D' | 'C' => {
-                self.cut(editor, at..end, false);
-                self.normal = typed.key == 'D';
+                self.Cut(Editor, At..End, false);
+                self.Normal = Typed.Key == 'D';
             }
             'r' => {
-                if let Some(letter) = typed.target
-                    && at < end
+                if let Some(Letter) = Typed.Target
+                    && At < End
                 {
-                    let to = after(text, at);
-                    editor.splice(at..to, &letter.to_string());
-                    editor.buffer.cursor = at;
+                    let To = After(Text, At);
+                    Editor.Splice(At..To, &Letter.to_string());
+                    Editor.Buffer.Cursor = At;
                 }
             }
-            'p' | 'P' => self.put(editor, typed.key == 'p', count),
-            'u' => (0..count).for_each(|_| editor.undo()),
-            'j' | 'k' => (0..count).for_each(|_| editor.vertical(typed.key == 'j', width)),
-            'g' => editor.buffer.cursor = firstWord(text, 0),
-            'G' => editor.buffer.cursor = firstWord(text, text.len()),
+            'p' | 'P' => self.Put(Editor, Typed.Key == 'p', Count),
+            'u' => (0..Count).for_each(|_| Editor.Undo()),
+            'j' | 'k' => (0..Count).for_each(|_| Editor.Vertical(Typed.Key == 'j', Width)),
+            'g' => Editor.Buffer.Cursor = FirstWord(Text, 0),
+            'G' => Editor.Buffer.Cursor = FirstWord(Text, Text.len()),
             _ => {
-                if let Some(Reach::Until(place) | Reach::Through(place) | Reach::Lines(place)) =
-                    motion(text, at, typed, count)
+                if let Some(Reach::Until(Place) | Reach::Through(Place) | Reach::Lines(Place)) =
+                    Motion(Text, At, Typed, Count)
                 {
-                    editor.buffer.cursor = place;
+                    Editor.Buffer.Cursor = Place;
                 }
             }
         }
     }
-    fn put(&mut self, editor: &mut Editor, below: bool, count: usize) {
-        let (text, whole) = &self.register;
-        let held = &editor.buffer.text;
-        let at = editor.buffer.cursor;
-        if text.is_empty() {
+    fn Put(&mut self, Editor: &mut Editor, Below: bool, Count: usize) {
+        let (Text, Whole) = &self.Register;
+        let Held = &Editor.Buffer.Text;
+        let At = Editor.Buffer.Cursor;
+        if Text.is_empty() {
             return;
         }
-        let mut put = text.repeat(count);
-        if !whole {
-            let at = if below {
-                after(held, at).min(lineEnd(held, at))
+        let mut Put = Text.repeat(Count);
+        if !Whole {
+            let At = if Below {
+                After(Held, At).min(LineEnd(Held, At))
             } else {
-                at
+                At
             };
-            if editor.splice(at..at, &put) {
-                editor.buffer.cursor = before(&editor.buffer.text, at + put.len());
+            if Editor.Splice(At..At, &Put) {
+                Editor.Buffer.Cursor = Before(&Editor.Buffer.Text, At + Put.len());
             }
             return;
         }
-        let (place, cursor) = if !below {
-            let start = lineStart(held, at);
-            (start, start)
-        } else if lineEnd(held, at) == held.len() {
+        let (Place, Cursor) = if !Below {
+            let Start = LineStart(Held, At);
+            (Start, Start)
+        } else if LineEnd(Held, At) == Held.len() {
             // Below the last line, which has no line end of its own.
-            put.pop();
-            put.insert(0, '\n');
-            (held.len(), held.len() + 1)
+            Put.pop();
+            Put.insert(0, '\n');
+            (Held.len(), Held.len() + 1)
         } else {
-            let next = lineEnd(held, at) + 1;
-            (next, next)
+            let Next = LineEnd(Held, At) + 1;
+            (Next, Next)
         };
-        if editor.splice(place..place, &put) {
-            editor.buffer.cursor = cursor;
+        if Editor.Splice(Place..Place, &Put) {
+            Editor.Buffer.Cursor = Cursor;
         }
     }
 }
 /// In normal mode the cursor is on a character, unless its line is empty.
-fn settle(editor: &mut Editor) {
-    let text = &editor.buffer.text;
-    let at = editor.buffer.cursor;
-    let start = lineStart(text, at);
-    if at == lineEnd(text, at) && at > start {
-        editor.buffer.cursor = before(text, at);
+fn Settle(Editor: &mut Editor) {
+    let Text = &Editor.Buffer.Text;
+    let At = Editor.Buffer.Cursor;
+    let Start = LineStart(Text, At);
+    if At == LineEnd(Text, At) && At > Start {
+        Editor.Buffer.Cursor = Before(Text, At);
     }
 }
 
@@ -480,74 +480,74 @@ fn settle(editor: &mut Editor) {
 mod Tests {
     use super::*;
     /// The text and cursor after the keys, starting in normal mode at the start of the text.
-    fn after(text: &str, keys: &str) -> (String, usize) {
-        let mut editor = Editor::new(text.into());
-        editor.buffer.cursor = 0;
-        let mut vim = Vim {
-            normal: true,
+    fn After(Text: &str, Keys: &str) -> (String, usize) {
+        let mut Editor = Editor::New(Text.into());
+        Editor.Buffer.Cursor = 0;
+        let mut Vim = Vim {
+            Normal: true,
             ..Vim::default()
         };
-        for letter in keys.chars() {
-            let code = if letter == '\x1b' {
+        for Letter in Keys.chars() {
+            let Code = if Letter == '\x1b' {
                 KeyCode::Esc
             } else {
-                KeyCode::Char(letter)
+                KeyCode::Char(Letter)
             };
-            if !vim.key(&mut editor, KeyEvent::from(code), 80) {
-                assert!(!vim.normal, "{letter} was not taken in normal mode");
-                assert!(editor.insert(&letter.to_string()));
+            if !Vim.Key(&mut Editor, KeyEvent::from(Code), 80) {
+                assert!(!Vim.Normal, "{Letter} was not taken in normal mode");
+                assert!(Editor.Insert(&Letter.to_string()));
             }
         }
-        (editor.buffer.text, editor.buffer.cursor)
+        (Editor.Buffer.Text, Editor.Buffer.Cursor)
     }
     #[test]
-    fn motionsMoveByWordLineAndCharacter() {
-        for (keys, cursor) in [
-            ("w", 4),
+    fn MotionsMoveByWordLineAndCharacter() {
+        for (Keys, Cursor) in [
+            ("W", 4),
             ("ww", 5),
             ("3w", 9),
-            ("e", 2),
+            ("E", 2),
             ("$", 12),
             ("$b", 9),
-            ("fa", 5),
-            ("ta", 4),
-            ("j", 14),
+            ("Fa", 5),
+            ("Ta", 4),
+            ("J", 14),
             ("G", 14),
-            ("jgg", 0),
+            ("Jgg", 0),
             ("l$0", 0),
             ("10l", 10),
         ] {
-            let (_, found) = after("one .and word\nnext", keys);
-            assert_eq!(found, cursor, "{keys}");
+            let (_, Found) = After("one .and word\nnext", Keys);
+            assert_eq!(Found, Cursor, "{Keys}");
         }
     }
     #[test]
-    fn operatorsTakeMotionsCountsAndLines() {
-        for (text, keys, expected) in [
-            ("one two three", "dw", "two three"),
-            ("one two three", "d2w", "three"),
+    fn OperatorsTakeMotionsCountsAndLines() {
+        for (Text, Keys, Expected) in [
+            ("one two three", "Dw", "two three"),
+            ("one two three", "D2w", "Three"),
             ("one two", "cwnew\x1b", "new two"),
-            ("one two", "wdiw", "one "),
-            ("one two", "wD", "one "),
-            ("one two", "dfw", "o"),
-            ("one", "xp", "noe"),
-            ("one", "ra", "ane"),
-            ("one\ntwo\nthree", "dd", "two\nthree"),
-            ("one\ntwo\nthree", "dj", "three"),
-            ("one\ntwo", "jdd", "one"),
-            ("one\ntwo", "yyp", "one\none\ntwo"),
-            ("one\ntwo", "jyyp", "one\ntwo\ntwo"),
-            ("one\ntwo", "ddp", "two\none"),
+            ("one two", "Wdiw", "one "),
+            ("one two", "WD", "one "),
+            ("one two", "Dfw", "O"),
+            ("One", "Xp", "Noe"),
+            ("One", "Ra", "Ane"),
+            ("one\ntwo\nthree", "Dd", "two\nthree"),
+            ("one\ntwo\nthree", "Dj", "Three"),
+            ("one\ntwo", "Jdd", "One"),
+            ("one\ntwo", "Yyp", "one\none\ntwo"),
+            ("one\ntwo", "Jyyp", "one\ntwo\ntwo"),
+            ("one\ntwo", "Ddp", "two\none"),
             ("one\ntwo", "ccnew\x1b", "new\ntwo"),
-            ("one", "onew\x1b", "one\nnew"),
-            ("one", "Onew\x1b", "new\none"),
-            ("one", "A!\x1b", "one!"),
-            ("one", "xxu", "ne"),
-            ("one two", "dzw", "one two"),
-            ("\u{4e2d}\u{6587} x", "x", "\u{6587} x"),
-            ("", "xddwbe", ""),
+            ("One", "onew\x1b", "one\nnew"),
+            ("One", "Onew\x1b", "new\none"),
+            ("One", "A!\x1b", "one!"),
+            ("One", "Xxu", "Ne"),
+            ("one two", "Dzw", "one two"),
+            ("\u{4e2d}\u{6587} x", "X", "\u{6587} x"),
+            ("", "Xddwbe", ""),
         ] {
-            assert_eq!(after(text, keys).0, expected, "{text:?} {keys:?}");
+            assert_eq!(After(Text, Keys).0, Expected, "{Text:?} {Keys:?}");
         }
     }
 }

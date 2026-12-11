@@ -20,7 +20,7 @@ export function useJobs(
   fixedJob = false,
 ) {
   const [open, setOpen] = useState(standalone || Boolean(initialJob)),
-    [list, setList] = useState<JobList>({ items: [] }),
+    [list, setList] = useState<JobList>({ Items: [] }),
     [selected, setSelected] = useState(initialJob),
     [job, setJob] = useState<JobView | null>(null),
     [chunks, setChunks] = useState<JobOutputChunk[]>([]),
@@ -45,44 +45,44 @@ export function useJobs(
       try {
         if (!fixedJob) {
           const value = await api.request(
-            route('listJobs', { sessionId: session }, listCursor ? { before: listCursor } : undefined),
+            route('ListJobs', { SessionId: session }, listCursor ? { Before: listCursor } : undefined),
           );
           validate('JobList', value);
           const next = value as JobList;
-          if (next.items.some((j) => j.sessionId !== session))
-            throw new Failure('protocol.identity', 'Job list belongs to another Session');
+          if (next.Items.some((j) => j.SessionId !== session))
+            throw new Failure('Protocol.Identity', 'Job list belongs to another Session');
           if (!alive) return;
           if (before.current === listCursor) setList(next);
         }
         const id = idRef.current,
           epoch = selectionEpoch.current;
         if (!id) return;
-        const current = await api.request(route('getJob', { sessionId: session, jobId: id }));
+        const current = await api.request(route('GetJob', { SessionId: session, JobId: id }));
         validate('JobView', current);
         const view = current as JobView;
-        if (view.summary.id !== id || view.summary.sessionId !== session)
-          throw new Failure('protocol.identity', 'Job detail identity differs');
+        if (view.Summary.Id !== id || view.Summary.SessionId !== session)
+          throw new Failure('Protocol.Identity', 'Job detail identity differs');
         if (!alive || idRef.current !== id || selectionEpoch.current !== epoch) return;
         setJob(view);
         // A bounded sequence of pages catches up without holding the UI lock indefinitely.
         for (let pages = 0; pages < 32; pages++) {
           const after = cursor.current;
-          const value = await api.request(route('jobOutput', { sessionId: session, jobId: id }, { after }));
+          const value = await api.request(route('JobOutput', { SessionId: session, JobId: id }, { After: after }));
           validate('JobOutputPage', value);
           const output = value as JobOutputPage;
-          if (output.jobId !== id) throw new Failure('protocol.identity', 'Job output identity differs');
+          if (output.JobId !== id) throw new Failure('Protocol.Identity', 'Job output identity differs');
           if (!alive || idRef.current !== id || selectionEpoch.current !== epoch) return;
           let expected = BigInt(after);
-          for (const c of output.entries) {
-            if (BigInt(c.sequence) !== expected + 1n) throw new Failure('events.gap', 'Job output gap');
+          for (const c of output.Entries) {
+            if (BigInt(c.Sequence) !== expected + 1n) throw new Failure('Events.Gap', 'Job output gap');
             expected++;
           }
-          if (expected !== BigInt(output.nextCursor) || expected > 256n)
-            throw new Failure('protocol.invalid', 'Job output cursor exceeds retention or disagrees');
-          cursor.current = output.nextCursor;
-          setChunks((old) => [...old, ...output.entries]);
+          if (expected !== BigInt(output.NextCursor) || expected > 256n)
+            throw new Failure('Protocol.Invalid', 'Job output cursor exceeds retention or disagrees');
+          cursor.current = output.NextCursor;
+          setChunks((old) => [...old, ...output.Entries]);
           setPage(output);
-          if (!output.hasMore) break;
+          if (!output.HasMore) break;
         }
       } catch (error) {
         if (alive) report(error);
@@ -118,7 +118,7 @@ export function useJobs(
     reload.current();
   }
   function older() {
-    before.current = list.nextCursor;
+    before.current = list.NextCursor;
     reload.current();
   }
   function latest() {
@@ -130,7 +130,7 @@ export function useJobs(
     if (!id || busy) return;
     setBusy(true);
     try {
-      const value = await api.request(route('resumeWorkflow', { sessionId: session, jobId: id }));
+      const value = await api.request(route('ResumeWorkflow', { SessionId: session, JobId: id }));
       validate('JobView', value);
       reload.current();
     } catch (error) {
@@ -144,7 +144,7 @@ export function useJobs(
     if (!id) return;
     setBusy(true);
     try {
-      const value = await api.request(route('cancelJob', { sessionId: session, jobId: id }));
+      const value = await api.request(route('CancelJob', { SessionId: session, JobId: id }));
       validate('JobView', value);
       reload.current();
     } catch (error) {
@@ -159,11 +159,11 @@ export function useJobs(
     if (!id || busy) return;
     setBusy(true);
     try {
-      const value = await api.request(route('enqueueJobNotice', { sessionId: session, jobId: id }));
+      const value = await api.request(route('EnqueueJobNotice', { SessionId: session, JobId: id }));
       validate('SessionInput', value);
       const receipt = value as SessionInput;
-      if (receipt.sessionId !== session || receipt.source?.kind !== 'jobNotice' || receipt.source.taskId !== id)
-        throw new Failure('protocol.identity', 'Unexpected Job notification');
+      if (receipt.SessionId !== session || receipt.Source?.Kind !== 'JobNotice' || receipt.Source.TaskId !== id)
+        throw new Failure('Protocol.Identity', 'Unexpected Job notification');
       if (selectionEpoch.current === epoch) setNotice(receipt);
     } catch (error) {
       report(error);
@@ -180,11 +180,11 @@ export function useJobs(
       try {
         parsed = JSON.parse(outcome);
       } catch {
-        throw new Failure('request.invalidJson', 'Outcome must be JSON');
+        throw new Failure('Request.InvalidJson', 'Outcome must be JSON');
       }
-      const request = { outcome: parsed, note };
+      const request = { Outcome: parsed, Note: note };
       validate('JobReconcileRequest', request);
-      await api.request(route('reconcileJob', { sessionId: session, jobId: id }), request as JobReconcileRequest);
+      await api.request(route('ReconcileJob', { SessionId: session, JobId: id }), request as JobReconcileRequest);
       reload.current();
     } catch (error) {
       report(error);

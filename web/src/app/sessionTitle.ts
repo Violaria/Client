@@ -12,8 +12,8 @@ export function excerpt(text?: string) {
     .join('');
 }
 export function conversationTitle(snapshot: Snapshot) {
-  const first = snapshot.messages.find((message) => message.role === 'user' && !message.source);
-  return excerpt(first?.blocks.find((block) => block.kind === 'text')?.text);
+  const first = snapshot.Messages.find((message) => message.Role === 'User' && !message.Source);
+  return excerpt(first?.Blocks.find((block) => block.Kind === 'Text')?.Text);
 }
 /** Reads the title again after the name of the Session changed. */
 export function forgetTitle(api: Api, session: string) {
@@ -33,7 +33,7 @@ export function useSessionTitle(
     if (current) known.set(key, current);
   }, [key, current]);
   useEffect(() => {
-    if (title || !api || !session || !supports(api, 'sessionHistory') || !row.current) return;
+    if (title || !api || !session || !supports(api, 'SessionHistory') || !row.current) return;
     const controller = new AbortController();
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
@@ -42,11 +42,10 @@ export function useSessionTitle(
       void history(api, session, '', undefined, controller.signal)
         .then((page) => {
           if (controller.signal.aborted) return;
-          const first = page.items
-            .slice()
+          const first = page.Items.slice()
             .reverse()
-            .find((item) => item.role === 'user');
-          const found = excerpt(first?.preview);
+            .find((item) => item.Role === 'User');
+          const found = excerpt(first?.Preview);
           if (found) known.set(key, found);
           setRead({ key, title: found });
         })

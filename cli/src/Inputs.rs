@@ -1,136 +1,136 @@
-use crate::App::Submission::{InputSubmission, bashScript, inputDirectory};
+use crate::App::Submission::{BashScript, InputDirectory, InputSubmission};
 use crate::{
     Locale,
     Messages::Message as M,
     Ports::{ClientPort, Command, InputCommand, SessionCommand},
     Transport::{Failure, Result},
-    Wire::text,
+    Wire::Text,
 };
 use ArmillaryProtocol::{InputPriority, SessionInputRequest};
 use serde_json::{Value, json};
 
-pub fn priority(text: &str) -> Result<InputPriority> {
-    serde_json::from_value(json!(text))
-        .map_err(|_| Failure::new("input.priority", "Expected now, next or later"))
+pub fn Priority(Text: &str) -> Result<InputPriority> {
+    serde_json::from_value(json!(Text))
+        .map_err(|_| Failure::New("Input.Priority", "Expected now, next or later"))
 }
-pub fn sourceLabel(source: &Value) -> Option<M<'_>> {
-    let id = source["taskId"].as_str()?;
-    Some(match source["kind"].as_str() {
-        Some("jobNotice") => M::JobNoticeSource { id },
-        Some("hook") => M::HookSource { id },
-        _ => M::CronSource { id },
+pub fn SourceLabel(Source: &Value) -> Option<M<'_>> {
+    let Id = Source["TaskId"].as_str()?;
+    Some(match Source["Kind"].as_str() {
+        Some("JobNotice") => M::JobNoticeSource { Id },
+        Some("Hook") => M::HookSource { Id },
+        _ => M::CronSource { Id },
     })
 }
-pub use ArmillaryClient::ResponseIdentity::ValidateInputResponse as validateResponse;
+pub use ArmillaryClient::ResponseIdentity::ValidateInputResponse as ValidateResponse;
 /// The text of a `SessionInputList`, one `SessionInput`, or a pending submission.
-pub fn format(value: &Value, locale: &Locale) -> Result<String> {
-    let mut lines = vec![locale.t(M::Inputs), locale.t(M::InputQueueHelp)];
-    if let Some(code) = value["blockedReason"].as_str() {
-        lines.push(locale.t(M::InputHold { code }));
+pub fn Format(Value: &Value, Locale: &Locale) -> Result<String> {
+    let mut Lines = vec![Locale.T(M::Inputs), Locale.T(M::InputQueueHelp)];
+    if let Some(Code) = Value["BlockedReason"].as_str() {
+        Lines.push(Locale.T(M::InputHold { Code }));
     }
-    if value["pending"]
+    if Value["Pending"]
         .as_array()
-        .is_some_and(|items| items.is_empty())
+        .is_some_and(|Items| Items.is_empty())
     {
-        lines.push(locale.t(M::InputEmpty));
+        Lines.push(Locale.T(M::InputEmpty));
     }
-    let items: Vec<&Value> = if value.get("id").is_some() {
-        vec![value]
+    let Items: Vec<&Value> = if Value.get("Id").is_some() {
+        vec![Value]
     } else {
-        ["pending", "recent"]
+        ["Pending", "Recent"]
             .iter()
-            .flat_map(|key| value[key].as_array().into_iter().flatten())
+            .flat_map(|Key| Value[Key].as_array().into_iter().flatten())
             .collect()
     };
-    for item in items {
-        if let Some(label) = sourceLabel(&item["source"]) {
-            lines.push(locale.t(label));
+    for Item in Items {
+        if let Some(Label) = SourceLabel(&Item["Source"]) {
+            Lines.push(Locale.T(Label));
         }
-        let timing = match crate::Wire::decode(&item["request"]["priority"])? {
+        let Timing = match crate::Wire::Decode(&Item["Request"]["Priority"])? {
             InputPriority::Now => M::InputNow,
             InputPriority::Later => M::InputLater,
             InputPriority::Next => M::InputNext,
         };
-        lines.push(format!(
+        Lines.push(format!(
             "\n{} · {} · {}\n{}",
-            text(item, "id")?,
-            locale.state(text(item, "state")?),
-            locale.t(timing),
-            text(&item["request"], "input")?
+            Text(Item, "Id")?,
+            Locale.State(Text(Item, "State")?),
+            Locale.T(Timing),
+            Text(&Item["Request"], "Input")?
         ));
-        if let Some(run) = item["runId"].as_str() {
-            lines.push(format!("{}: {run}", locale.t(M::RunId)));
+        if let Some(Run) = Item["RunId"].as_str() {
+            Lines.push(format!("{}: {Run}", Locale.T(M::RunId)));
         }
     }
-    lines.push(locale.t(M::InputCommands));
-    Ok(crate::Output::printable(&lines.join("\n")))
+    Lines.push(Locale.T(M::InputCommands));
+    Ok(crate::Output::Printable(&Lines.join("\n")))
 }
-pub async fn execute(
-    client: &ClientPort,
-    noun: &clap::ArgMatches,
-    session: &str,
-    scope: &str,
+pub async fn Execute(
+    Client: &ClientPort,
+    Noun: &clap::ArgMatches,
+    Session: &str,
+    Scope: &str,
 ) -> Result<Value> {
-    let (verb, arguments) = noun
+    let (Verb, Arguments) = Noun
         .subcommand()
-        .ok_or_else(|| Failure::new("argument.command", "Queue command required"))?;
-    let session = session.to_owned();
-    if matches!(verb, "send" | "retry" | "pending") {
-        let submission = InputSubmission::open(&inputDirectory()?, scope, &session)?;
-        if verb == "pending" {
-            return Ok(json!({"pending":submission.pending()?}));
+        .ok_or_else(|| Failure::New("Argument.Command", "Queue command required"))?;
+    let Session = Session.to_owned();
+    if matches!(Verb, "Send" | "Retry" | "Pending") {
+        let Submission = InputSubmission::Open(&InputDirectory()?, Scope, &Session)?;
+        if Verb == "Pending" {
+            return Ok(json!({"Pending":Submission.Pending()?}));
         }
-        let pending = if verb == "retry" {
-            submission
-                .pending()?
-                .ok_or_else(|| Failure::new("submission.empty", "No queued submission"))?
+        let Pending = if Verb == "Retry" {
+            Submission
+                .Pending()?
+                .ok_or_else(|| Failure::New("Submission.Empty", "No queued submission"))?
         } else {
-            let input = if let Some(path) = arguments.get_one::<String>("file") {
-                tokio::fs::read_to_string(path)
+            let Input = if let Some(Path) = Arguments.get_one::<String>("File") {
+                tokio::fs::read_to_string(Path)
                     .await
-                    .map_err(|error| Failure::new("argument.file", error.to_string()))?
+                    .map_err(|Error| Failure::New("Argument.File", Error.to_string()))?
             } else {
-                arguments
-                    .get_one::<String>("input")
+                Arguments
+                    .get_one::<String>("Input")
                     .cloned()
-                    .ok_or_else(|| Failure::new("argument.missing", "input"))?
+                    .ok_or_else(|| Failure::New("Argument.Missing", "Input"))?
             };
-            if bashScript(&input).is_some() {
-                return Err(Failure::new(
-                    "request.invalid",
+            if BashScript(&Input).is_some() {
+                return Err(Failure::New(
+                    "Request.Invalid",
                     "Submit Bash mode through run start",
                 ));
             }
-            let snapshot = client
-                .request(Command::Session(SessionCommand::Snapshot(session.clone())))
+            let Snapshot = Client
+                .Request(Command::Session(SessionCommand::Snapshot(Session.clone())))
                 .await?;
-            let (input, skill) = crate::Skills::input(input, Some(&snapshot))?;
-            submission.prepare(
+            let (Input, Skill) = crate::Skills::Input(Input, Some(&Snapshot))?;
+            Submission.Prepare(
                 SessionInputRequest {
-                    whenOnline: None,
-                    compactionWindow: None,
-                    skill,
-                    input,
-                    priority: priority(arguments.get_one::<String>("priority").expect("default"))?,
-                    attachments: None,
+                    WhenOnline: None,
+                    CompactionWindow: None,
+                    Skill,
+                    Input,
+                    Priority: Priority(Arguments.get_one::<String>("Priority").expect("default"))?,
+                    Attachments: None,
                 },
-                arguments.get_one::<String>("key").cloned(),
+                Arguments.get_one::<String>("Key").cloned(),
             )?
         };
-        return submission.submit(client, &pending).await;
+        return Submission.Submit(Client, &Pending).await;
     }
-    client
-        .request(Command::Input(match verb {
-            "list" => InputCommand::List { session },
-            "get" => InputCommand::Get {
-                session,
-                id: arguments.get_one::<String>("id").expect("required").clone(),
+    Client
+        .Request(Command::Input(match Verb {
+            "List" => InputCommand::List { Session },
+            "Get" => InputCommand::Get {
+                Session,
+                Id: Arguments.get_one::<String>("Id").expect("required").clone(),
             },
-            "withdraw" => InputCommand::Withdraw {
-                session,
-                id: arguments.get_one::<String>("id").expect("required").clone(),
+            "Withdraw" => InputCommand::Withdraw {
+                Session,
+                Id: Arguments.get_one::<String>("Id").expect("required").clone(),
             },
-            _ => return Err(Failure::new("argument.command", "Unknown queue command")),
+            _ => return Err(Failure::New("Argument.Command", "Unknown queue command")),
         }))
         .await
 }

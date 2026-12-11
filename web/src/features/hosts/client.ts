@@ -13,7 +13,7 @@ export const PEER_LIMIT = 8;
 export function loginOrigin(value: string): string {
   const url = URL.parse(value.trim());
   if (!url || !['http:', 'https:'].includes(url.protocol) || ![url.origin, url.origin + '/'].includes(value.trim())) {
-    throw new Failure('request.invalid', 'Enter a complete HTTP or HTTPS Host origin without a path');
+    throw new Failure('Request.Invalid', 'Enter a complete HTTP or HTTPS Host origin without a path');
   }
   return url.origin;
 }
@@ -25,20 +25,20 @@ export function sessionUrl(origin: string, session: string): string {
 }
 
 export async function readHostHealth(api: Api): Promise<HostHealth> {
-  const value = await api.request(route('health'), undefined, {}, { bytes: ProtocolLimits.eventFrameBytes });
+  const value = await api.request(route('Health'), undefined, {}, { bytes: ProtocolLimits.EventFrameBytes });
   validate('HostHealth', value);
   return value as HostHealth;
 }
 
 export async function instanceHealth(api: Api, after?: string) {
-  const page = await send<Page>(api, list('instances', after));
+  const page = await send<Page>(api, list('Instances', after));
   const items = await Promise.all(
-    page.items.map(({ value }) => {
-      const instance = { id: value.id, revision: value.revision };
-      return send<GatewayInstanceStatus>(api, { operation: 'instances/status', input: { instance } });
+    page.Items.map(({ Value: value }) => {
+      const instance = { Id: value.Id, Revision: value.Revision };
+      return send<GatewayInstanceStatus>(api, { operation: 'Instances/Status', input: { Instance: instance } });
     }),
   );
-  return { items, nextId: page.nextId };
+  return { items, nextId: page.NextId };
 }
 
 export interface AttentionSource {
@@ -70,10 +70,10 @@ export class Peer implements AttentionSource {
     const url = new URL(loginOrigin(origin));
     // The Server enforces the same scheme rule at its dashboard configuration boundary.
     if (url.protocol !== 'https:' && !/^(localhost|127(\.\d{1,3}){3}|\[::1\])$/.test(url.hostname)) {
-      throw new Failure('request.invalid', 'A peer must use HTTPS or loopback HTTP');
+      throw new Failure('Request.Invalid', 'A peer must use HTTPS or loopback HTTP');
     }
     this.#key = key.trim();
-    if (!this.#key) throw new Failure('auth.required', 'A peer key is required');
+    if (!this.#key) throw new Failure('Auth.Required', 'A peer key is required');
   }
 
   get hostId(): string {
@@ -81,20 +81,20 @@ export class Peer implements AttentionSource {
   }
 
   async identify(signal: AbortSignal) {
-    const value = await this.read(route('discover'), signal, ProtocolLimits.eventFrameBytes);
+    const value = await this.read(route('Discover'), signal, ProtocolLimits.EventFrameBytes);
     validate('ProtocolMeta', value);
     const meta = value as ProtocolMeta;
-    if (!meta.supportedProtocols.includes(CurrentProtocolVersion)) {
-      throw new Failure('protocol.unsupportedVersion', 'Unsupported peer Protocol');
+    if (!meta.SupportedProtocols.includes(CurrentProtocolVersion)) {
+      throw new Failure('Protocol.UnsupportedVersion', 'Unsupported peer Protocol');
     }
-    if (!supports(meta, 'attentionView')) {
-      throw new Failure('request.invalid', 'The peer does not offer attention');
+    if (!supports({ features: meta.Features }, 'AttentionView')) {
+      throw new Failure('Request.Invalid', 'The peer does not offer attention');
     }
-    if (this.#hostId && this.#hostId !== meta.serverInstanceId) {
-      throw new Failure('protocol.identity', 'The peer at this origin changed');
+    if (this.#hostId && this.#hostId !== meta.ServerInstanceId) {
+      throw new Failure('Protocol.Identity', 'The peer at this origin changed');
     }
-    this.#hostId = meta.serverInstanceId;
-    this.displayName = meta.displayName;
+    this.#hostId = meta.ServerInstanceId;
+    this.displayName = meta.DisplayName;
   }
 
   async read(target: Route, signal: AbortSignal, bytes: number): Promise<unknown> {
@@ -125,8 +125,8 @@ export class Peer implements AttentionSource {
   }
 
   private open(target: Route, signal: AbortSignal): Promise<Response> {
-    if (target.method !== 'GET' || !['discover', 'listAttention', 'attentionEvents'].includes(target.operation)) {
-      throw new Failure('request.invalid', 'The peer operation is read-only');
+    if (target.method !== 'GET' || !['Discover', 'ListAttention', 'AttentionEvents'].includes(target.operation)) {
+      throw new Failure('Request.Invalid', 'The peer operation is read-only');
     }
     return fetch(this.origin + target.path, {
       credentials: 'omit',

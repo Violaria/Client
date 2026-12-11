@@ -1,3 +1,4 @@
+import { instanceText } from './instanceName.ts';
 import { PromptLanguageChoice, promptSelection } from './PromptLanguages.tsx';
 import { CodeEditor } from '../../app/CodeEditor.tsx';
 import { KIND_LABELS, declaredToolName, providerTools } from '../conversation/nativeTools.ts';
@@ -14,234 +15,234 @@ import { primaryRoute } from '../gateway/recipe.ts';
 import { Select } from '../../app/Select.tsx';
 import { RETRIEVAL } from './knowledge.ts';
 const labels = {
-  allowedDomains: 'fieldAllowedDomains',
-  blockedDomains: 'fieldBlockedDomains',
-  allowedPorts: 'fieldAllowedPorts',
-  maxRedirects: 'fieldMaxRedirects',
-  maxResults: 'fieldMaxResults',
-  timeoutMs: 'fieldTimeoutMs',
-  provider: 'fieldProvider',
-  providerModel: 'fieldProviderModel',
-  delegates: 'fieldDelegates',
-  skillAliases: 'fieldSkillAliases',
-  controls: 'fieldControls',
-  default: 'fieldDefault',
-  minimum: 'fieldMinimum',
-  maximum: 'fieldMaximum',
-  values: 'fieldValues',
-  native: 'fieldNative',
-  path: 'fieldPath',
-  whenTrue: 'fieldWhenTrue',
-  whenFalse: 'fieldWhenFalse',
-  expression: 'fieldExpression',
-  pointer: 'fieldPointer',
-  arguments: 'fieldArguments',
-  keys: 'fieldKeys',
-  key: 'fieldKey',
-  index: 'fieldIndex',
-  binding: 'fieldBinding',
-  schema: 'fieldSchema',
-  idleTimeoutSeconds: 'fieldIdleTimeout',
-  maxIterations: 'fieldMaxIterations',
-  stateSchema: 'fieldStateSchema',
-  failurePolicy: 'fieldFailurePolicy',
-  retryOn: 'fieldRetryOn',
-  initialDelayMilliseconds: 'fieldInitialDelay',
-  maxDelayMilliseconds: 'fieldMaxDelay',
-  modelDefaults: 'modelDefaults',
-  recipe: 'modelRecipeOptions',
-  profile: 'modelProfile',
-  aliases: 'modelAliases',
-  catalogRevision: 'modelCatalogRevision',
-  remove: 'modelRemove',
-  requestOptions: 'modelRequestOptions',
-  headers: 'modelHeaders',
-  removeHeaders: 'modelRemoveHeaders',
-  query: 'modelQuery',
-  name: 'modelQueryName',
-  value: 'modelRequestValue',
-  prefix: 'modelSecretPrefix',
-  runOverridePaths: 'modelRunOverrides',
-  candidateSelection: 'modelSelection',
-  research: 'researchTitle',
-  fetchScope: 'researchScopes',
-  nativeParameters: 'researchParameters',
-  egressRef: 'researchEgress',
-  maxRequests: 'researchRequestLimit',
-  maxWireBytes: 'researchWireLimit',
-  maxDecodedBytes: 'researchDecodedLimit',
-  maxTextBytes: 'researchTextLimit',
-  allowedOrigins: 'researchOrigins',
-  publicWeb: 'researchPublicWeb',
-  allowedOverrides: 'researchOverrides',
-  sourceMemory: 'sourceMemoryTitle',
-  sourceMemoryPrompt: 'sourceMemoryTitle',
-  archive: 'sourceMemoryArchives',
-  identity: 'sourceMemoryScope',
-  authority: 'sourceMemoryScope',
-  spaceId: 'sourceMemorySourceId',
-  scope: 'sourceMemoryScope',
-  maxVersions: 'memoryDocuments',
-  contributions: 'sourceMemoryTransfer',
-  recall: 'sourceMemorySearch',
-  memory: 'memoryPolicy',
-  bindings: 'memoryBindings',
-  space: 'memorySpace',
-  writable: 'memoryWritable',
-  store: 'memoryStore',
-  retriever: 'memoryRetriever',
-  namespace: 'memoryNamespace',
-  workspaceIds: 'memoryWorkspaces',
-  maxDocumentBytes: 'memoryDocumentBytes',
-  maxTotalBytes: 'memoryTotalBytes',
-  maxDocuments: 'memoryDocuments',
-  storeParameters: 'memoryStoreParameters',
-  retrievalParameters: 'memoryRetrievalParameters',
-  indexMaxLines: 'memoryIndexLines',
-  indexMaxBytes: 'memoryIndexBytes',
-  chunked: 'chunkedCompact',
-  maxCalls: 'chunkedMaxCalls',
-  maxTotalOutputTokens: 'chunkedMaxOutput',
-  maxSourceBytes: 'chunkedMaxSource',
-  automatic: 'automaticCompact',
-  headroomTokens: 'automaticCompactHeadroom',
-  maxAttemptsPerRun: 'automaticCompactAttempts',
-  maxConsecutiveFailures: 'automaticCompactFailures',
-  compaction: 'compact',
-  keepRecentRounds: 'compactKeepRounds',
-  maxSummaryTokens: 'compactMaxTokens',
-  summaryRoute: 'compactSummaryRoute',
-  contextMeter: 'fieldContextMeter',
-  userInvocable: 'fieldUserInvocable',
-  emptyArgumentsContent: 'fieldEmptyArgumentsContent',
-  skillBindings: 'fieldSkillBindings',
-  description: 'fieldDescription',
-  argumentNames: 'fieldArgumentNames',
-  argumentHint: 'fieldArgumentHint',
-  disableModelInvocation: 'fieldDisableModelInvocation',
-  seconds: 'fieldWaitSeconds',
-  signal: 'workflowSignalName',
-  modelBindings: 'fieldModelBindings',
-  tools: 'fieldTools',
-  tool: 'activityTool',
-  prompt: 'prompt',
-  maxTokensPerTurn: 'fieldMaxTokensPerTurn',
-  workflow: 'fieldChildWorkflow',
-  maxItems: 'fieldMaxItems',
-  workflowBindings: 'fieldWorkflowBindings',
-  nodes: 'fieldNodes',
-  kind: 'kind',
-  config: 'fieldNodeConfig',
-  input: 'workflowInput',
-  output: 'workflowOutput',
-  dependsOn: 'fieldDependencies',
-  when: 'fieldCondition',
-  maxAttempts: 'fieldMaxAttempts',
-  maxConcurrent: 'fieldMaxConcurrency',
-  id: 'fieldId',
-  revision: 'fieldRevision',
-  driver: 'fieldDriver',
-  endpoint: 'fieldEndpoint',
-  secretRef: 'fieldSecretRef',
-  displayName: 'fieldDisplayName',
-  resourceGroup: 'fieldResourceGroup',
-  maxConcurrency: 'fieldMaxConcurrency',
-  parameters: 'fieldParameters',
-  model: 'fieldModel',
-  instance: 'fieldInstance',
-  contextTokens: 'fieldContextTokens',
-  maxOutputTokens: 'fieldMaxOutputTokens',
-  capabilities: 'fieldCapabilities',
-  capability: 'fieldCapability',
-  modelBinding: 'fieldModelBinding',
-  modelRoute: 'fieldModelRoute',
-  capabilityBindings: 'fieldCapabilityBindings',
-  prompts: 'fieldPrompts',
-  permissions: 'fieldPermissions',
-  budget: 'fieldBudget',
-  allowedTools: 'fieldAllowedTools',
-  requireApproval: 'fieldRequireApproval',
-  maxTurns: 'fieldMaxTurns',
-  timeoutSeconds: 'fieldTimeout',
-  maxOutputBytes: 'fieldOutputBytes',
-  content: 'fieldContent',
-  variables: 'fieldVariables',
-  mode: 'fieldMode',
-  reference: 'fieldReference',
-  version: 'fieldVersion',
-  streaming: 'fieldStreaming',
-  sideEffect: 'fieldSideEffect',
-  inputSchema: 'fieldInputSchema',
-  outputSchema: 'fieldOutputSchema',
-  parametersSchema: 'fieldParametersSchema',
+  AllowedDomains: 'fieldAllowedDomains',
+  BlockedDomains: 'fieldBlockedDomains',
+  AllowedPorts: 'fieldAllowedPorts',
+  MaxRedirects: 'fieldMaxRedirects',
+  MaxResults: 'fieldMaxResults',
+  TimeoutMs: 'fieldTimeoutMs',
+  Provider: 'fieldProvider',
+  ProviderModel: 'fieldProviderModel',
+  Delegates: 'fieldDelegates',
+  SkillAliases: 'fieldSkillAliases',
+  Controls: 'fieldControls',
+  Default: 'fieldDefault',
+  Minimum: 'fieldMinimum',
+  Maximum: 'fieldMaximum',
+  Values: 'fieldValues',
+  Native: 'fieldNative',
+  Path: 'fieldPath',
+  WhenTrue: 'fieldWhenTrue',
+  WhenFalse: 'fieldWhenFalse',
+  Expression: 'fieldExpression',
+  Pointer: 'fieldPointer',
+  Arguments: 'fieldArguments',
+  Keys: 'fieldKeys',
+  Key: 'fieldKey',
+  Index: 'fieldIndex',
+  Binding: 'fieldBinding',
+  Schema: 'fieldSchema',
+  IdleTimeoutSeconds: 'fieldIdleTimeout',
+  MaxIterations: 'fieldMaxIterations',
+  StateSchema: 'fieldStateSchema',
+  FailurePolicy: 'fieldFailurePolicy',
+  RetryOn: 'fieldRetryOn',
+  InitialDelayMilliseconds: 'fieldInitialDelay',
+  MaxDelayMilliseconds: 'fieldMaxDelay',
+  ModelDefaults: 'modelDefaults',
+  Recipe: 'modelRecipeOptions',
+  Profile: 'modelProfile',
+  Aliases: 'modelAliases',
+  CatalogRevision: 'modelCatalogRevision',
+  Remove: 'modelRemove',
+  RequestOptions: 'modelRequestOptions',
+  Headers: 'modelHeaders',
+  RemoveHeaders: 'modelRemoveHeaders',
+  Query: 'modelQuery',
+  Name: 'modelQueryName',
+  Value: 'modelRequestValue',
+  Prefix: 'modelSecretPrefix',
+  RunOverridePaths: 'modelRunOverrides',
+  CandidateSelection: 'modelSelection',
+  Research: 'researchTitle',
+  FetchScope: 'researchScopes',
+  NativeParameters: 'researchParameters',
+  EgressRef: 'researchEgress',
+  MaxRequests: 'researchRequestLimit',
+  MaxWireBytes: 'researchWireLimit',
+  MaxDecodedBytes: 'researchDecodedLimit',
+  MaxTextBytes: 'researchTextLimit',
+  AllowedOrigins: 'researchOrigins',
+  PublicWeb: 'researchPublicWeb',
+  AllowedOverrides: 'researchOverrides',
+  SourceMemory: 'sourceMemoryTitle',
+  SourceMemoryPrompt: 'sourceMemoryTitle',
+  Archive: 'sourceMemoryArchives',
+  Identity: 'sourceMemoryScope',
+  Authority: 'sourceMemoryScope',
+  SpaceId: 'sourceMemorySourceId',
+  Scope: 'sourceMemoryScope',
+  MaxVersions: 'memoryDocuments',
+  Contributions: 'sourceMemoryTransfer',
+  Recall: 'sourceMemorySearch',
+  Memory: 'memoryPolicy',
+  Bindings: 'memoryBindings',
+  Space: 'memorySpace',
+  Writable: 'memoryWritable',
+  Store: 'memoryStore',
+  Retriever: 'memoryRetriever',
+  Namespace: 'memoryNamespace',
+  WorkspaceIds: 'memoryWorkspaces',
+  MaxDocumentBytes: 'memoryDocumentBytes',
+  MaxTotalBytes: 'memoryTotalBytes',
+  MaxDocuments: 'memoryDocuments',
+  StoreParameters: 'memoryStoreParameters',
+  RetrievalParameters: 'memoryRetrievalParameters',
+  IndexMaxLines: 'memoryIndexLines',
+  IndexMaxBytes: 'memoryIndexBytes',
+  Chunked: 'chunkedCompact',
+  MaxCalls: 'chunkedMaxCalls',
+  MaxTotalOutputTokens: 'chunkedMaxOutput',
+  MaxSourceBytes: 'chunkedMaxSource',
+  Automatic: 'automaticCompact',
+  HeadroomTokens: 'automaticCompactHeadroom',
+  MaxAttemptsPerRun: 'automaticCompactAttempts',
+  MaxConsecutiveFailures: 'automaticCompactFailures',
+  Compaction: 'compact',
+  KeepRecentRounds: 'compactKeepRounds',
+  MaxSummaryTokens: 'compactMaxTokens',
+  SummaryRoute: 'compactSummaryRoute',
+  ContextMeter: 'fieldContextMeter',
+  UserInvocable: 'fieldUserInvocable',
+  EmptyArgumentsContent: 'fieldEmptyArgumentsContent',
+  SkillBindings: 'fieldSkillBindings',
+  Description: 'fieldDescription',
+  ArgumentNames: 'fieldArgumentNames',
+  ArgumentHint: 'fieldArgumentHint',
+  DisableModelInvocation: 'fieldDisableModelInvocation',
+  Seconds: 'fieldWaitSeconds',
+  Signal: 'workflowSignalName',
+  ModelBindings: 'fieldModelBindings',
+  Tools: 'fieldTools',
+  Tool: 'activityTool',
+  Prompt: 'prompt',
+  MaxTokensPerTurn: 'fieldMaxTokensPerTurn',
+  Workflow: 'fieldChildWorkflow',
+  MaxItems: 'fieldMaxItems',
+  WorkflowBindings: 'fieldWorkflowBindings',
+  Nodes: 'fieldNodes',
+  Kind: 'kind',
+  Config: 'fieldNodeConfig',
+  Input: 'workflowInput',
+  Output: 'workflowOutput',
+  DependsOn: 'fieldDependencies',
+  When: 'fieldCondition',
+  MaxAttempts: 'fieldMaxAttempts',
+  MaxConcurrent: 'fieldMaxConcurrency',
+  Id: 'fieldId',
+  Revision: 'fieldRevision',
+  Driver: 'fieldDriver',
+  Endpoint: 'fieldEndpoint',
+  SecretRef: 'fieldSecretRef',
+  DisplayName: 'fieldDisplayName',
+  ResourceGroup: 'fieldResourceGroup',
+  MaxConcurrency: 'fieldMaxConcurrency',
+  Parameters: 'fieldParameters',
+  Model: 'fieldModel',
+  Instance: 'fieldInstance',
+  ContextTokens: 'fieldContextTokens',
+  MaxOutputTokens: 'fieldMaxOutputTokens',
+  Capabilities: 'fieldCapabilities',
+  Capability: 'fieldCapability',
+  ModelBinding: 'fieldModelBinding',
+  ModelRoute: 'fieldModelRoute',
+  CapabilityBindings: 'fieldCapabilityBindings',
+  Prompts: 'fieldPrompts',
+  Permissions: 'fieldPermissions',
+  Budget: 'fieldBudget',
+  AllowedTools: 'fieldAllowedTools',
+  RequireApproval: 'fieldRequireApproval',
+  MaxTurns: 'fieldMaxTurns',
+  TimeoutSeconds: 'fieldTimeout',
+  MaxOutputBytes: 'fieldOutputBytes',
+  Content: 'fieldContent',
+  Variables: 'fieldVariables',
+  Mode: 'fieldMode',
+  Reference: 'fieldReference',
+  Version: 'fieldVersion',
+  Streaming: 'fieldStreaming',
+  SideEffect: 'fieldSideEffect',
+  InputSchema: 'fieldInputSchema',
+  OutputSchema: 'fieldOutputSchema',
+  ParametersSchema: 'fieldParametersSchema',
 } as const;
 /** Field names of the gateway configurations. */
 const gatewayLabels = {
-  kind: 'gatewayFieldKind',
-  reference: 'gatewayFieldReference',
-  enabled: 'gatewayFieldEnabled',
-  aliases: 'gatewayFieldAliases',
-  strategy: 'gatewayFieldStrategy',
-  policy: 'gatewayFieldPolicy',
-  requirements: 'gatewayFieldRequirements',
-  profiles: 'gatewayFieldProfiles',
-  continuationFormats: 'gatewayFieldContinuationFormats',
-  minimumContextTokens: 'gatewayFieldMinimumContextTokens',
-  embeddingFingerprint: 'gatewayFieldEmbeddingFingerprint',
-  candidates: 'gatewayFieldCandidates',
-  target: 'gatewayFieldTarget',
-  priority: 'gatewayFieldPriority',
-  weight: 'gatewayFieldWeight',
-  retry: 'gatewayFieldRetry',
-  allowFallback: 'gatewayFieldAllowFallback',
-  backoffMs: 'gatewayFieldBackoffMs',
-  maxQueueMs: 'gatewayFieldMaxQueueMs',
-  maxQueued: 'gatewayFieldMaxQueued',
-  quotaGroup: 'gatewayFieldQuotaGroup',
-  circuit: 'gatewayFieldCircuit',
-  windowSeconds: 'gatewayFieldWindowSeconds',
-  cooldownMs: 'gatewayFieldCooldownMs',
-  minimumSamples: 'gatewayFieldMinimumSamples',
-  errorPercent: 'gatewayFieldErrorPercent',
-  probe: 'gatewayFieldProbe',
-  intervalSeconds: 'gatewayFieldIntervalSeconds',
-  metric: 'gatewayFieldMetric',
-  unit: 'gatewayFieldUnit',
-  currency: 'gatewayFieldCurrency',
-  pricePerUnit: 'gatewayFieldPricePerUnit',
-  effectiveFromUnixMs: 'gatewayFieldEffectiveFromUnixMs',
-  effectiveUntilUnixMs: 'gatewayFieldEffectiveUntilUnixMs',
-  excludeMetrics: 'gatewayFieldExcludeMetrics',
-  precision: 'gatewayFieldPrecision',
-  limits: 'gatewayFieldLimits',
-  limit: 'gatewayFieldLimit',
-  periodSeconds: 'gatewayFieldPeriodSeconds',
-  periodAnchorUnixMs: 'gatewayFieldPeriodAnchorUnixMs',
-  timeZone: 'gatewayFieldTimeZone',
-  scope: 'gatewayFieldScope',
-  consumer: 'gatewayFieldConsumer',
-  route: 'gatewayFieldRoute',
+  Kind: 'gatewayFieldKind',
+  Reference: 'gatewayFieldReference',
+  Enabled: 'gatewayFieldEnabled',
+  Aliases: 'gatewayFieldAliases',
+  Strategy: 'gatewayFieldStrategy',
+  Policy: 'gatewayFieldPolicy',
+  Requirements: 'gatewayFieldRequirements',
+  Profiles: 'gatewayFieldProfiles',
+  ContinuationFormats: 'gatewayFieldContinuationFormats',
+  MinimumContextTokens: 'gatewayFieldMinimumContextTokens',
+  EmbeddingFingerprint: 'gatewayFieldEmbeddingFingerprint',
+  Candidates: 'gatewayFieldCandidates',
+  Target: 'gatewayFieldTarget',
+  Priority: 'gatewayFieldPriority',
+  Weight: 'gatewayFieldWeight',
+  Retry: 'gatewayFieldRetry',
+  AllowFallback: 'gatewayFieldAllowFallback',
+  BackoffMs: 'gatewayFieldBackoffMs',
+  MaxQueueMs: 'gatewayFieldMaxQueueMs',
+  MaxQueued: 'gatewayFieldMaxQueued',
+  QuotaGroup: 'gatewayFieldQuotaGroup',
+  Circuit: 'gatewayFieldCircuit',
+  WindowSeconds: 'gatewayFieldWindowSeconds',
+  CooldownMs: 'gatewayFieldCooldownMs',
+  MinimumSamples: 'gatewayFieldMinimumSamples',
+  ErrorPercent: 'gatewayFieldErrorPercent',
+  Probe: 'gatewayFieldProbe',
+  IntervalSeconds: 'gatewayFieldIntervalSeconds',
+  Metric: 'gatewayFieldMetric',
+  Unit: 'gatewayFieldUnit',
+  Currency: 'gatewayFieldCurrency',
+  PricePerUnit: 'gatewayFieldPricePerUnit',
+  EffectiveFromUnixMs: 'gatewayFieldEffectiveFromUnixMs',
+  EffectiveUntilUnixMs: 'gatewayFieldEffectiveUntilUnixMs',
+  ExcludeMetrics: 'gatewayFieldExcludeMetrics',
+  Precision: 'gatewayFieldPrecision',
+  Limits: 'gatewayFieldLimits',
+  Limit: 'gatewayFieldLimit',
+  PeriodSeconds: 'gatewayFieldPeriodSeconds',
+  PeriodAnchorUnixMs: 'gatewayFieldPeriodAnchorUnixMs',
+  TimeZone: 'gatewayFieldTimeZone',
+  Scope: 'gatewayFieldScope',
+  Consumer: 'gatewayFieldConsumer',
+  Route: 'gatewayFieldRoute',
 } as const;
 /** The prompts a recipe can supply, each read by one part of the Host. */
 const PROMPT_SLOTS = {
-  system: 'recipeFieldSystem',
-  compact: 'recipeFieldCompact',
-  compactChunk: 'recipeFieldCompactChunk',
-  memory: 'recipePromptMemory',
-  sourceMemory: 'recipePromptSourceMemory',
+  System: 'recipeFieldSystem',
+  Compact: 'recipeFieldCompact',
+  CompactChunk: 'recipeFieldCompactChunk',
+  Memory: 'recipePromptMemory',
+  SourceMemory: 'recipePromptSourceMemory',
 } as const;
 /** The part of a path inside one recipe: the path itself, or what follows a family's root or one of its branches. */
 function recipeLocal(kind: Kind | undefined, path: Path): Path | undefined {
-  if (kind === 'recipes') return path;
-  if (kind !== 'recipeFamilies') return undefined;
-  if (path[0] === 'root') return path.slice(1);
-  if (path[0] === 'branches' && path.length > 1) return path.slice(2);
+  if (kind === 'Recipes') return path;
+  if (kind !== 'RecipeFamilies') return undefined;
+  if (path[0] === 'Root') return path.slice(1);
+  if (path[0] === 'Branches' && path.length > 1) return path.slice(2);
   return undefined;
 }
 /** The alias a recipe gives a capability binding: its name with a lower-case first letter. */
 const capabilityAlias = (id: string) => {
   const name = id.replace(/[^A-Za-z0-9_-]/g, '-').replace(/^[^A-Za-z]+/, '');
-  return (name.charAt(0).toLowerCase() + name.slice(1)).slice(0, 64) || 'capability';
+  return (name.charAt(0).toLowerCase() + name.slice(1)).slice(0, 64) || 'Capability';
 };
 /** The alias of a binding among those a recipe already has. */
 function freeAlias(id: string, taken: Data) {
@@ -251,106 +252,106 @@ function freeAlias(id: string, taken: Data) {
   return alias;
 }
 const recipeLabels = {
-  agents: 'agents',
-  prompts: 'recipeFieldPrompts',
-  capabilityBindings: 'recipeFieldCapabilities',
-  routes: 'recipeFieldSelectableRoutes',
-  assistantText: 'recipeFieldAssistantText',
-  context: 'recipeFieldContext',
-  denseCandidates: 'recipeFieldDenseCandidates',
-  denseWeight: 'recipeFieldDenseWeight',
-  expandParent: 'recipeFieldExpandParent',
-  historyMode: 'recipeFieldHistoryMode',
-  lexicalCandidates: 'recipeFieldLexicalCandidates',
-  lexicalWeight: 'recipeFieldLexicalWeight',
-  minRerankScore: 'recipeFieldMinRerankScore',
-  minSimilarity: 'recipeFieldMinSimilarity',
-  maxActiveExecutions: 'recipeFieldMaxActiveExecutions',
-  maxAgents: 'recipeFieldMaxAgents',
-  maxBytes: 'recipeFieldMaxBytes',
-  maxDepth: 'recipeFieldMaxDepth',
-  maxEvidenceBytes: 'recipeFieldMaxEvidenceBytes',
-  maxExecutions: 'recipeFieldMaxExecutions',
-  maxInboxBytes: 'recipeFieldMaxInboxBytes',
-  maxInboxMessages: 'recipeFieldMaxInboxMessages',
-  maxRecordBytes: 'recipeFieldMaxRecordBytes',
-  maxSources: 'recipeFieldMaxSources',
-  maxTranscriptBytes: 'recipeFieldMaxTranscriptBytes',
-  modelRoutes: 'recipeFieldModelRoutes',
-  modelSelection: 'recipeFieldModelSelection',
-  nativeTools: 'recipeFieldNativeTools',
-  neighborChunks: 'recipeFieldNeighborChunks',
-  onUnavailable: 'recipeFieldOnUnavailable',
-  pinnedControls: 'recipeFieldPinnedControls',
-  pinnedMessageIds: 'recipeFieldPinnedMessageIds',
-  plan: 'recipeFieldPlan',
-  policy: 'recipeFieldPolicy',
-  preserveInitialUser: 'recipeFieldPreserveInitialUser',
-  rankConstant: 'recipeFieldRankConstant',
-  rerank: 'recipeFieldRerank',
-  rerankCandidates: 'recipeFieldRerankCandidates',
-  rerankFailure: 'recipeFieldRerankFailure',
-  resultLimit: 'recipeFieldResultLimit',
-  route: 'recipeFieldRoute',
-  search: 'recipeFieldSearch',
-  toolResults: 'recipeFieldToolResults',
-  vectorFailure: 'recipeFieldVectorFailure',
-  visibleMessages: 'recipeFieldVisibleMessages',
-  compact: 'recipeFieldCompact',
-  system: 'recipeFieldSystem',
-  compactChunk: 'recipeFieldCompactChunk',
+  Agents: 'agents',
+  Prompts: 'recipeFieldPrompts',
+  CapabilityBindings: 'recipeFieldCapabilities',
+  Routes: 'recipeFieldSelectableRoutes',
+  AssistantText: 'recipeFieldAssistantText',
+  Context: 'recipeFieldContext',
+  DenseCandidates: 'recipeFieldDenseCandidates',
+  DenseWeight: 'recipeFieldDenseWeight',
+  ExpandParent: 'recipeFieldExpandParent',
+  HistoryMode: 'recipeFieldHistoryMode',
+  LexicalCandidates: 'recipeFieldLexicalCandidates',
+  LexicalWeight: 'recipeFieldLexicalWeight',
+  MinRerankScore: 'recipeFieldMinRerankScore',
+  MinSimilarity: 'recipeFieldMinSimilarity',
+  MaxActiveExecutions: 'recipeFieldMaxActiveExecutions',
+  MaxAgents: 'recipeFieldMaxAgents',
+  MaxBytes: 'recipeFieldMaxBytes',
+  MaxDepth: 'recipeFieldMaxDepth',
+  MaxEvidenceBytes: 'recipeFieldMaxEvidenceBytes',
+  MaxExecutions: 'recipeFieldMaxExecutions',
+  MaxInboxBytes: 'recipeFieldMaxInboxBytes',
+  MaxInboxMessages: 'recipeFieldMaxInboxMessages',
+  MaxRecordBytes: 'recipeFieldMaxRecordBytes',
+  MaxSources: 'recipeFieldMaxSources',
+  MaxTranscriptBytes: 'recipeFieldMaxTranscriptBytes',
+  ModelRoutes: 'recipeFieldModelRoutes',
+  ModelSelection: 'recipeFieldModelSelection',
+  NativeTools: 'recipeFieldNativeTools',
+  NeighborChunks: 'recipeFieldNeighborChunks',
+  OnUnavailable: 'recipeFieldOnUnavailable',
+  PinnedControls: 'recipeFieldPinnedControls',
+  PinnedMessageIds: 'recipeFieldPinnedMessageIds',
+  Plan: 'recipeFieldPlan',
+  Policy: 'recipeFieldPolicy',
+  PreserveInitialUser: 'recipeFieldPreserveInitialUser',
+  RankConstant: 'recipeFieldRankConstant',
+  Rerank: 'recipeFieldRerank',
+  RerankCandidates: 'recipeFieldRerankCandidates',
+  RerankFailure: 'recipeFieldRerankFailure',
+  ResultLimit: 'recipeFieldResultLimit',
+  Route: 'recipeFieldRoute',
+  Search: 'recipeFieldSearch',
+  ToolResults: 'recipeFieldToolResults',
+  VectorFailure: 'recipeFieldVectorFailure',
+  VisibleMessages: 'recipeFieldVisibleMessages',
+  Compact: 'recipeFieldCompact',
+  System: 'recipeFieldSystem',
+  CompactChunk: 'recipeFieldCompactChunk',
 } as const;
 const archiveLabels = {
-  index: 'memoryFieldIndex',
-  chunking: 'memoryFieldChunking',
-  maxBytes: 'memoryFieldChunkBytes',
-  overlapBytes: 'memoryFieldOverlapBytes',
-  maxChunks: 'memoryFieldMaxChunks',
-  embedding: 'modelTagEmbedding',
-  binding: 'memoryFieldBinding',
-  dimensions: 'memoryFieldDimensions',
+  Index: 'memoryFieldIndex',
+  Chunking: 'memoryFieldChunking',
+  MaxBytes: 'memoryFieldChunkBytes',
+  OverlapBytes: 'memoryFieldOverlapBytes',
+  MaxChunks: 'memoryFieldMaxChunks',
+  Embedding: 'modelTagEmbedding',
+  Binding: 'memoryFieldBinding',
+  Dimensions: 'memoryFieldDimensions',
 } as const;
 /** Parameters of a knowledge base. */
 const knowledgeLabels = {
-  datasets: 'knowledgeFieldDatasets',
-  limit: 'knowledgeFieldLimit',
-  similarityThreshold: 'recipeFieldMinSimilarity',
-  vectorWeight: 'knowledgeFieldVectorWeight',
-  candidates: 'recipeFieldRerankCandidates',
-  rerankModel: 'knowledgeFieldRerankModel',
-  index: 'memoryFieldIndex',
-  textFields: 'knowledgeFieldTextFields',
-  titleField: 'knowledgeFieldTitleField',
-  locationField: 'knowledgeFieldLocationField',
-  urlField: 'knowledgeFieldUrlField',
-  filter: 'knowledgeFieldFilter',
-  folders: 'knowledgeFolders',
-  embedding: 'knowledgeFieldEmbedding',
-  rerank: 'knowledgeFieldRerank',
+  Datasets: 'knowledgeFieldDatasets',
+  Limit: 'knowledgeFieldLimit',
+  SimilarityThreshold: 'recipeFieldMinSimilarity',
+  VectorWeight: 'knowledgeFieldVectorWeight',
+  Candidates: 'recipeFieldRerankCandidates',
+  RerankModel: 'knowledgeFieldRerankModel',
+  Index: 'memoryFieldIndex',
+  TextFields: 'knowledgeFieldTextFields',
+  TitleField: 'knowledgeFieldTitleField',
+  LocationField: 'knowledgeFieldLocationField',
+  UrlField: 'knowledgeFieldUrlField',
+  Filter: 'knowledgeFieldFilter',
+  Folders: 'knowledgeFolders',
+  Embedding: 'knowledgeFieldEmbedding',
+  Rerank: 'knowledgeFieldRerank',
 } as const;
 const recipeValues = {
-  none: 'recipeValueNone',
-  reference: 'recipeValueReference',
-  error: 'recipeValueError',
-  lexical: 'recipeValueLexical',
-  fused: 'recipeValueFused',
-  omit: 'recipeValueOmit',
-  full: 'recipeValueFull',
-  window: 'recipeValueWindow',
+  None: 'recipeValueNone',
+  Reference: 'recipeValueReference',
+  Error: 'recipeValueError',
+  Lexical: 'recipeValueLexical',
+  Fused: 'recipeValueFused',
+  Omit: 'recipeValueOmit',
+  Full: 'recipeValueFull',
+  Window: 'recipeValueWindow',
 } as const;
 export function fieldLabel(key: string, t: Translate, kind?: Kind | 'gateway'): string {
-  if (kind === 'recipeFamilies') {
-    if (key === 'root') return t('recipeFamilyRoot');
-    if (key === 'branches') return t('recipeBranchOverrides');
-    if (key === 'legacyBranches') return t('recipeLegacyBranches');
+  if (kind === 'RecipeFamilies') {
+    if (key === 'Root') return t('recipeFamilyRoot');
+    if (key === 'Branches') return t('recipeBranchOverrides');
+    if (key === 'LegacyBranches') return t('recipeLegacyBranches');
   }
   if (kind === 'gateway' && Object.hasOwn(gatewayLabels, key))
     return t(gatewayLabels[key as keyof typeof gatewayLabels]);
-  if (kind === 'memoryArchives' && Object.hasOwn(archiveLabels, key))
+  if (kind === 'MemoryArchives' && Object.hasOwn(archiveLabels, key))
     return t(archiveLabels[key as keyof typeof archiveLabels]);
-  if (kind === 'capabilityBindings' && Object.hasOwn(knowledgeLabels, key))
+  if (kind === 'CapabilityBindings' && Object.hasOwn(knowledgeLabels, key))
     return t(knowledgeLabels[key as keyof typeof knowledgeLabels]);
-  if ((kind === 'recipes' || kind === 'recipeFamilies') && Object.hasOwn(recipeLabels, key))
+  if ((kind === 'Recipes' || kind === 'RecipeFamilies') && Object.hasOwn(recipeLabels, key))
     return t(recipeLabels[key as keyof typeof recipeLabels]);
   return Object.hasOwn(labels, key) ? t(labels[key as keyof typeof labels]) : key;
 }
@@ -462,8 +463,8 @@ function StringList({
             <span>{item}</span>
             <button
               type="button"
-              title={t('configItemRemove', { number: String(i + 1) })}
-              aria-label={`${t('configItemRemove', { number: String(i + 1) })} · ${item}`}
+              title={t('configItemRemove', { Number: String(i + 1) })}
+              aria-label={`${t('configItemRemove', { Number: String(i + 1) })} · ${item}`}
               onClick={() => context.remove([...path, i])}
             >
               <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -525,14 +526,15 @@ function ShapeFields({
   if (type === 'object' && object(value)) {
     const properties = object(descriptor.properties) ? descriptor.properties : {},
       required = new Set(Array.isArray(descriptor.required) ? descriptor.required : []);
-    const needsModelRoute = !path.length && (context.kind === 'recipes' || context.kind === 'agents');
-    if (needsModelRoute) required.add('modelRoute');
+    const needsModelRoute = !path.length && (context.kind === 'Recipes' || context.kind === 'Agents');
+    if (needsModelRoute) required.add('ModelRoute');
     // The revision a draft publishes follows from the revision it was opened from; the JSON view still shows it.
     const keys = [
       ...Object.keys(properties),
       ...Object.keys(value).filter((k) => !Object.hasOwn(properties, k)),
-    ].filter((key) => depth > 0 || (key !== 'revision' && !omit.includes(key)));
-    const open = descriptor.additionalProperties !== false;
+    ].filter((key) => depth > 0 || (key !== 'Revision' && !omit.includes(key)));
+    // A configuration's own properties are those its schema declares; nested maps take new keys.
+    const open = depth > 0 && descriptor.additionalProperties !== false;
     return (
       <fieldset className="config-group" data-field={path.join('/')} data-depth={Math.min(depth, 2)}>
         <legend>{name}</legend>
@@ -545,9 +547,9 @@ function ShapeFields({
           // Unset optional settings are offered together after the group's fields.
           // A recipe's knowledge bases are capabilities it binds, listed apart from the others.
           const bases =
-            context.kind === 'recipes' && !path.length && key === 'capabilityBindings' ? (
+            context.kind === 'Recipes' && !path.length && key === 'CapabilityBindings' ? (
               <KnowledgeBases context={context} />
-            ) : context.kind === 'bindings' && !path.length && key === 'parameters' ? (
+            ) : context.kind === 'Bindings' && !path.length && key === 'Parameters' ? (
               <ProviderTools context={context} />
             ) : null;
           if (!present && !needed) return bases && <Fragment key={key}>{bases}</Fragment>;
@@ -562,8 +564,8 @@ function ShapeFields({
                 <button
                   type="button"
                   className="property-remove"
-                  title={t('configRemoveField', { name })}
-                  aria-label={t('configRemoveField', { name })}
+                  title={t('configRemoveField', { Name: name })}
+                  aria-label={t('configRemoveField', { Name: name })}
                   onClick={() => context.remove([...path, key])}
                 >
                   <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -571,7 +573,7 @@ function ShapeFields({
                   </svg>
                 </button>
               )}
-              {(present || (needsModelRoute && key === 'modelRoute')) && child([...path, key], field)}
+              {(present || (needsModelRoute && key === 'ModelRoute')) && child([...path, key], field)}
               {aliasRule(context.kind, context.body, context.catalog, [...path, key]) !== undefined && (
                 <details className="model-alias-rule">
                   <summary>{t('modelCatalogRule')}</summary>
@@ -580,7 +582,7 @@ function ShapeFields({
                   </pre>
                 </details>
               )}
-              {needed && !present && !(needsModelRoute && key === 'modelRoute') && (
+              {needed && !present && !(needsModelRoute && key === 'ModelRoute') && (
                 <button type="button" onClick={() => context.set([...path, key], initial(field, root))}>
                   {t('configAdd')} · {fieldLabel(key, t, context.kind)} · {t('configRequired')}
                 </button>
@@ -667,12 +669,12 @@ function ShapeFields({
         value={value as string[]}
         max={typeof descriptor.maxItems === 'number' ? descriptor.maxItems : undefined}
         choices={
-          (context.kind as string) === 'gateway' && path.join('/') === 'requirements/profiles'
+          (context.kind as string) === 'gateway' && path.join('/') === 'Requirements/Profiles'
             ? knownProfiles.map((p) => ({ value: p, label: profileName(context.t, p) }))
-            : context.kind === 'recipes' && path.join('/') === 'modelSelection/routes'
+            : context.kind === 'Recipes' && path.join('/') === 'ModelSelection/Routes'
               ? modelRouteChoices(context.catalog.routes ?? [])
-                  .map((r) => String(r.id))
-                  .filter((id) => !object(context.body.modelRoute) || context.body.modelRoute.id !== id)
+                  .map((r) => String(r.Id))
+                  .filter((id) => !object(context.body.ModelRoute) || context.body.ModelRoute.Id !== id)
                   .sort()
                   .map((id) => ({ value: id, label: id }))
               : undefined
@@ -689,13 +691,13 @@ function ShapeFields({
             <button
               type="button"
               className="item-remove"
-              title={t('configItemRemove', { number: String(i + 1) })}
+              title={t('configItemRemove', { Number: String(i + 1) })}
               onClick={() => context.remove([...path, i])}
             >
               <svg viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
               </svg>
-              <span className="sr-only">{t('configItemRemove', { number: String(i + 1) })}</span>
+              <span className="sr-only">{t('configItemRemove', { Number: String(i + 1) })}</span>
             </button>
           </div>
         ))}
@@ -723,7 +725,7 @@ function ShapeFields({
           )}
           {(descriptor.enum as unknown[]).map((v, i) => (
             <option key={i} value={JSON.stringify(v)}>
-              {context.kind === 'recipes' && typeof v === 'string' && Object.hasOwn(recipeValues, v)
+              {context.kind === 'Recipes' && typeof v === 'string' && Object.hasOwn(recipeValues, v)
                 ? t(recipeValues[v as keyof typeof recipeValues])
                 : String(v)}
             </option>
@@ -742,7 +744,7 @@ function ShapeFields({
     return (
       <label className="config-field" data-field={path.join('/')}>
         {label}
-        {['content', 'emptyArgumentsContent'].includes(String(path.at(-1))) || value.includes('\n') ? (
+        {['Content', 'EmptyArgumentsContent'].includes(String(path.at(-1))) || value.includes('\n') ? (
           <textarea
             value={value}
             rows={6}
@@ -790,7 +792,7 @@ function ShapeFields({
   );
 }
 
-const isKnowledgeBase = (binding: Data) => object(binding.capability) && binding.capability.id === RETRIEVAL;
+const isKnowledgeBase = (binding: Data) => object(binding.Capability) && binding.Capability.Id === RETRIEVAL;
 /** The tool a recipe searches its knowledge bases with. */
 const SEARCH = 'KnowledgeSearch';
 
@@ -798,26 +800,23 @@ const SEARCH = 'KnowledgeSearch';
 function KnowledgeBases({ context }: { context: Context }) {
   const { t } = context;
   const id = useId();
-  const bases = newest(context.catalog.configs.capabilityBindings ?? []).filter(isKnowledgeBase);
-  const value = at(context.body, ['capabilityBindings']);
+  const bases = newest(context.catalog.configs.CapabilityBindings ?? []).filter(isKnowledgeBase);
+  const value = at(context.body, ['CapabilityBindings']);
   const current = object(value) ? value : {};
   const aliasOf = (base: unknown) =>
-    Object.keys(current).find((alias) => object(current[alias]) && (current[alias] as Data).id === base);
-  const allowed = at(context.body, ['permissions', 'allowedTools']);
+    Object.keys(current).find((alias) => object(current[alias]) && (current[alias] as Data).Id === base);
+  const allowed = at(context.body, ['Permissions', 'AllowedTools']);
   const tools = Array.isArray(allowed) ? allowed : [];
   const toggle = (base: Data) => {
-    const alias = aliasOf(base.id);
+    const alias = aliasOf(base.Id);
     if (!alias) {
-      context.set(['capabilityBindings', freeAlias(String(base.id), current)], {
-        id: base.id,
-        revision: base.revision,
-      });
-      if (!tools.includes(SEARCH)) context.append(['permissions', 'allowedTools'], SEARCH);
+      context.set(['CapabilityBindings', freeAlias(String(base.Id), current)], { Id: base.Id });
+      if (!tools.includes(SEARCH)) context.append(['Permissions', 'AllowedTools'], SEARCH);
       return;
     }
-    context.remove(['capabilityBindings', alias]);
-    const last = !bases.some((other) => other.id !== base.id && aliasOf(other.id));
-    if (last && tools.includes(SEARCH)) context.remove(['permissions', 'allowedTools', tools.indexOf(SEARCH)]);
+    context.remove(['CapabilityBindings', alias]);
+    const last = !bases.some((other) => other.Id !== base.Id && aliasOf(other.Id));
+    if (last && tools.includes(SEARCH)) context.remove(['Permissions', 'AllowedTools', tools.indexOf(SEARCH)]);
   };
   if (!bases.length) return null;
   return (
@@ -828,15 +827,15 @@ function KnowledgeBases({ context }: { context: Context }) {
           {bases.map((base) => (
             <button
               type="button"
-              key={String(base.id)}
+              key={String(base.Id)}
               className="chip-choice"
-              aria-pressed={!!aliasOf(base.id)}
+              aria-pressed={!!aliasOf(base.Id)}
               title={
-                object(base.parameters) && base.parameters.description ? String(base.parameters.description) : undefined
+                object(base.Parameters) && base.Parameters.Description ? String(base.Parameters.Description) : undefined
               }
               onClick={() => toggle(base)}
             >
-              {String(base.id)}
+              {String(base.Id)}
             </button>
           ))}
         </div>
@@ -852,10 +851,10 @@ function KnowledgeBases({ context }: { context: Context }) {
 function ProviderTools({ context }: { context: Context }) {
   const { t, body, catalog } = context;
   const driver =
-    (typeof body.driver === 'string' && catalog.drivers.find((item) => item.id === body.driver)) ||
+    (typeof body.Driver === 'string' && catalog.drivers.find((item) => item.Id === body.Driver)) ||
     modelDriver(context.kind, body, catalog);
-  const instance = object(body.instance) ? body.instance : undefined;
-  const model = typeof body.providerModel === 'string' ? body.providerModel : '';
+  const instance = object(body.Instance) ? body.Instance : undefined;
+  const model = typeof body.ProviderModel === 'string' ? body.ProviderModel : '';
   const [reported, setReported] = useState<Data | undefined>();
   useEffect(() => {
     setReported(undefined);
@@ -868,40 +867,40 @@ function ProviderTools({ context }: { context: Context }) {
     return () => {
       live = false;
     };
-  }, [instance?.id, instance?.revision, model]);
-  const recipe = at(body, ['recipe']);
-  if (!driver?.nativeTools?.length || !object(recipe) || recipe.profile !== 'nativeTools') return null;
-  const listed = at(body, ['parameters', 'tools']);
+  }, [instance?.Id, instance?.Revision, model]);
+  const recipe = at(body, ['Recipe']);
+  if (!driver?.NativeTools?.length || !object(recipe) || recipe.Profile !== 'NativeTools') return null;
+  const listed = at(body, ['Parameters', 'tools']);
   const declared = Array.isArray(listed) ? listed : [];
   const index = (name: string) => declared.findIndex((tool) => declaredToolName(tool) === name);
-  const unsupported = (name: string) => object(reported?.nativeTools) && reported.nativeTools[name] === false;
-  const offered = driver.nativeTools.filter((tool) => !unsupported(tool.name) || index(tool.name) >= 0);
+  const unsupported = (name: string) => object(reported?.NativeTools) && reported.NativeTools[name] === false;
+  const offered = driver.NativeTools.filter((tool) => !unsupported(tool.Name) || index(tool.Name) >= 0);
   function toggle(tool: (typeof offered)[number]) {
-    const at = index(tool.name);
-    if (at >= 0) context.remove(['parameters', 'tools', at]);
-    else if (Array.isArray(listed)) context.append(['parameters', 'tools'], structuredClone(tool.declaration));
-    else context.set(['parameters', 'tools'], [structuredClone(tool.declaration)]);
+    const at = index(tool.Name);
+    if (at >= 0) context.remove(['Parameters', 'tools', at]);
+    else if (Array.isArray(listed)) context.append(['Parameters', 'tools'], structuredClone(tool.Declaration));
+    else context.set(['Parameters', 'tools'], [structuredClone(tool.Declaration)]);
   }
   return (
     <div className="config-property provider-tools" data-property="providerTools">
       <fieldset className="config-group">
         <legend>{t('providerTools')}</legend>
         {offered.map((tool) => {
-          const at = index(tool.name);
-          const settings = object(tool.parameters) && object(tool.parameters.properties) ? tool.parameters : undefined;
-          const written = object(tool.declaration) ? Object.keys(tool.declaration) : [];
+          const at = index(tool.Name);
+          const settings = object(tool.Parameters) && object(tool.Parameters.properties) ? tool.Parameters : undefined;
+          const written = object(tool.Declaration) ? Object.keys(tool.Declaration) : [];
           return (
-            <div key={tool.name} className="provider-tool">
+            <div key={tool.Name} className="provider-tool">
               <label className="config-check">
                 <input type="checkbox" checked={at >= 0} onChange={() => toggle(tool)} />
-                <span>{t(KIND_LABELS[tool.kind])}</span>
-                <code>{tool.name}</code>
-                {unsupported(tool.name) && <span className="field-warning">{t('providerToolUnsupported')}</span>}
+                <span>{t(KIND_LABELS[tool.Kind])}</span>
+                <code>{tool.Name}</code>
+                {unsupported(tool.Name) && <span className="field-warning">{t('providerToolUnsupported')}</span>}
               </label>
               {at >= 0 && settings && Object.keys(settings.properties as Data).length > 0 && (
                 <Fields
                   context={context}
-                  path={['parameters', 'tools', at]}
+                  path={['Parameters', 'tools', at]}
                   schema={{ ...settings, additionalProperties: {} } as Schema}
                   root={settings as Schema}
                   omit={written}
@@ -916,30 +915,6 @@ function ProviderTools({ context }: { context: Context }) {
 }
 
 /** The newest revision of each configuration, in the order the list first names them. */
-/** Says when a reference points at settings that have since been saved again, and offers the newest. */
-function Stale({
-  value,
-  choices,
-  t,
-  update,
-}: {
-  value: Data | undefined;
-  choices: readonly Data[];
-  t: Translate;
-  update: (latest: { id: unknown; revision: unknown }) => void;
-}) {
-  const latest = value && choices.find((c) => c.id === value.id);
-  if (!value || !latest || Number(latest.revision) <= Number(value.revision)) return null;
-  return (
-    <p className="reference-stale">
-      {t('referenceStale', { name: String(value.id) })}
-      <button type="button" className="quiet" onClick={() => update({ id: latest.id, revision: latest.revision })}>
-        {t('referenceUpdate')}
-      </button>
-    </p>
-  );
-}
-
 export function Fields({
   context,
   schema,
@@ -965,7 +940,7 @@ export function Fields({
   // A list item is named for assistive technology only; its removal action carries the visible number.
   const name: ReactNode =
     typeof last === 'number' ? (
-      <span className="sr-only">{t('configItem', { number: String(last + 1) })}</span>
+      <span className="sr-only">{t('configItem', { Number: String(last + 1) })}</span>
     ) : typeof descriptor.title === 'string' ? (
       descriptor.title
     ) : (
@@ -995,9 +970,9 @@ export function Fields({
   );
   const invalid = context.errors.some((error) => equal(error, path));
   const ref = reference(context.kind, path);
-  const driver = context.kind === 'instances' && path.length === 1 && path[0] === 'driver';
+  const driver = context.kind === 'Instances' && path.length === 1 && path[0] === 'Driver';
   const local = recipeLocal(context.kind, path);
-  if (local?.length === 1 && local[0] === 'prompts') {
+  if (local?.length === 1 && local[0] === 'Prompts') {
     const current = object(value) ? value : {};
     const slots = [
       ...Object.keys(PROMPT_SLOTS),
@@ -1014,18 +989,18 @@ export function Fields({
       </fieldset>
     );
   }
-  if (context.kind === 'recipes' && path.length === 1 && path[0] === 'capabilityBindings') {
+  if (context.kind === 'Recipes' && path.length === 1 && path[0] === 'CapabilityBindings') {
     const current = object(value) ? value : {};
-    const bindings = newest(context.catalog.configs.capabilityBindings ?? []);
-    const bases = new Set(bindings.filter(isKnowledgeBase).map((c) => c.id));
-    const options = bindings.filter((c) => !bases.has(c.id));
+    const bindings = newest(context.catalog.configs.CapabilityBindings ?? []);
+    const bases = new Set(bindings.filter(isKnowledgeBase).map((c) => c.Id));
+    const options = bindings.filter((c) => !bases.has(c.Id));
     const aliasOf = (id: unknown) =>
-      Object.keys(current).find((alias) => object(current[alias]) && (current[alias] as Data).id === id);
+      Object.keys(current).find((alias) => object(current[alias]) && (current[alias] as Data).Id === id);
     const listed = [
-      ...options.map((c) => ({ id: String(c.id), revision: c.revision, capability: c.capability })),
+      ...options.map((c) => ({ id: String(c.Id), capability: c.Capability })),
       ...Object.values(current)
-        .filter((ref): ref is Data => object(ref) && !bindings.some((c) => c.id === ref.id))
-        .map((ref) => ({ id: String(ref.id), revision: ref.revision, capability: undefined })),
+        .filter((ref): ref is Data => object(ref) && !bindings.some((c) => c.Id === ref.Id))
+        .map((ref) => ({ id: String(ref.Id), capability: undefined })),
     ];
     return (
       <div className="config-field config-tags" data-field="capabilityBindings">
@@ -1039,11 +1014,11 @@ export function Fields({
                 key={c.id}
                 className="chip-choice"
                 aria-pressed={!!alias}
-                title={object(c.capability) ? String(c.capability.id) : c.id}
+                title={object(c.capability) ? String(c.capability.Id) : c.id}
                 onClick={() =>
                   alias
                     ? context.remove([...path, alias])
-                    : context.set([...path, freeAlias(c.id, current)], { id: c.id, revision: c.revision })
+                    : context.set([...path, freeAlias(c.id, current)], { Id: c.id })
                 }
               >
                 {c.id}
@@ -1055,68 +1030,68 @@ export function Fields({
     );
   }
   if (
-    (local?.length === 2 && local[0] === 'prompts') ||
-    (context.kind === 'agents' && path.length === 1 && ['prompt', 'sourceMemoryPrompt'].includes(String(last)))
+    (local?.length === 2 && local[0] === 'Prompts') ||
+    (context.kind === 'Agents' && path.length === 1 && ['Prompt', 'SourceMemoryPrompt'].includes(String(last)))
   ) {
-    const options = newest(context.catalog.configs.prompts);
+    const options = newest(context.catalog.configs.Prompts);
     const slot = PROMPT_SLOTS[local?.[1] as keyof typeof PROMPT_SLOTS];
     const title = slot ? t(slot) : label;
-    const none = object(value) && value.mode === 'none' && Object.keys(value).length === 1;
-    const chosen = object(value) && value.mode === 'reference' && object(value.reference) ? value.reference : undefined;
+    const none = object(value) && value.Mode === 'None' && Object.keys(value).length === 1;
+    const chosen = object(value) && value.Mode === 'Reference' && object(value.Reference) ? value.Reference : undefined;
     return (
       <div className="config-field" data-field={path.join('/')}>
         <label>
           {title}
           <Select
-            value={none ? 'none' : chosen ? String(chosen.id) : ''}
+            value={none ? 'none' : chosen ? String(chosen.Id) : ''}
             aria-invalid={invalid}
             onChange={(event) => {
               if (event.target.value === '') context.remove(path);
-              else if (event.target.value === 'none') context.set(path, { mode: 'none' });
+              else if (event.target.value === 'none') context.set(path, { Mode: 'None' });
               else {
-                const prompt = options.find((p) => String(p.id) === event.target.value);
-                if (prompt) context.set(path, { mode: 'reference', reference: promptSelection(prompt, chosen) });
+                const prompt = options.find((p) => String(p.Id) === event.target.value);
+                if (prompt) context.set(path, { Mode: 'Reference', Reference: promptSelection(prompt, chosen) });
               }
             }}
           >
             <option value="">{t('recipePromptUnset')}</option>
             <option value="none">{t('recipeValueNone')}</option>
             <optgroup label={t('recipeValueReference')}>
-              {chosen && !options.some((p) => p.id === chosen.id) && (
-                <option value={String(chosen.id)}>{String(chosen.id)}</option>
+              {chosen && !options.some((p) => p.Id === chosen.Id) && (
+                <option value={String(chosen.Id)}>{String(chosen.Id)}</option>
               )}
               {options.map((prompt) => (
-                <option key={String(prompt.id)} value={String(prompt.id)}>
-                  {String(prompt.id)}
+                <option key={String(prompt.Id)} value={String(prompt.Id)}>
+                  {String(prompt.Id)}
                 </option>
               ))}
             </optgroup>
           </Select>
         </label>
-        <PromptLanguageChoice context={context} reference={chosen} path={[...path, 'reference']} />
+        <PromptLanguageChoice context={context} reference={chosen} path={[...path, 'Reference']} />
       </div>
     );
   }
   if (
-    context.kind === 'bindings' &&
-    path.join('/') === 'recipe/candidateSelection' &&
+    context.kind === 'Bindings' &&
+    path.join('/') === 'Recipe/CandidateSelection' &&
     object(value) &&
-    value.kind === 'model'
+    value.Kind === 'Model'
   ) {
     return (
       <fieldset className="config-group">
         <legend>{label}</legend>
-        <Fields context={context} root={root} schema={{}} path={[...path, 'binding']} depth={depth + 1} />
-        <Fields context={context} root={root} schema={{}} path={[...path, 'prompt']} depth={depth + 1} />
+        <Fields context={context} root={root} schema={{}} path={[...path, 'Binding']} depth={depth + 1} />
+        <Fields context={context} root={root} schema={{}} path={[...path, 'Prompt']} depth={depth + 1} />
         <label>
           {t('modelSelection')}
           <Select
-            value="model"
+            value="Model"
             onChange={(e) =>
-              context.set(path, e.target.value === 'index' ? { kind: 'index', index: 0 } : { kind: 'manual' })
+              context.set(path, e.target.value === 'Index' ? { Kind: 'Index', Index: 0 } : { Kind: 'Manual' })
             }
           >
-            {['model', 'manual', 'index'].map((v) => (
+            {['Model', 'Manual', 'Index'].map((v) => (
               <option key={v}>{v}</option>
             ))}
           </Select>
@@ -1125,26 +1100,29 @@ export function Fields({
     );
   }
   if (ref) {
+    const saved =
+      ref === 'Routes'
+        ? (context.catalog.routes ?? [])
+        : ref === 'Policies'
+          ? (context.catalog.policies ?? [])
+          : (context.catalog.configs[ref] ?? []);
     const choices =
-      ref === 'routes' && (context.kind === 'recipes' || context.kind === 'agents')
+      ref === 'Routes' && (context.kind === 'Recipes' || context.kind === 'Agents')
         ? modelRouteChoices(context.catalog.routes ?? [])
-        : newest(
-            ref === 'routes'
-              ? (context.catalog.routes ?? [])
-              : ref === 'policies'
-                ? (context.catalog.policies ?? [])
-                : (context.catalog.configs[ref] ?? []),
-          );
-    const chosen = object(value) && value.id !== undefined ? value : undefined;
-    const base = ref === 'prompts' && chosen ? { id: chosen.id, revision: chosen.revision } : value;
+        : newest(saved);
+    // An instance shows its name and driver; its ID never changes but says nothing to a person.
+    const shown = (id: unknown) => (ref === 'Instances' ? instanceText(id, saved) : String(id));
+    const chosen = object(value) && value.Id !== undefined ? value : undefined;
+    // A configuration names another by ID; the Host resolves the revision.
+    const base = chosen ? { Id: chosen.Id } : value;
     const encoded = JSON.stringify(base) ?? '';
     function selectReference(reference: Data) {
-      if (path.length === 1 && path[0] === 'modelRoute' && Object.hasOwn(context.body, 'modelBinding')) {
-        const migrated = primaryRoute(context.body, { id: String(reference.id), revision: Number(reference.revision) });
-        context.remove(['modelBinding']);
-        if (!equal(context.body.modelRoutes, migrated.modelRoutes)) {
-          if (migrated.modelRoutes === undefined) context.remove(['modelRoutes']);
-          else context.set(['modelRoutes'], migrated.modelRoutes);
+      if (path.length === 1 && path[0] === 'ModelRoute' && Object.hasOwn(context.body, 'ModelBinding')) {
+        const migrated = primaryRoute(context.body, { Id: String(reference.Id) });
+        context.remove(['ModelBinding']);
+        if (!equal(context.body.ModelRoutes, migrated.ModelRoutes)) {
+          if (migrated.ModelRoutes === undefined) context.remove(['ModelRoutes']);
+          else context.set(['ModelRoutes'], migrated.ModelRoutes);
         }
       }
       context.set(path, reference);
@@ -1159,40 +1137,43 @@ export function Fields({
             aria-invalid={invalid}
             onChange={(event) => {
               const next = JSON.parse(event.target.value);
-              const prompt = ref === 'prompts' && choices.find((p) => p.id === next.id && p.revision === next.revision);
+              const prompt = ref === 'Prompts' && choices.find((p) => p.Id === next.Id);
               selectReference(prompt ? promptSelection(prompt, chosen) : next);
             }}
           >
-            {!choices.some((c) => equal({ id: c.id, revision: c.revision }, base)) && (
-              <option value={encoded} disabled={!chosen}>
-                {chosen ? String(chosen.id) : t('configSelect')}
+            {!choices.some((c) => chosen && c.Id === chosen.Id) && (
+              <option value={encoded} disabled={!chosen} title={chosen ? String(chosen.Id) : undefined}>
+                {chosen ? shown(chosen.Id) : t('configSelect')}
               </option>
             )}
             {choices.map((c) => (
-              <option key={String(c.id)} value={JSON.stringify({ id: c.id, revision: c.revision })}>
-                {String(c.id)}
+              <option
+                key={String(c.Id)}
+                value={JSON.stringify({ Id: c.Id })}
+                title={ref === 'Instances' ? String(c.Id) : undefined}
+              >
+                {shown(c.Id)}
               </option>
             ))}
           </Select>
         </label>
-        {ref === 'prompts' && <PromptLanguageChoice context={context} path={path} reference={chosen} />}
-        {ref !== 'prompts' && <Stale value={chosen} choices={choices} t={t} update={selectReference} />}
+        {ref === 'Prompts' && <PromptLanguageChoice context={context} path={path} reference={chosen} />}
       </div>
     );
   }
   // A provider tool grant names a driver that has provider tools, then one of that driver's tools.
-  if (path.length === 4 && path[0] === 'permissions' && path[1] === 'nativeTools' && typeof path[2] === 'number') {
+  if (path.length === 4 && path[0] === 'Permissions' && path[1] === 'NativeTools' && typeof path[2] === 'number') {
     const grant = at(context.body, path.slice(0, 3));
-    const driver = object(grant) && typeof grant.driver === 'string' ? grant.driver : '';
+    const driver = object(grant) && typeof grant.Driver === 'string' ? grant.Driver : '';
     const field = path[3];
     const tools = providerTools(context.catalog.drivers);
     const choices =
-      field === 'driver'
+      field === 'Driver'
         ? Object.keys(tools).map((id) => ({ value: id, label: id }))
-        : field === 'tool'
+        : field === 'Tool'
           ? (tools[driver] ?? []).map((tool) => ({
-              value: tool.name,
-              label: `${t(KIND_LABELS[tool.kind])} · ${tool.name}`,
+              value: tool.Name,
+              label: `${t(KIND_LABELS[tool.Kind])} · ${tool.Name}`,
             }))
           : undefined;
     if (choices)
@@ -1204,11 +1185,11 @@ export function Fields({
             onChange={(event) => {
               const next = event.target.value;
               // One write for the whole grant: another driver has other tools, so its tool is cleared.
-              if (field === 'driver' && object(grant))
+              if (field === 'Driver' && object(grant))
                 context.set(path.slice(0, 3), {
                   ...grant,
-                  driver: next,
-                  tool: (tools[next] ?? []).some((tool) => tool.name === grant.tool) ? grant.tool : '',
+                  Driver: next,
+                  Tool: (tools[next] ?? []).some((tool) => tool.Name === grant.Tool) ? grant.Tool : '',
                 });
               else context.set(path, next);
             }}
@@ -1225,26 +1206,26 @@ export function Fields({
         </label>
       );
   }
-  if (context.kind === 'searchInstances' && path.length === 1 && path[0] === 'provider' && context.catalog.research) {
-    const choices = context.catalog.research.providers;
+  if (context.kind === 'SearchInstances' && path.length === 1 && path[0] === 'Provider' && context.catalog.research) {
+    const choices = context.catalog.research.Providers;
     return (
       <label className="config-field">
         {label}
         <Select value={String(value ?? '')} onChange={(event) => context.set(path, event.target.value)}>
-          {!choices.some((p) => p.id === value) && (
+          {!choices.some((p) => p.Id === value) && (
             <option value={String(value ?? '')}>{String(value || t('configSelect'))}</option>
           )}
           {choices.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.id}
+            <option key={p.Id} value={p.Id}>
+              {p.Id}
             </option>
           ))}
         </Select>
       </label>
     );
   }
-  if (context.kind === 'bindings' && path.length === 2 && path[0] === 'recipe' && path[1] === 'profile') {
-    const profiles = modelDriver(context.kind, context.body, context.catalog)?.modelRecipes?.profiles;
+  if (context.kind === 'Bindings' && path.length === 2 && path[0] === 'Recipe' && path[1] === 'Profile') {
+    const profiles = modelDriver(context.kind, context.body, context.catalog)?.ModelRecipes?.Profiles;
     if (profiles)
       return (
         <label className="config-field" data-field={path.join('/')}>
@@ -1271,10 +1252,10 @@ export function Fields({
       </div>
     );
   if (
-    context.kind === 'workflows' &&
+    context.kind === 'Workflows' &&
     path.length === 3 &&
-    path[0] === 'nodes' &&
-    path[2] === 'kind' &&
+    path[0] === 'Nodes' &&
+    path[2] === 'Kind' &&
     context.catalog.nodes?.length
   )
     return (
@@ -1284,12 +1265,12 @@ export function Fields({
           value={typeof value === 'string' ? value : ''}
           onChange={(event) => context.set(path, event.target.value)}
         >
-          {!context.catalog.nodes.some((n) => n.kind === value) && (
+          {!context.catalog.nodes.some((n) => n.Kind === value) && (
             <option value={String(value ?? '')}>{String(value || t('configSelect'))}</option>
           )}
           {context.catalog.nodes.map((n) => (
-            <option key={n.kind} value={n.kind}>
-              {n.kind}
+            <option key={n.Kind} value={n.Kind}>
+              {n.Kind}
             </option>
           ))}
         </Select>

@@ -17,29 +17,29 @@ import { ConfigurationKinds, ProtocolHeaders } from '@armillary/protocol';
 import type { ConfigDeletion, DriverCatalog, WorkflowNodeList, WorkflowCheckResult } from '@armillary/protocol';
 export const kinds: readonly Kind[] = ConfigurationKinds.map(([kind]) => kind);
 export const kindLabels = {
-  researchScopes: 'researchScopes',
-  searchInstances: 'researchInstances',
-  searchRecipes: 'researchRecipes',
-  agents: 'agentDefinition',
-  instances: 'instance',
-  bindings: 'binding',
-  recipes: 'recipe',
-  recipeFamilies: 'recipeFamilies',
-  prompts: 'prompt',
-  skills: 'skill',
-  memorySpaces: 'memorySpaces',
-  memoryArchives: 'sourceMemoryArchives',
-  workflows: 'workflow',
-  capabilities: 'capability',
-  capabilityBindings: 'capabilityBinding',
+  ResearchScopes: 'researchScopes',
+  SearchInstances: 'researchInstances',
+  SearchRecipes: 'researchRecipes',
+  Agents: 'agentDefinition',
+  Instances: 'instance',
+  Bindings: 'binding',
+  Recipes: 'recipe',
+  RecipeFamilies: 'recipeFamilies',
+  Prompts: 'prompt',
+  Skills: 'skill',
+  MemorySpaces: 'memorySpaces',
+  MemoryArchives: 'sourceMemoryArchives',
+  Workflows: 'workflow',
+  Capabilities: 'capability',
+  CapabilityBindings: 'capabilityBinding',
 } as const satisfies Record<Kind, keyof MessageArgs>;
 // A kind the Host serves only with a feature. Without it the kind lists as empty.
 const kindFeatures: Partial<Record<Kind, Feature>> = {
-  recipeFamilies: 'namedRecipeBranches',
-  researchScopes: 'researchProviders',
-  searchInstances: 'researchProviders',
-  searchRecipes: 'researchProviders',
-  memoryArchives: 'sourceBackedMemory',
+  RecipeFamilies: 'NamedRecipeBranches',
+  ResearchScopes: 'ResearchProviders',
+  SearchInstances: 'ResearchProviders',
+  SearchRecipes: 'ResearchProviders',
+  MemoryArchives: 'SourceBackedMemory',
 };
 export function useConfiguration(
   api: Api,
@@ -56,7 +56,7 @@ export function useConfiguration(
   const mounted = useRef(true),
     sequence = useRef(0);
   const editorScope = api.identity
-    ? JSON.stringify([api.hostId, api.identity.principal.id, digest(api.identity.access)])
+    ? JSON.stringify([api.hostId, api.identity.Principal.Id, digest(api.identity.Access)])
     : api.hostId;
   const initialized = useMemo(() => {
     try {
@@ -66,7 +66,7 @@ export function useConfiguration(
           editorScope,
           (...args) => api.request(...args),
           api.hostId,
-          supports(api, 'namedRecipeBranches') ? 'recipeFamilies' : 'recipes',
+          supports(api, 'NamedRecipeBranches') ? 'RecipeFamilies' : 'Recipes',
         ),
         error: null,
       };
@@ -88,12 +88,12 @@ export function useConfiguration(
   const load = useCallback(async () => {
     const request = ++sequence.current;
     const [drivers, nodes, research, ...lists] = await Promise.all([
-      api.request(route('listDrivers')),
-      supports(api, 'workflowComposition') ? api.request(route('listWorkflowNodes')) : { items: [] },
-      supports(api, 'researchProviders') ? capabilities(api) : null,
+      api.request(route('ListDrivers')),
+      supports(api, 'WorkflowComposition') ? api.request(route('ListWorkflowNodes')) : { items: [] },
+      supports(api, 'ResearchProviders') ? capabilities(api) : null,
       ...kinds.map((kind) => {
         const feature = kindFeatures[kind];
-        return feature && !supports(api, feature) ? [] : api.request(route('listConfig', { kind }));
+        return feature && !supports(api, feature) ? [] : api.request(route('ListConfig', { Kind: kind }));
       }),
     ]);
     validate('DriverCatalog', drivers);
@@ -101,7 +101,7 @@ export function useConfiguration(
     const configs = Object.fromEntries(
       kinds.map((kind, i) => {
         const list = lists[i];
-        if (!Array.isArray(list)) throw new Failure('protocol.invalid', 'Invalid configuration list');
+        if (!Array.isArray(list)) throw new Failure('Protocol.Invalid', 'Invalid configuration list');
         list.forEach((v) => validate(configTypes[kind], v));
         return [kind, list];
       }),
@@ -110,15 +110,15 @@ export function useConfiguration(
     const routes: Data[] = [];
     let after: string | undefined;
     do {
-      const page = await send<Page>(api, list('routes', after));
-      routes.push(...page.items.map((item) => item.value as unknown as Data));
-      after = page.nextId;
+      const page = await send<Page>(api, list('Routes', after));
+      routes.push(...page.Items.map((item) => item.Value as unknown as Data));
+      after = page.NextId;
     } while (after);
     if (mounted.current && sequence.current === request)
       setCatalog({
-        promptLanguageVariants: supports(api, 'promptLanguageVariants'),
-        drivers: (drivers as DriverCatalog).items,
-        nodes: (nodes as WorkflowNodeList).items,
+        promptLanguageVariants: supports(api, 'PromptLanguageVariants'),
+        drivers: (drivers as DriverCatalog).Items,
+        nodes: (nodes as WorkflowNodeList).Items,
         configs,
         research,
         routes,
@@ -127,7 +127,7 @@ export function useConfiguration(
   useEffect(() => {
     void load().catch(report);
   }, [load, report]);
-  const kind = kindOverride ?? store?.book.kind ?? 'recipes',
+  const kind = kindOverride ?? store?.book.kind ?? 'Recipes',
     key = store?.book.active[kind],
     draft = key ? store?.get(key) : undefined;
   let body: Data | undefined, parseError: unknown;
@@ -135,7 +135,7 @@ export function useConfiguration(
     if (draft) {
       const value = parse(draft.text);
       if (object(value)) body = value;
-      else throw new Failure('config.input', 'Configuration must be an object');
+      else throw new Failure('Config.Input', 'Configuration must be an object');
     }
   } catch (e) {
     parseError = e;
@@ -163,7 +163,7 @@ export function useConfiguration(
   async function publish(retry = false) {
     if (!publisher || !store || !key || publisher.busy) return;
     if (!draft?.pending && errors.length) {
-      report(new Failure('config.input', 'Check highlighted fields'));
+      report(new Failure('Config.Input', 'Check highlighted fields'));
       return;
     }
     setNotice(null);
@@ -174,10 +174,10 @@ export function useConfiguration(
       if (mounted.current) {
         setNotice('configPublished');
         // The index shows the accepted revision at once; the reload below replaces it with the Host's list.
-        if (published && typeof published.id === 'string' && typeof published.revision === 'number')
+        if (published && typeof published.Id === 'string' && typeof published.Revision === 'number')
           setCatalog((current) => {
             const list = current?.configs[kind] as Data[] | undefined;
-            if (!current || !list || list.some((c) => c.id === published.id && c.revision === published.revision))
+            if (!current || !list || list.some((c) => c.Id === published.Id && c.Revision === published.Revision))
               return current;
             return { ...current, configs: { ...current.configs, [kind]: [...list, published] } };
           });
@@ -185,7 +185,7 @@ export function useConfiguration(
       await changed();
     } catch (error) {
       // A refused revision is explained beside the draft with its rebase action.
-      if (conflicted(error) && mounted.current) setConflict(typeof body?.id === 'string' ? body.id : '—');
+      if (conflicted(error) && mounted.current) setConflict(typeof body?.Id === 'string' ? body.Id : '—');
       else report(error);
     } finally {
       try {
@@ -209,8 +209,8 @@ export function useConfiguration(
     catalog,
     /** Publishes a configuration made outside the drafts, as the revision after `expected`, then reloads the lists. */
     publishNew: async (kind: Kind, body: Data, expected = 0) => {
-      const result = await api.request(route('publishConfig', { kind }), body, {
-        [ProtocolHeaders.ifMatch]: String(expected),
+      const result = await api.request(route('PublishConfig', { Kind: kind }), body, {
+        [ProtocolHeaders.IfMatch]: String(expected),
       });
       validate(configTypes[kind], result);
       await load();
@@ -218,15 +218,15 @@ export function useConfiguration(
     },
     /** Deletes a saved configuration at its newest revision; an open draft of it is discarded. */
     deleteConfig: async (target: Kind, id: string, expected: number) => {
-      const result = await api.request(route('deleteConfig', { kind: target, configId: id }), undefined, {
-        [ProtocolHeaders.ifMatch]: String(expected),
+      const result = await api.request(route('DeleteConfig', { Kind: target, ConfigId: id }), undefined, {
+        [ProtocolHeaders.IfMatch]: String(expected),
       });
       validate('ConfigDeletion', result);
       const deletion = result as ConfigDeletion;
-      if (deletion.kind !== target || deletion.id !== id || deletion.revision !== expected)
-        throw new Failure('protocol.identity', 'Deletion belongs to another configuration');
+      if (deletion.Kind !== target || deletion.Id !== id || deletion.Revision !== expected)
+        throw new Failure('Protocol.Identity', 'Deletion belongs to another configuration');
       act(() => {
-        if (store && key && kind === target && body?.id === id) store.discard(key);
+        if (store && key && kind === target && body?.Id === id) store.discard(key);
       });
       await load();
       await changed();
@@ -244,18 +244,18 @@ export function useConfiguration(
     /** Moves the draft onto the latest published revision of its ID after a conflict. */
     rebase: async () => {
       try {
-        const id = body?.id;
-        const listed = await api.request(route('listConfig', { kind }));
-        if (!Array.isArray(listed)) throw new Failure('protocol.invalid', 'Invalid configuration list');
+        const id = body?.Id;
+        const listed = await api.request(route('ListConfig', { Kind: kind }));
+        if (!Array.isArray(listed)) throw new Failure('Protocol.Invalid', 'Invalid configuration list');
         listed.forEach((v) => validate(configTypes[kind], v));
         const latest = (listed as Data[])
-          .filter((item) => item.id === id)
+          .filter((item) => item.Id === id)
           .reduce<Data | undefined>(
-            (top, item) => (Number(item.revision) > Number(top?.revision ?? 0) ? item : top),
+            (top, item) => (Number(item.Revision) > Number(top?.Revision ?? 0) ? item : top),
             undefined,
           );
         if (!latest || !store || !key)
-          throw new Failure('config.missing', 'The configuration is no longer listed', true);
+          throw new Failure('Config.Missing', 'The configuration is no longer listed', true);
         act(() => store.rebase(key, latest));
         await load();
       } catch (error) {
@@ -270,8 +270,8 @@ export function useConfiguration(
       act(() =>
         store?.select(
           kind,
-          { ...value, revision: Number(value.revision) + 1 },
-          String(value.revision),
+          { ...value, Revision: Number(value.Revision) + 1 },
+          String(value.Revision),
           revisionIdentity(value),
         ),
       ),
@@ -280,8 +280,8 @@ export function useConfiguration(
       act(() =>
         store?.select(
           target,
-          { ...value, revision: Number(value.revision) + 1 },
-          String(value.revision),
+          { ...value, Revision: Number(value.Revision) + 1 },
+          String(value.Revision),
           revisionIdentity(value),
         ),
       ),
@@ -289,11 +289,11 @@ export function useConfiguration(
     restore: (version: Data) =>
       update((s, k) => {
         const latest = Number(s.get(k).expected);
-        s.change(k, { text: JSON.stringify({ ...version, revision: latest + 1 }, null, 2), buffers: {} });
+        s.change(k, { text: JSON.stringify({ ...version, Revision: latest + 1 }, null, 2), buffers: {} });
       }),
     /** Opens a new draft of the current kind, named `id` when given, with `fields` preset. */
     create: (id?: string, fields: Data = {}) =>
-      act(() => store?.create(kind, { ...initialConfig(kind), ...fields, ...(id ? { id } : {}) })),
+      act(() => store?.create(kind, { ...initialConfig(kind), ...fields, ...(id ? { Id: id } : {}) })),
     set: (path: Path, value: unknown) => update((s, k) => s.set(k, path, value)),
     buffer: (path: Path, text: string, type: Buffer['type']) => update((s, k) => s.buffer(k, path, text, type)),
     remove: (path: Path) => update((s, k) => s.remove(k, path)),
@@ -303,9 +303,9 @@ export function useConfiguration(
     move: (id: string, at: Position) =>
       update((store, key) => {
         const d = store.get(key);
-        const nodes = body?.nodes;
+        const nodes = body?.Nodes;
         if (!Array.isArray(nodes)) return;
-        const ids = new Set(nodes.filter(object).map((node) => node.id));
+        const ids = new Set(nodes.filter(object).map((node) => node.Id));
         const layout = Object.fromEntries(Object.entries(d.layout ?? {}).filter(([id]) => ids.has(id)));
         store.change(key, { layout: { ...layout, [id]: at } });
       }),
@@ -313,42 +313,42 @@ export function useConfiguration(
     previewTrial: workflowTrialPreview(api),
     findTrialJob: (session: string, run: string) =>
       trialJob(session, run, (before) =>
-        api.request(route('listJobs', { sessionId: session }, before ? { before } : undefined)),
+        api.request(route('ListJobs', { SessionId: session }, before ? { Before: before } : undefined)),
       ),
     openCandidate: async (session: string, messageId: string) => {
       const [snapshot, revisions] = await Promise.all([
-        api.request(route('sessionSnapshot', { sessionId: session })),
-        api.request(route('listConfig', { kind: 'workflows' })),
+        api.request(route('SessionSnapshot', { SessionId: session })),
+        api.request(route('ListConfig', { Kind: 'Workflows' })),
       ]);
-      const message = validateSnapshot(snapshot, session).messages.find((m) => m.id === messageId);
+      const message = validateSnapshot(snapshot, session).Messages.find((m) => m.Id === messageId);
       const candidate = message && messageCandidate(message);
       if (!candidate || !Array.isArray(revisions))
-        throw new Failure('protocol.identity', 'Candidate source is unavailable');
+        throw new Failure('Protocol.Identity', 'Candidate source is unavailable');
       for (const item of revisions) validate('WorkflowDefinition', item);
       const expected = candidateBase(candidate, revisions);
       if (mounted.current)
-        store?.select('workflows', { ...candidate.definition }, expected, JSON.stringify([session, messageId]));
+        store?.select('Workflows', { ...candidate.Definition }, expected, JSON.stringify([session, messageId]));
     },
     inspectDraft: async (draft: Draft, sessionId?: string) => {
-      const result = await api.request(route('checkWorkflow'), {
-        definition: materialize(draft),
-        ...(sessionId ? { sessionId } : {}),
+      const result = await api.request(route('CheckWorkflow'), {
+        Definition: materialize(draft),
+        ...(sessionId ? { SessionId: sessionId } : {}),
       });
       validate('WorkflowCheckResult', result);
       return result as WorkflowCheckResult;
     },
     publish,
     /** Renames a saved recipe family, or one of its branches, and opens the family under its new name. */
-    renameRecipe: async (request: { family: string; branch?: string; name: string; expectedRevision: number }) => {
-      const result = await api.request(route('renameRecipe'), request);
+    renameRecipe: async (request: { Family: string; Branch?: string; Name: string; ExpectedRevision: number }) => {
+      const result = await api.request(route('RenameRecipe'), request);
       validate('RecipeFamily', result);
       const family = result as Data;
       act(() => {
         if (store && key) store.discard(key);
         store?.select(
-          'recipeFamilies',
-          { ...family, revision: Number(family.revision) + 1 },
-          String(family.revision),
+          'RecipeFamilies',
+          { ...family, Revision: Number(family.Revision) + 1 },
+          String(family.Revision),
           revisionIdentity(family),
         );
       });

@@ -12,16 +12,16 @@ function Panel({ api, session, job, t }: { api: Api; session: string; job: strin
   const panel = useTerminal(api, session, job, t('terminalScreen'));
   const [rows, setRows] = useState(24),
     [columns, setColumns] = useState(80);
-  const allowed = api.holds('jobs:interact'),
+  const allowed = api.holds('Jobs:Interact'),
     disabled = !allowed || panel.busy || panel.pending || !panel.running || !panel.attached;
-  const reported = panel.view?.externalStatus;
+  const reported = panel.view?.ExternalStatus;
   const reportedState =
-    reported?.state === 'done' ? 'completed' : reported?.state === 'error' ? 'failed' : reported?.state;
+    reported?.State === 'Done' ? 'Completed' : reported?.State === 'Error' ? 'Failed' : reported?.State;
   return (
     <section className="terminal-job" aria-label={t('terminalPanel')}>
       {!allowed && <p>{t('terminalReadOnly')}</p>}
       <p role="status">
-        {panel.view && stateText(t, panel.view.state)} {panel.incomplete && t('terminalIncomplete')}{' '}
+        {panel.view && stateText(t, panel.view.State)} {panel.incomplete && t('terminalIncomplete')}{' '}
         {panel.pending && t('terminalPending')}
       </p>
       {reportedState && (
@@ -56,12 +56,12 @@ function Panel({ api, session, job, t }: { api: Api; session: string; job: strin
         <textarea
           aria-label={t('terminalDraft')}
           value={panel.draft}
-          maxLength={ProtocolLimits.ptyInputBytes}
+          maxLength={ProtocolLimits.PtyInputBytes}
           onChange={(event) => panel.setDraft(event.target.value)}
         />
       </label>
       <p>
-        {new TextEncoder().encode(panel.draft).length} / {ProtocolLimits.ptyInputBytes} {t('terminalBytes')}
+        {new TextEncoder().encode(panel.draft).length} / {ProtocolLimits.PtyInputBytes} {t('terminalBytes')}
       </p>
       <div className="actions">
         <button disabled={disabled || !panel.draft} onClick={() => panel.sendText(false)}>
@@ -88,7 +88,7 @@ function Panel({ api, session, job, t }: { api: Api; session: string; job: strin
         className="actions"
         onSubmit={(event) => {
           event.preventDefault();
-          void panel.send({ kind: 'resize', size: { rows, columns } });
+          void panel.send({ Kind: 'Resize', Size: { Rows: rows, Columns: columns } });
         }}
       >
         <label>
@@ -96,7 +96,7 @@ function Panel({ api, session, job, t }: { api: Api; session: string; job: strin
           <input
             type="number"
             min={1}
-            max={ProtocolLimits.ptyDimension}
+            max={ProtocolLimits.PtyDimension}
             value={rows}
             onChange={(event) => setRows(event.target.valueAsNumber)}
             required
@@ -107,7 +107,7 @@ function Panel({ api, session, job, t }: { api: Api; session: string; job: strin
           <input
             type="number"
             min={1}
-            max={ProtocolLimits.ptyDimension}
+            max={ProtocolLimits.PtyDimension}
             value={columns}
             onChange={(event) => setColumns(event.target.valueAsNumber)}
             required

@@ -38,7 +38,7 @@ export function Memory(props: MemoryProps) {
               onChange={(event) => setChoice(event.target.value)}
             >
               {archives.map((entry) => (
-                <option key={`${entry.id}@${entry.revision}`}>{`${entry.id}@${entry.revision}`}</option>
+                <option key={`${entry.Id}@${entry.Revision}`}>{`${entry.Id}@${entry.Revision}`}</option>
               ))}
             </Select>
           </label>
@@ -63,13 +63,13 @@ export function Memory(props: MemoryProps) {
               <dt>{t('sourceMemoryScope')}</dt>
               <dd>
                 <code>
-                  {archive.identity.authority}/{archive.identity.spaceId}
+                  {archive.Identity.Authority}/{archive.Identity.SpaceId}
                 </code>
               </dd>
             </div>
             <div>
               <dt>{t('sourceMemorySourceBytes')}</dt>
-              <dd>{archive.maxSourceBytes.toLocaleString()}</dd>
+              <dd>{archive.MaxSourceBytes.toLocaleString()}</dd>
             </div>
           </dl>
         </aside>
@@ -189,7 +189,7 @@ function Sources({ t, report, archive }: Section) {
     <section className="memory-card" aria-labelledby="memory-sources">
       <header className="memory-card-head">
         <h2 id="memory-sources">{t('sourceMemorySources')}</h2>
-        {sources && <span className="tag">{sources.items.length}</span>}
+        {sources && <span className="tag">{sources.Items.length}</span>}
         <div className="memory-card-actions">
           <button type="button" className="quiet" onClick={() => void inventory().catch(report)}>
             {t('refresh')}
@@ -199,30 +199,30 @@ function Sources({ t, report, archive }: Section) {
           </button>
         </div>
       </header>
-      {!sources?.items.length && <p className="muted">{t('sourceMemoryEmpty')}</p>}
-      {!!sources?.items.length && (
+      {!sources?.Items.length && <p className="muted">{t('sourceMemoryEmpty')}</p>}
+      {!!sources?.Items.length && (
         <ul className="memory-list">
-          {sources.items.map((version) => (
-            <li className="memory-source" key={sourceKey(version.source)}>
+          {sources.Items.map((version) => (
+            <li className="memory-source" key={sourceKey(version.Source)}>
               <div className="memory-row-main">
-                <strong>{version.source.sourceId}</strong>
+                <strong>{version.Source.SourceId}</strong>
                 <span className="tag">
-                  {t('revision')} {version.source.revision}
+                  {t('revision')} {version.Source.Revision}
                 </span>
-                <State t={t} state={version.state} />
-                <small>{version.bytes.toLocaleString()} B</small>
+                <State t={t} state={version.State} />
+                <small>{version.Bytes.toLocaleString()} B</small>
               </div>
-              <code className="memory-digest">{version.source.digest}</code>
-              {version.provenance.origin && (
+              <code className="memory-digest">{version.Source.Digest}</code>
+              {version.Provenance.Origin && (
                 <small className="muted">
-                  {version.provenance.origin.authority}/{version.provenance.origin.spaceId}
+                  {version.Provenance.Origin.Authority}/{version.Provenance.Origin.SpaceId}
                 </small>
               )}
               <div className="memory-row-actions">
                 <button
                   type="button"
                   className="quiet"
-                  disabled={disabled || version.state === 'deleted'}
+                  disabled={disabled || version.State === 'Deleted'}
                   onClick={() => void read(version)}
                 >
                   {t('sourceMemoryRead')}
@@ -230,7 +230,7 @@ function Sources({ t, report, archive }: Section) {
                 <button
                   type="button"
                   className="quiet danger"
-                  disabled={disabled || version.state === 'deleted'}
+                  disabled={disabled || version.State === 'Deleted'}
                   onClick={() => setDeleteSource(version)}
                 >
                   {t('sourceMemoryDelete')}
@@ -240,8 +240,8 @@ function Sources({ t, report, archive }: Section) {
           ))}
         </ul>
       )}
-      {sources?.nextAfterId && (
-        <button type="button" className="quiet" onClick={() => void inventory(sources.nextAfterId).catch(report)}>
+      {sources?.NextAfterId && (
+        <button type="button" className="quiet" onClick={() => void inventory(sources.NextAfterId).catch(report)}>
           {t('sourceMemoryNext')}
         </button>
       )}
@@ -252,7 +252,7 @@ function Sources({ t, report, archive }: Section) {
         t={t}
         className="memory-confirm"
       >
-        {deleteSource && <code>{sourceKey(deleteSource.source)}</code>}
+        {deleteSource && <code>{sourceKey(deleteSource.Source)}</code>}
         <footer className="memory-dialog-actions">
           <button type="button" className="quiet" onClick={() => setDeleteSource(null)}>
             {t('cancel')}
@@ -314,8 +314,8 @@ function Sources({ t, report, archive }: Section) {
 function IndexStatus({ t, report, archive }: Section) {
   const { captures, indexes, rebuild, setRebuild, disabled, mutate, build } = archive;
   const [rebuilding, setRebuilding] = useState(false);
-  const published = indexes?.items.find((generation) => generation.id === indexes.publishedId);
-  const lease = (item: { id: string; leaseEpoch: number }) => ({ lease: { id: item.id, leaseEpoch: item.leaseEpoch } });
+  const published = indexes?.Items.find((generation) => generation.Id === indexes.PublishedId);
+  const lease = (item: { Id: string; LeaseEpoch: number }) => ({ Lease: { Id: item.Id, LeaseEpoch: item.LeaseEpoch } });
   return (
     <section className="memory-card memory-status" aria-labelledby="memory-status">
       <header className="memory-card-head">
@@ -325,7 +325,7 @@ function IndexStatus({ t, report, archive }: Section) {
             type="button"
             className="quiet"
             disabled={disabled}
-            onClick={() => void mutate('indexes/inspect', {}).catch(report)}
+            onClick={() => void mutate('Indexes/Inspect', {}).catch(report)}
           >
             {t('sourceMemoryInspect')}
           </button>
@@ -333,7 +333,7 @@ function IndexStatus({ t, report, archive }: Section) {
             type="button"
             className="quiet"
             disabled={disabled}
-            onClick={() => void mutate('indexes/cleanup', {}).catch(report)}
+            onClick={() => void mutate('Indexes/Cleanup', {}).catch(report)}
           >
             {t('sourceMemoryCleanup')}
           </button>
@@ -345,66 +345,66 @@ function IndexStatus({ t, report, archive }: Section) {
       <div className="overview-tiles memory-tiles">
         <div className="overview-tile">
           <span>{t('sourceMemorySourceWatermark')}</span>
-          <strong>{indexes?.sourceWatermark ?? '—'}</strong>
+          <strong>{indexes?.SourceWatermark ?? '—'}</strong>
         </div>
         <div className="overview-tile">
           <span>{t('sourceMemoryIndexWatermark')}</span>
-          <strong>{indexes ? (published?.watermark ?? 0) : '—'}</strong>
+          <strong>{indexes ? (published?.Watermark ?? 0) : '—'}</strong>
         </div>
         <div className="overview-tile">
           <span>{t('sourceMemoryIndexes')}</span>
-          <strong>{indexes?.items.length ?? '—'}</strong>
+          <strong>{indexes?.Items.length ?? '—'}</strong>
         </div>
         <div className="overview-tile">
           <span>{t('sourceMemoryCaptures')}</span>
-          <strong>{captures?.items.length ?? '—'}</strong>
+          <strong>{captures?.Items.length ?? '—'}</strong>
         </div>
       </div>
-      {!!indexes?.items.length && (
+      {!!indexes?.Items.length && (
         <ul className="memory-list">
-          {indexes.items.map((generation) => (
-            <li className="memory-generation" key={generation.id}>
+          {indexes.Items.map((generation) => (
+            <li className="memory-generation" key={generation.Id}>
               <div className="memory-row-main">
-                <code>{generation.id}</code>
-                <State t={t} state={generation.state} />
-                {generation.id === indexes.publishedId && (
+                <code>{generation.Id}</code>
+                <State t={t} state={generation.State} />
+                {generation.Id === indexes.PublishedId && (
                   <span className="tag good">{t('sourceMemoryPublished')}</span>
                 )}
-                {generation.errorCode && <code className="memory-error">{generation.errorCode}</code>}
+                {generation.ErrorCode && <code className="memory-error">{generation.ErrorCode}</code>}
               </div>
               <div className="memory-progress-pair">
                 <Progress
                   label={t('sourceMemorySources')}
-                  done={generation.preparedSources}
-                  total={generation.sourceCount}
+                  done={generation.PreparedSources}
+                  total={generation.SourceCount}
                 />
                 <Progress
                   label={t('sourceMemoryChunks')}
-                  done={generation.writtenChunks}
-                  total={generation.chunkCount}
+                  done={generation.WrittenChunks}
+                  total={generation.ChunkCount}
                 />
               </div>
               <div className="memory-row-actions">
                 <details className="memory-detail">
                   <summary>{t('details')}</summary>
-                  <pre>{JSON.stringify(generation.embedding ?? {}, null, 2)}</pre>
+                  <pre>{JSON.stringify(generation.Embedding ?? {}, null, 2)}</pre>
                 </details>
-                {(generation.state === 'failed' || (generation.state === 'pending' && generation.errorCode)) && (
+                {(generation.State === 'Failed' || (generation.State === 'Pending' && generation.ErrorCode)) && (
                   <button
                     type="button"
                     className="quiet"
                     disabled={disabled}
-                    onClick={() => void mutate('indexes/retry', lease(generation)).catch(report)}
+                    onClick={() => void mutate('Indexes/Retry', lease(generation)).catch(report)}
                   >
                     {t('retry')}
                   </button>
                 )}
-                {['pending', 'running', 'failed'].includes(generation.state) && (
+                {['Pending', 'Running', 'Failed'].includes(generation.State) && (
                   <button
                     type="button"
                     className="quiet"
                     disabled={disabled}
-                    onClick={() => void mutate('indexes/cancel', lease(generation)).catch(report)}
+                    onClick={() => void mutate('Indexes/Cancel', lease(generation)).catch(report)}
                   >
                     {t('cancel')}
                   </button>
@@ -414,34 +414,34 @@ function IndexStatus({ t, report, archive }: Section) {
           ))}
         </ul>
       )}
-      {!!captures?.items.length && (
+      {!!captures?.Items.length && (
         <>
           <h3>{t('sourceMemoryCaptures')}</h3>
           <ul className="memory-list">
-            {captures.items.map((capture) => (
-              <li className="memory-capture" key={capture.id}>
+            {captures.Items.map((capture) => (
+              <li className="memory-capture" key={capture.Id}>
                 <div className="memory-row-main">
-                  <code>{capture.id}</code>
-                  <State t={t} state={capture.state} />
-                  {capture.errorCode && <code className="memory-error">{capture.errorCode}</code>}
+                  <code>{capture.Id}</code>
+                  <State t={t} state={capture.State} />
+                  {capture.ErrorCode && <code className="memory-error">{capture.ErrorCode}</code>}
                 </div>
                 <div className="memory-row-actions">
-                  {capture.state === 'failed' && (
+                  {capture.State === 'Failed' && (
                     <button
                       type="button"
                       className="quiet"
                       disabled={disabled}
-                      onClick={() => void mutate('captures/retry', lease(capture)).catch(report)}
+                      onClick={() => void mutate('Captures/Retry', lease(capture)).catch(report)}
                     >
                       {t('retry')}
                     </button>
                   )}
-                  {['pending', 'running', 'failed'].includes(capture.state) && (
+                  {['Pending', 'Running', 'Failed'].includes(capture.State) && (
                     <button
                       type="button"
                       className="quiet"
                       disabled={disabled}
-                      onClick={() => void mutate('captures/cancel', lease(capture)).catch(report)}
+                      onClick={() => void mutate('Captures/Cancel', lease(capture)).catch(report)}
                     >
                       {t('cancel')}
                     </button>
@@ -483,7 +483,7 @@ function Search({ t, archive }: Section) {
     <section className="memory-card" aria-labelledby="memory-search">
       <header className="memory-card-head">
         <h2 id="memory-search">{t('sourceMemorySearch')}</h2>
-        {queryState && <State t={t} state={queryState.state} />}
+        {queryState && <State t={t} state={queryState.State} />}
       </header>
       <form
         className="memory-query"
@@ -507,26 +507,26 @@ function Search({ t, archive }: Section) {
         <summary>{t('sourceMemoryPlan')}</summary>
         <CodeEditor value={plan} onChange={setPlan} disabled={disabled} rows={8} label={t('sourceMemoryPlan')} t={t} />
       </details>
-      {queryState && (queryState.errorCode || ['pending', 'running', 'failed'].includes(queryState.state)) && (
+      {queryState && (queryState.ErrorCode || ['Pending', 'Running', 'Failed'].includes(queryState.State)) && (
         <div className="memory-row-actions">
-          <code>{queryState.id}</code>
-          {queryState.errorCode && <code className="memory-error">{queryState.errorCode}</code>}
-          {['pending', 'running', 'failed'].includes(queryState.state) && (
+          <code>{queryState.Id}</code>
+          {queryState.ErrorCode && <code className="memory-error">{queryState.ErrorCode}</code>}
+          {['Pending', 'Running', 'Failed'].includes(queryState.State) && (
             <button
               type="button"
               className="quiet"
               disabled={disabled}
-              onClick={() => void queryAction('queries/cancel')}
+              onClick={() => void queryAction('Queries/Cancel')}
             >
               {t('cancel')}
             </button>
           )}
-          {queryState.state === 'failed' && (
+          {queryState.State === 'Failed' && (
             <button
               type="button"
               className="quiet"
               disabled={disabled}
-              onClick={() => void queryAction('queries/retry')}
+              onClick={() => void queryAction('Queries/Retry')}
             >
               {t('retry')}
             </button>
@@ -537,39 +537,39 @@ function Search({ t, archive }: Section) {
         <>
           <ul className="chips memory-stages">
             <li className="chip">
-              {t('sourceMemorySourceWatermark')} {page.receipt.sourceWatermark}
+              {t('sourceMemorySourceWatermark')} {page.Receipt.SourceWatermark}
             </li>
             <li className="chip">
-              {t('sourceMemoryIndexWatermark')} {page.receipt.indexWatermark}
+              {t('sourceMemoryIndexWatermark')} {page.Receipt.IndexWatermark}
             </li>
-            {page.receipt.stages.map((stage) => (
-              <li className="chip" key={stage.name} title={stage.reason ?? undefined}>
-                {stage.name} · {stateText(t, stage.state)} · {stage.candidateCount}
+            {page.Receipt.Stages.map((stage) => (
+              <li className="chip" key={stage.Name} title={stage.Reason ?? undefined}>
+                {stage.Name} · {stateText(t, stage.State)} · {stage.CandidateCount}
               </li>
             ))}
           </ul>
-          {(page.withheld > 0 || page.receipt.truncated) && (
+          {(page.Withheld > 0 || page.Receipt.Truncated) && (
             <p className="muted">
               {t('sourceMemoryWithheld', {
-                withheld: String(page.withheld),
-                truncated: String(page.receipt.truncated),
+                Withheld: String(page.Withheld),
+                Truncated: String(page.Receipt.Truncated),
               })}
             </p>
           )}
-          {!page.items.length && <p className="muted">{t('sourceMemoryEmpty')}</p>}
+          {!page.Items.length && <p className="muted">{t('sourceMemoryEmpty')}</p>}
           <ul className="memory-list">
-            {page.items.map((item, i) => (
+            {page.Items.map((item, i) => (
               <li
                 className="memory-source memory-hit"
-                key={`${sourceKey(item.citation.source)}:${item.citation.range.start}`}
+                key={`${sourceKey(item.Citation.Source)}:${item.Citation.Range.Start}`}
               >
                 <div className="memory-row-main">
-                  <code>{sourceKey(item.citation.source)}</code>
+                  <code>{sourceKey(item.Citation.Source)}</code>
                   <small>
-                    {item.citation.range.start}–{item.citation.range.end}
+                    {item.Citation.Range.Start}–{item.Citation.Range.End}
                   </small>
                 </div>
-                <pre>{item.content}</pre>
+                <pre>{item.Content}</pre>
                 <div className="memory-row-actions">
                   <button type="button" className="quiet" onClick={() => void citation(i)}>
                     {t('sourceMemoryRead')}
@@ -578,7 +578,7 @@ function Search({ t, archive }: Section) {
               </li>
             ))}
           </ul>
-          {page.nextOffset !== undefined && (
+          {page.NextOffset !== undefined && (
             <button type="button" className="quiet" onClick={() => void nextQuery()}>
               {t('sourceMemoryNext')}
             </button>
@@ -602,7 +602,7 @@ function AdvancedCall({ t, archive, client }: Section & { client: ArchiveProps['
           disabled={disabled}
         >
           {MemoryOperations.filter(
-            (row) => !row[0].startsWith('federation/') || supports(client.api, 'sourceMemoryFederation'),
+            (row) => !row[0].startsWith('Federation/') || supports(client.api, 'SourceMemoryFederation'),
           ).map((row) => (
             <option key={row[0]}>{row[0]}</option>
           ))}
@@ -634,7 +634,7 @@ function Archive(props: ArchiveProps) {
         ),
       });
   }, [receipt]);
-  const federation = supports(client.api, 'sourceMemoryFederation');
+  const federation = supports(client.api, 'SourceMemoryFederation');
   return (
     <>
       {pending && (

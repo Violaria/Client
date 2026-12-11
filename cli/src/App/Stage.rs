@@ -1,7 +1,7 @@
 //! The commands on the stage in front of the sky clock: what its elements
 //! are, what each looks like, and which are kept away.
 use super::{
-    Arguments::number,
+    Arguments::Number,
     Commands::StageOperation,
     State::{Settings, StageSelection, UpdateSettings},
 };
@@ -9,7 +9,7 @@ use crate::Ports::{ClientPort, Command, HostCommand};
 use crate::{
     Locale,
     Messages::Message as M,
-    Present::{Depth, Role, Table, Text, dim, plain, span},
+    Present::{Depth, Dim, Plain, Role, Span, Table, Text},
     Sky::{
         Scene,
         StageRendering::{self, Element, Festival, Festivals, Hours, Limits, Time},
@@ -21,147 +21,147 @@ use clap::ArgMatches;
 use serde_json::json;
 
 /// The time at the observing location of the settings now.
-fn now(settings: &Settings) -> Time {
-    let location = match settings.Location {
-        Some(location) => location,
-        None => crate::Sky::GENEVA,
+fn Now(Settings: &Settings) -> Time {
+    let Location = match Settings.Location {
+        Some(Location) => Location,
+        None => crate::Sky::Geneva,
     };
-    let moment = crate::Terminal::systemClock();
-    Time::at(
-        moment,
-        Scene::sunAltitude(moment, &location),
-        location.longitude,
+    let Moment = crate::Terminal::SystemClock();
+    Time::At(
+        Moment,
+        Scene::SunAltitude(Moment, &Location),
+        Location.Longitude,
     )
 }
-fn festivalNames(locale: &Locale, time: Time) -> String {
-    let names: Vec<_> = time
-        .festivals
-        .iter()
-        .map(|festival| {
-            locale.t(M::StageFestivalName {
-                festival: festival.name(),
+fn FestivalNames(Locale: &Locale, Time: Time) -> String {
+    let Names: Vec<_> = Time
+        .Festivals
+        .Iter()
+        .map(|Festival| {
+            Locale.T(M::StageFestivalName {
+                Festival: Festival.Name(),
             })
         })
         .collect();
-    if names.is_empty() {
-        locale.t(M::StageFestivalName { festival: "none" })
+    if Names.is_empty() {
+        Locale.T(M::StageFestivalName { Festival: "None" })
     } else {
-        names.join(" / ")
+        Names.join(" / ")
     }
 }
 
-fn witchChance(hours: Hours, festival: Festival, away: &[Element]) -> f64 {
-    Element::Witch.chance(
+fn WitchChance(Hours: Hours, Festival: Festival, Away: &[Element]) -> f64 {
+    Element::Witch.Chance(
         Time {
-            hours,
-            festivals: Festivals::only(festival),
+            Hours,
+            Festivals: Festivals::Only(Festival),
             ..Time::default()
         },
-        away,
+        Away,
     )
 }
-fn state(enabled: bool) -> &'static str {
-    if enabled { "enabled" } else { "disabled" }
+fn State(Enabled: bool) -> &'static str {
+    if Enabled { "Enabled" } else { "Disabled" }
 }
-fn title(locale: &Locale, element: Element) -> String {
-    locale.t(M::StageElementName {
-        element: element.name(),
+fn Title(Locale: &Locale, Element: Element) -> String {
+    Locale.T(M::StageElementName {
+        Element: Element.Name(),
     })
 }
-fn limitsText(locale: &Locale, limits: Limits) -> String {
-    locale.t(M::StageLimits {
-        maximum: &limits.maxObjects.to_string(),
-        empty: &limits.emptyPercent.to_string(),
+fn LimitsText(Locale: &Locale, Limits: Limits) -> String {
+    Locale.T(M::StageLimits {
+        Maximum: &Limits.MaxObjects.to_string(),
+        Empty: &Limits.EmptyPercent.to_string(),
     })
 }
 /// The stage settings a Host keeps, for a caller that may read them. None
 /// from a Host that keeps none and for a Key that cannot read the
 /// configuration: the client then uses its settings file.
-async fn hostSettings(client: &ClientPort) -> Result<Option<StageSettings>> {
-    let meta = client.discover().await?;
-    if !crate::Registry::Feature::StageSettings.providedBy(&meta) {
+async fn HostSettings(Client: &ClientPort) -> Result<Option<StageSettings>> {
+    let Meta = Client.Discover().await?;
+    if !crate::Registry::Feature::StageSettings.ProvidedBy(&Meta) {
         return Ok(None);
     }
-    match client
-        .request(Command::Host(HostCommand::StageSettings))
+    match Client
+        .Request(Command::Host(HostCommand::StageSettings))
         .await
     {
-        Ok(value) => serde_json::from_value(value)
+        Ok(Value) => serde_json::from_value(Value)
             .map(Some)
-            .map_err(|error| Failure::new("protocol.invalid", error.to_string())),
-        Err(error) if error.code == "auth.scopeMissing" => Ok(None),
-        Err(error) => Err(error),
+            .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string())),
+        Err(Error) if Error.Code == "Auth.ScopeMissing" => Ok(None),
+        Err(Error) => Err(Error),
     }
 }
 /// The settings with the stage as `kept` on the Host has it; the settings as
 /// they are when the Host keeps none.
-fn seen(settings: &Settings, kept: Option<&StageSettings>) -> Settings {
-    let mut seen = settings.clone();
-    if let Some(kept) = kept {
-        seen.StageWithout = kept.without.clone();
-        seen.StageLimits = Limits {
-            maxObjects: kept.maxObjects,
-            emptyPercent: kept.emptyPercent,
+fn Seen(Settings: &Settings, Kept: Option<&StageSettings>) -> Settings {
+    let mut Seen = Settings.clone();
+    if let Some(Kept) = Kept {
+        Seen.StageWithout = Kept.Without.clone();
+        Seen.StageLimits = Limits {
+            MaxObjects: Kept.MaxObjects,
+            EmptyPercent: Kept.EmptyPercent,
         };
     }
-    seen
+    Seen
 }
 /// What the terminal interface casts its stage by: the settings of its Host,
 /// else those of the settings file.
-pub(super) async fn scenery(
-    client: &ClientPort,
-    settings: &Settings,
+pub(super) async fn Scenery(
+    Client: &ClientPort,
+    Settings: &Settings,
 ) -> Result<crate::Terminal::Scenery> {
-    let kept = hostSettings(client).await?;
-    let seen = seen(settings, kept.as_ref());
+    let Kept = HostSettings(Client).await?;
+    let Seen = Seen(Settings, Kept.as_ref());
     Ok(crate::Terminal::Scenery {
-        location: seen.Location,
-        without: seen.stageElementsKeptAway(),
-        limits: seen.StageLimits,
+        Location: Seen.Location,
+        Without: Seen.StageElementsKeptAway(),
+        Limits: Seen.StageLimits,
     })
 }
 /// Stores the stage of `changed` where it is kept: on the Host as the version
 /// after the one that was read, else in the settings file. Answers the
 /// version the Host now has.
-async fn store(
-    client: &ClientPort,
-    kept: Option<&StageSettings>,
-    settings: &mut Settings,
-    changed: Settings,
+async fn Store(
+    Client: &ClientPort,
+    Kept: Option<&StageSettings>,
+    Settings: &mut Settings,
+    Changed: Settings,
 ) -> Result<Option<u64>> {
-    let Some(kept) = kept else {
-        UpdateSettings(settings, |Fresh| {
-            Fresh.StageWithout = changed.StageWithout;
-            Fresh.StageLimits = changed.StageLimits;
+    let Some(Kept) = Kept else {
+        UpdateSettings(Settings, |Fresh| {
+            Fresh.StageWithout = Changed.StageWithout;
+            Fresh.StageLimits = Changed.StageLimits;
         })?;
         return Ok(None);
     };
-    let update = StageSettingsUpdate {
-        expectedVersion: kept.version,
-        without: changed.StageWithout,
-        maxObjects: changed.StageLimits.maxObjects,
-        emptyPercent: changed.StageLimits.emptyPercent,
+    let Update = StageSettingsUpdate {
+        ExpectedVersion: Kept.Version,
+        Without: Changed.StageWithout,
+        MaxObjects: Changed.StageLimits.MaxObjects,
+        EmptyPercent: Changed.StageLimits.EmptyPercent,
     };
-    let stored = client
-        .request(Command::Host(HostCommand::PublishStageSettings(update)))
+    let Stored = Client
+        .Request(Command::Host(HostCommand::PublishStageSettings(Update)))
         .await?;
-    stored["version"]
+    Stored["Version"]
         .as_u64()
         .map(Some)
-        .ok_or_else(|| Failure::new("protocol.invalid", "Stage settings without a version"))
+        .ok_or_else(|| Failure::New("Protocol.Invalid", "Stage settings without a version"))
 }
 /// Where the stage settings are kept, in a line.
-fn keeper(locale: &Locale, version: Option<u64>) -> String {
-    match version {
-        Some(version) => locale.t(M::StageKeptByHost {
-            version: &version.to_string(),
+fn Keeper(Locale: &Locale, Version: Option<u64>) -> String {
+    match Version {
+        Some(Version) => Locale.T(M::StageKeptByHost {
+            Version: &Version.to_string(),
         }),
-        None => locale.t(M::StageKeptByClient),
+        None => Locale.T(M::StageKeptByClient),
     }
 }
 /// The elements with what the settings say of each, and the time now.
-fn list(locale: &Locale, settings: &Settings, now: Time) -> Text {
-    let labels = [
+fn List(Locale: &Locale, Settings: &Settings, Now: Time) -> Text {
+    let Labels = [
         M::ColumnName,
         M::ColumnStageElement,
         M::ColumnStagePlace,
@@ -171,222 +171,225 @@ fn list(locale: &Locale, settings: &Settings, now: Time) -> Text {
         M::ColumnStageGroup,
         M::ColumnState,
     ];
-    let mut table = Table::new(labels.map(|label| locale.t(label)));
-    let away = settings.stageElementsKeptAway();
-    for element in Element::ALL {
-        let enabled = !away.contains(&element);
-        let shown = locale.t(M::StageState {
-            state: state(enabled),
+    let mut Table = Table::New(Labels.map(|Label| Locale.T(Label)));
+    let Away = Settings.StageElementsKeptAway();
+    for Element in Element::All {
+        let Enabled = !Away.contains(&Element);
+        let Shown = Locale.T(M::StageState {
+            State: State(Enabled),
         });
-        let place = locale.t(M::StagePlace {
-            place: element.place(),
+        let Place = Locale.T(M::StagePlace {
+            Place: Element.Place(),
         });
-        let motion = locale.t(M::StageMotion {
-            motion: element.motion(),
+        let Motion = Locale.T(M::StageMotion {
+            Motion: Element.Motion(),
         });
-        let time = locale.t(M::StageTime {
-            time: element.time(),
+        let Time = Locale.T(M::StageTime {
+            Time: Element.Time(),
         });
-        let group = locale.t(M::StageGroup {
-            group: element.group(),
+        let Group = Locale.T(M::StageGroup {
+            Group: Element.Group(),
         });
-        let [day, twilight, night] = element
-            .chances(&away)
-            .map(|chance| format!("{:.0}", chance * 100.0));
-        let chance = locale.t(M::StageChance {
-            day: &day,
-            twilight: &twilight,
-            night: &night,
+        let [Day, Twilight, Night] = Element
+            .Chances(&Away)
+            .map(|Chance| format!("{:.0}", Chance * 100.0));
+        let Chance = Locale.T(M::StageChance {
+            Day: &Day,
+            Twilight: &Twilight,
+            Night: &Night,
         });
-        table.push(vec![
-            vec![plain(element.name())],
-            vec![plain(title(locale, element))],
-            vec![plain(place)],
-            vec![plain(motion)],
-            vec![plain(time)],
-            vec![plain(chance)],
-            vec![plain(group)],
-            vec![if enabled {
-                span(shown, Role::Good)
+        Table.Push(vec![
+            vec![Plain(Element.Name())],
+            vec![Plain(Title(Locale, Element))],
+            vec![Plain(Place)],
+            vec![Plain(Motion)],
+            vec![Plain(Time)],
+            vec![Plain(Chance)],
+            vec![Plain(Group)],
+            vec![if Enabled {
+                Span(Shown, Role::Good)
             } else {
-                dim(shown)
+                Dim(Shown)
             }],
         ]);
     }
-    let mut text = Text::default();
-    text.table(&table, crate::Output::columns());
-    let minutes = (StageRendering::SCENE_SECONDS / 60.0).to_string();
-    let festivals = festivalNames(locale, now);
-    let halloween = format!(
+    let mut Text = Text::default();
+    Text.Table(&Table, crate::Output::Columns());
+    let Minutes = (StageRendering::SceneSeconds / 60.0).to_string();
+    let Festivals = FestivalNames(Locale, Now);
+    let Halloween = format!(
         "{:.0}",
-        100.0 * witchChance(Hours::Night, Festival::Halloween, &away)
+        100.0 * WitchChance(Hours::Night, Festival::Halloween, &Away)
     );
-    let walpurgis = format!(
+    let Walpurgis = format!(
         "{:.0}",
-        100.0 * witchChance(Hours::Night, Festival::Walpurgis, &away)
+        100.0 * WitchChance(Hours::Night, Festival::Walpurgis, &Away)
     );
-    text.blank()
-        .line(locale.t(M::StageNow {
-            hours: now.hours.name(),
-            festival: &festivals,
+    Text.Blank()
+        .Line(Locale.T(M::StageNow {
+            Hours: Now.Hours.Name(),
+            Festival: &Festivals,
         }))
-        .line(locale.t(M::StageWitchChance {
-            halloween: &halloween,
-            walpurgis: &walpurgis,
+        .Line(Locale.T(M::StageWitchChance {
+            Halloween: &Halloween,
+            Walpurgis: &Walpurgis,
         }))
-        .line(locale.t(M::StageCasting { minutes: &minutes }))
-        .line(limitsText(locale, settings.StageLimits))
-        .line(locale.t(M::StageUsage));
-    text
+        .Line(Locale.T(M::StageCasting { Minutes: &Minutes }))
+        .Line(LimitsText(Locale, Settings.StageLimits))
+        .Line(Locale.T(M::StageUsage));
+    Text
 }
 /// What `stage list --json` writes.
-fn listed(settings: &Settings, now: Time) -> serde_json::Value {
-    let away = settings.stageElementsKeptAway();
-    let elements: Vec<_> = Element::ALL
+fn Listed(Settings: &Settings, Now: Time) -> serde_json::Value {
+    let Away = Settings.StageElementsKeptAway();
+    let Elements: Vec<_> = Element::All
         .into_iter()
-        .map(|element| {
-            let [day, twilight, night] = element.chances(&away);
+        .map(|Element| {
+            let [Day, Twilight, Night] = Element.Chances(&Away);
             json!({
-                "name": element.name(),
-                "place": element.place(),
-                "motion": element.motion(),
-                "time": element.time(),
-                "chance": {"day": day, "twilight": twilight, "night": night},
-                "currentChance": element.chance(now, &away),
-                "group": element.group(),
-                "enabled": !away.contains(&element),
+                "Name": Element.Name(),
+                "Place": Element.Place(),
+                "Motion": Element.Motion(),
+                "Time": Element.Time(),
+                "Chance": {"Day": Day, "Twilight": Twilight, "Night": Night},
+                "CurrentChance": Element.Chance(Now, &Away),
+                "Group": Element.Group(),
+                "Enabled": !Away.contains(&Element),
             })
         })
         .collect();
     json!({
-        "elements": elements,
-        "sceneSeconds": StageRendering::SCENE_SECONDS,
-        "limits": settings.StageLimits,
-        "now": {
-            "hours": now.hours.name(),
-            "festival": now.festivals.iter().next().map(Festival::name),
-            "festivals": now.festivals.iter().map(Festival::name).collect::<Vec<_>>(),
+        "Elements": Elements,
+        "SceneSeconds": StageRendering::SceneSeconds,
+        "Limits": Settings.StageLimits,
+        "Now": {
+            "Hours": Now.Hours.Name(),
+            "Festival": Now.Festivals.Iter().next().map(Festival::Name),
+            "Festivals": Now.Festivals.Iter().map(Festival::Name).collect::<Vec<_>>(),
         },
-        "witchFestivalChance": {
-            "halloween": witchChance(Hours::Night, Festival::Halloween, &away),
-            "walpurgis": witchChance(Hours::Night, Festival::Walpurgis, &away),
+        "WitchFestivalChance": {
+            "Halloween": WitchChance(Hours::Night, Festival::Halloween, &Away),
+            "Walpurgis": WitchChance(Hours::Night, Festival::Walpurgis, &Away),
         },
     })
 }
 /// Shows the picture of one element under its name.
-fn show(locale: &Locale, element: Element) {
-    let mut heading = Text::default();
-    heading.row(vec![
-        span(title(locale, element), Role::Strong),
-        dim(format!("  {}", element.name())),
+fn Show(Locale: &Locale, Element: Element) {
+    let mut Heading = Text::default();
+    Heading.Row(vec![
+        Span(Title(Locale, Element), Role::Strong),
+        Dim(format!("  {}", Element.Name())),
     ]);
-    crate::Output::show(&heading);
-    let fine = Depth::current() == Depth::Full;
-    crate::Output::picture(&StageRendering::preview(element, fine), StageRendering::entry);
+    crate::Output::Show(&Heading);
+    let Fine = Depth::Current() == Depth::Full;
+    crate::Output::Picture(
+        &StageRendering::Preview(Element, Fine),
+        StageRendering::Entry,
+    );
 }
 /// The settings with one element enabled or kept away, the others as they were.
-fn with(settings: &mut Settings, element: Element, enable: bool) {
-    let away = settings.stageElementsKeptAway();
-    settings.StageWithout = Element::ALL
+fn With(Settings: &mut Settings, Element: Element, Enable: bool) {
+    let Away = Settings.StageElementsKeptAway();
+    Settings.StageWithout = Element::All
         .into_iter()
-        .filter(|other| {
-            if *other == element {
-                !enable
+        .filter(|Other| {
+            if *Other == Element {
+                !Enable
             } else {
-                away.contains(other)
+                Away.contains(Other)
             }
         })
-        .map(|element| element.name().to_owned())
+        .map(|Element| Element.Name().to_owned())
         // A name that is no element of this client stays: another client may know it.
         .chain(
-            settings
+            Settings
                 .StageWithout
                 .iter()
-                .filter(|name| Element::named(name).is_none())
+                .filter(|Name| Element::Named(Name).is_none())
                 .cloned(),
         )
         .collect();
 }
 /// Shows the picture of the element the command names, or of every element.
-pub(super) fn showNamed(arguments: &ArgMatches, locale: &Locale) {
-    let named = arguments
-        .get_one::<String>("element")
-        .and_then(|name| Element::named(name));
-    match named {
-        Some(element) => show(locale, element),
-        None => Element::ALL
+pub(super) fn ShowNamed(Arguments: &ArgMatches, Locale: &Locale) {
+    let Named = Arguments
+        .get_one::<String>("Element")
+        .and_then(|Name| Element::Named(Name));
+    match Named {
+        Some(Element) => Show(Locale, Element),
+        None => Element::All
             .into_iter()
-            .for_each(|element| show(locale, element)),
+            .for_each(|Element| Show(Locale, Element)),
     }
 }
-pub(super) async fn execute(
-    operation: StageOperation,
-    arguments: &ArgMatches,
-    locale: &Locale,
-    settings: &mut Settings,
-    client: &ClientPort,
-    jsonMode: bool,
+pub(super) async fn Execute(
+    Operation: StageOperation,
+    Arguments: &ArgMatches,
+    Locale: &Locale,
+    Settings: &mut Settings,
+    Client: &ClientPort,
+    JsonMode: bool,
 ) -> Result<()> {
-    let named = || {
-        arguments
-            .get_one::<String>("element")
-            .and_then(|name| Element::named(name))
+    let Named = || {
+        Arguments
+            .get_one::<String>("Element")
+            .and_then(|Name| Element::Named(Name))
     };
-    let kept = hostSettings(client).await?;
-    let mut seen = seen(settings, kept.as_ref());
-    let version = kept.as_ref().map(|kept| kept.version);
-    match operation {
+    let Kept = HostSettings(Client).await?;
+    let mut Seen = Seen(Settings, Kept.as_ref());
+    let Version = Kept.as_ref().map(|Kept| Kept.Version);
+    match Operation {
         StageOperation::Configure => {
-            let limits = Limits {
-                maxObjects: number(arguments, "maxObjects", seen.StageLimits.maxObjects)?,
-                emptyPercent: number(arguments, "emptyPercent", seen.StageLimits.emptyPercent)?,
+            let Limits = Limits {
+                MaxObjects: Number(Arguments, "MaxObjects", Seen.StageLimits.MaxObjects)?,
+                EmptyPercent: Number(Arguments, "EmptyPercent", Seen.StageLimits.EmptyPercent)?,
             };
-            if !limits.valid() {
-                let argument = if limits.maxObjects > StageRendering::MAX_SCENE_OBJECTS {
-                    "--maxObjects"
+            if !Limits.Valid() {
+                let Argument = if Limits.MaxObjects > StageRendering::MaxSceneObjects {
+                    "--MaxObjects"
                 } else {
-                    "--emptyPercent"
+                    "--EmptyPercent"
                 };
-                return Err(Failure::new("argument.number", argument));
+                return Err(Failure::New("Argument.Number", Argument));
             }
-            let version = if limits != seen.StageLimits {
-                seen.StageLimits = limits;
-                store(client, kept.as_ref(), settings, seen).await?
+            let Version = if Limits != Seen.StageLimits {
+                Seen.StageLimits = Limits;
+                Store(Client, Kept.as_ref(), Settings, Seen).await?
             } else {
-                version
+                Version
             };
-            if jsonMode {
-                crate::Output::line(json!(limits));
+            if JsonMode {
+                crate::Output::Line(json!(Limits));
             } else {
-                crate::Output::line(limitsText(locale, limits));
-                crate::Output::line(keeper(locale, version));
+                crate::Output::Line(LimitsText(Locale, Limits));
+                crate::Output::Line(Keeper(Locale, Version));
             }
         }
-        StageOperation::List if jsonMode => {
-            let mut listed = listed(&seen, now(&seen));
-            listed["keptBy"] = json!(if kept.is_some() { "host" } else { "client" });
-            listed["version"] = json!(version);
-            crate::Output::line(listed);
+        StageOperation::List if JsonMode => {
+            let mut Listed = Listed(&Seen, Now(&Seen));
+            Listed["KeptBy"] = json!(if Kept.is_some() { "Host" } else { "Client" });
+            Listed["Version"] = json!(Version);
+            crate::Output::Line(Listed);
         }
         StageOperation::List => {
-            let mut text = list(locale, &seen, now(&seen));
-            text.line(keeper(locale, version));
-            crate::Output::show(&text);
+            let mut Text = List(Locale, &Seen, Now(&Seen));
+            Text.Line(Keeper(Locale, Version));
+            crate::Output::Show(&Text);
         }
-        StageOperation::Show => showNamed(arguments, locale),
+        StageOperation::Show => ShowNamed(Arguments, Locale),
         StageOperation::Enable | StageOperation::Disable => {
-            let element = named().ok_or_else(|| Failure::new("argument.missing", "element"))?;
-            let enable = operation == StageOperation::Enable;
-            with(&mut seen, element, enable);
-            let version = store(client, kept.as_ref(), settings, seen).await?;
-            let shown = title(locale, element);
-            crate::Output::line(locale.t(if enable {
-                M::StageEnabled { element: &shown }
+            let Element = Named().ok_or_else(|| Failure::New("Argument.Missing", "Element"))?;
+            let Enable = Operation == StageOperation::Enable;
+            With(&mut Seen, Element, Enable);
+            let Version = Store(Client, Kept.as_ref(), Settings, Seen).await?;
+            let Shown = Title(Locale, Element);
+            crate::Output::Line(Locale.T(if Enable {
+                M::StageEnabled { Element: &Shown }
             } else {
-                M::StageDisabled { element: &shown }
+                M::StageDisabled { Element: &Shown }
             }));
-            if !jsonMode {
-                crate::Output::line(keeper(locale, version));
+            if !JsonMode {
+                crate::Output::Line(Keeper(Locale, Version));
             }
         }
     }
@@ -397,57 +400,57 @@ pub(super) async fn execute(
 mod Tests {
     use super::*;
     #[test]
-    fn theStageOfTheHostIsSeenInPlaceOfTheSettingsFileAndANameOfAnotherClientStays() {
-        let mut settings = Settings {
-            StageWithout: vec!["owl".into()],
+    fn TheStageOfTheHostIsSeenInPlaceOfTheSettingsFileAndANameOfAnotherClientStays() {
+        let mut Settings = Settings {
+            StageWithout: vec!["Owl".into()],
             ..Settings::default()
         };
-        settings.StageLimits.emptyPercent = 10;
+        Settings.StageLimits.EmptyPercent = 10;
         // A Host that keeps no settings leaves those of the file.
-        let own = seen(&settings, None);
-        assert_eq!(own.stageElementsKeptAway(), [Element::Owl]);
-        assert_eq!(own.StageLimits.emptyPercent, 10);
-        let kept = StageSettings {
-            version: 4,
-            without: vec!["phoenix".into(), "dragon".into()],
-            maxObjects: 1,
-            emptyPercent: 45,
+        let Own = Seen(&Settings, None);
+        assert_eq!(Own.StageElementsKeptAway(), [Element::Owl]);
+        assert_eq!(Own.StageLimits.EmptyPercent, 10);
+        let Kept = StageSettings {
+            Version: 4,
+            Without: vec!["Phoenix".into(), "Dragon".into()],
+            MaxObjects: 1,
+            EmptyPercent: 45,
         };
-        let mut shared = seen(&settings, Some(&kept));
-        assert_eq!(shared.stageElementsKeptAway(), [Element::Dragon]);
+        let mut Shared = Seen(&Settings, Some(&Kept));
+        assert_eq!(Shared.StageElementsKeptAway(), [Element::Dragon]);
         assert_eq!(
             (
-                shared.StageLimits.maxObjects,
-                shared.StageLimits.emptyPercent
+                Shared.StageLimits.MaxObjects,
+                Shared.StageLimits.EmptyPercent
             ),
             (1, 45)
         );
         // The settings of the file are as they were.
-        assert_eq!(settings.StageWithout, ["owl"]);
-        with(&mut shared, Element::Whale, false);
-        assert_eq!(shared.StageWithout, ["dragon", "whale", "phoenix"]);
-        with(&mut shared, Element::Dragon, true);
-        assert_eq!(shared.StageWithout, ["whale", "phoenix"]);
-        let zh = Locale::new("zh-Hans");
-        assert!(keeper(&zh, Some(4)).contains("第 4 版"));
-        assert!(keeper(&zh, None).contains("设置文件"));
+        assert_eq!(Settings.StageWithout, ["Owl"]);
+        With(&mut Shared, Element::Whale, false);
+        assert_eq!(Shared.StageWithout, ["Dragon", "Whale", "Phoenix"]);
+        With(&mut Shared, Element::Dragon, true);
+        assert_eq!(Shared.StageWithout, ["Whale", "Phoenix"]);
+        let Zh = Locale::New("zh-Hans");
+        assert!(Keeper(&Zh, Some(4)).contains("第 4 版"));
+        assert!(Keeper(&Zh, None).contains("设置文件"));
     }
     #[test]
-    fn theListNamesEveryElementAndAnElementIsKeptAwayUntilItIsEnabledAgain() {
-        let mut settings = Settings::default();
+    fn TheListNamesEveryElementAndAnElementIsKeptAwayUntilItIsEnabledAgain() {
+        let mut Settings = Settings::default();
         // A night of Christmas.
-        let yule = Time {
-            hours: Hours::Night,
-            festivals: Festivals::only(Festival::Christmas),
+        let Yule = Time {
+            Hours: Hours::Night,
+            Festivals: Festivals::Only(Festival::Christmas),
             ..Time::default()
         };
-        let unstyled =
-            |settings: &Settings| list(&Locale::new("zh-Hans"), settings, yule).unstyled();
-        let all = unstyled(&settings);
-        for element in Element::ALL {
-            assert!(all.contains(element.name()), "{}", element.name());
+        let Unstyled =
+            |Settings: &Settings| List(&Locale::New("zh-Hans"), Settings, Yule).Unstyled();
+        let All = Unstyled(&Settings);
+        for Element in Element::All {
+            assert!(All.contains(Element.Name()), "{}", Element.Name());
         }
-        for shown in [
+        for Shown in [
             "魔法师",
             "浮空岛",
             "圣诞老人",
@@ -462,42 +465,42 @@ mod Tests {
             "空中奇景",
             "30 分钟",
         ] {
-            assert!(all.contains(shown), "{shown}");
+            assert!(All.contains(Shown), "{Shown}");
         }
-        assert!(!all.contains("已停用景物") && !all.contains("已停用\n"));
-        with(&mut settings, Element::Ufo, false);
-        with(&mut settings, Element::Tree, false);
+        assert!(!All.contains("已停用景物") && !All.contains("已停用\n"));
+        With(&mut Settings, Element::Ufo, false);
+        With(&mut Settings, Element::Tree, false);
         // The names are kept in the order of the elements.
-        assert_eq!(settings.StageWithout, ["tree", "ufo"]);
+        assert_eq!(Settings.StageWithout, ["Tree", "Ufo"]);
         // With the tree kept away its chance is none.
-        assert!(unstyled(&settings).contains("0%／0%／0%"));
-        let listed = listed(&settings, Time::default());
+        assert!(Unstyled(&Settings).contains("0%／0%／0%"));
+        let Listed = Listed(&Settings, Time::default());
         assert_eq!(
-            listed["now"],
-            json!({"hours": "night", "festival": null, "festivals": []})
+            Listed["Now"],
+            json!({"Hours": "night", "Festival": null, "Festivals": []})
         );
-        let rainbow = &listed["elements"][Element::Rainbow as usize];
+        let Rainbow = &Listed["Elements"][Element::Rainbow as usize];
         assert_eq!(
-            rainbow["chance"],
-            json!({"day": 0.08, "twilight": 0.0, "night": 0.0})
+            Rainbow["Chance"],
+            json!({"Day": 0.08, "Twilight": 0.0, "Night": 0.0})
         );
-        assert_eq!(rainbow["time"], "lowSun");
+        assert_eq!(Rainbow["Time"], "LowSun");
         assert_eq!(
-            listed["limits"],
-            json!({"maxObjects": 2, "emptyPercent": 33})
+            Listed["Limits"],
+            json!({"MaxObjects": 2, "EmptyPercent": 33})
         );
-        let enabled = |name: &str| {
-            let elements = listed["elements"].as_array().unwrap();
-            let element = elements.iter().find(|element| element["name"] == name);
-            element.unwrap()["enabled"].as_bool().unwrap()
+        let Enabled = |Name: &str| {
+            let Elements = Listed["Elements"].as_array().unwrap();
+            let Element = Elements.iter().find(|Element| Element["Name"] == Name);
+            Element.unwrap()["Enabled"].as_bool().unwrap()
         };
-        assert!(!enabled("ufo") && !enabled("tree") && enabled("owl"));
+        assert!(!Enabled("Ufo") && !Enabled("Tree") && Enabled("Owl"));
         assert_eq!(
-            listed["elements"].as_array().unwrap().len(),
-            Element::ALL.len()
+            Listed["Elements"].as_array().unwrap().len(),
+            Element::All.len()
         );
-        with(&mut settings, Element::Tree, true);
-        with(&mut settings, Element::Tree, true);
-        assert_eq!(settings.StageWithout, ["ufo"]);
+        With(&mut Settings, Element::Tree, true);
+        With(&mut Settings, Element::Tree, true);
+        assert_eq!(Settings.StageWithout, ["Ufo"]);
     }
 }

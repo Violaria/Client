@@ -17,374 +17,371 @@ use clap::ArgMatches;
 use reqwest::Url;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{
-    path::Path,
-    time::Duration,
-};
+use std::{path::Path, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
 };
 
 /// How long signing in may take in the browser.
-const WAIT: Duration = Duration::from_secs(300);
+const Wait: Duration = Duration::from_secs(300);
 
 use ArmillaryClient::ClientSettings::McpIdentitySettings as Identity;
-fn fault(error: impl std::fmt::Display) -> Failure {
-    Failure::new("identity.login", error.to_string())
+fn Fault(Error: impl std::fmt::Display) -> Failure {
+    Failure::New("Identity.Login", Error.to_string())
 }
 
-pub(super) async fn execute(
-    operation: IdentityOperation,
-    arguments: &ArgMatches,
-    locale: &Locale,
-    settings: &mut Settings,
-    jsonMode: bool,
+pub(super) async fn Execute(
+    Operation: IdentityOperation,
+    Arguments: &ArgMatches,
+    Locale: &Locale,
+    Settings: &mut Settings,
+    JsonMode: bool,
 ) -> Result<()> {
-    let named = |name: &str| arguments.get_one::<String>(name).cloned();
-    if operation == IdentityOperation::Setup {
-        let issuer = super::Arguments::value(arguments, "issuer")?.to_owned();
-        safe(&issuer)?;
-        let file = super::Arguments::value(arguments, "file")?;
-        let port = match named("port") {
-            Some(port) => Some(
-                port.parse()
-                    .map_err(|_| Failure::new("argument.port", port.clone()))?,
+    let Named = |Name: &str| Arguments.get_one::<String>(Name).cloned();
+    if Operation == IdentityOperation::Setup {
+        let Issuer = super::Arguments::Value(Arguments, "Issuer")?.to_owned();
+        Safe(&Issuer)?;
+        let File = super::Arguments::Value(Arguments, "File")?;
+        let Port = match Named("Port") {
+            Some(Port) => Some(
+                Port.parse()
+                    .map_err(|_| Failure::New("Argument.Port", Port.clone()))?,
             ),
             None => None,
         };
         let NewIdentity = Identity {
-            issuer,
-            clientId: super::Arguments::value(arguments, "clientId")?.to_owned(),
-            file: std::path::absolute(file).map_err(fault)?,
-            passwordFile: named("passwordFile"),
-            port,
+            Issuer,
+            ClientId: super::Arguments::Value(Arguments, "ClientId")?.to_owned(),
+            File: std::path::absolute(File).map_err(Fault)?,
+            PasswordFile: Named("PasswordFile"),
+            Port,
         };
-        return UpdateSettings(settings, |Fresh| Fresh.McpIdentity = Some(NewIdentity));
+        return UpdateSettings(Settings, |Fresh| Fresh.McpIdentity = Some(NewIdentity));
     }
-    let identity = settings
+    let Identity = Settings
         .McpIdentity
         .clone()
-        .ok_or_else(|| Failure::new("identity.unset", "Run mcp setup first"))?;
-    match operation {
+        .ok_or_else(|| Failure::New("Identity.Unset", "Run mcp setup first"))?;
+    match Operation {
         IdentityOperation::Setup => Ok(()),
         IdentityOperation::Login => {
-            let claims = login(&identity, locale).await?;
-            show(&identity, Some(&claims), locale, jsonMode);
+            let Claims = Login(&Identity, Locale).await?;
+            Show(&Identity, Some(&Claims), Locale, JsonMode);
             Ok(())
         }
         IdentityOperation::Show => {
-            let claims = match std::fs::read_to_string(&identity.file) {
-                Ok(token) => Some(read(token.trim())?),
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-                Err(error) => return Err(fault(error)),
+            let Claims = match std::fs::read_to_string(&Identity.File) {
+                Ok(Token) => Some(Read(Token.trim())?),
+                Err(Error) if Error.kind() == std::io::ErrorKind::NotFound => None,
+                Err(Error) => return Err(Fault(Error)),
             };
-            show(&identity, claims.as_ref(), locale, jsonMode);
+            Show(&Identity, Claims.as_ref(), Locale, JsonMode);
             Ok(())
         }
         IdentityOperation::Clear => {
-            match std::fs::remove_file(&identity.file) {
-                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                    return Err(fault(error));
+            match std::fs::remove_file(&Identity.File) {
+                Err(Error) if Error.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(Fault(Error));
                 }
                 _ => {}
             }
-            UpdateSettings(settings, |Fresh| Fresh.McpIdentity = None)
+            UpdateSettings(Settings, |Fresh| Fresh.McpIdentity = None)
         }
     }
 }
-fn show(identity: &Identity, claims: Option<&Value>, locale: &Locale, jsonMode: bool) {
-    let expires = claims.and_then(|claims| claims["exp"].as_u64());
-    if jsonMode {
-        Output::line(
-            json!({"issuer":identity.issuer,"clientId":identity.clientId,
-            "file":identity.file,"expiresAtUnixMs":expires.map(|seconds| seconds * 1000)}),
+fn Show(Identity: &Identity, Claims: Option<&Value>, Locale: &Locale, JsonMode: bool) {
+    let Expires = Claims.and_then(|Claims| Claims["exp"].as_u64());
+    if JsonMode {
+        Output::Line(
+            json!({"Issuer":Identity.Issuer,"ClientId":Identity.ClientId,
+            "File":Identity.File,"ExpiresAtUnixMs":Expires.map(|Seconds| Seconds * 1000)}),
         );
         return;
     }
-    let mut detail = Detail::default();
-    detail
-        .text(locale.t(M::IdentityIssuer), &identity.issuer)
-        .text(locale.t(M::IdentityClientId), &identity.clientId)
-        .text(
-            locale.t(M::IdentityFile),
-            identity.file.display().to_string(),
+    let mut Detail = Detail::default();
+    Detail
+        .Text(Locale.T(M::IdentityIssuer), &Identity.Issuer)
+        .Text(Locale.T(M::IdentityClientId), &Identity.ClientId)
+        .Text(
+            Locale.T(M::IdentityFile),
+            Identity.File.display().to_string(),
         );
-    let time = expires
-        .and_then(|seconds| i64::try_from(seconds).ok())
-        .and_then(|seconds| time::OffsetDateTime::from_unix_timestamp(seconds).ok());
-    if let Some(time) = time {
-        detail.text(locale.t(M::IdentityExpires), time.to_string());
+    let Time = Expires
+        .and_then(|Seconds| i64::try_from(Seconds).ok())
+        .and_then(|Seconds| time::OffsetDateTime::from_unix_timestamp(Seconds).ok());
+    if let Some(Time) = Time {
+        Detail.Text(Locale.T(M::IdentityExpires), Time.to_string());
     }
-    let mut text = Text::default();
-    text.rows(detail.rows());
-    Output::show(&text);
+    let mut Text = Text::default();
+    Text.Rows(Detail.Rows());
+    Output::Show(&Text);
 }
 /// An address credentials may be sent to: HTTPS, or this machine.
-fn safe(address: &str) -> Result<Url> {
-    let url = Url::parse(address)
-        .map_err(|error| Failure::new("argument.issuer", format!("{address}: {error}")))?;
-    let local = matches!(url.host_str(), Some("127.0.0.1" | "[::1]"));
-    if url.scheme() == "https" || (url.scheme() == "http" && local) {
-        Ok(url)
+fn Safe(Address: &str) -> Result<Url> {
+    let Url = Url::parse(Address)
+        .map_err(|Error| Failure::New("Argument.Issuer", format!("{Address}: {Error}")))?;
+    let Local = matches!(Url.host_str(), Some("127.0.0.1" | "[::1]"));
+    if Url.scheme() == "https" || (Url.scheme() == "http" && Local) {
+        Ok(Url)
     } else {
-        Err(Failure::new(
-            "argument.issuer",
-            format!("{address}: HTTPS is required"),
+        Err(Failure::New(
+            "Argument.Issuer",
+            format!("{Address}: HTTPS is required"),
         ))
     }
 }
 /// The claims of an ID token, which came straight from its issuer.
-fn read(token: &str) -> Result<Value> {
-    let claims = token
+fn Read(Token: &str) -> Result<Value> {
+    let Claims = Token
         .split('.')
         .nth(1)
-        .and_then(|part| URL_SAFE_NO_PAD.decode(part).ok())
-        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
-    claims.ok_or_else(|| fault("The identity provider issued an unreadable ID token"))
+        .and_then(|Part| URL_SAFE_NO_PAD.decode(Part).ok())
+        .and_then(|Bytes| serde_json::from_slice::<Value>(&Bytes).ok());
+    Claims.ok_or_else(|| Fault("The identity provider issued an unreadable ID token"))
 }
 /// Whether the claims are for this sign-in.
-fn check(claims: &Value, identity: &Identity, nonce: &str, now: u64) -> Result<()> {
-    let audience = match &claims["aud"] {
-        Value::Array(audiences) => audiences.iter().any(|one| one == &identity.clientId),
-        one => one == &identity.clientId,
+fn Check(Claims: &Value, Identity: &Identity, Nonce: &str, Now: u64) -> Result<()> {
+    let Audience = match &Claims["aud"] {
+        Value::Array(Audiences) => Audiences.iter().any(|One| One == &Identity.ClientId),
+        One => One == &Identity.ClientId,
     };
-    let issuer = claims["iss"]
+    let Issuer = Claims["iss"]
         .as_str()
-        .map(|text| text.trim_end_matches('/'));
-    if issuer != Some(identity.issuer.trim_end_matches('/'))
-        || !audience
-        || claims["nonce"] != nonce
-        || !claims["exp"].as_u64().is_some_and(|end| end > now)
+        .map(|Text| Text.trim_end_matches('/'));
+    if Issuer != Some(Identity.Issuer.trim_end_matches('/'))
+        || !Audience
+        || Claims["nonce"] != Nonce
+        || !Claims["exp"].as_u64().is_some_and(|End| End > Now)
     {
-        return Err(fault("The ID token is not for this sign-in"));
+        return Err(Fault("The ID token is not for this sign-in"));
     }
     Ok(())
 }
-async fn fetched(request: reqwest::RequestBuilder) -> Result<Value> {
-    let response = request
+async fn Fetched(Request: reqwest::RequestBuilder) -> Result<Value> {
+    let Response = Request
         .header("Accept", "application/json")
         .send()
         .await
-        .map_err(|error| fault(error.without_url()))?;
-    if !response.status().is_success() {
-        return Err(fault(format!(
+        .map_err(|Error| Fault(Error.without_url()))?;
+    if !Response.status().is_success() {
+        return Err(Fault(format!(
             "The identity provider answered {}",
-            response.status()
+            Response.status()
         )));
     }
-    response
+    Response
         .json()
         .await
-        .map_err(|error| fault(error.without_url()))
+        .map_err(|Error| Fault(Error.without_url()))
 }
-fn random() -> String {
-    let parts = [uuid::Uuid::new_v4(), uuid::Uuid::new_v4()];
-    URL_SAFE_NO_PAD.encode(parts.map(uuid::Uuid::into_bytes).concat())
+fn Random() -> String {
+    let Parts = [uuid::Uuid::new_v4(), uuid::Uuid::new_v4()];
+    URL_SAFE_NO_PAD.encode(Parts.map(uuid::Uuid::into_bytes).concat())
 }
-async fn login(identity: &Identity, locale: &Locale) -> Result<Value> {
-    let client = reqwest::Client::builder()
+async fn Login(Identity: &Identity, Locale: &Locale) -> Result<Value> {
+    let Client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(30))
         .build()
-        .map_err(fault)?;
-    let base = identity.issuer.trim_end_matches('/');
-    let metadata = fetched(client.get(format!("{base}/.well-known/openid-configuration"))).await?;
-    if metadata["issuer"]
+        .map_err(Fault)?;
+    let Base = Identity.Issuer.trim_end_matches('/');
+    let Metadata = Fetched(Client.get(format!("{Base}/.well-known/openid-configuration"))).await?;
+    if Metadata["issuer"]
         .as_str()
-        .map(|issuer| issuer.trim_end_matches('/'))
-        != Some(base)
+        .map(|Issuer| Issuer.trim_end_matches('/'))
+        != Some(Base)
     {
-        return Err(fault("Sign-in metadata names another issuer"));
+        return Err(Fault("Sign-in metadata names another issuer"));
     }
-    let endpoint = |name: &str| {
-        let address = metadata[name]
+    let Endpoint = |Name: &str| {
+        let Address = Metadata[Name]
             .as_str()
-            .ok_or_else(|| fault(format!("Sign-in metadata names no {name}")))?;
-        safe(address)
+            .ok_or_else(|| Fault(format!("Sign-in metadata names no {Name}")))?;
+        Safe(Address)
     };
-    let (mut authorize, token) = (
-        endpoint("authorization_endpoint")?,
-        endpoint("token_endpoint")?,
+    let (mut Authorize, Token) = (
+        Endpoint("authorization_endpoint")?,
+        Endpoint("token_endpoint")?,
     );
-    let port = match identity.port {
-        Some(port) => port,
+    let Port = match Identity.Port {
+        Some(Port) => Port,
         None => 0,
     };
-    let listener = TcpListener::bind(("127.0.0.1", port))
+    let Listener = TcpListener::bind(("127.0.0.1", Port))
         .await
-        .map_err(fault)?;
-    let address = listener.local_addr().map_err(fault)?;
-    let redirect = format!("http://127.0.0.1:{}/callback", address.port());
-    let (state, nonce, verifier) = (random(), random(), random());
-    authorize.query_pairs_mut().extend_pairs([
+        .map_err(Fault)?;
+    let Address = Listener.local_addr().map_err(Fault)?;
+    let Redirect = format!("http://127.0.0.1:{}/callback", Address.port());
+    let (State, Nonce, Verifier) = (Random(), Random(), Random());
+    Authorize.query_pairs_mut().extend_pairs([
         ("response_type", "code"),
-        ("client_id", &identity.clientId),
-        ("redirect_uri", &redirect),
+        ("client_id", &Identity.ClientId),
+        ("redirect_uri", &Redirect),
         ("scope", "openid"),
-        ("state", &state),
-        ("nonce", &nonce),
+        ("state", &State),
+        ("nonce", &Nonce),
         (
             "code_challenge",
-            &URL_SAFE_NO_PAD.encode(Sha256::digest(&verifier)),
+            &URL_SAFE_NO_PAD.encode(Sha256::digest(&Verifier)),
         ),
         ("code_challenge_method", "S256"),
     ]);
-    Output::notice(locale.t(M::IdentityOpen));
-    Output::notice(&authorize);
-    browse(&authorize);
-    let code = tokio::time::timeout(WAIT, callback(&listener, &state))
+    Output::Notice(Locale.T(M::IdentityOpen));
+    Output::Notice(&Authorize);
+    Browse(&Authorize);
+    let Code = tokio::time::timeout(Wait, Callback(&Listener, &State))
         .await
-        .map_err(|_| fault("Nobody signed in within five minutes"))??;
+        .map_err(|_| Fault("Nobody signed in within five minutes"))??;
 
-    let mut form = Url::parse("http://form").expect("A fixed URL");
-    form.query_pairs_mut().extend_pairs([
+    let mut Form = Url::parse("http://form").expect("A fixed URL");
+    Form.query_pairs_mut().extend_pairs([
         ("grant_type", "authorization_code"),
-        ("code", &code),
-        ("redirect_uri", &redirect),
-        ("client_id", &identity.clientId),
-        ("code_verifier", &verifier),
+        ("code", &Code),
+        ("redirect_uri", &Redirect),
+        ("client_id", &Identity.ClientId),
+        ("code_verifier", &Verifier),
     ]);
-    if let Some(file) = &identity.passwordFile {
-        let password = crate::Gateway::readSecret(Some(file), false, locale)?;
-        form.query_pairs_mut()
-            .append_pair("client_secret", &password);
+    if let Some(File) = &Identity.PasswordFile {
+        let Password = crate::Gateway::ReadSecret(Some(File), false, Locale)?;
+        Form.query_pairs_mut()
+            .append_pair("client_secret", &Password);
     }
-    let body = form.query().expect("A form has fields").to_owned();
-    let granted = fetched(
-        client
-            .post(token)
+    let Body = Form.query().expect("A form has fields").to_owned();
+    let Granted = Fetched(
+        Client
+            .post(Token)
             .header("Content-Type", "application/x-www-form-urlencoded")
-            .body(body),
+            .body(Body),
     )
     .await?;
-    let token = granted["id_token"]
+    let Token = Granted["id_token"]
         .as_str()
-        .ok_or_else(|| fault("The identity provider issued no ID token"))?;
-    let claims = read(token)?;
-    let now = crate::UsageStatistics::now() / 1000;
-    check(&claims, identity, &nonce, now)?;
-    keep(&identity.file, token)?;
-    Ok(claims)
+        .ok_or_else(|| Fault("The identity provider issued no ID token"))?;
+    let Claims = Read(Token)?;
+    let Now = crate::UsageStatistics::Now() / 1000;
+    Check(&Claims, Identity, &Nonce, Now)?;
+    Keep(&Identity.File, Token)?;
+    Ok(Claims)
 }
-fn keep(file: &Path, token: &str) -> Result<()> {
-    if let Some(parent) = file.parent() {
-        std::fs::create_dir_all(parent).map_err(fault)?;
+fn Keep(File: &Path, Token: &str) -> Result<()> {
+    if let Some(Parent) = File.parent() {
+        std::fs::create_dir_all(Parent).map_err(Fault)?;
     }
-    crate::Durable::ReplaceFile(file, token.as_bytes()).map_err(fault)
+    crate::Durable::ReplaceFile(File, Token.as_bytes()).map_err(Fault)
 }
 /// Opens the address in the operator's browser; the address is shown for when none opens.
-fn browse(address: &Url) {
-    let (program, arguments): (&str, &[&str]) = if cfg!(windows) {
+fn Browse(Address: &Url) {
+    let (Program, Arguments): (&str, &[&str]) = if cfg!(windows) {
         ("rundll32", &["url.dll,FileProtocolHandler"])
     } else if cfg!(target_os = "macos") {
         ("open", &[])
     } else {
         ("xdg-open", &[])
     };
-    let started = std::process::Command::new(program)
-        .args(arguments)
-        .arg(address.as_str())
+    let Started = std::process::Command::new(Program)
+        .args(Arguments)
+        .arg(Address.as_str())
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn();
-    if let Err(error) = started {
-        Output::notice(format!("{program}: {error}"));
+    if let Err(Error) = Started {
+        Output::Notice(format!("{Program}: {Error}"));
     }
 }
 /// The code the browser brings back.
-async fn callback(listener: &TcpListener, state: &str) -> Result<String> {
+async fn Callback(Listener: &TcpListener, State: &str) -> Result<String> {
     loop {
-        let (mut stream, _) = listener.accept().await.map_err(fault)?;
-        let Ok(Some(target)) =
-            tokio::time::timeout(Duration::from_secs(5), requested(&mut stream)).await
+        let (mut Stream, _) = Listener.accept().await.map_err(Fault)?;
+        let Ok(Some(Target)) =
+            tokio::time::timeout(Duration::from_secs(5), Requested(&mut Stream)).await
         else {
             continue;
         };
-        let answer = returned(&target, state);
-        let (status, text) = match &answer {
+        let Answer = Returned(&Target, State);
+        let (Status, Text) = match &Answer {
             None => ("404 Not Found", "Not found"),
             Some(Ok(_)) => ("200 OK", "Signed in. This page can be closed."),
             Some(Err(_)) => ("400 Bad Request", "Sign-in failed."),
         };
-        let reply = format!(
-            "HTTP/1.1 {status}\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}",
-            text.len()
+        let Reply = format!(
+            "HTTP/1.1 {Status}\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{Text}",
+            Text.len()
         );
         // The browser may have gone; the code it brought counts all the same.
-        stream.write_all(reply.as_bytes()).await.ok();
-        if let Some(answer) = answer {
-            return answer;
+        Stream.write_all(Reply.as_bytes()).await.ok();
+        if let Some(Answer) = Answer {
+            return Answer;
         }
     }
 }
 /// The target of a GET request.
-async fn requested(stream: &mut TcpStream) -> Option<String> {
-    let mut bytes = Vec::new();
-    while !bytes.windows(4).any(|end| end == b"\r\n\r\n") {
-        if bytes.len() > 16384 || stream.read_buf(&mut bytes).await.ok()? == 0 {
+async fn Requested(Stream: &mut TcpStream) -> Option<String> {
+    let mut Bytes = Vec::new();
+    while !Bytes.windows(4).any(|End| End == b"\r\n\r\n") {
+        if Bytes.len() > 16384 || Stream.read_buf(&mut Bytes).await.ok()? == 0 {
             return None;
         }
     }
-    let text = String::from_utf8(bytes).ok()?;
-    let mut words = text.lines().next()?.split(' ');
-    (words.next()? == "GET").then(|| words.next().map(str::to_owned))?
+    let Text = String::from_utf8(Bytes).ok()?;
+    let mut Words = Text.lines().next()?.split(' ');
+    (Words.next()? == "GET").then(|| Words.next().map(str::to_owned))?
 }
 /// What a request for the callback brings; a request for another page or state brings nothing.
-fn returned(target: &str, state: &str) -> Option<Result<String>> {
-    let url = Url::parse(&format!("http://127.0.0.1{target}")).ok()?;
-    let field = |name: &str| {
-        url.query_pairs()
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.into_owned())
+fn Returned(Target: &str, State: &str) -> Option<Result<String>> {
+    let Url = Url::parse(&format!("http://127.0.0.1{Target}")).ok()?;
+    let Field = |Name: &str| {
+        Url.query_pairs()
+            .find(|(Key, _)| Key == Name)
+            .map(|(_, Value)| Value.into_owned())
     };
-    if url.path() != "/callback" || field("state").as_deref() != Some(state) {
+    if Url.path() != "/callback" || Field("state").as_deref() != Some(State) {
         return None;
     }
-    if let Some(error) = field("error") {
-        return Some(Err(fault(format!(
-            "The identity provider refused: {error}"
+    if let Some(Error) = Field("error") {
+        return Some(Err(Fault(format!(
+            "The identity provider refused: {Error}"
         ))));
     }
-    field("code").map(Ok)
+    Field("code").map(Ok)
 }
 
 #[cfg(test)]
 mod Tests {
     use super::*;
     #[test]
-    fn callbackIsTakenOnlyWithItsState() {
-        assert!(returned("/callback?code=a&state=s", "s").unwrap().is_ok());
+    fn CallbackIsTakenOnlyWithItsState() {
+        assert!(Returned("/callback?code=a&state=s", "s").unwrap().is_ok());
         assert!(
-            returned("/callback?error=denied&state=s", "s")
+            Returned("/callback?error=denied&state=s", "s")
                 .unwrap()
                 .is_err()
         );
-        for target in [
+        for Target in [
             "/callback?code=a&state=x",
             "/callback?code=a",
             "/favicon.ico",
         ] {
-            assert!(returned(target, "s").is_none(), "{target}");
+            assert!(Returned(Target, "s").is_none(), "{Target}");
         }
     }
     #[test]
-    fn idTokenMustBeForThisSignIn() {
-        let identity = Identity {
-            issuer: "https://id.example/".into(),
-            clientId: "desk".into(),
-            file: "token".into(),
-            passwordFile: None,
-            port: None,
+    fn IdTokenMustBeForThisSignIn() {
+        let Identity = Identity {
+            Issuer: "https://id.example/".into(),
+            ClientId: "Desk".into(),
+            File: "Token".into(),
+            PasswordFile: None,
+            Port: None,
         };
-        let claims = json!({"iss":"https://id.example","aud":["desk"],"nonce":"n","exp":10});
-        let encoded = URL_SAFE_NO_PAD.encode(claims.to_string());
-        assert_eq!(read(&format!("head.{encoded}.sign")).unwrap(), claims);
-        assert!(check(&claims, &identity, "n", 9).is_ok());
-        assert!(check(&claims, &identity, "n", 10).is_err());
-        assert!(check(&claims, &identity, "other", 9).is_err());
-        assert!(safe("http://id.example").is_err());
-        assert!(read("opaque").is_err());
+        let Claims = json!({"iss":"https://id.example","aud":["desk"],"nonce":"n","exp":10});
+        let Encoded = URL_SAFE_NO_PAD.encode(Claims.to_string());
+        assert_eq!(Read(&format!("head.{Encoded}.sign")).unwrap(), Claims);
+        assert!(Check(&Claims, &Identity, "n", 9).is_ok());
+        assert!(Check(&Claims, &Identity, "n", 10).is_err());
+        assert!(Check(&Claims, &Identity, "Other", 9).is_err());
+        assert!(Safe("http://id.example").is_err());
+        assert!(Read("Opaque").is_err());
     }
 }

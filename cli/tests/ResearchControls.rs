@@ -9,358 +9,358 @@ use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     sync::Mutex,
 };
-fn fixture(kind: &str) -> Value {
-    let items: Value = serde_json::from_str(include_str!(
+fn Fixture(Kind: &str) -> Value {
+    let Items: Value = serde_json::from_str(include_str!(
         "../../vendor/armillaryProtocolRust/fixtures.json"
     ))
     .unwrap();
-    items
+    Items
         .as_array()
         .unwrap()
         .iter()
-        .find(|item| item["valid"] == true && item["type"] == kind)
-        .unwrap()["value"]
+        .find(|Item| Item["Valid"] == true && Item["type"] == Kind)
+        .unwrap()["Value"]
         .clone()
 }
 #[test]
-fn researchCommandsKeepVersionsQuotesAndCurrentSessionInAllLanguages() {
-    for language in ["en", "zh-Hans", "la"] {
-        let locale = Locale::new(language);
-        let mut cli = Research::cli(&locale);
+fn ResearchCommandsKeepVersionsQuotesAndCurrentSessionInAllLanguages() {
+    for Language in ["en", "zh-Hans", "la"] {
+        let Locale = Locale::New(Language);
+        let mut Cli = Research::Cli(&Locale);
         assert!(
-            cli.render_long_help()
+            Cli.render_long_help()
                 .to_string()
-                .contains(&locale.t(ArmillaryCli::Messages::Message::ResearchHelp))
+                .contains(&Locale.T(ArmillaryCli::Messages::Message::ResearchHelp))
         );
-        let action = Research::terminalAction(
+        let Action = Research::TerminalAction(
             "/config publish searchRecipes --file 'settings with spaces.json'",
             Some("s"),
-            &locale,
+            &Locale,
         )
         .unwrap()
         .unwrap();
         assert!(
-            matches!(action,Action::PublishConfig{file,..} if file=="settings with spaces.json")
+            matches!(Action,Action::PublishConfig{File,..} if File=="settings with spaces.json")
         );
         assert!(
-            matches!(Research::terminalAction("/research inspect . page",Some("s"),&locale).unwrap(),Some(Action::Inspect{session,id}) if session=="s"&&id=="page")
+            matches!(Research::TerminalAction("/research inspect . page",Some("s"),&Locale).unwrap(),Some(Action::Inspect{Session,Id}) if Session=="s"&&Id=="Page")
         );
-        assert!(Research::terminalAction("/research inspect . page", None, &locale).is_err());
+        assert!(Research::TerminalAction("/research inspect . page", None, &Locale).is_err());
         assert!(
-            Research::terminalAction(
+            Research::TerminalAction(
                 "/config publish searchRecipes --file 'broken",
                 None,
-                &locale
+                &Locale
             )
             .is_err()
         );
         assert!(
-            cli.try_get_matches_from(["research", "get", "searchRecipes", "x", "--revision", "0"])
+            Cli.try_get_matches_from(["Research", "Get", "SearchRecipes", "X", "--revision", "0"])
                 .is_err()
         );
     }
 }
 #[test]
-fn evidenceRequiresSessionOwnershipAndTerminalPresentationKeepsTextInert() {
-    let mut value = fixture("ResearchPageEvidence");
-    let session = value["sessionId"].as_str().unwrap().to_string();
-    value["text"]["text"] =
+fn EvidenceRequiresSessionOwnershipAndTerminalPresentationKeepsTextInert() {
+    let mut Value = Fixture("ResearchPageEvidence");
+    let Session = Value["SessionId"].as_str().unwrap().to_string();
+    Value["Text"]["Text"] =
         json!("Original 星月\u{1b}]52;c;YXR0YWNr\u{7}\n<script>not executed</script>");
-    let source = Research::evidence(&serde_json::to_vec(&value).unwrap(), &session).unwrap();
-    for language in ["en", "zh-Hans", "la"] {
-        let locale = Locale::new(language);
-        let output = Research::format(
+    let Source = Research::Evidence(&serde_json::to_vec(&Value).unwrap(), &Session).unwrap();
+    for Language in ["en", "zh-Hans", "la"] {
+        let Locale = Locale::New(Language);
+        let Output = Research::Format(
             &View {
-                kind: ViewKind::Evidence,
-                value: source.clone(),
+                Kind: ViewKind::Evidence,
+                Value: Source.clone(),
             },
-            &locale,
+            &Locale,
         )
         .unwrap();
         assert!(
-            output.contains("Original 星月") && output.contains("<script>not executed</script>")
+            Output.contains("Original 星月") && Output.contains("<script>not executed</script>")
         );
-        assert!(!output.contains('\u{1b}') && !output.contains('\u{7}'));
-        assert!(output.contains(&locale.t(ArmillaryCli::Messages::Message::ResearchStoredNote)));
-        let definition = |name: &str, displayKey: &str| json!({"name":name,"description":"","inputSchema":{},"outputSchema":{},"sideEffect":"reconcile","implementationDigest":"a".repeat(64),"attributes":{"displayKey":displayKey,"approval":{"kind":"never"},"scope":"both","capture":false,"selfRecorded":true}});
-        let tools = ArmillaryCli::Tools::ToolCatalog::parse(&json!([
-            definition("Fetcher", "research.fetch"),
-            definition("WebFetch", "worker"),
+        assert!(!Output.contains('\u{1b}') && !Output.contains('\u{7}'));
+        assert!(Output.contains(&Locale.T(ArmillaryCli::Messages::Message::ResearchStoredNote)));
+        let Definition = |Name: &str, DisplayKey: &str| json!({"Name":Name,"Description":"","InputSchema":{},"OutputSchema":{},"SideEffect":"Reconcile","ImplementationDigest":"a".repeat(64),"Attributes":{"DisplayKey":DisplayKey,"Approval":{"Kind":"Never"},"Scope":"Both","Capture":false,"SelfRecorded":true}});
+        let Tools = ArmillaryCli::Tools::ToolCatalog::Parse(&json!([
+            Definition("Fetcher", "Research.Fetch"),
+            Definition("WebFetch", "worker"),
         ]))
         .unwrap();
-        let result = |name: &str| json!({"name":name,"isError":true,"content":{"stage":"notSent","error":{"code":"research.scope"}}});
-        let progress = Research::progress("tool.result", &result("Fetcher"), &locale, &tools)
+        let Result = |Name: &str| json!({"Name":Name,"IsError":true,"Content":{"Stage":"NotSent","Error":{"Code":"Research.Scope"}}});
+        let Progress = Research::Progress("Tool.Result", &Result("Fetcher"), &Locale, &Tools)
             .unwrap()
             .unwrap();
-        assert!(progress.contains("notSent") && progress.contains("research.scope"));
+        assert!(Progress.contains("NotSent") && Progress.contains("Research.Scope"));
         // The display key of the definition decides, not the tool name.
         assert!(
-            Research::progress("tool.result", &result("WebFetch"), &locale, &tools)
+            Research::Progress("Tool.Result", &Result("WebFetch"), &Locale, &Tools)
                 .unwrap()
                 .is_none()
         );
     }
-    assert!(Research::evidence(&serde_json::to_vec(&value).unwrap(), "other").is_err());
-    value["raw"]["owner"]["id"] = json!("foreign");
-    assert!(Research::evidence(&serde_json::to_vec(&value).unwrap(), &session).is_err());
+    assert!(Research::Evidence(&serde_json::to_vec(&Value).unwrap(), "Other").is_err());
+    Value["Raw"]["Owner"]["Id"] = json!("foreign");
+    assert!(Research::Evidence(&serde_json::to_vec(&Value).unwrap(), &Session).is_err());
 }
 #[derive(Default)]
 struct Mock {
-    configs: BTreeMap<String, Value>,
-    requests: Vec<Value>,
-    posts: usize,
-    lose: bool,
+    Configs: BTreeMap<String, Value>,
+    Requests: Vec<Value>,
+    Posts: usize,
+    Lose: bool,
 }
-async fn server(state: Arc<Mutex<Mock>>) -> (String, tokio::task::JoinHandle<()>) {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    let task = tokio::spawn(async move {
+async fn Server(State: Arc<Mutex<Mock>>) -> (String, tokio::task::JoinHandle<()>) {
+    let Listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let Url = format!("http://{}", Listener.local_addr().unwrap());
+    let Task = tokio::spawn(async move {
         loop {
-            let (mut stream, _) = listener.accept().await.unwrap();
-            let state = state.clone();
+            let (mut Stream, _) = Listener.accept().await.unwrap();
+            let State = State.clone();
             tokio::spawn(async move {
-                let mut bytes = Vec::new();
-                let (end, len) = loop {
-                    let mut buffer = [0; 4096];
-                    let count = stream.read(&mut buffer).await.unwrap();
-                    if count == 0 {
+                let mut Bytes = Vec::new();
+                let (End, Len) = loop {
+                    let mut Buffer = [0; 4096];
+                    let Count = Stream.read(&mut Buffer).await.unwrap();
+                    if Count == 0 {
                         return;
                     }
-                    bytes.extend_from_slice(&buffer[..count]);
-                    if let Some(end) = bytes.windows(4).position(|window| window == b"\r\n\r\n") {
-                        let headers = String::from_utf8_lossy(&bytes[..end]).to_lowercase();
-                        let len = headers
+                    Bytes.extend_from_slice(&Buffer[..Count]);
+                    if let Some(End) = Bytes.windows(4).position(|Window| Window == b"\r\n\r\n") {
+                        let Headers = String::from_utf8_lossy(&Bytes[..End]).to_lowercase();
+                        let Len = Headers
                             .lines()
-                            .find_map(|line| line.strip_prefix("content-length:"))
-                            .map(|value| value.trim().parse::<usize>().unwrap())
+                            .find_map(|Line| Line.strip_prefix("content-length:"))
+                            .map(|Value| Value.trim().parse::<usize>().unwrap())
                             .unwrap_or(0);
-                        break (end + 4, len);
+                        break (End + 4, Len);
                     }
                 };
-                while bytes.len() < end + len {
-                    let mut buffer = [0; 4096];
-                    let count = stream.read(&mut buffer).await.unwrap();
-                    if count == 0 {
+                while Bytes.len() < End + Len {
+                    let mut Buffer = [0; 4096];
+                    let Count = Stream.read(&mut Buffer).await.unwrap();
+                    if Count == 0 {
                         return;
                     }
-                    bytes.extend_from_slice(&buffer[..count]);
+                    Bytes.extend_from_slice(&Buffer[..Count]);
                 }
-                let headers = String::from_utf8_lossy(&bytes[..end]);
-                let mut parts = headers.lines().next().unwrap().split_whitespace();
-                let method = parts.next().unwrap();
-                let path = parts.next().unwrap();
-                let input: Value = if len == 0 {
+                let Headers = String::from_utf8_lossy(&Bytes[..End]);
+                let mut Parts = Headers.lines().next().unwrap().split_whitespace();
+                let Method = Parts.next().unwrap();
+                let Path = Parts.next().unwrap();
+                let Input: Value = if Len == 0 {
                     Value::Null
                 } else {
-                    serde_json::from_slice(&bytes[end..end + len]).unwrap()
+                    serde_json::from_slice(&Bytes[End..End + Len]).unwrap()
                 };
-                let mut guard = state.lock().await;
-                let (status, value) = if path == "/api/v2/meta" {
+                let mut Guard = State.lock().await;
+                let (Status, Value) = if Path == "/Api/V3/Meta" {
                     (
                         200,
-                        json!({"serverInstanceId":"host","supportedProtocols":["2.0"],"features":["researchProviders","researchCollection"],"limits":{}}),
+                        json!({"ServerInstanceId":"Host","SupportedProtocols":["2.0"],"Features":["researchProviders","researchCollection"],"Limits":{}}),
                     )
-                } else if method == "POST" {
-                    guard.posts += 1;
-                    guard.requests.push(input.clone());
-                    let value = if path == "/api/v2/research/collect" {
-                        json!({"operationId":input["operationId"],"sessionId":input["sessionId"],"evidenceArtifactId":input["evidenceArtifactId"],"source":{"space":{"authority":"host","spaceId":"archive"},"sourceId":"page","revision":1,"epoch":1,"digest":"0".repeat(64)}})
+                } else if Method == "POST" {
+                    Guard.Posts += 1;
+                    Guard.Requests.push(Input.clone());
+                    let Value = if Path == "/Api/V3/Research/Collect" {
+                        json!({"OperationId":Input["OperationId"],"SessionId":Input["SessionId"],"EvidenceArtifactId":Input["EvidenceArtifactId"],"Source":{"Space":{"Authority":"Host","SpaceId":"archive"},"SourceId":"page","Revision":1,"Epoch":1,"Digest":"0".repeat(64)}})
                     } else {
-                        let key = format!(
+                        let Key = format!(
                             "{}/{}/{}",
-                            path,
-                            input["id"].as_str().unwrap(),
-                            input["revision"]
+                            Path,
+                            Input["Id"].as_str().unwrap(),
+                            Input["Revision"]
                         );
-                        guard.configs.insert(key, input.clone());
-                        input
+                        Guard.Configs.insert(Key, Input.clone());
+                        Input
                     };
-                    if guard.lose {
-                        guard.lose = false;
+                    if Guard.Lose {
+                        Guard.Lose = false;
                         return;
                     }
-                    (200, value)
-                } else if let Some(config) = guard.configs.get(path) {
-                    (200, config.clone())
+                    (200, Value)
+                } else if let Some(Config) = Guard.Configs.get(Path) {
+                    (200, Config.clone())
                 } else {
                     (
                         404,
-                        json!({"error":{"code":"config.missing","class":"notFound","message":"Absent","params":{},"requestId":"request","retryable":false}}),
+                        json!({"Error":{"Code":"Config.Missing","Class":"NotFound","Message":"Absent","Params":{},"RequestId":"Request","Retryable":false}}),
                     )
                 };
-                drop(guard);
-                let body = value.to_string();
-                let reason = if status == 200 { "OK" } else { "Not Found" };
-                let _=stream.write_all(format!("HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).as_bytes()).await;
+                drop(Guard);
+                let Body = Value.to_string();
+                let Reason = if Status == 200 { "OK" } else { "Not Found" };
+                let _=Stream.write_all(format!("HTTP/1.1 {Status} {Reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{Body}",Body.len()).as_bytes()).await;
             });
         }
     });
-    (url, task)
+    (Url, Task)
 }
 #[tokio::test]
-async fn researchPublicationRecoversAckWithoutRepublishingAndCollectionReusesItsKey() {
-    let root = tempfile::tempdir().unwrap();
-    let token = root.path().join("token");
-    ArmillaryCli::Durable::ReplaceFile(&token, b"fixture").unwrap();
-    let state = Arc::new(Mutex::new(Mock {
-        lose: true,
+async fn ResearchPublicationRecoversAckWithoutRepublishingAndCollectionReusesItsKey() {
+    let Root = tempfile::tempdir().unwrap();
+    let Token = Root.path().join("token");
+    ArmillaryCli::Durable::ReplaceFile(&Token, b"Fixture").unwrap();
+    let State = Arc::new(Mutex::new(Mock {
+        Lose: true,
         ..Default::default()
     }));
-    let (url, server) = server(state.clone()).await;
-    let client = ClientPort::remote(&url, &token).await.unwrap();
-    let directory = root.path().join("state");
-    let body = fixture("WebSearchRecipe");
-    let file = root.path().join("recipe.json");
-    std::fs::write(&file, serde_json::to_vec(&body).unwrap()).unwrap();
-    let publication = Action::PublishConfig {
-        kind: "searchRecipes".into(),
-        file: file.to_str().unwrap().into(),
+    let (Url, Server) = Server(State.clone()).await;
+    let Client = ClientPort::ConnectRemote(&Url, &Token).await.unwrap();
+    let Directory = Root.path().join("state");
+    let Body = Fixture("WebSearchRecipe");
+    let File = Root.path().join("recipe.json");
+    std::fs::write(&File, serde_json::to_vec(&Body).unwrap()).unwrap();
+    let Publication = Action::PublishConfig {
+        Kind: "SearchRecipes".into(),
+        File: File.to_str().unwrap().into(),
     };
     assert!(
-        Research::executeIn(&client, publication, "host", &directory)
+        Research::ExecuteIn(&Client, Publication, "Host", &Directory)
             .await
             .is_err()
     );
-    let pending = Research::executeIn(&client, Action::PendingPublish, "host", &directory)
+    let Pending = Research::ExecuteIn(&Client, Action::PendingPublish, "Host", &Directory)
         .await
         .unwrap();
-    assert_eq!(pending.value["request"]["body"], body);
-    let reopened = ClientPort::remote(&url, &token).await.unwrap();
-    let confirmed = Research::executeIn(&reopened, Action::RetryPublish, "host", &directory)
+    assert_eq!(Pending.Value["Request"]["Body"], Body);
+    let Reopened = ClientPort::ConnectRemote(&Url, &Token).await.unwrap();
+    let Confirmed = Research::ExecuteIn(&Reopened, Action::RetryPublish, "Host", &Directory)
         .await
         .unwrap();
-    assert_eq!(confirmed.value, body);
-    assert_eq!(state.lock().await.posts, 1);
+    assert_eq!(Confirmed.Value, Body);
+    assert_eq!(State.lock().await.Posts, 1);
     assert!(
-        Research::executeIn(&client, Action::PendingPublish, "host", &directory)
+        Research::ExecuteIn(&Client, Action::PendingPublish, "Host", &Directory)
             .await
             .unwrap()
-            .value
+            .Value
             .is_null()
     );
-    let mut changedBody = body.clone();
-    changedBody["maxResults"] = json!(99);
-    std::fs::write(&file, serde_json::to_vec(&changedBody).unwrap()).unwrap();
-    let conflict = Research::executeIn(
-        &client,
+    let mut ChangedBody = Body.clone();
+    ChangedBody["MaxResults"] = json!(99);
+    std::fs::write(&File, serde_json::to_vec(&ChangedBody).unwrap()).unwrap();
+    let Conflict = Research::ExecuteIn(
+        &Client,
         Action::PublishConfig {
-            kind: "searchRecipes".into(),
-            file: file.to_str().unwrap().into(),
+            Kind: "SearchRecipes".into(),
+            File: File.to_str().unwrap().into(),
         },
-        "host",
-        &directory,
+        "Host",
+        &Directory,
     )
     .await
     .unwrap_err();
-    assert_eq!(conflict.code, "config.revisionConflict");
+    assert_eq!(Conflict.Code, "Config.RevisionConflict");
     assert!(
-        Research::executeIn(&client, Action::PendingPublish, "host", &directory)
+        Research::ExecuteIn(&Client, Action::PendingPublish, "Host", &Directory)
             .await
             .unwrap()
-            .value
+            .Value
             .is_null()
     );
-    assert_eq!(state.lock().await.posts, 1);
-    state.lock().await.lose = true;
-    let selected = Action::Collect {
-        session: "s".into(),
-        evidence: "page".into(),
-        archive: "archive".into(),
-        revision: 1,
+    assert_eq!(State.lock().await.Posts, 1);
+    State.lock().await.Lose = true;
+    let Selected = Action::Collect {
+        Session: "s".into(),
+        Evidence: "Page".into(),
+        Archive: "Archive".into(),
+        Revision: 1,
     };
     assert!(
-        Research::executeIn(&client, selected.clone(), "host", &directory)
+        Research::ExecuteIn(&Client, Selected.clone(), "Host", &Directory)
             .await
             .is_err()
     );
     assert!(
-        Research::executeIn(
-            &client,
+        Research::ExecuteIn(
+            &Client,
             Action::Pending("s".into()),
             "other-host",
-            &directory
+            &Directory
         )
         .await
         .unwrap()
-        .value
+        .Value
         .is_null()
     );
-    let changed = Action::Collect {
-        session: "s".into(),
-        evidence: "other".into(),
-        archive: "archive".into(),
-        revision: 1,
+    let Changed = Action::Collect {
+        Session: "s".into(),
+        Evidence: "Other".into(),
+        Archive: "Archive".into(),
+        Revision: 1,
     };
     assert_eq!(
-        Research::executeIn(&client, changed, "host", &directory)
+        Research::ExecuteIn(&Client, Changed, "Host", &Directory)
             .await
             .unwrap_err()
-            .code,
-        "submission.pending"
+            .Code,
+        "Submission.Pending"
     );
-    let value = Research::executeIn(&reopened, Action::Retry("s".into()), "host", &directory)
+    let Value = Research::ExecuteIn(&Reopened, Action::Retry("s".into()), "Host", &Directory)
         .await
         .unwrap();
-    assert_eq!(value.value["evidenceArtifactId"], "page");
-    let guard = state.lock().await;
-    assert_eq!(guard.posts, 3);
-    assert_eq!(guard.requests[1], guard.requests[2]);
-    server.abort();
+    assert_eq!(Value.Value["EvidenceArtifactId"], "Page");
+    let Guard = State.lock().await;
+    assert_eq!(Guard.Posts, 3);
+    assert_eq!(Guard.Requests[1], Guard.Requests[2]);
+    Server.abort();
 }
 #[cfg(feature = "embedded")]
 #[tokio::test]
-async fn embeddedControlsPublishAndReadNativeSearchConfigurationWithoutNetwork() {
-    let root = tempfile::tempdir().unwrap();
-    let host=ArmillaryHost::Host::open(serde_json::from_value(json!({"dataDir":root.path().join("data"),"workspaces":{"work":root.path()},"researchEgress":{"lan":{"mode":"direct"}}})).unwrap(), ArmillaryHost::HostExtensions::default()).await.unwrap();
-    let client = ClientPort::Embedded(host.clone());
-    let defs = [
+async fn EmbeddedControlsPublishAndReadNativeSearchConfigurationWithoutNetwork() {
+    let Root = tempfile::tempdir().unwrap();
+    let Host=ArmillaryHost::Host::Open(serde_json::from_value(json!({"DataDir":Root.path().join("data"),"Workspaces":{"work":Root.path()},"researchEgress":{"lan":{"Mode":"direct"}}})).unwrap(), ArmillaryHost::HostExtensions::default()).await.unwrap();
+    let Client = ClientPort::Embedded(Host.clone());
+    let Defs = [
         (
-            "researchScopes",
-            json!({"id":"local","revision":1,"publicWeb":false,"allowedOrigins":["http://127.0.0.1:9999"],"allowedPorts":[9999],"egressRef":"lan","maxRedirects":2,"timeoutMs":1000,"maxWireBytes":4096,"maxDecodedBytes":8192,"maxTextBytes":4096}),
+            "ResearchScopes",
+            json!({"Id":"local","Revision":1,"PublicWeb":false,"AllowedOrigins":["http://127.0.0.1:9999"],"AllowedPorts":[9999],"EgressRef":"lan","MaxRedirects":2,"TimeoutMs":1000,"MaxWireBytes":4096,"MaxDecodedBytes":8192,"MaxTextBytes":4096}),
         ),
         (
-            "searchInstances",
-            json!({"id":"engine","revision":1,"provider":"searxng","endpoint":"http://127.0.0.1:9999/search","scope":{"id":"local","revision":1},"maxConcurrency":2}),
+            "SearchInstances",
+            json!({"Id":"engine","Revision":1,"Provider":"searxng","Endpoint":"http://127.0.0.1:9999/search","Scope":{"Id":"local","Revision":1},"MaxConcurrency":2}),
         ),
         (
-            "searchRecipes",
-            json!({"id":"native","revision":1,"instance":{"id":"engine","revision":1},"nativeParameters":{"query":{"language":"la","engines":"wikipedia","pageno":2}},"allowedOverrides":["/query/pageno"],"allowedDomains":[],"blockedDomains":[],"maxResults":10}),
+            "SearchRecipes",
+            json!({"Id":"native","Revision":1,"Instance":{"Id":"engine","Revision":1},"NativeParameters":{"Query":{"Language":"la","engines":"wikipedia","pageno":2}},"AllowedOverrides":["/query/pageno"],"AllowedDomains":[],"BlockedDomains":[],"MaxResults":10}),
         ),
     ];
-    for (kind, body) in defs {
-        let file = root.path().join(format!("{kind}.json"));
-        std::fs::write(&file, serde_json::to_vec(&body).unwrap()).unwrap();
-        let view = Research::executeIn(
-            &client,
+    for (Kind, Body) in Defs {
+        let File = Root.path().join(format!("{Kind}.json"));
+        std::fs::write(&File, serde_json::to_vec(&Body).unwrap()).unwrap();
+        let View = Research::ExecuteIn(
+            &Client,
             Action::PublishConfig {
-                kind: kind.into(),
-                file: file.to_str().unwrap().into(),
+                Kind: Kind.into(),
+                File: File.to_str().unwrap().into(),
             },
-            "host",
-            &root.path().join("state"),
+            "Host",
+            &Root.path().join("state"),
         )
         .await
         .unwrap();
-        assert_eq!(view.value, body);
-        let read = Research::executeIn(
-            &client,
+        assert_eq!(View.Value, Body);
+        let Read = Research::ExecuteIn(
+            &Client,
             Action::ReadConfig {
-                kind: kind.into(),
-                id: body["id"].as_str().unwrap().into(),
-                revision: Some(1),
+                Kind: Kind.into(),
+                Id: Body["Id"].as_str().unwrap().into(),
+                Revision: Some(1),
             },
-            "host",
-            &root.path().join("state"),
+            "Host",
+            &Root.path().join("state"),
         )
         .await
         .unwrap();
-        assert_eq!(read.value, body);
+        assert_eq!(Read.Value, Body);
     }
     assert!(
-        host.sessions(&ArmillaryHost::Caller::LocalOwner)
+        Host.Sessions(&ArmillaryHost::Caller::LocalOwner)
             .await
             .unwrap()
             .is_empty()
     );
-    client.shutdown().await;
+    Client.Shutdown().await;
 }

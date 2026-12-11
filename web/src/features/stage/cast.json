@@ -1,424 +1,424 @@
 {
-  "sceneSeconds": 1800.0,
-  "limits": {
-    "maxObjects": 2,
-    "emptyPercent": 33,
-    "mostObjects": 2,
-    "mostPercent": 100
+  "SceneSeconds": 1800.0,
+  "Limits": {
+    "MaxObjects": 2,
+    "EmptyPercent": 33,
+    "MostObjects": 2,
+    "MostPercent": 100
   },
-  "skies": {
-    "day": [
+  "Skies": {
+    "Day": [
       74,
       112,
       196
     ],
-    "twilight": [
+    "Twilight": [
       49,
       72,
       149
     ],
-    "night": [
+    "Night": [
       28,
       40,
       110
     ]
   },
-  "line": [
+  "Line": [
     232,
     232,
     238
   ],
-  "dimming": {
-    "airShare": 0.11999999731779099,
-    "nightShare": 0.6200000047683716,
-    "lightFrom": 130.0
+  "Dimming": {
+    "AirShare": 0.11999999731779099,
+    "NightShare": 0.6200000047683716,
+    "LightFrom": 130.0
   },
-  "witch": {
-    "halloween": 0.8,
-    "walpurgis": 1.0
+  "Witch": {
+    "Halloween": 0.8,
+    "Walpurgis": 1.0
   },
-  "tree": "tree",
-  "tones": [
+  "Tree": "Tree",
+  "Tones": [
     {
-      "pixel": "#",
-      "colour": [
+      "Pixel": "#",
+      "Colour": [
         228,
         228,
         236
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "s",
-      "colour": [
+      "Pixel": "s",
+      "Colour": [
         175,
         175,
         215
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "k",
-      "colour": [
+      "Pixel": "k",
+      "Colour": [
         38,
         38,
         58
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "r",
-      "colour": [
+      "Pixel": "r",
+      "Colour": [
         205,
         52,
         56
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "R",
-      "colour": [
+      "Pixel": "R",
+      "Colour": [
         144,
         42,
         61
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "g",
-      "colour": [
+      "Pixel": "g",
+      "Colour": [
         70,
         160,
         90
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "G",
-      "colour": [
+      "Pixel": "G",
+      "Colour": [
         30,
         110,
         64
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "l",
-      "colour": [
+      "Pixel": "l",
+      "Colour": [
         125,
         177,
         97
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "t",
-      "colour": [
+      "Pixel": "t",
+      "Colour": [
         70,
         164,
         151
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "T",
-      "colour": [
+      "Pixel": "T",
+      "Colour": [
         43,
         113,
         117
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "b",
-      "colour": [
+      "Pixel": "b",
+      "Colour": [
         150,
         104,
         62
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "B",
-      "colour": [
+      "Pixel": "B",
+      "Colour": [
         100,
         68,
         44
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "*",
-      "colour": [
+      "Pixel": "*",
+      "Colour": [
         238,
         198,
         96
       ],
-      "light": true
+      "Light": true
     },
     {
-      "pixel": "y",
-      "colour": [
+      "Pixel": "y",
+      "Colour": [
         214,
         170,
         80
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "o",
-      "colour": [
+      "Pixel": "o",
+      "Colour": [
         222,
         135,
         60
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "p",
-      "colour": [
+      "Pixel": "p",
+      "Colour": [
         238,
         196,
         164
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "a",
-      "colour": [
+      "Pixel": "a",
+      "Colour": [
         186,
         143,
         99
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "v",
-      "colour": [
+      "Pixel": "v",
+      "Colour": [
         135,
         100,
         205
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "V",
-      "colour": [
+      "Pixel": "V",
+      "Colour": [
         92,
         64,
         150
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "c",
-      "colour": [
+      "Pixel": "c",
+      "Colour": [
         150,
         215,
         225
       ],
-      "light": true
+      "Light": true
     },
     {
-      "pixel": "!",
-      "colour": [
+      "Pixel": "!",
+      "Colour": [
         255,
         80,
         64
       ],
-      "light": true
+      "Light": true
     },
     {
-      "pixel": "w",
-      "colour": [
+      "Pixel": "w",
+      "Colour": [
         30,
         78,
         168
       ],
-      "light": true
+      "Light": true
     },
     {
-      "pixel": "W",
-      "colour": [
+      "Pixel": "W",
+      "Colour": [
         92,
         136,
         212
       ],
-      "light": true
+      "Light": true
     },
     {
-      "pixel": "d",
-      "colour": [
+      "Pixel": "d",
+      "Colour": [
         16,
         36,
         120
       ],
-      "light": true
+      "Light": true
     },
     {
-      "pixel": "e",
-      "colour": [
+      "Pixel": "e",
+      "Colour": [
         232,
         240,
         255
       ],
-      "light": true
+      "Light": true
     },
     {
-      "pixel": "n",
-      "colour": [
+      "Pixel": "n",
+      "Colour": [
         82,
         95,
         117
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "m",
-      "colour": [
+      "Pixel": "m",
+      "Colour": [
         125,
         143,
         150
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "i",
-      "colour": [
+      "Pixel": "i",
+      "Colour": [
         102,
         144,
         135
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "j",
-      "colour": [
+      "Pixel": "j",
+      "Colour": [
         65,
         97,
         89
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "h",
-      "colour": [
+      "Pixel": "h",
+      "Colour": [
         170,
         131,
         92
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "u",
-      "colour": [
+      "Pixel": "u",
+      "Colour": [
         197,
         164,
         119
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "f",
-      "colour": [
+      "Pixel": "f",
+      "Colour": [
         153,
         99,
         97
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "q",
-      "colour": [
+      "Pixel": "q",
+      "Colour": [
         207,
         194,
         170
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "L",
-      "colour": [
+      "Pixel": "L",
+      "Colour": [
         227,
         191,
         132
       ],
-      "light": true
+      "Light": true
     },
     {
-      "pixel": "N",
-      "colour": [
+      "Pixel": "N",
+      "Colour": [
         172,
         191,
         197
       ],
-      "light": true
+      "Light": true
     },
     {
-      "pixel": "1",
-      "colour": [
+      "Pixel": "1",
+      "Colour": [
         238,
         92,
         84
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "2",
-      "colour": [
+      "Pixel": "2",
+      "Colour": [
         244,
         200,
         88
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "3",
-      "colour": [
+      "Pixel": "3",
+      "Colour": [
         112,
         200,
         128
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "4",
-      "colour": [
+      "Pixel": "4",
+      "Colour": [
         96,
         150,
         240
       ],
-      "light": false
+      "Light": false
     },
     {
-      "pixel": "5",
-      "colour": [
+      "Pixel": "5",
+      "Colour": [
         150,
         110,
         220
       ],
-      "light": false
+      "Light": false
     }
   ],
-  "figures": [
+  "Figures": [
     {
-      "name": "tree",
-      "place": "horizon",
-      "motion": "still",
-      "time": "always",
-      "group": "single",
-      "festival": null,
-      "weights": [
+      "Name": "Tree",
+      "Place": "Horizon",
+      "Motion": "Still",
+      "Time": "Always",
+      "Group": "Single",
+      "Festival": null,
+      "Weights": [
         0.65,
         0.65,
         0.65
       ],
-      "slot": null,
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "Slot": null,
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             ".........lllllg.........",
             ".......lllllllggg.......",
             "....llllgggggggggggg....",
@@ -434,29 +434,29 @@
             "..........bbBB..........",
             "..........bbBB.........."
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "owl",
-      "place": "horizon",
-      "motion": "moving",
-      "time": "night",
-      "group": "single",
-      "festival": null,
-      "weights": [
+      "Name": "Owl",
+      "Place": "Horizon",
+      "Motion": "Moving",
+      "Time": "Night",
+      "Group": "Single",
+      "Festival": null,
+      "Weights": [
         0.0,
         0.0,
         0.7
       ],
-      "slot": null,
-      "withoutTree": false,
-      "withTree": true,
-      "frames": [
+      "Slot": null,
+      "WithoutTree": false,
+      "WithTree": true,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             ".........lllllg.........",
             ".......lllllllggg.......",
             "....llllgggggggggggg....",
@@ -472,11 +472,11 @@
             "..........bbBB..........",
             "..........bbBB.........."
           ],
-          "detailed": false,
-          "seconds": 6.5
+          "Detailed": false,
+          "Seconds": 6.5
         },
         {
-          "rows": [
+          "Rows": [
             ".........lllllg.........",
             ".......lllllllggg.......",
             "....llllgggggggggggg....",
@@ -492,29 +492,29 @@
             "..........bbBB..........",
             "..........bbBB.........."
           ],
-          "detailed": false,
-          "seconds": 0.3
+          "Detailed": false,
+          "Seconds": 0.3
         }
       ]
     },
     {
-      "name": "rabbit",
-      "place": "horizon",
-      "motion": "moving",
-      "time": "always",
-      "group": "single",
-      "festival": null,
-      "weights": [
+      "Name": "Rabbit",
+      "Place": "Horizon",
+      "Motion": "Moving",
+      "Time": "Always",
+      "Group": "Single",
+      "Festival": null,
+      "Weights": [
         0.6,
         0.6,
         0.4
       ],
-      "slot": null,
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "Slot": null,
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "......#.#.",
             "......#.#.",
             ".....#####",
@@ -524,11 +524,11 @@
             "..####..##",
             "..####..##"
           ],
-          "detailed": false,
-          "seconds": 3.7
+          "Detailed": false,
+          "Seconds": 3.7
         },
         {
-          "rows": [
+          "Rows": [
             "........#.",
             "....##..#.",
             ".....#####",
@@ -538,11 +538,11 @@
             "..####..##",
             "..####..##"
           ],
-          "detailed": false,
-          "seconds": 0.3
+          "Detailed": false,
+          "Seconds": 0.3
         },
         {
-          "rows": [
+          "Rows": [
             "....#.....",
             ".....##...",
             "......####",
@@ -552,35 +552,35 @@
             "#.......#.",
             ".........."
           ],
-          "detailed": false,
-          "seconds": 0.5
+          "Detailed": false,
+          "Seconds": 0.5
         }
       ]
     },
     {
-      "name": "stargazer",
-      "place": "horizon",
-      "motion": "still",
-      "time": "dark",
-      "group": "performer",
-      "festival": null,
-      "weights": [
+      "Name": "Stargazer",
+      "Place": "Horizon",
+      "Motion": "Still",
+      "Time": "Dark",
+      "Group": "Performer",
+      "Festival": null,
+      "Weights": [
         0.0,
         1.0,
         2.0
       ],
-      "slot": {
-        "members": [
-          "stargazer",
-          "wizard"
+      "Slot": {
+        "Members": [
+          "Stargazer",
+          "Wizard"
         ],
-        "none": 0.5
+        "None": 0.5
       },
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "..........................",
             "......nnnnn............LL.",
             "......nnnnn.........uuuuuu",
@@ -594,35 +594,35 @@
             "....nn..nn................",
             "....nn..nn................"
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "wizard",
-      "place": "horizon",
-      "motion": "still",
-      "time": "always",
-      "group": "performer",
-      "festival": null,
-      "weights": [
+      "Name": "Wizard",
+      "Place": "Horizon",
+      "Motion": "Still",
+      "Time": "Always",
+      "Group": "Performer",
+      "Festival": null,
+      "Weights": [
         0.5,
         1.0,
         1.5
       ],
-      "slot": {
-        "members": [
-          "stargazer",
-          "wizard"
+      "Slot": {
+        "Members": [
+          "Stargazer",
+          "Wizard"
         ],
-        "none": 0.5
+        "None": 0.5
       },
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "...v....",
             "..vv....",
             "..vvv..*",
@@ -634,29 +634,29 @@
             "vvvvvv..",
             "vvvvvv.."
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "cloud",
-      "place": "sky",
-      "motion": "moving",
-      "time": "always",
-      "group": "single",
-      "festival": null,
-      "weights": [
+      "Name": "Cloud",
+      "Place": "Sky",
+      "Motion": "Moving",
+      "Time": "Always",
+      "Group": "Single",
+      "Festival": null,
+      "Weights": [
         0.7,
         0.7,
         0.7
       ],
-      "slot": null,
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "Slot": null,
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "..............#####...............",
             "............#########....##.......",
             "......###..###################....",
@@ -664,48 +664,48 @@
             ".#################################",
             "...###########################...."
           ],
-          "detailed": false,
-          "seconds": 6.0
+          "Detailed": false,
+          "Seconds": 6.0
         },
         {
-          "rows": [
+          "Rows": [
             ".........#####..........",
             "......##########..###...",
             "...####################.",
             ".#######################"
           ],
-          "detailed": false,
-          "seconds": 6.0
+          "Detailed": false,
+          "Seconds": 6.0
         }
       ]
     },
     {
-      "name": "island",
-      "place": "sky",
-      "motion": "moving",
-      "time": "always",
-      "group": "wonder",
-      "festival": null,
-      "weights": [
+      "Name": "Island",
+      "Place": "Sky",
+      "Motion": "Moving",
+      "Time": "Always",
+      "Group": "Wonder",
+      "Festival": null,
+      "Weights": [
         1.0,
         1.0,
         1.0
       ],
-      "slot": {
-        "members": [
-          "island",
-          "ufo",
-          "dragon",
-          "whale",
-          "hotAirBalloon"
+      "Slot": {
+        "Members": [
+          "Island",
+          "Ufo",
+          "Dragon",
+          "Whale",
+          "HotAirBalloon"
         ],
-        "none": 0.55
+        "None": 0.55
       },
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             ".......ggGG.............",
             "......gGGGGG....rrrr....",
             "......GGGGGG...rrrrrr...",
@@ -719,38 +719,38 @@
             "......BBBB....BBBB......",
             "........BB.............."
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "ufo",
-      "place": "sky",
-      "motion": "moving",
-      "time": "always",
-      "group": "wonder",
-      "festival": null,
-      "weights": [
+      "Name": "Ufo",
+      "Place": "Sky",
+      "Motion": "Moving",
+      "Time": "Always",
+      "Group": "Wonder",
+      "Festival": null,
+      "Weights": [
         0.4,
         1.0,
         1.6
       ],
-      "slot": {
-        "members": [
-          "island",
-          "ufo",
-          "dragon",
-          "whale",
-          "hotAirBalloon"
+      "Slot": {
+        "Members": [
+          "Island",
+          "Ufo",
+          "Dragon",
+          "Whale",
+          "HotAirBalloon"
         ],
-        "none": 0.55
+        "None": 0.55
       },
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "..........................",
             "..........mmmmmm..........",
             "........mmmmmmmmmm........",
@@ -762,38 +762,38 @@
             "...nnnnnnnnnnnnnnnnnnnn...",
             "......nnnnnnnnnnnnnn......"
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "dragon",
-      "place": "sky",
-      "motion": "moving",
-      "time": "always",
-      "group": "wonder",
-      "festival": null,
-      "weights": [
+      "Name": "Dragon",
+      "Place": "Sky",
+      "Motion": "Moving",
+      "Time": "Always",
+      "Group": "Wonder",
+      "Festival": null,
+      "Weights": [
         1.0,
         1.0,
         1.0
       ],
-      "slot": {
-        "members": [
-          "island",
-          "ufo",
-          "dragon",
-          "whale",
-          "hotAirBalloon"
+      "Slot": {
+        "Members": [
+          "Island",
+          "Ufo",
+          "Dragon",
+          "Whale",
+          "HotAirBalloon"
         ],
-        "none": 0.55
+        "None": 0.55
       },
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "..................R.................................",
             "..................RR................................",
             "..................RRR...............................",
@@ -815,11 +815,11 @@
             "....................................................",
             "...................................................."
           ],
-          "detailed": false,
-          "seconds": 0.45
+          "Detailed": false,
+          "Seconds": 0.45
         },
         {
-          "rows": [
+          "Rows": [
             "....................................................",
             "....................................................",
             "....................................................",
@@ -841,11 +841,11 @@
             "....................................................",
             "...................................................."
           ],
-          "detailed": false,
-          "seconds": 0.45
+          "Detailed": false,
+          "Seconds": 0.45
         },
         {
-          "rows": [
+          "Rows": [
             "....................................................",
             "....................................................",
             "....................................................",
@@ -867,11 +867,11 @@
             "....................................................",
             "...................................................."
           ],
-          "detailed": false,
-          "seconds": 0.45
+          "Detailed": false,
+          "Seconds": 0.45
         },
         {
-          "rows": [
+          "Rows": [
             "....................................................",
             "....................................................",
             "....................................................",
@@ -893,11 +893,11 @@
             "....................................................",
             "...................................................."
           ],
-          "detailed": false,
-          "seconds": 0.45
+          "Detailed": false,
+          "Seconds": 0.45
         },
         {
-          "rows": [
+          "Rows": [
             "....................................................",
             "....................................................",
             "....................................................",
@@ -919,11 +919,11 @@
             "....................................................",
             "...................................................."
           ],
-          "detailed": false,
-          "seconds": 0.45
+          "Detailed": false,
+          "Seconds": 0.45
         },
         {
-          "rows": [
+          "Rows": [
             "....................................................",
             "....................................................",
             "....................................................",
@@ -945,29 +945,29 @@
             "....................................................",
             "...................................................."
           ],
-          "detailed": false,
-          "seconds": 0.45
+          "Detailed": false,
+          "Seconds": 0.45
         }
       ]
     },
     {
-      "name": "rainbow",
-      "place": "sky",
-      "motion": "still",
-      "time": "lowSun",
-      "group": "single",
-      "festival": null,
-      "weights": [
+      "Name": "Rainbow",
+      "Place": "Sky",
+      "Motion": "Still",
+      "Time": "LowSun",
+      "Group": "Single",
+      "Festival": null,
+      "Weights": [
         0.08,
         0.0,
         0.0
       ],
-      "slot": null,
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "Slot": null,
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             ".......................................................111111111111111111.......................................................",
             "...............................................1111111122222222222222222211111111...............................................",
             "..........................................11111222222223333333333333333332222222211111..........................................",
@@ -996,29 +996,29 @@
             "..........1122334455........................................................................................5544332211..........",
             "..........1122334455........................................................................................5544332211.........."
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "christmasTree",
-      "place": "horizon",
-      "motion": "still",
-      "time": "christmas",
-      "group": "single",
-      "festival": "christmas",
-      "weights": [
+      "Name": "ChristmasTree",
+      "Place": "Horizon",
+      "Motion": "Still",
+      "Time": "Christmas",
+      "Group": "Single",
+      "Festival": "Christmas",
+      "Weights": [
         1.0,
         1.0,
         1.0
       ],
-      "slot": null,
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "Slot": null,
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "..........L...........",
             ".........jLL..........",
             "........jjiij.........",
@@ -1034,29 +1034,29 @@
             "..........hh..........",
             "..........hh.........."
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "santa",
-      "place": "sky",
-      "motion": "moving",
-      "time": "christmas",
-      "group": "single",
-      "festival": "christmas",
-      "weights": [
+      "Name": "Santa",
+      "Place": "Sky",
+      "Motion": "Moving",
+      "Time": "Christmas",
+      "Group": "Single",
+      "Festival": "Christmas",
+      "Weights": [
         1.0,
         1.0,
         1.0
       ],
-      "slot": null,
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "Slot": null,
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "...............................u..u........u..u.",
             ".....f.........................u..u........u..u.",
             "...fq.f........................huuhh.......huuhh",
@@ -1070,11 +1070,11 @@
             "....uuuuuuuuuuuuuuuu............................",
             "................................................"
           ],
-          "detailed": false,
-          "seconds": 0.3
+          "Detailed": false,
+          "Seconds": 0.3
         },
         {
-          "rows": [
+          "Rows": [
             "...............................u..u........u..u.",
             ".....f.........................u..u........u..u.",
             "...fq.f........................huuhh.......huuhh",
@@ -1088,29 +1088,29 @@
             "....uuuuuuuuuuuuuuuu............................",
             "................................................"
           ],
-          "detailed": false,
-          "seconds": 0.3
+          "Detailed": false,
+          "Seconds": 0.3
         }
       ]
     },
     {
-      "name": "pumpkinLantern",
-      "place": "horizon",
-      "motion": "still",
-      "time": "halloween",
-      "group": "single",
-      "festival": "halloween",
-      "weights": [
+      "Name": "PumpkinLantern",
+      "Place": "Horizon",
+      "Motion": "Still",
+      "Time": "Halloween",
+      "Group": "Single",
+      "Festival": "Halloween",
+      "Weights": [
         1.0,
         1.0,
         1.0
       ],
-      "slot": null,
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "Slot": null,
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             ".......GG.......",
             "....oooooo......",
             "..oooyyoooooo...",
@@ -1120,29 +1120,29 @@
             "....oorrRR......",
             "....oorrRR......"
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "blackCat",
-      "place": "horizon",
-      "motion": "still",
-      "time": "halloween",
-      "group": "single",
-      "festival": "halloween",
-      "weights": [
+      "Name": "BlackCat",
+      "Place": "Horizon",
+      "Motion": "Still",
+      "Time": "Halloween",
+      "Group": "Single",
+      "Festival": "Halloween",
+      "Weights": [
         1.0,
         1.0,
         1.0
       ],
-      "slot": null,
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "Slot": null,
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "......................",
             "...n..................",
             "...nnn...n...........n",
@@ -1154,35 +1154,35 @@
             "....nn..nnnnnn........",
             "....nn..nnnnnn........"
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "bats",
-      "place": "sky",
-      "motion": "moving",
-      "time": "halloween",
-      "group": "wonder",
-      "festival": "halloween",
-      "weights": [
+      "Name": "Bats",
+      "Place": "Sky",
+      "Motion": "Moving",
+      "Time": "Halloween",
+      "Group": "Wonder",
+      "Festival": "Halloween",
+      "Weights": [
         1.0,
         1.0,
         1.0
       ],
-      "slot": {
-        "members": [
-          "bats",
-          "ghost"
+      "Slot": {
+        "Members": [
+          "Bats",
+          "Ghost"
         ],
-        "none": 0.55
+        "None": 0.55
       },
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "..............................n...........n.",
             "n...........n..................nnnn...nnnn..",
             ".nnnn...nnnn...................nnnnmmnnnnn..",
@@ -1194,35 +1194,35 @@
             "....................nnn.....................",
             ".....................n......................"
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "ghost",
-      "place": "sky",
-      "motion": "moving",
-      "time": "halloween",
-      "group": "wonder",
-      "festival": "halloween",
-      "weights": [
+      "Name": "Ghost",
+      "Place": "Sky",
+      "Motion": "Moving",
+      "Time": "Halloween",
+      "Group": "Wonder",
+      "Festival": "Halloween",
+      "Weights": [
         1.0,
         1.0,
         1.0
       ],
-      "slot": {
-        "members": [
-          "bats",
-          "ghost"
+      "Slot": {
+        "Members": [
+          "Bats",
+          "Ghost"
         ],
-        "none": 0.55
+        "None": 0.55
       },
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "................",
             "....mmmmm.......",
             "...mqqqqqm......",
@@ -1234,35 +1234,35 @@
             "..mmmmmmqqqqmmmm",
             "......m.....m..."
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "skeleton",
-      "place": "horizon",
-      "motion": "still",
-      "time": "halloween",
-      "group": "performer",
-      "festival": "halloween",
-      "weights": [
+      "Name": "Skeleton",
+      "Place": "Horizon",
+      "Motion": "Still",
+      "Time": "Halloween",
+      "Group": "Performer",
+      "Festival": "Halloween",
+      "Weights": [
         1.0,
         1.0,
         1.0
       ],
-      "slot": {
-        "members": [
-          "skeleton",
-          "vampire"
+      "Slot": {
+        "Members": [
+          "Skeleton",
+          "Vampire"
         ],
-        "none": 0.2
+        "None": 0.2
       },
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             ".....####.....",
             "....######....",
             "....#kk#k#....",
@@ -1276,35 +1276,35 @@
             "....ss..ss....",
             "....ss..ss...."
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "vampire",
-      "place": "horizon",
-      "motion": "still",
-      "time": "halloween",
-      "group": "performer",
-      "festival": "halloween",
-      "weights": [
+      "Name": "Vampire",
+      "Place": "Horizon",
+      "Motion": "Still",
+      "Time": "Halloween",
+      "Group": "Performer",
+      "Festival": "Halloween",
+      "Weights": [
         1.0,
         1.0,
         1.0
       ],
-      "slot": {
-        "members": [
-          "skeleton",
-          "vampire"
+      "Slot": {
+        "Members": [
+          "Skeleton",
+          "Vampire"
         ],
-        "none": 0.2
+        "None": 0.2
       },
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             ".....kkkk.....",
             "....kppppk....",
             "....kp!ppk....",
@@ -1318,29 +1318,29 @@
             "..VVkkVVkkVV..",
             "..VVkkVVkkVV.."
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "witch",
-      "place": "sky",
-      "motion": "moving",
-      "time": "night",
-      "group": "single",
-      "festival": null,
-      "weights": [
+      "Name": "Witch",
+      "Place": "Sky",
+      "Motion": "Moving",
+      "Time": "Night",
+      "Group": "Single",
+      "Festival": null,
+      "Weights": [
         0.0,
         0.0,
         0.03
       ],
-      "slot": null,
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "Slot": null,
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             ".................n..........",
             "................nnn.........",
             "................nnn.........",
@@ -1354,35 +1354,35 @@
             "uuuuuu......................",
             "............................"
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "lighthouse",
-      "place": "horizon",
-      "motion": "still",
-      "time": "always",
-      "group": "single",
-      "festival": null,
-      "weights": [
+      "Name": "Lighthouse",
+      "Place": "Horizon",
+      "Motion": "Still",
+      "Time": "Always",
+      "Group": "Single",
+      "Festival": null,
+      "Weights": [
         0.6,
         1.2,
         1.8
       ],
-      "slot": {
-        "members": [
-          "lighthouse",
-          "windmill"
+      "Slot": {
+        "Members": [
+          "Lighthouse",
+          "Windmill"
         ],
-        "none": 0.25
+        "None": 0.25
       },
-      "withoutTree": true,
-      "withTree": false,
-      "frames": [
+      "WithoutTree": true,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "......RR......",
             ".....rrrr.....",
             "....RRRRRR....",
@@ -1398,35 +1398,35 @@
             "....##ss##....",
             "....##ss##...."
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "windmill",
-      "place": "horizon",
-      "motion": "moving",
-      "time": "always",
-      "group": "single",
-      "festival": null,
-      "weights": [
+      "Name": "Windmill",
+      "Place": "Horizon",
+      "Motion": "Moving",
+      "Time": "Always",
+      "Group": "Single",
+      "Festival": null,
+      "Weights": [
         1.8,
         1.0,
         0.4
       ],
-      "slot": {
-        "members": [
-          "lighthouse",
-          "windmill"
+      "Slot": {
+        "Members": [
+          "Lighthouse",
+          "Windmill"
         ],
-        "none": 0.25
+        "None": 0.25
       },
-      "withoutTree": true,
-      "withTree": false,
-      "frames": [
+      "WithoutTree": true,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             ".........###........",
             ".........###........",
             "........R###........",
@@ -1442,11 +1442,11 @@
             "......aaaabbbb......",
             "......aaaabbbb......"
           ],
-          "detailed": false,
-          "seconds": 0.8
+          "Detailed": false,
+          "Seconds": 0.8
         },
         {
-          "rows": [
+          "Rows": [
             "............###.....",
             "...........####.....",
             "..####..RRR###......",
@@ -1462,11 +1462,11 @@
             "......aaaabbbb......",
             "......aaaabbbb......"
           ],
-          "detailed": false,
-          "seconds": 0.8
+          "Detailed": false,
+          "Seconds": 0.8
         },
         {
-          "rows": [
+          "Rows": [
             "....................",
             "...####.......###...",
             "....#####RRR#####...",
@@ -1482,11 +1482,11 @@
             "......aaaabbbb......",
             "......aaaabbbb......"
           ],
-          "detailed": false,
-          "seconds": 0.8
+          "Detailed": false,
+          "Seconds": 0.8
         },
         {
-          "rows": [
+          "Rows": [
             "......###...........",
             "......####..........",
             ".......###RR....##..",
@@ -1502,38 +1502,38 @@
             "......aaaabbbb......",
             "......aaaabbbb......"
           ],
-          "detailed": false,
-          "seconds": 0.8
+          "Detailed": false,
+          "Seconds": 0.8
         }
       ]
     },
     {
-      "name": "whale",
-      "place": "sky",
-      "motion": "moving",
-      "time": "always",
-      "group": "wonder",
-      "festival": null,
-      "weights": [
+      "Name": "Whale",
+      "Place": "Sky",
+      "Motion": "Moving",
+      "Time": "Always",
+      "Group": "Wonder",
+      "Festival": null,
+      "Weights": [
         0.6,
         0.8,
         0.7
       ],
-      "slot": {
-        "members": [
-          "island",
-          "ufo",
-          "dragon",
-          "whale",
-          "hotAirBalloon"
+      "Slot": {
+        "Members": [
+          "Island",
+          "Ufo",
+          "Dragon",
+          "Whale",
+          "HotAirBalloon"
         ],
-        "none": 0.55
+        "None": 0.55
       },
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "........................................................................................................",
             "........................................................................................................",
             "........................................................................................................",
@@ -1555,11 +1555,11 @@
             ".........................................................ww.............................................",
             "........................................................................................................"
           ],
-          "detailed": false,
-          "seconds": 0.4
+          "Detailed": false,
+          "Seconds": 0.4
         },
         {
-          "rows": [
+          "Rows": [
             "........................................................................................................",
             "........................................................................................................",
             "........................................................................................................",
@@ -1581,11 +1581,11 @@
             ".........................................................ww.............................................",
             "........................................................................................................"
           ],
-          "detailed": false,
-          "seconds": 0.4
+          "Detailed": false,
+          "Seconds": 0.4
         },
         {
-          "rows": [
+          "Rows": [
             "........................................................................................................",
             "........................................................................................................",
             "........................................................................................................",
@@ -1607,11 +1607,11 @@
             ".ww......................................................ww.............................................",
             "........................................................................................................"
           ],
-          "detailed": false,
-          "seconds": 0.4
+          "Detailed": false,
+          "Seconds": 0.4
         },
         {
-          "rows": [
+          "Rows": [
             "........................................................................................................",
             "........................................................................................................",
             "........................................................................................................",
@@ -1633,11 +1633,11 @@
             "..www....................................................ww.............................................",
             "........................................................................................................"
           ],
-          "detailed": false,
-          "seconds": 0.4
+          "Detailed": false,
+          "Seconds": 0.4
         },
         {
-          "rows": [
+          "Rows": [
             "........................................................................................................",
             "........................................................................................................",
             "........................................................................................................",
@@ -1659,11 +1659,11 @@
             ".ww......................................................ww.............................................",
             "........................................................................................................"
           ],
-          "detailed": false,
-          "seconds": 0.4
+          "Detailed": false,
+          "Seconds": 0.4
         },
         {
-          "rows": [
+          "Rows": [
             "........................................................................................................",
             "........................................................................................................",
             "........................................................................................................",
@@ -1685,11 +1685,11 @@
             ".........................................................ww.............................................",
             "........................................................................................................"
           ],
-          "detailed": false,
-          "seconds": 0.4
+          "Detailed": false,
+          "Seconds": 0.4
         },
         {
-          "rows": [
+          "Rows": [
             "........................................................................................................",
             "........................................................................................................",
             "........................................................................................................",
@@ -1711,11 +1711,11 @@
             ".........................................................ww.............................................",
             "........................................................................................................"
           ],
-          "detailed": false,
-          "seconds": 0.4
+          "Detailed": false,
+          "Seconds": 0.4
         },
         {
-          "rows": [
+          "Rows": [
             "........................................................................................................",
             "........................................................................................................",
             ".w......................................................................................................",
@@ -1737,11 +1737,11 @@
             ".........................................................ww.............................................",
             "........................................................................................................"
           ],
-          "detailed": false,
-          "seconds": 0.4
+          "Detailed": false,
+          "Seconds": 0.4
         },
         {
-          "rows": [
+          "Rows": [
             "........................................................................................................",
             ".ww.....................................................................................................",
             "...wwww.................................................................................................",
@@ -1763,11 +1763,11 @@
             ".........................................................ww.............................................",
             "........................................................................................................"
           ],
-          "detailed": false,
-          "seconds": 0.4
+          "Detailed": false,
+          "Seconds": 0.4
         },
         {
-          "rows": [
+          "Rows": [
             "........................................................................................................",
             "..www...................................................................................................",
             "....wwww................................................................................................",
@@ -1789,11 +1789,11 @@
             ".........................................................ww.............................................",
             "........................................................................................................"
           ],
-          "detailed": false,
-          "seconds": 0.4
+          "Detailed": false,
+          "Seconds": 0.4
         },
         {
-          "rows": [
+          "Rows": [
             "........................................................................................................",
             ".ww.....................................................................................................",
             "...wwww.................................................................................................",
@@ -1815,11 +1815,11 @@
             ".........................................................ww.............................................",
             "........................................................................................................"
           ],
-          "detailed": false,
-          "seconds": 0.4
+          "Detailed": false,
+          "Seconds": 0.4
         },
         {
-          "rows": [
+          "Rows": [
             "........................................................................................................",
             "........................................................................................................",
             ".w......................................................................................................",
@@ -1841,38 +1841,38 @@
             ".........................................................ww.............................................",
             "........................................................................................................"
           ],
-          "detailed": false,
-          "seconds": 0.4
+          "Detailed": false,
+          "Seconds": 0.4
         }
       ]
     },
     {
-      "name": "hotAirBalloon",
-      "place": "sky",
-      "motion": "moving",
-      "time": "always",
-      "group": "wonder",
-      "festival": null,
-      "weights": [
+      "Name": "HotAirBalloon",
+      "Place": "Sky",
+      "Motion": "Moving",
+      "Time": "Always",
+      "Group": "Wonder",
+      "Festival": null,
+      "Weights": [
         1.7,
         0.8,
         0.0
       ],
-      "slot": {
-        "members": [
-          "island",
-          "ufo",
-          "dragon",
-          "whale",
-          "hotAirBalloon"
+      "Slot": {
+        "Members": [
+          "Island",
+          "Ufo",
+          "Dragon",
+          "Whale",
+          "HotAirBalloon"
         ],
-        "none": 0.55
+        "None": 0.55
       },
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "........................",
             ".......fffuufffff.......",
             "....fffuuuufffuuffff....",
@@ -1888,29 +1888,29 @@
             "........hhhhhhhhh.......",
             ".........hhhhhhh........"
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "meteorShower",
-      "place": "sky",
-      "motion": "moving",
-      "time": "night",
-      "group": "single",
-      "festival": null,
-      "weights": [
+      "Name": "MeteorShower",
+      "Place": "Sky",
+      "Motion": "Moving",
+      "Time": "Night",
+      "Group": "Single",
+      "Festival": null,
+      "Weights": [
         0.0,
         0.0,
         0.12
       ],
-      "slot": null,
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "Slot": null,
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "....................nn..........",
             "nn....................nn........",
             "..nnnn..................mm......",
@@ -1922,35 +1922,35 @@
             ".................mmm............",
             "...................mN..........."
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "cat",
-      "place": "horizon",
-      "motion": "still",
-      "time": "always",
-      "group": "single",
-      "festival": null,
-      "weights": [
+      "Name": "Cat",
+      "Place": "Horizon",
+      "Motion": "Still",
+      "Time": "Always",
+      "Group": "Single",
+      "Festival": null,
+      "Weights": [
         0.7,
         1.2,
         1.6
       ],
-      "slot": {
-        "members": [
-          "cat",
-          "dog"
+      "Slot": {
+        "Members": [
+          "Cat",
+          "Dog"
         ],
-        "none": 0.68
+        "None": 0.68
       },
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "......................",
             "...h..................",
             "...hhh...h...........h",
@@ -1962,35 +1962,35 @@
             "....hh..hhhhhh........",
             "....hh..hhhhhh........"
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "dog",
-      "place": "horizon",
-      "motion": "still",
-      "time": "always",
-      "group": "single",
-      "festival": null,
-      "weights": [
+      "Name": "Dog",
+      "Place": "Horizon",
+      "Motion": "Still",
+      "Time": "Always",
+      "Group": "Single",
+      "Festival": null,
+      "Weights": [
         1.3,
         0.9,
         0.5
       ],
-      "slot": {
-        "members": [
-          "cat",
-          "dog"
+      "Slot": {
+        "Members": [
+          "Cat",
+          "Dog"
         ],
-        "none": 0.68
+        "None": 0.68
       },
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "........................",
             "...............hh.......",
             "..............hhhhu.....",
@@ -2002,29 +2002,29 @@
             "......hhhhhhhhhh........",
             "......hhhhhhhhhh........"
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     },
     {
-      "name": "fireworks",
-      "place": "sky",
-      "motion": "moving",
-      "time": "newYear",
-      "group": "single",
-      "festival": "newYear",
-      "weights": [
+      "Name": "Fireworks",
+      "Place": "Sky",
+      "Motion": "Moving",
+      "Time": "NewYear",
+      "Group": "Single",
+      "Festival": "NewYear",
+      "Weights": [
         1.0,
         1.0,
         1.0
       ],
-      "slot": null,
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "Slot": null,
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "........................",
             "........................",
             ".........L.L.L..........",
@@ -2038,11 +2038,11 @@
             "........................",
             "........................"
           ],
-          "detailed": false,
-          "seconds": 1.6
+          "Detailed": false,
+          "Seconds": 1.6
         },
         {
-          "rows": [
+          "Rows": [
             "..................................",
             "..................................",
             "..................................",
@@ -2062,29 +2062,29 @@
             "..................................",
             ".................................."
           ],
-          "detailed": false,
-          "seconds": 3.9
+          "Detailed": false,
+          "Seconds": 3.9
         }
       ]
     },
     {
-      "name": "easterRabbit",
-      "place": "horizon",
-      "motion": "moving",
-      "time": "easter",
-      "group": "single",
-      "festival": "easter",
-      "weights": [
+      "Name": "EasterRabbit",
+      "Place": "Horizon",
+      "Motion": "Moving",
+      "Time": "Easter",
+      "Group": "Single",
+      "Festival": "Easter",
+      "Weights": [
         1.0,
         1.0,
         1.0
       ],
-      "slot": null,
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "Slot": null,
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "......#.#.",
             "......#.#.",
             ".....#####",
@@ -2094,11 +2094,11 @@
             "..####..##",
             "..####..##"
           ],
-          "detailed": false,
-          "seconds": 3.7
+          "Detailed": false,
+          "Seconds": 3.7
         },
         {
-          "rows": [
+          "Rows": [
             "........#.",
             "....##..#.",
             ".....#####",
@@ -2108,11 +2108,11 @@
             "..####..##",
             "..####..##"
           ],
-          "detailed": false,
-          "seconds": 0.3
+          "Detailed": false,
+          "Seconds": 0.3
         },
         {
-          "rows": [
+          "Rows": [
             "....#.....",
             ".....##...",
             "......####",
@@ -2122,29 +2122,29 @@
             "#...yy..#.",
             ".........."
           ],
-          "detailed": false,
-          "seconds": 0.5
+          "Detailed": false,
+          "Seconds": 0.5
         }
       ]
     },
     {
-      "name": "clown",
-      "place": "horizon",
-      "motion": "still",
-      "time": "aprilFools",
-      "group": "performer",
-      "festival": "aprilFools",
-      "weights": [
+      "Name": "Clown",
+      "Place": "Horizon",
+      "Motion": "Still",
+      "Time": "AprilFools",
+      "Group": "Performer",
+      "Festival": "AprilFools",
+      "Weights": [
         1.0,
         1.0,
         1.0
       ],
-      "slot": null,
-      "withoutTree": false,
-      "withTree": false,
-      "frames": [
+      "Slot": null,
+      "WithoutTree": false,
+      "WithTree": false,
+      "Frames": [
         {
-          "rows": [
+          "Rows": [
             "...........nnn......",
             ".........nnnnn......",
             ".......nnnnnnnn.....",
@@ -2156,956 +2156,956 @@
             "..mmffmmmmmmmmffmm..",
             "..mmffmmmmmmmmffmm.."
           ],
-          "detailed": false,
-          "seconds": 0.0
+          "Detailed": false,
+          "Seconds": 0.0
         }
       ]
     }
   ],
-  "samples": [
+  "Samples": [
     {
-      "without": [],
-      "chances": {
-        "tree": [
+      "Without": [],
+      "Chances": {
+        "Tree": [
           0.65,
           0.65,
           0.65
         ],
-        "owl": [
+        "Owl": [
           0.0,
           0.0,
           0.45499999999999996
         ],
-        "rabbit": [
+        "Rabbit": [
           0.6,
           0.6,
           0.4
         ],
-        "stargazer": [
+        "Stargazer": [
           0.0,
           0.25,
           0.2857142857142857
         ],
-        "wizard": [
+        "Wizard": [
           0.5,
           0.25,
           0.21428571428571427
         ],
-        "cloud": [
+        "Cloud": [
           0.7,
           0.7,
           0.7
         ],
-        "island": [
+        "Island": [
           0.09574468085106382,
           0.09782608695652174,
           0.10465116279069767
         ],
-        "ufo": [
+        "Ufo": [
           0.03829787234042553,
           0.09782608695652174,
           0.16744186046511628
         ],
-        "dragon": [
+        "Dragon": [
           0.09574468085106382,
           0.09782608695652174,
           0.10465116279069767
         ],
-        "rainbow": [
+        "Rainbow": [
           0.08,
           0.0,
           0.0
         ],
-        "christmasTree": [
+        "ChristmasTree": [
           1.0,
           1.0,
           1.0
         ],
-        "santa": [
+        "Santa": [
           1.0,
           1.0,
           1.0
         ],
-        "pumpkinLantern": [
+        "PumpkinLantern": [
           1.0,
           1.0,
           1.0
         ],
-        "blackCat": [
+        "BlackCat": [
           1.0,
           1.0,
           1.0
         ],
-        "bats": [
+        "Bats": [
           0.22499999999999998,
           0.22499999999999998,
           0.22499999999999998
         ],
-        "ghost": [
+        "Ghost": [
           0.22499999999999998,
           0.22499999999999998,
           0.22499999999999998
         ],
-        "skeleton": [
+        "Skeleton": [
           0.4,
           0.4,
           0.4
         ],
-        "vampire": [
+        "Vampire": [
           0.4,
           0.4,
           0.4
         ],
-        "witch": [
+        "Witch": [
           0.0,
           0.0,
           0.03
         ],
-        "lighthouse": [
+        "Lighthouse": [
           0.06562499999999999,
           0.14318181818181813,
           0.21477272727272725
         ],
-        "windmill": [
+        "Windmill": [
           0.19687500000000002,
           0.1193181818181818,
           0.04772727272727273
         ],
-        "whale": [
+        "Whale": [
           0.05744680851063829,
           0.0782608695652174,
           0.07325581395348836
         ],
-        "hotAirBalloon": [
+        "HotAirBalloon": [
           0.1627659574468085,
           0.0782608695652174,
           0.0
         ],
-        "meteorShower": [
+        "MeteorShower": [
           0.0,
           0.0,
           0.12
         ],
-        "cat": [
+        "Cat": [
           0.11199999999999997,
           0.18285714285714283,
           0.24380952380952375
         ],
-        "dog": [
+        "Dog": [
           0.20799999999999996,
           0.13714285714285712,
           0.07619047619047617
         ],
-        "fireworks": [
+        "Fireworks": [
           1.0,
           1.0,
           1.0
         ],
-        "easterRabbit": [
+        "EasterRabbit": [
           1.0,
           1.0,
           1.0
         ],
-        "clown": [
+        "Clown": [
           1.0,
           1.0,
           1.0
         ]
       },
-      "witch": {
-        "halloween": 0.8,
-        "walpurgis": 1.0
+      "Witch": {
+        "Halloween": 0.8,
+        "Walpurgis": 1.0
       }
     },
     {
-      "without": [
-        "dragon"
+      "Without": [
+        "Dragon"
       ],
-      "chances": {
-        "tree": [
+      "Chances": {
+        "Tree": [
           0.65,
           0.65,
           0.65
         ],
-        "owl": [
+        "Owl": [
           0.0,
           0.0,
           0.45499999999999996
         ],
-        "rabbit": [
+        "Rabbit": [
           0.6,
           0.6,
           0.4
         ],
-        "stargazer": [
+        "Stargazer": [
           0.0,
           0.25,
           0.2857142857142857
         ],
-        "wizard": [
+        "Wizard": [
           0.5,
           0.25,
           0.21428571428571427
         ],
-        "cloud": [
+        "Cloud": [
           0.7,
           0.7,
           0.7
         ],
-        "island": [
+        "Island": [
           0.1216216216216216,
           0.125,
           0.13636363636363635
         ],
-        "ufo": [
+        "Ufo": [
           0.048648648648648644,
           0.125,
           0.2181818181818182
         ],
-        "dragon": [
+        "Dragon": [
           0.0,
           0.0,
           0.0
         ],
-        "rainbow": [
+        "Rainbow": [
           0.08,
           0.0,
           0.0
         ],
-        "christmasTree": [
+        "ChristmasTree": [
           1.0,
           1.0,
           1.0
         ],
-        "santa": [
+        "Santa": [
           1.0,
           1.0,
           1.0
         ],
-        "pumpkinLantern": [
+        "PumpkinLantern": [
           1.0,
           1.0,
           1.0
         ],
-        "blackCat": [
+        "BlackCat": [
           1.0,
           1.0,
           1.0
         ],
-        "bats": [
+        "Bats": [
           0.22499999999999998,
           0.22499999999999998,
           0.22499999999999998
         ],
-        "ghost": [
+        "Ghost": [
           0.22499999999999998,
           0.22499999999999998,
           0.22499999999999998
         ],
-        "skeleton": [
+        "Skeleton": [
           0.4,
           0.4,
           0.4
         ],
-        "vampire": [
+        "Vampire": [
           0.4,
           0.4,
           0.4
         ],
-        "witch": [
+        "Witch": [
           0.0,
           0.0,
           0.03
         ],
-        "lighthouse": [
+        "Lighthouse": [
           0.06562499999999999,
           0.14318181818181813,
           0.21477272727272725
         ],
-        "windmill": [
+        "Windmill": [
           0.19687500000000002,
           0.1193181818181818,
           0.04772727272727273
         ],
-        "whale": [
+        "Whale": [
           0.07297297297297296,
           0.1,
           0.09545454545454544
         ],
-        "hotAirBalloon": [
+        "HotAirBalloon": [
           0.20675675675675673,
           0.1,
           0.0
         ],
-        "meteorShower": [
+        "MeteorShower": [
           0.0,
           0.0,
           0.12
         ],
-        "cat": [
+        "Cat": [
           0.11199999999999997,
           0.18285714285714283,
           0.24380952380952375
         ],
-        "dog": [
+        "Dog": [
           0.20799999999999996,
           0.13714285714285712,
           0.07619047619047617
         ],
-        "fireworks": [
+        "Fireworks": [
           1.0,
           1.0,
           1.0
         ],
-        "easterRabbit": [
+        "EasterRabbit": [
           1.0,
           1.0,
           1.0
         ],
-        "clown": [
+        "Clown": [
           1.0,
           1.0,
           1.0
         ]
       },
-      "witch": {
-        "halloween": 0.8,
-        "walpurgis": 1.0
+      "Witch": {
+        "Halloween": 0.8,
+        "Walpurgis": 1.0
       }
     },
     {
-      "without": [
-        "tree"
+      "Without": [
+        "Tree"
       ],
-      "chances": {
-        "tree": [
+      "Chances": {
+        "Tree": [
           0.0,
           0.0,
           0.0
         ],
-        "owl": [
+        "Owl": [
           0.0,
           0.0,
           0.0
         ],
-        "rabbit": [
+        "Rabbit": [
           0.6,
           0.6,
           0.4
         ],
-        "stargazer": [
+        "Stargazer": [
           0.0,
           0.25,
           0.2857142857142857
         ],
-        "wizard": [
+        "Wizard": [
           0.5,
           0.25,
           0.21428571428571427
         ],
-        "cloud": [
+        "Cloud": [
           0.7,
           0.7,
           0.7
         ],
-        "island": [
+        "Island": [
           0.09574468085106382,
           0.09782608695652174,
           0.10465116279069767
         ],
-        "ufo": [
+        "Ufo": [
           0.03829787234042553,
           0.09782608695652174,
           0.16744186046511628
         ],
-        "dragon": [
+        "Dragon": [
           0.09574468085106382,
           0.09782608695652174,
           0.10465116279069767
         ],
-        "rainbow": [
+        "Rainbow": [
           0.08,
           0.0,
           0.0
         ],
-        "christmasTree": [
+        "ChristmasTree": [
           1.0,
           1.0,
           1.0
         ],
-        "santa": [
+        "Santa": [
           1.0,
           1.0,
           1.0
         ],
-        "pumpkinLantern": [
+        "PumpkinLantern": [
           1.0,
           1.0,
           1.0
         ],
-        "blackCat": [
+        "BlackCat": [
           1.0,
           1.0,
           1.0
         ],
-        "bats": [
+        "Bats": [
           0.22499999999999998,
           0.22499999999999998,
           0.22499999999999998
         ],
-        "ghost": [
+        "Ghost": [
           0.22499999999999998,
           0.22499999999999998,
           0.22499999999999998
         ],
-        "skeleton": [
+        "Skeleton": [
           0.4,
           0.4,
           0.4
         ],
-        "vampire": [
+        "Vampire": [
           0.4,
           0.4,
           0.4
         ],
-        "witch": [
+        "Witch": [
           0.0,
           0.0,
           0.03
         ],
-        "lighthouse": [
+        "Lighthouse": [
           0.1875,
           0.409090909090909,
           0.6136363636363636
         ],
-        "windmill": [
+        "Windmill": [
           0.5625000000000001,
           0.3409090909090909,
           0.13636363636363638
         ],
-        "whale": [
+        "Whale": [
           0.05744680851063829,
           0.0782608695652174,
           0.07325581395348836
         ],
-        "hotAirBalloon": [
+        "HotAirBalloon": [
           0.1627659574468085,
           0.0782608695652174,
           0.0
         ],
-        "meteorShower": [
+        "MeteorShower": [
           0.0,
           0.0,
           0.12
         ],
-        "cat": [
+        "Cat": [
           0.11199999999999997,
           0.18285714285714283,
           0.24380952380952375
         ],
-        "dog": [
+        "Dog": [
           0.20799999999999996,
           0.13714285714285712,
           0.07619047619047617
         ],
-        "fireworks": [
+        "Fireworks": [
           1.0,
           1.0,
           1.0
         ],
-        "easterRabbit": [
+        "EasterRabbit": [
           1.0,
           1.0,
           1.0
         ],
-        "clown": [
+        "Clown": [
           1.0,
           1.0,
           1.0
         ]
       },
-      "witch": {
-        "halloween": 0.8,
-        "walpurgis": 1.0
+      "Witch": {
+        "Halloween": 0.8,
+        "Walpurgis": 1.0
       }
     },
     {
-      "without": [
-        "stargazer",
-        "wizard"
+      "Without": [
+        "Stargazer",
+        "Wizard"
       ],
-      "chances": {
-        "tree": [
+      "Chances": {
+        "Tree": [
           0.65,
           0.65,
           0.65
         ],
-        "owl": [
+        "Owl": [
           0.0,
           0.0,
           0.45499999999999996
         ],
-        "rabbit": [
+        "Rabbit": [
           0.6,
           0.6,
           0.4
         ],
-        "stargazer": [
+        "Stargazer": [
           0.0,
           0.0,
           0.0
         ],
-        "wizard": [
+        "Wizard": [
           0.0,
           0.0,
           0.0
         ],
-        "cloud": [
+        "Cloud": [
           0.7,
           0.7,
           0.7
         ],
-        "island": [
+        "Island": [
           0.09574468085106382,
           0.09782608695652174,
           0.10465116279069767
         ],
-        "ufo": [
+        "Ufo": [
           0.03829787234042553,
           0.09782608695652174,
           0.16744186046511628
         ],
-        "dragon": [
+        "Dragon": [
           0.09574468085106382,
           0.09782608695652174,
           0.10465116279069767
         ],
-        "rainbow": [
+        "Rainbow": [
           0.08,
           0.0,
           0.0
         ],
-        "christmasTree": [
+        "ChristmasTree": [
           1.0,
           1.0,
           1.0
         ],
-        "santa": [
+        "Santa": [
           1.0,
           1.0,
           1.0
         ],
-        "pumpkinLantern": [
+        "PumpkinLantern": [
           1.0,
           1.0,
           1.0
         ],
-        "blackCat": [
+        "BlackCat": [
           1.0,
           1.0,
           1.0
         ],
-        "bats": [
+        "Bats": [
           0.22499999999999998,
           0.22499999999999998,
           0.22499999999999998
         ],
-        "ghost": [
+        "Ghost": [
           0.22499999999999998,
           0.22499999999999998,
           0.22499999999999998
         ],
-        "skeleton": [
+        "Skeleton": [
           0.4,
           0.4,
           0.4
         ],
-        "vampire": [
+        "Vampire": [
           0.4,
           0.4,
           0.4
         ],
-        "witch": [
+        "Witch": [
           0.0,
           0.0,
           0.03
         ],
-        "lighthouse": [
+        "Lighthouse": [
           0.06562499999999999,
           0.14318181818181813,
           0.21477272727272725
         ],
-        "windmill": [
+        "Windmill": [
           0.19687500000000002,
           0.1193181818181818,
           0.04772727272727273
         ],
-        "whale": [
+        "Whale": [
           0.05744680851063829,
           0.0782608695652174,
           0.07325581395348836
         ],
-        "hotAirBalloon": [
+        "HotAirBalloon": [
           0.1627659574468085,
           0.0782608695652174,
           0.0
         ],
-        "meteorShower": [
+        "MeteorShower": [
           0.0,
           0.0,
           0.12
         ],
-        "cat": [
+        "Cat": [
           0.11199999999999997,
           0.18285714285714283,
           0.24380952380952375
         ],
-        "dog": [
+        "Dog": [
           0.20799999999999996,
           0.13714285714285712,
           0.07619047619047617
         ],
-        "fireworks": [
+        "Fireworks": [
           1.0,
           1.0,
           1.0
         ],
-        "easterRabbit": [
+        "EasterRabbit": [
           1.0,
           1.0,
           1.0
         ],
-        "clown": [
+        "Clown": [
           1.0,
           1.0,
           1.0
         ]
       },
-      "witch": {
-        "halloween": 0.8,
-        "walpurgis": 1.0
+      "Witch": {
+        "Halloween": 0.8,
+        "Walpurgis": 1.0
       }
     },
     {
-      "without": [
-        "stargazer",
-        "lighthouse",
-        "cat",
-        "bats",
-        "skeleton",
-        "witch"
+      "Without": [
+        "Stargazer",
+        "Lighthouse",
+        "Cat",
+        "Bats",
+        "Skeleton",
+        "Witch"
       ],
-      "chances": {
-        "tree": [
+      "Chances": {
+        "Tree": [
           0.65,
           0.65,
           0.65
         ],
-        "owl": [
+        "Owl": [
           0.0,
           0.0,
           0.45499999999999996
         ],
-        "rabbit": [
+        "Rabbit": [
           0.6,
           0.6,
           0.4
         ],
-        "stargazer": [
+        "Stargazer": [
           0.0,
           0.0,
           0.0
         ],
-        "wizard": [
+        "Wizard": [
           0.5,
           0.5,
           0.5
         ],
-        "cloud": [
+        "Cloud": [
           0.7,
           0.7,
           0.7
         ],
-        "island": [
+        "Island": [
           0.09574468085106382,
           0.09782608695652174,
           0.10465116279069767
         ],
-        "ufo": [
+        "Ufo": [
           0.03829787234042553,
           0.09782608695652174,
           0.16744186046511628
         ],
-        "dragon": [
+        "Dragon": [
           0.09574468085106382,
           0.09782608695652174,
           0.10465116279069767
         ],
-        "rainbow": [
+        "Rainbow": [
           0.08,
           0.0,
           0.0
         ],
-        "christmasTree": [
+        "ChristmasTree": [
           1.0,
           1.0,
           1.0
         ],
-        "santa": [
+        "Santa": [
           1.0,
           1.0,
           1.0
         ],
-        "pumpkinLantern": [
+        "PumpkinLantern": [
           1.0,
           1.0,
           1.0
         ],
-        "blackCat": [
+        "BlackCat": [
           1.0,
           1.0,
           1.0
         ],
-        "bats": [
+        "Bats": [
           0.0,
           0.0,
           0.0
         ],
-        "ghost": [
+        "Ghost": [
           0.44999999999999996,
           0.44999999999999996,
           0.44999999999999996
         ],
-        "skeleton": [
+        "Skeleton": [
           0.0,
           0.0,
           0.0
         ],
-        "vampire": [
+        "Vampire": [
           0.8,
           0.8,
           0.8
         ],
-        "witch": [
+        "Witch": [
           0.0,
           0.0,
           0.0
         ],
-        "lighthouse": [
+        "Lighthouse": [
           0.0,
           0.0,
           0.0
         ],
-        "windmill": [
+        "Windmill": [
           0.26249999999999996,
           0.26249999999999996,
           0.2625
         ],
-        "whale": [
+        "Whale": [
           0.05744680851063829,
           0.0782608695652174,
           0.07325581395348836
         ],
-        "hotAirBalloon": [
+        "HotAirBalloon": [
           0.1627659574468085,
           0.0782608695652174,
           0.0
         ],
-        "meteorShower": [
+        "MeteorShower": [
           0.0,
           0.0,
           0.12
         ],
-        "cat": [
+        "Cat": [
           0.0,
           0.0,
           0.0
         ],
-        "dog": [
+        "Dog": [
           0.31999999999999995,
           0.31999999999999995,
           0.31999999999999995
         ],
-        "fireworks": [
+        "Fireworks": [
           1.0,
           1.0,
           1.0
         ],
-        "easterRabbit": [
+        "EasterRabbit": [
           1.0,
           1.0,
           1.0
         ],
-        "clown": [
+        "Clown": [
           1.0,
           1.0,
           1.0
         ]
       },
-      "witch": {
-        "halloween": 0.0,
-        "walpurgis": 0.0
+      "Witch": {
+        "Halloween": 0.0,
+        "Walpurgis": 0.0
       }
     },
     {
-      "without": [
-        "windmill",
-        "tree",
-        "ufo",
-        "island",
-        "whale",
-        "hotAirBalloon"
+      "Without": [
+        "Windmill",
+        "Tree",
+        "Ufo",
+        "Island",
+        "Whale",
+        "HotAirBalloon"
       ],
-      "chances": {
-        "tree": [
+      "Chances": {
+        "Tree": [
           0.0,
           0.0,
           0.0
         ],
-        "owl": [
+        "Owl": [
           0.0,
           0.0,
           0.0
         ],
-        "rabbit": [
+        "Rabbit": [
           0.6,
           0.6,
           0.4
         ],
-        "stargazer": [
+        "Stargazer": [
           0.0,
           0.25,
           0.2857142857142857
         ],
-        "wizard": [
+        "Wizard": [
           0.5,
           0.25,
           0.21428571428571427
         ],
-        "cloud": [
+        "Cloud": [
           0.7,
           0.7,
           0.7
         ],
-        "island": [
+        "Island": [
           0.0,
           0.0,
           0.0
         ],
-        "ufo": [
+        "Ufo": [
           0.0,
           0.0,
           0.0
         ],
-        "dragon": [
+        "Dragon": [
           0.44999999999999996,
           0.44999999999999996,
           0.44999999999999996
         ],
-        "rainbow": [
+        "Rainbow": [
           0.08,
           0.0,
           0.0
         ],
-        "christmasTree": [
+        "ChristmasTree": [
           1.0,
           1.0,
           1.0
         ],
-        "santa": [
+        "Santa": [
           1.0,
           1.0,
           1.0
         ],
-        "pumpkinLantern": [
+        "PumpkinLantern": [
           1.0,
           1.0,
           1.0
         ],
-        "blackCat": [
+        "BlackCat": [
           1.0,
           1.0,
           1.0
         ],
-        "bats": [
+        "Bats": [
           0.22499999999999998,
           0.22499999999999998,
           0.22499999999999998
         ],
-        "ghost": [
+        "Ghost": [
           0.22499999999999998,
           0.22499999999999998,
           0.22499999999999998
         ],
-        "skeleton": [
+        "Skeleton": [
           0.4,
           0.4,
           0.4
         ],
-        "vampire": [
+        "Vampire": [
           0.4,
           0.4,
           0.4
         ],
-        "witch": [
+        "Witch": [
           0.0,
           0.0,
           0.03
         ],
-        "lighthouse": [
+        "Lighthouse": [
           0.75,
           0.75,
           0.75
         ],
-        "windmill": [
+        "Windmill": [
           0.0,
           0.0,
           0.0
         ],
-        "whale": [
+        "Whale": [
           0.0,
           0.0,
           0.0
         ],
-        "hotAirBalloon": [
+        "HotAirBalloon": [
           0.0,
           0.0,
           0.0
         ],
-        "meteorShower": [
+        "MeteorShower": [
           0.0,
           0.0,
           0.12
         ],
-        "cat": [
+        "Cat": [
           0.11199999999999997,
           0.18285714285714283,
           0.24380952380952375
         ],
-        "dog": [
+        "Dog": [
           0.20799999999999996,
           0.13714285714285712,
           0.07619047619047617
         ],
-        "fireworks": [
+        "Fireworks": [
           1.0,
           1.0,
           1.0
         ],
-        "easterRabbit": [
+        "EasterRabbit": [
           1.0,
           1.0,
           1.0
         ],
-        "clown": [
+        "Clown": [
           1.0,
           1.0,
           1.0
         ]
       },
-      "witch": {
-        "halloween": 0.8,
-        "walpurgis": 1.0
+      "Witch": {
+        "Halloween": 0.8,
+        "Walpurgis": 1.0
       }
     }
   ]

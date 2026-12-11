@@ -7,6 +7,7 @@ import { formatDate, stateText } from '../../l10n.ts';
 import { randomId } from '../../id.ts';
 import { Controls } from './Controls.tsx';
 import type { Data } from '../configuration/editor.ts';
+import { tagName } from '../configuration/roster.ts';
 import type { Catalog } from '../configuration/schema.ts';
 import { GatewayForm } from '../gateway/GatewayForm.tsx';
 import { gatewayCatalog, ROUTE_NAME, routing, type Unrouted } from '../gateway/routing.ts';
@@ -21,8 +22,8 @@ const shortCall = (id: string) => id.replace(/^call_/, '').slice(0, 8);
 
 /** The text blocks of a call's output. */
 function outputText(call: ModelCall): string {
-  return (call.output?.blocks ?? [])
-    .map((block) => block.text ?? '')
+  return (call.Output?.Blocks ?? [])
+    .map((block) => block.Text ?? '')
     .filter(Boolean)
     .join('\n');
 }
@@ -49,10 +50,10 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
   const pendingKey = useRef<string | null>(null);
   const following = useRef<AbortController | null>(null);
   const mounted = useRef(true);
-  const canCall = api.holds('calls:write');
-  const canRead = api.holds('calls:read');
+  const canCall = api.holds('Calls:Write');
+  const canRead = api.holds('Calls:Read');
   // Routes are the models; an operator who configures the gateway edits them here.
-  const canConfigure = api.holds('configuration:write');
+  const canConfigure = api.holds('Configuration:Write');
   const [gateway, setGateway] = useState<Catalog | null>(null);
   const [unrouted, setUnrouted] = useState<Unrouted[]>([]);
   const [drafting, setDrafting] = useState<Unrouted | null>(null);
@@ -65,23 +66,23 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
       canConfigure ? routing(api).unrouted() : [],
     ]);
     if (!mounted.current) return;
-    setCatalog(list.items);
-    if (page) setHistory(page.items);
+    setCatalog(list.Items);
+    if (page) setHistory(page.Items);
     setGateway(configs);
     setUnrouted(waiting);
   }
-  const route = chosen && gateway?.routes?.find((item) => item.id === chosen.model);
+  const route = chosen && gateway?.routes?.find((item) => item.Id === chosen.Model);
   /** After a save the route opens where it is listed: above when switched on, below when switched off. */
   async function settle(value: Data) {
     const [list, configs, waiting] = await Promise.all([models(api), gatewayCatalog(api), routing(api).unrouted()]);
     if (!mounted.current) return;
-    setCatalog(list.items);
+    setCatalog(list.Items);
     setGateway(configs);
     setUnrouted(waiting);
-    if (value.enabled === false) {
+    if (value.Enabled === false) {
       setChosen(null);
-      setDrafting(waiting.find((item) => item.route.id === value.id) ?? null);
-    } else await choose(String(value.id));
+      setDrafting(waiting.find((item) => item.route.Id === value.Id) ?? null);
+    } else await choose(String(value.Id));
   }
   // The new name while a route is being renamed.
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -90,9 +91,9 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
     try {
       const renamed = await routing(api).rename(current, name);
       setRenaming(null);
-      toast(t('gatewayRouteRenamed', { name }));
+      toast(t('gatewayRouteRenamed', { Name: name }));
       await load();
-      await choose(String(renamed.id));
+      await choose(String(renamed.Id));
     } catch (error) {
       report(error);
     } finally {
@@ -123,9 +124,9 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
     }
   }
 
-  const controls = chosen ? controlValues(chosen.controls, fields) : null;
-  const last = history.find((call) => call.status === 'completed' && call.model.route.id === chosen?.model);
-  const request = () => callRequest(message, system, controls ?? {}, continueLast && last ? last.id : undefined);
+  const controls = chosen ? controlValues(chosen.Controls, fields) : null;
+  const last = history.find((call) => call.Status === 'Completed' && call.Model.Route.Id === chosen?.Model);
+  const request = () => callRequest(message, system, controls ?? {}, continueLast && last ? last.Id : undefined);
 
   async function follow(call: ModelCall) {
     following.current?.abort();
@@ -134,19 +135,19 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
     setRunning(call);
     setOutput('');
     try {
-      await api.followCall(call.id, controller.signal, (event) => {
+      await api.followCall(call.Id, controller.signal, (event) => {
         if (!mounted.current) return;
-        if (event.delta?.kind === 'text' && event.delta.text) {
-          setOutput((text) => text + event.delta!.text);
-        } else if (event.call) {
-          setRunning(event.call);
-          if (event.kind !== 'call.accepted' && event.kind !== 'output.delta') setOutput(outputText(event.call));
+        if (event.Delta?.Kind === 'Text' && event.Delta.Text) {
+          setOutput((text) => text + event.Delta!.Text);
+        } else if (event.Call) {
+          setRunning(event.Call);
+          if (event.Kind !== 'Call.Accepted' && event.Kind !== 'Output.Delta') setOutput(outputText(event.Call));
         }
       });
     } finally {
       if (following.current === controller) following.current = null;
     }
-    if (mounted.current && canRead) setHistory((await calls(api)).items);
+    if (mounted.current && canRead) setHistory((await calls(api)).Items);
   }
 
   async function send(event: React.FormEvent<HTMLFormElement>) {
@@ -155,7 +156,7 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
     setBusy(true);
     try {
       pendingKey.current ??= randomId();
-      const call = await createCall(api, chosen.model, pendingKey.current, request());
+      const call = await createCall(api, chosen.Model, pendingKey.current, request());
       pendingKey.current = null;
       setMessage('');
       await follow(call);
@@ -168,7 +169,7 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
   async function showPreview() {
     if (!chosen || !controls) return;
     try {
-      setPreview(await previewCall(api, chosen.model, request()));
+      setPreview(await previewCall(api, chosen.Model, request()));
     } catch (error) {
       report(error);
     }
@@ -176,7 +177,7 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
   async function cancel(id: string) {
     try {
       await cancelCall(api, id);
-      if (canRead) setHistory((await calls(api)).items);
+      if (canRead) setHistory((await calls(api)).Items);
     } catch (error) {
       report(error);
     }
@@ -190,22 +191,22 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
         refresh={() => void load().catch(report)}
         rows={[
           ...catalog
-            .filter((entry) => entry.enabled)
+            .filter((entry) => entry.Enabled)
             .map((entry) => ({
-              key: entry.model,
-              label: entry.model,
-              current: chosen?.model === entry.model,
-              select: () => void choose(entry.model),
+              key: entry.Model,
+              label: entry.Model,
+              current: chosen?.Model === entry.Model,
+              select: () => void choose(entry.Model),
             })),
           ...(unrouted.length
             ? [
                 {
                   key: '\u0000unrouted',
-                  label: t('gatewayUnrouted', { count: unrouted.length }),
+                  label: t('gatewayUnrouted', { Count: unrouted.length }),
                   items: unrouted.map((item) => ({
-                    key: `\u0000${String(item.route.id)}`,
-                    label: String(item.route.id),
-                    current: drafting?.route.id === item.route.id,
+                    key: `\u0000${String(item.route.Id)}`,
+                    label: String(item.route.Id),
+                    current: drafting?.route.Id === item.route.Id,
                     select: () => {
                       setChosen(null);
                       setDrafting(item);
@@ -221,13 +222,13 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
       <section className="config-editor">
         {drafting && gateway ? (
           <>
-            <h1>{String(drafting.route.id)}</h1>
+            <h1>{String(drafting.route.Id)}</h1>
             <GatewayForm
               api={api}
               t={t}
               report={report}
-              kind="routes"
-              key={`${String(drafting.route.id)}:${drafting.expected}`}
+              kind="Routes"
+              key={`${String(drafting.route.Id)}:${drafting.expected}`}
               value={drafting.route}
               expected={drafting.expected}
               fresh={!drafting.saved}
@@ -240,35 +241,23 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
           <p>{t('modelsChoose')}</p>
         ) : (
           <>
-            <h1>{chosen.model}</h1>
+            <h1>{chosen.Model}</h1>
             <dl className="health-indicators model-facts">
               <div>
                 <dt>{t('fieldCapabilities')}</dt>
-                <dd>
-                  {chosen.capabilities
-                    .map((capability) =>
-                      capability === 'chat'
-                        ? t('groupConversation')
-                        : capability === 'tools'
-                          ? t('columnTools')
-                          : capability === 'reasoning'
-                            ? t('reasoning')
-                            : capability,
-                    )
-                    .join(' · ')}
-                </dd>
+                <dd>{chosen.Capabilities.map((capability) => tagName(t, capability)).join(' · ')}</dd>
               </div>
               <div>
                 <dt>{t('modelNames')}</dt>
-                <dd>{chosen.aliases.join(', ') || '—'}</dd>
+                <dd>{chosen.Aliases.join(', ') || '—'}</dd>
               </div>
               <div>
                 <dt>{t('modelContext')}</dt>
-                <dd>{chosen.contextTokens.toLocaleString()}</dd>
+                <dd>{chosen.ContextTokens.toLocaleString()}</dd>
               </div>
               <div>
                 <dt>{t('maxOutputTokens')}</dt>
-                <dd>{chosen.maxOutputTokens.toLocaleString()}</dd>
+                <dd>{chosen.MaxOutputTokens.toLocaleString()}</dd>
               </div>
             </dl>
             {route && gateway && renaming !== null && (
@@ -290,7 +279,7 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
                 </label>
                 <button
                   className="primary"
-                  disabled={busy || !ROUTE_NAME.test(renaming.trim()) || renaming.trim() === route.id}
+                  disabled={busy || !ROUTE_NAME.test(renaming.trim()) || renaming.trim() === route.Id}
                 >
                   {t('gatewayRouteRename')}
                 </button>
@@ -304,15 +293,15 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
                 api={api}
                 t={t}
                 report={report}
-                kind="routes"
+                kind="Routes"
                 value={route}
-                expected={Number(route.revision)}
+                expected={Number(route.Revision)}
                 catalog={gateway}
                 heading={<h3>{t('modelRoute')}</h3>}
-                key={`${String(route.id)}:${String(route.revision)}`}
+                key={`${String(route.Id)}:${String(route.Revision)}`}
                 actions={
                   renaming === null && (
-                    <button type="button" className="quiet" onClick={() => setRenaming(String(route.id))}>
+                    <button type="button" className="quiet" onClick={() => setRenaming(String(route.Id))}>
                       {t('gatewayRouteRename')}
                     </button>
                   )
@@ -330,7 +319,7 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
                   {t('message')}
                   <textarea value={message} onChange={(event) => setMessage(event.target.value)} required />
                 </label>
-                <Controls t={t} controls={chosen.controls} fields={fields} setFields={setFields} />
+                <Controls t={t} controls={chosen.Controls} fields={fields} setFields={setFields} />
                 {last && (
                   <label className="check">
                     <input
@@ -338,7 +327,7 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
                       checked={continueLast}
                       onChange={(event) => setContinueLast(event.target.checked)}
                     />
-                    {t('callContinue', { call: shortCall(last.id) })}
+                    {t('callContinue', { Call: shortCall(last.Id) })}
                   </label>
                 )}
                 <div className="actions">
@@ -348,8 +337,8 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
                   <button type="button" disabled={!controls || !message.trim()} onClick={() => void showPreview()}>
                     {t('callPreview')}
                   </button>
-                  {running && !['completed', 'failed', 'cancelled', 'unknown'].includes(running.status) && (
-                    <button type="button" onClick={() => void cancel(running.id)}>
+                  {running && !['Completed', 'Failed', 'Cancelled', 'Unknown'].includes(running.Status) && (
+                    <button type="button" onClick={() => void cancel(running.Id)}>
                       {t('callCancel')}
                     </button>
                   )}
@@ -361,42 +350,42 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
             {running && (
               <section className="call-output" aria-live="polite">
                 <h2>
-                  {running.id} · {stateText(t, running.status)}
+                  {running.Id} · {stateText(t, running.Status)}
                 </h2>
                 <pre>{output}</pre>
-                {running.error && <p role="alert">{running.error.code}</p>}
+                {running.Error && <p role="alert">{running.Error.Code}</p>}
               </section>
             )}
             {preview && (
               <section>
                 <h2>{t('callPreview')}</h2>
-                {preview.candidates.map((candidate, index) => (
+                {preview.Candidates.map((candidate, index) => (
                   <pre key={index}>{JSON.stringify(candidate, null, 2)}</pre>
                 ))}
               </section>
             )}
           </>
         )}
-        {canRead && chosen && history.some((call) => call.model.route.id === chosen.model) && (
+        {canRead && chosen && history.some((call) => call.Model.Route.Id === chosen.Model) && (
           <section>
             <h2>{t('callRecent')}</h2>
             <ul className="call-list index-list">
               {history
-                .filter((call) => call.model.route.id === chosen.model)
+                .filter((call) => call.Model.Route.Id === chosen.Model)
                 .slice(0, RECENT_CALLS)
                 .map((call) => (
-                  <li key={call.id}>
+                  <li key={call.Id}>
                     <button
-                      aria-expanded={shown?.id === call.id}
-                      title={call.id}
-                      onClick={() => setShown(shown?.id === call.id ? null : call)}
+                      aria-expanded={shown?.Id === call.Id}
+                      title={call.Id}
+                      onClick={() => setShown(shown?.Id === call.Id ? null : call)}
                     >
-                      <span className="call-route">{call.model.route.id}</span>
-                      <span>{stateText(t, call.status)}</span>
-                      <time>{formatDate(call.createdAt)}</time>
-                      <code>{shortCall(call.id)}</code>
+                      <span className="call-route">{call.Model.Route.Id}</span>
+                      <span>{stateText(t, call.Status)}</span>
+                      <time>{formatDate(call.CreatedAt)}</time>
+                      <code>{shortCall(call.Id)}</code>
                     </button>
-                    {shown?.id === call.id && <pre>{outputText(call) || call.error?.code || '—'}</pre>}
+                    {shown?.Id === call.Id && <pre>{outputText(call) || call.Error?.Code || '—'}</pre>}
                   </li>
                 ))}
             </ul>

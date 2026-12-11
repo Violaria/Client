@@ -1,88 +1,88 @@
 use super::*;
 impl App {
-    pub(super) fn modelEditorCommand(&mut self, text: &str) -> Result<bool> {
-        if text != "/draft" && !text.starts_with("/draft ") && !text.starts_with("/draft\n") {
+    pub(super) fn ModelEditorCommand(&mut self, Text: &str) -> Result<bool> {
+        if Text != "/draft" && !Text.starts_with("/draft ") && !Text.starts_with("/draft\n") {
             return Ok(false);
         }
-        if self.modelEditorBusy {
-            return Err(Failure::new("recipe_editor.busy", "Model editor is busy"));
+        if self.ModelEditorBusy {
+            return Err(Failure::New("RecipeEditor.Busy", "Model editor is busy"));
         }
-        self.dialog = Dialog::ModelEditor;
-        self.dialogScroll = 0;
-        if text == "/draft" {
-            self.dialog = Dialog::DraftKinds;
-            self.selected = 0;
-            self.draftKind = None;
-            self.modelEditorView = None;
+        self.Dialog = Dialog::ModelEditor;
+        self.DialogScroll = 0;
+        if Text == "/draft" {
+            self.Dialog = Dialog::DraftKinds;
+            self.Selected = 0;
+            self.DraftKind = None;
+            self.ModelEditorView = None;
         } else {
-            let action = crate::ModelEditor::terminal(text, &self.locale)?;
-            let client = self.client.clone();
-            let scope = self.scope.clone();
-            let directory = self
-                .directory
+            let Action = crate::ModelEditor::Terminal(Text, &self.Locale)?;
+            let Client = self.Client.clone();
+            let Scope = self.Scope.clone();
+            let Directory = self
+                .Directory
                 .parent()
                 .expect("state parent")
                 .join("model-drafts");
-            self.modelEditorBusy = true;
-            self.jobs.spawn(async move {
+            self.ModelEditorBusy = true;
+            self.Jobs.spawn(async move {
                 Reply {
-                    request: Request::ModelEditor,
-                    result: crate::ModelEditor::execute(&client, &scope, &directory, action).await,
+                    Request: Request::ModelEditor,
+                    Result: crate::ModelEditor::Execute(&Client, &Scope, &Directory, Action).await,
                 }
             });
         }
-        self.consumeCommand(text)?;
+        self.ConsumeCommand(Text)?;
         Ok(true)
     }
 }
 
 impl App {
-    pub(super) fn draftChoiceKey(&mut self, code: KeyCode) -> Result<()> {
-        let kinds = crate::ModelEditor::KIND_NAMES;
-        let atKinds = matches!(self.dialog, Dialog::DraftKinds);
-        let count = if atKinds {
-            kinds.len() + 1
+    pub(super) fn DraftChoiceKey(&mut self, Code: KeyCode) -> Result<()> {
+        let Kinds = crate::ModelEditor::KindNameTable;
+        let AtKinds = matches!(self.Dialog, Dialog::DraftKinds);
+        let Count = if AtKinds {
+            Kinds.len() + 1
         } else {
-            self.draftObjects.len()
+            self.DraftObjects.len()
         };
-        match code {
-            KeyCode::Up => self.selected = self.selected.saturating_sub(1),
-            KeyCode::Down => self.selected = (self.selected + 1).min(count.saturating_sub(1)),
-            KeyCode::Enter if self.selected < count => {
-                if atKinds && self.selected == kinds.len() {
-                    self.modelEditorCommand("/draft get")?;
-                } else if atKinds {
-                    let kind = kinds[self.selected];
-                    self.draftKind = Some(self.selected);
-                    self.draftEpoch = self.draftEpoch.wrapping_add(1);
-                    let epoch = self.draftEpoch;
-                    let client = self.client.clone();
-                    self.dialog = Dialog::DraftObjects;
-                    self.draftObjects.clear();
-                    self.selected = 0;
-                    self.jobs.spawn(async move {
-                        let result = crate::App::Configuration::list(&client, kind, false)
+        match Code {
+            KeyCode::Up => self.Selected = self.Selected.saturating_sub(1),
+            KeyCode::Down => self.Selected = (self.Selected + 1).min(Count.saturating_sub(1)),
+            KeyCode::Enter if self.Selected < Count => {
+                if AtKinds && self.Selected == Kinds.len() {
+                    self.ModelEditorCommand("/draft Get")?;
+                } else if AtKinds {
+                    let Kind = Kinds[self.Selected];
+                    self.DraftKind = Some(self.Selected);
+                    self.DraftEpoch = self.DraftEpoch.wrapping_add(1);
+                    let Epoch = self.DraftEpoch;
+                    let Client = self.Client.clone();
+                    self.Dialog = Dialog::DraftObjects;
+                    self.DraftObjects.clear();
+                    self.Selected = 0;
+                    self.Jobs.spawn(async move {
+                        let Result = crate::App::Configuration::List(&Client, Kind, false)
                             .await
-                            .and_then(|list| {
-                                let rows = list.as_array().ok_or_else(|| {
-                                    Failure::new("protocol.invalid", "Expected configuration list")
+                            .and_then(|List| {
+                                let Rows = List.as_array().ok_or_else(|| {
+                                    Failure::New("Protocol.Invalid", "Expected configuration list")
                                 })?;
-                                let refs = rows
+                                let Refs = Rows
                                     .iter()
-                                    .map(|row| json!({"id":row["id"],"revision":row["revision"]}))
+                                    .map(|Row| json!({"Id":Row["Id"],"Revision":Row["Revision"]}))
                                     .collect();
-                                Ok(Value::Array(refs))
+                                Ok(Value::Array(Refs))
                             });
                         Reply {
-                            request: Request::DraftObjects(epoch),
-                            result,
+                            Request: Request::DraftObjects(Epoch),
+                            Result,
                         }
                     });
-                } else if let Some(index) = self.draftKind {
-                    let object = &self.draftObjects[self.selected];
-                    self.modelEditorCommand(&format!(
-                        "/draft begin {} {} {}",
-                        kinds[index], object.id, object.revision
+                } else if let Some(Index) = self.DraftKind {
+                    let Object = &self.DraftObjects[self.Selected];
+                    self.ModelEditorCommand(&format!(
+                        "/draft Begin {} {} {}",
+                        Kinds[Index], Object.Id, Object.Revision
                     ))?;
                 }
             }

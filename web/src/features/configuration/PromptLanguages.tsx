@@ -1,114 +1,245 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Menu } from '../../app/Menu.tsx';
 import { Select } from '../../app/Select.tsx';
 import type { Context } from './Fields.tsx';
 import { object, type Data, type Path } from './editor.ts';
 
+/** Languages offered when a language is added, each named in its own language. */
+const LANGUAGES: ReadonlyArray<[string, string]> = [
+  ['zh-CN', '简体中文'],
+  ['zh-TW', '繁體中文'],
+  ['en', 'English'],
+  ['ja', '日本語'],
+  ['ko', '한국어'],
+  ['fr', 'Français'],
+  ['de', 'Deutsch'],
+  ['es', 'Español'],
+  ['it', 'Italiano'],
+  ['pt', 'Português'],
+  ['ru', 'Русский'],
+  ['la', 'Latina'],
+];
+
+/** The name of a language in its own language, or nothing for a tag outside the list. */
+export function languageName(tag: string) {
+  return LANGUAGES.find(([known]) => known.toLowerCase() === tag.toLowerCase())?.[1];
+}
+
+/** A language as an option or a tab: its own name, then its tag. */
+export function LanguageLabel({ tag }: { tag: string }) {
+  const name = languageName(tag);
+  return name ? (
+    <>
+      {name} <span className="language-tag">{tag}</span>
+    </>
+  ) : (
+    <span className="language-tag">{tag}</span>
+  );
+}
+
+/** The variable names a prompt text uses, in the order they first appear. */
+function usedVariables(texts: unknown[]) {
+  const names: string[] = [];
+  for (const text of texts)
+    for (const match of String(text ?? '').matchAll(/\{\{([^}]*)\}\}/g)) {
+      const name = (match[1] ?? '').trim();
+      if (name && !names.includes(name)) names.push(name);
+    }
+  return names;
+}
+
+function VariableForm({ declared, add, t }: { declared: string[]; add: (name: string) => void; t: Context['t'] }) {
+  const [name, setName] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const valid = !!name && !declared.includes(name);
+  // The name field takes the focus each time the box opens.
+  useEffect(() => {
+    const box = input.current?.closest('[popover]');
+    const focus = (event: Event) => {
+      if ((event as ToggleEvent).newState === 'open') input.current?.focus();
+    };
+    box?.addEventListener('toggle', focus);
+    return () => box?.removeEventListener('toggle', focus);
+  }, []);
+  return (
+    <form
+      className="prompt-variable-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!valid) return;
+        add(name);
+        setName('');
+      }}
+    >
+      <label>
+        {t('promptVariableName')}
+        <input ref={input} value={name} spellCheck={false} onChange={(event) => setName(event.target.value.trim())} />
+      </label>
+      <button type="submit" disabled={!valid}>
+        {t('promptAddVariable')}
+      </button>
+    </form>
+  );
+}
+
 export function PromptBodies({ context }: { context: Context }) {
   const { body, t } = context;
-  const variants = object(body.variants) ? body.variants : undefined;
+  const variants = object(body.Variants) ? body.Variants : undefined;
   const [active, select] = useState('');
-  const [tag, setTag] = useState('');
   const languages = Object.keys(variants ?? {});
   const selected = languages.includes(active) ? active : (languages[0] ?? '');
-  const validTag =
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(tag) && !languages.some((v) => v.toLowerCase() === tag.toLowerCase());
+  const available = LANGUAGES.filter(([tag]) => !languages.some((v) => v.toLowerCase() === tag.toLowerCase()));
+  const declared = Array.isArray(body.Variables) ? body.Variables.map(String) : [];
+  const undeclared = usedVariables(variants ? Object.values(variants) : [body.Content]).filter(
+    (name) => !declared.includes(name),
+  );
+  const declare = (name: string) => context.set(['Variables'], [...declared, name]);
+  const add = (tag: string) => {
+    const { Content: content, ...rest } = body;
+    context.set([], { ...rest, Variants: { ...variants, [tag]: variants ? '' : (content ?? '') } });
+    select(tag);
+  };
+  const addLabel = t(variants ? 'promptAddLanguage' : 'promptAssignLanguage');
   return (
-    <fieldset className="config-group">
-      <legend>{t('fieldContent')}</legend>
-      {variants && selected && (
-        <label>
-          {t('language')}
-          <Select value={selected} onChange={(event) => select(event.target.value)}>
-            {languages.map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </Select>
-        </label>
-      )}
-      {(!variants || selected) && (
-        <label data-field={variants ? `variants/${selected}` : 'content'}>
-          {variants ? selected : t('promptUnlabelled')}
-          <textarea
-            rows={14}
-            value={String(variants ? (variants[selected] ?? '') : (body.content ?? ''))}
-            onChange={(event) => context.set(variants ? ['variants', selected] : ['content'], event.target.value)}
-          />
-        </label>
-      )}
-      {variants && selected && (
-        <button type="button" disabled={languages.length === 1} onClick={() => context.remove(['variants', selected])}>
-          {t('configRemoveField', { name: selected })}
-        </button>
-      )}
-      {context.catalog.promptLanguageVariants && (
-        <div>
-          <label>
-            {t('promptLanguageTag')}
-            <input value={tag} placeholder="zh-CN" onChange={(event) => setTag(event.target.value.trim())} />
-          </label>
-          <button
-            type="button"
-            disabled={!validTag}
-            onClick={() => {
-              const { content, ...rest } = body;
-              context.set([], { ...rest, variants: { ...variants, [tag]: variants ? '' : (content ?? '') } });
-              select(tag);
-              setTag('');
-            }}
-          >
-            {t(variants ? 'promptAddLanguage' : 'promptAssignLanguage')}
-          </button>
+    <section className="prompt-bodies">
+      <h3>{t('fieldContent')}</h3>
+      <div className="prompt-sheet">
+        <div className="prompt-tabs" role="tablist" aria-label={t('promptLanguage')}>
+          {variants ? (
+            languages.map((tag) => (
+              <div key={tag} className="prompt-tab" data-active={tag === selected || undefined}>
+                <button type="button" role="tab" aria-selected={tag === selected} onClick={() => select(tag)}>
+                  <LanguageLabel tag={tag} />
+                </button>
+                {languages.length > 1 && (
+                  <button
+                    type="button"
+                    className="prompt-tab-close"
+                    title={t('promptRemoveLanguage', { Name: languageName(tag) ?? tag })}
+                    aria-label={t('promptRemoveLanguage', { Name: languageName(tag) ?? tag })}
+                    onClick={() => context.remove(['Variants', tag])}
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+            ))
+          ) : (
+            <div className="prompt-tab" data-active>
+              <button type="button" role="tab" aria-selected>
+                {t('promptUnlabelled')}
+              </button>
+            </div>
+          )}
+          {context.catalog.promptLanguageVariants && available.length > 0 && (
+            <Menu
+              icon="plus"
+              label={addLabel}
+              className="prompt-language-add"
+              content={
+                <>
+                  <p className="menu-title">{addLabel}</p>
+                  {available.map(([tag]) => (
+                    <button key={tag} type="button" onClick={() => add(tag)}>
+                      <LanguageLabel tag={tag} />
+                    </button>
+                  ))}
+                </>
+              }
+            />
+          )}
         </div>
-      )}
-    </fieldset>
+        {(!variants || selected) && (
+          <textarea
+            className="prompt-body"
+            role="tabpanel"
+            data-field={variants ? `Variants/${selected}` : 'Content'}
+            aria-label={variants ? selected : t('fieldContent')}
+            spellCheck={false}
+            value={String(variants ? (variants[selected] ?? '') : (body.Content ?? ''))}
+            onChange={(event) => context.set(variants ? ['Variants', selected] : ['Content'], event.target.value)}
+          />
+        )}
+      </div>
+      <div className="prompt-variables" data-field="Variables" role="group" aria-label={t('fieldVariables')}>
+        <span className="prompt-variables-label">{t('fieldVariables')}</span>
+        {declared.map((name, index) => (
+          <span key={name} className="prompt-variable">
+            <code>{`{{${name}}}`}</code>
+            <button
+              type="button"
+              title={t('configItemRemove', { Number: String(index + 1) })}
+              aria-label={`${t('configItemRemove', { Number: String(index + 1) })} · ${name}`}
+              onClick={() => context.remove(['Variables', index])}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4 4l8 8M12 4l-8 8" />
+              </svg>
+            </button>
+          </span>
+        ))}
+        {undeclared.map((name) => (
+          <button
+            key={name}
+            type="button"
+            className="prompt-variable undeclared"
+            title={t('promptDeclareVariable', { Name: name })}
+            onClick={() => declare(name)}
+          >
+            <code>{`{{${name}}}`}</code>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 3.5v9M3.5 8h9" />
+            </svg>
+          </button>
+        ))}
+        <Menu
+          icon="plus"
+          panel
+          label={t('promptAddVariable')}
+          className="prompt-variable-add"
+          content={<VariableForm declared={declared} add={declare} t={t} />}
+        />
+      </div>
+    </section>
   );
 }
 
 export function promptSelection(prompt: Data, current?: Data) {
   const language =
-    typeof current?.language === 'string' && object(prompt.variants)
-      ? Object.keys(prompt.variants).find((tag) => tag.toLowerCase() === String(current.language).toLowerCase())
+    typeof current?.Language === 'string' && object(prompt.Variants)
+      ? Object.keys(prompt.Variants).find((tag) => tag.toLowerCase() === String(current.Language).toLowerCase())
       : undefined;
-  return { id: prompt.id, revision: prompt.revision, ...(language ? { language } : {}) };
+  return { Id: prompt.Id, ...(language ? { Language: language } : {}) };
 }
 
 export function PromptLanguageChoice({ context, path, reference }: { context: Context; path: Path; reference?: Data }) {
   if (!reference) return null;
-  const versions = context.catalog.configs.prompts.filter((p) => p.id === reference.id);
-  const prompt = versions.find((p) => p.revision === reference.revision);
-  const tags = object(prompt?.variants) ? Object.keys(prompt.variants) : [];
-  const language = tags.find((tag) => tag.toLowerCase() === String(reference.language ?? '').toLowerCase());
+  // A reference names its prompt by ID and follows its newest revision.
+  const prompt = context.catalog.configs.Prompts.filter((p) => p.Id === reference.Id).reduce<Data | undefined>(
+    (a, p) => (!a || Number(p.Revision) > Number(a.Revision) ? p : a),
+    undefined,
+  );
+  const tags = object(prompt?.Variants) ? Object.keys(prompt.Variants) : [];
+  const language = tags.find((tag) => tag.toLowerCase() === String(reference.Language ?? '').toLowerCase());
   return (
     <>
-      {versions.length > 1 && (
-        <label>
-          {context.t('columnVersion')}
-          <Select
-            value={String(reference.revision)}
-            onChange={(e) => {
-              const next = versions.find((p) => String(p.revision) === e.target.value);
-              if (next) context.set(path, promptSelection(next, reference));
-            }}
-          >
-            {versions.map((p) => (
-              <option key={String(p.revision)}>{String(p.revision)}</option>
-            ))}
-          </Select>
-        </label>
-      )}
       {tags.length > 0 && (
         <label>
-          {context.t('language')}
+          {context.t('promptLanguage')}
           <Select
             value={language ?? ''}
             aria-invalid={!language}
-            onChange={(event) => context.set([...path, 'language'], event.target.value)}
+            onChange={(event) => context.set([...path, 'Language'], event.target.value)}
           >
             <option value="" disabled>
               {context.t('promptSelectLanguage')}
             </option>
             {tags.map((tag) => (
-              <option key={tag}>{tag}</option>
+              <option key={tag} value={tag}>
+                <LanguageLabel tag={tag} />
+              </option>
             ))}
           </Select>
         </label>

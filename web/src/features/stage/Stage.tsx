@@ -22,28 +22,28 @@ function unitsHigh(rows: readonly string[], detailed: boolean): number {
 function Picture({ figure, sky }: { figure: Figure; sky: Hours }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [shown, setShown] = useState(0);
-  const frame = figure.frames[shown] ?? figure.frames[0];
-  const stands = figure.place === 'horizon';
-  const wide = Math.max(...figure.frames.map((each) => each.rows[0]?.length ?? 0));
-  const high = Math.max(...figure.frames.map((each) => unitsHigh(each.rows, each.detailed)));
+  const frame = figure.Frames[shown] ?? figure.Frames[0];
+  const stands = figure.Place === 'Horizon';
+  const wide = Math.max(...figure.Frames.map((each) => each.Rows[0]?.length ?? 0));
+  const high = Math.max(...figure.Frames.map((each) => unitsHigh(each.Rows, each.Detailed)));
   const columns = wide + MARGIN * 2;
   const rows = high + MARGIN + (stands ? 0 : MARGIN);
   useEffect(() => {
-    if (!frame || frame.seconds <= 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const timer = setTimeout(() => setShown((shown + 1) % figure.frames.length), frame.seconds * 1000);
+    if (!frame || frame.Seconds <= 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = setTimeout(() => setShown((shown + 1) % figure.Frames.length), frame.Seconds * 1000);
     return () => clearTimeout(timer);
   }, [figure, frame, shown]);
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
     if (!context || !frame) return;
-    const back = cast.skies[sky];
+    const back = cast.Skies[sky];
     context.fillStyle = `rgb(${back.join(' ')})`;
     context.fillRect(0, 0, columns * DRAWN, rows * DRAWN);
-    const step = frame.detailed ? 1 : 2;
-    const height = unitsHigh(frame.rows, frame.detailed);
-    const left = MARGIN + Math.floor((wide - (frame.rows[0]?.length ?? 0)) / 2);
+    const step = frame.Detailed ? 1 : 2;
+    const height = unitsHigh(frame.Rows, frame.Detailed);
+    const left = MARGIN + Math.floor((wide - (frame.Rows[0]?.length ?? 0)) / 2);
     const top = MARGIN + (stands ? high - height : Math.floor((high - height) / 2));
-    frame.rows.forEach((row, y) => {
+    frame.Rows.forEach((row, y) => {
       [...row].forEach((pixel, x) => {
         const colour = pixel === '.' ? null : toned(cast, pixel, back);
         if (!colour) return;
@@ -52,7 +52,7 @@ function Picture({ figure, sky }: { figure: Figure; sky: Hours }) {
       });
     });
     if (stands) {
-      context.fillStyle = `rgb(${cast.line.join(' ')})`;
+      context.fillStyle = `rgb(${cast.Line.join(' ')})`;
       context.fillRect(0, rows * DRAWN - 1, columns * DRAWN, 1);
     }
   }, [frame, sky, columns, rows, wide, high, stands]);
@@ -110,26 +110,26 @@ function FigureInspector({
       }}
     >
       <div className="section-head">
-        <h2 id="figure-name">{t('stageElementName', { element: figure.name })}</h2>
+        <h2 id="figure-name">{t('stageElementName', { Element: figure.Name })}</h2>
         <button type="button" onClick={dismiss} aria-label={t('workbenchClosePane')} title={t('workbenchClosePane')}>
           ×
         </button>
       </div>
-      <div className="stage-picture" style={{ backgroundColor: `rgb(${cast.skies[sky].join(' ')})` }}>
+      <div className="stage-picture" style={{ backgroundColor: `rgb(${cast.Skies[sky].join(' ')})` }}>
         <Picture figure={figure} sky={sky} />
       </div>
-      <code>{figure.name}</code>
+      <code>{figure.Name}</code>
       <dl>
         <dt>{t('columnStagePlace')}</dt>
         <dd>
-          {t('stagePlace', { place: figure.place })} · {t('stageMotion', { motion: figure.motion })}
+          {t('stagePlace', { Place: figure.Place })} · {t('stageMotion', { Motion: figure.Motion })}
         </dd>
         <dt>{t('columnStageGroup')}</dt>
-        <dd>{t('stageGroup', { group: figure.group })}</dd>
+        <dd>{t('stageGroup', { Group: figure.Group })}</dd>
         <dt>{t('columnStageTime')}</dt>
-        <dd>{t('stageTime', { time: figure.time })}</dd>
+        <dd>{t('stageTime', { Time: figure.Time })}</dd>
         <dt>{t('columnStageChance')}</dt>
-        <dd>{t('stageChance', { day: day ?? '0', twilight: twilight ?? '0', night: night ?? '0' })}</dd>
+        <dd>{t('stageChance', { Day: day ?? '0', Twilight: twilight ?? '0', Night: night ?? '0' })}</dd>
       </dl>
     </dialog>
   );
@@ -145,14 +145,14 @@ export function Stage({ api, t, report }: { api: Api; t: Translate; report: (err
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<'gallery' | 'settings'>('gallery');
   const [inspected, inspect] = useState<Figure | null>(null);
-  const [sky, setSky] = useState<Hours>('night');
+  const [sky, setSky] = useState<Hours>('Night');
   const mounted = useRef(true);
   const working = useRef(false);
-  const canWrite = api.holds('configuration:write');
+  const canWrite = api.holds('Configuration:Write');
 
   function adopt(value: StageSettings) {
     setStored(value);
-    setDraft({ without: value.without, maxObjects: value.maxObjects, emptyPercent: value.emptyPercent });
+    setDraft({ Without: value.Without, MaxObjects: value.MaxObjects, EmptyPercent: value.EmptyPercent });
   }
   async function run(action: () => Promise<void>) {
     if (working.current) return;
@@ -176,10 +176,10 @@ export function Stage({ api, t, report }: { api: Api; t: Translate; report: (err
   const save = () =>
     run(async () => {
       if (!stored || !draft) return;
-      const result = await publish(api, stored.version, draft);
+      const result = await publish(api, stored.Version, draft);
       if (!mounted.current) return;
       toast(
-        t(result.conflict ? 'stageConflict' : 'stageSaved', { version: String(result.stored.version) }),
+        t(result.conflict ? 'stageConflict' : 'stageSaved', { Version: String(result.stored.Version) }),
         result.conflict ? 'wait' : 'good',
       );
       adopt(result.stored);
@@ -192,10 +192,10 @@ export function Stage({ api, t, report }: { api: Api; t: Translate; report: (err
     };
   }, [api]);
 
-  const away = new Set(draft?.without ?? []);
+  const away = new Set(draft?.Without ?? []);
   const dirty = Boolean(stored && draft && !sameDraft(stored, draft));
   const locked = !canWrite || busy || !draft;
-  const strangers = unknownNames(cast, draft?.without ?? []);
+  const strangers = unknownNames(cast, draft?.Without ?? []);
   const witch = witchChances(cast, away);
   const change = (next: Partial<Draft>) => {
     setDraft((current) => (current ? { ...current, ...next } : current));
@@ -232,7 +232,7 @@ export function Stage({ api, t, report }: { api: Api; t: Translate; report: (err
         </div>
       </section>
       <section className="stage-options" hidden={view !== 'settings'}>
-        {stored && <p>{t('stageVersion', { version: String(stored.version) })}</p>}
+        {stored && <p>{t('stageVersion', { Version: String(stored.Version) })}</p>}
 
         {draft && (
           <div className="stage-limits">
@@ -241,12 +241,12 @@ export function Stage({ api, t, report }: { api: Api; t: Translate; report: (err
               <input
                 type="number"
                 min={0}
-                max={cast.limits.mostObjects}
-                value={draft.maxObjects}
+                max={cast.Limits.MostObjects}
+                value={draft.MaxObjects}
                 disabled={locked}
                 onChange={(event) => {
-                  const value = within(event.target.value, cast.limits.mostObjects);
-                  if (value !== null) change({ maxObjects: value });
+                  const value = within(event.target.value, cast.Limits.MostObjects);
+                  if (value !== null) change({ MaxObjects: value });
                 }}
               />
             </label>
@@ -255,20 +255,20 @@ export function Stage({ api, t, report }: { api: Api; t: Translate; report: (err
               <input
                 type="number"
                 min={0}
-                max={cast.limits.mostPercent}
-                value={draft.emptyPercent}
+                max={cast.Limits.MostPercent}
+                value={draft.EmptyPercent}
                 disabled={locked}
                 onChange={(event) => {
-                  const value = within(event.target.value, cast.limits.mostPercent);
-                  if (value !== null) change({ emptyPercent: value });
+                  const value = within(event.target.value, cast.Limits.MostPercent);
+                  if (value !== null) change({ EmptyPercent: value });
                 }}
               />
             </label>
           </div>
         )}
-        <p>{t('stageCasting', { minutes: String(cast.sceneSeconds / 60) })}</p>
-        <p>{t('stageWitchChance', { halloween: percent(witch.halloween), walpurgis: percent(witch.walpurgis) })}</p>
-        {strangers.length > 0 && <p>{t('stageUnknownNames', { names: strangers.join(', ') })}</p>}
+        <p>{t('stageCasting', { Minutes: String(cast.SceneSeconds / 60) })}</p>
+        <p>{t('stageWitchChance', { Halloween: percent(witch.Halloween), Walpurgis: percent(witch.Walpurgis) })}</p>
+        {strangers.length > 0 && <p>{t('stageUnknownNames', { Names: strangers.join(', ') })}</p>}
       </section>
       <section hidden={view !== 'gallery'}>
         <div className="stage-skies" role="group" aria-label={t('stageSkyChoice')}>
@@ -280,18 +280,18 @@ export function Stage({ api, t, report }: { api: Api; t: Translate; report: (err
               aria-pressed={sky === hours}
               onClick={() => setSky(hours)}
             >
-              {t('stageHours', { hours })}
+              {t('stageHours', { Hours: hours })}
             </button>
           ))}
         </div>
         <div className="stage-cast">
-          {cast.figures.map((figure) => {
-            const title = t('stageElementName', { element: figure.name });
+          {cast.Figures.map((figure) => {
+            const title = t('stageElementName', { Element: figure.Name });
 
             return (
-              <article className={away.has(figure.name) ? 'stage-figure away' : 'stage-figure'} key={figure.name}>
+              <article className={away.has(figure.Name) ? 'stage-figure away' : 'stage-figure'} key={figure.Name}>
                 <button className="figure-open" type="button" aria-haspopup="dialog" onClick={() => inspect(figure)}>
-                  <span className="stage-picture" style={{ backgroundColor: `rgb(${cast.skies[sky].join(' ')})` }}>
+                  <span className="stage-picture" style={{ backgroundColor: `rgb(${cast.Skies[sky].join(' ')})` }}>
                     <Picture figure={figure} sky={sky} />
                   </span>
                   <span className="figure-caption">{title}</span>
@@ -299,13 +299,13 @@ export function Stage({ api, t, report }: { api: Api; t: Translate; report: (err
                 <label>
                   <input
                     type="checkbox"
-                    checked={!away.has(figure.name)}
+                    checked={!away.has(figure.Name)}
                     disabled={locked}
                     onChange={(event) =>
-                      draft && change({ without: switched(cast, draft.without, figure.name, event.target.checked) })
+                      draft && change({ Without: switched(cast, draft.Without, figure.Name, event.target.checked) })
                     }
                   />
-                  <span className="sr-only">{t('stageEnableFigure', { element: title })}</span>
+                  <span className="sr-only">{t('stageEnableFigure', { Element: title })}</span>
                 </label>
               </article>
             );

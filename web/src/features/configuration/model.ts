@@ -8,11 +8,11 @@ const profileNames: Record<
   string,
   'profileAgent' | 'profileCandidates' | 'profileNativeTools' | 'profileMedia' | 'profileBackground'
 > = {
-  agent: 'profileAgent',
-  candidates: 'profileCandidates',
-  nativeTools: 'profileNativeTools',
-  media: 'profileMedia',
-  background: 'profileBackground',
+  Agent: 'profileAgent',
+  Candidates: 'profileCandidates',
+  NativeTools: 'profileNativeTools',
+  Media: 'profileMedia',
+  Background: 'profileBackground',
 };
 /** The execution profiles a driver can implement. */
 export const knownProfiles = Object.keys(profileNames);
@@ -24,23 +24,23 @@ export function profileName(t: Translate, profile: string): string {
 
 /** Resolve the explicit instance revision; never infer the API from a model name. */
 export function modelDriver(kind: Kind, body: Data, catalog: Catalog): DriverManifest | undefined {
-  let id = body.driver;
-  if (kind === 'bindings' && object(body.instance)) {
-    const ref = body.instance;
-    id = catalog.configs.instances.find((i) => i.id === ref.id && i.revision === ref.revision)?.driver;
-  } else if (kind !== 'instances') return undefined;
+  let id = body.Driver;
+  if (kind === 'Bindings' && object(body.Instance)) {
+    const ref = body.Instance;
+    id = catalog.configs.Instances.find((i) => i.Id === ref.Id && i.Revision === ref.Revision)?.Driver;
+  } else if (kind !== 'Instances') return undefined;
   if (typeof id !== 'string') return undefined;
-  return catalog.drivers.find((driver) => driver.id === id);
+  return catalog.drivers.find((driver) => driver.Id === id);
 }
 export function layerPath(kind: Kind): Path | undefined {
-  return kind === 'bindings' ? ['recipe'] : kind === 'instances' ? ['modelDefaults'] : undefined;
+  return kind === 'Bindings' ? ['Recipe'] : kind === 'Instances' ? ['ModelDefaults'] : undefined;
 }
 export function aliasCatalog(kind: Kind, body: Data, catalog: Catalog): ModelParameterCatalog | undefined {
   const path = layerPath(kind),
     layer = path ? at(body, path) : undefined,
-    parameters = modelDriver(kind, body, catalog)?.modelRecipes?.catalog;
+    parameters = modelDriver(kind, body, catalog)?.ModelRecipes?.Catalog;
   // Aliases saved against another catalog stay as written; editing them records the current catalog.
-  return parameters && object(layer) && (layer.catalogRevision ?? parameters.revision) === parameters.revision
+  return parameters && object(layer) && (layer.CatalogRevision ?? parameters.Revision) === parameters.Revision
     ? parameters
     : undefined;
 }
@@ -50,13 +50,13 @@ export function catalogPin(
   body: Data,
   catalog: Catalog,
   path: Path,
-): { path: Path; value: ModelParameterCatalog['revision'] } | undefined {
+): { path: Path; value: ModelParameterCatalog['Revision'] } | undefined {
   const layer = layerPath(kind);
-  if (!layer || path.length < 2 || path[0] !== layer[0] || path[1] !== 'aliases') return undefined;
-  const parameters = modelDriver(kind, body, catalog)?.modelRecipes?.catalog;
+  if (!layer || path.length < 2 || path[0] !== layer[0] || path[1] !== 'Aliases') return undefined;
+  const parameters = modelDriver(kind, body, catalog)?.ModelRecipes?.Catalog;
   const current = at(body, layer);
-  if (!parameters || (object(current) && current.catalogRevision === parameters.revision)) return undefined;
-  return { path: [...layer, 'catalogRevision'], value: parameters.revision };
+  if (!parameters || (object(current) && current.CatalogRevision === parameters.Revision)) return undefined;
+  return { path: [...layer, 'CatalogRevision'], value: parameters.Revision };
 }
 /** Catalog ranges and enums are suggestions, not a native API whitelist. */
 export function aliasSchema(rule: unknown): Schema {
@@ -91,8 +91,8 @@ export function aliasSchema(rule: unknown): Schema {
 }
 export function modelSchema(kind: Kind, body: Data, catalog: Catalog, path: Path): Schema | undefined {
   const layer = layerPath(kind);
-  if (layer && path.length === 2 && path[0] === layer[0] && path[1] === 'aliases') {
-    const rules = aliasCatalog(kind, body, catalog)?.parameters;
+  if (layer && path.length === 2 && path[0] === layer[0] && path[1] === 'Aliases') {
+    const rules = aliasCatalog(kind, body, catalog)?.Parameters;
     return {
       type: 'object',
       properties: rules ? Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, aliasSchema(rule)])) : {},
@@ -101,16 +101,16 @@ export function modelSchema(kind: Kind, body: Data, catalog: Catalog, path: Path
   }
   // Native JSON is independent of the alias form catalog, including future keys.
   if (
-    modelDriver(kind, body, catalog)?.modelRecipes &&
-    ((kind === 'bindings' && path.length === 1 && path[0] === 'parameters') ||
-      (kind === 'instances' && path.length === 2 && path[0] === 'modelDefaults' && path[1] === 'parameters'))
+    modelDriver(kind, body, catalog)?.ModelRecipes &&
+    ((kind === 'Bindings' && path.length === 1 && path[0] === 'Parameters') ||
+      (kind === 'Instances' && path.length === 2 && path[0] === 'ModelDefaults' && path[1] === 'Parameters'))
   )
     return {};
   return undefined;
 }
 export function aliasRule(kind: Kind, body: Data, catalog: Catalog, path: Path): unknown {
   const layer = layerPath(kind);
-  return layer && path.length === 3 && path[0] === layer[0] && path[1] === 'aliases' && typeof path[2] === 'string'
-    ? aliasCatalog(kind, body, catalog)?.parameters[path[2]]
+  return layer && path.length === 3 && path[0] === layer[0] && path[1] === 'Aliases' && typeof path[2] === 'string'
+    ? aliasCatalog(kind, body, catalog)?.Parameters[path[2]]
     : undefined;
 }

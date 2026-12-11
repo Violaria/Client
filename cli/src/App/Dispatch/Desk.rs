@@ -6,18 +6,18 @@ use super::{
     ProjectPlugins,
 };
 use crate::{
+    App::State::{ConfigHome, StateHome},
     Locale,
-    App::State::{configHome, stateHome},
     Messages::Message as M,
-    Present::{self, Role, Text, dim, plain, span},
+    Present::{self, Dim, Plain, Role, Span, Text},
     Transport::{Failure, Result},
 };
-use ArmillaryProject::{Project, FolderWorkspace::Folder};
+use ArmillaryProject::{FolderWorkspace::Folder, Project};
 use serde_json::{Value, json};
 use std::path::Path;
 
 /// The commands, as the interface suggests them.
-pub(crate) const COMMANDS: [(&str, M<'static>); 12] = [
+pub(crate) const Commands: [(&str, M<'static>); 12] = [
     ("/diff", M::DeskDifference),
     ("/rewind", M::DeskRewind),
     ("/files", M::DeskFiles),
@@ -33,221 +33,221 @@ pub(crate) const COMMANDS: [(&str, M<'static>); 12] = [
 ];
 
 /// The operator's companion, as it greets them.
-pub(crate) fn greeting() -> Option<String> {
-    let home = stateHome().ok()?;
+pub(crate) fn Greeting() -> Option<String> {
+    let Home = StateHome().ok()?;
     // A companion that cannot be read stays away.
-    ProjectBuddy::greeting(&home).ok().flatten()
+    ProjectBuddy::Greeting(&Home).ok().flatten()
 }
 /// One turn of the Session shown: what the person wrote and what it changed.
 pub(crate) struct Turn {
-    pub text: String,
+    pub Text: String,
     /// The calls that changed files, with the paths.
-    pub changes: Vec<(String, String)>,
+    pub Changes: Vec<(String, String)>,
     /// The files that were read or changed.
-    pub files: Vec<String>,
+    pub Files: Vec<String>,
 }
 /// The turns of a Session, oldest first.
-pub(crate) fn turns(snapshot: Option<&Value>) -> Vec<Turn> {
-    let mut turns: Vec<Turn> = Vec::new();
-    let messages = snapshot.and_then(|snapshot| snapshot["messages"].as_array());
-    for message in messages.into_iter().flatten() {
-        let blocks = message["blocks"].as_array().into_iter().flatten();
-        if message["role"] == "user" {
-            turns.push(Turn {
-                text: blocks
-                    .filter_map(|block| block["text"].as_str())
+pub(crate) fn Turns(Snapshot: Option<&Value>) -> Vec<Turn> {
+    let mut Turns: Vec<Turn> = Vec::new();
+    let Messages = Snapshot.and_then(|Snapshot| Snapshot["Messages"].as_array());
+    for Message in Messages.into_iter().flatten() {
+        let Blocks = Message["Blocks"].as_array().into_iter().flatten();
+        if Message["Role"] == "User" {
+            Turns.push(Turn {
+                Text: Blocks
+                    .filter_map(|Block| Block["Text"].as_str())
                     .flat_map(str::lines)
                     .next()
                     .unwrap_or_default()
                     .to_owned(),
-                changes: Vec::new(),
-                files: Vec::new(),
+                Changes: Vec::new(),
+                Files: Vec::new(),
             });
             continue;
         }
-        let Some(turn) = turns.last_mut() else {
+        let Some(Turn) = Turns.last_mut() else {
             continue;
         };
-        for call in blocks.map(|block| &block["toolCall"]) {
-            let (Some(id), Some(name), Some(path)) = (
-                call["id"].as_str(),
-                call["name"].as_str(),
-                call["arguments"]["path"].as_str(),
+        for Call in Blocks.map(|Block| &Block["ToolCall"]) {
+            let (Some(Id), Some(Name), Some(Path)) = (
+                Call["Id"].as_str(),
+                Call["Name"].as_str(),
+                Call["Arguments"]["Path"].as_str(),
             ) else {
                 continue;
             };
-            let changes = matches!(name, "Write" | "Edit" | "NotebookEdit");
-            if changes {
-                turn.changes.push((id.into(), path.into()));
+            let Changes = matches!(Name, "Write" | "Edit" | "NotebookEdit");
+            if Changes {
+                Turn.Changes.push((Id.into(), Path.into()));
             }
-            if changes || matches!(name, "Read" | "InspectFile") {
-                turn.files.push(path.into());
+            if Changes || matches!(Name, "Read" | "InspectFile") {
+                Turn.Files.push(Path.into());
             }
         }
     }
-    turns
+    Turns
 }
 /// Takes back the file changes of the last turns, or lists the turns that changed files.
-fn rewind(path: &str, words: &[&str], turns: &[Turn]) -> Result<Value> {
-    let failed = |error: std::io::Error| Failure::new("folder.rewind", error.to_string());
-    let count = match words {
+fn Rewind(Path: &str, Words: &[&str], Turns: &[Turn]) -> Result<Value> {
+    let Failed = |Error: std::io::Error| Failure::New("Folder.Rewind", Error.to_string());
+    let Count = match Words {
         [] => {
-            return Ok(json!({"turns":turns
+            return Ok(json!({"Turns":Turns
                 .iter()
                 .rev()
                 .enumerate()
-                .filter(|(_, turn)| !turn.changes.is_empty())
-                .map(|(index, turn)| {
-                    let mut paths: Vec<_> = turn.changes.iter().map(|(_, path)| path).collect();
-                    paths.sort();
-                    paths.dedup();
-                    json!({"count":index + 1,"text":turn.text,"paths":paths})
+                .filter(|(_, Turn)| !Turn.Changes.is_empty())
+                .map(|(Index, Turn)| {
+                    let mut Paths: Vec<_> = Turn.Changes.iter().map(|(_, Path)| Path).collect();
+                    Paths.sort();
+                    Paths.dedup();
+                    json!({"Count":Index + 1,"Text":Turn.Text,"Paths":Paths})
                 })
                 .collect::<Vec<_>>()}));
         }
-        [count] => count.parse::<usize>().ok().filter(|count| *count > 0),
+        [Count] => Count.parse::<usize>().ok().filter(|Count| *Count > 0),
         _ => None,
     }
-    .ok_or_else(|| Failure::new("argument.invalid", "Usage: /rewind [TURNS]"))?;
-    let calls: Vec<_> = turns[turns.len().saturating_sub(count)..]
+    .ok_or_else(|| Failure::New("Argument.Invalid", "Usage: /rewind [TURNS]"))?;
+    let Calls: Vec<_> = Turns[Turns.len().saturating_sub(Count)..]
         .iter()
-        .flat_map(|turn| turn.changes.iter().map(|(call, _)| call.clone()))
+        .flat_map(|Turn| Turn.Changes.iter().map(|(Call, _)| Call.clone()))
         .collect();
-    let state = stateHome()?;
-    let restored = Folder::open(Path::new(path))
-        .and_then(|folder| folder.rewind(&state, &calls))
-        .map_err(failed)?;
-    Ok(json!({ "restored": restored }))
+    let State = StateHome()?;
+    let Restored = Folder::Open(Path::new(Path))
+        .and_then(|Folder| Folder.Rewind(&State, &Calls))
+        .map_err(Failed)?;
+    Ok(json!({ "Restored": Restored }))
 }
 
 /// What a command came to: `{"message"}` for the model, `{"shown"}` for the
 /// person, or nothing when the folder has no such command.
-pub(crate) async fn run(
-    server: &str,
-    path: &str,
-    line: &str,
-    turns: &[Turn],
+pub(crate) async fn Run(
+    Server: &str,
+    Path: &str,
+    Line: &str,
+    Turns: &[Turn],
 ) -> Result<Option<Value>> {
-    let failed = |error: std::io::Error| Failure::new("folder.command", error.to_string());
-    let (name, rest) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
-    let rest = rest.trim();
-    let words: Vec<_> = rest.split_whitespace().collect();
-    let mut project = Project::open(Path::new(path)).map_err(failed)?;
-    project.loadSkills(&configHome()?);
-    if let Some(texts) = project.prompt(name, rest).await.map_err(failed)? {
-        return Ok(Some(json!({"message":texts.join("\n\n")})));
+    let Failed = |Error: std::io::Error| Failure::New("Folder.Command", Error.to_string());
+    let (Name, Rest) = Line.split_once(char::is_whitespace).unwrap_or((Line, ""));
+    let Rest = Rest.trim();
+    let Words: Vec<_> = Rest.split_whitespace().collect();
+    let mut Project = Project::Open(Path::new(Path)).map_err(Failed)?;
+    Project.LoadSkills(&ConfigHome()?);
+    if let Some(Texts) = Project.Prompt(Name, Rest).await.map_err(Failed)? {
+        return Ok(Some(json!({"Message":Texts.join("\n\n")})));
     }
-    let shown = match name {
+    let Shown = match Name {
         "/diff" => {
-            let mut args = vec!["diff", "--no-color", "--no-ext-diff"];
-            if words.is_empty() {
-                args.push("HEAD");
+            let mut Args = vec!["diff", "--no-color", "--no-ext-diff"];
+            if Words.is_empty() {
+                Args.push("HEAD");
             }
-            args.extend(&words);
-            json!({"difference":project.git(&args).await.map_err(failed)?})
+            Args.extend(&Words);
+            json!({"Difference":Project.Git(&Args).await.map_err(Failed)?})
         }
-        "/rewind" => rewind(path, &words, turns)?,
+        "/rewind" => Rewind(Path, &Words, Turns)?,
         "/files" => {
-            let mut files: Vec<_> = turns.iter().flat_map(|turn| &turn.files).collect();
-            files.sort();
-            files.dedup();
-            json!({ "files": files })
+            let mut Files: Vec<_> = Turns.iter().flat_map(|Turn| &Turn.Files).collect();
+            Files.sort();
+            Files.dedup();
+            json!({ "Files": Files })
         }
-        "/torch" => json!({"record":project.torch().await.map_err(failed)?}),
-        "/buddy" => json!({"record":ProjectBuddy::command(&stateHome()?, &words).map_err(failed)?}),
-        "/plugin" => json!({"plugins":ProjectPlugins::command(&words).await?}),
-        "/ide" if words.first() == Some(&"install") => {
-            let program = words.get(1).copied().unwrap_or("code");
-            ProjectEditor::install(server, program).await?;
-            json!({"installed":program})
+        "/torch" => json!({"Record":Project.Torch().await.map_err(Failed)?}),
+        "/buddy" => json!({"Record":ProjectBuddy::Command(&StateHome()?, &Words).map_err(Failed)?}),
+        "/plugin" => json!({"Plugins":ProjectPlugins::Command(&Words).await?}),
+        "/ide" if Words.first() == Some(&"Install") => {
+            let Program = Words.get(1).copied().unwrap_or("Code");
+            ProjectEditor::Install(Server, Program).await?;
+            json!({"Installed":Program})
         }
-        "/ide" if words.first() == Some(&"open") && words.len() > 1 => {
-            let place = rest["open".len()..].trim();
-            let (file, at) = match place.rsplit_once(':') {
-                Some((file, line)) if line.parse::<u64>().is_ok() => (file, line.parse().ok()),
-                _ => (place, None),
+        "/ide" if Words.first() == Some(&"Open") && Words.len() > 1 => {
+            let Place = Rest["Open".len()..].trim();
+            let (File, At) = match Place.rsplit_once(':') {
+                Some((File, Line)) if Line.parse::<u64>().is_ok() => (File, Line.parse().ok()),
+                _ => (Place, None),
             };
-            let editors = Editor::around(&project.root).await?;
-            let editor = editors.first().ok_or_else(|| {
-                Failure::new("project.failed", "No editor holds this folder open")
+            let Editors = Editor::Around(&Project.Root).await?;
+            let Editor = Editors.first().ok_or_else(|| {
+                Failure::New("Project.Failed", "No editor holds this folder open")
             })?;
-            editor.open(&project.root.join(file), at).await?;
-            json!({"opened":editor.editor})
+            Editor.Open(&Project.Root.join(File), At).await?;
+            json!({"Opened":Editor.Editor})
         }
         "/ide" => {
-            let editors = Editor::around(&project.root).await?;
-            json!({"editors":editors.iter().map(|editor| &editor.editor).collect::<Vec<_>>()})
+            let Editors = Editor::Around(&Project.Root).await?;
+            json!({"Editors":Editors.iter().map(|Editor| &Editor.Editor).collect::<Vec<_>>()})
         }
         _ => return Ok(None),
     };
-    Ok(Some(json!({ "shown": shown })))
+    Ok(Some(json!({ "Shown": Shown })))
 }
 
 /// What a command shows, laid out.
-pub(crate) fn page(locale: &Locale, shown: &Value) -> Text {
-    let mut text = Text::default();
-    if let Some(difference) = shown["difference"].as_str() {
-        if difference.is_empty() {
-            text.row(vec![dim(locale.t(M::ProjectNoDifference))]);
+pub(crate) fn Page(Locale: &Locale, Shown: &Value) -> Text {
+    let mut Text = Text::default();
+    if let Some(Difference) = Shown["Difference"].as_str() {
+        if Difference.is_empty() {
+            Text.Row(vec![Dim(Locale.T(M::ProjectNoDifference))]);
         }
-        for line in difference.lines() {
-            let role = match line.as_bytes().first() {
-                _ if line.starts_with("+++") || line.starts_with("---") => Role::Strong,
+        for Line in Difference.lines() {
+            let Role = match Line.as_bytes().first() {
+                _ if Line.starts_with("+++") || Line.starts_with("---") => Role::Strong,
                 Some(b'+') => Role::Good,
                 Some(b'-') => Role::Bad,
                 Some(b'@') => Role::Accent,
                 _ => Role::Plain,
             };
-            text.row(vec![span(line, role)]);
+            Text.Row(vec![Span(Line, Role)]);
         }
-    } else if let Some(editors) = shown["editors"].as_array() {
-        if editors.is_empty() {
-            text.row(vec![dim(locale.t(M::ProjectNoEditor))]);
-            text.row(vec![span("/ide install", Role::Accent)]);
+    } else if let Some(Editors) = Shown["Editors"].as_array() {
+        if Editors.is_empty() {
+            Text.Row(vec![Dim(Locale.T(M::ProjectNoEditor))]);
+            Text.Row(vec![Span("/ide Install", Role::Accent)]);
         }
-        for editor in editors.iter().filter_map(Value::as_str) {
-            text.row(vec![plain(editor)]);
+        for Editor in Editors.iter().filter_map(Value::as_str) {
+            Text.Row(vec![Plain(Editor)]);
         }
-    } else if let Some(editor) = shown["opened"].as_str() {
-        text.row(vec![plain(locale.t(M::DeskOpened { editor }))]);
-    } else if shown["installed"].is_string() {
-        text.row(vec![plain(locale.t(M::ProjectEditorInstalled))]);
-    } else if let Some(files) = shown["files"].as_array() {
-        if files.is_empty() {
-            text.row(vec![dim(locale.t(M::DeskNoFiles))]);
+    } else if let Some(Editor) = Shown["Opened"].as_str() {
+        Text.Row(vec![Plain(Locale.T(M::DeskOpened { Editor }))]);
+    } else if Shown["Installed"].is_string() {
+        Text.Row(vec![Plain(Locale.T(M::ProjectEditorInstalled))]);
+    } else if let Some(Files) = Shown["Files"].as_array() {
+        if Files.is_empty() {
+            Text.Row(vec![Dim(Locale.T(M::DeskNoFiles))]);
         }
-        for file in files.iter().filter_map(Value::as_str) {
-            text.row(vec![plain(file)]);
+        for File in Files.iter().filter_map(Value::as_str) {
+            Text.Row(vec![Plain(File)]);
         }
-    } else if let Some(turns) = shown["turns"].as_array() {
-        if turns.is_empty() {
-            text.row(vec![dim(locale.t(M::DeskNoChanges))]);
+    } else if let Some(Turns) = Shown["Turns"].as_array() {
+        if Turns.is_empty() {
+            Text.Row(vec![Dim(Locale.T(M::DeskNoChanges))]);
         }
-        for turn in turns {
-            text.row(vec![
-                span(format!("/rewind {}", turn["count"]), Role::Accent),
-                plain(format!("  {}", turn["text"].as_str().unwrap_or_default())),
+        for Turn in Turns {
+            Text.Row(vec![
+                Span(format!("/rewind {}", Turn["Count"]), Role::Accent),
+                Plain(format!("  {}", Turn["Text"].as_str().unwrap_or_default())),
             ]);
-            for path in turn["paths"].as_array().into_iter().flatten() {
-                text.row(vec![dim(format!(
+            for Path in Turn["Paths"].as_array().into_iter().flatten() {
+                Text.Row(vec![Dim(format!(
                     "  {}",
-                    path.as_str().unwrap_or_default()
+                    Path.as_str().unwrap_or_default()
                 ))]);
             }
         }
-    } else if let Some(restored) = shown["restored"].as_array() {
-        text.row(vec![plain(locale.t(if restored.is_empty() {
+    } else if let Some(Restored) = Shown["Restored"].as_array() {
+        Text.Row(vec![Plain(Locale.T(if Restored.is_empty() {
             M::DeskNoChanges
         } else {
             M::DeskRestored
         }))]);
-        for path in restored.iter().filter_map(Value::as_str) {
-            text.row(vec![dim(format!("  {path}"))]);
+        for Path in Restored.iter().filter_map(Value::as_str) {
+            Text.Row(vec![Dim(format!("  {Path}"))]);
         }
-    } else if shown["plugins"].is_array() {
-        text = ProjectPlugins::shown(locale, &shown["plugins"]);
+    } else if Shown["Plugins"].is_array() {
+        Text = ProjectPlugins::Shown(Locale, &Shown["Plugins"]);
     } else {
-        text = Present::record(&shown["record"]);
+        Text = Present::Record(&Shown["Record"]);
     }
-    text
+    Text
 }

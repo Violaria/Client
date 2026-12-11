@@ -1,9 +1,8 @@
 //! The plugins of project conversations. They are this client's own; no Host is contacted.
 use crate::{
-    Locale,
-    App::{Arguments::value, Commands::PluginOperation, State::configHome},
-    Output,
-    Present::{self, Role, Text, dim, plain, span},
+    App::{Arguments::Value, Commands::PluginOperation, State::ConfigHome},
+    Locale, Output,
+    Present::{self, Dim, Plain, Role, Span, Text},
     Transport::{Failure, Result},
 };
 use ArmillaryProject::ProjectPlugins::{self, Plugins};
@@ -11,113 +10,113 @@ use clap::ArgMatches;
 use serde_json::Value;
 use std::path::Path;
 
-fn fault(error: impl std::fmt::Display) -> Failure {
-    Failure::new("project.plugin", error.to_string())
+fn Fault(Error: impl std::fmt::Display) -> Failure {
+    Failure::New("Project.Plugin", Error.to_string())
 }
 /// Runs `/plugin` and gives what it leaves to see.
-pub(super) async fn command(words: &[&str]) -> Result<Value> {
+pub(super) async fn Command(Words: &[&str]) -> Result<Value> {
     use crate::App::Commands::PluginOperation as P;
-    let (operation, named) = match *words {
-        [] | ["list"] => (P::List, None),
-        ["validate", path] => (P::Validate, Some(path)),
-        ["install", source] => (P::Install, Some(source)),
-        ["uninstall", name] => (P::Uninstall, Some(name)),
-        ["enable", name] => (P::Enable, Some(name)),
-        ["disable", name] => (P::Disable, Some(name)),
-        ["disable"] => (P::Disable, None),
-        ["update", name] => (P::Update, Some(name)),
+    let (Operation, Named) = match *Words {
+        [] | ["List"] => (P::List, None),
+        ["Validate", Path] => (P::Validate, Some(Path)),
+        ["Install", Source] => (P::Install, Some(Source)),
+        ["Uninstall", Name] => (P::Uninstall, Some(Name)),
+        ["Enable", Name] => (P::Enable, Some(Name)),
+        ["Disable", Name] => (P::Disable, Some(Name)),
+        ["Disable"] => (P::Disable, None),
+        ["Update", Name] => (P::Update, Some(Name)),
         _ => {
-            return Err(fault(
+            return Err(Fault(
                 "Usage: /plugin [list | validate PATH | install SOURCE | uninstall NAME | enable NAME | disable [NAME] | update NAME]",
             ));
         }
     };
-    let mut result = run(operation, named).await?;
-    if changes(operation) {
-        result = run(P::List, None).await?;
+    let mut Result = Run(Operation, Named).await?;
+    if Changes(Operation) {
+        Result = Run(P::List, None).await?;
     }
-    Ok(result)
+    Ok(Result)
 }
-pub(in crate::App) async fn execute(
-    operation: PluginOperation,
-    arguments: &ArgMatches,
-    locale: &Locale,
-    jsonMode: bool,
+pub(in crate::App) async fn Execute(
+    Operation: PluginOperation,
+    Arguments: &ArgMatches,
+    Locale: &Locale,
+    JsonMode: bool,
 ) -> Result<()> {
-    let plugin = arguments
-        .try_get_one::<String>("plugin")
+    let Plugin = Arguments
+        .try_get_one::<String>("Plugin")
         .ok()
         .flatten()
         .map(String::as_str);
-    let text = match operation {
-        PluginOperation::Install => Some(value(arguments, "source")?),
-        PluginOperation::Validate => Some(value(arguments, "path")?),
-        _ => plugin,
+    let Text = match Operation {
+        PluginOperation::Install => Some(Value(Arguments, "Source")?),
+        PluginOperation::Validate => Some(Value(Arguments, "Path")?),
+        _ => Plugin,
     };
-    let mut result = run(operation, text).await?;
-    if !jsonMode && changes(operation) {
-        result = run(PluginOperation::List, None).await?;
+    let mut Result = Run(Operation, Text).await?;
+    if !JsonMode && Changes(Operation) {
+        Result = Run(PluginOperation::List, None).await?;
     }
-    if jsonMode {
-        Output::line(serde_json::to_string_pretty(&result).map_err(fault)?);
+    if JsonMode {
+        Output::Line(serde_json::to_string_pretty(&Result).map_err(Fault)?);
     } else {
-        Output::show(&shown(locale, &result));
+        Output::Show(&Shown(Locale, &Result));
     }
     Ok(())
 }
 /// Whether the list of plugins is what an operation leaves to see.
-pub(super) fn changes(operation: PluginOperation) -> bool {
-    !matches!(operation, PluginOperation::List | PluginOperation::Validate)
+pub(super) fn Changes(Operation: PluginOperation) -> bool {
+    !matches!(Operation, PluginOperation::List | PluginOperation::Validate)
 }
 /// Runs an operation on the plugin, source or directory named by `text`.
-pub(super) async fn run(operation: PluginOperation, text: Option<&str>) -> Result<Value> {
-    let plugins = Plugins::of(&configHome()?);
-    let named = || text.ok_or_else(|| fault("Name a plugin"));
-    match operation {
-        PluginOperation::List => plugins.list(),
-        PluginOperation::Validate => ProjectPlugins::validate(Path::new(named()?)),
-        PluginOperation::Install => plugins.install(named()?).await,
-        PluginOperation::Update => plugins.update(named()?).await,
-        PluginOperation::Uninstall => plugins.uninstall(named()?),
-        PluginOperation::Enable => plugins.enable(Some(named()?), true),
-        PluginOperation::Disable => plugins.enable(text, false),
+pub(super) async fn Run(Operation: PluginOperation, Text: Option<&str>) -> Result<Value> {
+    let Plugins = Plugins::Of(&ConfigHome()?);
+    let Named = || Text.ok_or_else(|| Fault("Name a plugin"));
+    match Operation {
+        PluginOperation::List => Plugins.List(),
+        PluginOperation::Validate => ProjectPlugins::Validate(Path::new(Named()?)),
+        PluginOperation::Install => Plugins.Install(Named()?).await,
+        PluginOperation::Update => Plugins.Update(Named()?).await,
+        PluginOperation::Uninstall => Plugins.Uninstall(Named()?),
+        PluginOperation::Enable => Plugins.Enable(Some(Named()?), true),
+        PluginOperation::Disable => Plugins.Enable(Text, false),
     }
-    .map_err(fault)
+    .map_err(Fault)
 }
 /// A list of plugins as rows; any other result as its fields.
-pub(super) fn shown(locale: &Locale, result: &Value) -> Text {
-    let Some(items) = result.as_array() else {
-        return Present::record(result);
+pub(super) fn Shown(Locale: &Locale, Result: &Value) -> Text {
+    let Some(Items) = Result.as_array() else {
+        return Present::Record(Result);
     };
-    let mut text = Text::default();
-    if items.is_empty() {
-        text.row(vec![dim(locale.t(crate::Messages::Message::PluginNone))]);
+    let mut Text = Text::default();
+    if Items.is_empty() {
+        Text.Row(vec![Dim(Locale.T(crate::Messages::Message::PluginNone))]);
     }
-    for item in items {
-        let part = |name: &str| item[name].as_str().map_or("", |text| text).to_owned();
-        let mut row = vec![span(part("name"), Role::Strong)];
-        if item["version"].is_string() {
-            row.push(dim(format!("  {}", part("version"))));
+    for Item in Items {
+        let Part = |Name: &str| Item[Name].as_str().map_or("", |Text| Text).to_owned();
+        let mut Row = vec![Span(Part("Name"), Role::Strong)];
+        if Item["Version"].is_string() {
+            Row.push(Dim(format!("  {}", Part("Version"))));
         }
-        row.push(plain("  "));
-        row.extend(Present::state(
-            locale,
-            if item["enabled"] == true {
-                "enabled"
+        Row.push(Plain("  "));
+        Row.extend(Present::State(
+            Locale,
+            if Item["Enabled"] == true {
+                "Enabled"
             } else {
-                "disabled"
+                "Disabled"
             },
         ));
-        row.push(dim(format!("  {}", part("source"))));
-        text.row(row);
-        let names: Vec<_> = ["skills", "commands"]
+        Row.push(Dim(format!("  {}", Part("Source"))));
+        Text.Row(Row);
+        let Names: Vec<_> = ["Skills", "Commands"]
             .iter()
-            .filter_map(|kind| item[*kind].as_array())
+            .filter_map(|Kind| Item[*Kind].as_array())
             .flatten()
             .filter_map(Value::as_str)
-            .map(|name| format!("/{}:{name}", part("name")))
+            .map(|Name| format!("/{}:{Name}", Part("Name")))
             .collect();
-        text.row(vec![plain("  "), plain(names.join("  "))]);
+        Text.Row(vec![Plain("  "), Plain(Names.join("  "))]);
     }
-    text
+    Text
 }

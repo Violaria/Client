@@ -1,131 +1,131 @@
 #[cfg(feature = "embedded")]
 #[tokio::test]
-async fn embeddedResearchCatalogUsesTheSameTypedHostContract() {
+async fn EmbeddedResearchCatalogUsesTheSameTypedHostContract() {
     use ArmillaryCli::Ports::{ClientPort, Command, HostCommand};
-    let root = tempfile::tempdir().unwrap();
-    let host = ArmillaryHost::Host::open(
-        serde_json::from_value(serde_json::json!({"dataDir":root.path().join("data")})).unwrap(),
+    let Root = tempfile::tempdir().unwrap();
+    let Host = ArmillaryHost::Host::Open(
+        serde_json::from_value(serde_json::json!({"DataDir":Root.path().join("data")})).unwrap(),
         ArmillaryHost::HostExtensions::default(),
     )
     .await
     .unwrap();
-    let port = ClientPort::Embedded(host.clone());
-    let value = port
-        .request(Command::Host(HostCommand::ResearchCapabilities))
+    let Port = ClientPort::Embedded(Host.clone());
+    let Value = Port
+        .Request(Command::Host(HostCommand::ResearchCapabilities))
         .await
         .unwrap();
-    assert_eq!(value, serde_json::json!(host.researchCapabilities()));
-    assert_eq!(value["sessionToolsAvailable"], false);
-    assert_eq!(value["egressRefs"], serde_json::json!([]));
-    port.shutdown().await;
+    assert_eq!(Value, serde_json::json!(Host.ResearchCapabilities()));
+    assert_eq!(Value["SessionToolsAvailable"], false);
+    assert_eq!(Value["EgressRefs"], serde_json::json!([]));
+    Port.Shutdown().await;
 }
 
 #[test]
-fn researchPreviewsAndReceiptsArePresentedInThreeLanguages() {
+fn ResearchPreviewsAndReceiptsArePresentedInThreeLanguages() {
     use ArmillaryCli::{Locale, Messages::Message};
     use serde_json::json;
-    let preview = json!({"kind":"research","digest":"fixed-preview","research":{"action":{"kind":"search","request":{"query":"星月"}},"scope":{"egressRef":"proxy"},"budget":{"maxRequests":4}}});
-    let receipt = json!({"kind":"research","research":{"evidence":{"id":"source","sha256":"content-digest"},"wireBytes":100,"decodedBytes":200}});
-    for language in ["en", "zh-Hans", "la"] {
-        let locale = Locale::new(language);
-        let text = ArmillaryCli::Effects::preview(&preview, &locale)
+    let Preview = json!({"Kind":"Research","Digest":"fixed-preview","Research":{"Action":{"Kind":"Search","Request":{"Query":"星月"}},"Scope":{"EgressRef":"proxy"},"Budget":{"MaxRequests":4}}});
+    let Receipt = json!({"Kind":"Research","Research":{"Evidence":{"Id":"source","Sha256":"content-digest"},"WireBytes":100,"DecodedBytes":200}});
+    for Language in ["en", "zh-Hans", "la"] {
+        let Locale = Locale::New(Language);
+        let Text = ArmillaryCli::Effects::Preview(&Preview, &Locale)
             .unwrap()
             .unwrap();
-        assert!(text.contains(&locale.t(Message::ResearchPreview)));
-        assert!(text.contains("星月") && text.contains("proxy"));
-        let text = ArmillaryCli::Effects::receipt(&receipt, &locale)
+        assert!(Text.contains(&Locale.T(Message::ResearchPreview)));
+        assert!(Text.contains("星月") && Text.contains("Proxy"));
+        let Text = ArmillaryCli::Effects::Receipt(&Receipt, &Locale)
             .unwrap()
             .unwrap();
-        assert!(text.contains(&locale.t(Message::ResearchReceipt)));
-        assert!(text.contains("content-digest") && text.contains("200"));
+        assert!(Text.contains(&Locale.T(Message::ResearchReceipt)));
+        assert!(Text.contains("content-digest") && Text.contains("200"));
     }
 }
 
 #[tokio::test]
-async fn remoteCollectionUsesItsContractAndRejectsForeignOrUnadvertisedReceipts() {
+async fn RemoteCollectionUsesItsContractAndRejectsForeignOrUnadvertisedReceipts() {
     use ArmillaryCli::{
         Ports::{ClientPort, Command, HostCommand},
         Transport::Client,
     };
     use serde_json::{Value, json};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    for mode in ["accepted", "foreign", "wrong-operation", "unsupported"] {
-        let root = tempfile::tempdir().unwrap();
-        let token = root.path().join("token");
-        ArmillaryCli::Durable::ReplaceFile(&token, b"test-token").unwrap();
-        let input = json!({"operationId":"once","sessionId":"s","evidenceArtifactId":"evidence","archive":{"id":"archive","revision":1}});
-        let expected = input.clone();
-        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let counter = calls.clone();
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let base = format!("http://{}", listener.local_addr().unwrap());
-        let server = tokio::spawn(async move {
+    for Mode in ["Accepted", "Foreign", "wrong-operation", "Unsupported"] {
+        let Root = tempfile::tempdir().unwrap();
+        let Token = Root.path().join("token");
+        ArmillaryCli::Durable::ReplaceFile(&Token, b"test-token").unwrap();
+        let Input = json!({"OperationId":"Once","SessionId":"s","EvidenceArtifactId":"evidence","Archive":{"Id":"archive","Revision":1}});
+        let Expected = Input.clone();
+        let Calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let Counter = Calls.clone();
+        let Listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let Base = format!("http://{}", Listener.local_addr().unwrap());
+        let Server = tokio::spawn(async move {
             loop {
-                let (mut stream, _) = listener.accept().await.unwrap();
-                let mut bytes = Vec::new();
-                let (end, len) = loop {
-                    let mut buffer = [0; 4096];
-                    let count = stream.read(&mut buffer).await.unwrap();
-                    assert!(count > 0);
-                    bytes.extend_from_slice(&buffer[..count]);
-                    if let Some(end) = bytes.windows(4).position(|window| window == b"\r\n\r\n") {
-                        let headers = String::from_utf8_lossy(&bytes[..end]).to_lowercase();
-                        let len = headers
+                let (mut Stream, _) = Listener.accept().await.unwrap();
+                let mut Bytes = Vec::new();
+                let (End, Len) = loop {
+                    let mut Buffer = [0; 4096];
+                    let Count = Stream.read(&mut Buffer).await.unwrap();
+                    assert!(Count > 0);
+                    Bytes.extend_from_slice(&Buffer[..Count]);
+                    if let Some(End) = Bytes.windows(4).position(|Window| Window == b"\r\n\r\n") {
+                        let Headers = String::from_utf8_lossy(&Bytes[..End]).to_lowercase();
+                        let Len = Headers
                             .lines()
-                            .find_map(|line| line.strip_prefix("content-length:"))
-                            .map(|value| value.trim().parse::<usize>().unwrap())
+                            .find_map(|Line| Line.strip_prefix("content-length:"))
+                            .map(|Value| Value.trim().parse::<usize>().unwrap())
                             .unwrap_or(0);
-                        break (end + 4, len);
+                        break (End + 4, Len);
                     }
                 };
-                while bytes.len() < end + len {
-                    let mut buffer = [0; 4096];
-                    let count = stream.read(&mut buffer).await.unwrap();
-                    assert!(count > 0);
-                    bytes.extend_from_slice(&buffer[..count]);
+                while Bytes.len() < End + Len {
+                    let mut Buffer = [0; 4096];
+                    let Count = Stream.read(&mut Buffer).await.unwrap();
+                    assert!(Count > 0);
+                    Bytes.extend_from_slice(&Buffer[..Count]);
                 }
-                let headers = String::from_utf8_lossy(&bytes[..end]).to_lowercase();
+                let Headers = String::from_utf8_lossy(&Bytes[..End]).to_lowercase();
                 assert!(
-                    headers.contains("authorization: bearer test-token")
-                        && headers.contains("armillary-protocol: 2.0")
+                    Headers.contains("authorization: bearer test-token")
+                        && Headers.contains("armillary-protocol: 2.0")
                 );
-                let value = if headers.starts_with("get /api/v2/meta ") {
-                    json!({"serverInstanceId":"host","supportedProtocols":["2.0"],"features":if mode=="unsupported"{json!([])}else{json!(["researchCollection"])},"limits":{}})
+                let Value = if Headers.starts_with("get /Api/V3/Meta ") {
+                    json!({"ServerInstanceId":"Host","SupportedProtocols":["2.0"],"Features":if Mode=="Unsupported"{json!([])}else{json!(["researchCollection"])},"Limits":{}})
                 } else {
-                    assert!(headers.starts_with("post /api/v2/research/collect "));
-                    counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    assert!(Headers.starts_with("post /Api/V3/Research/Collect "));
+                    Counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                     assert_eq!(
-                        serde_json::from_slice::<Value>(&bytes[end..end + len]).unwrap(),
-                        expected
+                        serde_json::from_slice::<Value>(&Bytes[End..End + Len]).unwrap(),
+                        Expected
                     );
-                    json!({"operationId":if mode=="wrong-operation"{"other"}else{"once"},"sessionId":"s","evidenceArtifactId":"evidence","source":{"space":{"authority":if mode=="foreign"{"other"}else{"host"},"spaceId":"archive"},"sourceId":"page","revision":1,"epoch":1,"digest":"0".repeat(64)}})
+                    json!({"OperationId":if Mode=="wrong-operation"{"other"}else{"Once"},"SessionId":"s","EvidenceArtifactId":"evidence","Source":{"Space":{"Authority":if Mode=="foreign"{"other"}else{"Host"},"SpaceId":"archive"},"SourceId":"page","Revision":1,"Epoch":1,"Digest":"0".repeat(64)}})
                 };
-                let body = value.to_string();
-                stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).as_bytes()).await.unwrap();
+                let Body = Value.to_string();
+                Stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{Body}",Body.len()).as_bytes()).await.unwrap();
             }
         });
-        let port = ClientPort::Remote(Client::new(&base, &token).await.unwrap());
-        let result = port
-            .request(Command::Host(HostCommand::CollectResearchPage(
-                serde_json::from_value(input).unwrap(),
+        let Port = ClientPort::Remote(Client::New(&Base, &Token).await.unwrap());
+        let Result = Port
+            .Request(Command::Host(HostCommand::CollectResearchPage(
+                serde_json::from_value(Input).unwrap(),
             )))
             .await;
-        if mode == "accepted" {
-            assert_eq!(result.unwrap()["source"]["sourceId"], "page");
+        if Mode == "Accepted" {
+            assert_eq!(Result.unwrap()["Source"]["SourceId"], "Page");
         } else {
             assert_eq!(
-                result.unwrap_err().code,
-                if mode == "unsupported" {
-                    "research.unsupported"
+                Result.unwrap_err().Code,
+                if Mode == "Unsupported" {
+                    "Research.Unsupported"
                 } else {
-                    "research.receiptMismatch"
+                    "Research.ReceiptMismatch"
                 }
             );
         }
         assert_eq!(
-            calls.load(std::sync::atomic::Ordering::SeqCst),
-            usize::from(mode != "unsupported")
+            Calls.load(std::sync::atomic::Ordering::SeqCst),
+            usize::from(Mode != "Unsupported")
         );
-        server.abort();
+        Server.abort();
     }
 }

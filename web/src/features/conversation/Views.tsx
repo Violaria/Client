@@ -39,9 +39,9 @@ export function toolResults(messages: readonly Message[]): ToolResults {
   const results = new Map<string, ToolResult>();
   const calls = new Set<string>();
   for (const message of messages)
-    for (const block of message.blocks) {
-      if (block.toolCall) calls.add(block.toolCall.id);
-      if (block.toolResult) results.set(block.toolResult.callId, block.toolResult);
+    for (const block of message.Blocks) {
+      if (block.ToolCall) calls.add(block.ToolCall.Id);
+      if (block.ToolResult) results.set(block.ToolResult.CallId, block.ToolResult);
     }
   return { results, calls };
 }
@@ -81,9 +81,9 @@ function ToolEvent({
   /** The Session's approval mode approved this call. */
   automatic?: boolean;
 }) {
-  const name = call?.toolCall?.name ?? result?.name ?? '';
-  const subject = toolSubject(call?.toolCall?.arguments);
-  const state = result ? (result.isError ? 'failed' : 'completed') : 'running';
+  const name = call?.ToolCall?.Name ?? result?.Name ?? '';
+  const subject = toolSubject(call?.ToolCall?.Arguments);
+  const state = result ? (result.IsError ? 'Failed' : 'Completed') : 'Running';
   const row = (
     <>
       <span className="tool-mark" aria-hidden="true" />
@@ -94,12 +94,12 @@ function ToolEvent({
     </>
   );
   return inspect ? (
-    <button className="tool-event" data-state={state} data-receipt={result?.receipt?.kind} onClick={inspect}>
+    <button className="tool-event" data-state={state} data-receipt={result?.Receipt?.Kind} onClick={inspect}>
       {row}
     </button>
   ) : (
     <details className="tool-fold">
-      <summary className="tool-event" data-state={state} data-receipt={result?.receipt?.kind}>
+      <summary className="tool-event" data-state={state} data-receipt={result?.Receipt?.Kind}>
         {row}
       </summary>
       {children}
@@ -143,91 +143,91 @@ export function MessageView({
 }) {
   const artifacts = bare ? [] : madeBy(message);
   // A result already shown on the row of its call.
-  const shown = (b: ContentBlock) => !!(calls && b.toolResult && calls.calls.has(b.toolResult.callId));
-  const visible = message.blocks.filter((b) => !shown(b) && !b.artifact);
+  const shown = (b: ContentBlock) => !!(calls && b.ToolResult && calls.calls.has(b.ToolResult.CallId));
+  const visible = message.Blocks.filter((b) => !shown(b) && !b.Artifact);
   if (!visible.length && !artifacts.length) return null;
-  const outcome = (b: ContentBlock) => b.toolResult ?? (b.toolCall && calls?.results.get(b.toolCall.id));
+  const outcome = (b: ContentBlock) => b.ToolResult ?? (b.ToolCall && calls?.results.get(b.ToolCall.Id));
   const ordered = joined([
-    ...visible.filter((b) => b.kind === 'reasoning'),
-    ...visible.filter((b) => b.kind !== 'reasoning'),
+    ...visible.filter((b) => b.Kind === 'Reasoning'),
+    ...visible.filter((b) => b.Kind !== 'Reasoning'),
   ]);
   const heading =
-    message.role === 'user' ? t('roleUser') : message.role === 'tool' ? t('roleTool') : (speaker ?? t('roleAssistant'));
+    message.Role === 'User' ? t('roleUser') : message.Role === 'Tool' ? t('roleTool') : (speaker ?? t('roleAssistant'));
   return (
-    <article className={`message ${message.role}${continued ? ' continued' : ''}`}>
+    <article className={`message ${message.Role.toLowerCase()}${continued ? ' continued' : ''}`}>
       {visible.length > 0 && !continued && <h3>{heading}</h3>}
-      {message.source && <p className="muted">{sourceLabel(message.source, t)}</p>}
-      {message.skill && (
+      {message.Source && <p className="muted">{sourceLabel(message.Source, t)}</p>}
+      {message.Skill && (
         <details>
           <summary>
-            {t('skillExpanded')} · /{message.skill.alias} · {message.skill.reference.id}@
-            {message.skill.reference.revision}
+            {t('skillExpanded')} · /{message.Skill.Alias} · {message.Skill.Reference.Id}@
+            {message.Skill.Reference.Revision}
           </summary>
-          <pre>{message.skill.content}</pre>
+          <pre>{message.Skill.Content}</pre>
         </details>
       )}
       {ordered.map((b, i) =>
-        (inspect || calls) && (b.toolCall || b.toolResult) ? (
+        (inspect || calls) && (b.ToolCall || b.ToolResult) ? (
           <ToolEvent
             key={i}
-            call={b.toolCall ? b : undefined}
+            call={b.ToolCall ? b : undefined}
             result={outcome(b)}
             tools={tools}
             t={t}
-            automatic={!!b.toolCall && !!automatic?.has(b.toolCall.id)}
+            automatic={!!b.ToolCall && !!automatic?.has(b.ToolCall.Id)}
             inspect={
               inspect &&
               (() => {
-                const result = b.toolCall && outcome(b);
-                inspect(result ? [b, { kind: 'toolResult', toolResult: result } as ContentBlock] : [b]);
+                const result = b.ToolCall && outcome(b);
+                inspect(result ? [b, { Kind: 'ToolResult', ToolResult: result } as ContentBlock] : [b]);
               })
             }
           >
-            {outcome(b)?.receipt ? (
+            {outcome(b)?.Receipt ? (
               <ToolReceiptView
-                receipt={outcome(b)!.receipt!}
-                content={outcome(b)!.content}
+                receipt={outcome(b)!.Receipt!}
+                content={outcome(b)!.Content}
                 t={t}
                 api={api}
                 session={session}
                 report={report}
               />
-            ) : passagesOf(outcome(b)?.content) ? (
-              <Passages found={passagesOf(outcome(b)!.content)!} t={t} />
+            ) : passagesOf(outcome(b)?.Content) ? (
+              <Passages found={passagesOf(outcome(b)!.Content)!} t={t} />
             ) : (
-              <pre>{JSON.stringify(outcome(b)?.content ?? b.toolCall?.arguments, null, 2)}</pre>
+              <pre>{JSON.stringify(outcome(b)?.Content ?? b.ToolCall?.Arguments, null, 2)}</pre>
             )}
           </ToolEvent>
-        ) : b.nativeTool ? (
-          <NativeToolView key={i} activity={b.nativeTool} t={t} />
-        ) : b.kind === 'reasoning' ? (
-          <Reasoning key={i} text={b.text ?? ''} t={t} />
-        ) : b.kind === 'text' ? (
-          message.role === 'user' ? (
-            <pre key={i}>{b.text}</pre>
+        ) : b.NativeTool ? (
+          <NativeToolView key={i} activity={b.NativeTool} t={t} />
+        ) : b.Kind === 'Reasoning' ? (
+          <Reasoning key={i} text={b.Text ?? ''} t={t} />
+        ) : b.Kind === 'Text' ? (
+          message.Role === 'User' ? (
+            <pre key={i}>{b.Text}</pre>
           ) : (
-            <Markdown key={i} text={b.text ?? ''} />
+            <Markdown key={i} text={b.Text ?? ''} />
           )
-        ) : b.toolResult?.receipt ? (
+        ) : b.ToolResult?.Receipt ? (
           <ToolReceiptView
             key={i}
-            receipt={b.toolResult.receipt}
-            content={b.toolResult.content}
+            receipt={b.ToolResult.Receipt}
+            content={b.ToolResult.Content}
             t={t}
             api={api}
             session={session}
             report={report}
           />
-        ) : passagesOf(b.toolResult?.content) ? (
-          <Passages key={i} found={passagesOf(b.toolResult!.content)!} t={t} />
+        ) : passagesOf(b.ToolResult?.Content) ? (
+          <Passages key={i} found={passagesOf(b.ToolResult!.Content)!} t={t} />
         ) : (
           <details key={i} open={expanded || undefined}>
             <summary>{blockLabel(b, tools, t)}</summary>
-            <pre>{JSON.stringify(b.toolCall ?? b.toolResult ?? b.artifact, null, 2)}</pre>
+            <pre>{JSON.stringify(b.ToolCall ?? b.ToolResult ?? b.Artifact, null, 2)}</pre>
           </details>
         ),
       )}
-      {message.role === 'user' ? (
+      {message.Role === 'User' ? (
         <Attachments api={api} session={session} items={artifacts} t={t} report={report} />
       ) : (
         <Artifacts api={api} session={session} items={artifacts} t={t} report={report} />
@@ -240,23 +240,23 @@ function joined(blocks: readonly ContentBlock[]) {
   const result: ContentBlock[] = [];
   for (const block of blocks) {
     const before = result.at(-1);
-    if (before?.kind === 'text' && block.kind === 'text')
-      result[result.length - 1] = { ...before, text: (before.text ?? '') + (block.text ?? '') };
+    if (before?.Kind === 'Text' && block.Kind === 'Text')
+      result[result.length - 1] = { ...before, Text: (before.Text ?? '') + (block.Text ?? '') };
     else result.push(block);
   }
   return result;
 }
 /** The pictures and files a message holds. */
 function madeBy(message: Message) {
-  return message.blocks.flatMap((b) => b.toolResult?.artifacts ?? (b.artifact ? [b.artifact] : []));
+  return message.Blocks.flatMap((b) => b.ToolResult?.Artifacts ?? (b.Artifact ? [b.Artifact] : []));
 }
 /** The messages in turns: what a person or an event gives, and the answer to it. */
 function turns(messages: readonly Message[]) {
   const result: Message[][] = [];
   for (const message of messages) {
     const before = result.at(-1)?.at(-1);
-    const given = message.role === 'user' || !!message.source;
-    if (!before || given || before.role === 'user' || before.source) result.push([message]);
+    const given = message.Role === 'User' || !!message.Source;
+    if (!before || given || before.Role === 'User' || before.Source) result.push([message]);
     else result.at(-1)!.push(message);
   }
   return result;
@@ -283,13 +283,13 @@ export function MessageList({
   return (
     <>
       {groups.map((group, at) => {
-        const answer = group[0]!.role !== 'user';
+        const answer = group[0]!.Role !== 'User';
         const { api, session, t, report } = shared;
         return (
-          <Fragment key={group[0]!.id}>
+          <Fragment key={group[0]!.Id}>
             {group.map((message, index) => (
               <MessageView
-                key={message.id}
+                key={message.Id}
                 {...shared}
                 message={message}
                 calls={calls}
@@ -311,8 +311,8 @@ export function MessageList({
 export function RunStatus({ run, t }: { run: RunView; t: Translate }) {
   return (
     <p className="run-status">
-      {t('runEnded', { run: run.id.slice(0, 8), state: stateText(t, run.state) })}
-      {run.error && <> · {errorText(t, run.error, location.origin)}</>}
+      {t('runEnded', { Run: run.Id.slice(0, 8), State: stateText(t, run.State) })}
+      {run.Error && <> · {errorText(t, { code: run.Error.Code, class: run.Error.Class }, location.origin)}</>}
     </p>
   );
 }
@@ -350,20 +350,20 @@ export function DecisionBank({
   /** Shows the first approval and how many follow it. */
   single?: boolean;
 }) {
-  const pending = approvals.filter((item) => item.status === 'pending' && (run === undefined || item.runId === run));
+  const pending = approvals.filter((item) => item.Status === 'Pending' && (run === undefined || item.RunId === run));
   if (!pending.length && !resolution) return null;
   return (
     <div className="decision-bank">
       {resolution}
       {(single ? pending.slice(0, 1) : pending).map((item) => (
         <Approval
-          key={item.id}
+          key={item.Id}
           approval={item}
           following={single ? pending.length - 1 : 0}
           tools={tools}
           t={t}
           remember={remember}
-          decide={(decision, scope, answers) => decide(item.id, decision, item.preview?.digest, scope, answers)}
+          decide={(decision, scope, answers) => decide(item.Id, decision, item.Preview?.Digest, scope, answers)}
         />
       ))}
     </div>
@@ -387,50 +387,50 @@ export function Approval({
   remember: boolean;
 }) {
   const [deciding, setDeciding] = useState(false);
-  const rules = remember ? approval.suggestedRules : undefined;
+  const rules = remember ? approval.SuggestedRules : undefined;
   const settle = (decision: string, scope?: RuleScope) => {
     setDeciding(true);
     void decide(decision, scope).finally(() => setDeciding(false));
   };
   if (personal(approval))
     return (
-      <section className="approval tool-decision" aria-label={toolLabel(tools, approval.call.name, t)}>
+      <section className="approval tool-decision" aria-label={toolLabel(tools, approval.Call.Name, t)}>
         <h3>
-          <span>{toolLabel(tools, approval.call.name, t)}</span>
-          {following > 0 && <small>{t('approvalFollowing', { count: following })}</small>}
+          <span>{toolLabel(tools, approval.Call.Name, t)}</span>
+          {following > 0 && <small>{t('approvalFollowing', { Count: following })}</small>}
         </h3>
         <Dialogue approval={approval} t={t} decide={(decision, answers) => decide(decision, undefined, answers)} />
       </section>
     );
-  const call = JSON.stringify(approval.call.arguments, null, 2);
+  const call = JSON.stringify(approval.Call.Arguments, null, 2);
   // What the evidence below already names.
-  const named = approval.preview?.kind === 'fileChange' || approval.preview?.kind === 'command';
-  const subject = named ? undefined : toolSubject(approval.call.arguments);
+  const named = approval.Preview?.Kind === 'FileChange' || approval.Preview?.Kind === 'Command';
+  const subject = named ? undefined : toolSubject(approval.Call.Arguments);
   return (
     <section className="approval tool-decision" aria-label={t('approve')}>
       <h3>
-        <span>{toolLabel(tools, approval.call.name, t)}</span>
+        <span>{toolLabel(tools, approval.Call.Name, t)}</span>
         {subject && <code>{subject}</code>}
-        {following > 0 && <small>{t('approvalFollowing', { count: following })}</small>}
+        {following > 0 && <small>{t('approvalFollowing', { Count: following })}</small>}
       </h3>
-      {approval.workflow && (
+      {approval.Workflow && (
         <p>
           {t('workflowApprovalScope', {
-            job: approval.workflow.jobId,
-            path: approval.workflow.stepPath,
-            attempt: String(approval.workflow.attempt),
+            Job: approval.Workflow.JobId,
+            Path: approval.Workflow.StepPath,
+            Attempt: String(approval.Workflow.Attempt),
           })}
         </p>
       )}
-      <HookRequest notice={approval.hook} t={t} />
-      {approval.judgment && <p>{t('approvalJudgment', { reason: approval.judgment })}</p>}
+      <HookRequest notice={approval.Hook} t={t} />
+      {approval.Judgment && <p>{t('approvalJudgment', { Reason: approval.Judgment })}</p>}
       <div className="decision-evidence">
-        {approval.preview ? (
-          <ToolPreviewView preview={approval.preview} t={t} />
+        {approval.Preview ? (
+          <ToolPreviewView preview={approval.Preview} t={t} />
         ) : (
           <pre aria-label={t('toolArguments')}>{call}</pre>
         )}
-        {approval.preview && !named && (
+        {approval.Preview && !named && (
           <details className="disclosure">
             <summary>{t('toolArguments')}</summary>
             <pre>{call}</pre>
@@ -438,10 +438,10 @@ export function Approval({
         )}
       </div>
       <div className="actions">
-        <button className="primary" disabled={deciding} onClick={() => settle('approve')}>
+        <button className="primary" disabled={deciding} onClick={() => settle('Approve')}>
           {t('allow')}
         </button>
-        <button disabled={deciding} onClick={() => settle('deny')}>
+        <button disabled={deciding} onClick={() => settle('Deny')}>
           {t('deny')}
         </button>
         {rules && (
@@ -455,8 +455,8 @@ export function Approval({
                     <code key={index}>{ruleLabel(rule, t)}</code>
                   ))}
                 </p>
-                <button onClick={() => settle('approve', 'session')}>{t('approvalRememberSession')}</button>
-                <button onClick={() => settle('approve', 'workspace')}>{t('approvalRememberWorkspace')}</button>
+                <button onClick={() => settle('Approve', 'Session')}>{t('approvalRememberSession')}</button>
+                <button onClick={() => settle('Approve', 'Workspace')}>{t('approvalRememberWorkspace')}</button>
               </>
             }
           >
@@ -468,18 +468,18 @@ export function Approval({
   );
 }
 /** The summary of a block shown as raw JSON: the label of the tool it calls or answers, and the generic heading for a bare artifact. */
-type NativeActivity = NonNullable<ContentBlock['nativeTool']>;
+type NativeActivity = NonNullable<ContentBlock['NativeTool']>;
 /** A call the provider ran for the model: the tool and its input, its sources, its output and search suggestions. */
 function NativeToolView({ activity, t }: { activity: NativeActivity; t: Translate }) {
-  const key = nativeToolKey(activity.tool);
-  const label = key ? t(key) : activity.tool;
-  const sources = activity.sources ?? [];
-  const detailed = sources.length > 0 || !!activity.output || !!activity.suggestions;
+  const key = nativeToolKey(activity.Tool);
+  const label = key ? t(key) : activity.Tool;
+  const sources = activity.Sources ?? [];
+  const detailed = sources.length > 0 || !!activity.Output || !!activity.Suggestions;
   const heading = (
     <>
       <strong>{label}</strong>
-      {activity.input && <span className="native-input">{activity.input.split('\n')[0]}</span>}
-      {activity.status === 'failed' && <span className="native-failed">{t('nativeToolFailed')}</span>}
+      {activity.Input && <span className="native-input">{activity.Input.split('\n')[0]}</span>}
+      {activity.Status === 'Failed' && <span className="native-failed">{t('nativeToolFailed')}</span>}
       {sources.length > 0 && (
         <span className="muted">
           {t('nativeToolSources')} {sources.length}
@@ -495,26 +495,26 @@ function NativeToolView({ activity, t }: { activity: NativeActivity; t: Translat
         <ol>
           {sources.map((source, i) => (
             <li key={i}>
-              <a href={source.url} target="_blank" rel="noreferrer noopener">
-                {source.title || source.url}
+              <a href={source.Url} target="_blank" rel="noreferrer noopener">
+                {source.Title || source.Url}
               </a>
             </li>
           ))}
         </ol>
       )}
-      {activity.output && <pre>{activity.output}</pre>}
-      {activity.suggestions && (
+      {activity.Output && <pre>{activity.Output}</pre>}
+      {activity.Suggestions && (
         <iframe
           className="native-suggestions"
           title={label}
           sandbox="allow-popups allow-popups-to-escape-sandbox"
-          srcDoc={activity.suggestions}
+          srcDoc={activity.Suggestions}
         />
       )}
     </details>
   );
 }
 function blockLabel(block: ContentBlock, tools: readonly ToolDefinition[], t: Translate): string {
-  const name = block.toolCall?.name ?? block.toolResult?.name;
+  const name = block.ToolCall?.Name ?? block.ToolResult?.Name;
   return name === undefined ? t('details') : toolLabel(tools, name, t);
 }

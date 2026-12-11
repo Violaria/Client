@@ -3,95 +3,95 @@ use crate::{
     Locale,
     Messages::Message as M,
     Transport::{Failure, Result},
-    Wire::optionalText,
+    Wire::OptionalText,
 };
 use serde_json::Value;
 use std::{io::Write, path::Path};
 
 /// The joined text blocks of a message; tool work and reasoning are left out.
-fn words(message: &Value) -> String {
-    let blocks = message["blocks"].as_array().into_iter().flatten();
-    let texts: Vec<_> = blocks
-        .filter(|block| block["kind"] == "text")
-        .map(|block| optionalText(block, "text"))
-        .filter(|text| !text.is_empty())
+fn Words(Message: &Value) -> String {
+    let Blocks = Message["Blocks"].as_array().into_iter().flatten();
+    let Texts: Vec<_> = Blocks
+        .filter(|Block| Block["Kind"] == "Text")
+        .map(|Block| OptionalText(Block, "Text"))
+        .filter(|Text| !Text.is_empty())
         .collect();
-    texts.join("\n\n")
+    Texts.join("\n\n")
 }
 /// The reply `number` back from the newest one, which is 1.
-pub fn reply(snapshot: &Value, number: usize) -> Option<String> {
-    snapshot["messages"]
+pub fn Reply(Snapshot: &Value, Number: usize) -> Option<String> {
+    Snapshot["Messages"]
         .as_array()?
         .iter()
         .rev()
-        .filter(|message| message["role"] == "assistant")
-        .map(words)
-        .filter(|text| !text.is_empty())
-        .nth(number.checked_sub(1)?)
+        .filter(|Message| Message["Role"] == "Assistant")
+        .map(Words)
+        .filter(|Text| !Text.is_empty())
+        .nth(Number.checked_sub(1)?)
 }
 /// What was said in a Session, as Markdown.
-pub fn markdown(snapshot: &Value, locale: &Locale) -> String {
-    let mut document = String::new();
-    for message in snapshot["messages"].as_array().into_iter().flatten() {
-        let speaker = match message["role"].as_str() {
-            Some("user") => match crate::Inputs::sourceLabel(&message["source"]) {
-                Some(label) => locale.t(label),
-                None => locale.t(M::RoleUser),
+pub fn Markdown(Snapshot: &Value, Locale: &Locale) -> String {
+    let mut Document = String::new();
+    for Message in Snapshot["Messages"].as_array().into_iter().flatten() {
+        let Speaker = match Message["Role"].as_str() {
+            Some("User") => match crate::Inputs::SourceLabel(&Message["Source"]) {
+                Some(Label) => Locale.T(Label),
+                None => Locale.T(M::RoleUser),
             },
-            Some("assistant") => optionalText(&snapshot["session"]["recipe"], "id").to_owned(),
+            Some("Assistant") => OptionalText(&Snapshot["Session"]["Recipe"], "Id").to_owned(),
             _ => continue,
         };
-        let text = words(message);
-        if !text.is_empty() {
-            document.push_str(&format!("## {speaker}\n\n{text}\n\n"));
+        let Text = Words(Message);
+        if !Text.is_empty() {
+            Document.push_str(&format!("## {Speaker}\n\n{Text}\n\n"));
         }
     }
-    document
+    Document
 }
 /// Writes a new file only its owner can read.
-pub fn save(path: &Path, text: &str) -> Result<()> {
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
+pub fn Save(Path: &Path, Text: &str) -> Result<()> {
+    let mut Options = std::fs::OpenOptions::new();
+    Options.write(true).create_new(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
+        Options.mode(0o600);
     }
-    options
-        .open(path)
-        .and_then(|mut file| file.write_all(text.as_bytes()))
-        .map_err(|error| Failure::new("file.export", format!("{}: {error}", path.display())))
+    Options
+        .open(Path)
+        .and_then(|mut File| File.write_all(Text.as_bytes()))
+        .map_err(|Error| Failure::New("File.Export", format!("{}: {Error}", Path.display())))
 }
 
 #[cfg(test)]
 mod Tests {
     use super::*;
     use serde_json::json;
-    fn session() -> Value {
-        json!({"session":{"recipe":{"id":"coder"}},"messages":[
-            {"role":"user","blocks":[{"kind":"text","text":"Question"}]},
-            {"role":"assistant","blocks":[{"kind":"reasoning","text":"Hidden"},{"kind":"text","text":"First"}]},
-            {"role":"tool","blocks":[{"kind":"toolResult","toolResult":{}}]},
-            {"role":"assistant","blocks":[{"kind":"toolCall","toolCall":{}}]},
-            {"role":"assistant","blocks":[{"kind":"text","text":"Second"}]}]})
+    fn Session() -> Value {
+        json!({"Session":{"Recipe":{"Id":"coder"}},"Messages":[
+            {"Role":"User","Blocks":[{"Kind":"Text","Text":"Question"}]},
+            {"Role":"Assistant","Blocks":[{"Kind":"Reasoning","Text":"Hidden"},{"Kind":"Text","Text":"First"}]},
+            {"Role":"Tool","Blocks":[{"Kind":"ToolResult","ToolResult":{}}]},
+            {"Role":"Assistant","Blocks":[{"Kind":"ToolCall","ToolCall":{}}]},
+            {"Role":"Assistant","Blocks":[{"Kind":"Text","Text":"Second"}]}]})
     }
     #[test]
-    fn repliesCountBackFromTheNewestWithText() {
-        let session = session();
-        assert_eq!(reply(&session, 1).as_deref(), Some("Second"));
-        assert_eq!(reply(&session, 2).as_deref(), Some("First"));
-        assert_eq!(reply(&session, 3), None);
-        assert_eq!(reply(&session, 0), None);
+    fn RepliesCountBackFromTheNewestWithText() {
+        let Session = Session();
+        assert_eq!(Reply(&Session, 1).as_deref(), Some("Second"));
+        assert_eq!(Reply(&Session, 2).as_deref(), Some("First"));
+        assert_eq!(Reply(&Session, 3), None);
+        assert_eq!(Reply(&Session, 0), None);
     }
     #[test]
-    fn exportHoldsWhatWasSaidAndNeverReplacesAFile() {
-        let text = markdown(&session(), &Locale::new("en"));
-        assert!(text.contains("Question") && text.contains("## coder\n\nSecond"));
-        assert!(!text.contains("Hidden"));
-        let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("session.md");
-        save(&path, &text).unwrap();
-        assert_eq!(save(&path, "other").unwrap_err().code, "file.export");
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+    fn ExportHoldsWhatWasSaidAndNeverReplacesAFile() {
+        let Text = Markdown(&Session(), &Locale::New("en"));
+        assert!(Text.contains("Question") && Text.contains("## coder\n\nSecond"));
+        assert!(!Text.contains("Hidden"));
+        let Directory = tempfile::tempdir().unwrap();
+        let Path = Directory.path().join("session.md");
+        Save(&Path, &Text).unwrap();
+        assert_eq!(Save(&Path, "Other").unwrap_err().Code, "File.Export");
+        assert_eq!(std::fs::read_to_string(&Path).unwrap(), Text);
     }
 }

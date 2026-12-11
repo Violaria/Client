@@ -5,15 +5,15 @@ import { validate } from '../../protocol.ts';
 
 /** The name of each approval mode, by its message. */
 export const approvalModeName = {
-  ask: 'approvalModeAsk',
-  auto: 'approvalModeAuto',
-  approveAll: 'approvalModeApproveAll',
-  plan: 'approvalModePlan',
+  Ask: 'approvalModeAsk',
+  Auto: 'approvalModeAuto',
+  ApproveAll: 'approvalModeApproveAll',
+  Plan: 'approvalModePlan',
 } as const satisfies Record<ApprovalMode, string>;
 
 /** Sets the Session's approval mode; `approveAll` also approves the waiting requests. */
 export async function setApprovalMode(api: Api, session: string, mode: ApprovalMode): Promise<SessionApprovalMode> {
-  const value = await api.request(route('setApprovalMode', { sessionId: session }), { mode });
+  const value = await api.request(route('SetApprovalMode', { SessionId: session }), { Mode: mode });
   validate('SessionApprovalMode', value);
   return value as SessionApprovalMode;
 }
@@ -21,6 +21,8 @@ export async function setApprovalMode(api: Api, session: string, mode: ApprovalM
 /** The calls no person approved. */
 export function automaticCalls(approvals: readonly ApprovalView[]): ReadonlySet<string> {
   return new Set(
-    approvals.filter(({ decider }) => decider && decider.kind !== 'operator').map((approval) => approval.call.id),
+    approvals
+      .filter(({ Decider: decider }) => decider && decider.Kind !== 'Operator')
+      .map((approval) => approval.Call.Id),
   );
 }

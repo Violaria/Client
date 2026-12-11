@@ -1,167 +1,167 @@
 use crate::Registry::{Endpoint, Operation, PathValue};
 use ArmillaryProtocol::{
-    ErrorInfo, Event, FaultClass, HeaderArtifactSession, HeaderContentSha256,
-    HeaderIdempotencyKey, HeaderIfMatch, LimitArtifactBytes, LimitEventFrameBytes,
-    ProtocolHeader, CurrentProtocolVersion, ProtocolMeta, ClassifyFault, ValidateDocument,
+    ClassifyFault, CurrentProtocolVersion, ErrorInfo, Event, FaultClass, HeaderArtifactSession,
+    HeaderContentSha256, HeaderIdempotencyKey, HeaderIfMatch, LimitArtifactBytes,
+    LimitEventFrameBytes, ProtocolHeader, ProtocolMeta, ValidateDocument,
 };
 use serde_json::{Value, json};
 use std::{path::Path, time::Duration};
 /// Length of a SHA-256 digest written in hexadecimal.
-const SHA256_HEX_LENGTH: usize = 64;
+const Sha256HexLength: usize = 64;
 #[derive(Debug, Clone)]
 pub struct Failure {
-    pub code: String,
+    pub Code: String,
     /// The class the registry gives the code, or the one the Host sent with it.
-    pub class: FaultClass,
-    pub details: String,
-    pub params: Box<Value>,
-    pub rejected: bool,
+    pub Class: FaultClass,
+    pub Details: String,
+    pub Params: Box<Value>,
+    pub Rejected: bool,
 }
 impl Failure {
-    pub fn new(code: &str, details: impl Into<String>) -> Self {
+    pub fn New(Code: &str, Details: impl Into<String>) -> Self {
         Self {
-            code: code.into(),
-            class: ClassifyFault(code),
-            details: details.into(),
-            params: Box::new(json!({})),
-            rejected: false,
+            Code: Code.into(),
+            Class: ClassifyFault(Code),
+            Details: Details.into(),
+            Params: Box::new(json!({})),
+            Rejected: false,
         }
     }
     /// A Host that lacks what a request needs. The request was not sent, so
     /// it is known to be refused.
-    pub fn unsupported(code: &str, details: impl Into<String>) -> Self {
+    pub fn Unsupported(Code: &str, Details: impl Into<String>) -> Self {
         Self {
-            class: FaultClass::Unsupported,
-            rejected: true,
-            ..Self::new(code, details)
+            Class: FaultClass::Unsupported,
+            Rejected: true,
+            ..Self::New(Code, Details)
         }
     }
     /// Whether the fault is a connection to the server that failed or went silent.
-    pub fn disconnected(&self) -> bool {
-        CONNECTION_FAULTS.contains(&self.code.as_str())
+    pub fn Disconnected(&self) -> bool {
+        ConnectionFaults.contains(&self.Code.as_str())
     }
 }
 /// The codes of a connection that could not be made or kept. The client
 /// raises them itself; no Host sends them.
-pub const CONNECTION_FAULTS: &[&str] = &[
-    "connection.client",
-    "connection.failed",
-    "connection.idle",
-    "connection.stream",
-    "connection.task",
+pub const ConnectionFaults: &[&str] = &[
+    "Connection.Client",
+    "Connection.Failed",
+    "Connection.Idle",
+    "Connection.Stream",
+    "Connection.Task",
 ];
 pub type Result<T> = std::result::Result<T, Failure>;
-async fn boundedJson(mut response: reqwest::Response, limit: u64) -> Result<Value> {
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response
+async fn BoundedJson(mut Response: reqwest::Response, Limit: u64) -> Result<Value> {
+    let mut Bytes = Vec::new();
+    while let Some(Chunk) = Response
         .chunk()
         .await
-        .map_err(|_| Failure::new("connection.failed", "Response interrupted"))?
+        .map_err(|_| Failure::New("Connection.Failed", "Response interrupted"))?
     {
-        if bytes.len() as u64 + chunk.len() as u64 > limit {
-            return Err(Failure::new(
-                "protocol.invalid",
+        if Bytes.len() as u64 + Chunk.len() as u64 > Limit {
+            return Err(Failure::New(
+                "Protocol.Invalid",
                 "Response exceeds its byte limit",
             ));
         }
-        bytes.extend_from_slice(&chunk);
+        Bytes.extend_from_slice(&Chunk);
     }
     tokio::task::spawn_blocking(move || {
-        serde_json::from_slice(&bytes)
-            .map_err(|_| Failure::new("protocol.invalid", "Server returned invalid JSON"))
+        serde_json::from_slice(&Bytes)
+            .map_err(|_| Failure::New("Protocol.Invalid", "Server returned invalid JSON"))
     })
     .await
-    .map_err(|error| Failure::new("connection.task", error.to_string()))?
+    .map_err(|Error| Failure::New("Connection.Task", Error.to_string()))?
 }
 #[derive(Clone)]
 pub struct Client {
-    client: reqwest::Client,
-    base: reqwest::Url,
-    key: String,
+    Client: reqwest::Client,
+    Base: reqwest::Url,
+    Key: String,
 }
 impl Client {
     /// A client of `server` that sends the key stored in `keyFile`.
-    pub async fn new(server: &str, keyFile: &Path) -> Result<Self> {
+    pub async fn New(Server: &str, KeyFile: &Path) -> Result<Self> {
         // The channel is settled before the key is read.
-        channel(server)?;
-        let key = readKey(keyFile).await?;
-        Self::withKey(server, key.trim())
+        Channel(Server)?;
+        let Key = ReadKey(KeyFile).await?;
+        Self::WithKey(Server, Key.trim())
     }
     /// A client of `server` that sends `key`.
-    pub fn withKey(server: &str, key: &str) -> Result<Self> {
+    pub fn WithKey(Server: &str, Key: &str) -> Result<Self> {
         Ok(Self {
-            client: streaming(server)?,
-            base: address(server)?,
-            key: key.into(),
+            Client: Streaming(Server)?,
+            Base: Address(Server)?,
+            Key: Key.into(),
         })
     }
     /// The address of an endpoint on the selected server, with its query pairs encoded.
-    fn url(&self, endpoint: &Endpoint) -> Result<reqwest::Url> {
-        let mut url = self
-            .base
-            .join(&endpoint.path)
-            .map_err(|_| Failure::new("argument.path", "Invalid API path"))?;
-        if url.origin() != self.base.origin() {
-            return Err(Failure::new(
-                "argument.path",
+    fn Url(&self, Endpoint: &Endpoint) -> Result<reqwest::Url> {
+        let mut Url = self
+            .Base
+            .join(&Endpoint.Path)
+            .map_err(|_| Failure::New("Argument.Path", "Invalid API path"))?;
+        if Url.origin() != self.Base.origin() {
+            return Err(Failure::New(
+                "Argument.Path",
                 "API path must stay on the selected server",
             ));
         }
-        if !endpoint.query.is_empty() {
-            url.query_pairs_mut().extend_pairs(&endpoint.query);
+        if !Endpoint.Query.is_empty() {
+            Url.query_pairs_mut().extend_pairs(&Endpoint.Query);
         }
-        Ok(url)
+        Ok(Url)
     }
-    fn request(&self, endpoint: &Endpoint) -> Result<reqwest::RequestBuilder> {
+    fn Request(&self, Endpoint: &Endpoint) -> Result<reqwest::RequestBuilder> {
         Ok(self
-            .client
-            .request(endpoint.method.clone(), self.url(endpoint)?)
-            .bearer_auth(&self.key)
+            .Client
+            .request(Endpoint.Method.clone(), self.Url(Endpoint)?)
+            .bearer_auth(&self.Key)
             .header(ProtocolHeader, CurrentProtocolVersion))
     }
-    pub async fn discover(&self) -> Result<ProtocolMeta> {
-        let value = self
-            .json(&Operation::Discover.endpoint(&[])?, None, None, None)
+    pub async fn Discover(&self) -> Result<ProtocolMeta> {
+        let Value = self
+            .Json(&Operation::Discover.Endpoint(&[])?, None, None, None)
             .await?;
-        ValidateDocument("ProtocolMeta", &value)
-            .map_err(|error| Failure::new("protocol.invalid", error))?;
-        let meta: ProtocolMeta = serde_json::from_value(value)
-            .map_err(|error| Failure::new("protocol.invalid", error.to_string()))?;
-        if !meta
-            .supportedProtocols
+        ValidateDocument("ProtocolMeta", &Value)
+            .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+        let Meta: ProtocolMeta = serde_json::from_value(Value)
+            .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
+        if !Meta
+            .SupportedProtocols
             .iter()
-            .any(|version| version == CurrentProtocolVersion)
+            .any(|Version| Version == CurrentProtocolVersion)
         {
-            return Err(Failure::new(
-                "protocol.unsupportedVersion",
+            return Err(Failure::New(
+                "Protocol.UnsupportedVersion",
                 "Server does not support this client protocol",
             ));
         }
-        Ok(meta)
+        Ok(Meta)
     }
-    pub async fn json(
+    pub async fn Json(
         &self,
-        endpoint: &Endpoint,
-        body: Option<Value>,
-        key: Option<&str>,
-        expected: Option<u64>,
+        Endpoint: &Endpoint,
+        Body: Option<Value>,
+        Key: Option<&str>,
+        Expected: Option<u64>,
     ) -> Result<Value> {
-        let mut request = self.request(endpoint)?.timeout(Duration::from_secs(30));
-        if let Some(body) = body {
-            request = request.json(&body);
+        let mut Request = self.Request(Endpoint)?.timeout(Duration::from_secs(30));
+        if let Some(Body) = Body {
+            Request = Request.json(&Body);
         }
-        if let Some(key) = key {
-            request = request.header(HeaderIdempotencyKey, key);
+        if let Some(Key) = Key {
+            Request = Request.header(HeaderIdempotencyKey, Key);
         }
-        if let Some(expected) = expected {
-            request = request.header(HeaderIfMatch, expected.to_string());
+        if let Some(Expected) = Expected {
+            Request = Request.header(HeaderIfMatch, Expected.to_string());
         }
-        let response = request.send().await.map_err(|_| {
-            Failure::new("connection.failed", "Server request could not be completed")
+        let Response = Request.send().await.map_err(|_| {
+            Failure::New("Connection.Failed", "Server request could not be completed")
         })?;
-        let status = response.status();
-        let success = status.is_success();
-        let limit = match endpoint.response {
+        let Status = Response.status();
+        let Success = Status.is_success();
+        let Limit = match Endpoint.Response {
             Some("JobObservation") => Some(ArmillaryProtocol::LimitJobObservationBytes),
             Some("JobInteractionReceipt") => Some(
                 ArmillaryProtocol::LimitJobObservationBytes
@@ -169,620 +169,624 @@ impl Client {
             ),
             _ => None,
         };
-        let value = if let Some(limit) = limit {
-            boundedJson(response, limit).await?
+        let Value = if let Some(Limit) = Limit {
+            BoundedJson(Response, Limit).await?
         } else {
-            response
+            Response
                 .json::<Value>()
                 .await
-                .map_err(|_| Failure::new("protocol.invalid", "Server returned invalid JSON"))?
+                .map_err(|_| Failure::New("Protocol.Invalid", "Server returned invalid JSON"))?
         };
-        if !success {
-            return Err(fromWire(&value, status.is_client_error()));
+        if !Success {
+            return Err(FromWire(&Value, Status.is_client_error()));
         }
-        Ok(value)
+        Ok(Value)
     }
-    pub async fn events(&self, session: &str, after: u64) -> Result<reqwest::Response> {
-        let endpoint = Operation::SessionEvents
-            .endpoint(&[("sessionId", PathValue::Identifier(session))])?
-            .with("after", after);
-        self.stream(&endpoint).await
+    pub async fn Events(&self, Session: &str, After: u64) -> Result<reqwest::Response> {
+        let Endpoint = Operation::SessionEvents
+            .Endpoint(&[("SessionId", PathValue::Identifier(Session))])?
+            .With("After", After);
+        self.Stream(&Endpoint).await
     }
     /// The event stream of one model call after a status sequence.
-    pub async fn callEvents(&self, call: &str, after: u64) -> Result<reqwest::Response> {
-        let endpoint = Operation::ModelCallEvents
-            .endpoint(&[("callId", PathValue::Identifier(call))])?
-            .with("after", after);
-        self.stream(&endpoint).await
+    pub async fn CallEvents(&self, Call: &str, After: u64) -> Result<reqwest::Response> {
+        let Endpoint = Operation::ModelCallEvents
+            .Endpoint(&[("CallId", PathValue::Identifier(Call))])?
+            .With("After", After);
+        self.Stream(&Endpoint).await
     }
     /// The attention event stream after a sequence.
-    pub async fn attentionEvents(&self, after: u64) -> Result<reqwest::Response> {
-        let endpoint = Operation::AttentionEvents
-            .endpoint(&[])?
-            .with("after", after);
-        self.stream(&endpoint).await
+    pub async fn AttentionEvents(&self, After: u64) -> Result<reqwest::Response> {
+        let Endpoint = Operation::AttentionEvents
+            .Endpoint(&[])?
+            .With("After", After);
+        self.Stream(&Endpoint).await
     }
     /// The stream of the calls this computer is to run.
-    pub async fn computerCalls(&self, computer: &str) -> Result<reqwest::Response> {
-        let endpoint = Operation::ComputerCalls
-            .endpoint(&[("computerId", PathValue::Identifier(computer))])?;
-        self.stream(&endpoint).await
+    pub async fn ComputerCalls(&self, Computer: &str) -> Result<reqwest::Response> {
+        let Endpoint = Operation::ComputerCalls
+            .Endpoint(&[("ComputerId", PathValue::Identifier(Computer))])?;
+        self.Stream(&Endpoint).await
     }
-    async fn stream(&self, endpoint: &Endpoint) -> Result<reqwest::Response> {
-        let response = self
-            .request(endpoint)?
+    async fn Stream(&self, Endpoint: &Endpoint) -> Result<reqwest::Response> {
+        let Response = self
+            .Request(Endpoint)?
             .send()
             .await
-            .map_err(|_| Failure::new("connection.failed", "Could not open event stream"))?;
-        if !response.status().is_success() {
-            let value = response
+            .map_err(|_| Failure::New("Connection.Failed", "Could not open event stream"))?;
+        if !Response.status().is_success() {
+            let Value = Response
                 .json::<Value>()
                 .await
-                .map_err(|_| Failure::new("protocol.invalid", "Invalid event stream error"))?;
-            return Err(fromWire(&value, false));
+                .map_err(|_| Failure::New("Protocol.Invalid", "Invalid event stream error"))?;
+            return Err(FromWire(&Value, false));
         }
-        Ok(response)
+        Ok(Response)
     }
-    pub async fn importSessionAttachment(
+    pub async fn ImportSessionAttachment(
         &self,
-        session: &str,
-        bytes: Vec<u8>,
+        Session: &str,
+        Bytes: Vec<u8>,
     ) -> Result<ArmillaryProtocol::ArtifactRef> {
         use sha2::{Digest, Sha256};
-        let endpoint = Operation::ImportSessionAttachment
-            .endpoint(&[("sessionId", PathValue::Identifier(session))])?;
-        let hash = format!("{:x}", Sha256::digest(&bytes));
-        let size = bytes.len().to_string();
-        let response = self
-            .request(&endpoint)?
+        let Endpoint = Operation::ImportSessionAttachment
+            .Endpoint(&[("SessionId", PathValue::Identifier(Session))])?;
+        let Hash = format!("{:x}", Sha256::digest(&Bytes));
+        let Size = Bytes.len().to_string();
+        let Response = self
+            .Request(&Endpoint)?
             .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
-            .body(bytes)
+            .body(Bytes)
             .timeout(Duration::from_secs(30))
             .send()
             .await
-            .map_err(|_| Failure::new("connection.failed", "Could not import media attachment"))?;
-        let status = response.status();
-        let value = boundedJson(response, ArmillaryProtocol::LimitRequestBytes).await?;
-        if !status.is_success() {
-            return Err(fromWire(&value, status.is_client_error()));
+            .map_err(|_| Failure::New("Connection.Failed", "Could not import media attachment"))?;
+        let Status = Response.status();
+        let Value = BoundedJson(Response, ArmillaryProtocol::LimitRequestBytes).await?;
+        if !Status.is_success() {
+            return Err(FromWire(&Value, Status.is_client_error()));
         }
-        ValidateDocument("ArtifactRef", &value)
-            .map_err(|reason| Failure::new("protocol.invalid", reason))?;
-        let artifact: ArmillaryProtocol::ArtifactRef = serde_json::from_value(value)
-            .map_err(|reason| Failure::new("protocol.invalid", reason.to_string()))?;
-        if artifact.owner.kind != "session"
-            || artifact.owner.id != session
-            || artifact.size != size
-            || artifact.sha256 != hash
+        ValidateDocument("ArtifactRef", &Value)
+            .map_err(|Reason| Failure::New("Protocol.Invalid", Reason))?;
+        let Artifact: ArmillaryProtocol::ArtifactRef = serde_json::from_value(Value)
+            .map_err(|Reason| Failure::New("Protocol.Invalid", Reason.to_string()))?;
+        if Artifact.Owner.Kind != "Session"
+            || Artifact.Owner.Id != Session
+            || Artifact.Size != Size
+            || Artifact.Sha256 != Hash
             || !matches!(
                 (
-                    artifact.mediaType.as_str(),
-                    artifact.metadata["kind"].as_str()
+                    Artifact.MediaType.as_str(),
+                    Artifact.Metadata["Kind"].as_str()
                 ),
-                ("image/png" | "image/jpeg", Some("imageAttachment"))
-                    | ("audio/wav", Some("audioAttachment"))
+                ("image/png" | "image/jpeg", Some("ImageAttachment"))
+                    | ("audio/wav", Some("AudioAttachment"))
             )
         {
-            return Err(Failure::new(
-                "artifact.identity",
+            return Err(Failure::New(
+                "Artifact.Identity",
                 "Media attachment receipt differs from the submitted file",
             ));
         }
-        Ok(artifact)
+        Ok(Artifact)
     }
-    pub async fn artifact(&self, session: &str, id: &str) -> Result<Vec<u8>> {
+    pub async fn Artifact(&self, Session: &str, Id: &str) -> Result<Vec<u8>> {
         use sha2::{Digest, Sha256};
-        let endpoint = Operation::GetArtifact
-            .endpoint(&[("artifactId", PathValue::Identifier(id))])?
-            .with("sessionId", segment(session)?);
-        let mut response = self
-            .request(&endpoint)?
+        let Endpoint = Operation::GetArtifact
+            .Endpoint(&[("ArtifactId", PathValue::Identifier(Id))])?
+            .With("SessionId", Segment(Session)?);
+        let mut Response = self
+            .Request(&Endpoint)?
             .timeout(Duration::from_secs(30))
             .send()
             .await
-            .map_err(|_| Failure::new("connection.failed", "Could not download artifact"))?;
-        if !response.status().is_success() {
-            let value = response
+            .map_err(|_| Failure::New("Connection.Failed", "Could not download artifact"))?;
+        if !Response.status().is_success() {
+            let Value = Response
                 .json::<Value>()
                 .await
-                .map_err(|_| Failure::new("protocol.invalid", "Invalid artifact error"))?;
-            return Err(fromWire(&value, false));
+                .map_err(|_| Failure::New("Protocol.Invalid", "Invalid artifact error"))?;
+            return Err(FromWire(&Value, false));
         }
-        let identity = || Failure::new("artifact.identity", "Artifact response identity differs");
-        let hash = response
+        let Identity = || Failure::New("Artifact.Identity", "Artifact response identity differs");
+        let Hash = Response
             .headers()
             .get(HeaderContentSha256)
-            .and_then(|header| header.to_str().ok())
-            .filter(|hash| hash.len() == SHA256_HEX_LENGTH)
-            .ok_or_else(identity)?
+            .and_then(|Header| Header.to_str().ok())
+            .filter(|Hash| Hash.len() == Sha256HexLength)
+            .ok_or_else(Identity)?
             .to_string();
-        if response
+        if Response
             .headers()
             .get(HeaderArtifactSession)
-            .and_then(|header| header.to_str().ok())
-            != Some(session)
+            .and_then(|Header| Header.to_str().ok())
+            != Some(Session)
         {
-            return Err(identity());
+            return Err(Identity());
         }
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response
+        let mut Bytes = Vec::new();
+        while let Some(Chunk) = Response
             .chunk()
             .await
-            .map_err(|_| Failure::new("connection.failed", "Artifact download interrupted"))?
+            .map_err(|_| Failure::New("Connection.Failed", "Artifact download interrupted"))?
         {
-            if (bytes.len() + chunk.len()) as u64 > LimitArtifactBytes {
-                return Err(Failure::new(
-                    "artifact.limit",
+            if (Bytes.len() + Chunk.len()) as u64 > LimitArtifactBytes {
+                return Err(Failure::New(
+                    "Artifact.Limit",
                     "Artifact exceeds 32 MiB export limit",
                 ));
             }
-            bytes.extend_from_slice(&chunk);
+            Bytes.extend_from_slice(&Chunk);
         }
-        if format!("{:x}", Sha256::digest(&bytes)) != hash {
-            return Err(Failure::new("artifact.hash", "Artifact checksum differs"));
+        if format!("{:x}", Sha256::digest(&Bytes)) != Hash {
+            return Err(Failure::New("Artifact.Hash", "Artifact checksum differs"));
         }
-        Ok(bytes)
+        Ok(Bytes)
     }
 }
 /// A file the server publishes beside its console. The key is not sent.
-pub async fn published(server: &str, path: &str) -> Result<reqwest::Response> {
-    let (base, local) = channel(server)?;
-    let url = base
-        .join(path)
-        .map_err(|_| Failure::new("argument.path", "Invalid path"))?;
-    let mut builder = reqwest::Client::builder()
+pub async fn Published(Server: &str, Path: &str) -> Result<reqwest::Response> {
+    let (Base, Local) = Channel(Server)?;
+    let Url = Base
+        .join(Path)
+        .map_err(|_| Failure::New("Argument.Path", "Invalid path"))?;
+    let mut Builder = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(5))
         .read_timeout(Duration::from_secs(30));
-    if local {
-        builder = builder.no_proxy();
+    if Local {
+        Builder = Builder.no_proxy();
     }
-    let response = builder
+    let Response = Builder
         .build()
-        .map_err(|_| Failure::new("connection.client", "Could not initialize transport"))?
-        .get(url)
+        .map_err(|_| Failure::New("Connection.Client", "Could not initialize transport"))?
+        .get(Url)
         .send()
         .await
-        .map_err(|_| Failure::new("connection.failed", "Server request could not be completed"))?;
-    match response.status() {
-        status if status.is_success() => Ok(response),
-        reqwest::StatusCode::NOT_FOUND => Err(Failure::new("client.updateAbsent", path)),
-        status => Err(Failure::new("connection.failed", status.to_string())),
+        .map_err(|_| Failure::New("Connection.Failed", "Server request could not be completed"))?;
+    match Response.status() {
+        Status if Status.is_success() => Ok(Response),
+        reqwest::StatusCode::NOT_FOUND => Err(Failure::New("Client.UpdateAbsent", Path)),
+        Status => Err(Failure::New("Connection.Failed", Status.to_string())),
     }
 }
 /// An HTTP client for requests to a server that may last.
-pub fn streaming(server: &str) -> Result<reqwest::Client> {
-    let mut builder = reqwest::Client::builder()
+pub fn Streaming(Server: &str) -> Result<reqwest::Client> {
+    let mut Builder = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(5));
-    if channel(server)?.1 {
-        builder = builder.no_proxy();
+    if Channel(Server)?.1 {
+        Builder = Builder.no_proxy();
     }
-    builder
+    Builder
         .build()
-        .map_err(|_| Failure::new("connection.client", "Could not initialize transport"))
+        .map_err(|_| Failure::New("Connection.Client", "Could not initialize transport"))
 }
 /// The address of a server.
-pub fn address(server: &str) -> Result<reqwest::Url> {
-    Ok(channel(server)?.0)
+pub fn Address(Server: &str) -> Result<reqwest::Url> {
+    Ok(Channel(Server)?.0)
 }
 /// The address of a server and whether it is on this machine. Every request
 /// carries the key, so a key is sent only over TLS or to a loopback address.
-fn channel(server: &str) -> Result<(reqwest::Url, bool)> {
-    let base = reqwest::Url::parse(server)
-        .map_err(|_| Failure::new("argument.server", "Invalid server URL"))?;
-    if !["http", "https"].contains(&base.scheme())
-        || !base.username().is_empty()
-        || base.password().is_some()
-        || base.query().is_some()
-        || base.fragment().is_some()
+fn Channel(Server: &str) -> Result<(reqwest::Url, bool)> {
+    let Base = reqwest::Url::parse(Server)
+        .map_err(|_| Failure::New("Argument.Server", "Invalid server URL"))?;
+    if !["http", "https"].contains(&Base.scheme())
+        || !Base.username().is_empty()
+        || Base.password().is_some()
+        || Base.query().is_some()
+        || Base.fragment().is_some()
     {
-        return Err(Failure::new(
-            "argument.server",
+        return Err(Failure::New(
+            "Argument.Server",
             "Server URL must not contain credentials, query or fragment",
         ));
     }
     // A URL writes an IPv6 host in brackets.
-    let local = base.host_str().is_some_and(|host| {
-        host == "localhost"
-            || host
+    let Local = Base.host_str().is_some_and(|Host| {
+        Host == "localhost"
+            || Host
                 .trim_start_matches('[')
                 .trim_end_matches(']')
                 .parse::<std::net::IpAddr>()
-                .is_ok_and(|address| address.is_loopback())
+                .is_ok_and(|Address| Address.is_loopback())
     });
-    if base.scheme() == "http" && !local {
-        return Err(Failure::new(
-            "argument.insecureServer",
+    if Base.scheme() == "http" && !Local {
+        return Err(Failure::New(
+            "Argument.InsecureServer",
             "The key is not sent over HTTP to a non-loopback address",
         ));
     }
-    Ok((base, local))
+    Ok((Base, Local))
 }
 /// The key file is a credential: it is accepted only while no one but its
 /// owner can read or write it.
-pub async fn readKey(path: &Path) -> Result<String> {
-    let unavailable = || Failure::new("file.key", "Key file is unavailable");
+pub async fn ReadKey(Path: &Path) -> Result<String> {
+    let Unavailable = || Failure::New("File.Key", "Key file is unavailable");
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let metadata = tokio::fs::metadata(path).await.map_err(|_| unavailable())?;
-        if metadata.permissions().mode() & 0o077 != 0 {
-            return Err(Failure::new(
-                "file.keyPermissions",
+        let Metadata = tokio::fs::metadata(Path).await.map_err(|_| Unavailable())?;
+        if Metadata.permissions().mode() & 0o077 != 0 {
+            return Err(Failure::New(
+                "File.KeyPermissions",
                 "Key file must have mode 0600",
             ));
         }
     }
-    tokio::fs::read_to_string(path)
+    tokio::fs::read_to_string(Path)
         .await
-        .map_err(|_| unavailable())
+        .map_err(|_| Unavailable())
 }
-pub fn segment(value: &str) -> Result<&str> {
-    if value.is_empty()
-        || !value
+pub fn Segment(Value: &str) -> Result<&str> {
+    if Value.is_empty()
+        || !Value
             .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
-        || value == "."
-        || value == ".."
+            .all(|Byte| Byte.is_ascii_alphanumeric() || b"-_.".contains(&Byte))
+        || Value == "."
+        || Value == ".."
     {
-        return Err(Failure::new("argument.identifier", "Invalid identifier"));
+        return Err(Failure::New("Argument.Identifier", "Invalid identifier"));
     }
-    Ok(value)
+    Ok(Value)
 }
 /// The failure a response body reports. `rejected` says whether the status
 /// settles that the request was refused; a body without a structured error
 /// settles nothing and is itself a protocol fault.
-fn fromWire(value: &Value, rejected: bool) -> Failure {
-    match serde_json::from_value::<ErrorInfo>(value["error"].clone()) {
-        Ok(error) => Failure {
-            code: error.code,
-            class: error.class,
-            details: error.message,
-            params: Box::new(error.params),
-            rejected,
+fn FromWire(Value: &Value, Rejected: bool) -> Failure {
+    match serde_json::from_value::<ErrorInfo>(Value["Error"].clone()) {
+        Ok(Error) => Failure {
+            Code: Error.Code,
+            Class: Error.Class,
+            Details: Error.Message,
+            Params: Box::new(Error.Params),
+            Rejected,
         },
-        Err(_) => Failure::new("protocol.invalid", "Invalid structured error"),
+        Err(_) => Failure::New("Protocol.Invalid", "Invalid structured error"),
     }
 }
 
 pub struct Projection {
-    pub session: String,
-    pub cursor: u64,
+    pub Session: String,
+    pub Cursor: u64,
 }
 impl Projection {
-    pub fn accept(&mut self, event: &Event) -> Result<bool> {
-        let Some(Next) = self.NextCursor(event)? else { return Ok(false); };
-        self.cursor = Next;
+    pub fn Accept(&mut self, Event: &Event) -> Result<bool> {
+        let Some(Next) = self.NextCursor(Event)? else {
+            return Ok(false);
+        };
+        self.Cursor = Next;
         Ok(true)
     }
-    pub(crate) fn NextCursor(&self, event: &Event) -> Result<Option<u64>> {
-        if event.sessionId != self.session {
-            return Err(Failure::new(
-                "events.session",
+    pub(crate) fn NextCursor(&self, Event: &Event) -> Result<Option<u64>> {
+        if Event.SessionId != self.Session {
+            return Err(Failure::New(
+                "Events.Session",
                 "Event belongs to another session",
             ));
         }
-        let sequence = event
-            .sequence
+        let Sequence = Event
+            .Sequence
             .parse::<u64>()
-            .map_err(|_| Failure::new("events.sequence", "Invalid event sequence"))?;
-        if event.eventId != format!("{}:{sequence}", self.session) {
-            return Err(Failure::new(
-                "events.id",
+            .map_err(|_| Failure::New("Events.Sequence", "Invalid event sequence"))?;
+        if Event.EventId != format!("{}:{Sequence}", self.Session) {
+            return Err(Failure::New(
+                "Events.Id",
                 "Event ID disagrees with sequence",
             ));
         }
-        if sequence <= self.cursor {
+        if Sequence <= self.Cursor {
             return Ok(None);
         }
-        if self.cursor.checked_add(1) != Some(sequence) {
-            return Err(Failure::new(
-                "events.gap",
+        if self.Cursor.checked_add(1) != Some(Sequence) {
+            return Err(Failure::New(
+                "Events.Gap",
                 "Event gap requires a snapshot reload",
             ));
         }
-        if !knownEvent(&event.r#type) {
-            return Err(Failure::new(
-                "protocol.criticalEvent",
+        if !KnownEvent(&Event.Type) {
+            return Err(Failure::New(
+                "Protocol.CriticalEvent",
                 "Unknown critical event",
             ));
         }
-        Ok(Some(sequence))
+        Ok(Some(Sequence))
     }
 }
-pub fn knownEvent(kind: &str) -> bool {
+pub fn KnownEvent(Kind: &str) -> bool {
     [
-        "session.state",
-        "session.settings",
-        "session.approvalMode",
-        "run.accepted",
-        "run.state",
-        "message.committed",
-        "tool.intent",
-        "tool.result",
-        "approval.requested",
-        "approval.decided",
-        "checkpoint.saved",
-        "model.text",
-        "model.reasoning",
-        "model.usage",
+        "Session.State",
+        "Session.Settings",
+        "Session.ApprovalMode",
+        "Run.Accepted",
+        "Run.State",
+        "Message.Committed",
+        "Tool.Intent",
+        "Tool.Result",
+        "Approval.Requested",
+        "Approval.Decided",
+        "Checkpoint.Saved",
+        "Model.Text",
+        "Model.Reasoning",
+        "Model.Usage",
     ]
-    .contains(&kind)
-        || kind.starts_with("extension.")
+    .contains(&Kind)
+        || Kind.starts_with("Extension.")
 }
 /// One server-sent event: its type, its ID and its JSON data.
 pub struct Frame {
-    pub kind: String,
-    pub id: String,
-    pub data: Value,
+    pub Kind: String,
+    pub Id: String,
+    pub Data: Value,
 }
 /// Splits a server-sent event stream into frames. A `protocol.error` frame
 /// ends the stream with the fault it names.
 #[derive(Default)]
 pub struct FrameDecoder {
-    pending: Vec<u8>,
-    data: Vec<String>,
-    eventType: String,
-    eventId: String,
+    Pending: Vec<u8>,
+    Data: Vec<String>,
+    EventType: String,
+    EventId: String,
 }
 impl FrameDecoder {
-    pub fn push(&mut self, bytes: &[u8]) -> Result<Vec<Frame>> {
-        self.pending.extend_from_slice(bytes);
-        let mut frames = Vec::new();
-        while let Some(end) = self.pending.iter().position(|byte| *byte == b'\n') {
-            let raw: Vec<_> = self.pending.drain(..=end).collect();
-            let line = std::str::from_utf8(&raw)
-                .map_err(|_| Failure::new("protocol.utf8", "Invalid UTF-8 event stream"))?
+    pub fn Push(&mut self, Bytes: &[u8]) -> Result<Vec<Frame>> {
+        self.Pending.extend_from_slice(Bytes);
+        let mut Frames = Vec::new();
+        while let Some(End) = self.Pending.iter().position(|Byte| *Byte == b'\n') {
+            let Raw: Vec<_> = self.Pending.drain(..=End).collect();
+            let Line = std::str::from_utf8(&Raw)
+                .map_err(|_| Failure::New("Protocol.Utf8", "Invalid UTF-8 event stream"))?
                 .trim_end_matches(['\r', '\n']);
-            if line.is_empty() {
-                if !self.data.is_empty() {
-                    let raw = self.data.join("\n");
-                    self.data.clear();
-                    let data: Value = serde_json::from_str(&raw)
-                        .map_err(|_| Failure::new("protocol.json", "Invalid event JSON"))?;
-                    if self.eventType == "protocol.error" {
+            if Line.is_empty() {
+                if !self.Data.is_empty() {
+                    let Raw = self.Data.join("\n");
+                    self.Data.clear();
+                    let Data: Value = serde_json::from_str(&Raw)
+                        .map_err(|_| Failure::New("Protocol.Json", "Invalid event JSON"))?;
+                    if self.EventType == "Protocol.Error" {
                         // The Host ends a stream with the code of the fault that ended it.
-                        let code = data["code"].as_str().ok_or_else(|| {
-                            Failure::new("protocol.invalid", "Stream fault carries no code")
+                        let Code = Data["Code"].as_str().ok_or_else(|| {
+                            Failure::New("Protocol.Invalid", "Stream fault carries no code")
                         })?;
-                        return Err(Failure::new(
-                            code,
+                        return Err(Failure::New(
+                            Code,
                             "Event stream requires resynchronization",
                         ));
                     }
-                    frames.push(Frame {
-                        kind: std::mem::take(&mut self.eventType),
-                        id: std::mem::take(&mut self.eventId),
-                        data,
+                    Frames.push(Frame {
+                        Kind: std::mem::take(&mut self.EventType),
+                        Id: std::mem::take(&mut self.EventId),
+                        Data,
                     });
                 }
-                self.eventType.clear();
-                self.eventId.clear();
-            } else if let Some(value) = line.strip_prefix("data:") {
+                self.EventType.clear();
+                self.EventId.clear();
+            } else if let Some(Value) = Line.strip_prefix("data:") {
                 // Server-sent events allow one optional space after the field name.
-                self.data
-                    .push(value.strip_prefix(' ').unwrap_or(value).into());
-            } else if let Some(value) = line.strip_prefix("event:") {
-                self.eventType = value.trim().into();
-            } else if let Some(value) = line.strip_prefix("id:") {
-                self.eventId = value.trim().into();
+                self.Data
+                    .push(Value.strip_prefix(' ').unwrap_or(Value).into());
+            } else if let Some(Value) = Line.strip_prefix("event:") {
+                self.EventType = Value.trim().into();
+            } else if let Some(Value) = Line.strip_prefix("id:") {
+                self.EventId = Value.trim().into();
             }
-            if self.data.iter().map(String::len).sum::<usize>() as u64 > LimitEventFrameBytes {
-                return Err(Failure::new(
-                    "protocol.limit",
+            if self.Data.iter().map(String::len).sum::<usize>() as u64 > LimitEventFrameBytes {
+                return Err(Failure::New(
+                    "Protocol.Limit",
                     "Event frame exceeds size limit",
                 ));
             }
         }
-        if self.pending.len() as u64 > LimitEventFrameBytes {
-            return Err(Failure::new(
-                "protocol.limit",
+        if self.Pending.len() as u64 > LimitEventFrameBytes {
+            return Err(Failure::New(
+                "Protocol.Limit",
                 "Event line exceeds size limit",
             ));
         }
-        Ok(frames)
+        Ok(Frames)
     }
 }
 /// Decodes a Session's event stream.
 #[derive(Default)]
 pub struct SseDecoder {
-    frames: FrameDecoder,
+    Frames: FrameDecoder,
 }
 impl SseDecoder {
-    pub fn push(&mut self, bytes: &[u8]) -> Result<Vec<Event>> {
-        let mut events = Vec::new();
-        for frame in self.frames.push(bytes)? {
-            ValidateDocument("Event", &frame.data)
-                .map_err(|error| Failure::new("protocol.invalid", error))?;
-            let event: Event = serde_json::from_value(frame.data)
-                .map_err(|error| Failure::new("protocol.invalid", error.to_string()))?;
-            if frame.id != event.eventId {
-                return Err(Failure::new("events.id", "SSE ID disagrees with payload"));
+    pub fn Push(&mut self, Bytes: &[u8]) -> Result<Vec<Event>> {
+        let mut Events = Vec::new();
+        for Frame in self.Frames.Push(Bytes)? {
+            ValidateDocument("Event", &Frame.Data)
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+            let Event: Event = serde_json::from_value(Frame.Data)
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
+            if Frame.Id != Event.EventId {
+                return Err(Failure::New("Events.Id", "SSE ID disagrees with payload"));
             }
-            events.push(event);
+            Events.push(Event);
         }
-        Ok(events)
+        Ok(Events)
     }
 }
 /// Decodes the attention event stream; an event's SSE id is its sequence.
 #[derive(Default)]
 pub struct AttentionDecoder {
-    frames: FrameDecoder,
+    Frames: FrameDecoder,
 }
 impl AttentionDecoder {
-    pub fn push(&mut self, bytes: &[u8]) -> Result<Vec<ArmillaryProtocol::AttentionEvent>> {
-        let mut events = Vec::new();
-        for frame in self.frames.push(bytes)? {
-            ValidateDocument("AttentionEvent", &frame.data)
-                .map_err(|error| Failure::new("protocol.invalid", error))?;
-            let event: ArmillaryProtocol::AttentionEvent = serde_json::from_value(frame.data)
-                .map_err(|error| Failure::new("protocol.invalid", error.to_string()))?;
-            if frame.id != event.sequence {
-                return Err(Failure::new("events.id", "SSE ID disagrees with payload"));
+    pub fn Push(&mut self, Bytes: &[u8]) -> Result<Vec<ArmillaryProtocol::AttentionEvent>> {
+        let mut Events = Vec::new();
+        for Frame in self.Frames.Push(Bytes)? {
+            ValidateDocument("AttentionEvent", &Frame.Data)
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+            let Event: ArmillaryProtocol::AttentionEvent = serde_json::from_value(Frame.Data)
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
+            if Frame.Id != Event.Sequence {
+                return Err(Failure::New("Events.Id", "SSE ID disagrees with payload"));
             }
-            events.push(event);
+            Events.push(Event);
         }
-        Ok(events)
+        Ok(Events)
     }
 }
 /// Decodes the event stream of one model call. Status events carry the ID
 /// `call:sequence`; live output deltas carry none.
 pub struct CallDecoder {
-    call: String,
-    frames: FrameDecoder,
+    Call: String,
+    Frames: FrameDecoder,
 }
 impl CallDecoder {
-    pub fn new(call: &str) -> Self {
+    pub fn New(Call: &str) -> Self {
         Self {
-            call: call.into(),
-            frames: FrameDecoder::default(),
+            Call: Call.into(),
+            Frames: FrameDecoder::default(),
         }
     }
-    pub fn push(&mut self, bytes: &[u8]) -> Result<Vec<ArmillaryProtocol::ModelCallEvent>> {
-        let mut events = Vec::new();
-        for frame in self.frames.push(bytes)? {
-            ValidateDocument("ModelCallEvent", &frame.data)
-                .map_err(|error| Failure::new("protocol.invalid", error))?;
-            let event: ArmillaryProtocol::ModelCallEvent = serde_json::from_value(frame.data)
-                .map_err(|error| Failure::new("protocol.invalid", error.to_string()))?;
-            let expected = if event.kind == "output.delta" {
+    pub fn Push(&mut self, Bytes: &[u8]) -> Result<Vec<ArmillaryProtocol::ModelCallEvent>> {
+        let mut Events = Vec::new();
+        for Frame in self.Frames.Push(Bytes)? {
+            ValidateDocument("ModelCallEvent", &Frame.Data)
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+            let Event: ArmillaryProtocol::ModelCallEvent = serde_json::from_value(Frame.Data)
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
+            let Expected = if Event.Kind == "Output.Delta" {
                 String::new()
             } else {
-                format!("{}:{}", self.call, event.sequence)
+                format!("{}:{}", self.Call, Event.Sequence)
             };
-            if frame.id != expected {
-                return Err(Failure::new("events.id", "SSE ID disagrees with payload"));
+            if Frame.Id != Expected {
+                return Err(Failure::New("Events.Id", "SSE ID disagrees with payload"));
             }
-            events.push(event);
+            Events.push(Event);
         }
-        Ok(events)
+        Ok(Events)
     }
 }
 
 /// A replacement snapshot must belong to the observer before its cursor is trusted.
-pub fn validateSnapshot(value: &Value, session: &str) -> Result<u64> {
-    let invalid = |message: &str| Failure::new("protocol.identity", message);
-    ValidateDocument("SessionView", &value["session"])
-        .map_err(|error| Failure::new("protocol.invalid", error))?;
-    if value["session"]["id"] != session || value["cursor"] != value["session"]["cursor"] {
-        return Err(invalid("Snapshot identity disagrees"));
+pub fn ValidateSnapshot(Value: &Value, Session: &str) -> Result<u64> {
+    let Invalid = |Message: &str| Failure::New("Protocol.Identity", Message);
+    ValidateDocument("SessionView", &Value["Session"])
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    if Value["Session"]["Id"] != Session || Value["Cursor"] != Value["Session"]["Cursor"] {
+        return Err(Invalid("Snapshot identity disagrees"));
     }
-    let cursor = value["cursor"]
+    let Cursor = Value["Cursor"]
         .as_str()
-        .and_then(|text| text.parse::<u64>().ok())
-        .ok_or_else(|| invalid("Invalid snapshot cursor"))?;
-    for (field, schema) in [
-        ("messages", "Message"),
-        ("runs", "RunView"),
-        ("approvals", "ApprovalView"),
+        .and_then(|Text| Text.parse::<u64>().ok())
+        .ok_or_else(|| Invalid("Invalid snapshot cursor"))?;
+    for (Field, Schema) in [
+        ("Messages", "Message"),
+        ("Runs", "RunView"),
+        ("Approvals", "ApprovalView"),
     ] {
-        for item in value[field]
+        for Item in Value[Field]
             .as_array()
-            .ok_or_else(|| invalid("Invalid snapshot collection"))?
+            .ok_or_else(|| Invalid("Invalid snapshot collection"))?
         {
-            ValidateDocument(schema, item).map_err(|error| Failure::new("protocol.invalid", error))?;
-            if field == "runs" && item["sessionId"] != session {
-                return Err(invalid("Run belongs to another session"));
+            ValidateDocument(Schema, Item)
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+            if Field == "Runs" && Item["SessionId"] != Session {
+                return Err(Invalid("Run belongs to another session"));
             }
         }
     }
-    if let Some(context) = value.get("sourceMemoryContext") {
-        ValidateDocument("SourceMemoryContext", context)
-            .map_err(|error| Failure::new("protocol.invalid", error))?;
-        if context["sessionId"] != session
-            || context.get("execution").is_some()
-            || !value["runs"]
+    if let Some(Context) = Value.get("SourceMemoryContext") {
+        ValidateDocument("SourceMemoryContext", Context)
+            .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+        if Context["SessionId"] != Session
+            || Context.get("Execution").is_some()
+            || !Value["Runs"]
                 .as_array()
-                .is_some_and(|runs| runs.iter().any(|run| run["id"] == context["runId"]))
+                .is_some_and(|Runs| Runs.iter().any(|Run| Run["Id"] == Context["RunId"]))
         {
-            return Err(Failure::new(
-                "protocol.identity",
+            return Err(Failure::New(
+                "Protocol.Identity",
                 "Source context belongs to another Session or Run",
             ));
         }
     }
-    if let Some(memory) = value.get("memoryContext") {
-        ValidateDocument("MemoryContext", memory)
-            .map_err(|error| Failure::new("protocol.invalid", error))?;
-        if memory["sessionId"] != session
-            || !value["runs"]
+    if let Some(Memory) = Value.get("MemoryContext") {
+        ValidateDocument("MemoryContext", Memory)
+            .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+        if Memory["SessionId"] != Session
+            || !Value["Runs"]
                 .as_array()
                 .expect("validated")
                 .iter()
-                .any(|run| run["id"] == memory["runId"])
+                .any(|Run| Run["Id"] == Memory["RunId"])
         {
-            return Err(invalid("Memory context belongs to another Session or Run"));
+            return Err(Invalid("Memory context belongs to another Session or Run"));
         }
     }
-    if let Some(checkpoint) = value.get("compaction") {
-        ValidateDocument("ContextCompaction", checkpoint)
-            .map_err(|error| Failure::new("protocol.invalid", error))?;
-        if checkpoint["sessionId"] != session {
-            return Err(invalid("Compaction belongs to another session"));
+    if let Some(Checkpoint) = Value.get("Compaction") {
+        ValidateDocument("ContextCompaction", Checkpoint)
+            .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+        if Checkpoint["SessionId"] != Session {
+            return Err(Invalid("Compaction belongs to another session"));
         }
     }
-    if let Some(state) = value.get("automaticCompaction") {
-        ValidateDocument("AutomaticCompactionState", state)
-            .map_err(|error| Failure::new("protocol.invalid", error))?;
-        if state["lastAttempt"]["sessionId"] != session {
-            return Err(invalid("Automatic attempt belongs to another session"));
+    if let Some(State) = Value.get("AutomaticCompaction") {
+        ValidateDocument("AutomaticCompactionState", State)
+            .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+        if State["LastAttempt"]["SessionId"] != Session {
+            return Err(Invalid("Automatic attempt belongs to another session"));
         }
     }
-    if let Some(measurement) = value.get("contextMeasurement") {
-        ValidateDocument("ContextMeasurement", measurement)
-            .map_err(|error| Failure::new("protocol.invalid", error))?;
+    if let Some(Measurement) = Value.get("ContextMeasurement") {
+        ValidateDocument("ContextMeasurement", Measurement)
+            .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
     }
-    if let Some(jobs) = value.get("jobs") {
-        for job in jobs
+    if let Some(Jobs) = Value.get("Jobs") {
+        for Job in Jobs
             .as_array()
-            .ok_or_else(|| invalid("Invalid job collection"))?
+            .ok_or_else(|| Invalid("Invalid job collection"))?
         {
-            ValidateDocument("JobSummary", job).map_err(|error| Failure::new("protocol.invalid", error))?;
-            if job["sessionId"] != session {
-                return Err(invalid("Job belongs to another Session"));
+            ValidateDocument("JobSummary", Job)
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+            if Job["SessionId"] != Session {
+                return Err(Invalid("Job belongs to another Session"));
             }
         }
     }
-    Ok(cursor)
+    Ok(Cursor)
 }
 
 #[cfg(test)]
 mod WireTests {
     use super::*;
     #[test]
-    fn settingsEventsAdvanceTheProjection() {
-        let event: Event = serde_json::from_value(json!({"protocolVersion":"2.0","sessionId":"s","sequence":"2","eventId":"s:2","type":"session.settings",
-            "payload":{"revision":1,"controls":{"temperature":0.4},"instructionsMode":"append"}})).unwrap();
-        let mut projection = Projection {
-            session: "s".into(),
-            cursor: 1,
+    fn SettingsEventsAdvanceTheProjection() {
+        let Event: Event = serde_json::from_value(json!({"ProtocolVersion":"2.0","SessionId":"s","Sequence":"2","EventId":"s:2","Type":"Session.Settings",
+            "Payload":{"Revision":1,"Controls":{"temperature":0.4},"InstructionsMode":"Append"}})).unwrap();
+        let mut Projection = Projection {
+            Session: "s".into(),
+            Cursor: 1,
         };
-        assert!(projection.accept(&event).unwrap());
-        assert_eq!(projection.cursor, 2);
+        assert!(Projection.Accept(&Event).unwrap());
+        assert_eq!(Projection.Cursor, 2);
     }
     #[test]
-    fn wireFailuresCarryTheClassTheHostSent() {
-        let body = json!({"error":{"code":"research.scope","class":"forbidden","message":"Outside scope","params":{"host":"example"},"requestId":"request","retryable":false}});
-        let failure = fromWire(&body, true);
-        assert_eq!(failure.code, "research.scope");
-        assert_eq!(failure.class, FaultClass::Forbidden);
-        assert_eq!(failure.details, "Outside scope");
-        assert_eq!(*failure.params, json!({"host":"example"}));
-        assert!(failure.rejected);
+    fn WireFailuresCarryTheClassTheHostSent() {
+        let Body = json!({"Error":{"Code":"Research.Scope","Class":"Forbidden","Message":"Outside scope","Params":{"Host":"example"},"RequestId":"Request","Retryable":false}});
+        let Failure = FromWire(&Body, true);
+        assert_eq!(Failure.Code, "Research.Scope");
+        assert_eq!(Failure.Class, FaultClass::Forbidden);
+        assert_eq!(Failure.Details, "Outside scope");
+        assert_eq!(*Failure.Params, json!({"Host":"example"}));
+        assert!(Failure.Rejected);
         assert_eq!(
-            Failure::new("workspace.notAuthorized", "").class,
+            Failure::New("Workspace.NotAuthorized", "").Class,
             FaultClass::Forbidden
         );
         // A body without a structured error settles nothing about the request.
-        for body in [
+        for Body in [
             json!({}),
-            json!({"error":{"code":"research.scope","message":"Outside scope"}}),
-            json!({"error":"text"}),
+            json!({"Error":{"Code":"Research.Scope","Message":"Outside scope"}}),
+            json!({"Error":"Text"}),
         ] {
-            let failure = fromWire(&body, true);
-            assert_eq!(failure.code, "protocol.invalid");
-            assert!(!failure.rejected);
+            let Failure = FromWire(&Body, true);
+            assert_eq!(Failure.Code, "Protocol.Invalid");
+            assert!(!Failure.Rejected);
         }
     }
 }
@@ -790,78 +794,78 @@ mod WireTests {
 #[cfg(test)]
 mod CredentialTests {
     use super::*;
-    fn keyFile() -> (tempfile::TempDir, std::path::PathBuf) {
-        let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("key");
-        crate::Durable::ReplaceFile(&path, b"fixture").unwrap();
-        (directory, path)
+    fn KeyFile() -> (tempfile::TempDir, std::path::PathBuf) {
+        let Directory = tempfile::tempdir().unwrap();
+        let Path = Directory.path().join("key");
+        crate::Durable::ReplaceFile(&Path, b"Fixture").unwrap();
+        (Directory, Path)
     }
-    async fn code(server: &str, path: &Path) -> Option<String> {
-        Client::new(server, path)
+    async fn Code(Server: &str, Path: &Path) -> Option<String> {
+        Client::New(Server, Path)
             .await
             .err()
-            .map(|failure| failure.code)
+            .map(|Failure| Failure.Code)
     }
     #[tokio::test]
-    async fn keyIsRefusedOverHttpToANonLoopbackAddress() {
-        let (_directory, path) = keyFile();
-        for server in [
+    async fn KeyIsRefusedOverHttpToANonLoopbackAddress() {
+        let (_Directory, Path) = KeyFile();
+        for Server in [
             "http://armillary.example",
-            "http://192.168.10.100:8642",
+            "http://192.168.0.10:8642",
             "http://[2001:db8::1]:8642",
             "http://localhost.example",
         ] {
             assert_eq!(
-                code(server, &path).await.as_deref(),
-                Some("argument.insecureServer"),
-                "{server}"
+                Code(Server, &Path).await.as_deref(),
+                Some("Argument.InsecureServer"),
+                "{Server}"
             );
         }
-        for server in [
+        for Server in [
             "https://armillary.example",
             "http://127.0.0.1:8642",
             "http://[::1]:8642",
             "http://localhost:8642",
         ] {
-            assert_eq!(code(server, &path).await, None, "{server}");
+            assert_eq!(Code(Server, &Path).await, None, "{Server}");
         }
     }
     #[tokio::test]
-    async fn queryPairsAreEncodedIntoTheAddress() {
-        let (_directory, path) = keyFile();
-        let client = Client::new("http://127.0.0.1:8642", &path).await.unwrap();
-        let endpoint = Operation::WorkflowActivities
-            .endpoint(&[
-                ("sessionId", PathValue::Identifier("session")),
-                ("jobId", PathValue::Identifier("job")),
+    async fn QueryPairsAreEncodedIntoTheAddress() {
+        let (_Directory, Path) = KeyFile();
+        let Client = Client::New("http://127.0.0.1:8642", &Path).await.unwrap();
+        let Endpoint = Operation::WorkflowActivities
+            .Endpoint(&[
+                ("SessionId", PathValue::Identifier("Session")),
+                ("JobId", PathValue::Identifier("Job")),
             ])
             .unwrap()
-            .with("stepPath", "batch/0/agent")
-            .with("after", 3);
+            .With("StepPath", "batch/0/agent")
+            .With("After", 3);
         assert_eq!(
-            client.url(&endpoint).unwrap().as_str(),
-            "http://127.0.0.1:8642/api/v2/sessions/session/jobs/job/activities?stepPath=batch%2F0%2Fagent&after=3"
+            Client.Url(&Endpoint).unwrap().as_str(),
+            "http://127.0.0.1:8642/Api/V3/Sessions/Session/Jobs/Job/Activities?stepPath=batch%2F0%2Fagent&after=3"
         );
-        let plain = Operation::ListSessions.endpoint(&[]).unwrap();
+        let Plain = Operation::ListSessions.Endpoint(&[]).unwrap();
         assert_eq!(
-            client.url(&plain).unwrap().as_str(),
-            "http://127.0.0.1:8642/api/v2/sessions"
+            Client.Url(&Plain).unwrap().as_str(),
+            "http://127.0.0.1:8642/Api/V3/Sessions"
         );
     }
     #[cfg(unix)]
     #[tokio::test]
-    async fn keyFileReadableByOthersIsRefused() {
+    async fn KeyFileReadableByOthersIsRefused() {
         use std::os::unix::fs::PermissionsExt;
-        for mode in [0o644, 0o640, 0o604, 0o660] {
-            let (_directory, path) = keyFile();
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+        for Mode in [0o644, 0o640, 0o604, 0o660] {
+            let (_Directory, Path) = KeyFile();
+            std::fs::set_permissions(&Path, std::fs::Permissions::from_mode(Mode)).unwrap();
             assert_eq!(
-                code("http://127.0.0.1:8642", &path).await.as_deref(),
-                Some("file.keyPermissions")
+                Code("http://127.0.0.1:8642", &Path).await.as_deref(),
+                Some("File.KeyPermissions")
             );
         }
-        let (_directory, path) = keyFile();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o400)).unwrap();
-        assert_eq!(code("http://127.0.0.1:8642", &path).await, None);
+        let (_Directory, Path) = KeyFile();
+        std::fs::set_permissions(&Path, std::fs::Permissions::from_mode(0o400)).unwrap();
+        assert_eq!(Code("http://127.0.0.1:8642", &Path).await, None);
     }
 }

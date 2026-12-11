@@ -2,74 +2,74 @@ use super::*;
 use ArmillaryProtocol::{LimitTerminalRenderBytes, LimitTerminalScrollbackLines};
 
 pub struct Screen {
-    parser: vt100::Parser,
-    filter: Filter::Filter,
-    consumed: usize,
-    pub view: Option<PtyView>,
-    pub incomplete: bool,
+    Parser: vt100::Parser,
+    Filter: Filter::Filter,
+    Consumed: usize,
+    pub View: Option<PtyView>,
+    pub Incomplete: bool,
 }
 impl Default for Screen {
     fn default() -> Self {
         Self {
-            parser: vt100::Parser::new(24, 80, LimitTerminalScrollbackLines as usize),
-            filter: Default::default(),
-            consumed: 0,
-            view: None,
-            incomplete: false,
+            Parser: vt100::Parser::new(24, 80, LimitTerminalScrollbackLines as usize),
+            Filter: Default::default(),
+            Consumed: 0,
+            View: None,
+            Incomplete: false,
         }
     }
 }
 impl Screen {
-    pub fn cursor(&self) -> u64 {
-        self.view
+    pub fn Cursor(&self) -> u64 {
+        self.View
             .as_ref()
-            .map_or(0, |view| view.nextCursor.parse().expect("Validated cursor"))
+            .map_or(0, |View| View.NextCursor.parse().expect("Validated cursor"))
     }
-    pub fn screen(&self) -> &vt100::Screen {
-        self.parser.screen()
+    pub fn Screen(&self) -> &vt100::Screen {
+        self.Parser.screen()
     }
-    pub fn accept(&mut self, value: &Value, session: &str, job: &str) -> Result<()> {
-        let (next, bytes) = observation(value, session, job)?;
-        if let Some(previous) = &self.view {
-            sameIdentity(&previous.identity, &next.identity)?;
-            if next
-                .appliedSequence
+    pub fn Accept(&mut self, Value: &Value, Session: &str, Job: &str) -> Result<()> {
+        let (Next, Bytes) = Observation(Value, Session, Job)?;
+        if let Some(Previous) = &self.View {
+            SameIdentity(&Previous.Identity, &Next.Identity)?;
+            if Next
+                .AppliedSequence
                 .parse::<u64>()
                 .expect("Validated sequence")
-                < previous
-                    .appliedSequence
+                < Previous
+                    .AppliedSequence
                     .parse::<u64>()
                     .expect("Validated sequence")
             {
-                return Err(identity());
+                return Err(Identity());
             }
         }
-        let first = next.firstCursor.parse::<u64>().expect("Validated cursor");
-        if first < self.cursor() || (first != self.cursor()) != next.gap {
-            return Err(identity());
+        let First = Next.FirstCursor.parse::<u64>().expect("Validated cursor");
+        if First < self.Cursor() || (First != self.Cursor()) != Next.Gap {
+            return Err(Identity());
         }
-        let reset = next.gap || self.consumed + bytes.len() > LimitTerminalRenderBytes as usize;
-        if self.view.is_none() || reset {
-            self.parser = vt100::Parser::new(
-                next.size.rows as u16,
-                next.size.columns as u16,
+        let Reset = Next.Gap || self.Consumed + Bytes.len() > LimitTerminalRenderBytes as usize;
+        if self.View.is_none() || Reset {
+            self.Parser = vt100::Parser::new(
+                Next.Size.Rows as u16,
+                Next.Size.Columns as u16,
                 LimitTerminalScrollbackLines as usize,
             );
-            self.filter = Default::default();
-            self.consumed = 0;
+            self.Filter = Default::default();
+            self.Consumed = 0;
         } else {
-            self.parser
+            self.Parser
                 .screen_mut()
-                .set_size(next.size.rows as u16, next.size.columns as u16);
+                .set_size(Next.Size.Rows as u16, Next.Size.Columns as u16);
         }
-        self.incomplete |= reset;
-        self.consumed += bytes.len();
-        self.parser.process(
-            self.filter
-                .push(&bytes, next.state != PtyState::Running)
+        self.Incomplete |= Reset;
+        self.Consumed += Bytes.len();
+        self.Parser.process(
+            self.Filter
+                .Push(&Bytes, Next.State != PtyState::Running)
                 .as_bytes(),
         );
-        self.view = Some(next);
+        self.View = Some(Next);
         Ok(())
     }
 }

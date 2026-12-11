@@ -2,151 +2,151 @@ use ArmillaryCli::Transport::CallDecoder;
 use serde_json::json;
 
 #[test]
-fn callStreamsAcceptDeltasWithoutIdsAndStatusEventsUnderTheirOwnIds() {
-    let call = json!({"id":"call_1","status":"completed","model":{"route":{"id":"pool","revision":1},"candidate":"brain","recipe":{"id":"brain","revision":1},"instance":{"id":"local","revision":1},"providerModel":"fixture"},"createdAt":"2026-11-13T00:00:00Z","updatedAt":"2026-11-13T00:00:01Z"});
-    let delta = json!({"sequence":"1","kind":"output.delta","delta":{"block":0,"kind":"text","text":"Hel"}});
-    let completed = json!({"sequence":"2","kind":"call.completed","call":call});
-    let stream = format!(
-        "event: armillary\ndata: {delta}\n\n: keep-alive\n\nevent: armillary\nid: call_1:2\ndata: {completed}\n\n"
+fn CallStreamsAcceptDeltasWithoutIdsAndStatusEventsUnderTheirOwnIds() {
+    let Call = json!({"Id":"call_1","Status":"Completed","Model":{"Route":{"Id":"pool","Revision":1},"Candidate":"brain","Recipe":{"Id":"brain","Revision":1},"Instance":{"Id":"local","Revision":1},"ProviderModel":"Fixture"},"CreatedAt":"2026-11-13T00:00:00Z","UpdatedAt":"2026-11-13T00:00:01Z"});
+    let Delta = json!({"Sequence":"1","Kind":"Output.Delta","Delta":{"Block":0,"Kind":"Text","Text":"Hel"}});
+    let Completed = json!({"Sequence":"2","Kind":"Call.Completed","Call":Call});
+    let Stream = format!(
+        "event: armillary\ndata: {Delta}\n\n: keep-alive\n\nevent: armillary\nid: call_1:2\ndata: {Completed}\n\n"
     );
-    let mut decoder = CallDecoder::new("call_1");
+    let mut Decoder = CallDecoder::New("call_1");
     // A frame split across reads is decoded once it is complete.
-    let (first, second) = stream.as_bytes().split_at(20);
-    assert!(decoder.push(first).unwrap().is_empty());
-    let events = decoder.push(second).unwrap();
-    assert_eq!(events.len(), 2);
+    let (First, Second) = Stream.as_bytes().split_at(20);
+    assert!(Decoder.Push(First).unwrap().is_empty());
+    let Events = Decoder.Push(Second).unwrap();
+    assert_eq!(Events.len(), 2);
     assert_eq!(
-        events[0].delta.as_ref().unwrap().text.as_deref(),
+        Events[0].Delta.as_ref().unwrap().Text.as_deref(),
         Some("Hel")
     );
-    assert_eq!(events[1].kind, "call.completed");
+    assert_eq!(Events[1].Kind, "Call.Completed");
     // A status event under another call's ID is refused.
-    let foreign = format!("event: armillary\nid: call_2:2\ndata: {completed}\n\n");
+    let Foreign = format!("event: armillary\nid: call_2:2\ndata: {Completed}\n\n");
     assert_eq!(
-        CallDecoder::new("call_1")
-            .push(foreign.as_bytes())
+        CallDecoder::New("call_1")
+            .Push(Foreign.as_bytes())
             .unwrap_err()
-            .code,
-        "events.id"
+            .Code,
+        "Events.Id"
     );
     // The Host ends a stream with the fault that ended it.
-    let fault = "event: protocol.error\ndata: {\"code\":\"auth.keyRevoked\",\"params\":{}}\n\n";
+    let Fault = "event: protocol.error\ndata: {\"Code\":\"Auth.KeyRevoked\",\"Params\":{}}\n\n";
     assert_eq!(
-        CallDecoder::new("call_1")
-            .push(fault.as_bytes())
+        CallDecoder::New("call_1")
+            .Push(Fault.as_bytes())
             .unwrap_err()
-            .code,
-        "auth.keyRevoked"
+            .Code,
+        "Auth.KeyRevoked"
     );
 }
 
 #[cfg(feature = "embedded")]
 #[tokio::test]
-async fn embeddedHostManagesPrincipalsAndKeysAsItsLocalOwner() {
+async fn EmbeddedHostManagesPrincipalsAndKeysAsItsLocalOwner() {
     use ArmillaryCli::Ports::{ClientApiCommand, ClientPort, Command};
-    let root = tempfile::tempdir().unwrap();
-    let host = ArmillaryHost::Host::open(
+    let Root = tempfile::tempdir().unwrap();
+    let Host = ArmillaryHost::Host::Open(
         serde_json::from_value(
-            json!({"dataDir":root.path().join("data"),"workspaces":{"work":root.path()}}),
+            json!({"DataDir":Root.path().join("data"),"Workspaces":{"work":Root.path()}}),
         )
         .unwrap(),
         ArmillaryHost::HostExtensions::default(),
     )
     .await
     .unwrap();
-    let port = ClientPort::Embedded(host.clone());
-    let catalog = port
-        .request(Command::Host(ArmillaryCli::Ports::HostCommand::Drivers))
+    let Port = ClientPort::Embedded(Host.clone());
+    let Catalog = Port
+        .Request(Command::Host(ArmillaryCli::Ports::HostCommand::Drivers))
         .await
         .unwrap();
-    let seed: Vec<_> = catalog["items"]
+    let Seed: Vec<_> = Catalog["Items"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|manifest| manifest["family"] == "seed")
+        .filter(|Manifest| Manifest["Family"] == "seed")
         .collect();
-    for (id, capability) in [
-        ("Seed", "chat"),
-        ("Seed-Images", "image.generate"),
-        ("Seed-Video", "video.generate"),
+    for (Id, Capability) in [
+        ("Seed", "Chat"),
+        ("Seed-Images", "Image.Generate"),
+        ("Seed-Video", "Video.Generate"),
     ] {
-        assert!(seed.iter().any(|driver| {
-            driver["id"] == id
-                && driver["capabilities"]
+        assert!(Seed.iter().any(|Driver| {
+            Driver["Id"] == Id
+                && Driver["Capabilities"]
                     .as_array()
                     .unwrap()
-                    .contains(&json!(capability))
+                    .contains(&json!(Capability))
         }));
     }
-    let request = |command: ClientApiCommand| port.request(Command::ClientApi(Box::new(command)));
-    let identity = request(ClientApiCommand::Identity).await.unwrap();
-    assert_eq!(identity["credential"]["kind"], "localOwner");
-    let access = json!({"scopes":["models:read"],"grants":{"models":{"kind":"ids","ids":["pool"]},"recipes":{"kind":"ids","ids":[]},"workspaces":{"kind":"ids","ids":[]}}});
-    let created = request(ClientApiCommand::CreatePrincipal(
-        serde_json::from_value(json!({"id":"reader","name":"Reader","access":access})).unwrap(),
+    let Request = |Command: ClientApiCommand| Port.Request(Command::ClientApi(Box::new(Command)));
+    let Identity = Request(ClientApiCommand::Identity).await.unwrap();
+    assert_eq!(Identity["Credential"]["Kind"], "LocalOwner");
+    let Access = json!({"Scopes":["Models:Read"],"Grants":{"Models":{"Kind":"Ids","Ids":["pool"]},"Recipes":{"Kind":"Ids","Ids":[]},"Workspaces":{"Kind":"Ids","Ids":[]}}});
+    let Created = Request(ClientApiCommand::CreatePrincipal(
+        serde_json::from_value(json!({"Id":"reader","Name":"Reader","Access":Access})).unwrap(),
     ))
     .await
     .unwrap();
-    ArmillaryProtocol::ValidateDocument("PrincipalView", &created).unwrap();
-    let issued = request(ClientApiCommand::CreateKey {
-        principal: "reader".into(),
-        request: serde_json::from_value(json!({"name":"laptop","access":access})).unwrap(),
+    ArmillaryProtocol::ValidateDocument("PrincipalView", &Created).unwrap();
+    let Issued = Request(ClientApiCommand::CreateKey {
+        Principal: "Reader".into(),
+        Request: serde_json::from_value(json!({"Name":"laptop","Access":Access})).unwrap(),
     })
     .await
     .unwrap();
-    ArmillaryProtocol::ValidateDocument("KeyIssued", &issued).unwrap();
+    ArmillaryProtocol::ValidateDocument("KeyIssued", &Issued).unwrap();
     // The issued key authenticates as its principal.
-    let (_, authenticated) = host
-        .authenticate(issued["secret"].as_str().unwrap())
+    let (_, Authenticated) = Host
+        .Authenticate(Issued["Secret"].as_str().unwrap())
         .await
         .unwrap();
-    assert_eq!(authenticated.principal.id, "reader");
-    let keyId = issued["key"]["keyId"].as_str().unwrap().to_owned();
-    let keys = request(ClientApiCommand::Keys {
-        principal: "reader".into(),
-        after: None,
+    assert_eq!(Authenticated.Principal.Id, "Reader");
+    let KeyId = Issued["Key"]["KeyId"].as_str().unwrap().to_owned();
+    let Keys = Request(ClientApiCommand::Keys {
+        Principal: "Reader".into(),
+        After: None,
     })
     .await
     .unwrap();
-    assert_eq!(keys["items"][0]["keyId"], keyId.as_str());
-    let revoked = request(ClientApiCommand::RevokeKey {
-        principal: "reader".into(),
-        key: keyId,
+    assert_eq!(Keys["Items"][0]["KeyId"], KeyId.as_str());
+    let Revoked = Request(ClientApiCommand::RevokeKey {
+        Principal: "Reader".into(),
+        Key: KeyId,
     })
     .await
     .unwrap();
-    assert_eq!(revoked["status"], "revoked");
+    assert_eq!(Revoked["Status"], "Revoked");
     assert_eq!(
-        host.authenticate(issued["secret"].as_str().unwrap())
+        Host.Authenticate(Issued["Secret"].as_str().unwrap())
             .await
             .unwrap_err()
-            .code,
-        "auth.keyRevoked"
+            .Code,
+        "Auth.KeyRevoked"
     );
     // A key cannot carry access its principal lacks.
-    let wider = json!({"scopes":["sessions:write"],"grants":access["grants"]});
+    let Wider = json!({"Scopes":["Sessions:Write"],"Grants":Access["Grants"]});
     assert_eq!(
-        request(ClientApiCommand::CreateKey {
-            principal: "reader".into(),
-            request: serde_json::from_value(json!({"name":"wider","access":wider})).unwrap(),
+        Request(ClientApiCommand::CreateKey {
+            Principal: "Reader".into(),
+            Request: serde_json::from_value(json!({"Name":"wider","Access":Wider})).unwrap(),
         })
         .await
         .unwrap_err()
-        .code,
-        "auth.delegationExceeded"
+        .Code,
+        "Auth.DelegationExceeded"
     );
-    let disabled = request(ClientApiCommand::SetStatus {
-        principal: "reader".into(),
-        status: ArmillaryProtocol::PrincipalStatus::Disabled,
+    let Disabled = Request(ClientApiCommand::SetStatus {
+        Principal: "Reader".into(),
+        Status: ArmillaryProtocol::PrincipalStatus::Disabled,
     })
     .await
     .unwrap();
-    assert_eq!(disabled["status"], "disabled");
+    assert_eq!(Disabled["Status"], "Disabled");
     assert_eq!(
-        request(ClientApiCommand::Models { after: None })
+        Request(ClientApiCommand::Models { After: None })
             .await
-            .unwrap()["items"],
+            .unwrap()["Items"],
         json!([])
     );
-    port.shutdown().await;
+    Port.Shutdown().await;
 }

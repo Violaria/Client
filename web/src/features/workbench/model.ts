@@ -43,38 +43,38 @@ function canonical(view: View): unknown[] {
 export function shows(view: View, subject: AttentionSubject): boolean {
   switch (view.kind) {
     case 'session':
-      return subject.sessionId === view.session;
+      return subject.SessionId === view.session;
     case 'run':
-      return subject.runId === view.run;
+      return subject.RunId === view.run;
     case 'agentExecution':
-      return subject.executionId === view.execution;
+      return subject.ExecutionId === view.execution;
     case 'job':
-      return subject.jobId === view.job;
+      return subject.JobId === view.job;
     default:
       return false;
   }
 }
 /** The view that shows an item's subject when no pane does: its Run, job or execution, else its Session, else attention. */
 export function viewOf(subject: AttentionSubject): View {
-  const session = subject.sessionId;
+  const session = subject.SessionId;
   if (session === undefined) return { kind: 'attention' };
-  if (subject.jobId !== undefined) return { kind: 'job', session, job: subject.jobId };
-  if (subject.agentId !== undefined && subject.executionId !== undefined)
-    return { kind: 'agentExecution', session, agent: subject.agentId, execution: subject.executionId };
-  if (subject.runId !== undefined) return { kind: 'run', session, run: subject.runId };
+  if (subject.JobId !== undefined) return { kind: 'job', session, job: subject.JobId };
+  if (subject.AgentId !== undefined && subject.ExecutionId !== undefined)
+    return { kind: 'agentExecution', session, agent: subject.AgentId, execution: subject.ExecutionId };
+  if (subject.RunId !== undefined) return { kind: 'run', session, run: subject.RunId };
   return { kind: 'session', session };
 }
 /** herdr's attention priority from Protocol items: what needs the person, then interruptions and failures, then completions. */
 export function priority(kind: AttentionKind): number {
   switch (kind) {
-    case 'approval':
-    case 'decision':
-    case 'reconcile':
+    case 'Approval':
+    case 'Decision':
+    case 'Reconcile':
       return 3;
-    case 'interrupted':
-    case 'failed':
+    case 'Interrupted':
+    case 'Failed':
       return 2;
-    case 'completed':
+    case 'Completed':
       return 1;
   }
 }
@@ -403,15 +403,15 @@ export class Workbench {
     const sessions = tab.sessions();
     let kind: AttentionKind | undefined;
     for (const item of items) {
-      if (item.subject.sessionId === undefined || !sessions.includes(item.subject.sessionId)) continue;
+      if (item.Subject.SessionId === undefined || !sessions.includes(item.Subject.SessionId)) continue;
       // The last of equally urgent kinds, as the terminal takes it.
-      if (kind === undefined || priority(item.kind) >= priority(kind)) kind = item.kind;
+      if (kind === undefined || priority(item.Kind) >= priority(kind)) kind = item.Kind;
     }
     return kind;
   }
   /** Brings back every settled tab that shows a Session with an item that needs the person. Returns whether any came back. */
   recall(items: readonly AttentionItem[]): boolean {
-    const urgent = items.filter((item) => needsPerson(item.kind)).flatMap((item) => item.subject.sessionId ?? []);
+    const urgent = items.filter((item) => needsPerson(item.Kind)).flatMap((item) => item.Subject.SessionId ?? []);
     let recalled = false;
     for (const tab of this.tabs()) {
       if (tab.settled !== null && tab.sessions().some((session) => urgent.includes(session))) {
@@ -425,7 +425,7 @@ export class Workbench {
 
 const VERSION = 1;
 function invalid(reason: string): Failure {
-  return new Failure('workbench.layout', `Saved workbench is unusable: ${reason}`);
+  return new Failure('Workbench.Layout', `Saved workbench is unusable: ${reason}`);
 }
 /** The workbench as saved, in the form the terminal writes. */
 export function encode(workbench: Workbench): unknown {

@@ -5,7 +5,7 @@ import { validate } from '../../protocol.ts';
 
 /** The Session's settings and the controls its Route offers. */
 export async function readSessionSettings(api: Api, session: string): Promise<SessionSettingsView> {
-  const value = await api.request(route('sessionSettings', { sessionId: session }));
+  const value = await api.request(route('SessionSettings', { SessionId: session }));
   validate('SessionSettingsView', value);
   return value as SessionSettingsView;
 }
@@ -16,7 +16,7 @@ export async function publishSessionSettings(
   session: string,
   update: SessionSettingsUpdate,
 ): Promise<SessionSettingsView> {
-  const value = await api.request(route('publishSessionSettings', { sessionId: session }), update);
+  const value = await api.request(route('PublishSessionSettings', { SessionId: session }), update);
   validate('SessionSettingsView', value);
   return value as SessionSettingsView;
 }

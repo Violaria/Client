@@ -1,7 +1,7 @@
 use super::{
     Controller::App,
-    Editor::{position, rows, visible},
-    View::{panel, safe},
+    Editor::{Position, Rows, Visible},
+    View::{Panel, Safe},
 };
 use crate::Messages::Message as M;
 use ratatui::{
@@ -12,155 +12,155 @@ use ratatui::{
     widgets::Paragraph,
 };
 
-fn color(color: vt100::Color) -> Color {
-    match color {
+fn Color(Color: vt100::Color) -> Color {
+    match Color {
         vt100::Color::Default => Color::Reset,
-        vt100::Color::Idx(index) => Color::Indexed(index),
-        vt100::Color::Rgb(red, green, blue) => Color::Rgb(red, green, blue),
+        vt100::Color::Idx(Index) => Color::Indexed(Index),
+        vt100::Color::Rgb(Red, Green, Blue) => Color::Rgb(Red, Green, Blue),
     }
 }
-fn style(cell: &vt100::Cell) -> Style {
-    let mut style = Style::default()
-        .fg(color(cell.fgcolor()))
-        .bg(color(cell.bgcolor()));
-    for (active, modifier) in [
-        (cell.bold(), Modifier::BOLD),
-        (cell.dim(), Modifier::DIM),
-        (cell.italic(), Modifier::ITALIC),
-        (cell.underline(), Modifier::UNDERLINED),
-        (cell.inverse(), Modifier::REVERSED),
+fn Style(Cell: &vt100::Cell) -> Style {
+    let mut Style = Style::default()
+        .fg(Color(Cell.fgcolor()))
+        .bg(Color(Cell.bgcolor()));
+    for (Active, Modifier) in [
+        (Cell.bold(), Modifier::BOLD),
+        (Cell.dim(), Modifier::DIM),
+        (Cell.italic(), Modifier::ITALIC),
+        (Cell.underline(), Modifier::UNDERLINED),
+        (Cell.inverse(), Modifier::REVERSED),
     ] {
-        if active {
-            style = style.add_modifier(modifier);
+        if Active {
+            Style = Style.add_modifier(Modifier);
         }
     }
-    style
+    Style
 }
-pub(super) fn draw(frame: &mut Frame, app: &mut App, area: Rect) {
-    let Some(terminal) = &mut app.terminalJob else {
+pub(super) fn Draw(Frame: &mut Frame, App: &mut App, Area: Rect) {
+    let Some(Terminal) = &mut App.TerminalJob else {
         return;
     };
-    let locale = &app.locale;
-    let block = panel(format!(
+    let Locale = &App.Locale;
+    let Block = Panel(format!(
         "{} · {}",
-        locale.t(M::TerminalPanel),
-        safe(&terminal.job)
+        Locale.T(M::TerminalPanel),
+        Safe(&Terminal.Job)
     ));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    let regions = Layout::vertical([
+    let Inner = Block.inner(Area);
+    Frame.render_widget(Block, Area);
+    let Regions = Layout::vertical([
         Constraint::Length(3),
         Constraint::Min(1),
         Constraint::Length(4),
         Constraint::Length(4),
     ])
-    .split(inner);
-    let state = match &terminal.view {
-        None => locale.t(M::Loading),
-        Some(view) => locale.state(match view.state {
-            ArmillaryProtocol::PtyState::Running => "running",
-            ArmillaryProtocol::PtyState::Exited => "exited",
-            ArmillaryProtocol::PtyState::Cancelled => "cancelled",
-            ArmillaryProtocol::PtyState::TimedOut => "timedOut",
-            ArmillaryProtocol::PtyState::Failed => "failed",
+    .split(Inner);
+    let State = match &Terminal.View {
+        None => Locale.T(M::Loading),
+        Some(View) => Locale.State(match View.State {
+            ArmillaryProtocol::PtyState::Running => "Running",
+            ArmillaryProtocol::PtyState::Exited => "Exited",
+            ArmillaryProtocol::PtyState::Cancelled => "Cancelled",
+            ArmillaryProtocol::PtyState::TimedOut => "TimedOut",
+            ArmillaryProtocol::PtyState::Failed => "Failed",
         }),
     };
-    let reported = terminal
-        .view
+    let Reported = Terminal
+        .View
         .as_ref()
-        .and_then(|view| view.externalStatus.as_ref())
-        .map_or_else(String::new, |report| {
+        .and_then(|View| View.ExternalStatus.as_ref())
+        .map_or_else(String::new, |Report| {
             use ArmillaryProtocol::ExternalTerminalState::*;
-            let state = locale.state(match report.state {
-                Idle => "idle",
-                Working => "working",
-                Done => "completed",
-                Blocked => "blocked",
-                Error => "failed",
+            let State = Locale.State(match Report.State {
+                Idle => "Idle",
+                Working => "Working",
+                Done => "Completed",
+                Blocked => "Blocked",
+                Error => "Failed",
             });
-            format!(" · {} · {state}", locale.t(M::TerminalReported))
+            format!(" · {} · {State}", Locale.T(M::TerminalReported))
         });
-    frame.render_widget(
+    Frame.render_widget(
         Paragraph::new(vec![
             Line::from(format!(
-                "{state}{reported} · {}",
-                if terminal.busy || terminal.waitingForObservation() {
-                    locale.t(M::TuiBusy)
-                } else if terminal.pending {
-                    locale.t(M::TerminalPending)
+                "{State}{Reported} · {}",
+                if Terminal.Busy || Terminal.WaitingForObservation() {
+                    Locale.T(M::TuiBusy)
+                } else if Terminal.Pending {
+                    Locale.T(M::TerminalPending)
                 } else {
                     String::new()
                 }
             )),
-            Line::from(if terminal.incomplete {
-                locale.t(M::TerminalIncomplete)
+            Line::from(if Terminal.Incomplete {
+                Locale.T(M::TerminalIncomplete)
             } else {
-                locale.t(M::TerminalHint)
+                Locale.T(M::TerminalHint)
             }),
-            Line::from(safe(&terminal.fault)),
+            Line::from(Safe(&Terminal.Fault)),
         ]),
-        regions[0],
+        Regions[0],
     );
-    terminal.viewport = regions[1];
-    let mut lines = Vec::new();
-    for row in 0..regions[1].height.min(terminal.screen.size().0) {
-        let mut spans = Vec::new();
-        for column in 0..regions[1].width.min(terminal.screen.size().1) {
-            if let Some(cell) = terminal.screen.cell(row, column) {
-                if cell.is_wide_continuation() || (cell.is_wide() && column + 1 >= regions[1].width)
+    Terminal.Viewport = Regions[1];
+    let mut Lines = Vec::new();
+    for Row in 0..Regions[1].height.min(Terminal.Screen.size().0) {
+        let mut Spans = Vec::new();
+        for Column in 0..Regions[1].width.min(Terminal.Screen.size().1) {
+            if let Some(Cell) = Terminal.Screen.cell(Row, Column) {
+                if Cell.is_wide_continuation() || (Cell.is_wide() && Column + 1 >= Regions[1].width)
                 {
                     continue;
                 }
-                let contents = cell.contents();
-                spans.push(Span::styled(
-                    if contents.is_empty() {
+                let Contents = Cell.contents();
+                Spans.push(Span::styled(
+                    if Contents.is_empty() {
                         " ".to_string()
                     } else {
-                        safe(contents)
+                        Safe(Contents)
                     },
-                    style(cell),
+                    Style(Cell),
                 ));
             }
         }
-        lines.push(Line::from(spans));
+        Lines.push(Line::from(Spans));
     }
-    frame.render_widget(Paragraph::new(lines), regions[1]);
-    let block = panel(format!(
+    Frame.render_widget(Paragraph::new(Lines), Regions[1]);
+    let Block = Panel(format!(
         "{} · {} / {} {}",
-        locale.t(M::TerminalDraft),
-        terminal.editor.buffer.text.len(),
+        Locale.T(M::TerminalDraft),
+        Terminal.Editor.Buffer.Text.len(),
         ArmillaryProtocol::LimitPtyInputBytes,
-        locale.t(M::TerminalBytes)
+        Locale.T(M::TerminalBytes)
     ));
-    let input = block.inner(regions[2]);
-    frame.render_widget(block, regions[2]);
-    let text = &terminal.editor.buffer.text;
-    let lines = rows(text, input.width as usize);
-    let (row, column) = position(text, &lines, terminal.editor.buffer.cursor);
-    let start = row.saturating_sub(input.height.saturating_sub(1) as usize);
-    let lines: Vec<Line<'static>> = lines
+    let Input = Block.inner(Regions[2]);
+    Frame.render_widget(Block, Regions[2]);
+    let Text = &Terminal.Editor.Buffer.Text;
+    let Lines = Rows(Text, Input.width as usize);
+    let (Row, Column) = Position(Text, &Lines, Terminal.Editor.Buffer.Cursor);
+    let Start = Row.saturating_sub(Input.height.saturating_sub(1) as usize);
+    let Lines: Vec<Line<'static>> = Lines
         .iter()
-        .skip(start)
-        .take(input.height as usize)
-        .map(|range| Line::from(visible(&text[range.clone()])))
+        .skip(Start)
+        .take(Input.height as usize)
+        .map(|Range| Line::from(Visible(&Text[Range.clone()])))
         .collect();
-    frame.render_widget(Paragraph::new(lines), input);
-    if input.width > 0 && input.height > 0 {
-        frame.set_cursor_position((
-            input.x + (column as u16).min(input.width - 1),
-            input.y + (row - start) as u16,
+    Frame.render_widget(Paragraph::new(Lines), Input);
+    if Input.width > 0 && Input.height > 0 {
+        Frame.set_cursor_position((
+            Input.x + (Column as u16).min(Input.width - 1),
+            Input.y + (Row - Start) as u16,
         ));
     }
-    frame.render_widget(
+    Frame.render_widget(
         Paragraph::new(format!(
             "{} · {}",
-            app.keys.hint(
-                locale,
+            App.Keys.Hint(
+                Locale,
                 &[super::Keys::Action::Send, super::Keys::Action::Newline]
             ),
-            locale.t(M::TerminalKeys)
+            Locale.T(M::TerminalKeys)
         ))
         .wrap(ratatui::widgets::Wrap { trim: false }),
-        regions[3],
+        Regions[3],
     );
 }

@@ -27,7 +27,7 @@ export function storedLanguage(stored: string | null): Language | null {
   }
   const registered = Locales.find(([tag]) => tag === stored);
   if (!registered) {
-    throw new Failure('submission.storage', 'Stored language is not a registered language');
+    throw new Failure('Submission.Storage', 'Stored language is not a registered language');
   }
   return registered[0];
 }
@@ -53,15 +53,15 @@ export type Translate = ReturnType<typeof translator>;
 /** The label of a worktree state; a failed worktree uses the shared failed state. */
 export function worktreeStateText(t: Translate, state: WorktreeState): string {
   switch (state) {
-    case 'creating':
+    case 'Creating':
       return t('worktreeStateCreating');
-    case 'ready':
+    case 'Ready':
       return t('worktreeStateReady');
-    case 'removing':
+    case 'Removing':
       return t('worktreeStateRemoving');
-    case 'removed':
+    case 'Removed':
       return t('worktreeStateRemoved');
-    case 'failed':
+    case 'Failed':
       return t('stateFailed');
   }
 }
@@ -70,37 +70,37 @@ export function stateText(t: Translate, state: string): string {
 }
 export type Tone = 'good' | 'run' | 'wait' | 'bad';
 const tones: Record<string, Tone> = {
-  completed: 'good',
-  approved: 'good',
-  ready: 'good',
-  enabled: 'good',
-  consumed: 'good',
-  captured: 'good',
-  exited: 'good',
-  active: 'run',
-  running: 'run',
-  queued: 'run',
-  submitted: 'run',
-  scheduled: 'run',
-  pausing: 'run',
-  closing: 'run',
-  waiting: 'wait',
-  waitingApproval: 'wait',
-  awaitingPermission: 'wait',
-  pending: 'wait',
-  paused: 'wait',
-  blocked: 'wait',
-  reconcileRequired: 'wait',
-  failed: 'bad',
-  cancelled: 'bad',
-  interrupted: 'bad',
-  denied: 'bad',
-  expired: 'bad',
-  timedOut: 'bad',
-  exhausted: 'bad',
-  revoked: 'bad',
-  unavailable: 'bad',
-  missed: 'bad',
+  Completed: 'good',
+  Approved: 'good',
+  Ready: 'good',
+  Enabled: 'good',
+  Consumed: 'good',
+  Captured: 'good',
+  Exited: 'good',
+  Active: 'run',
+  Running: 'run',
+  Queued: 'run',
+  Submitted: 'run',
+  Scheduled: 'run',
+  Pausing: 'run',
+  Closing: 'run',
+  Waiting: 'wait',
+  WaitingApproval: 'wait',
+  AwaitingPermission: 'wait',
+  Pending: 'wait',
+  Paused: 'wait',
+  Blocked: 'wait',
+  ReconcileRequired: 'wait',
+  Failed: 'bad',
+  Cancelled: 'bad',
+  Interrupted: 'bad',
+  Denied: 'bad',
+  Expired: 'bad',
+  TimedOut: 'bad',
+  Exhausted: 'bad',
+  Revoked: 'bad',
+  Unavailable: 'bad',
+  Missed: 'bad',
 };
 /** The colour family a state is shown in; neutral states have none. */
 export function stateTone(state: string): Tone | undefined {
@@ -108,51 +108,51 @@ export function stateTone(state: string): Tone | undefined {
 }
 // Wire state value to message key.
 const stateKeys = {
-  exited: 'stateExited',
-  timedOut: 'stateTimedOut',
-  exhausted: 'stateExhausted',
-  revoked: 'stateRevoked',
-  unavailable: 'stateUnavailable',
-  captured: 'stateCaptured',
-  omitted: 'stateOmitted',
-  waitingApproval: 'stateAwaitingPermission',
-  scheduled: 'stateScheduled',
-  stopped: 'stateStopped',
-  blocked: 'stateBlocked',
-  consumed: 'stateConsumed',
-  withdrawn: 'stateWithdrawn',
-  enabled: 'stateEnabled',
-  deleted: 'stateDeleted',
-  missed: 'stateMissed',
-  submitted: 'stateSubmitted',
-  waiting: 'stateWaiting',
-  ready: 'stateReady',
-  skipped: 'stateSkipped',
-  active: 'stateActive',
-  pausing: 'statePausing',
-  paused: 'statePaused',
-  closing: 'stateClosing',
-  closed: 'stateClosed',
-  queued: 'stateQueued',
-  running: 'stateRunning',
-  awaitingPermission: 'stateAwaitingPermission',
-  completed: 'stateCompleted',
-  cancelled: 'stateCancelled',
-  failed: 'stateFailed',
-  interrupted: 'stateInterrupted',
-  reconcileRequired: 'stateReconcileRequired',
-  pending: 'statePending',
-  approved: 'stateApproved',
-  denied: 'stateDenied',
-  expired: 'stateExpired',
-  disabled: 'stateDisabled',
-  unknown: 'stateUnknown',
+  Exited: 'stateExited',
+  TimedOut: 'stateTimedOut',
+  Exhausted: 'stateExhausted',
+  Revoked: 'stateRevoked',
+  Unavailable: 'stateUnavailable',
+  Captured: 'stateCaptured',
+  Omitted: 'stateOmitted',
+  WaitingApproval: 'stateAwaitingPermission',
+  Scheduled: 'stateScheduled',
+  Stopped: 'stateStopped',
+  Blocked: 'stateBlocked',
+  Consumed: 'stateConsumed',
+  Withdrawn: 'stateWithdrawn',
+  Enabled: 'stateEnabled',
+  Deleted: 'stateDeleted',
+  Missed: 'stateMissed',
+  Submitted: 'stateSubmitted',
+  Waiting: 'stateWaiting',
+  Ready: 'stateReady',
+  Skipped: 'stateSkipped',
+  Active: 'stateActive',
+  Pausing: 'statePausing',
+  Paused: 'statePaused',
+  Closing: 'stateClosing',
+  Closed: 'stateClosed',
+  Queued: 'stateQueued',
+  Running: 'stateRunning',
+  AwaitingPermission: 'stateAwaitingPermission',
+  Completed: 'stateCompleted',
+  Cancelled: 'stateCancelled',
+  Failed: 'stateFailed',
+  Interrupted: 'stateInterrupted',
+  ReconcileRequired: 'stateReconcileRequired',
+  Pending: 'statePending',
+  Approved: 'stateApproved',
+  Denied: 'stateDenied',
+  Expired: 'stateExpired',
+  Disabled: 'stateDisabled',
+  Unknown: 'stateUnknown',
 } as const;
 
 /** What the text of a fault may name: the address of the Host and the code of the fault. */
 interface FaultContext {
-  server: string;
-  code: string;
+  Server: string;
+  Code: string;
 }
 /** A message whose arguments, if it takes any, are all fields of the fault context. */
 type FaultMessage = {
@@ -162,108 +162,109 @@ type FaultMessage = {
 // Exact fault code to its own text, for the codes whose text says more than the text of their domain. The first group
 // are codes this page raises itself; the second are Host codes.
 const codeMessages: Record<string, FaultMessage> = {
-  'submission.storage': 'submissionStorage',
-  'submission.pending': 'submissionPending',
-  'submission.busy': 'submissionBusy',
-  'submission.empty': 'submissionEmpty',
-  'submission.lock': 'submissionLock',
-  'config.input': 'configInput',
-  'config.storage': 'configStorage',
-  'config.uncertain': 'configUncertain',
-  'agent.unsupported': 'agentUnsupported',
-  'gateway.probeDisabled': 'gatewayProbeNoPolicy',
-  'gateway.probeInterval': 'gatewayProbeBusy',
-  'gateway.unsupported': 'gatewayUnsupported',
-  'binding.nativeToolUnsupported': 'bindingToolUnsupported',
-  'binding.mediaUnsupported': 'bindingMediaUnsupported',
-  'mcp.unsupported': 'mcpUnsupported',
-  'hook.unsupported': 'hookUnsupported',
-  'notes.unreadable': 'notesUnreadable',
-  'memory.encoding': 'sourceMemoryEncodingError',
-  'memory.pending': 'sourceMemoryPending',
-  'memory.unsupported': 'sourceMemoryUnsupported',
-  'research.unsupported': 'researchUnsupported',
-  'trigger.uncertain': 'triggerPending',
-  'workbench.layout': 'workbenchLayoutError',
+  'Submission.Storage': 'submissionStorage',
+  'Submission.Pending': 'submissionPending',
+  'Submission.Busy': 'submissionBusy',
+  'Submission.Empty': 'submissionEmpty',
+  'Submission.Lock': 'submissionLock',
+  'Config.Input': 'configInput',
+  'Config.Storage': 'configStorage',
+  'Config.Uncertain': 'configUncertain',
+  'Agent.Unsupported': 'agentUnsupported',
+  'Gateway.ProbeDisabled': 'gatewayProbeNoPolicy',
+  'Gateway.ProbeInterval': 'gatewayProbeBusy',
+  'Gateway.Unsupported': 'gatewayUnsupported',
+  'Binding.NativeToolUnsupported': 'bindingToolUnsupported',
+  'Binding.MediaUnsupported': 'bindingMediaUnsupported',
+  'Compaction.SummaryWindow': 'compactionSummaryWindow',
+  'Mcp.Unsupported': 'mcpUnsupported',
+  'Hook.Unsupported': 'hookUnsupported',
+  'Notes.Unreadable': 'notesUnreadable',
+  'Memory.Encoding': 'sourceMemoryEncodingError',
+  'Memory.Pending': 'sourceMemoryPending',
+  'Memory.Unsupported': 'sourceMemoryUnsupported',
+  'Research.Unsupported': 'researchUnsupported',
+  'Trigger.Uncertain': 'triggerPending',
+  'Workbench.Layout': 'workbenchLayoutError',
 
-  'approval.previewMismatch': 'approvalPreviewError',
-  'auth.scopeMissing': 'authScopeMissing',
-  'auth.keyInvalid': 'authKeyEnded',
-  'auth.keyExpired': 'authKeyEnded',
-  'auth.keyRevoked': 'authKeyEnded',
-  'auth.principalDisabled': 'authPrincipalDisabled',
-  'auth.passwordInvalid': 'authPasswordInvalid',
-  'auth.loginThrottled': 'authLoginThrottled',
-  'auth.delegationExceeded': 'authDelegationExceeded',
-  'budget.legacyAttempt': 'budgetLegacyAttempt',
-  'config.nameConflict': 'recipeNameTaken',
-  'config.revisionConflict': 'configConflict',
-  'exec.changed': 'commandChanged',
-  'exec.previewChanged': 'commandChanged',
-  'exec.timeout': 'commandTimeoutError',
-  'file.conflict': 'fileVersionConflict',
-  'file.match': 'fileEditMatch',
-  'model.generationTimeout': 'modelGenerationTimeoutError',
-  'model.outputLimit': 'modelOutputLimitError',
-  'permission.execApproval': 'commandApprovalRequired',
-  'search.pattern': 'searchPatternError',
-  'workflow.signalConflict': 'workflowSignalError',
-  'workflow.signalKey': 'workflowSignalError',
-  'workflow.signalName': 'workflowSignalError',
-  'workflow.signalState': 'workflowSignalError',
-  'workflow.waitNotFound': 'workflowSignalError',
+  'Approval.PreviewMismatch': 'approvalPreviewError',
+  'Auth.ScopeMissing': 'authScopeMissing',
+  'Auth.KeyInvalid': 'authKeyEnded',
+  'Auth.KeyExpired': 'authKeyEnded',
+  'Auth.KeyRevoked': 'authKeyEnded',
+  'Auth.PrincipalDisabled': 'authPrincipalDisabled',
+  'Auth.PasswordInvalid': 'authPasswordInvalid',
+  'Auth.LoginThrottled': 'authLoginThrottled',
+  'Auth.DelegationExceeded': 'authDelegationExceeded',
+  'Budget.LegacyAttempt': 'budgetLegacyAttempt',
+  'Config.NameConflict': 'recipeNameTaken',
+  'Config.RevisionConflict': 'configConflict',
+  'Exec.Changed': 'commandChanged',
+  'Exec.PreviewChanged': 'commandChanged',
+  'Exec.Timeout': 'commandTimeoutError',
+  'File.Conflict': 'fileVersionConflict',
+  'File.Match': 'fileEditMatch',
+  'Model.GenerationTimeout': 'modelGenerationTimeoutError',
+  'Model.OutputLimit': 'modelOutputLimitError',
+  'Permission.ExecApproval': 'commandApprovalRequired',
+  'Search.Pattern': 'searchPatternError',
+  'Workflow.SignalConflict': 'workflowSignalError',
+  'Workflow.SignalKey': 'workflowSignalError',
+  'Workflow.SignalName': 'workflowSignalError',
+  'Workflow.SignalState': 'workflowSignalError',
+  'Workflow.WaitNotFound': 'workflowSignalError',
 };
 
 // Fault domain, the first segment of a code, to the text of every code in it that has no text of its own.
 const domainMessages: Record<string, FaultMessage> = {
-  agent: 'agentError',
-  approval: 'approvalError',
-  argument: 'argumentError',
-  artifact: 'storageError',
-  auth: 'authError',
-  call: 'callError',
-  controls: 'controlsError',
-  principal: 'principalError',
-  capability: 'capabilityError',
-  compaction: 'errorCompaction',
-  config: 'configError',
-  connection: 'connectionError',
-  cron: 'cronError',
-  events: 'protocolError',
-  file: 'fileError',
-  gateway: 'gatewayError',
-  input: 'inputError',
-  mcp: 'mcpError',
-  hook: 'hookError',
-  memory: 'sourceMemoryError',
-  model: 'modelError',
-  permission: 'permissionError',
-  platform: 'platformError',
-  protocol: 'protocolError',
-  research: 'researchError',
-  run: 'sessionError',
-  session: 'sessionError',
-  skill: 'skillCommandError',
-  storage: 'storageError',
-  task: 'taskError',
-  trigger: 'triggerError',
-  worker: 'workerError',
-  workflow: 'workflowError',
+  Agent: 'agentError',
+  Approval: 'approvalError',
+  Argument: 'argumentError',
+  Artifact: 'storageError',
+  Auth: 'authError',
+  Call: 'callError',
+  Controls: 'controlsError',
+  Principal: 'principalError',
+  Capability: 'capabilityError',
+  Compaction: 'errorCompaction',
+  Config: 'configError',
+  Connection: 'connectionError',
+  Cron: 'cronError',
+  Events: 'protocolError',
+  File: 'fileError',
+  Gateway: 'gatewayError',
+  Input: 'inputError',
+  Mcp: 'mcpError',
+  Hook: 'hookError',
+  Memory: 'sourceMemoryError',
+  Model: 'modelError',
+  Permission: 'permissionError',
+  Platform: 'platformError',
+  Protocol: 'protocolError',
+  Research: 'researchError',
+  Run: 'sessionError',
+  Session: 'sessionError',
+  Skill: 'skillCommandError',
+  Storage: 'storageError',
+  Task: 'taskError',
+  Trigger: 'triggerError',
+  Worker: 'workerError',
+  Workflow: 'workflowError',
 };
 
 // Fault class to the text of every code whose domain has no text. Every class the Protocol registers has one.
 const classMessages: Record<FaultClass, FaultMessage> = {
-  invalid: 'invalidError',
-  unauthorized: 'authError',
-  forbidden: 'permissionError',
-  notFound: 'notFoundError',
-  conflict: 'conflictError',
-  limit: 'limitError',
-  internal: 'storageError',
-  unsupported: 'unsupportedError',
-  upstream: 'modelError',
-  unavailable: 'unavailableError',
-  timeout: 'timeoutError',
+  Invalid: 'invalidError',
+  Unauthorized: 'authError',
+  Forbidden: 'permissionError',
+  NotFound: 'notFoundError',
+  Conflict: 'conflictError',
+  Limit: 'limitError',
+  Internal: 'storageError',
+  Unsupported: 'unsupportedError',
+  Upstream: 'modelError',
+  Unavailable: 'unavailableError',
+  Timeout: 'timeoutError',
 };
 
 function own<Value>(table: Record<string, Value>, key: string): Value | undefined {
@@ -276,31 +277,31 @@ export function errorText(t: Translate, fault: { code: string; class: FaultClass
   const key = own(codeMessages, fault.code) ?? own(domainMessages, domain) ?? classMessages[fault.class];
   // Every fault message draws its arguments from the same context, so one call formats any of them.
   const format = t as (key: FaultMessage, context: FaultContext) => string;
-  return format(key, { server, code: fault.code });
+  return format(key, { Server: server, Code: fault.code });
 }
 
 /** Why a queued Job waits, or null when its Host reports no reason. */
 export function admissionText(t: Translate, summary: JobSummary): string | null {
-  const admission = summary.admission;
+  const admission = summary.Admission;
   if (!admission) return null;
-  const since = formatDate(admission.since);
-  if (admission.waitingFor === 'workspace') {
-    switch (admission.holder) {
-      case 'job':
-        return t('jobWaitingWorkspaceJob', { job: admission.holderJobId ?? '', since });
-      case 'otherSession':
-        return t('jobWaitingWorkspaceOtherSession', { since });
-      case 'run':
-        return t('jobWaitingWorkspaceRun', { since });
-      case 'external':
-        return t('jobWaitingWorkspaceExternal', { since });
+  const since = formatDate(admission.Since);
+  if (admission.WaitingFor === 'Workspace') {
+    switch (admission.Holder) {
+      case 'Job':
+        return t('jobWaitingWorkspaceJob', { Job: admission.HolderJobId ?? '', Since: since });
+      case 'OtherSession':
+        return t('jobWaitingWorkspaceOtherSession', { Since: since });
+      case 'Run':
+        return t('jobWaitingWorkspaceRun', { Since: since });
+      case 'External':
+        return t('jobWaitingWorkspaceExternal', { Since: since });
       default:
-        return t('jobWaitingWorkspace', { since });
+        return t('jobWaitingWorkspace', { Since: since });
     }
   }
-  if (admission.waitingFor === 'sessionQuota') return t('jobWaitingSessionQuota', { since });
-  if (admission.waitingFor === 'principalQuota') return t('jobWaitingPrincipalQuota', { since });
-  return t('jobWaitingHostCapacity', { since });
+  if (admission.WaitingFor === 'SessionQuota') return t('jobWaitingSessionQuota', { Since: since });
+  if (admission.WaitingFor === 'PrincipalQuota') return t('jobWaitingPrincipalQuota', { Since: since });
+  return t('jobWaitingHostCapacity', { Since: since });
 }
 
 /** A time as `YYYY-MM-DD HH:MM UTC`, with seconds when asked, from ISO text or Unix milliseconds. */

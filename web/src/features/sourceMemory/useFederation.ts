@@ -31,8 +31,8 @@ export function useFederation({ client, access, report, mutate, submit }: Federa
     [input, setInput] = useState('');
   async function refresh() {
     const [a, b] = await Promise.all([
-      client.call<MemoryFederationGrantList>('federation/grants/list', { ...access }),
-      client.call<MemoryFederationIdentity>('federation/identity', { ...access }),
+      client.call<MemoryFederationGrantList>('Federation/Grants/List', { ...access }),
+      client.call<MemoryFederationIdentity>('Federation/Identity', { ...access }),
     ]);
     setGrants(a);
     setIdentity(b);
@@ -40,8 +40,8 @@ export function useFederation({ client, access, report, mutate, submit }: Federa
   useEffect(() => {
     let current = true;
     void Promise.all([
-      client.call<MemoryFederationGrantList>('federation/grants/list', { ...access }),
-      client.call<MemoryFederationIdentity>('federation/identity', { ...access }),
+      client.call<MemoryFederationGrantList>('Federation/Grants/List', { ...access }),
+      client.call<MemoryFederationIdentity>('Federation/Identity', { ...access }),
     ])
       .then(([g, i]) => {
         if (current) {
@@ -58,7 +58,7 @@ export function useFederation({ client, access, report, mutate, submit }: Federa
     try {
       const grant = JSON.parse(definition);
       validate('MemoryFederationGrantRequest', grant);
-      await mutate('federation/grants/create', { grant });
+      await mutate('Federation/Grants/Create', { Grant: grant });
       await refresh();
     } catch (e) {
       report(e);
@@ -68,9 +68,9 @@ export function useFederation({ client, access, report, mutate, submit }: Federa
     try {
       const decoded = JSON.parse(packet) as MemorySignedTransfer;
       validate('MemorySignedTransfer', decoded);
-      const receipt = (await mutate('federation/receive', { packet: decoded })) as MemoryTransferReceipt;
+      const receipt = (await mutate('Federation/Receive', { Packet: decoded })) as MemoryTransferReceipt;
       setPacket('');
-      if (receipt.mode === 'transient' && receipt.state === 'ready') setAccepted(transientDelivery(decoded.payload));
+      if (receipt.Mode === 'Transient' && receipt.State === 'Ready') setAccepted(transientDelivery(decoded.Payload));
       await refresh();
     } catch (e) {
       report(e);
@@ -78,7 +78,7 @@ export function useFederation({ client, access, report, mutate, submit }: Federa
   }
   async function exportPacket(id: string) {
     try {
-      const result = await mutate('federation/export', { grantId: id, operationId: randomId() });
+      const result = await mutate('Federation/Export', { GrantId: id, OperationId: randomId() });
       setOutgoing(JSON.stringify(result, null, 2));
       await refresh();
     } catch (e) {
@@ -87,7 +87,7 @@ export function useFederation({ client, access, report, mutate, submit }: Federa
   }
   async function revoke(id: string, revision: number) {
     try {
-      await mutate('federation/grants/revoke', { grantId: id, expectedRevision: revision });
+      await mutate('Federation/Grants/Revoke', { GrantId: id, ExpectedRevision: revision });
       await refresh();
     } catch (e) {
       report(e);

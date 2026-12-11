@@ -12,114 +12,122 @@ use std::{
 #[serde(deny_unknown_fields)]
 pub struct Draft {
     #[serde(alias = "kind")]
+    #[serde(rename = "Kind")]
     pub Kind: String,
     #[serde(alias = "expected")]
+    #[serde(rename = "Expected")]
     pub Expected: u64,
     #[serde(alias = "body")]
+    #[serde(rename = "Body")]
     pub Body: Value,
     #[serde(alias = "pending")]
+    #[serde(rename = "Pending")]
     pub Pending: bool,
     #[serde(alias = "published")]
+    #[serde(rename = "Published")]
     pub Published: bool,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Record {
     #[serde(alias = "version")]
+    #[serde(rename = "Version")]
     Version: u32,
     #[serde(alias = "scope")]
+    #[serde(rename = "Scope")]
     Scope: String,
     #[serde(alias = "draft")]
+    #[serde(rename = "Draft")]
     Draft: Option<Draft>,
 }
 pub struct Store {
-    path: PathBuf,
-    scope: String,
-    lock: File,
-    pub draft: Option<Draft>,
+    Path: PathBuf,
+    Scope: String,
+    Lock: File,
+    pub Draft: Option<Draft>,
 }
-fn storage(_: impl std::fmt::Display) -> Failure {
-    fail("storage")
+fn Storage(_: impl std::fmt::Display) -> Failure {
+    Fail("Storage")
 }
 impl Store {
-    pub fn open(directory: &Path, scope: &str) -> Result<Self> {
-        fs::create_dir_all(directory).map_err(storage)?;
+    pub fn Open(Directory: &Path, Scope: &str) -> Result<Self> {
+        fs::create_dir_all(Directory).map_err(Storage)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(directory, fs::Permissions::from_mode(0o700)).map_err(storage)?;
+            fs::set_permissions(Directory, fs::Permissions::from_mode(0o700)).map_err(Storage)?;
         }
-        let name = format!("{:x}", Sha256::digest(scope));
-        let mut options = OpenOptions::new();
-        options.read(true).write(true).create(true).truncate(false);
+        let Name = format!("{:x}", Sha256::digest(Scope));
+        let mut Options = OpenOptions::new();
+        Options.read(true).write(true).create(true).truncate(false);
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
+            Options.mode(0o600);
         }
-        let lock = options
-            .open(directory.join(format!("{name}.lock")))
-            .map_err(storage)?;
-        lock.try_lock().map_err(|_| fail("busy"))?;
-        let path = directory.join(format!("{name}.json"));
-        let draft = match File::open(&path) {
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-            Err(error) => return Err(storage(error)),
-            Ok(file) => {
-                let mut bytes = Vec::new();
-                file.take(2_097_153)
-                    .read_to_end(&mut bytes)
-                    .map_err(storage)?;
-                if bytes.len() > 2_097_152 {
-                    return Err(fail("storage"));
+        let Lock = Options
+            .open(Directory.join(format!("{Name}.lock")))
+            .map_err(Storage)?;
+        Lock.try_lock().map_err(|_| Fail("Busy"))?;
+        let Path = Directory.join(format!("{Name}.json"));
+        let Draft = match File::open(&Path) {
+            Err(Error) if Error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(Error) => return Err(Storage(Error)),
+            Ok(File) => {
+                let mut Bytes = Vec::new();
+                File.take(2_097_153)
+                    .read_to_end(&mut Bytes)
+                    .map_err(Storage)?;
+                if Bytes.len() > 2_097_152 {
+                    return Err(Fail("Storage"));
                 }
-                let record: Record = serde_json::from_slice(&bytes).map_err(storage)?;
-                if record.Version != 1 || record.Scope != scope {
-                    return Err(fail("storage"));
+                let Record: Record = serde_json::from_slice(&Bytes).map_err(Storage)?;
+                if Record.Version != 1 || Record.Scope != Scope {
+                    return Err(Fail("Storage"));
                 }
-                if let Some(stored) = &record.Draft {
-                    checkIdentity(stored)?;
-                    if stored.Pending {
-                        validate(stored)?;
+                if let Some(Stored) = &Record.Draft {
+                    CheckIdentity(Stored)?;
+                    if Stored.Pending {
+                        Validate(Stored)?;
                     }
                 }
-                record.Draft
+                Record.Draft
             }
         };
         Ok(Self {
-            path,
-            scope: scope.into(),
-            lock,
-            draft,
+            Path,
+            Scope: Scope.into(),
+            Lock,
+            Draft,
         })
     }
-    pub fn save(&mut self, draft: Option<Draft>) -> Result<()> {
-        let record = Record {
+    pub fn Save(&mut self, Draft: Option<Draft>) -> Result<()> {
+        let Record = Record {
             Version: 1,
-            Scope: self.scope.clone(),
-            Draft: draft.clone(),
+            Scope: self.Scope.clone(),
+            Draft: Draft.clone(),
         };
-        let bytes = serde_json::to_vec(&record).map_err(storage)?;
-        if bytes.len() > 2_097_152 {
-            return Err(fail("storage"));
+        let Bytes = serde_json::to_vec(&Record).map_err(Storage)?;
+        if Bytes.len() > 2_097_152 {
+            return Err(Fail("Storage"));
         }
-        crate::Durable::ReplaceFile(&self.path, &bytes).map_err(storage)?;
-        self.draft = draft;
+        crate::Durable::ReplaceFile(&self.Path, &Bytes).map_err(Storage)?;
+        self.Draft = Draft;
         Ok(())
     }
-    pub fn current(&self) -> Result<Draft> {
-        self.draft.clone().ok_or_else(|| fail("empty"))
+    pub fn Current(&self) -> Result<Draft> {
+        self.Draft.clone().ok_or_else(|| Fail("Empty"))
     }
-    pub fn editable(&self) -> Result<Draft> {
-        let draft = self.current()?;
-        if draft.Pending || draft.Published {
-            return Err(fail("locked"));
+    pub fn Editable(&self) -> Result<Draft> {
+        let Draft = self.Current()?;
+        if Draft.Pending || Draft.Published {
+            return Err(Fail("Locked"));
         }
-        Ok(draft)
+        Ok(Draft)
     }
-    pub fn replaceable(&self) -> Result<()> {
-        if self.draft.as_ref().is_some_and(|draft| !draft.Published) {
-            return Err(fail("locked"));
+    pub fn Replaceable(&self) -> Result<()> {
+        if self.Draft.as_ref().is_some_and(|Draft| !Draft.Published) {
+            return Err(Fail("Locked"));
         }
         Ok(())
     }
@@ -128,6 +136,6 @@ impl Drop for Store {
     fn drop(&mut self) {
         // Release explicitly rather than at close, which a forked child can
         // delay. An unlock that fails leaves the lock to the close that follows.
-        let _ = self.lock.unlock();
+        let _ = self.Lock.unlock();
     }
 }

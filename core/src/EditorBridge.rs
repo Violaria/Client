@@ -1,11 +1,11 @@
 //! The operator's editor: what is open and selected in it, and the problems it marks.
 //!
 //! The Armillary extension of an editor listens on this machine and leaves a file that says where.
-fn fault(Error: impl std::fmt::Display) -> Failure {
-    Failure::new("project.failed", Error.to_string())
+fn Fault(Error: impl std::fmt::Display) -> Failure {
+    Failure::New("Project.Failed", Error.to_string())
 }
 use crate::{
-    Profile::StateHome as stateHome,
+    Profile::StateHome,
     Transport::{Failure, Result},
 };
 use serde::Deserialize;
@@ -16,104 +16,104 @@ use std::{
 };
 
 /// The longest answer read from an editor.
-const ANSWER: usize = 1 << 20;
+const Answer: usize = 1 << 20;
 
 #[derive(Clone, Deserialize)]
 pub struct Editor {
     /// What the editor is called.
-    pub editor: String,
-    port: u16,
-    token: String,
-    folders: Vec<PathBuf>,
+    pub Editor: String,
+    Port: u16,
+    Token: String,
+    Folders: Vec<PathBuf>,
 }
 /// Two paths of one place. An editor may write a path in another form than the system does.
-fn real(path: &Path) -> PathBuf {
-    match path.canonicalize() {
-        Ok(path) => path,
-        Err(_) => path.to_owned(),
+fn Real(Path: &Path) -> PathBuf {
+    match Path.canonicalize() {
+        Ok(Path) => Path,
+        Err(_) => Path.to_owned(),
     }
 }
 impl Editor {
     /// The editors that hold this directory open, the one opened last first.
-    pub async fn around(root: &Path) -> Result<Vec<Self>> {
-        let Ok(entries) = std::fs::read_dir(stateHome()?.join("editors")) else {
+    pub async fn Around(Root: &Path) -> Result<Vec<Self>> {
+        let Ok(Entries) = std::fs::read_dir(StateHome()?.join("editors")) else {
             return Ok(Vec::new());
         };
-        let root = real(root);
-        let mut found = Vec::new();
-        for entry in entries.flatten() {
-            let Ok(text) = std::fs::read_to_string(entry.path()) else {
+        let Root = Real(Root);
+        let mut Found = Vec::new();
+        for Entry in Entries.flatten() {
+            let Ok(Text) = std::fs::read_to_string(Entry.path()) else {
                 continue;
             };
-            let Ok(editor) = serde_json::from_str::<Self>(&text) else {
+            let Ok(Editor) = serde_json::from_str::<Self>(&Text) else {
                 continue;
             };
-            let holds = editor
-                .folders
+            let Holds = Editor
+                .Folders
                 .iter()
-                .map(|folder| real(folder))
-                .any(|folder| root.starts_with(&folder) || folder.starts_with(&root));
+                .map(|Folder| Real(Folder))
+                .any(|Folder| Root.starts_with(&Folder) || Folder.starts_with(&Root));
             // An editor that ended abruptly leaves its file behind.
-            if holds && editor.request("GET", "/state", None).await.is_ok() {
-                let opened = entry.metadata().and_then(|about| about.modified()).ok();
-                found.push((opened, editor));
+            if Holds && Editor.Request("GET", "/State", None).await.is_ok() {
+                let Opened = Entry.metadata().and_then(|About| About.modified()).ok();
+                Found.push((Opened, Editor));
             }
         }
-        found.sort_by_key(|(opened, _)| std::cmp::Reverse(*opened));
-        Ok(found.into_iter().map(|(_, editor)| editor).collect())
+        Found.sort_by_key(|(Opened, _)| std::cmp::Reverse(*Opened));
+        Ok(Found.into_iter().map(|(_, Editor)| Editor).collect())
     }
-    async fn request(&self, method: &str, path: &str, body: Option<Value>) -> Result<Value> {
-        let client = reqwest::Client::builder()
+    async fn Request(&self, Method: &str, Path: &str, Body: Option<Value>) -> Result<Value> {
+        let Client = reqwest::Client::builder()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(5))
             .build()
-            .map_err(fault)?;
-        let address = format!("http://127.0.0.1:{}{path}", self.port);
-        let mut request = match method {
-            "POST" => client.post(address),
-            _ => client.get(address),
+            .map_err(Fault)?;
+        let Address = format!("http://127.0.0.1:{}{Path}", self.Port);
+        let mut Request = match Method {
+            "POST" => Client.post(Address),
+            _ => Client.get(Address),
         }
-        .bearer_auth(&self.token);
-        if let Some(body) = body {
-            request = request.json(&body);
+        .bearer_auth(&self.Token);
+        if let Some(Body) = Body {
+            Request = Request.json(&Body);
         }
-        let response = request.send().await.map_err(fault)?;
-        let mut response = response.error_for_status().map_err(fault)?;
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(fault)? {
-            bytes.extend_from_slice(&chunk);
-            if bytes.len() > ANSWER {
-                return Err(fault("The editor's answer exceeds 1 MiB"));
+        let Response = Request.send().await.map_err(Fault)?;
+        let mut Response = Response.error_for_status().map_err(Fault)?;
+        let mut Bytes = Vec::new();
+        while let Some(Chunk) = Response.chunk().await.map_err(Fault)? {
+            Bytes.extend_from_slice(&Chunk);
+            if Bytes.len() > Answer {
+                return Err(Fault("The editor's answer exceeds 1 MiB"));
             }
         }
-        serde_json::from_slice(&bytes).map_err(fault)
+        serde_json::from_slice(&Bytes).map_err(Fault)
     }
     /// The problems the editor marks, in one file or in all that are open.
-    pub async fn diagnostics(&self, file: Option<&Path>) -> Result<Value> {
-        self.request(
+    pub async fn Diagnostics(&self, File: Option<&Path>) -> Result<Value> {
+        self.Request(
             "POST",
-            "/diagnostics",
-            Some(json!({"file":file.map(|file| file.display().to_string())})),
+            "/Diagnostics",
+            Some(json!({"File":File.map(|File| File.display().to_string())})),
         )
         .await
     }
     /// Shows a file in the editor.
-    pub async fn open(&self, file: &Path, line: Option<u64>) -> Result<Value> {
-        self.request(
+    pub async fn Open(&self, File: &Path, Line: Option<u64>) -> Result<Value> {
+        self.Request(
             "POST",
-            "/open",
-            Some(json!({"file":file.display().to_string(),"line":line})),
+            "/Open",
+            Some(json!({"File":File.display().to_string(),"Line":Line})),
         )
         .await
     }
 }
 /// The problems the editor marks in a folder of this computer, as a Session there reads them.
-pub async fn diagnostics(root: &Path, arguments: &Value) -> Result<Value> {
-    let editors = Editor::around(root).await?;
-    let editor = editors
+pub async fn Diagnostics(Root: &Path, Arguments: &Value) -> Result<Value> {
+    let Editors = Editor::Around(Root).await?;
+    let Editor = Editors
         .first()
-        .ok_or_else(|| fault("No editor holds this folder open"))?;
-    let file = arguments["path"].as_str().map(|path| root.join(path));
-    editor.diagnostics(file.as_deref()).await
+        .ok_or_else(|| Fault("No editor holds this folder open"))?;
+    let File = Arguments["Path"].as_str().map(|Path| Root.join(Path));
+    Editor.Diagnostics(File.as_deref()).await
 }

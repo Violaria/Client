@@ -1,185 +1,185 @@
 #[path = "Support/TestExecutable.rs"]
 mod TestExecutable;
 use ArmillaryCli::{
-    Locale, formatDate,
+    FormatDate, Locale,
     Transport::{Projection, SseDecoder},
 };
 use fluent_bundle::FluentArgs;
 use serde_json::{Value, json};
 #[test]
-fn sharedFluentAndNumericFormatVectors() {
-    let fixtures: Value =
+fn SharedFluentAndNumericFormatVectors() {
+    let Fixtures: Value =
         serde_json::from_str(include_str!("../../fixtures/locales.json")).unwrap();
-    for vector in fixtures["messages"].as_array().unwrap() {
-        let locale = Locale::new(vector["language"].as_str().unwrap());
-        let mut args = FluentArgs::new();
-        for (key, value) in vector["args"].as_object().unwrap() {
-            if let Some(number) = value.as_u64() {
-                args.set(key, number);
+    for Vector in Fixtures["Messages"].as_array().unwrap() {
+        let Locale = Locale::New(Vector["Language"].as_str().unwrap());
+        let mut Args = FluentArgs::new();
+        for (Key, Value) in Vector["Args"].as_object().unwrap() {
+            if let Some(Number) = Value.as_u64() {
+                Args.set(Key, Number);
             } else {
-                args.set(key, value.as_str().unwrap());
+                Args.set(Key, Value.as_str().unwrap());
             }
         }
         assert_eq!(
-            locale
-                .format(vector["key"].as_str().unwrap(), &args)
+            Locale
+                .Format(Vector["Key"].as_str().unwrap(), &Args)
                 .unwrap(),
-            vector["text"].as_str().unwrap()
+            Vector["Text"].as_str().unwrap()
         );
     }
-    for vector in fixtures["dates"].as_array().unwrap() {
+    for Vector in Fixtures["Dates"].as_array().unwrap() {
         assert_eq!(
-            formatDate(vector["input"].as_str().unwrap()).unwrap(),
-            vector["text"].as_str().unwrap()
+            FormatDate(Vector["Input"].as_str().unwrap()).unwrap(),
+            Vector["Text"].as_str().unwrap()
         );
     }
     assert!(
-        Locale::new("la")
-            .format("missing", &FluentArgs::new())
+        Locale::New("la")
+            .Format("Missing", &FluentArgs::new())
             .is_err()
     );
     assert!(
-        Locale::new("la")
-            .format("runEnded", &FluentArgs::new())
+        Locale::New("la")
+            .Format("RunEnded", &FluentArgs::new())
             .is_err()
     );
 }
 #[test]
-fn sharedProjectionContracts() {
-    let fixtures: Value = serde_json::from_str(include_str!("../../fixtures/events.json")).unwrap();
-    for fixture in fixtures.as_array().unwrap() {
-        let mut projection = Projection {
-            session: "s".into(),
-            cursor: fixture["cursor"].as_str().unwrap().parse().unwrap(),
+fn SharedProjectionContracts() {
+    let Fixtures: Value = serde_json::from_str(include_str!("../../fixtures/events.json")).unwrap();
+    for Fixture in Fixtures.as_array().unwrap() {
+        let mut Projection = Projection {
+            Session: "s".into(),
+            Cursor: Fixture["Cursor"].as_str().unwrap().parse().unwrap(),
         };
-        let event=serde_json::from_value(json!({"protocolVersion":"2.0","sessionId":"s","sequence":fixture["sequence"],"eventId":format!("s:{}",fixture["sequence"].as_str().unwrap()),"type":fixture["type"],"payload":{},"future":true})).unwrap();
-        match fixture["result"].as_str().unwrap() {
-            "error" => assert!(projection.accept(&event).is_err()),
-            "duplicate" => assert!(!projection.accept(&event).unwrap()),
-            _ => assert!(projection.accept(&event).unwrap()),
+        let Event=serde_json::from_value(json!({"ProtocolVersion":"2.0","SessionId":"s","Sequence":Fixture["Sequence"],"EventId":format!("s:{}",Fixture["Sequence"].as_str().unwrap()),"type":Fixture["type"],"Payload":{},"future":true})).unwrap();
+        match Fixture["Result"].as_str().unwrap() {
+            "Error" => assert!(Projection.Accept(&Event).is_err()),
+            "Duplicate" => assert!(!Projection.Accept(&Event).unwrap()),
+            _ => assert!(Projection.Accept(&Event).unwrap()),
         }
     }
 }
 #[test]
-fn fragmentedUtf8EventsAndTruncatedFrames() {
-    let event = json!({"protocolVersion":"2.0","sessionId":"s","sequence":"1","eventId":"s:1","type":"model.text","payload":{"text":"你好 ☾"}});
-    let frame = format!("id: s:1\nevent: armillary\ndata: {event}\n\n");
-    let mut decoder = SseDecoder::default();
-    let mut events = Vec::new();
-    for byte in frame.as_bytes() {
-        events.extend(decoder.push(&[*byte]).unwrap());
+fn FragmentedUtf8EventsAndTruncatedFrames() {
+    let Event = json!({"ProtocolVersion":"2.0","SessionId":"s","Sequence":"1","EventId":"s:1","Type":"Model.Text","Payload":{"Text":"你好 ☾"}});
+    let Frame = format!("id: s:1\nevent: armillary\ndata: {Event}\n\n");
+    let mut Decoder = SseDecoder::default();
+    let mut Events = Vec::new();
+    for Byte in Frame.as_bytes() {
+        Events.extend(Decoder.Push(&[*Byte]).unwrap());
     }
-    assert_eq!(events.len(), 1);
-    assert_eq!(serde_json::to_value(&events[0]).unwrap(), event);
-    let mut truncated = SseDecoder::default();
+    assert_eq!(Events.len(), 1);
+    assert_eq!(serde_json::to_value(&Events[0]).unwrap(), Event);
+    let mut Truncated = SseDecoder::default();
     assert!(
-        truncated
-            .push(&frame.as_bytes()[..frame.len() - 2])
+        Truncated
+            .Push(&Frame.as_bytes()[..Frame.len() - 2])
             .unwrap()
             .is_empty()
     );
-    assert!(SseDecoder::default().push(&[255, 10]).is_err());
+    assert!(SseDecoder::default().Push(&[255, 10]).is_err());
 }
 #[test]
-fn cliHelpIsLocalizedAndMachineIdentityIsStable() {
-    for (language, label) in [("en", "Usage"), ("zh-Hans", "用法"), ("la", "Usus")] {
-        let output = std::process::Command::new(TestExecutable::Cli())
-            .args(["--lang", language, "--help"])
+fn CliHelpIsLocalizedAndMachineIdentityIsStable() {
+    for (Language, Label) in [("en", "Usage"), ("zh-Hans", "用法"), ("la", "Usus")] {
+        let Output = std::process::Command::new(TestExecutable::Cli())
+            .args(["--lang", Language, "--help"])
             .output()
             .unwrap();
-        assert!(output.status.success());
-        let help = String::from_utf8(output.stdout).unwrap();
-        assert!(help.contains(label));
-        assert!(help.contains("Armillary CLI"));
-        assert!(!help.contains("浑仪"));
-        assert!(!help.contains("[default:"));
-        if language != "en" {
-            assert!(!help.contains("Usage:"));
-            assert!(!help.contains("Options:"));
+        assert!(Output.status.success());
+        let Help = String::from_utf8(Output.stdout).unwrap();
+        assert!(Help.contains(Label));
+        assert!(Help.contains("Armillary CLI"));
+        assert!(!Help.contains("浑仪"));
+        assert!(!Help.contains("[default:"));
+        if Language != "en" {
+            assert!(!Help.contains("Usage:"));
+            assert!(!Help.contains("Options:"));
         }
     }
     assert_eq!(unicode_width::UnicodeWidthStr::width("会话"), 4);
 }
 
 /// Runs the binary with its settings in an empty directory.
-fn armillary(arguments: &[&str]) -> std::process::Output {
-    let settings = tempfile::tempdir().unwrap();
+fn Armillary(Arguments: &[&str]) -> std::process::Output {
+    let Settings = tempfile::tempdir().unwrap();
     std::process::Command::new(TestExecutable::Cli())
-        .args(arguments)
-        .env("XDG_CONFIG_HOME", settings.path())
-        .env("XDG_STATE_HOME", settings.path())
+        .args(Arguments)
+        .env("XDG_CONFIG_HOME", Settings.path())
+        .env("XDG_STATE_HOME", Settings.path())
         .output()
         .unwrap()
 }
 #[test]
-fn jsonUsageErrorIsOneFaultOnStandardOutputWithExitTwo() {
-    for (arguments, parameter, named) in [
+fn JsonUsageErrorIsOneFaultOnStandardOutputWithExitTwo() {
+    for (Arguments, Parameter, Named) in [
         (
-            vec!["--json", "session", "list", "--bogusOption"],
-            "argument",
+            vec!["--json", "Session", "List", "--bogusOption"],
+            "Argument",
             "--bogusOption",
         ),
         (
-            vec!["session", "list", "--token-file", "t", "--json"],
-            "argument",
+            vec!["Session", "List", "--token-file", "t", "--json"],
+            "Argument",
             "--token-file",
         ),
-        (vec!["--json", "sessions"], "command", "sessions"),
+        (vec!["--json", "Sessions"], "Command", "Sessions"),
         (
-            vec!["--json", "approval", "decide", "a", "maybe"],
-            "value",
-            "maybe",
+            vec!["--json", "Approval", "Decide", "A", "Maybe"],
+            "Value",
+            "Maybe",
         ),
     ] {
-        let output = armillary(&arguments);
-        assert_eq!(output.status.code(), Some(2), "{arguments:?}");
-        assert!(output.stderr.is_empty(), "{arguments:?}");
-        let text = String::from_utf8(output.stdout).unwrap();
-        assert_eq!(text.lines().count(), 1, "{text}");
-        let fault: serde_json::Value = serde_json::from_str(&text).unwrap();
-        assert_eq!(fault["error"]["code"], "argument.usage");
-        assert_eq!(fault["error"]["class"], "invalid");
-        assert_eq!(fault["error"]["params"][parameter], named);
-        assert!(fault["error"]["message"].as_str().unwrap().contains(named));
-        assert_eq!(fault["error"].as_object().unwrap().len(), 4);
+        let Output = Armillary(&Arguments);
+        assert_eq!(Output.status.code(), Some(2), "{Arguments:?}");
+        assert!(Output.stderr.is_empty(), "{Arguments:?}");
+        let Text = String::from_utf8(Output.stdout).unwrap();
+        assert_eq!(Text.lines().count(), 1, "{Text}");
+        let Fault: serde_json::Value = serde_json::from_str(&Text).unwrap();
+        assert_eq!(Fault["Error"]["Code"], "Argument.Usage");
+        assert_eq!(Fault["Error"]["Class"], "Invalid");
+        assert_eq!(Fault["Error"]["Params"][Parameter], Named);
+        assert!(Fault["Error"]["Message"].as_str().unwrap().contains(Named));
+        assert_eq!(Fault["Error"].as_object().unwrap().len(), 4);
     }
 }
 #[test]
-fn textUsageErrorNamesTheArgumentTheUsageAndTheHelpCommandWithExitTwo() {
-    for (language, label) in [("en", "Usage"), ("zh-Hans", "用法"), ("la", "Usus")] {
-        let output = armillary(&["--lang", language, "session", "list", "--bogusOption"]);
-        assert_eq!(output.status.code(), Some(2));
+fn TextUsageErrorNamesTheArgumentTheUsageAndTheHelpCommandWithExitTwo() {
+    for (Language, Label) in [("en", "Usage"), ("zh-Hans", "用法"), ("la", "Usus")] {
+        let Output = Armillary(&["--lang", Language, "Session", "List", "--bogusOption"]);
+        assert_eq!(Output.status.code(), Some(2));
         // The answer is on the error stream: nothing reaches a pipe that reads output.
-        assert!(output.stdout.is_empty());
-        let notice = String::from_utf8(output.stderr).unwrap();
-        assert!(notice.contains("--bogusOption"), "{notice}");
-        assert!(notice.contains("argument.usage"), "{notice}");
+        assert!(Output.stdout.is_empty());
+        let Notice = String::from_utf8(Output.stderr).unwrap();
+        assert!(Notice.contains("--bogusOption"), "{Notice}");
+        assert!(Notice.contains("Argument.Usage"), "{Notice}");
         assert!(
-            notice.contains(&format!("{label}  armillary session list")),
-            "{notice}"
+            Notice.contains(&format!("{Label}  armillary session list")),
+            "{Notice}"
         );
-        assert!(notice.contains("armillary session list --help"), "{notice}");
+        assert!(Notice.contains("armillary session list --help"), "{Notice}");
         // The answer is brief and is not root help.
-        assert!(notice.lines().count() <= 6, "{notice}");
-        assert!(!notice.contains("principal"), "{notice}");
+        assert!(Notice.lines().count() <= 6, "{Notice}");
+        assert!(!Notice.contains("Principal"), "{Notice}");
         // A pipe receives no style sequence.
-        assert!(!notice.contains('\u{1b}'), "{notice}");
+        assert!(!Notice.contains('\u{1b}'), "{Notice}");
     }
     // A noun that does not exist is answered with the usage of the program.
-    let output = armillary(&["--lang", "en", "sesion", "list"]);
-    assert_eq!(output.status.code(), Some(2));
-    let notice = String::from_utf8(output.stderr).unwrap();
-    assert!(notice.contains("sesion") && notice.contains("armillary --help"));
-    assert!(notice.lines().count() <= 6, "{notice}");
+    let Output = Armillary(&["--lang", "en", "Sesion", "List"]);
+    assert_eq!(Output.status.code(), Some(2));
+    let Notice = String::from_utf8(Output.stderr).unwrap();
+    assert!(Notice.contains("Sesion") && Notice.contains("armillary --help"));
+    assert!(Notice.lines().count() <= 6, "{Notice}");
 }
 #[test]
-fn streamFaultFrameWithoutACodeIsAProtocolFault() {
-    let named = SseDecoder::default()
-        .push(b"event: protocol.error\ndata: {\"code\":\"events.resetRequired\",\"params\":{}}\n\n")
+fn StreamFaultFrameWithoutACodeIsAProtocolFault() {
+    let Named = SseDecoder::default()
+        .Push(b"event: protocol.error\ndata: {\"Code\":\"Events.ResetRequired\",\"Params\":{}}\n\n")
         .unwrap_err();
-    assert_eq!(named.code, "events.resetRequired");
-    let unnamed = SseDecoder::default()
-        .push(b"event: protocol.error\ndata: {\"params\":{}}\n\n")
+    assert_eq!(Named.Code, "Events.ResetRequired");
+    let Unnamed = SseDecoder::default()
+        .Push(b"event: protocol.error\ndata: {\"Params\":{}}\n\n")
         .unwrap_err();
-    assert_eq!(unnamed.code, "protocol.invalid");
+    assert_eq!(Unnamed.Code, "Protocol.Invalid");
 }

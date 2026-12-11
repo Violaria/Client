@@ -7,55 +7,55 @@ pub enum TerminalAction {
     Pending,
     Retry,
 }
-pub fn terminalAction(text: &str, session: Option<&str>) -> Result<Option<TerminalAction>> {
-    let args: Vec<_> = text.split_whitespace().collect();
-    let Some(("/candidate", args)) = args.split_first().map(|(noun, rest)| (*noun, rest)) else {
+pub fn ParseTerminalAction(Text: &str, Session: Option<&str>) -> Result<Option<TerminalAction>> {
+    let Args: Vec<_> = Text.split_whitespace().collect();
+    let Some(("/candidate", Args)) = Args.split_first().map(|(Noun, Rest)| (*Noun, Rest)) else {
         return Ok(None);
     };
-    let session = session
-        .ok_or_else(|| Failure::new("argument.session", "Select a Session"))?
+    let Session = Session
+        .ok_or_else(|| Failure::New("Argument.Session", "Select a Session"))?
         .to_owned();
-    let invalid = || Failure::new("argument.command", "Invalid candidate command");
-    let action = match args {
-        ["list"] => TerminalAction::Query(CandidateCommand::List { session, after: 0 }),
-        ["list", cursor] => TerminalAction::Query(CandidateCommand::List {
-            session,
-            after: cursor
+    let Invalid = || Failure::New("Argument.Command", "Invalid candidate command");
+    let Action = match Args {
+        ["List"] => TerminalAction::Query(CandidateCommand::List { Session, After: 0 }),
+        ["List", Cursor] => TerminalAction::Query(CandidateCommand::List {
+            Session,
+            After: Cursor
                 .parse::<u64>()
                 .ok()
-                .filter(|sequence| *sequence <= 9_007_199_254_740_991)
-                .ok_or_else(invalid)?,
+                .filter(|Sequence| *Sequence <= 9_007_199_254_740_991)
+                .ok_or_else(Invalid)?,
         }),
-        ["get", attempt] => TerminalAction::Query(CandidateCommand::Get {
-            session,
-            attempt: (*attempt).into(),
+        ["Get", Attempt] => TerminalAction::Query(CandidateCommand::Get {
+            Session,
+            Attempt: (*Attempt).into(),
         }),
-        ["choose", attempt, digest, candidate] => {
+        ["Choose", Attempt, Digest, Candidate] => {
             TerminalAction::Mutate(CandidateMutation::Choose {
-                attempt: (*attempt).into(),
-                decision: ModelCandidateDecision {
-                    resultDigest: (*digest).into(),
-                    candidateId: (*candidate).into(),
+                Attempt: (*Attempt).into(),
+                Decision: ModelCandidateDecision {
+                    ResultDigest: (*Digest).into(),
+                    CandidateId: (*Candidate).into(),
                 },
             })
         }
-        ["recover", run, attempt, digest] => TerminalAction::Mutate(CandidateMutation::Recover {
-            run: (*run).into(),
-            request: RunCandidateRecoveryRequest {
-                attemptId: (*attempt).into(),
-                resultDigest: (*digest).into(),
+        ["Recover", Run, Attempt, Digest] => TerminalAction::Mutate(CandidateMutation::Recover {
+            Run: (*Run).into(),
+            Request: RunCandidateRecoveryRequest {
+                AttemptId: (*Attempt).into(),
+                ResultDigest: (*Digest).into(),
             },
         }),
-        ["pending"] => TerminalAction::Pending,
-        ["retry"] => TerminalAction::Retry,
-        _ => return Err(invalid()),
+        ["Pending"] => TerminalAction::Pending,
+        ["Retry"] => TerminalAction::Retry,
+        _ => return Err(Invalid()),
     };
-    if let TerminalAction::Mutate(mutation) = &action {
-        mutation.validateRequest()?;
+    if let TerminalAction::Mutate(Mutation) = &Action {
+        Mutation.ValidateRequest()?;
     }
-    Ok(Some(action))
+    Ok(Some(Action))
 }
 
-pub fn terminalFormat(value: &Value, locale: &Locale) -> Result<String> {
-    super::format(value, locale)
+pub fn TerminalFormat(Value: &Value, Locale: &Locale) -> Result<String> {
+    super::Format(Value, Locale)
 }

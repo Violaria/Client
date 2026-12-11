@@ -10,7 +10,7 @@ const path = require('node:path');
 
 const BODY = 64 * 1024;
 const PROBLEMS = 200;
-const SEVERITIES = ['error', 'warning', 'information', 'hint'];
+const SEVERITIES = ['Error', 'Warning', 'Information', 'Hint'];
 
 function directory() {
   const home = os.homedir();
@@ -26,11 +26,11 @@ function state() {
   if (!editor || editor.document.uri.scheme !== 'file') return {};
   const { document, selection } = editor;
   return {
-    file: document.uri.fsPath,
-    selection: {
-      start: selection.start.line + 1,
-      end: selection.end.line + 1,
-      text: document.getText(selection),
+    File: document.uri.fsPath,
+    Selection: {
+      Start: selection.start.line + 1,
+      End: selection.end.line + 1,
+      Text: document.getText(selection),
     },
   };
 }
@@ -40,24 +40,24 @@ function diagnostics(file) {
     if (uri.scheme !== 'file' || (file && path.resolve(file) !== uri.fsPath)) continue;
     for (const mark of marks) {
       problems.push({
-        file: uri.fsPath,
-        line: mark.range.start.line + 1,
-        severity: SEVERITIES[mark.severity],
-        message: mark.message,
-        source: mark.source,
+        File: uri.fsPath,
+        Line: mark.range.start.line + 1,
+        Severity: SEVERITIES[mark.severity],
+        Message: mark.message,
+        Source: mark.source,
       });
     }
   }
-  return { problems: problems.slice(0, PROBLEMS), truncated: problems.length > PROBLEMS };
+  return { Problems: problems.slice(0, PROBLEMS), Truncated: problems.length > PROBLEMS };
 }
-async function open({ file, line }) {
+async function open({ File: file, Line: line }) {
   const editor = await vscode.window.showTextDocument(vscode.Uri.file(file));
   if (line) {
     const place = new vscode.Position(Math.max(0, line - 1), 0);
     editor.selection = new vscode.Selection(place, place);
     editor.revealRange(new vscode.Range(place, place), vscode.TextEditorRevealType.InCenter);
   }
-  return { opened: file };
+  return { Opened: file };
 }
 async function body(request) {
   let text = '';
@@ -78,27 +78,27 @@ exports.activate = (context) => {
     if (request.headers.authorization !== `Bearer ${token}`) return reply(401, {});
     try {
       switch (`${request.method} ${request.url}`) {
-        case 'GET /state':
+        case 'GET /State':
           return reply(200, state());
-        case 'POST /diagnostics':
-          return reply(200, diagnostics((await body(request)).file));
-        case 'POST /open':
+        case 'POST /Diagnostics':
+          return reply(200, diagnostics((await body(request)).File));
+        case 'POST /Open':
           return reply(200, await open(await body(request)));
         default:
           return reply(404, {});
       }
     } catch (error) {
-      reply(400, { error: String(error) });
+      reply(400, { Error: String(error) });
     }
   });
   let file;
   const announce = () => {
     if (!file) return;
     const about = {
-      editor: vscode.env.appName,
-      port: server.address().port,
-      token,
-      folders: (vscode.workspace.workspaceFolders || []).map((folder) => folder.uri.fsPath),
+      Editor: vscode.env.appName,
+      Port: server.address().port,
+      Token: token,
+      Folders: (vscode.workspace.workspaceFolders || []).map((folder) => folder.uri.fsPath),
     };
     fs.writeFileSync(file, JSON.stringify(about), { mode: 0o600 });
   };

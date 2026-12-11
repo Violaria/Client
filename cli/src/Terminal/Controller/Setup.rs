@@ -1,254 +1,258 @@
 //! The commands that set up the interface.
 use super::*;
 use crate::Present::{self, Detail, Text};
-use crate::Registry::LANGUAGES;
+use crate::Registry::Languages;
 use crate::Terminal::{
     Keys,
-    Preferences::{COLOR_MODES, COLORS, Preferences, StatusLine},
+    Preferences::{ColorModes, Colors, Preferences, StatusLine},
     Vim::Vim,
 };
 
 impl App {
     /// Keeps changed preferences and takes them over.
-    fn prefer(&mut self, preferences: Preferences) -> Result<()> {
-        preferences.save(&self.directory)?;
-        self.preferences = preferences;
+    fn Prefer(&mut self, Preferences: Preferences) -> Result<()> {
+        Preferences.Save(&self.Directory)?;
+        self.Preferences = Preferences;
         Ok(())
     }
     /// `/vim [on|off]`
-    pub(super) fn vimCommand(&mut self, words: &[&str]) -> Result<()> {
-        let vim = match words {
-            [] => !self.preferences.vim,
-            ["on"] => true,
-            ["off"] => false,
-            _ => return Err(Failure::new("terminal.command", "Usage: /vim [on|off]")),
+    pub(super) fn VimCommand(&mut self, Words: &[&str]) -> Result<()> {
+        let Vim = match Words {
+            [] => !self.Preferences.Vim,
+            ["On"] => true,
+            ["Off"] => false,
+            _ => return Err(Failure::New("Terminal.Command", "Usage: /vim [on|off]")),
         };
-        self.prefer(Preferences {
-            vim,
-            ..self.preferences.clone()
+        self.Prefer(Preferences {
+            Vim,
+            ..self.Preferences.clone()
         })?;
-        self.vim = vim.then(Vim::default);
-        self.notice = self.locale.t(if vim { M::TuiVimOn } else { M::TuiVimOff });
+        self.Vim = Vim.then(Vim::default);
+        self.Notice = self.Locale.T(if Vim { M::TuiVimOn } else { M::TuiVimOff });
         Ok(())
     }
     /// `/color NAME`
-    pub(super) fn colorCommand(&mut self, words: &[&str]) -> Result<()> {
-        let [name] = words else {
-            self.notice = COLORS.join("  ");
+    pub(super) fn ColorCommand(&mut self, Words: &[&str]) -> Result<()> {
+        let [Name] = Words else {
+            self.Notice = Colors.join("  ");
             return Ok(());
         };
-        if !COLORS.contains(name) {
-            return Err(Failure::new("terminal.color", COLORS.join(", ")));
+        if !Colors.contains(Name) {
+            return Err(Failure::New("Terminal.Color", Colors.join(", ")));
         }
-        self.prefer(Preferences {
-            inputColor: (*name != COLORS[0]).then(|| (*name).to_owned()),
-            ..self.preferences.clone()
+        self.Prefer(Preferences {
+            InputColor: (*Name != Colors[0]).then(|| (*Name).to_owned()),
+            ..self.Preferences.clone()
         })
     }
     /// `/language [NAME]`
-    pub(super) fn languageCommand(&mut self, words: &[&str]) -> Result<()> {
-        let of = |name: &str| LANGUAGES.iter().position(|language| *language == name);
-        match words {
-            [] => self.dialog = Dialog::Language(of(self.locale.language).unwrap_or_default()),
-            [name] | ["set", name] => {
-                let index = of(name)
-                    .ok_or_else(|| Failure::new("terminal.command", LANGUAGES.join(", ")))?;
-                self.chooseLanguage(index);
+    pub(super) fn LanguageCommand(&mut self, Words: &[&str]) -> Result<()> {
+        let Of = |Name: &str| Languages.iter().position(|Language| *Language == Name);
+        match Words {
+            [] => self.Dialog = Dialog::Language(Of(self.Locale.Language).unwrap_or_default()),
+            [Name] | ["Set", Name] => {
+                let Index = Of(Name)
+                    .ok_or_else(|| Failure::New("Terminal.Command", Languages.join(", ")))?;
+                self.ChooseLanguage(Index);
             }
-            _ => return Err(Failure::new("terminal.command", LANGUAGES.join(", "))),
+            _ => return Err(Failure::New("Terminal.Command", Languages.join(", "))),
         }
         Ok(())
     }
-    pub(super) fn chooseLanguage(&mut self, index: usize) {
-        self.locale = Locale::new(LANGUAGES[index]);
-        self.invalidate();
-        self.notice = self.locale.t(M::LanguageSaved);
+    pub(super) fn ChooseLanguage(&mut self, Index: usize) {
+        self.Locale = Locale::New(Languages[Index]);
+        self.Invalidate();
+        self.Notice = self.Locale.T(M::LanguageSaved);
     }
     /// `/color-mode [NAME]`
-    pub(super) fn colorModeCommand(&mut self, words: &[&str]) -> Result<()> {
-        let names = || COLOR_MODES.map(|mode| mode.0).join(", ");
-        match words {
+    pub(super) fn ColorModeCommand(&mut self, Words: &[&str]) -> Result<()> {
+        let Names = || ColorModes.map(|Mode| Mode.0).join(", ");
+        match Words {
             [] => {
-                let index = COLOR_MODES
+                let Index = ColorModes
                     .iter()
-                    .position(|mode| mode.1 == self.preferences.colorMode);
-                self.dialog = Dialog::ColorMode(index.unwrap_or_default());
+                    .position(|Mode| Mode.1 == self.Preferences.ColorMode);
+                self.Dialog = Dialog::ColorMode(Index.unwrap_or_default());
             }
-            [name] => {
-                let index = COLOR_MODES
+            [Name] => {
+                let Index = ColorModes
                     .iter()
-                    .position(|mode| mode.0 == *name)
-                    .ok_or_else(|| Failure::new("terminal.command", names()))?;
-                self.chooseColorMode(index)?;
+                    .position(|Mode| Mode.0 == *Name)
+                    .ok_or_else(|| Failure::New("Terminal.Command", Names()))?;
+                self.ChooseColorMode(Index)?;
             }
-            _ => return Err(Failure::new("terminal.command", names())),
+            _ => return Err(Failure::New("Terminal.Command", Names())),
         }
         Ok(())
     }
-    pub(super) fn chooseColorMode(&mut self, index: usize) -> Result<()> {
-        self.prefer(Preferences {
-            colorMode: COLOR_MODES[index].1,
-            ..self.preferences.clone()
+    pub(super) fn ChooseColorMode(&mut self, Index: usize) -> Result<()> {
+        self.Prefer(Preferences {
+            ColorMode: ColorModes[Index].1,
+            ..self.Preferences.clone()
         })?;
-        self.depth = self.preferences.depth();
+        self.Depth = self.Preferences.Depth();
         Ok(())
     }
     /// `/statusline COMMAND` or `/statusline off`
-    pub(super) fn statusLineCommand(&mut self, command: &str) -> Result<()> {
-        if command.is_empty() {
-            self.notice = match &self.preferences.statusLine {
-                Some(command) => command.clone(),
-                None => self.locale.t(M::TuiStatusLineNone),
+    pub(super) fn StatusLineCommand(&mut self, Command: &str) -> Result<()> {
+        if Command.is_empty() {
+            self.Notice = match &self.Preferences.StatusLine {
+                Some(Command) => Command.clone(),
+                None => self.Locale.T(M::TuiStatusLineNone),
             };
             return Ok(());
         }
-        self.prefer(Preferences {
-            statusLine: (command != "off").then(|| command.to_owned()),
-            ..self.preferences.clone()
+        self.Prefer(Preferences {
+            StatusLine: (Command != "Off").then(|| Command.to_owned()),
+            ..self.Preferences.clone()
         })?;
-        self.statusLine = StatusLine::default();
+        self.StatusLine = StatusLine::default();
         Ok(())
     }
     /// `/keybindings`: the key map file, written with the present keys when there is none.
-    pub(super) fn keysCommand(&mut self) -> Result<()> {
-        let path = crate::Terminal::keysPath(&self.directory);
-        if !path.is_file() {
-            let parent = path.parent().expect("The key map is in a directory");
-            std::fs::create_dir_all(parent).map_err(ioError)?;
-            crate::Durable::ReplaceFile(&path, Keys::DEFAULTS.as_bytes()).map_err(ioError)?;
+    pub(super) fn KeysCommand(&mut self) -> Result<()> {
+        let Path = crate::Terminal::KeysPath(&self.Directory);
+        if !Path.is_file() {
+            let Parent = Path.parent().expect("The key map is in a directory");
+            std::fs::create_dir_all(Parent).map_err(IoError)?;
+            crate::Durable::ReplaceFile(&Path, Keys::DefaultBindings.as_bytes())
+                .map_err(IoError)?;
         }
-        self.notice = self.locale.t(M::TuiKeysFile {
-            path: &path.display().to_string(),
+        self.Notice = self.Locale.T(M::TuiKeysFile {
+            Path: &Path.display().to_string(),
         });
         Ok(())
     }
     /// The folder of this computer that the Session shown works in.
-    pub(super) fn workingFolder(&self) -> Option<String> {
-        let folder = self.folder.as_ref()?;
-        let here = match self.snapshot() {
-            Some(snapshot) => snapshot["session"]["workspaceId"] == folder.id.as_str(),
-            None => self.session.is_none(),
+    pub(super) fn WorkingFolder(&self) -> Option<String> {
+        let Folder = self.Folder.as_ref()?;
+        let Here = match self.Snapshot() {
+            Some(Snapshot) => Snapshot["Session"]["WorkspaceId"] == Folder.Id.as_str(),
+            None => self.Session.is_none(),
         };
-        here.then(|| folder.path.clone())
+        Here.then(|| Folder.Path.clone())
     }
     /// Runs a command that works on the folder.
-    pub(super) fn deskCommand(&mut self, folder: String, line: String) {
-        let turns = crate::App::Desk::turns(self.snapshot());
-        let host = self.host.clone();
-        self.jobs.spawn(async move {
-            let found = crate::App::Desk::run(&host, &folder, &line, &turns).await;
-            let result = found.and_then(|found| {
-                found.ok_or_else(|| {
-                    Failure::new(
-                        "skill.notFound",
+    pub(super) fn DeskCommand(&mut self, Folder: String, Line: String) {
+        let Turns = crate::App::Desk::Turns(self.Snapshot());
+        let Host = self.Host.clone();
+        self.Jobs.spawn(async move {
+            let Found = crate::App::Desk::Run(&Host, &Folder, &Line, &Turns).await;
+            let Result = Found.and_then(|Found| {
+                Found.ok_or_else(|| {
+                    Failure::New(
+                        "Skill.NotFound",
                         "Skill is not available for user invocation in this Session",
                     )
                 })
             });
             Reply {
-                request: Request::Desk(line),
-                result,
+                Request: Request::Desk(Line),
+                Result,
             }
         });
     }
-    pub(super) fn deskReply(&mut self, line: &str, found: &Value) -> Result<()> {
-        if let Some(message) = found["message"].as_str() {
-            self.editor.replace(message.to_owned());
-            return self.submit(false);
+    pub(super) fn DeskReply(&mut self, Line: &str, Found: &Value) -> Result<()> {
+        if let Some(Message) = Found["Message"].as_str() {
+            self.Editor.Replace(Message.to_owned());
+            return self.Submit(false);
         }
-        self.consumeCommand(line)?;
-        let text = crate::App::Desk::page(&self.locale, &found["shown"]);
-        self.openPage(line.to_owned(), text, None);
+        self.ConsumeCommand(Line)?;
+        let Text = crate::App::Desk::Page(&self.Locale, &Found["Shown"]);
+        self.OpenPage(Line.to_owned(), Text, None);
         Ok(())
     }
-    fn openPage(&mut self, title: String, text: Text, told: Option<u64>) {
-        self.page = Some(Page { title, text, told });
-        self.dialog = Dialog::Page;
-        self.dialogScroll = 0;
+    fn OpenPage(&mut self, Title: String, Text: Text, Told: Option<u64>) {
+        self.Page = Some(Page { Title, Text, Told });
+        self.Dialog = Dialog::Page;
+        self.DialogScroll = 0;
     }
     /// Asks for the statistics of the last 30 days, or of a year.
-    pub(super) fn requestStatistics(&mut self, year: Option<i32>) -> Result<()> {
-        let now = crate::UsageStatistics::now();
-        let (from, until) = match year {
-            Some(year) => crate::UsageStatistics::year(year, now)?,
-            None => (now.saturating_sub(30 * crate::UsageStatistics::DAY), now),
+    pub(super) fn RequestStatistics(&mut self, Year: Option<i32>) -> Result<()> {
+        let Now = crate::UsageStatistics::Now();
+        let (From, Until) = match Year {
+            Some(Year) => crate::UsageStatistics::Year(Year, Now)?,
+            None => (
+                Now.saturating_sub(30 * crate::UsageStatistics::DayMilliseconds),
+                Now,
+            ),
         };
-        let client = self.client.clone();
-        self.jobs.spawn(async move {
-            let result = crate::UsageStatistics::gather(&client, from, until)
+        let Client = self.Client.clone();
+        self.Jobs.spawn(async move {
+            let Result = crate::UsageStatistics::Gather(&Client, From, Until)
                 .await
-                .map(|found| json!(found));
+                .map(|Found| json!(Found));
             Reply {
-                request: Request::Statistics(year),
-                result,
+                Request: Request::Statistics(Year),
+                Result,
             }
         });
         Ok(())
     }
-    pub(super) fn statisticsReply(&mut self, year: Option<i32>, value: Value) -> Result<()> {
-        let found: crate::UsageStatistics::Statistics = crate::Wire::decode(&value)?;
-        match year {
-            Some(year) => {
-                let told = found.review(&self.locale, year);
-                self.openPage(self.locale.t(M::ReviewCommand), told, Some(self.tick));
+    pub(super) fn StatisticsReply(&mut self, Year: Option<i32>, Value: Value) -> Result<()> {
+        let Found: crate::UsageStatistics::Statistics = crate::Wire::Decode(&Value)?;
+        match Year {
+            Some(Year) => {
+                let Told = Found.Review(&self.Locale, Year);
+                self.OpenPage(self.Locale.T(M::ReviewCommand), Told, Some(self.Tick));
             }
             None => {
-                let text = found.text(&self.locale);
-                self.openPage(self.locale.t(M::StatisticsCommand), text, None);
+                let Text = Found.Text(&self.Locale);
+                self.OpenPage(self.Locale.T(M::StatisticsCommand), Text, None);
             }
         }
         Ok(())
     }
-    pub(super) fn releaseNotesCommand(&mut self) {
-        let mut text = Text::default();
-        crate::Terminal::renderMarkdown(&mut text, crate::App::RELEASE_NOTES);
-        self.openPage(self.locale.t(M::ReleaseNotes), text, None);
+    pub(super) fn ReleaseNotesCommand(&mut self) {
+        let mut Text = Text::default();
+        crate::Terminal::RenderMarkdown(&mut Text, crate::App::ReleaseNotes);
+        self.OpenPage(self.Locale.T(M::ReleaseNotes), Text, None);
     }
     /// `/status`: this client, its Host and the selected Session.
-    pub(super) fn statusCommand(&mut self) {
-        let mut detail = Detail::default();
-        detail
-            .text(self.locale.t(M::ClientVersion), env!("CARGO_PKG_VERSION"))
-            .text(self.locale.t(M::Server), &self.host);
-        if let Some(snapshot) = self.snapshot() {
-            let session = &snapshot["session"];
-            let state = match self.activeRun().and_then(|run| run["state"].as_str()) {
-                Some(state) => Present::state(&self.locale, state),
-                None => vec![Present::plain(self.locale.t(M::TuiIdle))],
+    pub(super) fn StatusCommand(&mut self) {
+        let mut Detail = Detail::default();
+        Detail
+            .Text(self.Locale.T(M::ClientVersion), env!("CARGO_PKG_VERSION"))
+            .Text(self.Locale.T(M::Server), &self.Host);
+        if let Some(Snapshot) = self.Snapshot() {
+            let Session = &Snapshot["Session"];
+            let State = match self.ActiveRun().and_then(|Run| Run["State"].as_str()) {
+                Some(State) => Present::State(&self.Locale, State),
+                None => vec![Present::Plain(self.Locale.T(M::TuiIdle))],
             };
-            detail
-                .text(
-                    self.locale.t(M::StatusSession),
-                    crate::Wire::optionalText(session, "id"),
+            Detail
+                .Text(
+                    self.Locale.T(M::StatusSession),
+                    crate::Wire::OptionalText(Session, "Id"),
                 )
-                .push(self.locale.t(M::StatusRun), state)
-                .text(
-                    self.locale.t(M::Recipe),
-                    crate::Wire::optionalText(&session["recipe"], "id"),
+                .Push(self.Locale.T(M::StatusRun), State)
+                .Text(
+                    self.Locale.T(M::Recipe),
+                    crate::Wire::OptionalText(&Session["Recipe"], "Id"),
                 )
-                .text(
-                    self.locale.t(M::Workspace),
-                    crate::Views::place(session).unwrap_or_default(),
+                .Text(
+                    self.Locale.T(M::Workspace),
+                    crate::Views::Place(Session).unwrap_or_default(),
                 );
-            if let Some(model) = snapshot["configSnapshot"]["binding"]["id"].as_str() {
-                detail.text(self.locale.t(M::StatisticsModel), model);
+            if let Some(Model) = Snapshot["ConfigSnapshot"]["Binding"]["Id"].as_str() {
+                Detail.Text(self.Locale.T(M::StatisticsModel), Model);
             }
         }
-        let mut text = Text::default();
-        text.rows(detail.rows());
-        self.openPage(self.locale.t(M::StatusCommand), text, None);
+        let mut Text = Text::default();
+        Text.Rows(Detail.Rows());
+        self.OpenPage(self.Locale.T(M::StatusCommand), Text, None);
     }
-    pub(super) fn refreshStatusLine(&mut self) {
-        let Some(command) = self.preferences.statusLine.clone() else {
+    pub(super) fn RefreshStatusLine(&mut self) {
+        let Some(Command) = self.Preferences.StatusLine.clone() else {
             return;
         };
-        let session = self.session.clone();
-        let workspace = self.snapshot().map(|value| value["session"].clone());
-        let state = self.activeRun().map(|run| run["state"].clone());
-        let host = self.host.clone();
-        self.statusLine.refresh(&command, || {
-            json!({"version":env!("CARGO_PKG_VERSION"),"host":host,"sessionId":session,
-                "session":workspace,"runState":state})
+        let Session = self.Session.clone();
+        let Workspace = self.Snapshot().map(|Value| Value["Session"].clone());
+        let State = self.ActiveRun().map(|Run| Run["State"].clone());
+        let Host = self.Host.clone();
+        self.StatusLine.Refresh(&Command, || {
+            json!({"Version":env!("CARGO_PKG_VERSION"),"Host":Host,"SessionId":Session,
+                "Session":Workspace,"RunState":State})
         });
     }
 }

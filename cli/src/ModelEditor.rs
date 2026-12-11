@@ -1,5 +1,5 @@
 //! Versioned model Recipe authoring. The Host remains the sole request compiler.
-use crate::Registry::{ConfigurationKind, kindNames};
+use crate::Registry::{ConfigurationKind, KindNames};
 use crate::{
     Locale,
     Ports::{ClientPort, Command, HostCommand},
@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 mod Arguments;
 mod ModelDraftStorage;
-pub use Arguments::{cli, parse, terminal};
+pub use Arguments::{Cli, Parse, Terminal};
 use ModelDraftStorage::{Draft, Store};
 #[cfg(test)]
 mod Tests;
@@ -22,19 +22,19 @@ pub enum Action {
 #[derive(Debug, Clone)]
 pub enum DraftAction {
     Begin {
-        kind: String,
-        id: String,
-        revision: u64,
+        Kind: String,
+        Id: String,
+        Revision: u64,
     },
     Import {
-        kind: String,
-        file: String,
+        Kind: String,
+        File: String,
     },
     Show,
     Catalog,
     Set {
-        pointer: String,
-        value: Value,
+        Pointer: String,
+        Value: Value,
     },
     Remove(String),
     Pin(String),
@@ -44,330 +44,331 @@ pub enum DraftAction {
     Retry,
     Discard,
 }
-pub fn directory() -> Result<PathBuf> {
-    Ok(crate::App::State::stateHome()?.join("model-drafts"))
+pub fn Directory() -> Result<PathBuf> {
+    Ok(crate::App::State::StateHome()?.join("model-drafts"))
 }
-fn fail(code: &str) -> Failure {
-    Failure::new(
-        &format!("recipe_editor.{code}"),
+fn Fail(Code: &str) -> Failure {
+    Failure::New(
+        &format!("RecipeEditor.{Code}"),
         "Model Recipe editing operation could not complete",
     )
 }
 /// The configuration kinds the model editor drafts.
-pub const KINDS: &[ConfigurationKind] = &[
+pub const Kinds: &[ConfigurationKind] = &[
     ConfigurationKind::Bindings,
     ConfigurationKind::Instances,
     ConfigurationKind::Recipes,
 ];
-pub const KIND_NAMES: [&str; KINDS.len()] = kindNames(KINDS);
-fn schema(kind: &str) -> Result<&'static str> {
-    ConfigurationKind::named(KINDS, kind)
-        .map(ConfigurationKind::schema)
-        .ok_or_else(|| fail("input"))
+pub const KindNameTable: [&str; Kinds.len()] = KindNames(Kinds);
+fn Schema(Kind: &str) -> Result<&'static str> {
+    ConfigurationKind::Named(Kinds, Kind)
+        .map(ConfigurationKind::Schema)
+        .ok_or_else(|| Fail("Input"))
 }
-fn checkIdentity(draft: &Draft) -> Result<()> {
-    schema(&draft.Kind)?;
-    if !draft.Body.is_object()
-        || draft.Body["id"].as_str().is_none_or(str::is_empty)
-        || draft.Expected.checked_add(1) != draft.Body["revision"].as_u64()
-        || (draft.Pending && draft.Published)
+fn CheckIdentity(Draft: &Draft) -> Result<()> {
+    Schema(&Draft.Kind)?;
+    if !Draft.Body.is_object()
+        || Draft.Body["Id"].as_str().is_none_or(str::is_empty)
+        || Draft.Expected.checked_add(1) != Draft.Body["Revision"].as_u64()
+        || (Draft.Pending && Draft.Published)
     {
-        return Err(fail("input"));
+        return Err(Fail("Input"));
     }
     Ok(())
 }
-fn validate(draft: &Draft) -> Result<()> {
-    checkIdentity(draft)?;
-    ArmillaryProtocol::ValidateDocument(schema(&draft.Kind)?, &draft.Body).map_err(|_| fail("input"))?;
-    let command = crate::Gateway::publication(&draft.Kind, draft.Body.clone(), draft.Expected, "")?;
-    if serde_json::to_vec(&command.input)
-        .map_err(|_| fail("input"))?
+fn Validate(Draft: &Draft) -> Result<()> {
+    CheckIdentity(Draft)?;
+    ArmillaryProtocol::ValidateDocument(Schema(&Draft.Kind)?, &Draft.Body)
+        .map_err(|_| Fail("Input"))?;
+    let Command = crate::Gateway::Publication(&Draft.Kind, Draft.Body.clone(), Draft.Expected, "")?;
+    if serde_json::to_vec(&Command.Input)
+        .map_err(|_| Fail("Input"))?
         .len() as u64
         > ArmillaryProtocol::LimitRequestBytes
     {
-        return Err(fail("input"));
+        return Err(Fail("Input"));
     }
     Ok(())
 }
 /// RFC 6901 paths; no implicit container conversion or silent array/object replacement.
-fn change(body: &mut Value, pointer: &str, value: Option<Value>) -> Result<()> {
-    if !pointer.starts_with('/') {
-        return Err(fail("input"));
+fn Change(Body: &mut Value, Pointer: &str, Value: Option<Value>) -> Result<()> {
+    if !Pointer.starts_with('/') {
+        return Err(Fail("Input"));
     }
-    let mut keys = Vec::new();
-    for part in pointer[1..].split('/') {
-        let mut chars = part.chars();
-        let mut key = String::new();
-        while let Some(character) = chars.next() {
-            if character == '~' {
-                key.push(match chars.next() {
+    let mut Keys = Vec::new();
+    for Part in Pointer[1..].split('/') {
+        let mut Chars = Part.chars();
+        let mut Key = String::new();
+        while let Some(Character) = Chars.next() {
+            if Character == '~' {
+                Key.push(match Chars.next() {
                     Some('0') => '~',
                     Some('1') => '/',
-                    _ => return Err(fail("input")),
+                    _ => return Err(Fail("Input")),
                 });
             } else {
-                key.push(character);
+                Key.push(Character);
             }
         }
-        keys.push(key);
+        Keys.push(Key);
     }
-    if keys
+    if Keys
         .first()
-        .is_some_and(|key| key == "id" || key == "revision")
+        .is_some_and(|Key| Key == "Id" || Key == "Revision")
     {
-        return Err(fail("input"));
+        return Err(Fail("Input"));
     }
-    let last = keys.pop().ok_or_else(|| fail("input"))?;
-    let mut target = body;
-    for key in keys {
-        target = match target {
-            Value::Object(object) => object.get_mut(&key),
-            Value::Array(array) => index(&key)
+    let Last = Keys.pop().ok_or_else(|| Fail("Input"))?;
+    let mut Target = Body;
+    for Key in Keys {
+        Target = match Target {
+            Value::Object(Object) => Object.get_mut(&Key),
+            Value::Array(Array) => Index(&Key)
                 .ok()
-                .and_then(|position| array.get_mut(position)),
+                .and_then(|Position| Array.get_mut(Position)),
             _ => None,
         }
-        .ok_or_else(|| fail("input"))?;
+        .ok_or_else(|| Fail("Input"))?;
     }
-    match target {
-        Value::Object(object) => {
-            if let Some(replacement) = value {
-                object.insert(last, replacement);
-            } else if object.remove(&last).is_none() {
-                return Err(fail("input"));
+    match Target {
+        Value::Object(Object) => {
+            if let Some(Replacement) = Value {
+                Object.insert(Last, Replacement);
+            } else if Object.remove(&Last).is_none() {
+                return Err(Fail("Input"));
             }
         }
-        Value::Array(array) => {
-            if last == "-" {
-                array.push(value.ok_or_else(|| fail("input"))?);
+        Value::Array(Array) => {
+            if Last == "-" {
+                Array.push(Value.ok_or_else(|| Fail("Input"))?);
             } else {
-                let position = index(&last)?;
-                if position >= array.len() {
-                    return Err(fail("input"));
+                let Position = Index(&Last)?;
+                if Position >= Array.len() {
+                    return Err(Fail("Input"));
                 }
-                if let Some(replacement) = value {
-                    array[position] = replacement;
+                if let Some(Replacement) = Value {
+                    Array[Position] = Replacement;
                 } else {
-                    array.remove(position);
+                    Array.remove(Position);
                 }
             }
         }
-        _ => return Err(fail("input")),
+        _ => return Err(Fail("Input")),
     }
     Ok(())
 }
-fn index(text: &str) -> Result<usize> {
-    if text.is_empty()
-        || text.len() > 1 && text.starts_with('0')
-        || !text.bytes().all(|byte| byte.is_ascii_digit())
+fn Index(Text: &str) -> Result<usize> {
+    if Text.is_empty()
+        || Text.len() > 1 && Text.starts_with('0')
+        || !Text.bytes().all(|Byte| Byte.is_ascii_digit())
     {
-        return Err(fail("input"));
+        return Err(Fail("Input"));
     }
-    text.parse().map_err(|_| fail("input"))
+    Text.parse().map_err(|_| Fail("Input"))
 }
-async fn get(port: &ClientPort, kind: &str, id: &str, revision: u64) -> Result<Value> {
-    port.request(Command::Gateway(crate::Gateway::get(kind, id, revision)?))
+async fn Get(Port: &ClientPort, Kind: &str, Id: &str, Revision: u64) -> Result<Value> {
+    Port.Request(Command::Gateway(crate::Gateway::Get(Kind, Id, Revision)?))
         .await
 }
-async fn catalog(port: &ClientPort, draft: &Draft) -> Result<Value> {
-    let instance = if draft.Kind == ConfigurationKind::Instances.name() {
-        draft.Body.clone()
-    } else if draft.Kind == ConfigurationKind::Bindings.name() {
-        let reference = &draft.Body["instance"];
-        get(
-            port,
-            ConfigurationKind::Instances.name(),
-            reference["id"].as_str().ok_or_else(|| fail("input"))?,
-            reference["revision"]
+async fn Catalog(Port: &ClientPort, Draft: &Draft) -> Result<Value> {
+    let Instance = if Draft.Kind == ConfigurationKind::Instances.Name() {
+        Draft.Body.clone()
+    } else if Draft.Kind == ConfigurationKind::Bindings.Name() {
+        let Reference = &Draft.Body["Instance"];
+        Get(
+            Port,
+            ConfigurationKind::Instances.Name(),
+            Reference["Id"].as_str().ok_or_else(|| Fail("Input"))?,
+            Reference["Revision"]
                 .as_u64()
-                .ok_or_else(|| fail("input"))?,
+                .ok_or_else(|| Fail("Input"))?,
         )
-        .await?["value"]
+        .await?["Value"]
             .clone()
     } else {
-        return Err(fail("input"));
+        return Err(Fail("Input"));
     };
-    let drivers = port.request(Command::Host(HostCommand::Drivers)).await?;
-    let driver = drivers["items"]
+    let Drivers = Port.Request(Command::Host(HostCommand::Drivers)).await?;
+    let Driver = Drivers["Items"]
         .as_array()
-        .and_then(|items| items.iter().find(|item| item["id"] == instance["driver"]))
-        .ok_or_else(|| fail("catalog"))?;
+        .and_then(|Items| Items.iter().find(|Item| Item["Id"] == Instance["Driver"]))
+        .ok_or_else(|| Fail("Catalog"))?;
     Ok(
-        json!({"instance":{"id":instance["id"],"revision":instance["revision"]},"driver":driver,"pinnedRevision":draft.Body[if draft.Kind==ConfigurationKind::Instances.name(){"modelDefaults"}else{"recipe"}]["catalogRevision"]}),
+        json!({"Instance":{"Id":Instance["Id"],"Revision":Instance["Revision"]},"Driver":Driver,"PinnedRevision":Draft.Body[if Draft.Kind==ConfigurationKind::Instances.Name(){"ModelDefaults"}else{"Recipe"}]["CatalogRevision"]}),
     )
 }
-fn view(draft: &Draft) -> Value {
-    json!({"kind":draft.Kind,"expectedRevision":draft.Expected,"configuration":draft.Body,"pending":draft.Pending,"published":draft.Published})
+fn View(Draft: &Draft) -> Value {
+    json!({"Kind":Draft.Kind,"ExpectedRevision":Draft.Expected,"Configuration":Draft.Body,"Pending":Draft.Pending,"Published":Draft.Published})
 }
 
-pub async fn execute(
-    port: &ClientPort,
-    scope: &str,
-    directory: &Path,
-    action: Action,
+pub async fn Execute(
+    Port: &ClientPort,
+    Scope: &str,
+    Directory: &Path,
+    Action: Action,
 ) -> Result<Value> {
-    match action {
-        Action::Draft(action) => edit(port, scope, directory, action).await,
+    match Action {
+        Action::Draft(Action) => Edit(Port, Scope, Directory, Action).await,
     }
 }
-async fn edit(
-    port: &ClientPort,
-    scope: &str,
-    directory: &Path,
-    action: DraftAction,
+async fn Edit(
+    Port: &ClientPort,
+    Scope: &str,
+    Directory: &Path,
+    Action: DraftAction,
 ) -> Result<Value> {
-    let mut store = Store::open(directory, scope)?;
-    match action {
-        DraftAction::Begin { kind, id, revision } => {
-            schema(&kind)?;
-            store.replaceable()?;
-            let mut body = get(port, &kind, &id, revision).await?["value"].clone();
-            body["revision"] = json!(revision.checked_add(1).ok_or_else(|| fail("input"))?);
-            let draft = Draft {
-                Kind: kind,
-                Expected: revision,
-                Body: body,
+    let mut Store = Store::Open(Directory, Scope)?;
+    match Action {
+        DraftAction::Begin { Kind, Id, Revision } => {
+            Schema(&Kind)?;
+            Store.Replaceable()?;
+            let mut Body = Get(Port, &Kind, &Id, Revision).await?["Value"].clone();
+            Body["Revision"] = json!(Revision.checked_add(1).ok_or_else(|| Fail("Input"))?);
+            let Draft = Draft {
+                Kind: Kind,
+                Expected: Revision,
+                Body: Body,
                 Pending: false,
                 Published: false,
             };
-            checkIdentity(&draft)?;
-            store.save(Some(draft))?;
+            CheckIdentity(&Draft)?;
+            Store.Save(Some(Draft))?;
         }
-        DraftAction::Import { kind, file } => {
-            store.replaceable()?;
-            let body = crate::Gateway::readConfiguration(&file)?;
-            let expected = body["revision"]
+        DraftAction::Import { Kind, File } => {
+            Store.Replaceable()?;
+            let Body = crate::Gateway::ReadConfiguration(&File)?;
+            let Expected = Body["Revision"]
                 .as_u64()
-                .and_then(|revision| revision.checked_sub(1))
-                .ok_or_else(|| fail("input"))?;
-            let draft = Draft {
-                Kind: kind,
-                Expected: expected,
-                Body: body,
+                .and_then(|Revision| Revision.checked_sub(1))
+                .ok_or_else(|| Fail("Input"))?;
+            let Draft = Draft {
+                Kind: Kind,
+                Expected: Expected,
+                Body: Body,
                 Pending: false,
                 Published: false,
             };
-            validate(&draft)?;
-            store.save(Some(draft))?;
+            Validate(&Draft)?;
+            Store.Save(Some(Draft))?;
         }
-        DraftAction::Set { pointer, value } => {
-            let mut draft = store.editable()?;
-            change(&mut draft.Body, &pointer, Some(value))?;
-            checkIdentity(&draft)?;
-            store.save(Some(draft))?;
+        DraftAction::Set { Pointer, Value } => {
+            let mut Draft = Store.Editable()?;
+            Change(&mut Draft.Body, &Pointer, Some(Value))?;
+            CheckIdentity(&Draft)?;
+            Store.Save(Some(Draft))?;
         }
-        DraftAction::Remove(pointer) => {
-            let mut draft = store.editable()?;
-            change(&mut draft.Body, &pointer, None)?;
-            checkIdentity(&draft)?;
-            store.save(Some(draft))?;
+        DraftAction::Remove(Pointer) => {
+            let mut Draft = Store.Editable()?;
+            Change(&mut Draft.Body, &Pointer, None)?;
+            CheckIdentity(&Draft)?;
+            Store.Save(Some(Draft))?;
         }
-        DraftAction::Pin(revision) => {
-            let mut draft = store.editable()?;
-            let available = catalog(port, &draft).await?;
-            if available["driver"]["modelRecipes"]["catalog"]["revision"].as_str()
-                != Some(&revision)
+        DraftAction::Pin(Revision) => {
+            let mut Draft = Store.Editable()?;
+            let Available = Catalog(Port, &Draft).await?;
+            if Available["Driver"]["ModelRecipes"]["Catalog"]["Revision"].as_str()
+                != Some(&Revision)
             {
-                return Err(fail("catalog"));
+                return Err(Fail("Catalog"));
             }
-            let layer = if draft.Kind == ConfigurationKind::Instances.name() {
-                "modelDefaults"
+            let Layer = if Draft.Kind == ConfigurationKind::Instances.Name() {
+                "ModelDefaults"
             } else {
-                "recipe"
+                "Recipe"
             };
-            let object = draft
+            let Object = Draft
                 .Body
-                .get_mut(layer)
+                .get_mut(Layer)
                 .and_then(Value::as_object_mut)
-                .ok_or_else(|| fail("input"))?;
-            object.insert("catalogRevision".into(), json!(revision));
-            store.save(Some(draft))?;
+                .ok_or_else(|| Fail("Input"))?;
+            Object.insert("CatalogRevision".into(), json!(Revision));
+            Store.Save(Some(Draft))?;
         }
-        DraftAction::Catalog => return catalog(port, &store.current()?).await,
-        DraftAction::Validate => validate(&store.current()?)?,
-        DraftAction::Export(file) => {
+        DraftAction::Catalog => return Catalog(Port, &Store.Current()?).await,
+        DraftAction::Validate => Validate(&Store.Current()?)?,
+        DraftAction::Export(File) => {
             use std::io::Write;
-            let body = store.current()?.Body;
-            let mut options = std::fs::OpenOptions::new();
-            options.write(true).create_new(true);
+            let Body = Store.Current()?.Body;
+            let mut Options = std::fs::OpenOptions::new();
+            Options.write(true).create_new(true);
             #[cfg(unix)]
             {
                 use std::os::unix::fs::OpenOptionsExt;
-                options.mode(0o600);
+                Options.mode(0o600);
             }
-            let mut output = options.open(file).map_err(|_| fail("storage"))?;
-            output
-                .write_all(&serde_json::to_vec_pretty(&body).map_err(|_| fail("input"))?)
-                .and_then(|_| output.sync_all())
-                .map_err(|_| fail("storage"))?;
+            let mut Output = Options.open(File).map_err(|_| Fail("Storage"))?;
+            Output
+                .write_all(&serde_json::to_vec_pretty(&Body).map_err(|_| Fail("Input"))?)
+                .and_then(|_| Output.sync_all())
+                .map_err(|_| Fail("Storage"))?;
         }
         DraftAction::Discard => {
-            if store.draft.as_ref().is_some_and(|draft| draft.Pending) {
-                return Err(fail("locked"));
+            if Store.Draft.as_ref().is_some_and(|Draft| Draft.Pending) {
+                return Err(Fail("Locked"));
             }
-            store.save(None)?;
-            return Ok(json!({"discarded":true}));
+            Store.Save(None)?;
+            return Ok(json!({"Discarded":true}));
         }
         DraftAction::Publish | DraftAction::Retry => {
-            publish(port, &mut store, matches!(action, DraftAction::Retry)).await?;
+            Publish(Port, &mut Store, matches!(Action, DraftAction::Retry)).await?;
         }
         DraftAction::Show => {}
     }
-    Ok(view(&store.current()?))
+    Ok(View(&Store.Current()?))
 }
-async fn publish(port: &ClientPort, store: &mut Store, retry: bool) -> Result<()> {
-    let mut draft = store.current()?;
-    if draft.Published {
+async fn Publish(Port: &ClientPort, Store: &mut Store, Retry: bool) -> Result<()> {
+    let mut Draft = Store.Current()?;
+    if Draft.Published {
         return Ok(());
     }
-    if retry != draft.Pending {
-        return Err(fail("locked"));
+    if Retry != Draft.Pending {
+        return Err(Fail("Locked"));
     }
-    validate(&draft)?;
-    if retry {
-        match get(
-            port,
-            &draft.Kind,
-            draft.Body["id"].as_str().ok_or_else(|| fail("input"))?,
-            draft.Expected + 1,
+    Validate(&Draft)?;
+    if Retry {
+        match Get(
+            Port,
+            &Draft.Kind,
+            Draft.Body["Id"].as_str().ok_or_else(|| Fail("Input"))?,
+            Draft.Expected + 1,
         )
         .await
         {
-            Ok(found) if found["value"] == draft.Body => {
-                draft.Pending = false;
-                draft.Published = true;
-                store.save(Some(draft))?;
+            Ok(Found) if Found["Value"] == Draft.Body => {
+                Draft.Pending = false;
+                Draft.Published = true;
+                Store.Save(Some(Draft))?;
                 return Ok(());
             }
             Ok(_) => {
-                draft.Pending = false;
-                store.save(Some(draft))?;
-                return Err(fail("conflict"));
+                Draft.Pending = false;
+                Store.Save(Some(Draft))?;
+                return Err(Fail("Conflict"));
             }
-            Err(error) if error.code == "config.missing" && error.rejected => {}
-            Err(error) => return Err(error),
+            Err(Error) if Error.Code == "Config.Missing" && Error.Rejected => {}
+            Err(Error) => return Err(Error),
         }
     } else {
-        draft.Pending = true;
-        store.save(Some(draft.clone()))?;
+        Draft.Pending = true;
+        Store.Save(Some(Draft.clone()))?;
     }
-    let command = crate::Gateway::publication(&draft.Kind, draft.Body.clone(), draft.Expected, "")?;
-    match port.request(Command::Gateway(command)).await {
-        Ok(receipt) if receipt == json!({"kind":draft.Kind,"value":draft.Body}) => {
-            draft.Pending = false;
-            draft.Published = true;
-            store.save(Some(draft))
+    let Command = crate::Gateway::Publication(&Draft.Kind, Draft.Body.clone(), Draft.Expected, "")?;
+    match Port.Request(Command::Gateway(Command)).await {
+        Ok(Receipt) if Receipt == json!({"Kind":Draft.Kind,"Value":Draft.Body}) => {
+            Draft.Pending = false;
+            Draft.Published = true;
+            Store.Save(Some(Draft))
         }
-        Ok(_) => Err(fail("receipt")),
-        Err(error) => {
-            if error.rejected && !retry {
-                draft.Pending = false;
-                store.save(Some(draft))?;
+        Ok(_) => Err(Fail("Receipt")),
+        Err(Error) => {
+            if Error.Rejected && !Retry {
+                Draft.Pending = false;
+                Store.Save(Some(Draft))?;
             }
-            Err(error)
+            Err(Error)
         }
     }
 }
-pub fn format(value: &Value, locale: &Locale) -> Result<String> {
-    Ok(crate::Views::Resources::draft(value, locale, None)?.unstyled())
+pub fn Format(Value: &Value, Locale: &Locale) -> Result<String> {
+    Ok(crate::Views::Resources::Draft(Value, Locale, None)?.Unstyled())
 }

@@ -9,140 +9,140 @@ use serde_json::Value;
 /// Decodes an optional snapshot member or an event payload of the named
 /// Protocol type: nothing when the snapshot does not carry it, a fault when
 /// what it carries is not of that type.
-pub(crate) fn admitted<T: serde::de::DeserializeOwned>(
-    schema: &str,
-    value: &Value,
+pub(crate) fn Admitted<T: serde::de::DeserializeOwned>(
+    Schema: &str,
+    Value: &Value,
 ) -> Result<Option<T>> {
-    if value.is_null() {
+    if Value.is_null() {
         return Ok(None);
     }
-    ValidateDocument(schema, value).map_err(|error| Failure::new("protocol.invalid", error))?;
-    crate::Wire::decode(value).map(Some)
+    ValidateDocument(Schema, Value).map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    crate::Wire::Decode(Value).map(Some)
 }
 /// The text of a `ContextMeasurement`.
-pub fn format(value: &Value, locale: &Locale) -> Result<Option<String>> {
-    let Some(measurement) = admitted::<ContextMeasurement>("ContextMeasurement", value)? else {
+pub fn Format(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
+    let Some(Measurement) = Admitted::<ContextMeasurement>("ContextMeasurement", Value)? else {
         return Ok(None);
     };
-    let source = locale.t(match measurement.source.as_str() {
-        "vllmTokenize" => M::ContextSourceVllm,
-        "vllmRender" => M::ContextSourceVllmRender,
-        "vllmRenderLowerBound" => M::ContextSourceVllmLowerBound,
-        "providerCount" => M::ContextSourceProvider,
+    let Source = Locale.T(match Measurement.Source.as_str() {
+        "VllmTokenize" => M::ContextSourceVllm,
+        "VllmRender" => M::ContextSourceVllmRender,
+        "VllmRenderLowerBound" => M::ContextSourceVllmLowerBound,
+        "ProviderCount" => M::ContextSourceProvider,
         _ => M::ContextSourceEstimate,
     });
-    let input = if measurement.source == "vllmRenderLowerBound" {
-        format!("≥ {}", measurement.inputTokens)
+    let Input = if Measurement.Source == "VllmRenderLowerBound" {
+        format!("≥ {}", Measurement.InputTokens)
     } else {
-        measurement.inputTokens.to_string()
+        Measurement.InputTokens.to_string()
     };
-    let detail = locale.t(M::ContextDetail {
-        input: &input,
+    let Detail = Locale.T(M::ContextDetail {
+        Input: &Input,
         // Only a candidate sequence reports its own output allowance.
-        output: &measurement
-            .sequenceOutputTokens
-            .unwrap_or(measurement.reservedOutputTokens)
+        Output: &Measurement
+            .SequenceOutputTokens
+            .unwrap_or(Measurement.ReservedOutputTokens)
             .to_string(),
-        limit: &measurement.effectiveContextTokens.to_string(),
-        remaining: &measurement.remainingInputTokens.to_string(),
+        Limit: &Measurement.EffectiveContextTokens.to_string(),
+        Remaining: &Measurement.RemainingInputTokens.to_string(),
     });
-    let detail = if measurement.sequenceOutputTokens.is_some() {
+    let Detail = if Measurement.SequenceOutputTokens.is_some() {
         format!(
-            "{detail}\n{}",
-            locale.t(M::ContextAggregate {
-                tokens: &measurement.reservedOutputTokens.to_string()
+            "{Detail}\n{}",
+            Locale.T(M::ContextAggregate {
+                Tokens: &Measurement.ReservedOutputTokens.to_string()
             })
         )
     } else {
-        detail
+        Detail
     };
-    let detail = match &measurement.compaction {
-        Some(compaction) => format!(
-            "{detail}\n{}",
-            locale.t(M::ContextCompaction {
-                window: &crate::CompactionWindow::label(compaction.windowTokens),
-                source: &locale.t(crate::CompactionWindow::sourceMessage(&compaction.source)),
-                trigger: &crate::CompactionWindow::label(compaction.triggerTokens),
+    let Detail = match &Measurement.Compaction {
+        Some(Compaction) => format!(
+            "{Detail}\n{}",
+            Locale.T(M::ContextCompaction {
+                Window: &crate::CompactionWindow::Label(Compaction.WindowTokens),
+                Source: &Locale.T(crate::CompactionWindow::SourceMessage(&Compaction.Source)),
+                Trigger: &crate::CompactionWindow::Label(Compaction.TriggerTokens),
             })
         ),
-        None => detail,
+        None => Detail,
     };
-    let blocked = if measurement.fits {
+    let Blocked = if Measurement.Fits {
         String::new()
     } else {
-        format!("\n{}", locale.t(M::ContextBlocked))
+        format!("\n{}", Locale.T(M::ContextBlocked))
     };
     Ok(Some(format!(
-        "{} · {source}\n{detail}{blocked}",
-        locale.t(M::ContextLast)
+        "{} · {Source}\n{Detail}{Blocked}",
+        Locale.T(M::ContextLast)
     )))
 }
-pub fn draft(request: &ArmillaryProtocol::RunRequest) -> String {
-    if let Some(compaction) = &request.compaction {
+pub fn Draft(Request: &ArmillaryProtocol::RunRequest) -> String {
+    if let Some(Compaction) = &Request.Compaction {
         // A compaction may carry no instructions.
         format!(
             "/compact{}",
-            compaction
-                .instructions
+            Compaction
+                .Instructions
                 .as_ref()
-                .map(|instructions| format!(" {instructions}"))
+                .map(|Instructions| format!(" {Instructions}"))
                 .unwrap_or_default()
         )
     } else {
-        crate::Skills::draft(&request.input, request.skill.as_ref())
+        crate::Skills::Draft(&Request.Input, Request.Skill.as_ref())
     }
 }
 /// The text of a `ContextCompaction`.
 /// Input tokens before and after a checkpoint and the messages it kept.
-pub fn compactionDetail(value: &Value, locale: &Locale) -> Result<String> {
-    let checkpoint: ArmillaryProtocol::ContextCompaction = serde_json::from_value(value.clone())
-        .map_err(|error| Failure::new("protocol.invalid", error.to_string()))?;
-    Ok(locale.t(M::CompactDetail {
-        before: &checkpoint.before.inputTokens.to_string(),
-        after: &checkpoint.after.inputTokens.to_string(),
-        retained: &checkpoint.retainedMessages.to_string(),
+pub fn CompactionDetail(Value: &Value, Locale: &Locale) -> Result<String> {
+    let Checkpoint: ArmillaryProtocol::ContextCompaction = serde_json::from_value(Value.clone())
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
+    Ok(Locale.T(M::CompactDetail {
+        Before: &Checkpoint.Before.InputTokens.to_string(),
+        After: &Checkpoint.After.InputTokens.to_string(),
+        Retained: &Checkpoint.RetainedMessages.to_string(),
     }))
 }
-pub fn compaction(value: &Value, locale: &Locale) -> Result<Option<String>> {
-    let Some(checkpoint) =
-        admitted::<ArmillaryProtocol::ContextCompaction>("ContextCompaction", value)?
+pub fn Compaction(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
+    let Some(Checkpoint) =
+        Admitted::<ArmillaryProtocol::ContextCompaction>("ContextCompaction", Value)?
     else {
         return Ok(None);
     };
-    let detail = locale.t(M::CompactDetail {
-        before: &checkpoint.before.inputTokens.to_string(),
-        after: &checkpoint.after.inputTokens.to_string(),
-        retained: &checkpoint.retainedMessages.to_string(),
+    let Detail = Locale.T(M::CompactDetail {
+        Before: &Checkpoint.Before.InputTokens.to_string(),
+        After: &Checkpoint.After.InputTokens.to_string(),
+        Retained: &Checkpoint.RetainedMessages.to_string(),
     });
     // Only a chunked compaction reports its chunks.
-    let chunks = checkpoint
-        .chunking
+    let Chunks = Checkpoint
+        .Chunking
         .as_ref()
-        .map(|chunking| {
-            locale.t(M::ChunkedDetail {
-                count: chunking.steps.len() as u64,
-                bytes: &chunking.sourceBytes.to_string(),
-                tokens: &checkpoint.summaryOutputTokens.to_string(),
+        .map(|Chunking| {
+            Locale.T(M::ChunkedDetail {
+                Count: Chunking.Steps.len() as u64,
+                Bytes: &Chunking.SourceBytes.to_string(),
+                Tokens: &Checkpoint.SummaryOutputTokens.to_string(),
             })
         })
-        .map(|line| format!("{line}\n"))
+        .map(|Line| format!("{Line}\n"))
         .unwrap_or_default();
-    let chunks = match &checkpoint.summaryBinding {
-        Some(binding) => format!(
-            "{chunks}{}\n",
-            locale.t(M::CompactSummaryModel { model: &binding.id })
+    let Chunks = match &Checkpoint.SummaryBinding {
+        Some(Binding) => format!(
+            "{Chunks}{}\n",
+            Locale.T(M::CompactSummaryModel { Model: &Binding.Id })
         ),
-        None => chunks,
+        None => Chunks,
     };
     Ok(Some(format!(
-        "{}\n{detail}\n{chunks}{}\n{}",
-        locale.t(match checkpoint.trigger.as_deref() {
-            Some("automatic") => M::AutomaticCompactOrigin,
-            Some("idle") => M::IdleCompactOrigin,
+        "{}\n{Detail}\n{Chunks}{}\n{}",
+        Locale.T(match Checkpoint.Trigger.as_deref() {
+            Some("Automatic") => M::AutomaticCompactOrigin,
+            Some("Idle") => M::IdleCompactOrigin,
             _ => M::CompactDone,
         }),
-        locale.t(M::CompactHistory),
-        checkpoint.summary
+        Locale.T(M::CompactHistory),
+        Checkpoint.Summary
     )))
 }
 
@@ -151,110 +151,110 @@ mod Tests {
     use super::*;
     use serde_json::json;
     #[test]
-    fn candidateContextKeepsSequenceWindowAndTotalAllowanceDistinct() {
-        let value = json!({"requestId":"r","binding":{"id":"b","revision":1},"source":"vllmRender","inputTokens":80,"reservedOutputTokens":468,"sequenceOutputTokens":234,"configuredContextTokens":350,"effectiveContextTokens":350,"remainingInputTokens":36,"fits":true});
-        for language in ["en", "zh-Hans", "la"] {
-            let locale = Locale::new(language);
-            let rendered = format(&value, &locale).unwrap().unwrap();
-            assert!(rendered.contains(&locale.t(M::ContextDetail {
-                input: "80",
-                output: "234",
-                limit: "350",
-                remaining: "36"
+    fn CandidateContextKeepsSequenceWindowAndTotalAllowanceDistinct() {
+        let Value = json!({"RequestId":"r","Binding":{"Id":"b","Revision":1},"Source":"VllmRender","InputTokens":80,"ReservedOutputTokens":468,"SequenceOutputTokens":234,"ConfiguredContextTokens":350,"EffectiveContextTokens":350,"RemainingInputTokens":36,"Fits":true});
+        for Language in ["en", "zh-Hans", "la"] {
+            let Locale = Locale::New(Language);
+            let Rendered = Format(&Value, &Locale).unwrap().unwrap();
+            assert!(Rendered.contains(&Locale.T(M::ContextDetail {
+                Input: "80",
+                Output: "234",
+                Limit: "350",
+                Remaining: "36"
             })));
-            assert!(rendered.contains(&locale.t(M::ContextAggregate { tokens: "468" })));
-            assert!(!rendered.contains(&locale.t(M::ContextBlocked)));
+            assert!(Rendered.contains(&Locale.T(M::ContextAggregate { Tokens: "468" })));
+            assert!(!Rendered.contains(&Locale.T(M::ContextBlocked)));
         }
     }
     #[test]
-    fn chunkedCheckpointRendersAndValidatesAfterReconnect() {
-        let measurement = json!({"requestId":"r","binding":{"id":"b","revision":1},"source":"vllmTokenize","inputTokens":80,"reservedOutputTokens":20,"configuredContextTokens":100,"effectiveContextTokens":100,"remainingInputTokens":0,"fits":true});
-        let checkpoint = json!({"id":"c","sessionId":"s","runId":"r","throughMessageId":"m","sourceDigest":"0".repeat(64),"summary":"saved summary","prompt":{"id":"p","revision":1},"promptDigest":"1".repeat(64),"before":measurement,"after":measurement,"summarizedMessages":3,"retainedMessages":1,"summaryOutputTokens":8,"chunking":{"sourceBytes":300,"sourceDigest":"2".repeat(64),"steps":[{"startByte":0,"endByte":150,"measurement":measurement,"outputTokens":4},{"startByte":150,"endByte":300,"measurement":measurement,"outputTokens":4}]}});
-        for language in ["en", "zh-Hans", "la"] {
-            let locale = Locale::new(language);
-            let text = compaction(&checkpoint, &locale).unwrap().unwrap();
-            assert!(text.contains(&locale.t(M::ChunkedDetail {
-                count: 2,
-                bytes: "300",
-                tokens: "8"
+    fn ChunkedCheckpointRendersAndValidatesAfterReconnect() {
+        let Measurement = json!({"RequestId":"r","Binding":{"Id":"b","Revision":1},"Source":"VllmTokenize","InputTokens":80,"ReservedOutputTokens":20,"ConfiguredContextTokens":100,"EffectiveContextTokens":100,"RemainingInputTokens":0,"Fits":true});
+        let Checkpoint = json!({"Id":"c","SessionId":"s","RunId":"r","ThroughMessageId":"m","SourceDigest":"0".repeat(64),"Summary":"saved summary","Prompt":{"Id":"p","Revision":1},"PromptDigest":"1".repeat(64),"Before":Measurement,"After":Measurement,"SummarizedMessages":3,"RetainedMessages":1,"SummaryOutputTokens":8,"Chunking":{"SourceBytes":300,"SourceDigest":"2".repeat(64),"Steps":[{"StartByte":0,"EndByte":150,"Measurement":Measurement,"OutputTokens":4},{"StartByte":150,"EndByte":300,"Measurement":Measurement,"OutputTokens":4}]}});
+        for Language in ["en", "zh-Hans", "la"] {
+            let Locale = Locale::New(Language);
+            let Text = Compaction(&Checkpoint, &Locale).unwrap().unwrap();
+            assert!(Text.contains(&Locale.T(M::ChunkedDetail {
+                Count: 2,
+                Bytes: "300",
+                Tokens: "8"
             })));
-            assert!(text.contains("saved summary"));
+            assert!(Text.contains("saved summary"));
         }
-        let mut snapshot = json!({"session":{"id":"s","state":"active","recipe":{"id":"r","revision":1},"workspaceId":"w","createdAt":"x","cursor":"2","lifetime":"persistent","activity":"idle"},"cursor":"2","messages":[],"runs":[],"approvals":[],"compaction":checkpoint});
+        let mut Snapshot = json!({"Session":{"Id":"s","State":"Active","Recipe":{"Id":"r","Revision":1},"WorkspaceId":"w","CreatedAt":"x","Cursor":"2","Lifetime":"Persistent","Activity":"Idle"},"Cursor":"2","Messages":[],"Runs":[],"Approvals":[],"Compaction":Checkpoint});
         assert_eq!(
-            crate::Transport::validateSnapshot(&snapshot, "s").unwrap(),
+            crate::Transport::ValidateSnapshot(&Snapshot, "s").unwrap(),
             2
         );
-        snapshot["compaction"]["chunking"]["steps"][0]["outputTokens"] = json!(0);
-        assert!(crate::Transport::validateSnapshot(&snapshot, "s").is_err());
+        Snapshot["Compaction"]["Chunking"]["Steps"][0]["OutputTokens"] = json!(0);
+        assert!(crate::Transport::ValidateSnapshot(&Snapshot, "s").is_err());
     }
     #[test]
-    fn allLocalesDistinguishEstimatesAndAbsence() {
-        for (language, title) in [
+    fn AllLocalesDistinguishEstimatesAndAbsence() {
+        for (Language, Title) in [
             ("en", "Last request context"),
             ("zh-Hans", "上次请求的上下文"),
             ("la", "Contextus petitionis prioris"),
         ] {
-            let locale = Locale::new(language);
-            assert!(format(&Value::Null, &locale).unwrap().is_none());
-            let mut measurement = json!({"requestId":"r","binding":{"id":"b","revision":1},"source":"vllmTokenize","inputTokens":80,"reservedOutputTokens":20,"configuredContextTokens":100,"effectiveContextTokens":100,"remainingInputTokens":0,"fits":true});
-            let exact = format(&measurement, &locale).unwrap().unwrap();
-            assert!(exact.contains(title));
-            assert!(exact.contains("vLLM"));
-            measurement["source"] = json!("utf8Estimate");
-            measurement["fits"] = json!(false);
-            let estimate = format(&measurement, &locale).unwrap().unwrap();
-            assert!(estimate.contains("UTF-8"));
-            assert!(estimate.contains(&locale.t(M::ContextBlocked)));
-            measurement["source"] = json!("vllmRender");
-            let rendered = format(&measurement, &locale).unwrap().unwrap();
-            assert!(rendered.contains(&locale.t(M::ContextSourceVllmRender)));
-            measurement["source"] = json!("vllmRenderLowerBound");
-            measurement["inputTokens"] = json!(101);
-            let lower = format(&measurement, &locale).unwrap().unwrap();
-            assert!(lower.contains(&locale.t(M::ContextSourceVllmLowerBound)));
-            assert!(lower.contains("≥ 101"));
-            assert!(lower.contains(&locale.t(M::ContextBlocked)));
-            measurement["fits"] = json!(true);
+            let Locale = Locale::New(Language);
+            assert!(Format(&Value::Null, &Locale).unwrap().is_none());
+            let mut Measurement = json!({"RequestId":"r","Binding":{"Id":"b","Revision":1},"Source":"VllmTokenize","InputTokens":80,"ReservedOutputTokens":20,"ConfiguredContextTokens":100,"EffectiveContextTokens":100,"RemainingInputTokens":0,"Fits":true});
+            let Exact = Format(&Measurement, &Locale).unwrap().unwrap();
+            assert!(Exact.contains(Title));
+            assert!(Exact.contains("vLLM"));
+            Measurement["Source"] = json!("Utf8Estimate");
+            Measurement["Fits"] = json!(false);
+            let Estimate = Format(&Measurement, &Locale).unwrap().unwrap();
+            assert!(Estimate.contains("UTF-8"));
+            assert!(Estimate.contains(&Locale.T(M::ContextBlocked)));
+            Measurement["Source"] = json!("VllmRender");
+            let Rendered = Format(&Measurement, &Locale).unwrap().unwrap();
+            assert!(Rendered.contains(&Locale.T(M::ContextSourceVllmRender)));
+            Measurement["Source"] = json!("VllmRenderLowerBound");
+            Measurement["InputTokens"] = json!(101);
+            let Lower = Format(&Measurement, &Locale).unwrap().unwrap();
+            assert!(Lower.contains(&Locale.T(M::ContextSourceVllmLowerBound)));
+            assert!(Lower.contains("≥ 101"));
+            assert!(Lower.contains(&Locale.T(M::ContextBlocked)));
+            Measurement["Fits"] = json!(true);
             assert_eq!(
-                format(&measurement, &locale).unwrap_err().code,
-                "protocol.invalid"
+                Format(&Measurement, &Locale).unwrap_err().Code,
+                "Protocol.Invalid"
             );
         }
     }
 }
 
 /// The text of an `AutomaticCompactionState`.
-pub fn automatic(value: &Value, locale: &Locale) -> Result<Option<String>> {
-    let Some(state) =
-        admitted::<ArmillaryProtocol::AutomaticCompactionState>("AutomaticCompactionState", value)?
+pub fn Automatic(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
+    let Some(State) =
+        Admitted::<ArmillaryProtocol::AutomaticCompactionState>("AutomaticCompactionState", Value)?
     else {
         return Ok(None);
     };
-    let attempt = state.lastAttempt;
-    let status = locale.t(match attempt.state.as_str() {
-        "started" => M::AutomaticCompactStarted,
-        "committed" => M::AutomaticCompactCommitted,
-        "failed" => M::AutomaticCompactFailed,
-        "interrupted" => M::AutomaticCompactInterrupted,
-        other => {
-            return Err(Failure::new(
-                "protocol.invalid",
-                format!("Unknown automatic compaction state: {other}"),
+    let Attempt = State.LastAttempt;
+    let Status = Locale.T(match Attempt.State.as_str() {
+        "Started" => M::AutomaticCompactStarted,
+        "Committed" => M::AutomaticCompactCommitted,
+        "Failed" => M::AutomaticCompactFailed,
+        "Interrupted" => M::AutomaticCompactInterrupted,
+        Other => {
+            return Err(Failure::New(
+                "Protocol.Invalid",
+                format!("Unknown automatic compaction state: {Other}"),
             ));
         }
     });
-    let detail = locale.t(M::AutomaticCompactDetail {
-        input: &attempt.inputTokens.to_string(),
-        threshold: &attempt.thresholdTokens.to_string(),
-        reserved: &attempt.reservedOutputTokens.to_string(),
-        charged: &attempt.chargedOutputTokens.to_string(),
-        failures: &state.consecutiveFailures.to_string(),
+    let Detail = Locale.T(M::AutomaticCompactDetail {
+        Input: &Attempt.InputTokens.to_string(),
+        Threshold: &Attempt.ThresholdTokens.to_string(),
+        Reserved: &Attempt.ReservedOutputTokens.to_string(),
+        Charged: &Attempt.ChargedOutputTokens.to_string(),
+        Failures: &State.ConsecutiveFailures.to_string(),
     });
     Ok(Some(format!(
-        "{} · {status}\n{detail}\n{}",
-        locale.t(M::AutomaticCompact),
-        locale.t(M::AutomaticCompactReset)
+        "{} · {Status}\n{Detail}\n{}",
+        Locale.T(M::AutomaticCompact),
+        Locale.T(M::AutomaticCompactReset)
     )))
 }
 
@@ -263,60 +263,60 @@ mod AutomaticTests {
     use super::*;
     use serde_json::json;
     #[test]
-    fn automaticReconnectStateAndAllTranslationsValidateIdentity() {
-        for language in ["en", "zh-Hans", "la"] {
-            let locale = Locale::new(language);
-            for state in ["started", "committed", "failed", "interrupted"] {
-                let value = json!({"consecutiveFailures":3,"lastAttempt":{"id":"a","sessionId":"s","runId":"r","sourceDigest":"0".repeat(64),"state":state,"inputTokens":7000,"thresholdTokens":6000,"reservedOutputTokens":256,"chargedOutputTokens":256}});
-                let text = automatic(&value, &locale).unwrap().unwrap();
-                for number in ["7000", "6000", "256", "3"] {
-                    assert!(text.contains(number));
+    fn AutomaticReconnectStateAndAllTranslationsValidateIdentity() {
+        for Language in ["en", "zh-Hans", "la"] {
+            let Locale = Locale::New(Language);
+            for State in ["Started", "Committed", "Failed", "Interrupted"] {
+                let Value = json!({"ConsecutiveFailures":3,"LastAttempt":{"Id":"a","SessionId":"s","RunId":"r","SourceDigest":"0".repeat(64),"State":State,"InputTokens":7000,"ThresholdTokens":6000,"ReservedOutputTokens":256,"ChargedOutputTokens":256}});
+                let Text = Automatic(&Value, &Locale).unwrap().unwrap();
+                for Number in ["7000", "6000", "256", "3"] {
+                    assert!(Text.contains(Number));
                 }
-                let mut snapshot = json!({"session":{"id":"s","state":"active","recipe":{"id":"r","revision":1},"workspaceId":"w","createdAt":"x","cursor":"2","lifetime":"persistent","activity":"idle"},"cursor":"2","messages":[],"runs":[],"approvals":[],"automaticCompaction":value});
+                let mut Snapshot = json!({"Session":{"Id":"s","State":"Active","Recipe":{"Id":"r","Revision":1},"WorkspaceId":"w","CreatedAt":"x","Cursor":"2","Lifetime":"Persistent","Activity":"Idle"},"Cursor":"2","Messages":[],"Runs":[],"Approvals":[],"AutomaticCompaction":Value});
                 assert_eq!(
-                    crate::Transport::validateSnapshot(&snapshot, "s").unwrap(),
+                    crate::Transport::ValidateSnapshot(&Snapshot, "s").unwrap(),
                     2
                 );
-                snapshot["automaticCompaction"]["lastAttempt"]["sessionId"] = json!("wrong");
-                assert!(crate::Transport::validateSnapshot(&snapshot, "s").is_err());
+                Snapshot["AutomaticCompaction"]["LastAttempt"]["SessionId"] = json!("wrong");
+                assert!(crate::Transport::ValidateSnapshot(&Snapshot, "s").is_err());
             }
         }
     }
 }
 
 /// The text of a `MemoryContext`.
-pub fn memory(value: &Value, locale: &Locale) -> Result<Option<String>> {
-    let Some(context) = admitted::<ArmillaryProtocol::MemoryContext>("MemoryContext", value)?
+pub fn Memory(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
+    let Some(Context) = Admitted::<ArmillaryProtocol::MemoryContext>("MemoryContext", Value)?
     else {
         return Ok(None);
     };
-    let mut lines = vec![
-        locale.t(M::MemoryTitle),
-        locale.t(M::MemoryFrozen {
-            time: &context.loadedAt,
-            run: &context.runId,
+    let mut Lines = vec![
+        Locale.T(M::MemoryTitle),
+        Locale.T(M::MemoryFrozen {
+            Time: &Context.LoadedAt,
+            Run: &Context.RunId,
         }),
     ];
-    for index in context.indexes {
-        lines.push(locale.t(M::MemoryIndex {
-            alias: &index.memory,
-            space: &format!("{}@{}", index.space.id, index.space.revision),
-            revision: &index.revision.to_string(),
-            bytes: &index.sourceBytes.to_string(),
+    for Index in Context.Indexes {
+        Lines.push(Locale.T(M::MemoryIndex {
+            Alias: &Index.Memory,
+            Space: &format!("{}@{}", Index.Space.Id, Index.Space.Revision),
+            Revision: &Index.Revision.to_string(),
+            Bytes: &Index.SourceBytes.to_string(),
         }));
-        if !index.exists {
-            lines.push(locale.t(M::MemoryMissing));
+        if !Index.Exists {
+            Lines.push(Locale.T(M::MemoryMissing));
         }
-        if index.truncated {
-            lines.push(locale.t(M::MemoryTruncated));
+        if Index.Truncated {
+            Lines.push(Locale.T(M::MemoryTruncated));
         }
-        lines.push(format!(
+        Lines.push(format!(
             "{}: {}",
-            locale.t(M::MemoryProvenance),
-            index.sourceSha256
+            Locale.T(M::MemoryProvenance),
+            Index.SourceSha256
         ));
     }
-    Ok(Some(lines.join("\n")))
+    Ok(Some(Lines.join("\n")))
 }
 
 #[cfg(test)]
@@ -324,18 +324,18 @@ mod MemoryTests {
     use super::*;
     use serde_json::json;
     #[test]
-    fn recallReconnectOwnershipBoundsAndThreeLanguages() {
-        let context = json!({"sessionId":"s","runId":"r","loadedAt":"now","indexes":[{"memory":"project","space":{"id":"notes","revision":1},"revision":2,"exists":true,"sourceSha256":"0".repeat(64),"loadedSha256":"1".repeat(64),"sourceBytes":300,"content":"partial","truncated":true}]});
-        let mut snapshot = json!({"session":{"id":"s","state":"active","recipe":{"id":"agent","revision":1},"workspaceId":"w","createdAt":"now","cursor":"1","lifetime":"persistent","activity":"idle"},"cursor":"1","messages":[],"runs":[{"id":"r","sessionId":"s","state":"completed","createdAt":"now"}],"approvals":[],"memoryContext":context});
-        crate::Transport::validateSnapshot(&snapshot, "s").unwrap();
-        for language in ["en", "zh-Hans", "la"] {
-            let locale = Locale::new(language);
-            let text = memory(&context, &locale).unwrap().unwrap();
-            assert!(text.contains("notes@1"));
-            assert!(text.contains("300"));
-            assert!(text.contains(&locale.t(M::MemoryTruncated)));
+    fn RecallReconnectOwnershipBoundsAndThreeLanguages() {
+        let Context = json!({"SessionId":"s","RunId":"r","LoadedAt":"now","Indexes":[{"Memory":"Project","Space":{"Id":"notes","Revision":1},"Revision":2,"Exists":true,"SourceSha256":"0".repeat(64),"LoadedSha256":"1".repeat(64),"SourceBytes":300,"Content":"Partial","Truncated":true}]});
+        let mut Snapshot = json!({"Session":{"Id":"s","State":"Active","Recipe":{"Id":"Agent","Revision":1},"WorkspaceId":"w","CreatedAt":"now","Cursor":"1","Lifetime":"Persistent","Activity":"Idle"},"Cursor":"1","Messages":[],"Runs":[{"Id":"r","SessionId":"s","State":"Completed","CreatedAt":"now"}],"Approvals":[],"MemoryContext":Context});
+        crate::Transport::ValidateSnapshot(&Snapshot, "s").unwrap();
+        for Language in ["en", "zh-Hans", "la"] {
+            let Locale = Locale::New(Language);
+            let Text = Memory(&Context, &Locale).unwrap().unwrap();
+            assert!(Text.contains("notes@1"));
+            assert!(Text.contains("300"));
+            assert!(Text.contains(&Locale.T(M::MemoryTruncated)));
         }
-        snapshot["memoryContext"]["runId"] = json!("foreign");
-        assert!(crate::Transport::validateSnapshot(&snapshot, "s").is_err());
+        Snapshot["MemoryContext"]["RunId"] = json!("foreign");
+        assert!(crate::Transport::ValidateSnapshot(&Snapshot, "s").is_err());
     }
 }

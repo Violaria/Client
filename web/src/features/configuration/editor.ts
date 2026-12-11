@@ -40,7 +40,7 @@ export interface Draft {
   buffers: Record<string, Buffer>;
   pending?: Pending;
 }
-export const revisionIdentity = (item: Data) => `${item.id}@${item.revision}`;
+export const revisionIdentity = (item: Data) => `${item.Id}@${item.Revision}`;
 export function draftKey(kind: Kind, identity: string) {
   return JSON.stringify([kind, identity]);
 }
@@ -54,25 +54,25 @@ export interface Storage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }
-const limit = ProtocolLimits.requestBytes;
+const limit = ProtocolLimits.RequestBytes;
 export const object = (value: unknown): value is Data => !!value && typeof value === 'object' && !Array.isArray(value);
 /** Parses configuration JSON; `field` names the form field the text came from. */
 export function parse(text: string, field?: Path): unknown {
   const where = field?.length ? `${field.join('.')}: ` : '';
   if (new TextEncoder().encode(text).length > limit)
-    throw new Failure('config.input', `${where}Configuration exceeds the request size limit`);
+    throw new Failure('Config.Input', `${where}Configuration exceeds the request size limit`);
   try {
     return JSON.parse(text, (key, value: unknown) => {
       if (
         typeof value === 'number' &&
         (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)))
       )
-        throw new UnsafeNumber(`${key || 'value'} exceeds the exact integer range (±${Number.MAX_SAFE_INTEGER})`);
+        throw new UnsafeNumber(`${key || 'Value'} exceeds the exact integer range (±${Number.MAX_SAFE_INTEGER})`);
       return value;
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : 'Invalid JSON';
-    throw new Failure('config.input', `${where}${error instanceof UnsafeNumber ? detail : `Invalid JSON: ${detail}`}`);
+    throw new Failure('Config.Input', `${where}${error instanceof UnsafeNumber ? detail : `Invalid JSON: ${detail}`}`);
   }
 }
 class UnsafeNumber extends Error {}
@@ -86,13 +86,13 @@ export function at(value: unknown, path: Path): unknown {
 export function put(value: unknown, path: Path, next: unknown): unknown {
   if (path.length === 0) return next;
   const [key, ...rest] = path;
-  if (key === undefined) throw new Failure('config.input', 'Missing path');
+  if (key === undefined) throw new Failure('Config.Input', 'Missing path');
   if (Array.isArray(value)) {
     if (typeof key !== 'number' || key < 0 || key >= value.length)
-      throw new Failure('config.input', 'Invalid array index');
+      throw new Failure('Config.Input', 'Invalid array index');
     return value.map((v, i) => (i === key ? put(v, rest, next) : v));
   }
-  if (!object(value)) throw new Failure('config.input', 'Invalid object path');
+  if (!object(value)) throw new Failure('Config.Input', 'Invalid object path');
   return { ...value, [key]: put(at(value, [key]), rest, next) };
 }
 export const prefix = (parent: Path, path: Path) =>
@@ -104,23 +104,23 @@ export function materialize(draft: Draft): Data {
     if (buffer.type === 'json') value = parse(buffer.text, buffer.path);
     else {
       if (!/^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/.test(buffer.text))
-        throw new Failure('config.input', `Invalid number: ${buffer.path.join('.')}`);
+        throw new Failure('Config.Input', `Invalid number: ${buffer.path.join('.')}`);
       value = Number(buffer.text);
       if (
         !Number.isFinite(value) ||
         (Number.isInteger(value) && !Number.isSafeInteger(value)) ||
         (buffer.type === 'integer' && !Number.isSafeInteger(value))
       )
-        throw new Failure('config.input', `Invalid numeric range: ${buffer.path.join('.')}`);
+        throw new Failure('Config.Input', `Invalid numeric range: ${buffer.path.join('.')}`);
     }
     body = put(body, buffer.path, value);
   }
-  if (!object(body)) throw new Failure('config.input', 'Configuration must be an object');
+  if (!object(body)) throw new Failure('Config.Input', 'Configuration must be an object');
   return body;
 }
 /** The body a draft saves: the revision after the one it extends, whatever revision its text carries. */
 export function savedBody(draft: Draft): Data {
-  return { ...materialize(draft), revision: Number(draft.expected) + 1 };
+  return { ...materialize(draft), Revision: Number(draft.expected) + 1 };
 }
 export function equal(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -146,13 +146,13 @@ export class Drafts {
     for (const listener of this.listeners) listener();
   }
   private storage: Storage;
-  constructor(storage: Storage, host: string, legacyHost?: string, initialKind: Kind = 'recipes') {
+  constructor(storage: Storage, host: string, legacyHost?: string, initialKind: Kind = 'Recipes') {
     this.storage = storage;
-    this.key = `armillary.configuration.v1.${encodeURIComponent(host)}`;
+    this.key = `Armillary.Configuration.${encodeURIComponent(host)}`;
     try {
       const raw =
         storage.getItem(this.key) ??
-        (legacyHost ? storage.getItem(`armillary.configuration.v1.${encodeURIComponent(legacyHost)}`) : null);
+        (legacyHost ? storage.getItem(`Armillary.Configuration.${encodeURIComponent(legacyHost)}`) : null);
       const book = raw === null ? { version: 1, kind: initialKind, active: {}, drafts: {} } : parse(raw);
       if (
         !object(book) ||
@@ -172,18 +172,18 @@ export class Drafts {
           typeof value.text !== 'string' ||
           typeof value.expected !== 'string' ||
           !/^\d+$/.test(value.expected) ||
-          !(['form', 'json'].includes(String(value.mode)) || (value.mode === 'canvas' && value.kind === 'workflows')) ||
-          (value.baseId !== undefined && (value.kind !== 'workflows' || typeof value.baseId !== 'string')) ||
-          (value.layout !== undefined && (value.kind !== 'workflows' || !validLayout(value.layout))) ||
+          !(['form', 'json'].includes(String(value.mode)) || (value.mode === 'canvas' && value.kind === 'Workflows')) ||
+          (value.baseId !== undefined && (value.kind !== 'Workflows' || typeof value.baseId !== 'string')) ||
+          (value.layout !== undefined && (value.kind !== 'Workflows' || !validLayout(value.layout))) ||
           !object(value.buffers) ||
           key.length > 512
         )
           throw Error('Invalid draft');
         // Earlier workflow drafts identified the selected base in their storage key.
-        if (value.kind === 'workflows' && value.expected !== '0' && value.baseId === undefined) {
+        if (value.kind === 'Workflows' && value.expected !== '0' && value.baseId === undefined) {
           const identity = JSON.parse(key);
           const selected =
-            Array.isArray(identity) && identity[0] === 'workflows' && typeof identity[1] === 'string'
+            Array.isArray(identity) && identity[0] === 'Workflows' && typeof identity[1] === 'string'
               ? /^(.+)@[1-9]\d*$/.exec(identity[1])
               : undefined;
           if (selected) value.baseId = selected[1];
@@ -213,7 +213,7 @@ export class Drafts {
           const pending = value.pending;
           validate(configTypes[value.kind as Kind], pending.body);
           const expected = Number(pending.expected);
-          if (!Number.isSafeInteger(expected) || expected < 0 || (pending.body as Data).revision !== expected + 1)
+          if (!Number.isSafeInteger(expected) || expected < 0 || (pending.body as Data).Revision !== expected + 1)
             throw Error('Invalid pending revision');
         }
       }
@@ -227,7 +227,7 @@ export class Drafts {
           throw Error('Invalid active draft');
       this.book = book as unknown as Book;
     } catch {
-      throw new Failure('config.storage', 'Configuration drafts are unavailable or corrupt');
+      throw new Failure('Config.Storage', 'Configuration drafts are unavailable or corrupt');
     }
   }
   private save(book: Book) {
@@ -237,7 +237,7 @@ export class Drafts {
         throw Error('Draft limit');
       this.storage.setItem(this.key, encoded);
     } catch {
-      throw new Failure('config.storage', 'Could not persist configuration drafts');
+      throw new Failure('Config.Storage', 'Could not persist configuration drafts');
     }
     this.book = book;
     this.notify();
@@ -248,7 +248,7 @@ export class Drafts {
   select(kind: Kind, body: Data, expected: string, identity: string, fresh = false) {
     const key = draftKey(kind, identity);
     const kept = this.book.drafts[key];
-    if (fresh && kept?.pending) throw new Failure('config.uncertain', 'Resolve the pending publication first');
+    if (fresh && kept?.pending) throw new Failure('Config.Uncertain', 'Resolve the pending publication first');
     const draft =
       (fresh ? undefined : kept) ??
       ({
@@ -256,9 +256,9 @@ export class Drafts {
         text: JSON.stringify(body, null, 2),
         base: JSON.stringify(body, null, 2),
         expected,
-        mode: kind === 'workflows' ? 'canvas' : 'form',
+        mode: kind === 'Workflows' ? 'canvas' : 'form',
         buffers: {},
-        ...(kind === 'workflows' && expected !== '0' ? { baseId: String(body.id) } : {}),
+        ...(kind === 'Workflows' && expected !== '0' ? { baseId: String(body.Id) } : {}),
       } as Draft);
     const active = { ...this.book.active, [kind]: key };
     // A draft without edits that no kind shows is the saved version again; it is let go.
@@ -278,7 +278,7 @@ export class Drafts {
   }
   get(key: string): Draft {
     const draft = this.book.drafts[key];
-    if (!draft) throw new Failure('config.input', 'Select a configuration draft');
+    if (!draft) throw new Failure('Config.Input', 'Select a configuration draft');
     return draft;
   }
   change(key: string, change: Partial<Draft>) {
@@ -301,12 +301,12 @@ export class Drafts {
       parent = path.slice(0, -1),
       part = path.at(-1),
       container = at(data, parent);
-    if (part === undefined) throw new Failure('config.input', 'Cannot remove the document');
+    if (part === undefined) throw new Failure('Config.Input', 'Cannot remove the document');
     let next: unknown;
     if (Array.isArray(container)) next = container.filter((_, i) => i !== part);
     else if (object(container)) {
       next = Object.fromEntries(Object.entries(container).filter(([k]) => k !== part));
-    } else throw new Failure('config.input', 'Invalid removal');
+    } else throw new Failure('Config.Input', 'Invalid removal');
     const buffers = Object.values(d.buffers)
       .filter((b) => !prefix(path, b.path))
       .map((b) => {
@@ -332,7 +332,7 @@ export class Drafts {
     const d = this.get(key),
       data = parse(d.text),
       list = at(data, path);
-    if (!Array.isArray(list)) throw new Failure('config.input', 'Expected array');
+    if (!Array.isArray(list)) throw new Failure('Config.Input', 'Expected array');
     this.change(key, { text: JSON.stringify(put(data, path, [...list, value]), null, 2) });
   }
   mode(key: string, mode: Draft['mode']) {
@@ -346,37 +346,37 @@ export class Drafts {
    */
   rebase(key: string, latest: Data): string {
     const d = this.get(key);
-    if (d.pending) throw new Failure('config.uncertain', 'Resolve the pending publication first');
+    if (d.pending) throw new Failure('Config.Uncertain', 'Resolve the pending publication first');
     const data = parse(d.text);
-    if (!object(data) || data.id !== latest.id) throw new Failure('config.input', 'The draft names another ID');
-    if (d.kind === 'prompts' && d.base && object(data.variants) && object(latest.variants)) {
+    if (!object(data) || data.Id !== latest.Id) throw new Failure('Config.Input', 'The draft names another ID');
+    if (d.kind === 'Prompts' && d.base && object(data.Variants) && object(latest.Variants)) {
       const base = parse(d.base);
-      const original = object(base) && object(base.variants) ? base.variants : {};
-      if (object(base) && equal(base.variables, data.variables)) data.variables = latest.variables;
-      const merged = { ...latest.variants };
-      for (const tag of new Set([...Object.keys(original), ...Object.keys(data.variants)])) {
-        if (data.variants[tag] === original[tag]) continue;
+      const original = object(base) && object(base.Variants) ? base.Variants : {};
+      if (object(base) && equal(base.Variables, data.Variables)) data.Variables = latest.Variables;
+      const merged = { ...latest.Variants };
+      for (const tag of new Set([...Object.keys(original), ...Object.keys(data.Variants)])) {
+        if (data.Variants[tag] === original[tag]) continue;
         const normalized = Object.keys(merged).find((k) => k.toLowerCase() === tag.toLowerCase()) ?? tag;
-        if (Object.hasOwn(data.variants, tag)) merged[normalized] = data.variants[tag];
+        if (Object.hasOwn(data.Variants, tag)) merged[normalized] = data.Variants[tag];
         else delete merged[normalized];
       }
-      data.variants = merged;
+      data.Variants = merged;
     }
     const target = draftKey(d.kind, revisionIdentity(latest));
     const drafts = { ...this.book.drafts };
     delete drafts[key];
     drafts[target] = {
       ...d,
-      base: JSON.stringify({ ...latest, revision: Number(latest.revision) + 1 }, null, 2),
-      text: JSON.stringify({ ...data, revision: Number(latest.revision) + 1 }, null, 2),
-      expected: String(latest.revision),
+      base: JSON.stringify({ ...latest, Revision: Number(latest.Revision) + 1 }, null, 2),
+      text: JSON.stringify({ ...data, Revision: Number(latest.Revision) + 1 }, null, 2),
+      expected: String(latest.Revision),
     };
     this.save({ ...this.book, active: { ...this.book.active, [d.kind]: target }, drafts });
     return target;
   }
   discard(key: string) {
     const d = this.get(key);
-    if (d.pending) throw new Failure('config.uncertain', 'Resolve the pending publication first');
+    if (d.pending) throw new Failure('Config.Uncertain', 'Resolve the pending publication first');
     const drafts = { ...this.book.drafts };
     delete drafts[key];
     const active = { ...this.book.active };
@@ -392,23 +392,23 @@ function samePublication(kind: Kind, actual: unknown, submitted: Data): boolean 
     if (!object(body)) return body;
     const copy = structuredClone(body);
     const tag = (ref: unknown) => {
-      if (object(ref) && typeof ref.language === 'string') ref.language = ref.language.toLowerCase();
+      if (object(ref) && typeof ref.Language === 'string') ref.Language = ref.Language.toLowerCase();
     };
     const recipe = (value: unknown) => {
-      if (object(value) && object(value.prompts))
-        for (const slot of Object.values(value.prompts)) if (object(slot)) tag(slot.reference);
+      if (object(value) && object(value.Prompts))
+        for (const slot of Object.values(value.Prompts)) if (object(slot)) tag(slot.Reference);
     };
-    if (kind === 'prompts' && object(copy.variants)) {
-      const lower = Object.fromEntries(Object.entries(copy.variants).map(([tag, text]) => [tag.toLowerCase(), text]));
-      if (Object.keys(lower).length === Object.keys(copy.variants).length) copy.variants = lower;
-    } else if (kind === 'recipes') recipe(copy);
-    else if (kind === 'recipeFamilies') {
-      recipe(copy.root);
-      if (object(copy.branches)) Object.values(copy.branches).forEach(recipe);
-    } else if (kind === 'agents') {
-      tag(at(copy, ['prompt', 'reference']));
-      tag(at(copy, ['sourceMemoryPrompt', 'reference']));
-    } else if (kind === 'bindings') tag(at(copy, ['recipe', 'candidateSelection', 'prompt']));
+    if (kind === 'Prompts' && object(copy.Variants)) {
+      const lower = Object.fromEntries(Object.entries(copy.Variants).map(([tag, text]) => [tag.toLowerCase(), text]));
+      if (Object.keys(lower).length === Object.keys(copy.Variants).length) copy.Variants = lower;
+    } else if (kind === 'Recipes') recipe(copy);
+    else if (kind === 'RecipeFamilies') {
+      recipe(copy.Root);
+      if (object(copy.Branches)) Object.values(copy.Branches).forEach(recipe);
+    } else if (kind === 'Agents') {
+      tag(at(copy, ['Prompt', 'Reference']));
+      tag(at(copy, ['SourceMemoryPrompt', 'Reference']));
+    } else if (kind === 'Bindings') tag(at(copy, ['Recipe', 'CandidateSelection', 'Prompt']));
     return copy;
   }
   return equal(fold(actual), fold(submitted));
@@ -421,8 +421,8 @@ export class Publisher {
     this.drafts = drafts;
     this.request = request;
   }
-  async publish(key: string, retry = false): Promise<'published'> {
-    if (this.busy) throw new Failure('config.busy', 'A publication is in progress');
+  async publish(key: string, retry = false): Promise<'Published'> {
+    if (this.busy) throw new Failure('Config.Busy', 'A publication is in progress');
     this.busy = true;
     this.drafts.notify();
     try {
@@ -432,14 +432,14 @@ export class Publisher {
         const status = await this.read(d.kind, pending);
         if (status === 'same') {
           this.finish(key, pending);
-          return 'published';
+          return 'Published';
         }
         if (status === 'different') {
           this.drafts.change(key, { pending: undefined });
-          throw new Failure('config.revisionConflict', 'That revision has different content');
+          throw new Failure('Config.RevisionConflict', 'That revision has different content');
         }
         if (!retry)
-          throw new Failure('config.uncertain', 'Publication is unconfirmed; retry the exact request explicitly');
+          throw new Failure('Config.Uncertain', 'Publication is unconfirmed; retry the exact request explicitly');
       } else {
         const body = savedBody(d);
         validate(configTypes[d.kind], body);
@@ -447,38 +447,38 @@ export class Publisher {
         if (
           !Number.isSafeInteger(expected) ||
           expected < 0 ||
-          body.revision !== expected + 1 ||
-          (d.baseId !== undefined && body.id !== d.baseId) ||
-          typeof body.id !== 'string' ||
-          !body.id.length ||
-          body.id.length > 128
+          body.Revision !== expected + 1 ||
+          (d.baseId !== undefined && body.Id !== d.baseId) ||
+          typeof body.Id !== 'string' ||
+          !body.Id.length ||
+          body.Id.length > 128
         )
-          throw new Failure('config.input', 'ID and next revision must match the selected base');
+          throw new Failure('Config.Input', 'ID and next revision must match the selected base');
         pending = { body, expected: d.expected };
         this.drafts.change(key, { pending });
       }
       try {
-        const result = await this.request(route('publishConfig', { kind: d.kind }), pending.body, {
-          [ProtocolHeaders.ifMatch]: pending.expected,
+        const result = await this.request(route('PublishConfig', { Kind: d.kind }), pending.body, {
+          [ProtocolHeaders.IfMatch]: pending.expected,
         });
         validate(configTypes[d.kind], result);
         if (!samePublication(d.kind, result, pending.body))
-          throw new Failure('protocol.identity', 'Published configuration differs');
+          throw new Failure('Protocol.Identity', 'Published configuration differs');
         this.finish(key, pending);
-        return 'published';
+        return 'Published';
       } catch (error) {
         const status = await this.read(d.kind, pending);
         if (status === 'same') {
           this.finish(key, pending);
-          return 'published';
+          return 'Published';
         }
         if (status === 'different' || (error instanceof Failure && error.rejected && !d.pending)) {
           this.drafts.change(key, { pending: undefined });
           if (status === 'different')
-            throw new Failure('config.revisionConflict', 'That revision has different content');
+            throw new Failure('Config.RevisionConflict', 'That revision has different content');
           throw error;
         }
-        throw new Failure('config.uncertain', 'Publication may have succeeded; the exact request is retained');
+        throw new Failure('Config.Uncertain', 'Publication may have succeeded; the exact request is retained');
       }
     } finally {
       this.busy = false;
@@ -488,7 +488,7 @@ export class Publisher {
   private async read(kind: Kind, pending: Pending): Promise<'same' | 'different' | 'unknown'> {
     try {
       const result = await this.request(
-        route('getConfig', { kind, configId: String(pending.body.id), revision: String(pending.body.revision) }),
+        route('GetConfig', { Kind: kind, ConfigId: String(pending.body.Id), Revision: String(pending.body.Revision) }),
       );
       validate(configTypes[kind], result);
       return samePublication(kind, result, pending.body) ? 'same' : 'different';
@@ -505,14 +505,14 @@ export class Publisher {
       /* Keep later edits. */
     }
     // A saved draft is the saved version's next revision, so it becomes the base that later edits compare with.
-    const saved = JSON.stringify({ ...pending.body, revision: Number(pending.body.revision) + 1 }, null, 2);
+    const saved = JSON.stringify({ ...pending.body, Revision: Number(pending.body.Revision) + 1 }, null, 2);
     this.drafts.change(
       key,
       unchanged
         ? {
             pending: undefined,
-            expected: String(pending.body.revision),
-            ...(d.kind === 'workflows' ? { baseId: String(pending.body.id) } : {}),
+            expected: String(pending.body.Revision),
+            ...(d.kind === 'Workflows' ? { baseId: String(pending.body.Id) } : {}),
             text: saved,
             base: saved,
             buffers: {},
@@ -525,7 +525,7 @@ export class Publisher {
 /** Owned by one App, so tab navigation shares drafts and the in-flight publication lock. */
 export class Editors {
   private hosts = new Map<string, { store: Drafts; publisher: Publisher }>();
-  get(storage: Storage, host: string, request: Request, legacyHost?: string, initialKind: Kind = 'recipes') {
+  get(storage: Storage, host: string, request: Request, legacyHost?: string, initialKind: Kind = 'Recipes') {
     let editor = this.hosts.get(host);
     if (!editor) {
       const store = new Drafts(storage, host, legacyHost, initialKind);
@@ -543,8 +543,8 @@ export class Editors {
 export function withoutRevision(text: string): string {
   try {
     const value = parse(text);
-    if (!object(value) || !('revision' in value)) return text;
-    const { revision: _, ...rest } = value;
+    if (!object(value) || !('Revision' in value)) return text;
+    const { Revision: _, ...rest } = value;
     return JSON.stringify(rest, null, 2);
   } catch {
     return text;
@@ -555,15 +555,19 @@ export function withRevision(text: string, opened: string): string {
   let revision: unknown;
   try {
     const before = parse(opened);
-    revision = object(before) ? before.revision : undefined;
+    revision = object(before) ? before.Revision : undefined;
   } catch {
     return text;
   }
   try {
     const value = parse(text);
     if (!object(value) || revision === undefined) return text;
-    const { id, revision: _, ...rest } = value;
-    return JSON.stringify(id === undefined ? { revision, ...rest } : { id, revision, ...rest }, null, 2);
+    const { Id: id, Revision: _, ...rest } = value;
+    return JSON.stringify(
+      id === undefined ? { Revision: revision, ...rest } : { Id: id, Revision: revision, ...rest },
+      null,
+      2,
+    );
   } catch {
     return text;
   }

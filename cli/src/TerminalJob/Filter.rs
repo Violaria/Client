@@ -10,97 +10,97 @@ enum State {
 
 #[derive(Default)]
 pub struct Filter {
-    state: State,
-    utf8: Vec<u8>,
+    State: State,
+    Utf8: Vec<u8>,
 }
 
 impl Filter {
-    pub fn push(&mut self, bytes: &[u8], finished: bool) -> String {
-        let mut input = std::mem::take(&mut self.utf8);
-        input.extend_from_slice(bytes);
-        let mut text = String::new();
-        let mut offset = 0;
-        while offset < input.len() {
-            match std::str::from_utf8(&input[offset..]) {
-                Ok(valid) => {
-                    for character in valid.chars() {
-                        self.character(character, &mut text);
+    pub fn Push(&mut self, Bytes: &[u8], Finished: bool) -> String {
+        let mut Input = std::mem::take(&mut self.Utf8);
+        Input.extend_from_slice(Bytes);
+        let mut Text = String::new();
+        let mut Offset = 0;
+        while Offset < Input.len() {
+            match std::str::from_utf8(&Input[Offset..]) {
+                Ok(Valid) => {
+                    for Character in Valid.chars() {
+                        self.Character(Character, &mut Text);
                     }
                     break;
                 }
-                Err(error) => {
-                    let end = offset + error.valid_up_to();
-                    for character in std::str::from_utf8(&input[offset..end])
+                Err(Error) => {
+                    let End = Offset + Error.valid_up_to();
+                    for Character in std::str::from_utf8(&Input[Offset..End])
                         .expect("Validated UTF-8 prefix")
                         .chars()
                     {
-                        self.character(character, &mut text);
+                        self.Character(Character, &mut Text);
                     }
-                    if let Some(length) = error.error_len() {
-                        self.character('\u{fffd}', &mut text);
-                        offset = end + length;
+                    if let Some(Length) = Error.error_len() {
+                        self.Character('\u{fffd}', &mut Text);
+                        Offset = End + Length;
                     } else {
-                        if finished {
-                            self.character('\u{fffd}', &mut text);
+                        if Finished {
+                            self.Character('\u{fffd}', &mut Text);
                         } else {
-                            self.utf8.extend_from_slice(&input[end..]);
+                            self.Utf8.extend_from_slice(&Input[End..]);
                         }
                         break;
                     }
                 }
             }
         }
-        text
+        Text
     }
 
-    fn character(&mut self, character: char, output: &mut String) {
-        match self.state {
-            State::Text => match character {
-                '\u{1b}' => self.state = State::Escape,
+    fn Character(&mut self, Character: char, Output: &mut String) {
+        match self.State {
+            State::Text => match Character {
+                '\u{1b}' => self.State = State::Escape,
                 '\u{90}' | '\u{98}' | '\u{9d}' | '\u{9e}' | '\u{9f}' => {
-                    self.state = State::String(character == '\u{9d}');
+                    self.State = State::String(Character == '\u{9d}');
                 }
-                '\u{9b}' => output.push_str("\u{1b}["),
+                '\u{9b}' => Output.push_str("\u{1b}["),
                 '\u{7}' | '\u{80}'..='\u{9f}' => {}
-                _ => output.push(character),
+                _ => Output.push(Character),
             },
             State::Escape => {
-                self.state = State::Text;
-                match character {
-                    '\u{18}' | '\u{1a}' => output.push(character),
-                    '\u{0}'..='\u{1f}' | '\u{7f}' if character != '\u{1b}' => {
-                        self.state = State::Escape
+                self.State = State::Text;
+                match Character {
+                    '\u{18}' | '\u{1a}' => Output.push(Character),
+                    '\u{0}'..='\u{1f}' | '\u{7f}' if Character != '\u{1b}' => {
+                        self.State = State::Escape
                     }
                     '\u{90}' | '\u{98}' | '\u{9d}' | '\u{9e}' | '\u{9f}' => {
-                        self.state = State::String(character == '\u{9d}')
+                        self.State = State::String(Character == '\u{9d}')
                     }
-                    '\u{9b}' => output.push_str("\u{1b}["),
-                    character if !character.is_ascii() => {
-                        output.push('\u{18}');
-                        if !character.is_control() {
-                            output.push(character);
+                    '\u{9b}' => Output.push_str("\u{1b}["),
+                    Character if !Character.is_ascii() => {
+                        Output.push('\u{18}');
+                        if !Character.is_control() {
+                            Output.push(Character);
                         }
                     }
-                    ']' | 'P' | 'X' | '^' | '_' => self.state = State::String(character == ']'),
-                    '\u{1b}' => self.state = State::Escape,
+                    ']' | 'P' | 'X' | '^' | '_' => self.State = State::String(Character == ']'),
+                    '\u{1b}' => self.State = State::Escape,
                     '\\' => {}
                     _ => {
-                        output.push('\u{1b}');
-                        output.push(character);
+                        Output.push('\u{1b}');
+                        Output.push(Character);
                     }
                 }
             }
-            State::String(osc) => match character {
-                '\u{1b}' => self.state = State::StringEscape(osc),
-                '\u{9c}' | '\u{18}' | '\u{1a}' => self.state = State::Text,
-                '\u{7}' if osc => self.state = State::Text,
+            State::String(Osc) => match Character {
+                '\u{1b}' => self.State = State::StringEscape(Osc),
+                '\u{9c}' | '\u{18}' | '\u{1a}' => self.State = State::Text,
+                '\u{7}' if Osc => self.State = State::Text,
                 _ => {}
             },
-            State::StringEscape(osc) => match character {
-                '\\' | '\u{9c}' | '\u{18}' | '\u{1a}' => self.state = State::Text,
-                '\u{7}' if osc => self.state = State::Text,
+            State::StringEscape(Osc) => match Character {
+                '\\' | '\u{9c}' | '\u{18}' | '\u{1a}' => self.State = State::Text,
+                '\u{7}' if Osc => self.State = State::Text,
                 '\u{1b}' => {}
-                _ => self.state = State::String(osc),
+                _ => self.State = State::String(Osc),
             },
         }
     }

@@ -11,10 +11,10 @@ pub mod Ephemeris;
 pub mod Scene;
 pub mod StageRendering;
 
-pub use ArmillaryClient::ClientSettings::{Location, LATITUDE_LIMIT, LONGITUDE_LIMIT};
+pub use ArmillaryClient::ClientSettings::{LatitudeLimit, Location, LongitudeLimit};
 /// The location of a client that saved none: Geneva, the place of the sky
 /// chart of the watch this picture follows.
-pub const GENEVA: Location = Location {
-    latitude: 46.2,
-    longitude: 6.15,
+pub const Geneva: Location = Location {
+    Latitude: 46.2,
+    Longitude: 6.15,
 };

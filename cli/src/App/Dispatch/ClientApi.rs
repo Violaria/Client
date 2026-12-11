@@ -1,473 +1,473 @@
 //! The caller's identity, principals and keys, model calls and Recipe runs.
-use super::{Invocation, requestFile};
+use super::{Invocation, RequestFile};
 use crate::{
     App::{
-        Arguments::controlValues,
-        Observe::{terminal, watch},
+        Arguments::ControlValues,
+        Observe::{Terminal, Watch},
     },
     Messages::Message as M,
     Ports::{ClientApiCommand, Command},
     Transport::{Failure, Result},
-    Wire::{items, text},
+    Wire::{Items, Text},
 };
 use ArmillaryProtocol::{
-    AttentionItem, AttentionList, KeyCreate, LimitRequestBytes, ModelCallRequest,
-    PrincipalAccess, PrincipalCreate, PrincipalStatus, RecipeRunRequest, ResourceGrant,
-    ResourceGrantAll, ResourceGrantList, ResourceGrants,
+    AttentionItem, AttentionList, KeyCreate, LimitRequestBytes, ModelCallRequest, PrincipalAccess,
+    PrincipalCreate, PrincipalStatus, RecipeRunRequest, ResourceGrant, ResourceGrantAll,
+    ResourceGrantList, ResourceGrants,
 };
 use serde_json::{Value, json};
 
-pub(super) async fn execute(invocation: &Invocation<'_>) -> Result<Option<Value>> {
-    let verb = invocation.command.verb;
-    let command = match (invocation.command.noun, verb) {
-        ("auth", "whoami") => ClientApiCommand::Identity,
-        ("principal", "list") => ClientApiCommand::Principals {
-            after: owned(invocation, "after"),
+pub(super) async fn Execute(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
+    let Verb = Invocation.Command.Verb;
+    let Command = match (Invocation.Command.Noun, Verb) {
+        ("Auth", "Whoami") => ClientApiCommand::Identity,
+        ("Principal", "List") => ClientApiCommand::Principals {
+            After: Owned(Invocation, "After"),
         },
-        ("principal", "get") => ClientApiCommand::Principal(principal(invocation)?),
-        ("principal", "create") => ClientApiCommand::CreatePrincipal(PrincipalCreate {
-            id: invocation.text("id")?.into(),
-            name: invocation.text("name")?.into(),
-            access: access(invocation, None)?,
+        ("Principal", "Get") => ClientApiCommand::Principal(Principal(Invocation)?),
+        ("Principal", "Create") => ClientApiCommand::CreatePrincipal(PrincipalCreate {
+            Id: Invocation.Text("Id")?.into(),
+            Name: Invocation.Text("Name")?.into(),
+            Access: Access(Invocation, None)?,
         }),
-        ("principal", "access") => {
-            let current = principalView(invocation).await?;
+        ("Principal", "Access") => {
+            let Current = PrincipalView(Invocation).await?;
             ClientApiCommand::SetAccess {
-                principal: principal(invocation)?,
-                access: access(invocation, Some(&current.access))?,
+                Principal: Principal(Invocation)?,
+                Access: Access(Invocation, Some(&Current.Access))?,
             }
         }
-        ("principal", "disable" | "enable") => ClientApiCommand::SetStatus {
-            principal: principal(invocation)?,
-            status: if verb == "disable" {
+        ("Principal", "Disable" | "Enable") => ClientApiCommand::SetStatus {
+            Principal: Principal(Invocation)?,
+            Status: if Verb == "Disable" {
                 PrincipalStatus::Disabled
             } else {
                 PrincipalStatus::Active
             },
         },
-        ("key", "list") => ClientApiCommand::Keys {
-            principal: principal(invocation)?,
-            after: owned(invocation, "after"),
+        ("Key", "List") => ClientApiCommand::Keys {
+            Principal: Principal(Invocation)?,
+            After: Owned(Invocation, "After"),
         },
-        ("key", "get" | "revoke") => {
-            let key = invocation.text("keyId")?.into();
-            let principal = principal(invocation)?;
-            if verb == "get" {
-                ClientApiCommand::Key { principal, key }
+        ("Key", "Get" | "Revoke") => {
+            let Key = Invocation.Text("KeyId")?.into();
+            let Principal = Principal(Invocation)?;
+            if Verb == "Get" {
+                ClientApiCommand::Key { Principal, Key }
             } else {
-                ClientApiCommand::RevokeKey { principal, key }
+                ClientApiCommand::RevokeKey { Principal, Key }
             }
         }
-        ("key", "create") => {
+        ("Key", "Create") => {
             // A key without access options carries its principal's access.
-            let current = principalView(invocation).await?;
+            let Current = PrincipalView(Invocation).await?;
             ClientApiCommand::CreateKey {
-                principal: principal(invocation)?,
-                request: KeyCreate {
-                    name: invocation.text("name")?.into(),
-                    access: access(invocation, Some(&current.access))?,
-                    expiresAt: owned(invocation, "expiresAt"),
+                Principal: Principal(Invocation)?,
+                Request: KeyCreate {
+                    Name: Invocation.Text("Name")?.into(),
+                    Access: Access(Invocation, Some(&Current.Access))?,
+                    ExpiresAt: Owned(Invocation, "ExpiresAt"),
                 },
             }
         }
-        ("model", "list") => ClientApiCommand::Models {
-            after: owned(invocation, "after"),
+        ("Model", "List") => ClientApiCommand::Models {
+            After: Owned(Invocation, "After"),
         },
-        ("model", "get") => ClientApiCommand::Model(invocation.text("model")?.into()),
-        ("call", "create") => return create(invocation).await,
-        ("call", "preview") => ClientApiCommand::PreviewCall {
-            model: invocation.text("model")?.into(),
-            request: Box::new(callRequest(invocation).await?),
+        ("Model", "Get") => ClientApiCommand::Model(Invocation.Text("Model")?.into()),
+        ("Call", "Create") => return Create(Invocation).await,
+        ("Call", "Preview") => ClientApiCommand::PreviewCall {
+            Model: Invocation.Text("Model")?.into(),
+            Request: Box::new(CallRequest(Invocation).await?),
         },
-        ("call", "list") => ClientApiCommand::Calls {
-            after: owned(invocation, "after"),
+        ("Call", "List") => ClientApiCommand::Calls {
+            After: Owned(Invocation, "After"),
         },
-        ("call", "get") => ClientApiCommand::Call(invocation.text("call")?.into()),
-        ("call", "cancel") => ClientApiCommand::CancelCall(invocation.text("call")?.into()),
-        ("call", "watch") => return follow(invocation, invocation.text("call")?).await,
-        ("recipe", "save") => {
-            let family = crate::App::Configuration::publish(
-                invocation.client,
-                invocation.submissionScope,
-                Some(("recipeFamilies", invocation.text("file")?)),
+        ("Call", "Get") => ClientApiCommand::Call(Invocation.Text("Call")?.into()),
+        ("Call", "Cancel") => ClientApiCommand::CancelCall(Invocation.Text("Call")?.into()),
+        ("Call", "Watch") => return Follow(Invocation, Invocation.Text("Call")?).await,
+        ("Recipe", "Save") => {
+            let Family = crate::App::Configuration::Publish(
+                Invocation.Client,
+                Invocation.SubmissionScope,
+                Some(("RecipeFamilies", Invocation.Text("File")?)),
             )
             .await?;
-            if invocation.jsonMode {
-                return Ok(Some(family));
+            if Invocation.JsonMode {
+                return Ok(Some(Family));
             }
-            crate::Output::line(invocation.locale.t(M::RecipeFamilySaved));
+            crate::Output::Line(Invocation.Locale.T(M::RecipeFamilySaved));
             return Ok(None);
         }
-        ("recipe", "list") => ClientApiCommand::Recipes {
-            after: owned(invocation, "after"),
+        ("Recipe", "List") => ClientApiCommand::Recipes {
+            After: Owned(Invocation, "After"),
         },
-        ("attention", "list") => ClientApiCommand::Attention {
-            after: owned(invocation, "after"),
+        ("Attention", "List") => ClientApiCommand::Attention {
+            After: Owned(Invocation, "After"),
         },
-        ("attention", "watch") => return watchAttention(invocation).await,
-        ("attention", "seen") => ClientApiCommand::MarkSeen {
-            session: invocation.text("session")?.into(),
-            cursor: invocation.text("cursor")?.into(),
+        ("Attention", "Watch") => return WatchAttention(Invocation).await,
+        ("Attention", "Seen") => ClientApiCommand::MarkSeen {
+            Session: Invocation.Text("Session")?.into(),
+            Cursor: Invocation.Text("Cursor")?.into(),
         },
-        ("recipe", "get") => ClientApiCommand::Recipe(invocation.text("recipe")?.into()),
-        ("recipe", "run") => return runRecipe(invocation).await,
-        ("worktree", "list") => ClientApiCommand::Worktrees {
-            workspace: invocation.text("workspace")?.into(),
+        ("Recipe", "Get") => ClientApiCommand::Recipe(Invocation.Text("Recipe")?.into()),
+        ("Recipe", "Run") => return RunRecipe(Invocation).await,
+        ("Worktree", "List") => ClientApiCommand::Worktrees {
+            Workspace: Invocation.Text("Workspace")?.into(),
         },
-        ("worktree", "remove") => ClientApiCommand::RemoveWorktree {
-            worktree: invocation.text("worktree")?.into(),
-            request: ArmillaryProtocol::WorktreeRemoveRequest {
-                discardChanges: Some(invocation.arguments.get_flag("discard")),
+        ("Worktree", "Remove") => ClientApiCommand::RemoveWorktree {
+            Worktree: Invocation.Text("Worktree")?.into(),
+            Request: ArmillaryProtocol::WorktreeRemoveRequest {
+                DiscardChanges: Some(Invocation.Arguments.get_flag("Discard")),
             },
         },
-        _ => return Err(Failure::new("argument.command", "Unknown command")),
+        _ => return Err(Failure::New("Argument.Command", "Unknown command")),
     };
-    let response = invocation
-        .client
-        .request(Command::ClientApi(Box::new(command)))
+    let Response = Invocation
+        .Client
+        .Request(Command::ClientApi(Box::new(Command)))
         .await?;
-    if invocation.jsonMode {
-        return Ok(Some(response));
+    if Invocation.JsonMode {
+        return Ok(Some(Response));
     }
-    match (invocation.command.noun, verb) {
-        ("auth", "whoami") => identity(invocation, &response),
-        ("key", "create") => issued(invocation, &response),
-        ("attention", "list") => attention(invocation, &response),
-        ("attention", "seen") => {
-            crate::Output::line(invocation.locale.t(M::AttentionSeenThrough {
-                session: text(&response, "sessionId")?,
-                cursor: text(&response, "cursor")?,
+    match (Invocation.Command.Noun, Verb) {
+        ("Auth", "Whoami") => Identity(Invocation, &Response),
+        ("Key", "Create") => Issued(Invocation, &Response),
+        ("Attention", "List") => Attention(Invocation, &Response),
+        ("Attention", "Seen") => {
+            crate::Output::Line(Invocation.Locale.T(M::AttentionSeenThrough {
+                Session: Text(&Response, "SessionId")?,
+                Cursor: Text(&Response, "Cursor")?,
             }));
             Ok(None)
         }
-        ("principal" | "key" | "call" | "recipe", "list" | "models") => list(invocation, &response),
-        ("worktree", "list") => {
-            crate::Output::show(&crate::Views::worktrees(
-                invocation.locale,
-                &response,
-                crate::Output::columns(),
+        ("Principal" | "Key" | "Call" | "Recipe", "List" | "Models") => List(Invocation, &Response),
+        ("Worktree", "List") => {
+            crate::Output::Show(&crate::Views::Worktrees(
+                Invocation.Locale,
+                &Response,
+                crate::Output::Columns(),
             )?);
             Ok(None)
         }
-        ("worktree", "remove") => {
-            crate::Worktrees::printRemoval(invocation.locale, &response)?;
+        ("Worktree", "Remove") => {
+            crate::Worktrees::PrintRemoval(Invocation.Locale, &Response)?;
             Ok(None)
         }
-        _ => Ok(Some(response)),
+        _ => Ok(Some(Response)),
     }
 }
-fn owned(invocation: &Invocation<'_>, name: &str) -> Option<String> {
-    invocation.optional(name).map(str::to_owned)
+fn Owned(Invocation: &Invocation<'_>, Name: &str) -> Option<String> {
+    Invocation.Optional(Name).map(str::to_owned)
 }
-fn principal(invocation: &Invocation<'_>) -> Result<String> {
-    Ok(invocation.text("principal")?.into())
+fn Principal(Invocation: &Invocation<'_>) -> Result<String> {
+    Ok(Invocation.Text("Principal")?.into())
 }
-async fn principalView(invocation: &Invocation<'_>) -> Result<ArmillaryProtocol::PrincipalView> {
-    let view = invocation
-        .client
-        .request(Command::ClientApi(Box::new(ClientApiCommand::Principal(
-            principal(invocation)?,
+async fn PrincipalView(Invocation: &Invocation<'_>) -> Result<ArmillaryProtocol::PrincipalView> {
+    let View = Invocation
+        .Client
+        .Request(Command::ClientApi(Box::new(ClientApiCommand::Principal(
+            Principal(Invocation)?,
         ))))
         .await?;
-    crate::Wire::decode(&view)
+    crate::Wire::Decode(&View)
 }
 /// A resource grant: `all`, or comma-separated IDs; `none` grants nothing.
-fn grant(text: &str) -> ResourceGrant {
-    match text {
-        "all" => ResourceGrant::All(ResourceGrantAll { kind: "all".into() }),
-        "none" | "" => ResourceGrant::Ids(ResourceGrantList {
-            kind: "ids".into(),
-            ids: Vec::new(),
+fn Grant(Text: &str) -> ResourceGrant {
+    match Text {
+        "All" => ResourceGrant::All(ResourceGrantAll { Kind: "All".into() }),
+        "None" | "" => ResourceGrant::Ids(ResourceGrantList {
+            Kind: "Ids".into(),
+            Ids: Vec::new(),
         }),
-        ids => ResourceGrant::Ids(ResourceGrantList {
-            kind: "ids".into(),
-            ids: ids.split(',').map(|id| id.trim().to_owned()).collect(),
+        Ids => ResourceGrant::Ids(ResourceGrantList {
+            Kind: "Ids".into(),
+            Ids: Ids.split(',').map(|Id| Id.trim().to_owned()).collect(),
         }),
     }
 }
 /// The access the options name; an option left out keeps `base`, and
 /// grants nothing without one.
-fn access(invocation: &Invocation<'_>, base: Option<&PrincipalAccess>) -> Result<PrincipalAccess> {
-    let named = invocation.arguments.get_many::<String>("scope");
-    let scopes = match (named, base) {
-        (Some(scopes), _) => scopes
-            .map(|scope| crate::Wire::decode(&json!(scope)))
+fn Access(Invocation: &Invocation<'_>, Base: Option<&PrincipalAccess>) -> Result<PrincipalAccess> {
+    let Named = Invocation.Arguments.get_many::<String>("Scope");
+    let Scopes = match (Named, Base) {
+        (Some(Scopes), _) => Scopes
+            .map(|Scope| crate::Wire::Decode(&json!(Scope)))
             .collect::<Result<Vec<_>>>()?,
-        (None, Some(base)) => base.scopes.clone(),
+        (None, Some(Base)) => Base.Scopes.clone(),
         (None, None) => Vec::new(),
     };
-    let resource =
-        |name: &str, kept: Option<&ResourceGrant>| match (invocation.optional(name), kept) {
-            (Some(text), _) => grant(text),
-            (None, Some(kept)) => kept.clone(),
-            (None, None) => grant("none"),
+    let Resource =
+        |Name: &str, Kept: Option<&ResourceGrant>| match (Invocation.Optional(Name), Kept) {
+            (Some(Text), _) => Grant(Text),
+            (None, Some(Kept)) => Kept.clone(),
+            (None, None) => Grant("None"),
         };
     Ok(PrincipalAccess {
-        scopes,
-        grants: ResourceGrants {
-            models: resource("models", base.map(|base| &base.grants.models)),
-            recipes: resource("recipes", base.map(|base| &base.grants.recipes)),
-            workspaces: resource("workspaces", base.map(|base| &base.grants.workspaces)),
+        Scopes,
+        Grants: ResourceGrants {
+            Models: Resource("Models", Base.map(|Base| &Base.Grants.Models)),
+            Recipes: Resource("Recipes", Base.map(|Base| &Base.Grants.Recipes)),
+            Workspaces: Resource("Workspaces", Base.map(|Base| &Base.Grants.Workspaces)),
         },
     })
 }
-fn identity(invocation: &Invocation<'_>, response: &Value) -> Result<Option<Value>> {
-    let locale = invocation.locale;
-    let credential = &response["credential"];
-    if credential["kind"] == "localOwner" {
-        crate::Output::line(locale.t(M::IdentityLocalOwner));
+fn Identity(Invocation: &Invocation<'_>, Response: &Value) -> Result<Option<Value>> {
+    let Locale = Invocation.Locale;
+    let Credential = &Response["Credential"];
+    if Credential["Kind"] == "LocalOwner" {
+        crate::Output::Line(Locale.T(M::IdentityLocalOwner));
         return Ok(None);
     }
-    crate::Output::line(locale.t(M::IdentityPrincipal {
-        principal: text(&response["principal"], "id")?,
-        name: text(&response["principal"], "name")?,
+    crate::Output::Line(Locale.T(M::IdentityPrincipal {
+        Principal: Text(&Response["Principal"], "Id")?,
+        Name: Text(&Response["Principal"], "Name")?,
     }));
-    crate::Output::line(locale.t(M::IdentityCredential {
-        kind: text(credential, "kind")?,
-        key: text(credential, "keyId")?,
+    crate::Output::Line(Locale.T(M::IdentityCredential {
+        Kind: Text(Credential, "Kind")?,
+        Key: Text(Credential, "KeyId")?,
     }));
-    let scopes: Vec<_> = items(&response["access"], "scopes")?
+    let Scopes: Vec<_> = Items(&Response["Access"], "Scopes")?
         .iter()
         .filter_map(Value::as_str)
         .collect();
-    crate::Output::line(locale.t(M::IdentityScopes {
-        scopes: &scopes.join(", "),
+    crate::Output::Line(Locale.T(M::IdentityScopes {
+        Scopes: &Scopes.join(", "),
     }));
     Ok(None)
 }
-fn issued(invocation: &Invocation<'_>, response: &Value) -> Result<Option<Value>> {
-    crate::Output::notice(invocation.locale.t(M::KeyIssuedOnce {
-        key: text(&response["key"], "keyId")?,
+fn Issued(Invocation: &Invocation<'_>, Response: &Value) -> Result<Option<Value>> {
+    crate::Output::Notice(Invocation.Locale.T(M::KeyIssuedOnce {
+        Key: Text(&Response["Key"], "KeyId")?,
     }));
-    crate::Output::line(text(response, "secret")?);
+    crate::Output::Line(Text(Response, "Secret")?);
     Ok(None)
 }
 /// The attention items, those that need the person first, then the cursor the list was read at.
-fn attention(invocation: &Invocation<'_>, response: &Value) -> Result<Option<Value>> {
-    crate::Output::show(&crate::Views::attention(
-        invocation.locale,
-        response,
-        crate::Output::columns(),
+fn Attention(Invocation: &Invocation<'_>, Response: &Value) -> Result<Option<Value>> {
+    crate::Output::Show(&crate::Views::Attention(
+        Invocation.Locale,
+        Response,
+        crate::Output::Columns(),
     )?);
     Ok(None)
 }
 /// One attention event row: the cells of its item under no header.
-fn attentionRow(
-    locale: &crate::Locale,
-    mark: &str,
-    item: &AttentionItem,
+fn AttentionRow(
+    Locale: &crate::Locale,
+    Mark: &str,
+    Item: &AttentionItem,
 ) -> Result<crate::Present::Text> {
-    let mut row = vec![crate::Present::dim(format!("{mark} "))];
-    for cell in crate::Views::attentionCells(locale, item)? {
-        row.extend(cell);
-        row.push(crate::Present::plain("  "));
+    let mut Row = vec![crate::Present::Dim(format!("{Mark} "))];
+    for Cell in crate::Views::AttentionCells(Locale, Item)? {
+        Row.extend(Cell);
+        Row.push(crate::Present::Plain("  "));
     }
-    let mut text = crate::Present::Text::default();
-    text.row(row);
-    Ok(text)
+    let mut Text = crate::Present::Text::default();
+    Text.Row(Row);
+    Ok(Text)
 }
 /// Follows the attention events after `--after`, else after the current list, until the stream ends.
-async fn watchAttention(invocation: &Invocation<'_>) -> Result<Option<Value>> {
-    let after = match invocation.optional("after") {
-        Some(_) => invocation.number("after", 0)?,
+async fn WatchAttention(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
+    let After = match Invocation.Optional("After") {
+        Some(_) => Invocation.Number("After", 0)?,
         None => {
-            let response = invocation
-                .client
-                .request(Command::ClientApi(Box::new(ClientApiCommand::Attention {
-                    after: None,
+            let Response = Invocation
+                .Client
+                .Request(Command::ClientApi(Box::new(ClientApiCommand::Attention {
+                    After: None,
                 })))
                 .await?;
-            let list: AttentionList = crate::Wire::decode(&response)?;
-            list.cursor
+            let List: AttentionList = crate::Wire::Decode(&Response)?;
+            List.Cursor
                 .parse()
-                .map_err(|_| Failure::new("protocol.invalid", "Invalid attention cursor"))?
+                .map_err(|_| Failure::New("Protocol.Invalid", "Invalid attention cursor"))?
         }
     };
-    let mut events = invocation.client.attentionEvents(after).await?;
-    while let Some(event) = events.next().await? {
-        if invocation.jsonMode {
-            crate::Output::line(json!(event));
+    let mut Events = Invocation.Client.AttentionEvents(After).await?;
+    while let Some(Event) = Events.Next().await? {
+        if Invocation.JsonMode {
+            crate::Output::Line(json!(Event));
             continue;
         }
-        match &event.item {
-            Some(item) if event.kind == "attention.upserted" => {
-                crate::Output::show(&attentionRow(invocation.locale, "+", item)?)
+        match &Event.Item {
+            Some(Item) if Event.Kind == "Attention.Upserted" => {
+                crate::Output::Show(&AttentionRow(Invocation.Locale, "+", Item)?)
             }
-            _ => crate::Output::line(format!("- {}", event.itemId)),
+            _ => crate::Output::Line(format!("- {}", Event.ItemId)),
         }
     }
-    Err(Failure::new(
-        "connection.stream",
+    Err(Failure::New(
+        "Connection.Stream",
         "Attention event stream ended",
     ))
 }
 /// A page as a table, then the cursor of the next page.
-fn list(invocation: &Invocation<'_>, response: &Value) -> Result<Option<Value>> {
-    crate::Output::show(&crate::Views::page(
-        invocation.locale,
-        invocation.command,
-        response,
-        crate::Output::columns(),
+fn List(Invocation: &Invocation<'_>, Response: &Value) -> Result<Option<Value>> {
+    crate::Output::Show(&crate::Views::Page(
+        Invocation.Locale,
+        Invocation.Command,
+        Response,
+        crate::Output::Columns(),
     )?);
     Ok(None)
 }
 
 /// The request of `call create` and `call preview`: a request file, or one
 /// user message with the options that refine it.
-async fn callRequest(invocation: &Invocation<'_>) -> Result<ModelCallRequest> {
-    let mut body = match invocation.optional("file") {
-        Some(path) => requestFile(path, LimitRequestBytes, "Call request").await?,
-        None => json!({"messages": [{"role": "user", "blocks": [
-            {"kind": "text", "text": invocation.text("message")?}
+async fn CallRequest(Invocation: &Invocation<'_>) -> Result<ModelCallRequest> {
+    let mut Body = match Invocation.Optional("File") {
+        Some(Path) => RequestFile(Path, LimitRequestBytes, "Call request").await?,
+        None => json!({"Messages": [{"Role": "User", "Blocks": [
+            {"Kind": "Text", "Text": Invocation.Text("Message")?}
         ]}]}),
     };
-    for name in ["system", "after"] {
-        if let Some(value) = invocation.optional(name) {
-            body[name] = json!(value);
+    for Name in ["System", "After"] {
+        if let Some(Value) = Invocation.Optional(Name) {
+            Body[Name] = json!(Value);
         }
     }
-    if let Some(limit) = invocation.optional("maxOutputTokens") {
-        body["maxOutputTokens"] = json!(
-            limit
+    if let Some(Limit) = Invocation.Optional("MaxOutputTokens") {
+        Body["MaxOutputTokens"] = json!(
+            Limit
                 .parse::<u64>()
-                .map_err(|_| Failure::new("argument.number", "maxOutputTokens"))?
+                .map_err(|_| Failure::New("Argument.Number", "MaxOutputTokens"))?
         );
     }
-    if let Some(path) = invocation.optional("outputSchema") {
-        body["outputSchema"] = requestFile(path, LimitRequestBytes, "Output schema").await?;
+    if let Some(Path) = Invocation.Optional("OutputSchema") {
+        Body["OutputSchema"] = RequestFile(Path, LimitRequestBytes, "Output schema").await?;
     }
-    if let Some(controls) = controlValues(invocation.arguments)? {
-        body["controls"] = json!(controls);
+    if let Some(Controls) = ControlValues(Invocation.Arguments)? {
+        Body["Controls"] = json!(Controls);
     }
-    ArmillaryProtocol::ValidateDocument("ModelCallRequest", &body)
-        .map_err(|error| Failure::new("argument.request", error))?;
-    crate::Wire::decode(&body)
+    ArmillaryProtocol::ValidateDocument("ModelCallRequest", &Body)
+        .map_err(|Error| Failure::New("Argument.Request", Error))?;
+    crate::Wire::Decode(&Body)
 }
-async fn create(invocation: &Invocation<'_>) -> Result<Option<Value>> {
-    let detach = invocation.arguments.get_flag("detach");
-    if detach && invocation.client.isLocal() {
-        return Err(Failure::new(
-            "argument.localDetach",
+async fn Create(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
+    let Detach = Invocation.Arguments.get_flag("Detach");
+    if Detach && Invocation.Client.IsLocal() {
+        return Err(Failure::New(
+            "Argument.LocalDetach",
             "Local foreground execution cannot detach; use a server Host",
         ));
     }
-    let request = callRequest(invocation).await?;
-    let key = match invocation.optional("key") {
-        Some(key) => key.to_owned(),
+    let Request = CallRequest(Invocation).await?;
+    let Key = match Invocation.Optional("Key") {
+        Some(Key) => Key.to_owned(),
         None => {
-            let key = uuid::Uuid::new_v4().to_string();
+            let Key = uuid::Uuid::new_v4().to_string();
             // The key repeats this call without a second one.
-            if !invocation.jsonMode {
-                crate::Output::notice(invocation.locale.t(M::CallKey { key: &key }));
+            if !Invocation.JsonMode {
+                crate::Output::Notice(Invocation.Locale.T(M::CallKey { Key: &Key }));
             }
-            key
+            Key
         }
     };
-    let call = invocation
-        .client
-        .request(Command::ClientApi(Box::new(ClientApiCommand::CreateCall {
-            model: invocation.text("model")?.into(),
-            key,
-            request: Box::new(request),
+    let Call = Invocation
+        .Client
+        .Request(Command::ClientApi(Box::new(ClientApiCommand::CreateCall {
+            Model: Invocation.Text("Model")?.into(),
+            Key,
+            Request: Box::new(Request),
         })))
         .await?;
-    if detach {
-        return Ok(Some(call));
+    if Detach {
+        return Ok(Some(Call));
     }
-    follow(invocation, text(&call, "id")?).await
+    Follow(Invocation, Text(&Call, "Id")?).await
 }
 /// Prints a call's output as it streams and ends with its outcome.
-async fn follow(invocation: &Invocation<'_>, call: &str) -> Result<Option<Value>> {
-    let locale = invocation.locale;
-    let mut events = invocation.client.callEvents(call, 0).await?;
-    let mut streamed = false;
-    while let Some(event) = events.next().await? {
-        if invocation.jsonMode {
-            crate::Output::line(json!(event));
+async fn Follow(Invocation: &Invocation<'_>, Call: &str) -> Result<Option<Value>> {
+    let Locale = Invocation.Locale;
+    let mut Events = Invocation.Client.CallEvents(Call, 0).await?;
+    let mut Streamed = false;
+    while let Some(Event) = Events.Next().await? {
+        if Invocation.JsonMode {
+            crate::Output::Line(json!(Event));
         }
-        if let Some(delta) = &event.delta {
-            if let Some(text) = delta.text.as_deref().filter(|_| delta.kind == "text") {
-                if !invocation.jsonMode {
-                    crate::Output::text(text);
+        if let Some(Delta) = &Event.Delta {
+            if let Some(Text) = Delta.Text.as_deref().filter(|_| Delta.Kind == "Text") {
+                if !Invocation.JsonMode {
+                    crate::Output::Text(Text);
                 }
-                streamed = true;
+                Streamed = true;
             }
             continue;
         }
-        let Some(view) = event.call.filter(|_| event.kind != "call.accepted") else {
+        let Some(View) = Event.Call.filter(|_| Event.Kind != "Call.Accepted") else {
             continue;
         };
-        if !invocation.jsonMode {
-            if !streamed {
-                for block in view.output.iter().flat_map(|output| &output.blocks) {
-                    if let Some(text) = block.text.as_deref() {
-                        crate::Output::text(text);
+        if !Invocation.JsonMode {
+            if !Streamed {
+                for Block in View.Output.iter().flat_map(|Output| &Output.Blocks) {
+                    if let Some(Text) = Block.Text.as_deref() {
+                        crate::Output::Text(Text);
                     }
                 }
             }
-            crate::Output::line("");
-            let state = crate::Wire::name(&view.status)?;
-            crate::Output::notice(locale.t(M::CallEnded {
-                call,
-                state: &locale.state(&state),
+            crate::Output::Line("");
+            let State = crate::Wire::Name(&View.Status)?;
+            crate::Output::Notice(Locale.T(M::CallEnded {
+                Call,
+                State: &Locale.State(&State),
             }));
         }
-        return match view.status {
+        return match View.Status {
             ArmillaryProtocol::ModelCallStatus::Completed => Ok(None),
-            _ => Err(match view.error {
-                Some(error) => Failure::new(&error.code, error.message),
-                None => Failure::new("call.incomplete", crate::Wire::name(&view.status)?),
+            _ => Err(match View.Error {
+                Some(Error) => Failure::New(&Error.Code, Error.Message),
+                None => Failure::New("Call.Incomplete", crate::Wire::Name(&View.Status)?),
             }),
         };
     }
-    Err(Failure::new(
-        "connection.stream",
+    Err(Failure::New(
+        "Connection.Stream",
         "Call event stream ended before the call",
     ))
 }
-async fn runRecipe(invocation: &Invocation<'_>) -> Result<Option<Value>> {
-    let detach = invocation.arguments.get_flag("detach");
-    if detach && invocation.client.isLocal() {
-        return Err(Failure::new(
-            "argument.localDetach",
+async fn RunRecipe(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
+    let Detach = Invocation.Arguments.get_flag("Detach");
+    if Detach && Invocation.Client.IsLocal() {
+        return Err(Failure::New(
+            "Argument.LocalDetach",
             "Local foreground execution cannot detach; use a server Host",
         ));
     }
-    let request: RecipeRunRequest = crate::Wire::decode(&json!({
-        "workspaceId": invocation.text("workspace")?,
-        "model": invocation.optional("model"),
-        "controls": controlValues(invocation.arguments)?,
-        "worktree": invocation.optional("worktree").map(|name| json!({"name": name})),
-        "run": {"input": invocation.text("message")?},
+    let Request: RecipeRunRequest = crate::Wire::Decode(&json!({
+        "WorkspaceId": Invocation.Text("Workspace")?,
+        "Model": Invocation.Optional("Model"),
+        "Controls": ControlValues(Invocation.Arguments)?,
+        "Worktree": Invocation.Optional("Worktree").map(|Name| json!({"Name": Name})),
+        "Run": {"Input": Invocation.Text("Message")?},
     }))?;
-    let key = invocation
-        .optional("key")
+    let Key = Invocation
+        .Optional("Key")
         .map_or_else(|| uuid::Uuid::new_v4().to_string(), str::to_owned);
-    let view = invocation
-        .client
-        .request(Command::ClientApi(Box::new(ClientApiCommand::RunRecipe {
-            recipe: invocation.text("recipe")?.into(),
-            key,
-            request: Box::new(request),
+    let View = Invocation
+        .Client
+        .Request(Command::ClientApi(Box::new(ClientApiCommand::RunRecipe {
+            Recipe: Invocation.Text("Recipe")?.into(),
+            Key,
+            Request: Box::new(Request),
         })))
         .await?;
-    let run = &view["run"];
-    if detach || terminal(text(run, "state")?) {
-        return Ok(Some(view));
+    let Run = &View["Run"];
+    if Detach || Terminal(Text(Run, "State")?) {
+        return Ok(Some(View));
     }
-    let session = text(&view, "sessionId")?;
-    if !invocation.jsonMode {
-        crate::Output::notice(invocation.locale.t(M::RunAccepted {
-            run: text(run, "id")?,
+    let Session = Text(&View, "SessionId")?;
+    if !Invocation.JsonMode {
+        crate::Output::Notice(Invocation.Locale.T(M::RunAccepted {
+            Run: Text(Run, "Id")?,
         }));
     }
-    watch(
-        invocation.client,
-        invocation.locale,
-        session,
+    Watch(
+        Invocation.Client,
+        Invocation.Locale,
+        Session,
         0,
-        Some(text(run, "id")?),
-        invocation.jsonMode,
+        Some(Text(Run, "Id")?),
+        Invocation.JsonMode,
     )
     .await?;
     Ok(None)

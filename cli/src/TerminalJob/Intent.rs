@@ -1,6 +1,6 @@
 use super::*;
 use crate::{
-    App::Submission::{DurableSubmission, SubmissionRequest, stateDirectory},
+    App::Submission::{DurableSubmission, StateDirectory, SubmissionRequest},
     Ports::{ClientPort, Command, JobCommand},
 };
 use serde::{Deserialize, Serialize};
@@ -9,123 +9,124 @@ use sha2::{Digest, Sha256};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Mutation {
-    pub identity: PtyIdentity,
-    pub request: JobInteractionRequest,
+    pub Identity: PtyIdentity,
+    pub Request: JobInteractionRequest,
 }
 impl SubmissionRequest for Mutation {
-    const SCHEMA: &'static str = "JobInteractionRequest";
-    const RECEIPT: &'static str = "JobInteractionReceipt";
-    const RETAIN_REJECTED: bool = true;
-    const MAX_PENDING_BYTES: u64 = ArmillaryProtocol::LimitRequestBytes;
-    fn decodeRequest(value: Value) -> Result<Self> {
-        ValidateDocument("PtyIdentity", &value["identity"]).map_err(|error| invalid(&error))?;
-        ValidateDocument("JobInteractionRequest", &value["request"]).map_err(|error| invalid(&error))?;
-        ValidateDocument("TerminalInteraction", &value["request"]["operation"])
-            .map_err(|error| invalid(&error))?;
-        let request: Self =
-            serde_json::from_value(value).map_err(|error| invalid(&error.to_string()))?;
-        request.validateRequest()?;
-        Ok(request)
+    const Schema: &'static str = "JobInteractionRequest";
+    const Receipt: &'static str = "JobInteractionReceipt";
+    const RetainRejected: bool = true;
+    const MaxPendingBytes: u64 = ArmillaryProtocol::LimitRequestBytes;
+    fn DecodeRequest(Value: Value) -> Result<Self> {
+        ValidateDocument("PtyIdentity", &Value["Identity"]).map_err(|Error| Invalid(&Error))?;
+        ValidateDocument("JobInteractionRequest", &Value["Request"])
+            .map_err(|Error| Invalid(&Error))?;
+        ValidateDocument("TerminalInteraction", &Value["Request"]["Operation"])
+            .map_err(|Error| Invalid(&Error))?;
+        let Request: Self =
+            serde_json::from_value(Value).map_err(|Error| Invalid(&Error.to_string()))?;
+        Request.ValidateRequest()?;
+        Ok(Request)
     }
-    fn validateRequest(&self) -> Result<()> {
-        ValidateDocument("PtyIdentity", &json!(self.identity)).map_err(|error| invalid(&error))?;
-        ValidateDocument(Self::SCHEMA, &json!(self.request)).map_err(|error| invalid(&error))?;
-        ValidateDocument("TerminalInteraction", &self.request.operation)
-            .map_err(|error| invalid(&error))?;
+    fn ValidateRequest(&self) -> Result<()> {
+        ValidateDocument("PtyIdentity", &json!(self.Identity)).map_err(|Error| Invalid(&Error))?;
+        ValidateDocument(Self::Schema, &json!(self.Request)).map_err(|Error| Invalid(&Error))?;
+        ValidateDocument("TerminalInteraction", &self.Request.Operation)
+            .map_err(|Error| Invalid(&Error))?;
         if self
-            .request
-            .sequence
+            .Request
+            .Sequence
             .parse::<u64>()
             .ok()
-            .filter(|value| *value > 0 && *value <= LimitJobInteractions)
+            .filter(|Value| *Value > 0 && *Value <= LimitJobInteractions)
             .is_none()
         {
-            return Err(identity());
+            return Err(Identity());
         }
-        if self.request.operation["kind"] == "input" {
-            let data = self.request.operation["data"]
+        if self.Request.Operation["Kind"] == "Input" {
+            let Data = self.Request.Operation["Data"]
                 .as_str()
-                .ok_or_else(identity)?;
-            let bytes = STANDARD.decode(data).map_err(|_| identity())?;
-            if inputBytes(&bytes)? != self.request.operation {
-                return Err(identity());
+                .ok_or_else(Identity)?;
+            let Bytes = STANDARD.decode(Data).map_err(|_| Identity())?;
+            if InputBytes(&Bytes)? != self.Request.Operation {
+                return Err(Identity());
             }
         }
         Ok(())
     }
-    fn command(&self, session: String, _key: String) -> Command {
+    fn Command(&self, Session: String, _Key: String) -> Command {
         Command::Job(JobCommand::Interact {
-            session,
-            id: self.identity.jobId.clone(),
-            request: Box::new(self.request.clone()),
+            Session,
+            Id: self.Identity.JobId.clone(),
+            Request: Box::new(self.Request.clone()),
         })
     }
-    fn customReceipt(&self, value: &Value, session: &str) -> Result<bool> {
-        ValidateDocument(Self::RECEIPT, value).map_err(|error| invalid(&error))?;
-        let preview = &value["preview"];
-        let plan = &preview["jobInteraction"];
-        let mut canonical = plan.clone();
-        canonical.sort_all_objects();
-        let digest = format!(
+    fn CustomReceipt(&self, Value: &Value, Session: &str) -> Result<bool> {
+        ValidateDocument(Self::Receipt, Value).map_err(|Error| Invalid(&Error))?;
+        let Preview = &Value["Preview"];
+        let Plan = &Preview["JobInteraction"];
+        let mut Canonical = Plan.clone();
+        Canonical.sort_all_objects();
+        let Digest = format!(
             "{:x}",
             Sha256::digest(
-                serde_json::to_vec(&canonical).map_err(|error| invalid(&error.to_string()))?
+                serde_json::to_vec(&Canonical).map_err(|Error| Invalid(&Error.to_string()))?
             )
         );
-        let (ack, _) = view(&value["value"])?;
-        sameIdentity(&self.identity, &ack.identity)?;
-        if self.identity.sessionId != session
-            || preview["kind"] != "jobInteraction"
-            || preview["digest"] != digest
-            || plan["jobId"] != self.identity.jobId
-            || plan["request"] != json!(self.request)
-            || ack.appliedSequence != self.request.sequence
-            || (self.request.operation["kind"] == "resize"
-                && json!(ack.size) != self.request.operation["size"])
+        let (Ack, _) = View(&Value["Value"])?;
+        SameIdentity(&self.Identity, &Ack.Identity)?;
+        if self.Identity.SessionId != Session
+            || Preview["Kind"] != "JobInteraction"
+            || Preview["Digest"] != Digest
+            || Plan["JobId"] != self.Identity.JobId
+            || Plan["Request"] != json!(self.Request)
+            || Ack.AppliedSequence != self.Request.Sequence
+            || (self.Request.Operation["Kind"] == "Resize"
+                && json!(Ack.Size) != self.Request.Operation["Size"])
         {
-            return Err(identity());
+            return Err(Identity());
         }
         Ok(true)
     }
 }
 pub type Journal = DurableSubmission<Mutation>;
-pub fn open(scope: &str, session: &str, job: &str) -> Result<Journal> {
-    let scope =
-        serde_json::to_string(&(scope, job)).map_err(|error| invalid(&error.to_string()))?;
-    Journal::open(&stateDirectory()?.join("terminalJobs"), &scope, session)
+pub fn Open(Scope: &str, Session: &str, Job: &str) -> Result<Journal> {
+    let Scope =
+        serde_json::to_string(&(Scope, Job)).map_err(|Error| Invalid(&Error.to_string()))?;
+    Journal::Open(&StateDirectory()?.join("terminalJobs"), &Scope, Session)
 }
-pub async fn deliver(
-    client: ClientPort,
-    scope: String,
-    session: String,
-    job: String,
-    next: Option<Mutation>,
+pub async fn Deliver(
+    Client: ClientPort,
+    Scope: String,
+    Session: String,
+    Job: String,
+    Next: Option<Mutation>,
 ) -> Result<Value> {
-    let (journal, pending) = tokio::task::spawn_blocking(move || {
-        let journal = open(&scope, &session, &job)?;
-        let pending = if let Some(next) = next {
-            if next.identity.sessionId != session || next.identity.jobId != job {
-                return Err(identity());
+    let (Journal, Pending) = tokio::task::spawn_blocking(move || {
+        let Journal = Open(&Scope, &Session, &Job)?;
+        let Pending = if let Some(Next) = Next {
+            if Next.Identity.SessionId != Session || Next.Identity.JobId != Job {
+                return Err(Identity());
             }
             // New actions never stand in for an explicit retry, even if their bytes match.
-            if journal.pending()?.is_some() {
-                return Err(Failure::new(
-                    "submission.pending",
+            if Journal.Pending()?.is_some() {
+                return Err(Failure::New(
+                    "Submission.Pending",
                     "Retry the original terminal operation",
                 ));
             }
-            journal.prepare(next, None)?
+            Journal.Prepare(Next, None)?
         } else {
-            journal
-                .pending()?
-                .ok_or_else(|| Failure::new("submission.empty", "No pending terminal operation"))?
+            Journal
+                .Pending()?
+                .ok_or_else(|| Failure::New("Submission.Empty", "No pending terminal operation"))?
         };
-        if pending.request.identity.sessionId != session || pending.request.identity.jobId != job {
-            return Err(identity());
+        if Pending.Request.Identity.SessionId != Session || Pending.Request.Identity.JobId != Job {
+            return Err(Identity());
         }
-        Ok::<_, Failure>((journal, pending))
+        Ok::<_, Failure>((Journal, Pending))
     })
     .await
-    .map_err(|error| Failure::new("submission.storage", error.to_string()))??;
-    journal.submitOwned(&client, pending).await
+    .map_err(|Error| Failure::New("Submission.Storage", Error.to_string()))??;
+    Journal.SubmitOwned(&Client, Pending).await
 }

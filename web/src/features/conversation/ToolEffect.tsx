@@ -12,33 +12,33 @@ function commandLine(program: string, words: readonly string[]) {
 }
 
 export function ToolPreviewView({ preview, t }: { preview: ToolPreview; t: Translate }) {
-  if (preview.kind === 'jobInteraction')
+  if (preview.Kind === 'JobInteraction')
     return (
       <section className="job-preview">
         <h4>{t('interactJob')}</h4>
         <p>
-          {t('jobId')}: <code>{preview.jobInteraction.jobId}</code>
+          {t('jobId')}: <code>{preview.JobInteraction.JobId}</code>
         </p>
         <p>
-          {t('previewDigest')}: <code>{preview.digest}</code>
+          {t('previewDigest')}: <code>{preview.Digest}</code>
         </p>
-        <pre>{JSON.stringify(preview.jobInteraction, null, 2)}</pre>
+        <pre>{JSON.stringify(preview.JobInteraction, null, 2)}</pre>
       </section>
     );
-  if (preview.kind === 'research') {
-    const p = preview.research;
+  if (preview.Kind === 'Research') {
+    const p = preview.Research;
     return (
       <section className="research-preview">
         <h4>{t('researchPreview')}</h4>
-        <p>{p.action.kind === 'search' ? p.action.request.query : p.action.request.url}</p>
+        <p>{p.Action.Kind === 'Search' ? p.Action.Request.Query : p.Action.Request.Url}</p>
         <p>
-          {t('researchEgress')}: <code>{p.scope.egressRef}</code>
+          {t('researchEgress')}: <code>{p.Scope.EgressRef}</code>
         </p>
         <p>
-          {t('researchRequestLimit')}: {p.budget.maxRequests}
+          {t('researchRequestLimit')}: {p.Budget.MaxRequests}
         </p>
         <p>
-          {t('previewDigest')}: <code>{preview.digest}</code>
+          {t('previewDigest')}: <code>{preview.Digest}</code>
         </p>
         <details>
           <summary>{t('details')}</summary>
@@ -47,74 +47,74 @@ export function ToolPreviewView({ preview, t }: { preview: ToolPreview; t: Trans
       </section>
     );
   }
-  if (preview.kind === 'mcp')
+  if (preview.Kind === 'Mcp')
     return (
       <section className="mcp-preview">
         <h4>{t('mcpPreview')}</h4>
         <p>
-          {preview.mcp.serverId} · {preview.mcp.remoteName} · {preview.mcp.protocolVersion}
+          {preview.Mcp.ServerId} · {preview.Mcp.RemoteName} · {preview.Mcp.ProtocolVersion}
         </p>
         <p>
-          {t('workspace')}: {preview.mcp.workspaceId}
+          {t('workspace')}: {preview.Mcp.WorkspaceId}
         </p>
         <p>
-          {t('mcpArgumentsDigest')}: <code>{preview.mcp.argumentsDigest}</code>
+          {t('mcpArgumentsDigest')}: <code>{preview.Mcp.ArgumentsDigest}</code>
         </p>
         <p>
-          {t('previewDigest')}: <code>{preview.digest}</code>
+          {t('previewDigest')}: <code>{preview.Digest}</code>
         </p>
         <details>
           <summary>{t('details')}</summary>
-          <pre>{JSON.stringify(preview.mcp, null, 2)}</pre>
+          <pre>{JSON.stringify(preview.Mcp, null, 2)}</pre>
         </details>
       </section>
     );
-  if (preview.kind === 'fileChange') return <FileChange preview={preview} t={t} />;
-  if (preview.kind === 'job')
+  if (preview.Kind === 'FileChange') return <FileChange preview={preview} t={t} />;
+  if (preview.Kind === 'Job')
     return (
       <section className="job-preview">
         <h4>{t('jobPreview')}</h4>
         <p>
-          {t('jobKind')}: <code>{preview.job.kind}</code>
+          {t('jobKind')}: <code>{preview.Job.Kind}</code>
         </p>
         <p>
-          {t('previewDigest')}: <code>{preview.digest}</code>
+          {t('previewDigest')}: <code>{preview.Digest}</code>
         </p>
         <p>
-          {t('commandExecutorHash')}: <code>{preview.job.executorDigest}</code>
+          {t('commandExecutorHash')}: <code>{preview.Job.ExecutorDigest}</code>
         </p>
-        <pre>{JSON.stringify(preview.job, null, 2)}</pre>
+        <pre>{JSON.stringify(preview.Job, null, 2)}</pre>
       </section>
     );
-  const c = preview.command;
+  const c = preview.Command;
   // A command a computer runs as its operator.
-  const hosted = c.isolation === 'none';
+  const hosted = c.Isolation === 'None';
   const fields: [string, string][] = hosted
     ? [
-        [t('commandProgram'), c.program],
-        [t('commandDirectory'), c.cwd],
-        [t('commandTimeout'), String(c.timeoutSeconds)],
-        [t('commandOutputLimit'), String(c.outputLimitBytes)],
-        [t('previewDigest'), preview.digest],
+        [t('commandProgram'), c.Program],
+        [t('commandDirectory'), c.Cwd],
+        [t('commandTimeout'), String(c.TimeoutSeconds)],
+        [t('commandOutputLimit'), String(c.OutputLimitBytes)],
+        [t('previewDigest'), preview.Digest],
       ]
     : [
-        [t('commandProgram'), `${c.programId} · ${c.program}`],
-        [t('commandArguments'), JSON.stringify(c.arguments, null, 2)],
-        [t('commandWorkspace'), `${c.workspaceId} · ${c.cwd}`],
-        [t('commandIsolation'), c.isolation],
+        [t('commandProgram'), `${c.ProgramId} · ${c.Program}`],
+        [t('commandArguments'), JSON.stringify(c.Arguments, null, 2)],
+        [t('commandWorkspace'), `${c.WorkspaceId} · ${c.Cwd}`],
+        [t('commandIsolation'), c.Isolation],
         [t('commandNetwork'), t('commandNetworkDisabled')],
-        [t('commandEnvironment'), JSON.stringify(c.environment, null, 2)],
-        [t('commandTimeout'), String(c.timeoutSeconds)],
-        [t('commandOutputLimit'), String(c.outputLimitBytes)],
-        [t('commandProgramHash'), c.programSha256],
-        [t('commandDirectoryHash'), c.directoryFingerprint],
-        [t('commandExecutorHash'), c.executorDigest],
-        [t('previewDigest'), preview.digest],
+        [t('commandEnvironment'), JSON.stringify(c.Environment, null, 2)],
+        [t('commandTimeout'), String(c.TimeoutSeconds)],
+        [t('commandOutputLimit'), String(c.OutputLimitBytes)],
+        [t('commandProgramHash'), c.ProgramSha256],
+        [t('commandDirectoryHash'), c.DirectoryFingerprint],
+        [t('commandExecutorHash'), c.ExecutorDigest],
+        [t('previewDigest'), preview.Digest],
       ];
   return (
     <section className="command-preview" aria-label={t('commandPreview')}>
-      <pre className="command-line">{commandLine(c.programId, c.arguments)}</pre>
-      <p className="muted">{hosted ? c.cwd : `${c.workspaceId} · ${c.cwd}`}</p>
+      <pre className="command-line">{commandLine(c.ProgramId, c.Arguments)}</pre>
+      <p className="muted">{hosted ? c.Cwd : `${c.WorkspaceId} · ${c.Cwd}`}</p>
       <details className="disclosure">
         <summary>{t('commandPreview')}</summary>
         <dl>
@@ -147,35 +147,35 @@ export function ToolReceiptView({
   session?: string;
   report?: (e: unknown) => void;
 }) {
-  if (receipt.kind === 'jobInteraction')
+  if (receipt.Kind === 'JobInteraction')
     return (
       <section className="job-receipt">
-        <ToolPreviewView preview={receipt.jobInteraction.preview} t={t} />
-        <pre>{JSON.stringify(receipt.jobInteraction.value, null, 2)}</pre>
+        <ToolPreviewView preview={receipt.JobInteraction.Preview} t={t} />
+        <pre>{JSON.stringify(receipt.JobInteraction.Value, null, 2)}</pre>
       </section>
     );
-  if (receipt.kind === 'research') {
-    const r = receipt.research;
+  if (receipt.Kind === 'Research') {
+    const r = receipt.Research;
     return (
       <section className="research-receipt">
         <h4>{t('researchReceipt')}</h4>
         {content !== undefined && <pre>{JSON.stringify(content, null, 2)}</pre>}
         <p>
-          {t('researchEvidence')}: <code>{r.evidence.id}</code>
+          {t('researchEvidence')}: <code>{r.Evidence.Id}</code>
         </p>
         <p>
-          SHA-256: <code>{r.evidence.sha256}</code>
+          SHA-256: <code>{r.Evidence.Sha256}</code>
         </p>
         <p>
-          {t('researchWireBytes')}: {r.wireBytes} · {t('researchDecodedBytes')}: {r.decodedBytes}
+          {t('researchWireBytes')}: {r.WireBytes} · {t('researchDecodedBytes')}: {r.DecodedBytes}
         </p>
         <details>
           <summary>{t('researchPreview')}</summary>
-          <ToolPreviewView preview={r.preview} t={t} />
+          <ToolPreviewView preview={r.Preview} t={t} />
         </details>
         {api && session && report && (
           <ResearchEvidence
-            key={`${session}:${r.evidence.id}`}
+            key={`${session}:${r.Evidence.Id}`}
             api={api}
             session={session}
             receipt={r}
@@ -186,47 +186,47 @@ export function ToolReceiptView({
       </section>
     );
   }
-  if (receipt.kind === 'mcp')
+  if (receipt.Kind === 'Mcp')
     return (
       <section className="mcp-receipt">
         <h4>{t('mcpReceipt')}</h4>
         <p>
-          {t('mcpResultDigest')}: <code>{receipt.mcp.resultDigest}</code>
+          {t('mcpResultDigest')}: <code>{receipt.Mcp.ResultDigest}</code>
         </p>
-        <ToolPreviewView preview={receipt.mcp.preview} t={t} />
+        <ToolPreviewView preview={receipt.Mcp.Preview} t={t} />
       </section>
     );
-  if (receipt.kind === 'fileChange') return <FileReceipt receipt={receipt} t={t} />;
-  if (receipt.kind === 'jobSubmission')
+  if (receipt.Kind === 'FileChange') return <FileReceipt receipt={receipt} t={t} />;
+  if (receipt.Kind === 'JobSubmission')
     return (
       <section className="job-receipt">
         <p>{t('jobAccepted')}</p>
         <p>
-          {t('jobId')}: <code>{receipt.jobSubmission.jobId}</code>
+          {t('jobId')}: <code>{receipt.JobSubmission.JobId}</code>
         </p>
       </section>
     );
-  const c = receipt.command;
+  const c = receipt.Command;
   return (
     <section className="command-receipt" aria-label={t('commandReceipt')}>
       <h4>{t('commandReceipt')}</h4>
       <p>
-        {t('commandExit')}: <code>{c.exitCode ?? '∅'}</code> · {t('commandSignal')}: <code>{c.signal ?? '∅'}</code> ·{' '}
-        {t('commandDuration')}: <code>{c.durationMs}</code>
+        {t('commandExit')}: <code>{c.ExitCode ?? '∅'}</code> · {t('commandSignal')}: <code>{c.Signal ?? '∅'}</code> ·{' '}
+        {t('commandDuration')}: <code>{c.DurationMs}</code>
       </p>
       <p>
         {t('commandStdout')}
-        {c.stdoutTruncated ? ` · ${t('commandTruncated')}` : ''}
+        {c.StdoutTruncated ? ` · ${t('commandTruncated')}` : ''}
       </p>
-      <pre aria-label={t('commandStdout')}>{c.stdout}</pre>
+      <pre aria-label={t('commandStdout')}>{c.Stdout}</pre>
       <p>
         {t('commandStderr')}
-        {c.stderrTruncated ? ` · ${t('commandTruncated')}` : ''}
+        {c.StderrTruncated ? ` · ${t('commandTruncated')}` : ''}
       </p>
-      <pre aria-label={t('commandStderr')}>{c.stderr}</pre>
+      <pre aria-label={t('commandStderr')}>{c.Stderr}</pre>
       <details>
         <summary>{t('commandPreview')}</summary>
-        <ToolPreviewView preview={c.preview} t={t} />
+        <ToolPreviewView preview={c.Preview} t={t} />
       </details>
     </section>
   );

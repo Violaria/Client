@@ -24,27 +24,27 @@ pub enum Action {
     Workbench,
 }
 impl Action {
-    fn named(name: &str) -> Option<Self> {
-        Some(match name {
-            "send" => Self::Send,
-            "newline" => Self::Newline,
-            "menu" => Self::Menu,
-            "inputs" => Self::Inputs,
-            "quit" => Self::Quit,
-            "clear" => Self::Clear,
-            "cancel" => Self::Cancel,
-            "previous" => Self::Previous,
-            "next" => Self::Next,
-            "undo" => Self::Undo,
-            "redo" => Self::Redo,
-            "retry" => Self::Retry,
-            "follow" => Self::Follow,
-            "reasoning" => Self::Reasoning,
-            "workbench" => Self::Workbench,
+    fn Named(Name: &str) -> Option<Self> {
+        Some(match Name {
+            "Send" => Self::Send,
+            "Newline" => Self::Newline,
+            "Menu" => Self::Menu,
+            "Inputs" => Self::Inputs,
+            "Quit" => Self::Quit,
+            "Clear" => Self::Clear,
+            "Cancel" => Self::Cancel,
+            "Previous" => Self::Previous,
+            "Next" => Self::Next,
+            "Undo" => Self::Undo,
+            "Redo" => Self::Redo,
+            "Retry" => Self::Retry,
+            "Follow" => Self::Follow,
+            "Reasoning" => Self::Reasoning,
+            "Workbench" => Self::Workbench,
             _ => return None,
         })
     }
-    fn label(self) -> M<'static> {
+    fn Label(self) -> M<'static> {
         match self {
             Self::Send => M::TuiSend,
             Self::Newline => M::TuiNewline,
@@ -65,141 +65,150 @@ impl Action {
     }
 }
 pub struct Keys {
-    entries: Vec<(KeyCode, KeyModifiers, String, Action)>,
+    Entries: Vec<(KeyCode, KeyModifiers, String, Action)>,
 }
-fn invalid() -> Failure {
-    Failure::new("terminal.keys", "Invalid or conflicting key map")
+fn Invalid() -> Failure {
+    Failure::New("Terminal.Keys", "Invalid or conflicting key map")
 }
-fn parse(key: &str) -> Result<(KeyCode, KeyModifiers)> {
-    let lowered = key.to_ascii_lowercase();
-    let mut parts = lowered.split('+');
-    let first = parts.next().ok_or_else(invalid)?;
-    let (mods, last) = if let Some(last) = parts.next() {
-        if parts.next().is_some() {
-            return Err(invalid());
+fn Parse(Key: &str) -> Result<(KeyCode, KeyModifiers)> {
+    let Lowered = Key.to_ascii_lowercase();
+    let mut Parts = Lowered.split('+');
+    let First = Parts.next().ok_or_else(Invalid)?;
+    let (Mods, Last) = if let Some(Last) = Parts.next() {
+        if Parts.next().is_some() {
+            return Err(Invalid());
         }
         (
-            match first {
+            match First {
                 "ctrl" => KeyModifiers::CONTROL,
                 "alt" => KeyModifiers::ALT,
-                "shift" if last == "enter" => KeyModifiers::SHIFT,
-                _ => return Err(invalid()),
+                "shift" if Last == "enter" => KeyModifiers::SHIFT,
+                _ => return Err(Invalid()),
             },
-            last,
+            Last,
         )
     } else {
-        (KeyModifiers::NONE, first)
+        (KeyModifiers::NONE, First)
     };
-    let code = if last == "enter" {
+    let Code = if Last == "enter" {
         KeyCode::Enter
-    } else if let Some(digits) = last.strip_prefix('f').filter(|digits| !digits.is_empty()) {
-        let number = digits.parse::<u8>().map_err(|_| invalid())?;
-        if !(1..=12).contains(&number) {
-            return Err(invalid());
+    } else if let Some(Digits) = Last.strip_prefix('f').filter(|Digits| !Digits.is_empty()) {
+        let Number = Digits.parse::<u8>().map_err(|_| Invalid())?;
+        if !(1..=12).contains(&Number) {
+            return Err(Invalid());
         }
-        KeyCode::F(number)
+        KeyCode::F(Number)
     } else {
-        let mut chars = last.chars();
-        let character = chars.next().ok_or_else(invalid)?;
-        if chars.next().is_some() || !character.is_ascii_lowercase() || mods.is_empty() {
-            return Err(invalid());
+        let mut Chars = Last.chars();
+        let Character = Chars.next().ok_or_else(Invalid)?;
+        if Chars.next().is_some() || !Character.is_ascii_lowercase() || Mods.is_empty() {
+            return Err(Invalid());
         }
-        KeyCode::Char(character)
+        KeyCode::Char(Character)
     };
-    if matches!(code, KeyCode::F(1 | 2 | 6 | 7))
+    if matches!(Code, KeyCode::F(1 | 2 | 6 | 7))
         || matches!(
-            (code, mods),
+            (Code, Mods),
             (KeyCode::Char('i' | 'j' | 'm' | 'h'), KeyModifiers::CONTROL)
         )
     {
-        return Err(invalid());
+        return Err(Invalid());
     }
-    Ok((code, mods))
+    Ok((Code, Mods))
 }
 /// The key map before any change.
-pub(super) const DEFAULTS: &str = include_str!("../../../examples/terminal-keys.json");
+pub(super) const DefaultBindings: &str = include_str!("../../../examples/terminal-keys.json");
 impl Keys {
-    pub fn load(path: Option<&Path>) -> Result<Self> {
-        let mut defaults: BTreeMap<String, Vec<String>> =
-            serde_json::from_str(DEFAULTS).expect("Default bindings");
-        if let Some(path) = path {
-            let overrides: BTreeMap<String, Vec<String>> =
-                serde_json::from_slice(&std::fs::read(path).map_err(|_| invalid())?)
-                    .map_err(|_| invalid())?;
+    pub fn Load(Path: Option<&Path>) -> Result<Self> {
+        let mut Defaults: BTreeMap<String, Vec<String>> =
+            serde_json::from_str(DefaultBindings).expect("Default bindings");
+        if let Some(Path) = Path {
+            let Written: BTreeMap<String, Vec<String>> =
+                serde_json::from_slice(&std::fs::read(Path).map_err(|_| Invalid())?)
+                    .map_err(|_| Invalid())?;
+            // An action is named however its capital is written.
+            let Overrides: BTreeMap<String, Vec<String>> = Written
+                .into_iter()
+                .map(|(Name, Bindings)| {
+                    let mut Letters = Name.chars();
+                    let Capital = Letters.next().map(|Letter| Letter.to_ascii_uppercase());
+                    (Capital.into_iter().chain(Letters).collect(), Bindings)
+                })
+                .collect();
             // Earlier key files could assign these newly introduced shortcuts to other actions.
             // An explicit assignment takes precedence over a newly introduced default.
-            for action in ["newline", "menu", "inputs", "clear", "follow"] {
-                if !overrides.contains_key(action) {
-                    let assigned = overrides.values().flatten();
-                    defaults
-                        .get_mut(action)
+            for Action in ["Newline", "Menu", "Inputs", "Clear", "Follow"] {
+                if !Overrides.contains_key(Action) {
+                    let Assigned = Overrides.values().flatten();
+                    Defaults
+                        .get_mut(Action)
                         .expect("Default action")
-                        .retain(|key| {
-                            !assigned
+                        .retain(|Key| {
+                            !Assigned
                                 .clone()
-                                .any(|other| other.eq_ignore_ascii_case(key))
+                                .any(|Other| Other.eq_ignore_ascii_case(Key))
                         });
                 }
             }
-            for (name, bindings) in overrides {
-                if Action::named(&name).is_none() || bindings.is_empty() {
-                    return Err(invalid());
+            for (Name, Bindings) in Overrides {
+                if Action::Named(&Name).is_none() || Bindings.is_empty() {
+                    return Err(Invalid());
                 }
-                defaults.insert(name, bindings);
+                Defaults.insert(Name, Bindings);
             }
         }
-        let mut entries = Vec::new();
-        for (name, bindings) in defaults {
-            let action = Action::named(&name).expect("Checked action");
-            for text in bindings {
-                let (code, mods) = parse(&text)?;
-                if entries
+        let mut Entries = Vec::new();
+        for (Name, Bindings) in Defaults {
+            let Action = Action::Named(&Name).expect("Checked action");
+            for Text in Bindings {
+                let (Code, Mods) = Parse(&Text)?;
+                if Entries
                     .iter()
-                    .any(|(boundCode, boundMods, _, _)| *boundCode == code && *boundMods == mods)
+                    .any(|(BoundCode, BoundMods, _, _)| *BoundCode == Code && *BoundMods == Mods)
                 {
-                    return Err(invalid());
+                    return Err(Invalid());
                 }
-                entries.push((code, mods, text, action));
+                Entries.push((Code, Mods, Text, Action));
             }
         }
-        Ok(Self { entries })
+        Ok(Self { Entries })
     }
-    pub fn action(&self, key: KeyEvent) -> Option<Action> {
-        self.entries
+    pub fn Action(&self, Key: KeyEvent) -> Option<Action> {
+        self.Entries
             .iter()
-            .find(|(boundCode, boundMods, _, _)| {
-                *boundCode == key.code && *boundMods == key.modifiers
+            .find(|(BoundCode, BoundMods, _, _)| {
+                *BoundCode == Key.code && *BoundMods == Key.modifiers
             })
-            .map(|entry| entry.3)
+            .map(|Entry| Entry.3)
     }
-    pub fn hint(&self, locale: &Locale, actions: &[Action]) -> String {
-        actions
+    pub fn Hint(&self, Locale: &Locale, Actions: &[Action]) -> String {
+        Actions
             .iter()
-            .filter_map(|action| {
-                self.primary(*action)
-                    .map(|key| format!("{key}: {}", locale.t(action.label())))
+            .filter_map(|Action| {
+                self.Primary(*Action)
+                    .map(|Key| format!("{Key}: {}", Locale.T(Action.Label())))
             })
             .collect::<Vec<_>>()
             .join(" · ")
     }
-    fn primary(&self, action: Action) -> Option<&str> {
-        self.entries
+    fn Primary(&self, Action: Action) -> Option<&str> {
+        self.Entries
             .iter()
-            .find(|entry| entry.3 == action)
-            .map(|entry| entry.2.as_str())
+            .find(|Entry| Entry.3 == Action)
+            .map(|Entry| Entry.2.as_str())
     }
     /// Every key with the action it starts, in the order of the key map.
-    pub fn listed(&self, locale: &Locale) -> Vec<(String, String)> {
-        self.entries
+    pub fn Listed(&self, Locale: &Locale) -> Vec<(String, String)> {
+        self.Entries
             .iter()
-            .map(|(_, _, key, action)| (key.clone(), locale.t(action.label())))
+            .map(|(_, _, Key, Action)| (Key.clone(), Locale.T(Action.Label())))
             .collect()
     }
     /// The keys a person needs before reading help: one key each for
     /// sending, editing, the menu and leaving.
-    pub fn essentials(&self, locale: &Locale) -> String {
-        self.hint(
-            locale,
+    pub fn Essentials(&self, Locale: &Locale) -> String {
+        self.Hint(
+            Locale,
             &[Action::Send, Action::Newline, Action::Menu, Action::Quit],
         )
     }

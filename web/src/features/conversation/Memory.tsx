@@ -4,23 +4,23 @@ export function MemoryView({ value, t }: { value: MemoryContext; t: Translate })
   return (
     <aside className="context-measurement" aria-label={t('memoryTitle')}>
       <strong>{t('memoryTitle')}</strong>
-      <p>{t('memoryFrozen', { time: value.loadedAt, run: value.runId })}</p>
-      {value.indexes.map((i) => (
-        <details key={i.memory}>
+      <p>{t('memoryFrozen', { Time: value.LoadedAt, Run: value.RunId })}</p>
+      {value.Indexes.map((i) => (
+        <details key={i.Memory}>
           <summary>
             {t('memoryIndex', {
-              alias: i.memory,
-              space: `${i.space.id}@${i.space.revision}`,
-              revision: String(i.revision),
-              bytes: String(i.sourceBytes),
+              Alias: i.Memory,
+              Space: `${i.Space.Id}@${i.Space.Revision}`,
+              Revision: String(i.Revision),
+              Bytes: String(i.SourceBytes),
             })}
           </summary>
-          {!i.exists && <p>{t('memoryMissing')}</p>}
-          {i.truncated && <p>{t('memoryTruncated')}</p>}
+          {!i.Exists && <p>{t('memoryMissing')}</p>}
+          {i.Truncated && <p>{t('memoryTruncated')}</p>}
           <p>
-            {t('memoryProvenance')}: <code>{i.sourceSha256}</code>
+            {t('memoryProvenance')}: <code>{i.SourceSha256}</code>
           </p>
-          <pre>{i.content}</pre>
+          <pre>{i.Content}</pre>
         </details>
       ))}
     </aside>

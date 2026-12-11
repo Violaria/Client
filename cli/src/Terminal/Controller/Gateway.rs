@@ -4,155 +4,164 @@ use crate::{Ports::GatewayCommand, Registry::GatewayOperation};
 // This buffer is deliberately separate from Editor/DraftStore and command history.
 #[derive(Default)]
 pub(crate) struct SecretInput {
-    pub reference: String,
-    pub expected: u64,
-    pub operation: String,
-    value: String,
+    pub Reference: String,
+    pub Expected: u64,
+    pub Operation: String,
+    Value: String,
 }
 impl SecretInput {
-    fn insert(&mut self, text: &str) -> Result<()> {
-        if self.value.len() + text.len() > 16384 || text.chars().any(char::is_control) {
-            return Err(Failure::new("secret.input", "Invalid credential input"));
+    fn Insert(&mut self, Text: &str) -> Result<()> {
+        if self.Value.len() + Text.len() > 16384 || Text.chars().any(char::is_control) {
+            return Err(Failure::New("Secret.Input", "Invalid credential input"));
         }
-        self.value.push_str(text);
+        self.Value.push_str(Text);
         Ok(())
     }
 }
 impl App {
-    pub(super) fn gatewayTextCommand(&mut self, text: &str) -> Result<bool> {
-        let args: Vec<_> = text.split_whitespace().collect();
-        if !matches!(args.first(), Some(&"/gateway" | &"/credential")) {
+    pub(super) fn GatewayTextCommand(&mut self, Text: &str) -> Result<bool> {
+        let Args: Vec<_> = Text.split_whitespace().collect();
+        if !matches!(Args.first(), Some(&"/gateway" | &"/credential")) {
             return Ok(false);
         }
-        if self.gatewayBusy {
-            return Err(Failure::new(
-                "gateway.pending",
+        if self.GatewayBusy {
+            return Err(Failure::New(
+                "Gateway.Pending",
                 "Gateway operation is pending",
             ));
         }
-        let number = |text: &str| {
-            text.parse::<u64>()
-                .map_err(|_| Failure::new("argument.number", "Invalid revision"))
+        let Number = |Text: &str| {
+            Text.parse::<u64>()
+                .map_err(|_| Failure::New("Argument.Number", "Invalid revision"))
         };
-        let command = match args.as_slice() {
+        let Command = match Args.as_slice() {
             ["/gateway"] => {
-                self.gatewayView = None;
+                self.GatewayView = None;
                 None
             }
-            ["/gateway", "list", kind] => Some(crate::Gateway::list(kind, 50, None)?),
-            ["/gateway", "list", kind, after] => Some(crate::Gateway::list(kind, 50, Some(after))?),
-            ["/gateway", "get", kind, id, revision] => {
-                Some(crate::Gateway::get(kind, id, number(revision)?)?)
+            ["/gateway", "List", Kind] => Some(crate::Gateway::List(Kind, 50, None)?),
+            ["/gateway", "List", Kind, After] => Some(crate::Gateway::List(Kind, 50, Some(After))?),
+            ["/gateway", "Get", Kind, Id, Revision] => {
+                Some(crate::Gateway::Get(Kind, Id, Number(Revision)?)?)
             }
-            ["/gateway", "publish", kind, file, expected, operation] => {
-                Some(crate::Gateway::publication(
-                    kind,
-                    crate::Gateway::readConfiguration(file)?,
-                    number(expected)?,
-                    operation,
+            ["/gateway", "Publish", Kind, File, Expected, Operation] => {
+                Some(crate::Gateway::Publication(
+                    Kind,
+                    crate::Gateway::ReadConfiguration(File)?,
+                    Number(Expected)?,
+                    Operation,
                 )?)
             }
             [
                 "/gateway",
-                mode @ ("status" | "health" | "probe" | "roster"),
-                id,
-                revision,
-            ] => {
-                let operation = match *mode {
-                    "status" => GatewayOperation::InstancesStatus,
-                    "health" => GatewayOperation::HealthRead,
-                    "probe" => GatewayOperation::InstancesProbe,
+                Mode @ ("Status" | "Health" | "Probe" | "Roster"),
+                Id,
+                Revision @ ..,
+            ] if Revision.len() <= 1 => {
+                let Operation = match *Mode {
+                    "Status" => GatewayOperation::InstancesStatus,
+                    "Health" => GatewayOperation::HealthRead,
+                    "Probe" => GatewayOperation::InstancesProbe,
                     _ => GatewayOperation::RostersList,
                 };
-                let mut input = json!({"instance":{"id":id,"revision":number(revision)?}});
-                if *mode == "roster" {
-                    input["limit"] = json!(50);
+                let mut Input = json!({"Instance":{"Id":Id}});
+                if let [Revision] = Revision {
+                    Input["Instance"]["Revision"] = json!(Number(Revision)?);
                 }
-                Some(GatewayCommand { operation, input })
+                if *Mode == "Roster" {
+                    Input["Limit"] = json!(50);
+                }
+                Some(GatewayCommand { Operation, Input })
             }
-            ["/credential", "get", reference] => Some(GatewayCommand {
-                operation: GatewayOperation::CredentialsStatus,
-                input: json!({"secretRef":reference}),
+            ["/credential", "Get", Reference] => Some(GatewayCommand {
+                Operation: GatewayOperation::CredentialsStatus,
+                Input: json!({"SecretRef":Reference}),
             }),
-            ["/credential", "set", reference, expected, operation] => {
-                let expected = number(expected)?;
-                if !reference.starts_with("managed:") {
-                    return Err(Failure::new(
-                        "secret.readOnly",
+            ["/credential", "Set", Reference, Expected, Operation] => {
+                let Expected = Number(Expected)?;
+                if !Reference.starts_with("managed:") {
+                    return Err(Failure::New(
+                        "Secret.ReadOnly",
                         "External credentials are read only",
                     ));
                 }
-                self.gatewaySecret = SecretInput {
-                    reference: (*reference).into(),
-                    expected,
-                    operation: (*operation).into(),
-                    value: String::new(),
+                self.GatewaySecret = SecretInput {
+                    Reference: (*Reference).into(),
+                    Expected,
+                    Operation: (*Operation).into(),
+                    Value: String::new(),
                 };
-                self.dialog = Dialog::GatewaySecret;
-                self.consumeCommand(text)?;
+                self.Dialog = Dialog::GatewaySecret;
+                self.ConsumeCommand(Text)?;
                 return Ok(true);
             }
-            ["/gateway", "usage", from, until, after, filters @ ..] => {
-                let args = [
-                    "gateway", "usage", "--from", from, "--until", until, "--after", after,
+            ["/gateway", "Usage", From, Until, After, Filters @ ..] => {
+                let Args = [
+                    "Gateway", "Usage", "--From", From, "--Until", Until, "--After", After,
                 ];
-                let matches = crate::Gateway::cli(&self.locale)
-                    .try_get_matches_from(args.into_iter().chain(filters.iter().copied()))
+                let Matches = crate::Gateway::Cli(&self.Locale)
+                    .try_get_matches_from(Args.into_iter().chain(Filters.iter().copied()))
                     .map_err(|_| {
-                        Failure::new("argument.command", "Invalid gateway usage filter")
+                        Failure::New("Argument.Command", "Invalid gateway usage filter")
                     })?;
-                Some(crate::Gateway::usage(
-                    matches
-                        .subcommand_matches("usage")
+                Some(crate::Gateway::Usage(
+                    Matches
+                        .subcommand_matches("Usage")
                         .expect("usage arguments"),
                 )?)
             }
-            _ => return Err(Failure::new("terminal.command", "Invalid gateway command")),
+            _ => return Err(Failure::New("Terminal.Command", "Invalid gateway command")),
         };
-        self.dialog = Dialog::Gateway;
-        self.dialogScroll = 0;
-        if let Some(command) = command {
-            self.gatewayBusy = true;
-            self.spawn(Request::Gateway, Command::Gateway(command));
+        self.Dialog = Dialog::Gateway;
+        self.DialogScroll = 0;
+        if let Some(Command) = Command {
+            self.GatewayBusy = true;
+            let Client = self.Client.clone();
+            self.Jobs.spawn(async move {
+                Reply {
+                    Request: Request::Gateway,
+                    Result: crate::Gateway::Send(&Client, Command).await,
+                }
+            });
         }
-        self.consumeCommand(text)?;
+        self.ConsumeCommand(Text)?;
         Ok(true)
     }
-    pub(super) fn secretPaste(&mut self, text: &str) -> Result<()> {
-        self.gatewaySecret.insert(text)
+    pub(super) fn SecretPaste(&mut self, Text: &str) -> Result<()> {
+        self.GatewaySecret.Insert(Text)
     }
-    pub(super) fn secretKey(&mut self, key: KeyEvent) -> Result<bool> {
-        match key.code {
+    pub(super) fn SecretKey(&mut self, Key: KeyEvent) -> Result<bool> {
+        match Key.code {
             KeyCode::Esc => {
-                self.gatewaySecret.value.clear();
-                self.dialog = Dialog::None;
+                self.GatewaySecret.Value.clear();
+                self.Dialog = Dialog::None;
             }
-            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                self.gatewaySecret.value.clear();
-                self.dialog = Dialog::None;
+            KeyCode::Char('c') if Key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.GatewaySecret.Value.clear();
+                self.Dialog = Dialog::None;
             }
             KeyCode::Backspace => {
-                self.gatewaySecret.value.pop();
+                self.GatewaySecret.Value.pop();
             }
             KeyCode::Enter
-                if key.modifiers.is_empty()
-                    && !self.gatewayBusy
-                    && self.pasteUntil.is_none_or(|until| Instant::now() >= until) =>
+                if Key.modifiers.is_empty()
+                    && !self.GatewayBusy
+                    && self.PasteUntil.is_none_or(|Until| Instant::now() >= Until) =>
             {
-                let value = std::mem::take(&mut self.gatewaySecret.value);
-                if value.is_empty() || value.trim() != value {
-                    return Err(Failure::new("secret.input", "Invalid credential input"));
+                let Value = std::mem::take(&mut self.GatewaySecret.Value);
+                if Value.is_empty() || Value.trim() != Value {
+                    return Err(Failure::New("Secret.Input", "Invalid credential input"));
                 }
-                self.gatewayBusy = true;
-                self.dialog = Dialog::Gateway;
-                self.gatewayView = None;
-                self.notice = self.locale.t(M::GatewayPending);
-                self.spawn(Request::GatewaySecret, Command::Gateway(GatewayCommand{operation:GatewayOperation::CredentialsWrite,input:json!({
-                    "secretRef":self.gatewaySecret.reference,"operationId":self.gatewaySecret.operation,"expectedRevision":self.gatewaySecret.expected,"value":value
+                self.GatewayBusy = true;
+                self.Dialog = Dialog::Gateway;
+                self.GatewayView = None;
+                self.Notice = self.Locale.T(M::GatewayPending);
+                self.Spawn(Request::GatewaySecret, Command::Gateway(GatewayCommand{Operation:GatewayOperation::CredentialsWrite,Input:json!({
+                    "SecretRef":self.GatewaySecret.Reference,"OperationId":self.GatewaySecret.Operation,"ExpectedRevision":self.GatewaySecret.Expected,"Value":Value
                 })}));
             }
-            KeyCode::Char(character) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
-                self.gatewaySecret.insert(&character.to_string())?
+            KeyCode::Char(Character) if !Key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.GatewaySecret.Insert(&Character.to_string())?
             }
             _ => {}
         }
@@ -164,41 +173,41 @@ impl App {
 mod Tests {
     use super::*;
     #[tokio::test]
-    async fn credentialModalNeverChangesOrPersistsTheComposerAndClearsOnCancel() {
-        let temp = tempfile::tempdir().unwrap();
-        let token = temp.path().join("token");
-        crate::Durable::ReplaceFile(&token, b"fixture").unwrap();
-        let client = ClientPort::remote("http://127.0.0.1:1", &token)
+    async fn CredentialModalNeverChangesOrPersistsTheComposerAndClearsOnCancel() {
+        let Temp = tempfile::tempdir().unwrap();
+        let Token = Temp.path().join("token");
+        crate::Durable::ReplaceFile(&Token, b"Fixture").unwrap();
+        let Client = ClientPort::ConnectRemote("http://127.0.0.1:1", &Token)
             .await
             .unwrap();
-        let mut app = App::newIn(
-            client,
+        let mut App = App::NewIn(
+            Client,
             "en",
-            "test",
-            "fixture",
-            Keys::load(None).unwrap(),
-            temp.path().join("drafts"),
+            "Test",
+            "Fixture",
+            Keys::Load(None).unwrap(),
+            Temp.path().join("drafts"),
             None,
         )
         .unwrap();
-        app.gatewayTextCommand("/credential set managed:test 0 stable-operation")
+        App.GatewayTextCommand("/credential Set managed:test 0 stable-operation")
             .unwrap();
-        app.secretPaste("private-value-never-drafted").unwrap();
-        app.key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE))
+        App.SecretPaste("private-value-never-drafted").unwrap();
+        App.Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE))
             .unwrap();
-        app.persist().unwrap();
-        assert!(app.editor.buffer.text.is_empty());
-        assert!(app.draft.History.is_empty());
+        App.Persist().unwrap();
+        assert!(App.Editor.Buffer.Text.is_empty());
+        assert!(App.Draft.History.is_empty());
         assert!(
-            !serde_json::to_string(&app.draft)
+            !serde_json::to_string(&App.Draft)
                 .unwrap()
                 .contains("private-value")
         );
-        app.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE))
+        App.Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE))
             .unwrap();
-        assert!(app.gatewaySecret.value.is_empty());
-        assert!(matches!(app.dialog, Dialog::None));
-        assert_eq!(app.gatewaySecret.operation, "stable-operation");
-        assert!(app.secretPaste("bad\nvalue").is_err());
+        assert!(App.GatewaySecret.Value.is_empty());
+        assert!(matches!(App.Dialog, Dialog::None));
+        assert_eq!(App.GatewaySecret.Operation, "stable-operation");
+        assert!(App.SecretPaste("bad\nvalue").is_err());
     }
 }

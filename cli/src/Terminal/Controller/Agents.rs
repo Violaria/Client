@@ -1,186 +1,186 @@
 use super::*;
 use crate::{
-    Agents::{AgentSubmission, directory},
+    Agents::{AgentSubmission, Directory},
     Ports::{AgentCommand, AgentMutation},
 };
 impl App {
-    pub(super) fn agentPending(&self, session: &str) -> Result<bool> {
-        Ok(AgentSubmission::open(&directory()?, &self.scope, session)?
-            .pending()?
+    pub(super) fn AgentPending(&self, Session: &str) -> Result<bool> {
+        Ok(AgentSubmission::Open(&Directory()?, &self.Scope, Session)?
+            .Pending()?
             .is_some())
     }
-    pub(super) fn agentQuery(&mut self, operation: AgentCommand) {
-        self.dialog = Dialog::Agents;
-        self.dialogScroll = 0;
-        self.agentQuery = if matches!(operation, AgentCommand::Approve { .. }) {
+    pub(super) fn AgentQuery(&mut self, Operation: AgentCommand) {
+        self.Dialog = Dialog::Agents;
+        self.DialogScroll = 0;
+        self.AgentQuery = if matches!(Operation, AgentCommand::Approve { .. }) {
             None
         } else {
-            Some(operation.clone())
+            Some(Operation.clone())
         };
-        if let Some(session) = &self.session {
-            self.spawn(
-                Request::Agents(session.clone()),
-                Command::Agent(Box::new(operation)),
+        if let Some(Session) = &self.Session {
+            self.Spawn(
+                Request::Agents(Session.clone()),
+                Command::Agent(Box::new(Operation)),
             );
         }
     }
-    pub(super) fn refreshAgents(&mut self) {
-        if !self.jobs.is_empty() || !matches!(self.dialog, Dialog::Agents) {
+    pub(super) fn RefreshAgents(&mut self) {
+        if !self.Jobs.is_empty() || !matches!(self.Dialog, Dialog::Agents) {
             return;
         }
-        if let (Some(session), Some(query)) = (self.session.clone(), self.agentQuery.clone()) {
-            self.spawn(Request::Agents(session), Command::Agent(Box::new(query)));
+        if let (Some(Session), Some(Query)) = (self.Session.clone(), self.AgentQuery.clone()) {
+            self.Spawn(Request::Agents(Session), Command::Agent(Box::new(Query)));
         }
     }
-    pub(super) fn mutateAgent(&mut self, mutation: Option<AgentMutation>) -> Result<()> {
-        let session = self
-            .session
+    pub(super) fn MutateAgent(&mut self, Mutation: Option<AgentMutation>) -> Result<()> {
+        let Session = self
+            .Session
             .clone()
-            .ok_or_else(|| Failure::new("argument.session", "Select a Session"))?;
-        self.persist()?;
-        let submission = AgentSubmission::open(&directory()?, &self.scope, &session)?;
-        let original = mutation.as_ref().map(|_| self.editor.buffer.text.clone());
-        let pending = if let Some(request) = mutation {
-            submission.prepare(request, None)?
+            .ok_or_else(|| Failure::New("Argument.Session", "Select a Session"))?;
+        self.Persist()?;
+        let Submission = AgentSubmission::Open(&Directory()?, &self.Scope, &Session)?;
+        let Original = Mutation.as_ref().map(|_| self.Editor.Buffer.Text.clone());
+        let Pending = if let Some(Request) = Mutation {
+            Submission.Prepare(Request, None)?
         } else {
-            submission
-                .pending()?
-                .ok_or_else(|| Failure::new("submission.empty", "No pending Agent operation"))?
+            Submission
+                .Pending()?
+                .ok_or_else(|| Failure::New("Submission.Empty", "No pending Agent operation"))?
         };
-        self.pending = true;
-        let client = self.client.clone();
-        self.jobs.spawn(async move {
+        self.Pending = true;
+        let Client = self.Client.clone();
+        self.Jobs.spawn(async move {
             Reply {
-                request: Request::AgentChanged(session, original),
-                result: submission.submit(&client, &pending).await,
+                Request: Request::AgentChanged(Session, Original),
+                Result: Submission.Submit(&Client, &Pending).await,
             }
         });
         Ok(())
     }
-    pub(super) fn agentReply(&mut self, request: Request, value: Value) -> Result<()> {
-        match request {
-            Request::Agents(session) if self.session.as_deref() == Some(&session) => {
-                self.agentView = Some(value)
+    pub(super) fn AgentReply(&mut self, Request: Request, Value: Value) -> Result<()> {
+        match Request {
+            Request::Agents(Session) if self.Session.as_deref() == Some(&Session) => {
+                self.AgentView = Some(Value)
             }
-            Request::AgentChanged(session, original)
-                if self.session.as_deref() == Some(&session) =>
+            Request::AgentChanged(Session, Original)
+                if self.Session.as_deref() == Some(&Session) =>
             {
-                if original.as_deref() == Some(self.editor.buffer.text.as_str()) {
-                    self.editor.replace(String::new());
-                    self.persist()?;
+                if Original.as_deref() == Some(self.Editor.Buffer.Text.as_str()) {
+                    self.Editor.Replace(String::new());
+                    self.Persist()?;
                 }
-                self.agentView = Some(value);
-                self.dialog = Dialog::Agents;
-                self.dialogScroll = 0;
-                self.agentQuery = Some(AgentCommand::List { session });
+                self.AgentView = Some(Value);
+                self.Dialog = Dialog::Agents;
+                self.DialogScroll = 0;
+                self.AgentQuery = Some(AgentCommand::List { Session });
             }
             _ => {}
         }
         Ok(())
     }
-    pub(super) fn agentTextCommand(&mut self, text: &str) -> Result<bool> {
-        let args: Vec<_> = text.split_whitespace().collect();
-        let Some(("/agent", args)) = args.split_first().map(|(noun, rest)| (*noun, rest)) else {
+    pub(super) fn AgentTextCommand(&mut self, Text: &str) -> Result<bool> {
+        let Args: Vec<_> = Text.split_whitespace().collect();
+        let Some(("/agent", Args)) = Args.split_first().map(|(Noun, Rest)| (*Noun, Rest)) else {
             return Ok(false);
         };
-        let session = self
-            .session
+        let Session = self
+            .Session
             .clone()
-            .ok_or_else(|| Failure::new("argument.session", "Select a Session"))?;
-        let cursor = |after: Option<&&str>| {
-            after.map_or(Ok(0), |after| {
-                after
+            .ok_or_else(|| Failure::New("Argument.Session", "Select a Session"))?;
+        let Cursor = |After: Option<&&str>| {
+            After.map_or(Ok(0), |After| {
+                After
                     .parse()
-                    .map_err(|_| Failure::new("argument.cursor", "Invalid cursor"))
+                    .map_err(|_| Failure::New("Argument.Cursor", "Invalid cursor"))
             })
         };
-        let query = match args {
-            ["list"] => AgentCommand::List { session },
-            ["get", agent] => AgentCommand::Get {
-                session,
-                agent: (*agent).into(),
+        let Query = match Args {
+            ["List"] => AgentCommand::List { Session },
+            ["Get", Agent] => AgentCommand::Get {
+                Session,
+                Agent: (*Agent).into(),
             },
-            ["activities", agent, execution] | ["activities", agent, execution, _] => {
+            ["Activities", Agent, Execution] | ["Activities", Agent, Execution, _] => {
                 AgentCommand::Activities {
-                    session,
-                    agent: (*agent).into(),
-                    execution: (*execution).into(),
-                    after: cursor(args.get(3))?,
+                    Session,
+                    Agent: (*Agent).into(),
+                    Execution: (*Execution).into(),
+                    After: Cursor(Args.get(3))?,
                 }
             }
-            ["executions", agent] | ["executions", agent, _] => AgentCommand::Executions {
-                session,
-                agent: (*agent).into(),
-                after: cursor(args.get(2))?,
+            ["Executions", Agent] | ["Executions", Agent, _] => AgentCommand::Executions {
+                Session,
+                Agent: (*Agent).into(),
+                After: Cursor(Args.get(2))?,
             },
-            ["inbox", agent] | ["inbox", agent, _] => AgentCommand::Inbox {
-                session,
-                agent: (*agent).into(),
-                after: cursor(args.get(2))?,
+            ["Inbox", Agent] | ["Inbox", Agent, _] => AgentCommand::Inbox {
+                Session,
+                Agent: (*Agent).into(),
+                After: Cursor(Args.get(2))?,
             },
-            ["transcript", agent, execution] | ["transcript", agent, execution, _] => {
+            ["Transcript", Agent, Execution] | ["Transcript", Agent, Execution, _] => {
                 AgentCommand::Transcript {
-                    session,
-                    agent: (*agent).into(),
-                    execution: (*execution).into(),
-                    after: cursor(args.get(3))?,
+                    Session,
+                    Agent: (*Agent).into(),
+                    Execution: (*Execution).into(),
+                    After: Cursor(Args.get(3))?,
                 }
             }
-            ["decide", agent, execution, id, decision, ..] if args.len() <= 6 => {
+            ["Decide", Agent, Execution, Id, Decision, ..] if Args.len() <= 6 => {
                 AgentCommand::Approve {
-                    session,
-                    agent: (*agent).into(),
-                    execution: (*execution).into(),
-                    id: (*id).into(),
-                    request: ArmillaryProtocol::ApprovalDecision {
-                        decision: (*decision).into(),
-                        previewDigest: args.get(5).map(|digest| (*digest).into()),
-                        remember: None,
-                        answers: None,
+                    Session,
+                    Agent: (*Agent).into(),
+                    Execution: (*Execution).into(),
+                    Id: (*Id).into(),
+                    Request: ArmillaryProtocol::ApprovalDecision {
+                        Decision: (*Decision).into(),
+                        PreviewDigest: Args.get(5).map(|Digest| (*Digest).into()),
+                        Remember: None,
+                        Answers: None,
                     },
                 }
             }
             _ => {
-                self.agentMutationCommand(text, args)?;
+                self.AgentMutationCommand(Text, Args)?;
                 return Ok(true);
             }
         };
-        self.agentQuery(query);
-        self.consumeCommand(text)?;
+        self.AgentQuery(Query);
+        self.ConsumeCommand(Text)?;
         Ok(true)
     }
-    fn agentMutationCommand(&mut self, text: &str, args: &[&str]) -> Result<()> {
-        let mutation = match args {
-            ["start", ..] if args.len() > 1 => Some(crate::Agents::mutation(
-                "start",
+    fn AgentMutationCommand(&mut self, Text: &str, Args: &[&str]) -> Result<()> {
+        let Mutation = match Args {
+            ["Start", ..] if Args.len() > 1 => Some(crate::Agents::Mutation(
+                "Start",
                 "",
                 "",
-                remainder(text, &["/agent", "start"]).as_bytes(),
+                Remainder(Text, &["/agent", "Start"]).as_bytes(),
             )?),
-            [verb @ ("continue" | "send"), agent, ..] if args.len() > 2 => {
-                Some(crate::Agents::mutation(
-                    verb,
-                    agent,
+            [Verb @ ("Continue" | "Send"), Agent, ..] if Args.len() > 2 => {
+                Some(crate::Agents::Mutation(
+                    Verb,
+                    Agent,
                     "",
-                    remainder(text, &["/agent", *verb, *agent]).as_bytes(),
+                    Remainder(Text, &["/agent", *Verb, *Agent]).as_bytes(),
                 )?)
             }
-            ["stop", agent] => Some(AgentMutation::Stop {
-                agent: (*agent).into(),
+            ["Stop", Agent] => Some(AgentMutation::Stop {
+                Agent: (*Agent).into(),
             }),
-            ["recover", agent, execution] => Some(AgentMutation::Recover {
-                agent: (*agent).into(),
-                execution: (*execution).into(),
+            ["Recover", Agent, Execution] => Some(AgentMutation::Recover {
+                Agent: (*Agent).into(),
+                Execution: (*Execution).into(),
             }),
-            ["reconcile", agent, execution, ..] if args.len() > 3 => Some(crate::Agents::mutation(
-                "reconcile",
-                agent,
-                execution,
-                remainder(text, &["/agent", "reconcile", *agent, *execution]).as_bytes(),
+            ["Reconcile", Agent, Execution, ..] if Args.len() > 3 => Some(crate::Agents::Mutation(
+                "Reconcile",
+                Agent,
+                Execution,
+                Remainder(Text, &["/agent", "Reconcile", *Agent, *Execution]).as_bytes(),
             )?),
-            ["retry"] => None,
-            _ => return Err(Failure::new("argument.command", "Invalid Agent command")),
+            ["Retry"] => None,
+            _ => return Err(Failure::New("Argument.Command", "Invalid Agent command")),
         };
-        self.mutateAgent(mutation)
+        self.MutateAgent(Mutation)
     }
 }

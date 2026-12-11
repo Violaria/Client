@@ -1,4 +1,4 @@
-use super::Submission::{DurableSubmission, SubmissionRequest, stateDirectory};
+use super::Submission::{DurableSubmission, StateDirectory, SubmissionRequest};
 use crate::{
     Gateway,
     Ports::{ClientPort, Command, ConfigCommand, GatewayCommand},
@@ -9,270 +9,340 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
 
-fn gatewayKind(kind: &str) -> bool {
+fn GatewayKind(Kind: &str) -> bool {
     GatewayConfigurationKinds
         .iter()
-        .any(|(name, _)| *name == kind)
+        .any(|(Name, _)| *Name == Kind)
 }
 
-fn schema(kind: &str) -> Result<&'static str> {
+fn Schema(Kind: &str) -> Result<&'static str> {
     ConfigurationKinds
         .iter()
         .chain(GatewayConfigurationKinds)
-        .find_map(|(name, schema)| (*name == kind).then_some(*schema))
-        .ok_or_else(|| Failure::new("config.kind", "Unknown configuration kind"))
+        .find_map(|(Name, Schema)| (*Name == Kind).then_some(*Schema))
+        .ok_or_else(|| Failure::New("Config.Kind", "Unknown configuration kind"))
 }
 
-fn checked(kind: &str, value: &Value) -> Result<()> {
-    ArmillaryProtocol::ValidateDocument(schema(kind)?, value)
-        .map_err(|error| Failure::new("config.input", error))
+fn Checked(Kind: &str, Value: &Value) -> Result<()> {
+    ArmillaryProtocol::ValidateDocument(Schema(Kind)?, Value)
+        .map_err(|Error| Failure::New("Config.Input", Error))
 }
 
-fn unwrapGateway(kind: &str, response: Value) -> Result<Value> {
-    if response["kind"] != kind {
-        return Err(Failure::new(
-            "protocol.identity",
+fn UnwrapGateway(Kind: &str, Response: Value) -> Result<Value> {
+    if Response["Kind"] != Kind {
+        return Err(Failure::New(
+            "Protocol.Identity",
             "Configuration belongs to another kind",
         ));
     }
-    let value = response["value"].clone();
-    checked(kind, &value)?;
-    Ok(value)
+    let Value = Response["Value"].clone();
+    Checked(Kind, &Value)?;
+    Ok(Value)
 }
 
-async fn read(port: &ClientPort, kind: &str, id: &str, revision: u64) -> Result<Value> {
-    let value = if gatewayKind(kind) {
-        unwrapGateway(
-            kind,
-            port.request(Command::Gateway(Gateway::get(kind, id, revision)?))
+async fn Read(Port: &ClientPort, Kind: &str, Id: &str, Revision: u64) -> Result<Value> {
+    let Value = if GatewayKind(Kind) {
+        UnwrapGateway(
+            Kind,
+            Port.Request(Command::Gateway(Gateway::Get(Kind, Id, Revision)?))
                 .await?,
         )?
     } else {
-        port.request(Command::Config(ConfigCommand::Get {
-            kind: kind.into(),
-            id: id.into(),
-            revision,
+        Port.Request(Command::Config(ConfigCommand::Get {
+            Kind: Kind.into(),
+            Id: Id.into(),
+            Revision,
         }))
         .await?
     };
-    checked(kind, &value)?;
-    let root = (kind == "recipes")
-        .then(|| id.strip_suffix("@root"))
+    Checked(Kind, &Value)?;
+    let Root = (Kind == "Recipes")
+        .then(|| Id.strip_suffix("@root"))
         .flatten();
-    if (value["id"] != id && !root.is_some_and(|name| value["id"] == name))
-        || value["revision"] != revision
+    if (Value["Id"] != Id && !Root.is_some_and(|Name| Value["Id"] == Name))
+        || Value["Revision"] != Revision
     {
-        return Err(Failure::new(
-            "protocol.identity",
+        return Err(Failure::New(
+            "Protocol.Identity",
             "Configuration returned a different revision",
         ));
     }
-    Ok(value)
+    Ok(Value)
 }
 
-async fn revisions(port: &ClientPort, kind: &str) -> Result<Vec<Value>> {
-    schema(kind)?;
-    if !gatewayKind(kind) {
-        let page = port
-            .request(Command::Config(ConfigCommand::List(kind.into())))
+async fn Revisions(Port: &ClientPort, Kind: &str) -> Result<Vec<Value>> {
+    Schema(Kind)?;
+    if !GatewayKind(Kind) {
+        let Page = Port
+            .Request(Command::Config(ConfigCommand::List(Kind.into())))
             .await?;
-        let documents = page.as_array().ok_or_else(|| {
-            Failure::new("protocol.invalid", "Configuration list requires an array")
+        let Documents = Page.as_array().ok_or_else(|| {
+            Failure::New("Protocol.Invalid", "Configuration list requires an array")
         })?;
-        for document in documents {
-            checked(kind, document)?;
+        for Document in Documents {
+            Checked(Kind, Document)?;
         }
-        return Ok(documents.clone());
+        return Ok(Documents.clone());
     }
-    let mut documents = Vec::new();
-    let mut cursor: Option<String> = None;
+    let mut Documents = Vec::new();
+    let mut Cursor: Option<String> = None;
     loop {
-        let page = port
-            .request(Command::Gateway(Gateway::list(
-                kind,
+        let Page = Port
+            .Request(Command::Gateway(Gateway::List(
+                Kind,
                 200,
-                cursor.as_deref(),
+                Cursor.as_deref(),
             )?))
             .await?;
-        ArmillaryProtocol::ValidateDocument("GatewayConfigPage", &page)
-            .map_err(|error| Failure::new("protocol.invalid", error))?;
-        for item in page["items"].as_array().expect("validated gateway page") {
-            documents.push(unwrapGateway(kind, item.clone())?);
+        ArmillaryProtocol::ValidateDocument("GatewayConfigPage", &Page)
+            .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+        for Item in Page["Items"].as_array().expect("validated gateway page") {
+            Documents.push(UnwrapGateway(Kind, Item.clone())?);
         }
-        let Some(next) = page["nextId"].as_str() else {
-            return Ok(documents);
+        let Some(Next) = Page["NextId"].as_str() else {
+            return Ok(Documents);
         };
-        if cursor.as_deref().is_some_and(|before| before >= next) {
-            return Err(Failure::new(
-                "protocol.identity",
+        if Cursor.as_deref().is_some_and(|Before| Before >= Next) {
+            return Err(Failure::New(
+                "Protocol.Identity",
                 "Configuration cursor did not advance",
             ));
         }
-        cursor = Some(next.to_owned());
+        Cursor = Some(Next.to_owned());
     }
 }
 
-pub async fn list(port: &ClientPort, kind: &str, history: bool) -> Result<Value> {
-    let mut documents = revisions(port, kind).await?;
-    if history && gatewayKind(kind) {
-        let latest = documents.clone();
-        for document in latest {
-            let id = document["id"].as_str().expect("validated identity");
-            for revision in 1..document["revision"].as_u64().expect("validated revision") {
-                documents.push(read(port, kind, id, revision).await?);
+pub async fn List(Port: &ClientPort, Kind: &str, History: bool) -> Result<Value> {
+    let mut Documents = Revisions(Port, Kind).await?;
+    if History && GatewayKind(Kind) {
+        let Latest = Documents.clone();
+        for Document in Latest {
+            let Id = Document["Id"].as_str().expect("validated identity");
+            for Revision in 1..Document["Revision"].as_u64().expect("validated revision") {
+                Documents.push(Read(Port, Kind, Id, Revision).await?);
             }
         }
     }
-    documents.sort_by(|left, right| {
-        left["id"]
+    Documents.sort_by(|Left, Right| {
+        Left["Id"]
             .as_str()
-            .cmp(&right["id"].as_str())
-            .then_with(|| right["revision"].as_u64().cmp(&left["revision"].as_u64()))
+            .cmp(&Right["Id"].as_str())
+            .then_with(|| Right["Revision"].as_u64().cmp(&Left["Revision"].as_u64()))
     });
-    if history {
-        return Ok(json!(documents));
+    if History {
+        return Ok(json!(Documents));
     }
-    let mut latest: BTreeMap<String, Value> = BTreeMap::new();
-    for document in documents {
-        let id = document["id"]
+    let mut Latest: BTreeMap<String, Value> = BTreeMap::new();
+    for Document in Documents {
+        let Id = Document["Id"]
             .as_str()
             .expect("validated identity")
             .to_owned();
-        latest.entry(id).or_insert(document);
+        Latest.entry(Id).or_insert(Document);
     }
-    Ok(json!(latest.into_values().collect::<Vec<_>>()))
+    Ok(json!(Latest.into_values().collect::<Vec<_>>()))
 }
 
-pub async fn get(port: &ClientPort, kind: &str, id: &str, revision: Option<u64>) -> Result<Value> {
-    if let Some(revision) = revision {
-        return read(port, kind, id, revision).await;
+/// The newest revision of each instance.
+pub async fn Instances(Port: &ClientPort) -> Result<Vec<Value>> {
+    Ok(List(Port, "Instances", false)
+        .await?
+        .as_array()
+        .cloned()
+        .unwrap_or_default())
+}
+/// How an instance is written where its driver tells it apart: `Driver/Name`.
+pub fn QualifiedName(Instance: &Value) -> String {
+    format!(
+        "{}/{}",
+        Instance["Driver"].as_str().unwrap_or_default(),
+        InstanceName(Instance)
+    )
+}
+/// The name of an instance: its display name, or its ID when it has none.
+pub fn InstanceName(Instance: &Value) -> &str {
+    Instance["DisplayName"]
+        .as_str()
+        .filter(|Name| !Name.is_empty())
+        .or_else(|| Instance["Id"].as_str())
+        .unwrap_or_default()
+}
+/// The instance an argument names: its ID, `Driver/Name`, or a name only one instance has.
+/// The text before the first `/` counts as a driver only when an instance uses that driver.
+pub fn NamedInstance<'a>(Instances: &'a [Value], Argument: &str) -> Result<&'a Value> {
+    if let Some(Instance) = Instances.iter().find(|Instance| Instance["Id"] == Argument) {
+        return Ok(Instance);
     }
-    let documents = revisions(port, kind).await?;
-    let latest = |key: &str| {
-        documents
+    let Qualified = Argument.split_once('/').filter(|(Driver, _)| {
+        Instances
             .iter()
-            .filter(|value| value["id"] == key)
-            .max_by_key(|value| value["revision"].as_u64())
+            .any(|Instance| Instance["Driver"] == *Driver)
+    });
+    let Matches: Vec<&Value> = Instances
+        .iter()
+        .filter(|Instance| match Qualified {
+            Some((Driver, Name)) => Instance["Driver"] == Driver && InstanceName(Instance) == Name,
+            None => InstanceName(Instance) == Argument,
+        })
+        .collect();
+    match Matches.as_slice() {
+        [Instance] => Ok(Instance),
+        [] => {
+            let mut Fault = Failure::New("Instance.NotFound", "No instance has this ID or name");
+            Fault.Params["Instance"] = json!(Argument);
+            Err(Fault)
+        }
+        _ => {
+            let mut Fault = Failure::New("Instance.Ambiguous", "Several instances use this name");
+            Fault.Params["Instances"] = json!(
+                Matches
+                    .iter()
+                    .map(|Instance| QualifiedName(Instance))
+                    .collect::<Vec<_>>()
+            );
+            Err(Fault)
+        }
+    }
+}
+pub async fn Get(Port: &ClientPort, Kind: &str, Id: &str, Revision: Option<u64>) -> Result<Value> {
+    if Kind == "Instances" {
+        let Instances = Instances(Port).await?;
+        let Instance = NamedInstance(&Instances, Id)?;
+        let Id = Instance["Id"].as_str().expect("validated identity");
+        return match Revision {
+            Some(Revision) => Read(Port, Kind, Id, Revision).await,
+            None => Ok(Instance.clone()),
+        };
+    }
+    if let Some(Revision) = Revision {
+        return Read(Port, Kind, Id, Revision).await;
+    }
+    let Documents = Revisions(Port, Kind).await?;
+    let Latest = |Key: &str| {
+        Documents
+            .iter()
+            .filter(|Value| Value["Id"] == Key)
+            .max_by_key(|Value| Value["Revision"].as_u64())
     };
-    if let Some(value) = latest(id) {
-        return Ok(value.clone());
+    if let Some(Value) = Latest(Id) {
+        return Ok(Value.clone());
     }
     // Only the Host can confirm that a bare ID owns this alias.
-    if kind == "recipes"
-        && let Some(family) = id.strip_suffix("@root")
-        && let Some(value) = latest(family)
+    if Kind == "Recipes"
+        && let Some(Family) = Id.strip_suffix("@root")
+        && let Some(Value) = Latest(Family)
     {
-        return read(
-            port,
-            kind,
-            id,
-            value["revision"].as_u64().expect("validated revision"),
+        return Read(
+            Port,
+            Kind,
+            Id,
+            Value["Revision"].as_u64().expect("validated revision"),
         )
         .await;
     }
-    Err(Failure::new(
-        "config.notFound",
+    Err(Failure::New(
+        "Config.NotFound",
         "Configuration does not exist",
     ))
 }
 
 // Keep the former research journal's payload and location so its unresolved intents recover here.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 struct Publication {
-    kind: String,
-    expected: u64,
-    body: Value,
+    Kind: String,
+    Expected: u64,
+    Body: Value,
 }
 impl Publication {
-    fn matchesBody(&self, actual: &Value) -> bool {
-        if self.body == *actual {
+    fn MatchesBody(&self, Actual: &Value) -> bool {
+        if self.Body == *Actual {
             return true;
         }
-        crate::PromptLanguages::folded(&self.kind, &self.body).0
-            == crate::PromptLanguages::folded(&self.kind, actual).0
+        crate::PromptLanguages::Folded(&self.Kind, &self.Body).0
+            == crate::PromptLanguages::Folded(&self.Kind, Actual).0
     }
 
-    async fn fromFile(port: &ClientPort, kind: &str, path: &str) -> Result<Self> {
-        let mut body = Gateway::readConfiguration(path)?;
-        if kind == "recipeFamilies" && body.get("revision").is_none() {
-            let id = body["id"]
+    async fn FromFile(Port: &ClientPort, Kind: &str, Path: &str) -> Result<Self> {
+        let mut Body = Gateway::ReadConfiguration(Path)?;
+        if Kind == "RecipeFamilies" && Body.get("Revision").is_none() {
+            let Id = Body["Id"]
                 .as_str()
-                .ok_or_else(|| Failure::new("config.input", "Recipe family requires an id"))?;
-            let current = match get(port, kind, id, None).await {
-                Ok(saved) => {
-                    if let Some(fields) = saved.as_object() {
-                        let mut existing = fields.clone();
-                        existing.remove("revision");
-                        if body.as_object() == Some(&existing) {
+                .ok_or_else(|| Failure::New("Config.Input", "Recipe family requires an id"))?;
+            let Current = match Get(Port, Kind, Id, None).await {
+                Ok(Saved) => {
+                    if let Some(Fields) = Saved.as_object() {
+                        let mut Existing = Fields.clone();
+                        Existing.remove("Revision");
+                        if Body.as_object() == Some(&Existing) {
                             return Ok(Self {
-                                kind: kind.into(),
-                                expected: saved["revision"].as_u64().expect("validated revision")
+                                Kind: Kind.into(),
+                                Expected: Saved["Revision"].as_u64().expect("validated revision")
                                     - 1,
-                                body: saved,
+                                Body: Saved,
                             });
                         }
                     }
-                    saved["revision"].as_u64().expect("validated revision")
+                    Saved["Revision"].as_u64().expect("validated revision")
                 }
-                Err(error) if error.code == "config.notFound" => 0,
-                Err(error) => return Err(error),
+                Err(Error) if Error.Code == "Config.NotFound" => 0,
+                Err(Error) => return Err(Error),
             };
-            body["revision"] = json!(
-                current
+            Body["Revision"] = json!(
+                Current
                     .checked_add(1)
-                    .ok_or_else(|| Failure::new("config.input", "Revision overflow"))?
+                    .ok_or_else(|| Failure::New("Config.Input", "Revision overflow"))?
             );
         }
-        let expected = body["revision"]
+        let Expected = Body["Revision"]
             .as_u64()
-            .and_then(|number| number.checked_sub(1))
+            .and_then(|Number| Number.checked_sub(1))
             .ok_or_else(|| {
-                Failure::new("config.input", "Configuration needs a positive revision")
+                Failure::New("Config.Input", "Configuration needs a positive revision")
             })?;
         Ok(Self {
-            kind: kind.into(),
-            expected,
-            body,
+            Kind: Kind.into(),
+            Expected,
+            Body,
         })
     }
 }
 impl SubmissionRequest for Publication {
-    const SCHEMA: &'static str = "GatewayPublishRequest";
-    const RECEIPT: &'static str = "GatewayConfiguration";
-    fn command(&self, _session: String, key: String) -> Command {
-        if gatewayKind(&self.kind) {
+    const Schema: &'static str = "GatewayPublishRequest";
+    const Receipt: &'static str = "GatewayConfiguration";
+    fn Command(&self, _Session: String, Key: String) -> Command {
+        if GatewayKind(&self.Kind) {
             Command::Gateway(GatewayCommand {
-                operation: crate::Registry::GatewayOperation::ConfigurationsPublish,
-                input: json!({"expectedRevision":self.expected,"operationId":key,"configuration":{"kind":self.kind,"value":self.body}}),
+                Operation: crate::Registry::GatewayOperation::ConfigurationsPublish,
+                Input: json!({"ExpectedRevision":self.Expected,"OperationId":Key,"Configuration":{"Kind":self.Kind,"Value":self.Body}}),
             })
         } else {
             Command::Config(ConfigCommand::Publish {
-                kind: self.kind.clone(),
-                expected: self.expected,
-                body: self.body.clone(),
+                Kind: self.Kind.clone(),
+                Expected: self.Expected,
+                Body: self.Body.clone(),
             })
         }
     }
-    fn validateRequest(&self) -> Result<()> {
-        checked(&self.kind, &self.body)?;
-        if self.expected.checked_add(1) != self.body["revision"].as_u64() {
-            return Err(Failure::new(
-                "config.input",
+    fn ValidateRequest(&self) -> Result<()> {
+        Checked(&self.Kind, &self.Body)?;
+        if self.Expected.checked_add(1) != self.Body["Revision"].as_u64() {
+            return Err(Failure::New(
+                "Config.Input",
                 "Publication does not follow its expected revision",
             ));
         }
         Ok(())
     }
-    fn customReceipt(&self, value: &Value, _session: &str) -> Result<bool> {
-        let actual = if gatewayKind(&self.kind) {
-            unwrapGateway(&self.kind, value.clone())?
+    fn CustomReceipt(&self, Value: &Value, _Session: &str) -> Result<bool> {
+        let Actual = if GatewayKind(&self.Kind) {
+            UnwrapGateway(&self.Kind, Value.clone())?
         } else {
-            value.clone()
+            Value.clone()
         };
-        if !self.matchesBody(&actual) {
-            return Err(Failure::new(
-                "config.revisionConflict",
+        if !self.MatchesBody(&Actual) {
+            return Err(Failure::New(
+                "Config.RevisionConflict",
                 "Published content differs from the saved document",
             ));
         }
@@ -280,67 +350,115 @@ impl SubmissionRequest for Publication {
     }
 }
 
-fn journal(scope: &str, directory: &Path) -> Result<DurableSubmission<Publication>> {
-    DurableSubmission::open(&directory.join("publication"), scope, "config")
+fn Journal(Scope: &str, Directory: &Path) -> Result<DurableSubmission<Publication>> {
+    DurableSubmission::Open(&Directory.join("publication"), Scope, "Config")
 }
 
-pub fn pending(scope: &str) -> Result<Value> {
-    pendingIn(scope, &stateDirectory()?.join("research"))
+pub fn Pending(Scope: &str) -> Result<Value> {
+    PendingIn(Scope, &StateDirectory()?.join("research"))
 }
 
-pub fn pendingIn(scope: &str, directory: &Path) -> Result<Value> {
-    Ok(json!(journal(scope, directory)?.pending()?))
+pub fn PendingIn(Scope: &str, Directory: &Path) -> Result<Value> {
+    Ok(json!(Journal(Scope, Directory)?.Pending()?))
 }
 
-pub async fn publish(port: &ClientPort, scope: &str, file: Option<(&str, &str)>) -> Result<Value> {
-    publishIn(port, scope, &stateDirectory()?.join("research"), file).await
+pub async fn Publish(Port: &ClientPort, Scope: &str, File: Option<(&str, &str)>) -> Result<Value> {
+    PublishIn(Port, Scope, &StateDirectory()?.join("research"), File).await
 }
 
-pub async fn publishIn(
-    port: &ClientPort,
-    scope: &str,
-    directory: &Path,
-    file: Option<(&str, &str)>,
+pub async fn PublishIn(
+    Port: &ClientPort,
+    Scope: &str,
+    Directory: &Path,
+    File: Option<(&str, &str)>,
 ) -> Result<Value> {
-    let store = journal(scope, directory)?;
-    let pending = match file {
-        Some((kind, path)) => {
-            store.prepare(Publication::fromFile(port, kind, path).await?, None)?
+    let Store = Journal(Scope, Directory)?;
+    let Pending = match File {
+        Some((Kind, Path)) => {
+            Store.Prepare(Publication::FromFile(Port, Kind, Path).await?, None)?
         }
-        None => store
-            .pending()?
-            .ok_or_else(|| Failure::new("submission.empty", "No pending configuration"))?,
+        None => Store
+            .Pending()?
+            .ok_or_else(|| Failure::New("Submission.Empty", "No pending configuration"))?,
     };
-    let request = &pending.request;
-    let id = request.body["id"].as_str().expect("validated identity");
-    let revision = request.body["revision"]
+    let Request = &Pending.Request;
+    let Id = Request.Body["Id"].as_str().expect("validated identity");
+    let Revision = Request.Body["Revision"]
         .as_u64()
         .expect("validated revision");
-    match read(port, &request.kind, id, revision).await {
-        Ok(value) => {
-            store.confirmed()?;
-            if !request.matchesBody(&value) {
-                return Err(Failure::new(
-                    "config.revisionConflict",
+    match Read(Port, &Request.Kind, Id, Revision).await {
+        Ok(Value) => {
+            Store.Confirmed()?;
+            if !Request.MatchesBody(&Value) {
+                return Err(Failure::New(
+                    "Config.RevisionConflict",
                     "The immutable revision contains another document",
                 ));
             }
-            Ok(value)
+            Ok(Value)
         }
-        Err(error)
-            if error.class == ArmillaryProtocol::FaultClass::NotFound
+        Err(Error)
+            if Error.Class == ArmillaryProtocol::FaultClass::NotFound
                 || matches!(
-                    error.code.as_str(),
-                    "config.missing" | "config.notFound" | "gateway.notFound"
+                    Error.Code.as_str(),
+                    "Config.Missing" | "Config.NotFound" | "Gateway.NotFound"
                 ) =>
         {
-            let response = store.submit(port, &pending).await?;
-            if gatewayKind(&request.kind) {
-                unwrapGateway(&request.kind, response)
+            let Response = Store.Submit(Port, &Pending).await?;
+            if GatewayKind(&Request.Kind) {
+                UnwrapGateway(&Request.Kind, Response)
             } else {
-                Ok(response)
+                Ok(Response)
             }
         }
-        Err(error) => Err(error),
+        Err(Error) => Err(Error),
+    }
+}
+
+#[cfg(test)]
+mod InstanceNameTests {
+    use super::*;
+    fn Fixture() -> Vec<Value> {
+        vec![
+            json!({"Id":"9ca764d3-81ff-44d0-917e-9e45b26b711e","Revision":3,"Driver":"vLLM","DisplayName":"Local LLM"}),
+            json!({"Id":"7ccbacbc-0000-4000-8000-000000000001","Revision":1,"Driver":"Seed","DisplayName":"Platform"}),
+            json!({"Id":"7ccbacbc-0000-4000-8000-000000000002","Revision":2,"Driver":"DeepSeek","DisplayName":"Platform"}),
+            json!({"Id":"Provider@Platform","Revision":4,"Driver":"Provider"}),
+        ]
+    }
+    #[test]
+    fn InstancesResolveByIdQualifiedNameAndName() {
+        let Instances = Fixture();
+        let Id = |Argument: &str| {
+            NamedInstance(&Instances, Argument).map(|Instance| Instance["Id"].clone())
+        };
+        assert_eq!(
+            Id("9ca764d3-81ff-44d0-917e-9e45b26b711e").unwrap(),
+            "9ca764d3-81ff-44d0-917e-9e45b26b711e"
+        );
+        assert_eq!(
+            Id("Local LLM").unwrap(),
+            "9ca764d3-81ff-44d0-917e-9e45b26b711e"
+        );
+        assert_eq!(
+            Id("Seed/Platform").unwrap(),
+            "7ccbacbc-0000-4000-8000-000000000001"
+        );
+        assert_eq!(Id("Provider@Platform").unwrap(), "Provider@Platform");
+        assert_eq!(
+            Id("Provider/Provider@Platform").unwrap(),
+            "Provider@Platform"
+        );
+        let Ambiguous = Id("Platform").unwrap_err();
+        assert_eq!(Ambiguous.Code, "Instance.Ambiguous");
+        assert_eq!(
+            Ambiguous.Params["Instances"],
+            json!(["Seed/Platform", "DeepSeek/Platform"])
+        );
+        assert_eq!(Id("vLLM/Other").unwrap_err().Code, "Instance.NotFound");
+        assert_eq!(
+            Id("Unknown/Local LLM").unwrap_err().Code,
+            "Instance.NotFound"
+        );
     }
 }

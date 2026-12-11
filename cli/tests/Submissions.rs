@@ -11,512 +11,512 @@ use std::{
 };
 
 /// The identity a fixture server reports for the key it is sent.
-fn identity() -> serde_json::Value {
-    let access = serde_json::json!({"scopes":[],"grants":{"models":{"kind":"all"},"recipes":{"kind":"all"},"workspaces":{"kind":"all"}}});
-    serde_json::json!({"principal":{"id":"owner","name":"Owner","status":"active","access":access,"createdAt":"2026-11-13T00:00:00Z"},"credential":{"kind":"key","keyId":"fixturekey0001"},"access":access})
+fn Identity() -> serde_json::Value {
+    let Access = serde_json::json!({"Scopes":[],"Grants":{"Models":{"Kind":"All"},"Recipes":{"Kind":"All"},"Workspaces":{"Kind":"All"}}});
+    serde_json::json!({"Principal":{"Id":"owner","Name":"Owner","Status":"Active","Access":Access,"CreatedAt":"2026-11-13T00:00:00Z"},"Credential":{"Kind":"Key","KeyId":"fixturekey0001"},"Access":Access})
 }
 #[test]
-fn controlValuesSurviveExplicitRetryAndDurableIntent() {
-    let snapshot = json!({"runs":[{"id":"run","controls":{"topK":23,"thinking":false}}]});
-    let request = ArmillaryCli::App::Submission::runRequest(
-        "retry".into(),
-        Some("run".into()),
-        Some(&snapshot),
+fn ControlValuesSurviveExplicitRetryAndDurableIntent() {
+    let Snapshot = json!({"Runs":[{"Id":"Run","Controls":{"topK":23,"thinking":false}}]});
+    let Request = ArmillaryCli::App::Submission::RunRequest(
+        "Retry".into(),
+        Some("Run".into()),
+        Some(&Snapshot),
     )
     .unwrap();
-    assert_eq!(json!(request.controls), snapshot["runs"][0]["controls"]);
-    let dir = tempfile::tempdir().unwrap();
-    let state = Submission::open(dir.path(), "host", "session").unwrap();
-    let original = state.prepare(request.clone(), None).unwrap();
-    let mut changed = request;
-    changed.controls = None;
+    assert_eq!(json!(Request.Controls), Snapshot["Runs"][0]["Controls"]);
+    let Dir = tempfile::tempdir().unwrap();
+    let State = Submission::Open(Dir.path(), "Host", "Session").unwrap();
+    let Original = State.Prepare(Request.clone(), None).unwrap();
+    let mut Changed = Request;
+    Changed.Controls = None;
     assert_eq!(
-        state.prepare(changed, None).unwrap_err().code,
-        "submission.pending"
+        State.Prepare(Changed, None).unwrap_err().Code,
+        "Submission.Pending"
     );
-    drop(state);
-    let restored = Submission::open(dir.path(), "host", "session").unwrap();
+    drop(State);
+    let Restored = Submission::Open(Dir.path(), "Host", "Session").unwrap();
     assert_eq!(
-        restored.pending().unwrap().unwrap().request,
-        original.request
+        Restored.Pending().unwrap().unwrap().Request,
+        Original.Request
     );
 }
 
 #[test]
-fn workflowRetryPreservesSelectorAndOriginalInput() {
-    let snapshot = json!({"runs":[{"id":"run","state":"interrupted","workflow":{"workflow":"audit","input":{"source":"original"}}}]});
-    let request = ArmillaryCli::App::Submission::runRequest(
+fn WorkflowRetryPreservesSelectorAndOriginalInput() {
+    let Snapshot = json!({"Runs":[{"Id":"Run","State":"Interrupted","Workflow":{"Workflow":"audit","Input":{"Source":"original"}}}]});
+    let Request = ArmillaryCli::App::Submission::RunRequest(
         "retry note".into(),
-        Some("run".into()),
-        Some(&snapshot),
+        Some("Run".into()),
+        Some(&Snapshot),
     )
     .unwrap();
-    assert_eq!(json!(request.workflow), snapshot["runs"][0]["workflow"]);
-    let temp = tempfile::tempdir().unwrap();
-    let state = Submission::open(temp.path(), "host", "session").unwrap();
-    state.prepare(request.clone(), None).unwrap();
-    let mut changed = request;
-    changed.workflow = None;
+    assert_eq!(json!(Request.Workflow), Snapshot["Runs"][0]["Workflow"]);
+    let Temp = tempfile::tempdir().unwrap();
+    let State = Submission::Open(Temp.path(), "Host", "Session").unwrap();
+    State.Prepare(Request.clone(), None).unwrap();
+    let mut Changed = Request;
+    Changed.Workflow = None;
     assert_eq!(
-        state.prepare(changed, None).unwrap_err().code,
-        "submission.pending"
+        State.Prepare(Changed, None).unwrap_err().Code,
+        "Submission.Pending"
     );
 }
 
 #[test]
-fn durableIntentIsPrivateExclusiveAndCannotBeOverwritten() {
-    let temp = tempfile::tempdir().unwrap();
-    let store = Submission::open(temp.path(), "remote:host", "s").unwrap();
+fn DurableIntentIsPrivateExclusiveAndCannotBeOverwritten() {
+    let Temp = tempfile::tempdir().unwrap();
+    let Store = Submission::Open(Temp.path(), "remote:host", "s").unwrap();
     assert_eq!(
-        Submission::open(temp.path(), "remote:host", "s")
+        Submission::Open(Temp.path(), "remote:host", "s")
             .err()
             .unwrap()
-            .code,
-        "submission.busy"
+            .Code,
+        "Submission.Busy"
     );
-    let request = RunRequest {
-        compactionWindow: None,
-        controls: None,
-        compaction: None,
-        skill: None,
-        workflow: None,
-        input: "original".into(),
-        attemptOf: None,
-        attachments: None,
+    let Request = RunRequest {
+        CompactionWindow: None,
+        Controls: None,
+        Compaction: None,
+        Skill: None,
+        Workflow: None,
+        Input: "Original".into(),
+        AttemptOf: None,
+        Attachments: None,
     };
-    let saved = store.prepare(request.clone(), None).unwrap();
+    let Saved = Store.Prepare(Request.clone(), None).unwrap();
     assert_eq!(
-        store
-            .prepare(request.clone(), Some("different".into()))
+        Store
+            .Prepare(Request.clone(), Some("Different".into()))
             .unwrap_err()
-            .code,
-        "submission.pending"
+            .Code,
+        "Submission.Pending"
     );
-    drop(store);
-    let restarted = Submission::open(temp.path(), "remote:host", "s").unwrap();
-    assert_eq!(restarted.prepare(request, None).unwrap().key, saved.key);
+    drop(Store);
+    let Restarted = Submission::Open(Temp.path(), "remote:host", "s").unwrap();
+    assert_eq!(Restarted.Prepare(Request, None).unwrap().Key, Saved.Key);
     assert!(
-        Submission::open(temp.path(), "local:host", "s")
+        Submission::Open(Temp.path(), "local:host", "s")
             .unwrap()
-            .pending()
+            .Pending()
             .unwrap()
             .is_none()
     );
-    let file = std::fs::read_dir(temp.path())
+    let File = std::fs::read_dir(Temp.path())
         .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .find(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "json")
+        .map(|Entry| Entry.unwrap().path())
+        .find(|Path| {
+            Path.extension()
+                .is_some_and(|Extension| Extension == "Json")
         })
         .unwrap();
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(
-            std::fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+            std::fs::metadata(&File).unwrap().permissions().mode() & 0o777,
             0o600
         );
     }
-    std::fs::write(file, b"broken").unwrap();
-    assert_eq!(restarted.pending().unwrap_err().code, "submission.storage");
+    std::fs::write(File, b"Broken").unwrap();
+    assert_eq!(Restarted.Pending().unwrap_err().Code, "Submission.Storage");
 }
 
 #[test]
-fn newCliProcessRetriesAcceptedRequestWithoutAnotherRun() {
-    requestRecovery("run");
+fn NewCliProcessRetriesAcceptedRequestWithoutAnotherRun() {
+    RequestRecovery("Run");
 }
 #[test]
-fn newCliProcessRetriesQueuedTextWithOriginalPriorityAndIdentity() {
-    requestRecovery("input");
+fn NewCliProcessRetriesQueuedTextWithOriginalPriorityAndIdentity() {
+    RequestRecovery("Input");
 }
 #[test]
-fn newCliProcessRetriesScheduleCreationWithoutDuplicate() {
-    requestRecovery("cron");
+fn NewCliProcessRetriesScheduleCreationWithoutDuplicate() {
+    RequestRecovery("Cron");
 }
 #[test]
-fn newCliProcessRetriesAgentMessageWithOriginalTargetAndKey() {
-    requestRecovery("agent");
+fn NewCliProcessRetriesAgentMessageWithOriginalTargetAndKey() {
+    RequestRecovery("Agent");
 }
 #[test]
-fn acceptedAgentWithFailedOwnerLookupRetainsOriginalIntent() {
-    requestRecovery("agent-start");
+fn AcceptedAgentWithFailedOwnerLookupRetainsOriginalIntent() {
+    RequestRecovery("agent-start");
 }
 #[derive(Clone, Copy)]
 struct RecoveryKind {
-    startAgent: bool,
-    agent: bool,
-    queued: bool,
-    cron: bool,
+    StartAgent: bool,
+    Agent: bool,
+    Queued: bool,
+    Cron: bool,
 }
 struct RecoveryFixture {
-    kind: RecoveryKind,
-    temp: tempfile::TempDir,
-    token: std::path::PathBuf,
-    url: String,
-    path: std::path::PathBuf,
-    calls: Arc<Mutex<Vec<(String, Value)>>>,
-    stop: Arc<std::sync::atomic::AtomicBool>,
-    server: std::thread::JoinHandle<()>,
+    Kind: RecoveryKind,
+    Temp: tempfile::TempDir,
+    Token: std::path::PathBuf,
+    Url: String,
+    Path: std::path::PathBuf,
+    Calls: Arc<Mutex<Vec<(String, Value)>>>,
+    Stop: Arc<std::sync::atomic::AtomicBool>,
+    Server: std::thread::JoinHandle<()>,
 }
 impl RecoveryFixture {
-    fn cli(&self, args: &[&str]) -> std::process::Output {
+    fn Cli(&self, Args: &[&str]) -> std::process::Output {
         std::process::Command::new(TestExecutable::Cli())
             .args([
                 "--server",
-                &self.url,
+                &self.Url,
                 "--keyFile",
-                self.token.to_str().unwrap(),
+                self.Token.to_str().unwrap(),
                 "--json",
             ])
-            .args(args)
-            .env("XDG_STATE_HOME", self.temp.path().join("state"))
-            .env("XDG_CONFIG_HOME", self.temp.path().join("config"))
+            .args(Args)
+            .env("XDG_STATE_HOME", self.Temp.path().join("state"))
+            .env("XDG_CONFIG_HOME", self.Temp.path().join("config"))
             .output()
             .unwrap()
     }
-    fn cronArgs(&self) -> [&str; 5] {
-        ["cron", "create", "s", "--file", self.path.to_str().unwrap()]
+    fn CronArgs(&self) -> [&str; 5] {
+        ["Cron", "Create", "s", "--file", self.Path.to_str().unwrap()]
     }
-    fn startArgs(&self) -> [&str; 5] {
-        ["agent", "start", "s", "--file", self.path.to_str().unwrap()]
+    fn StartArgs(&self) -> [&str; 5] {
+        ["Agent", "Start", "s", "--file", self.Path.to_str().unwrap()]
     }
 }
-fn requestRecovery(kind: &str) {
-    let startAgent = kind == "agent-start";
-    let kind = RecoveryKind {
-        startAgent,
-        agent: kind == "agent" || startAgent,
-        queued: kind == "input",
-        cron: kind == "cron",
+fn RequestRecovery(Kind: &str) {
+    let StartAgent = Kind == "agent-start";
+    let Kind = RecoveryKind {
+        StartAgent,
+        Agent: Kind == "Agent" || StartAgent,
+        Queued: Kind == "Input",
+        Cron: Kind == "Cron",
     };
-    let fixture = startRecoveryFixture(kind);
-    submitWithLostResponse(&fixture);
-    inspectPendingRecord(&fixture);
-    refuseChangedRequest(&fixture);
-    retryWithOriginalKey(&fixture);
-    confirmPendingCleared(&fixture);
-    stopRecoveryFixture(fixture);
+    let Fixture = StartRecoveryFixture(Kind);
+    SubmitWithLostResponse(&Fixture);
+    InspectPendingRecord(&Fixture);
+    RefuseChangedRequest(&Fixture);
+    RetryWithOriginalKey(&Fixture);
+    ConfirmPendingCleared(&Fixture);
+    StopRecoveryFixture(Fixture);
 }
-fn startRecoveryFixture(kind: RecoveryKind) -> RecoveryFixture {
-    let temp = tempfile::tempdir().unwrap();
-    let token = temp.path().join("token");
-    ArmillaryCli::Durable::ReplaceFile(&token, b"fixture").unwrap();
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    listener.set_nonblocking(true).unwrap();
-    let calls = Arc::new(Mutex::new(Vec::<(String, Value)>::new()));
-    let seen = calls.clone();
-    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let stopped = stop.clone();
-    let server = serveRecoveryRequests(kind, listener, seen, stopped);
-    let path = temp.path().join("request.json");
+fn StartRecoveryFixture(Kind: RecoveryKind) -> RecoveryFixture {
+    let Temp = tempfile::tempdir().unwrap();
+    let Token = Temp.path().join("token");
+    ArmillaryCli::Durable::ReplaceFile(&Token, b"Fixture").unwrap();
+    let Listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let Url = format!("http://{}", Listener.local_addr().unwrap());
+    Listener.set_nonblocking(true).unwrap();
+    let Calls = Arc::new(Mutex::new(Vec::<(String, Value)>::new()));
+    let Seen = Calls.clone();
+    let Stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let Stopped = Stop.clone();
+    let Server = ServeRecoveryRequests(Kind, Listener, Seen, Stopped);
+    let Path = Temp.path().join("request.json");
     RecoveryFixture {
-        kind,
-        temp,
-        token,
-        url,
-        path,
-        calls,
-        stop,
-        server,
+        Kind,
+        Temp,
+        Token,
+        Url,
+        Path,
+        Calls,
+        Stop,
+        Server,
     }
 }
-fn serveRecoveryRequests(
-    kind: RecoveryKind,
-    listener: TcpListener,
-    seen: Arc<Mutex<Vec<(String, Value)>>>,
-    stopped: Arc<std::sync::atomic::AtomicBool>,
+fn ServeRecoveryRequests(
+    Kind: RecoveryKind,
+    Listener: TcpListener,
+    Seen: Arc<Mutex<Vec<(String, Value)>>>,
+    Stopped: Arc<std::sync::atomic::AtomicBool>,
 ) -> std::thread::JoinHandle<()> {
     let RecoveryKind {
-        startAgent,
-        agent,
-        queued,
-        cron,
-    } = kind;
+        StartAgent,
+        Agent,
+        Queued,
+        Cron,
+    } = Kind;
     std::thread::spawn(move || {
-        while !stopped.load(std::sync::atomic::Ordering::SeqCst) {
-            let (mut socket, _) = match listener.accept() {
-                Ok(connection) => connection,
+        while !Stopped.load(std::sync::atomic::Ordering::SeqCst) {
+            let (mut Socket, _) = match Listener.accept() {
+                Ok(Connection) => Connection,
                 Err(_) => {
                     std::thread::sleep(Duration::from_millis(5));
                     continue;
                 }
             };
             // Winsock passes the listener's nonblocking mode to the accepted socket.
-            socket.set_nonblocking(false).unwrap();
-            socket
+            Socket.set_nonblocking(false).unwrap();
+            Socket
                 .set_read_timeout(Some(Duration::from_secs(3)))
                 .unwrap();
-            let mut bytes = Vec::new();
-            let mut buffer = [0; 4096];
-            let end = loop {
-                let count = socket.read(&mut buffer).unwrap();
-                if count == 0 {
+            let mut Bytes = Vec::new();
+            let mut Buffer = [0; 4096];
+            let End = loop {
+                let Count = Socket.read(&mut Buffer).unwrap();
+                if Count == 0 {
                     break None;
                 }
-                bytes.extend_from_slice(&buffer[..count]);
-                if let Some(headerEnd) = bytes.windows(4).position(|window| window == b"\r\n\r\n") {
-                    break Some(headerEnd + 4);
+                Bytes.extend_from_slice(&Buffer[..Count]);
+                if let Some(HeaderEnd) = Bytes.windows(4).position(|Window| Window == b"\r\n\r\n") {
+                    break Some(HeaderEnd + 4);
                 }
             };
-            let Some(end) = end else { continue };
-            let headers = String::from_utf8_lossy(&bytes[..end]).to_lowercase();
-            let size = headers
+            let Some(End) = End else { continue };
+            let Headers = String::from_utf8_lossy(&Bytes[..End]).to_lowercase();
+            let Size = Headers
                 .lines()
-                .find_map(|line| line.strip_prefix("content-length: "))
-                .and_then(|value| value.parse::<usize>().ok())
+                .find_map(|Line| Line.strip_prefix("content-length: "))
+                .and_then(|Value| Value.parse::<usize>().ok())
                 .unwrap_or(0);
-            while bytes.len() < end + size {
-                let count = socket.read(&mut buffer).unwrap();
-                bytes.extend_from_slice(&buffer[..count]);
+            while Bytes.len() < End + Size {
+                let Count = Socket.read(&mut Buffer).unwrap();
+                Bytes.extend_from_slice(&Buffer[..Count]);
             }
-            let path = headers
+            let Path = Headers
                 .lines()
                 .next()
                 .unwrap()
                 .split_whitespace()
                 .nth(1)
                 .unwrap();
-            let result = if path == "/api/v2/auth" {
-                identity()
-            } else if path == "/api/v2/meta" {
-                json!({"serverInstanceId":"fixture-host","supportedProtocols":["2.0"],"features":["sessionAgents"],"limits":{}})
-            } else if path.ends_with(if startAgent {
-                "/agents"
-            } else if agent {
+            let Result = if Path == "/Api/V3/Auth" {
+                Identity()
+            } else if Path == "/Api/V3/Meta" {
+                json!({"ServerInstanceId":"fixture-host","SupportedProtocols":["2.0"],"Features":["sessionAgents"],"Limits":{}})
+            } else if Path.ends_with(if StartAgent {
+                "/Agents"
+            } else if Agent {
                 "/agents/a/inbox"
-            } else if cron {
+            } else if Cron {
                 "/crons"
-            } else if queued {
-                "/inputs"
+            } else if Queued {
+                "/Inputs"
             } else {
-                "/runs"
+                "/Runs"
             }) {
-                let key = headers
+                let Key = Headers
                     .lines()
-                    .find_map(|line| line.strip_prefix("idempotency-key: "))
+                    .find_map(|Line| Line.strip_prefix("idempotency-key: "))
                     .unwrap()
                     .to_string();
-                let body: Value = serde_json::from_slice(&bytes[end..end + size]).unwrap();
-                let mut requests = seen.lock().unwrap();
-                requests.push((key, body.clone()));
-                if requests.len() == 1 && !startAgent {
+                let Body: Value = serde_json::from_slice(&Bytes[End..End + Size]).unwrap();
+                let mut Requests = Seen.lock().unwrap();
+                Requests.push((Key, Body.clone()));
+                if Requests.len() == 1 && !StartAgent {
                     continue;
                 } // Accept once and lose the first response.
-                if startAgent {
+                if StartAgent {
                     use sha2::{Digest, Sha256};
-                    let mut receiptBody = json!({"operation":"start","request":body});
-                    receiptBody.sort_all_objects();
-                    json!({"agentId":"a","executionId":"original-execution","requestDigest":format!("{:x}",Sha256::digest(serde_json::to_vec(&receiptBody).unwrap()))})
-                } else if agent {
-                    json!({"id":"original-message","sessionId":"s","agentId":"a","sequence":"1","input":body["input"],"source":{"kind":"host"},"state":"queued","createdAt":"2026-11-08T00:00:00Z"})
-                } else if cron {
-                    json!({"id":"original-cron","sessionId":"s","request":body,"state":"scheduled","recurring":true,"durable":false,"fold":"first","expiresAtUnixMs":0,"createdAtUnixMs":1,"nextDueUnixMs":60000,"timezoneDatabaseVersion":"fixture"})
-                } else if queued {
-                    json!({"id":"original-input","sessionId":"s","state":"consumed","request":body,"runId":"original-run","messageId":"original-input","createdAt":"2026-11-07T00:00:00Z"})
+                    let mut ReceiptBody = json!({"Operation":"start","Request":Body});
+                    ReceiptBody.sort_all_objects();
+                    json!({"AgentId":"a","ExecutionId":"original-execution","RequestDigest":format!("{:x}",Sha256::digest(serde_json::to_vec(&ReceiptBody).unwrap()))})
+                } else if Agent {
+                    json!({"Id":"original-message","SessionId":"s","AgentId":"a","Sequence":"1","Input":Body["Input"],"Source":{"Kind":"Host"},"State":"Queued","CreatedAt":"2026-11-08T00:00:00Z"})
+                } else if Cron {
+                    json!({"Id":"original-cron","SessionId":"s","Request":Body,"State":"Scheduled","Recurring":true,"Durable":false,"Fold":"First","ExpiresAtUnixMs":0,"CreatedAtUnixMs":1,"NextDueUnixMs":60000,"TimezoneDatabaseVersion":"Fixture"})
+                } else if Queued {
+                    json!({"Id":"original-input","SessionId":"s","State":"Consumed","Request":Body,"RunId":"original-run","MessageId":"original-input","CreatedAt":"2026-11-07T00:00:00Z"})
                 } else {
-                    json!({"id":"original-run","sessionId":"s","state":"completed","createdAt":"2026-11-05T00:00:00Z"})
+                    json!({"Id":"original-run","SessionId":"s","State":"Completed","CreatedAt":"2026-11-05T00:00:00Z"})
                 }
-            } else if path == "/api/v2/sessions" {
-                json!([{"id":"s"}])
-            } else if startAgent && path.ends_with("/executions/original-execution") {
-                if seen.lock().unwrap().len() == 1 {
-                    let body=json!({"error":{"code":"agent.notFound","class":"notFound","message":"simulated read failure after acceptance","params":{},"requestId":"request","retryable":false}}).to_string();
+            } else if Path == "/Api/V3/Sessions" {
+                json!([{"Id":"s"}])
+            } else if StartAgent && Path.ends_with("/executions/original-execution") {
+                if Seen.lock().unwrap().len() == 1 {
+                    let Body=json!({"Error":{"Code":"Agent.NotFound","Class":"NotFound","Message":"simulated read failure after acceptance","Params":{},"RequestId":"Request","Retryable":false}}).to_string();
                     let _ = write!(
-                        socket,
+                        Socket,
                         "HTTP/1.1 404 Not Found\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                        body.len(),
-                        body
+                        Body.len(),
+                        Body
                     );
                     continue;
                 }
-                json!({"id":"original-execution","agentId":"a","sessionId":"s","origin":{"kind":"host"},"state":"completed","mode":"background","budget":{"maxTurns":2,"maxOutputTokens":256,"maxTokensPerTurn":128,"timeoutSeconds":60},"usage":{"turns":1,"ownTokens":8,"reservedTokens":0,"delegatedTokens":0},"createdAt":"2026-11-08T00:00:00Z","updatedAt":"2026-11-08T00:00:00Z","deadlineAt":"2026-11-08T00:01:00Z","resultText":"original"})
+                json!({"Id":"original-execution","AgentId":"a","SessionId":"s","Origin":{"Kind":"Host"},"State":"Completed","Mode":"Background","Budget":{"MaxTurns":2,"MaxOutputTokens":256,"MaxTokensPerTurn":128,"TimeoutSeconds":60},"Usage":{"Turns":1,"OwnTokens":8,"ReservedTokens":0,"DelegatedTokens":0},"CreatedAt":"2026-11-08T00:00:00Z","UpdatedAt":"2026-11-08T00:00:00Z","DeadlineAt":"2026-11-08T00:01:00Z","ResultText":"original"})
             } else {
-                json!({"session":{"id":"s","state":"active","recipe":{"id":"r","revision":1},"workspaceId":"w","createdAt":"2026-11-05T00:00:00Z","cursor":"0","lifetime":"persistent","activity":"idle"},"cursor":"0","messages":[],"runs":[],"approvals":[],"configSnapshot":{}})
+                json!({"Session":{"Id":"s","State":"Active","Recipe":{"Id":"r","Revision":1},"WorkspaceId":"w","CreatedAt":"2026-11-05T00:00:00Z","Cursor":"0","Lifetime":"Persistent","Activity":"Idle"},"Cursor":"0","Messages":[],"Runs":[],"Approvals":[],"ConfigSnapshot":{}})
             };
-            let body = result.to_string();
+            let Body = Result.to_string();
             let _ = write!(
-                socket,
+                Socket,
                 "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                body.len(),
-                body
+                Body.len(),
+                Body
             );
         }
     })
 }
-fn submitWithLostResponse(fixture: &RecoveryFixture) {
+fn SubmitWithLostResponse(Fixture: &RecoveryFixture) {
     let RecoveryKind {
-        startAgent,
-        agent,
-        queued,
-        cron,
-    } = fixture.kind;
-    let path = &fixture.path;
+        StartAgent,
+        Agent,
+        Queued,
+        Cron,
+    } = Fixture.Kind;
+    let Path = &Fixture.Path;
     std::fs::write(
-        path,
-        if startAgent {json!({"agent":"helper","input":"original","origin":{"kind":"host"},"contextMode":"empty","mode":"background","budget":{"maxTurns":2,"maxOutputTokens":256,"maxTokensPerTurn":128,"timeoutSeconds":60}})}else{json!({"cron":"* * * * *","prompt":"original","timezone":"UTC"})}.to_string(),
+        Path,
+        if StartAgent {json!({"Agent":"helper","Input":"original","Origin":{"Kind":"Host"},"ContextMode":"Empty","Mode":"Background","Budget":{"MaxTurns":2,"MaxOutputTokens":256,"MaxTokensPerTurn":128,"TimeoutSeconds":60}})}else{json!({"Cron":"* * * * *","Prompt":"original","Timezone":"UTC"})}.to_string(),
     )
     .unwrap();
-    let cronArgs = fixture.cronArgs();
-    let startArgs = fixture.startArgs();
-    let first = fixture.cli(if startAgent {
-        &startArgs
-    } else if agent {
-        &["agent", "send", "s", "a", "original"]
-    } else if cron {
-        &cronArgs
-    } else if queued {
-        &["input", "send", "s", "original", "--priority", "later"]
+    let CronArgs = Fixture.CronArgs();
+    let StartArgs = Fixture.StartArgs();
+    let First = Fixture.Cli(if StartAgent {
+        &StartArgs
+    } else if Agent {
+        &["Agent", "Send", "s", "A", "Original"]
+    } else if Cron {
+        &CronArgs
+    } else if Queued {
+        &["Input", "Send", "s", "Original", "--priority", "Later"]
     } else {
-        &["run", "start", "s", "original", "--detach"]
+        &["Run", "Start", "s", "Original", "--detach"]
     });
-    assert!(!first.status.success());
+    assert!(!First.status.success());
 }
-fn inspectPendingRecord(fixture: &RecoveryFixture) {
+fn InspectPendingRecord(Fixture: &RecoveryFixture) {
     let RecoveryKind {
-        agent,
-        queued,
-        cron,
+        Agent,
+        Queued,
+        Cron,
         ..
-    } = fixture.kind;
-    let pending = fixture.cli(if agent {
-        &["agent", "pending", "s"]
-    } else if cron {
-        &["cron", "pending", "s"]
-    } else if queued {
-        &["input", "pending", "s"]
+    } = Fixture.Kind;
+    let Pending = Fixture.Cli(if Agent {
+        &["Agent", "Pending", "s"]
+    } else if Cron {
+        &["Cron", "Pending", "s"]
+    } else if Queued {
+        &["Input", "Pending", "s"]
     } else {
-        &["run", "pending", "s"]
+        &["Run", "Pending", "s"]
     });
-    assert!(pending.status.success());
-    let pending: Value = serde_json::from_slice(&pending.stdout).unwrap();
-    let pending = if queued || cron || agent {
-        pending["pending"].clone()
+    assert!(Pending.status.success());
+    let Pending: Value = serde_json::from_slice(&Pending.stdout).unwrap();
+    let Pending = if Queued || Cron || Agent {
+        Pending["Pending"].clone()
     } else {
-        pending
+        Pending
     };
-    if queued {
-        assert_eq!(pending["request"]["priority"], "later");
+    if Queued {
+        assert_eq!(Pending["Request"]["Priority"], "Later");
     }
     assert_eq!(
-        if agent {
-            pending["request"]["request"]["input"].clone()
+        if Agent {
+            Pending["Request"]["Request"]["Input"].clone()
         } else {
-            pending["request"][if cron { "prompt" } else { "input" }].clone()
+            Pending["Request"][if Cron { "Prompt" } else { "Input" }].clone()
         },
-        "original"
+        "Original"
     );
 }
-fn refuseChangedRequest(fixture: &RecoveryFixture) {
+fn RefuseChangedRequest(Fixture: &RecoveryFixture) {
     let RecoveryKind {
-        startAgent,
-        agent,
-        queued,
-        cron,
-    } = fixture.kind;
-    let path = &fixture.path;
+        StartAgent,
+        Agent,
+        Queued,
+        Cron,
+    } = Fixture.Kind;
+    let Path = &Fixture.Path;
     std::fs::write(
-        path,
-        if startAgent {json!({"agent":"helper","input":"changed","origin":{"kind":"host"},"contextMode":"empty","mode":"background","budget":{"maxTurns":2,"maxOutputTokens":256,"maxTokensPerTurn":128,"timeoutSeconds":60}})}else{json!({"cron":"* * * * *","prompt":"changed","timezone":"UTC"})}.to_string(),
+        Path,
+        if StartAgent {json!({"Agent":"helper","Input":"changed","Origin":{"Kind":"Host"},"ContextMode":"Empty","Mode":"Background","Budget":{"MaxTurns":2,"MaxOutputTokens":256,"MaxTokensPerTurn":128,"TimeoutSeconds":60}})}else{json!({"Cron":"* * * * *","Prompt":"changed","Timezone":"UTC"})}.to_string(),
     )
     .unwrap();
-    let cronArgs = fixture.cronArgs();
-    let startArgs = fixture.startArgs();
-    let changed = fixture.cli(if startAgent {
-        &startArgs
-    } else if agent {
-        &["agent", "send", "s", "a", "changed"]
-    } else if cron {
-        &cronArgs
-    } else if queued {
-        &["input", "send", "s", "changed", "--priority", "next"]
+    let CronArgs = Fixture.CronArgs();
+    let StartArgs = Fixture.StartArgs();
+    let Changed = Fixture.Cli(if StartAgent {
+        &StartArgs
+    } else if Agent {
+        &["Agent", "Send", "s", "A", "Changed"]
+    } else if Cron {
+        &CronArgs
+    } else if Queued {
+        &["Input", "Send", "s", "Changed", "--priority", "Next"]
     } else {
-        &["run", "start", "s", "changed", "--detach"]
+        &["Run", "Start", "s", "Changed", "--detach"]
     });
-    assert!(!changed.status.success());
+    assert!(!Changed.status.success());
     assert_eq!(
-        serde_json::from_slice::<Value>(&changed.stdout).unwrap()["error"]["code"],
-        "submission.pending"
+        serde_json::from_slice::<Value>(&Changed.stdout).unwrap()["Error"]["Code"],
+        "Submission.Pending"
     );
 }
-fn retryWithOriginalKey(fixture: &RecoveryFixture) {
+fn RetryWithOriginalKey(Fixture: &RecoveryFixture) {
     let RecoveryKind {
-        startAgent,
-        agent,
-        queued,
-        cron,
-    } = fixture.kind;
-    let retry = fixture.cli(if agent {
-        &["agent", "retry", "s"]
-    } else if cron {
-        &["cron", "retry", "s"]
-    } else if queued {
-        &["input", "retry", "s"]
+        StartAgent,
+        Agent,
+        Queued,
+        Cron,
+    } = Fixture.Kind;
+    let Retry = Fixture.Cli(if Agent {
+        &["Agent", "Retry", "s"]
+    } else if Cron {
+        &["Cron", "Retry", "s"]
+    } else if Queued {
+        &["Input", "Retry", "s"]
     } else {
-        &["run", "retry", "s", "--detach"]
+        &["Run", "Retry", "s", "--detach"]
     });
     assert!(
-        retry.status.success(),
+        Retry.status.success(),
         "{}",
-        String::from_utf8_lossy(&retry.stdout)
+        String::from_utf8_lossy(&Retry.stdout)
     );
     assert_eq!(
-        serde_json::from_slice::<Value>(&retry.stdout).unwrap()
-            [if startAgent { "executionId" } else { "id" }],
-        if startAgent {
+        serde_json::from_slice::<Value>(&Retry.stdout).unwrap()
+            [if StartAgent { "ExecutionId" } else { "Id" }],
+        if StartAgent {
             "original-execution"
-        } else if agent {
+        } else if Agent {
             "original-message"
-        } else if cron {
+        } else if Cron {
             "original-cron"
-        } else if queued {
+        } else if Queued {
             "original-input"
         } else {
             "original-run"
         }
     );
 }
-fn confirmPendingCleared(fixture: &RecoveryFixture) {
+fn ConfirmPendingCleared(Fixture: &RecoveryFixture) {
     let RecoveryKind {
-        agent,
-        queued,
-        cron,
+        Agent,
+        Queued,
+        Cron,
         ..
-    } = fixture.kind;
-    let clear: Value = serde_json::from_slice(
-        &fixture
-            .cli(if agent {
-                &["agent", "pending", "s"]
-            } else if cron {
-                &["cron", "pending", "s"]
-            } else if queued {
-                &["input", "pending", "s"]
+    } = Fixture.Kind;
+    let Clear: Value = serde_json::from_slice(
+        &Fixture
+            .Cli(if Agent {
+                &["Agent", "Pending", "s"]
+            } else if Cron {
+                &["Cron", "Pending", "s"]
+            } else if Queued {
+                &["Input", "Pending", "s"]
             } else {
-                &["run", "pending", "s"]
+                &["Run", "Pending", "s"]
             })
             .stdout,
     )
     .unwrap();
     assert_eq!(
-        if queued || cron || agent {
-            clear["pending"].clone()
+        if Queued || Cron || Agent {
+            Clear["Pending"].clone()
         } else {
-            clear
+            Clear
         },
         Value::Null
     );
 }
-fn stopRecoveryFixture(fixture: RecoveryFixture) {
+fn StopRecoveryFixture(Fixture: RecoveryFixture) {
     let RecoveryFixture {
-        calls,
-        stop,
-        server,
+        Calls,
+        Stop,
+        Server,
         ..
-    } = fixture;
-    stop.store(true, std::sync::atomic::Ordering::SeqCst);
-    server.join().unwrap();
-    let calls = calls.lock().unwrap();
-    assert_eq!(calls.len(), 2);
-    assert_eq!(calls[0], calls[1]);
+    } = Fixture;
+    Stop.store(true, std::sync::atomic::Ordering::SeqCst);
+    Server.join().unwrap();
+    let Calls = Calls.lock().unwrap();
+    assert_eq!(Calls.len(), 2);
+    assert_eq!(Calls[0], Calls[1]);
 }

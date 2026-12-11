@@ -76,11 +76,11 @@ function Value({
   const listId = useId();
   function choose(next: Mode) {
     if (next === mode) return;
-    const first = String(sources[0]?.id ?? '');
+    const first = String(sources[0]?.Id ?? '');
     const fresh: Record<Mode, unknown> = {
       none: undefined,
-      input: { $input: '' },
-      step: { $step: first, pointer: '' },
+      input: { $Input: '' },
+      step: { $Step: first, Pointer: '' },
       text: '',
       number: 0,
       boolean: true,
@@ -104,14 +104,14 @@ function Value({
     ...(mode === 'json' ? (['json'] as const) : []),
   ];
   const data = object(value) ? value : {};
-  const source = mode === 'step' ? sources.find((n) => n.id === data.$step) : undefined;
+  const source = mode === 'step' ? sources.find((n) => n.Id === data.$Step) : undefined;
   const suggestions =
     mode === 'input'
       ? pointers(inputSchema)
       : mode === 'step'
-        ? pointers(manifests.find((m) => m.kind === source?.kind)?.outputSchema)
+        ? pointers(manifests.find((m) => m.Kind === source?.Kind)?.OutputSchema)
         : [];
-  const pointer = (key: '$input' | 'pointer') => (
+  const pointer = (key: '$Input' | 'Pointer') => (
     <input
       className="mapping-pointer"
       value={String(data[key] ?? '')}
@@ -132,8 +132,8 @@ function Value({
             <button
               type="button"
               className="property-remove"
-              aria-label={t('configRemoveField', { name })}
-              title={t('configRemoveField', { name })}
+              aria-label={t('configRemoveField', { Name: name })}
+              title={t('configRemoveField', { Name: name })}
               onClick={remove}
             >
               <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -151,22 +151,22 @@ function Value({
             </option>
           ))}
         </Select>
-        {mode === 'input' && pointer('$input')}
+        {mode === 'input' && pointer('$Input')}
         {mode === 'step' && (
           <>
             <Select
               aria-label={t('workflowFromNode')}
-              value={String(data.$step ?? '')}
-              onChange={(e) => onChange({ $step: e.target.value, pointer: String(data.pointer ?? '') })}
+              value={String(data.$Step ?? '')}
+              onChange={(e) => onChange({ $Step: e.target.value, Pointer: String(data.Pointer ?? '') })}
             >
-              {!source && <option value={String(data.$step ?? '')}>{String(data.$step ?? '—')}</option>}
+              {!source && <option value={String(data.$Step ?? '')}>{String(data.$Step ?? '—')}</option>}
               {sources.map((n) => (
-                <option key={String(n.id)} value={String(n.id)}>
-                  {String(n.id)}
+                <option key={String(n.Id)} value={String(n.Id)}>
+                  {String(n.Id)}
                 </option>
               ))}
             </Select>
-            {pointer('pointer')}
+            {pointer('Pointer')}
           </>
         )}
         {mode === 'text' && (
@@ -215,7 +215,7 @@ function Value({
               remove={() => onChange(value.filter((_, j) => j !== i))}
             />
           ))}
-          <button type="button" className="add-chip" onClick={() => onChange([...value, { $input: '' }])}>
+          <button type="button" className="add-chip" onClick={() => onChange([...value, { $Input: '' }])}>
             + {t('configAddItem')}
           </button>
         </div>
@@ -241,7 +241,7 @@ function ObjectValue({
   const valid = fresh !== '' && !(fresh in value) && !fresh.startsWith('$');
   function add() {
     if (!valid) return;
-    onChange({ ...value, [fresh]: { $input: '' } });
+    onChange({ ...value, [fresh]: { $Input: '' } });
     setKey('');
   }
   return (

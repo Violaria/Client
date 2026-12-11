@@ -5,151 +5,151 @@ use std::collections::BTreeSet;
 
 /// The answers so far to one approval request.
 pub(crate) struct Dialogue {
-    pub approval: Value,
+    pub Approval: Value,
     /// The question shown.
-    pub index: usize,
+    pub Index: usize,
     /// The options chosen of the question shown.
-    pub chosen: BTreeSet<usize>,
+    pub Chosen: BTreeSet<usize>,
     /// What the person types.
-    pub text: String,
-    answers: Vec<String>,
+    pub Text: String,
+    Answers: Vec<String>,
 }
 impl Dialogue {
     /// The dialog for an approval request, when it is answered in one.
-    pub(super) fn of(approval: &Value) -> Option<Self> {
+    pub(super) fn Of(Approval: &Value) -> Option<Self> {
         matches!(
-            approval["call"]["name"].as_str(),
+            Approval["Call"]["Name"].as_str(),
             Some("AskUserQuestion" | "ExitPlanMode")
         )
         .then(|| Self {
-            approval: approval.clone(),
-            index: 0,
-            chosen: BTreeSet::new(),
-            text: String::new(),
-            answers: Vec::new(),
+            Approval: Approval.clone(),
+            Index: 0,
+            Chosen: BTreeSet::new(),
+            Text: String::new(),
+            Answers: Vec::new(),
         })
     }
-    pub fn questions(&self) -> &[Value] {
-        self.approval["call"]["arguments"]["questions"]
+    pub fn Questions(&self) -> &[Value] {
+        self.Approval["Call"]["Arguments"]["Questions"]
             .as_array()
             .map_or(&[], Vec::as_slice)
     }
     /// The question shown; a plan has none.
-    pub fn question(&self) -> Option<&Value> {
-        self.questions().get(self.index)
+    pub fn Question(&self) -> Option<&Value> {
+        self.Questions().get(self.Index)
     }
     /// A key. Once everything is answered, the answers.
-    fn key(&mut self, code: KeyCode) -> Option<Vec<String>> {
-        match code {
+    fn Key(&mut self, Code: KeyCode) -> Option<Vec<String>> {
+        match Code {
             KeyCode::Backspace => {
-                self.text.pop();
+                self.Text.pop();
             }
-            KeyCode::Enter => return self.confirm(),
-            KeyCode::Char(letter) => {
-                let option = letter
+            KeyCode::Enter => return self.Confirm(),
+            KeyCode::Char(Letter) => {
+                let Option = Letter
                     .to_digit(10)
-                    .and_then(|number| usize::try_from(number).ok())
-                    .filter(|_| self.text.is_empty());
-                let options = self
-                    .question()
-                    .and_then(|question| question["options"].as_array())
+                    .and_then(|Number| usize::try_from(Number).ok())
+                    .filter(|_| self.Text.is_empty());
+                let Options = self
+                    .Question()
+                    .and_then(|Question| Question["Options"].as_array())
                     .map_or(0, Vec::len);
-                let several = self
-                    .question()
-                    .is_some_and(|question| question["multiSelect"] == true);
-                match option {
-                    Some(number) if (1..=options).contains(&number) => {
-                        if !several {
-                            self.chosen.clear();
-                            self.chosen.insert(number - 1);
-                            return self.confirm();
+                let Several = self
+                    .Question()
+                    .is_some_and(|Question| Question["MultiSelect"] == true);
+                match Option {
+                    Some(Number) if (1..=Options).contains(&Number) => {
+                        if !Several {
+                            self.Chosen.clear();
+                            self.Chosen.insert(Number - 1);
+                            return self.Confirm();
                         }
-                        if !self.chosen.remove(&(number - 1)) {
-                            self.chosen.insert(number - 1);
+                        if !self.Chosen.remove(&(Number - 1)) {
+                            self.Chosen.insert(Number - 1);
                         }
                     }
-                    _ => self.text.push(letter),
+                    _ => self.Text.push(Letter),
                 }
             }
             _ => {}
         }
         None
     }
-    fn confirm(&mut self) -> Option<Vec<String>> {
-        let text = self.text.trim().to_owned();
-        let Some(question) = self.question() else {
+    fn Confirm(&mut self) -> Option<Vec<String>> {
+        let Text = self.Text.trim().to_owned();
+        let Some(Question) = self.Question() else {
             // A plan: what to change in it, or nothing.
-            return Some(vec![text]);
+            return Some(vec![Text]);
         };
-        let answer = if text.is_empty() {
-            let labels: Vec<_> = question["options"]
+        let Answer = if Text.is_empty() {
+            let Labels: Vec<_> = Question["Options"]
                 .as_array()
                 .into_iter()
                 .flatten()
                 .enumerate()
-                .filter(|(index, _)| self.chosen.contains(index))
-                .filter_map(|(_, option)| option["label"].as_str())
+                .filter(|(Index, _)| self.Chosen.contains(Index))
+                .filter_map(|(_, Option)| Option["Label"].as_str())
                 .collect();
-            labels.join(", ")
+            Labels.join(", ")
         } else {
-            text
+            Text
         };
-        if answer.is_empty() {
+        if Answer.is_empty() {
             return None;
         }
-        self.answers.push(answer);
-        self.index += 1;
-        self.chosen.clear();
-        self.text.clear();
-        (self.index == self.questions().len()).then(|| std::mem::take(&mut self.answers))
+        self.Answers.push(Answer);
+        self.Index += 1;
+        self.Chosen.clear();
+        self.Text.clear();
+        (self.Index == self.Questions().len()).then(|| std::mem::take(&mut self.Answers))
     }
 }
 
 impl App {
     /// Opens the dialog of an approval request.
-    pub(super) fn openApproval(&mut self, approval: Value) {
-        self.dialogScroll = 0;
-        self.dialog = match Dialogue::of(&approval) {
-            Some(dialogue) => Dialog::Dialogue(Box::new(dialogue)),
-            None => Dialog::Approval(approval),
+    pub(super) fn OpenApproval(&mut self, Approval: Value) {
+        self.DialogScroll = 0;
+        self.Dialog = match Dialogue::Of(&Approval) {
+            Some(Dialogue) => Dialog::Dialogue(Box::new(Dialogue)),
+            None => Dialog::Approval(Approval),
         };
     }
     /// Shows a question once when it arrives and nothing else is open.
-    pub(super) fn askPerson(&mut self) {
-        if !matches!(self.dialog, Dialog::None) {
+    pub(super) fn AskPerson(&mut self) {
+        if !matches!(self.Dialog, Dialog::None) {
             return;
         }
-        let Some(approval) = self.pendingApproval() else {
+        let Some(Approval) = self.PendingApproval() else {
             return;
         };
-        let id = approval["id"].as_str().map(str::to_owned);
-        if id.is_some() && id != self.asked && Dialogue::of(&approval).is_some() {
-            self.asked = id;
-            self.openApproval(approval);
+        let Id = Approval["Id"].as_str().map(str::to_owned);
+        if Id.is_some() && Id != self.Asked && Dialogue::Of(&Approval).is_some() {
+            self.Asked = Id;
+            self.OpenApproval(Approval);
         }
     }
-    pub(super) fn dialogueKey(&mut self, code: KeyCode) -> Result<()> {
-        let Dialog::Dialogue(dialogue) = &mut self.dialog else {
+    pub(super) fn DialogueKey(&mut self, Code: KeyCode) -> Result<()> {
+        let Dialog::Dialogue(Dialogue) = &mut self.Dialog else {
             return Ok(());
         };
-        let Some(answers) = dialogue.key(code) else {
+        let Some(Answers) = Dialogue.Key(Code) else {
             return Ok(());
         };
-        let Shown = ArmillaryClient::PresentedApproval::Approval::FromView(&dialogue.approval)?;
-        self.dialog = Dialog::None;
-        self.spawn(
+        let Shown = ArmillaryClient::PresentedApproval::Approval::FromView(&Dialogue.Approval)?;
+        self.Dialog = Dialog::None;
+        self.Spawn(
             Request::Operation,
-            Shown.Decide("approve", None, Some(answers.into_iter().collect())),
+            Shown.Decide("Approve", None, Some(Answers.into_iter().collect())),
         );
         Ok(())
     }
-    pub(super) fn dialoguePaste(&mut self, text: &str) {
-        if let Dialog::Dialogue(dialogue) = &mut self.dialog
-            && dialogue.text.len() + text.len() <= 8192
+    pub(super) fn DialoguePaste(&mut self, Text: &str) {
+        if let Dialog::Dialogue(Dialogue) = &mut self.Dialog
+            && Dialogue.Text.len() + Text.len() <= 8192
         {
-            dialogue.text.extend(
-                text.chars()
-                    .map(|letter| if letter == '\n' { ' ' } else { letter }),
+            Dialogue.Text.extend(
+                Text.chars()
+                    .map(|Letter| if Letter == '\n' { ' ' } else { Letter }),
             );
         }
     }

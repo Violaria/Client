@@ -28,58 +28,58 @@ export function WorkflowCanvas({
     [kind, setKind] = useState(''),
     [prior, setPrior] = useState('');
   if (
-    !Array.isArray(body.nodes) ||
-    !body.nodes.every((n) => object(n) && typeof n.id === 'string' && n.id.length > 0) ||
-    new Set(body.nodes.map((n) => n.id)).size !== body.nodes.length ||
-    body.nodes.length > ProtocolLimits.workflowExpandedNodes
+    !Array.isArray(body.Nodes) ||
+    !body.Nodes.every((n) => object(n) && typeof n.Id === 'string' && n.Id.length > 0) ||
+    new Set(body.Nodes.map((n) => n.Id)).size !== body.Nodes.length ||
+    body.Nodes.length > ProtocolLimits.WorkflowExpandedNodes
   ) {
     return <p role="alert">{t('workflowCanvasInput')}</p>;
   }
-  const nodes = body.nodes,
-    ids = new Set(nodes.map((n) => n.id));
-  const selected = nodes.find((n) => n.id === selection) ?? nodes[0],
+  const nodes = body.Nodes,
+    ids = new Set(nodes.map((n) => n.Id));
+  const selected = nodes.find((n) => n.Id === selection) ?? nodes[0],
     index = nodes.indexOf(selected);
-  const activeKind = manifests.find((m) => m.kind === kind) ?? manifests[0];
+  const activeKind = manifests.find((m) => m.Kind === kind) ?? manifests[0];
   function add() {
     if (!activeKind) return;
     let number = 1;
     while (ids.has('Node' + number)) number++;
     const id = 'Node' + number;
-    const schema = activeKind.configSchema as Schema;
-    context.append(['nodes'], {
-      id,
-      kind: activeKind.kind,
-      config: initial(schema, schema) ?? {},
-      input: null,
-      dependsOn: [],
-      timeoutSeconds: Math.min(ProtocolLimits.workflowLeafSeconds, Math.max(1, Number(body.timeoutSeconds) || 1)),
-      maxAttempts: 1,
+    const schema = activeKind.ConfigSchema as Schema;
+    context.append(['Nodes'], {
+      Id: id,
+      Kind: activeKind.Kind,
+      Config: initial(schema, schema) ?? {},
+      Input: null,
+      DependsOn: [],
+      TimeoutSeconds: Math.min(ProtocolLimits.WorkflowLeafSeconds, Math.max(1, Number(body.TimeoutSeconds) || 1)),
+      MaxAttempts: 1,
     });
     select(id);
   }
-  const deps: string[] = Array.isArray(selected?.dependsOn) ? selected.dependsOn.map(String) : [];
-  const implied = [...referencedSteps(selected?.when, referencedSteps(selected?.input))].filter(
+  const deps: string[] = Array.isArray(selected?.DependsOn) ? selected.DependsOn.map(String) : [];
+  const implied = [...referencedSteps(selected?.When, referencedSteps(selected?.Input))].filter(
     (id) => !deps.includes(id),
   );
   function depend() {
-    if (!selected || !ids.has(prior) || prior === selected.id || deps.includes(prior)) return;
-    context.set(['nodes', index, 'dependsOn'], [...deps, prior]);
+    if (!selected || !ids.has(prior) || prior === selected.Id || deps.includes(prior)) return;
+    context.set(['Nodes', index, 'DependsOn'], [...deps, prior]);
     setPrior('');
   }
   const scope: MappingScope = {
     t,
     sources: nodes.filter((n) => n !== selected),
     manifests,
-    inputSchema: body.inputSchema,
+    inputSchema: body.InputSchema,
   };
   const tags = (node: Data) => [
-    ...(typeof node.timeoutSeconds === 'number'
-      ? [{ text: t('workflowNodeTimeout', { seconds: String(node.timeoutSeconds) }) }]
+    ...(typeof node.TimeoutSeconds === 'number'
+      ? [{ text: t('workflowNodeTimeout', { Seconds: String(node.TimeoutSeconds) }) }]
       : []),
-    ...(typeof node.maxAttempts === 'number' && node.maxAttempts > 1
-      ? [{ text: t('workflowNodeAttempts', { count: node.maxAttempts }) }]
+    ...(typeof node.MaxAttempts === 'number' && node.MaxAttempts > 1
+      ? [{ text: t('workflowNodeAttempts', { Count: node.MaxAttempts }) }]
       : []),
-    ...(node.when !== undefined && node.when !== null
+    ...(node.When !== undefined && node.When !== null
       ? [{ text: t('workflowNodeConditional'), tone: 'wait' as const }]
       : []),
   ];
@@ -89,15 +89,15 @@ export function WorkflowCanvas({
         <div className="actions workflow-toolbar">
           <label>
             {t('workflowNodeKind')}{' '}
-            <Select value={activeKind?.kind ?? ''} onChange={(e) => setKind(e.target.value)}>
+            <Select value={activeKind?.Kind ?? ''} onChange={(e) => setKind(e.target.value)}>
               {manifests.map((m) => (
-                <option key={m.kind}>{m.kind}</option>
+                <option key={m.Kind}>{m.Kind}</option>
               ))}
             </Select>
           </label>
           <button
             type="button"
-            disabled={!activeKind || nodes.length >= ProtocolLimits.workflowExpandedNodes}
+            disabled={!activeKind || nodes.length >= ProtocolLimits.WorkflowExpandedNodes}
             onClick={add}
           >
             {t('workflowAddNode')}
@@ -105,7 +105,7 @@ export function WorkflowCanvas({
         </div>
         <WorkflowBoard
           nodes={nodes}
-          selected={String(selected?.id ?? '')}
+          selected={String(selected?.Id ?? '')}
           select={select}
           layout={layout}
           move={move}
@@ -124,9 +124,9 @@ export function WorkflowCanvas({
             ) : (
               <>
                 <header className="workflow-inspector-head">
-                  <h3>{String(selected.id)}</h3>
-                  <small>{String(selected.kind ?? '')}</small>
-                  <button type="button" className="danger" onClick={() => context.remove(['nodes', index])}>
+                  <h3>{String(selected.Id)}</h3>
+                  <small>{String(selected.Kind ?? '')}</small>
+                  <button type="button" className="danger" onClick={() => context.remove(['Nodes', index])}>
                     {t('workflowRemoveNode')}
                   </button>
                 </header>
@@ -145,11 +145,11 @@ export function WorkflowCanvas({
                           <span>{dep}</span>
                           <button
                             type="button"
-                            aria-label={t('workflowDependencyRemove', { node: dep })}
-                            title={t('workflowDependencyRemove', { node: dep })}
+                            aria-label={t('workflowDependencyRemove', { Node: dep })}
+                            title={t('workflowDependencyRemove', { Node: dep })}
                             onClick={() =>
                               context.set(
-                                ['nodes', index, 'dependsOn'],
+                                ['Nodes', index, 'DependsOn'],
                                 deps.filter((d) => d !== dep),
                               )
                             }
@@ -173,10 +173,10 @@ export function WorkflowCanvas({
                       >
                         <option value="">{t('workflowFromNode')}</option>
                         {nodes
-                          .filter((n) => n !== selected && !deps.includes(String(n.id)))
+                          .filter((n) => n !== selected && !deps.includes(String(n.Id)))
                           .map((n) => (
-                            <option key={n.id} value={n.id}>
-                              {n.id}
+                            <option key={n.Id} value={n.Id}>
+                              {n.Id}
                             </option>
                           ))}
                       </Select>
@@ -187,30 +187,30 @@ export function WorkflowCanvas({
                   )}
                 </section>
                 <MappingEditor
-                  key={`input-${String(selected.id)}`}
+                  key={`input-${String(selected.Id)}`}
                   label={t('workflowInput')}
-                  value={selected.input}
+                  value={selected.Input}
                   scope={scope}
-                  onChange={(value) => context.set(['nodes', index, 'input'], value ?? null)}
+                  onChange={(value) => context.set(['Nodes', index, 'Input'], value ?? null)}
                 />
                 <MappingEditor
-                  key={`when-${String(selected.id)}`}
+                  key={`when-${String(selected.Id)}`}
                   label={t('fieldCondition')}
-                  value={selected.when}
+                  value={selected.When}
                   optional
                   scope={scope}
                   onChange={(value) =>
                     value === undefined || value === null
-                      ? context.remove(['nodes', index, 'when'])
-                      : context.set(['nodes', index, 'when'], value)
+                      ? context.remove(['Nodes', index, 'When'])
+                      : context.set(['Nodes', index, 'When'], value)
                   }
                 />
                 <Fields
-                  path={['nodes', index]}
+                  path={['Nodes', index]}
                   schema={configDefinitions.WorkflowNode as Schema}
                   root={{ $defs: configDefinitions }}
                   context={context}
-                  omit={['dependsOn', 'input', 'when']}
+                  omit={['DependsOn', 'Input', 'When']}
                 />
               </>
             ),

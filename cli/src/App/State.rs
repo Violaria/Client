@@ -1,46 +1,40 @@
-pub(super) use ArmillaryClient::ClientSettings::{
-    LoadSettings as loadSettings, UpdateSettings, Settings,
-};
+pub(super) use ArmillaryClient::ClientSettings::{LoadSettings, Settings, UpdateSettings};
 #[cfg(test)]
-use ArmillaryClient::ClientSettings::{
-    ReadSettings as readSettings, WriteSettings as writeSettings,
-};
+use ArmillaryClient::ClientSettings::{ReadSettings, WriteSettings};
 pub(super) trait StageSelection {
-    fn stageElementsKeptAway(&self) -> Vec<crate::Sky::StageRendering::Element>;
+    fn StageElementsKeptAway(&self) -> Vec<crate::Sky::StageRendering::Element>;
 }
 impl StageSelection for Settings {
     /// The elements kept off the stage. Settings that were read name only elements there are.
-    fn stageElementsKeptAway(&self) -> Vec<crate::Sky::StageRendering::Element> {
+    fn StageElementsKeptAway(&self) -> Vec<crate::Sky::StageRendering::Element> {
         self.StageWithout
             .iter()
-            .filter_map(|name| crate::Sky::StageRendering::Element::named(name))
+            .filter_map(|Name| crate::Sky::StageRendering::Element::Named(Name))
             .collect()
     }
 }
-pub(crate) use ArmillaryClient::Profile::{ConfigHome as configHome, StateHome as stateHome};
-pub(super) use ArmillaryClient::Profile::{
-    KeyPath as keyPath, RemoveKey as removeKey, StoreKey as storeKey,
-};
-pub(super) fn selectedLanguage(args: &[String], settings: &Settings) -> String {
-    for (index, arg) in args.iter().enumerate() {
-        if arg == "--lang" {
-            if let Some(value) = args.get(index + 1) {
-                return value.clone();
+pub(crate) use ArmillaryClient::Profile::{ConfigHome, StateHome};
+pub(super) use ArmillaryClient::Profile::{KeyPath, RemoveKey, StoreKey};
+pub(super) fn SelectedLanguage(Args: &[String], Settings: &Settings) -> String {
+    for (Index, Arg) in Args.iter().enumerate() {
+        if Arg == "--Lang" {
+            if let Some(Value) = Args.get(Index + 1) {
+                return Value.clone();
             }
-        } else if let Some(value) = arg.strip_prefix("--lang=") {
-            return value.into();
+        } else if let Some(Value) = Arg.strip_prefix("--Lang=") {
+            return Value.into();
         }
     }
     // No language named anywhere selects the registry's default.
-    settings
+    Settings
         .Language
         .clone()
         .or_else(|| {
             ["LC_ALL", "LC_MESSAGES", "LANG"]
                 .iter()
-                .find_map(|key| std::env::var(key).ok().filter(|value| !value.is_empty()))
+                .find_map(|Key| std::env::var(Key).ok().filter(|Value| !Value.is_empty()))
         })
-        .unwrap_or_else(|| crate::Registry::DEFAULT_LANGUAGE.into())
+        .unwrap_or_else(|| crate::Registry::DefaultLanguage.into())
 }
 
 #[cfg(test)]
@@ -52,114 +46,114 @@ mod Tests {
         let Profile = Directory.path().join("client.json");
         let Old = br#"{"language":"la","selectedSessions":{"myHost":"mySession"}}"#;
         std::fs::write(&Profile, Old).unwrap();
-        let Loaded = readSettings(&Profile).unwrap();
-        writeSettings(&Profile, &Loaded).unwrap();
+        let Loaded = ReadSettings(&Profile).unwrap();
+        WriteSettings(&Profile, &Loaded).unwrap();
         let Saved: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&Profile).unwrap()).unwrap();
         assert_eq!(Saved["Language"], "la");
-        assert_eq!(Saved["SelectedSessions"]["myHost"], "mySession");
-        assert!(Saved.get("selectedSessions").is_none());
+        assert_eq!(Saved["SelectedSessions"]["MyHost"], "MySession");
+        assert!(Saved.get("SelectedSessions").is_none());
         std::fs::write(&Profile, br#"{"server":"old","Server":"new"}"#).unwrap();
-        assert!(readSettings(&Profile).is_err());
+        assert!(ReadSettings(&Profile).is_err());
     }
     #[test]
-    fn corruptSettingsAreAFaultAndAbsentSettingsAreInitial() {
-        let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("armillary").join("client.json");
-        assert!(readSettings(&path).unwrap().Language.is_none());
-        let settings = Settings {
+    fn CorruptSettingsAreAFaultAndAbsentSettingsAreInitial() {
+        let Directory = tempfile::tempdir().unwrap();
+        let Path = Directory.path().join("armillary").join("client.json");
+        assert!(ReadSettings(&Path).unwrap().Language.is_none());
+        let Settings = Settings {
             Language: Some("la".into()),
             ..Settings::default()
         };
-        writeSettings(&path, &settings).unwrap();
-        assert_eq!(readSettings(&path).unwrap().Language.as_deref(), Some("la"));
-        std::fs::write(&path, b"{\"language\":").unwrap();
-        let error = readSettings(&path).err().unwrap();
-        assert_eq!(error.code, "file.settingsInvalid");
-        assert!(error.details.contains("client.json"));
+        WriteSettings(&Path, &Settings).unwrap();
+        assert_eq!(ReadSettings(&Path).unwrap().Language.as_deref(), Some("la"));
+        std::fs::write(&Path, b"{\"Language\":").unwrap();
+        let Error = ReadSettings(&Path).err().unwrap();
+        assert_eq!(Error.Code, "File.SettingsInvalid");
+        assert!(Error.Details.contains("client.json"));
     }
     #[test]
-    fn theElementsKeptOffTheStageAreSavedByNameAndAnUnknownNameIsAFault() {
+    fn TheElementsKeptOffTheStageAreSavedByNameAndAnUnknownNameIsAFault() {
         use crate::Sky::StageRendering::Element;
-        let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("armillary").join("client.json");
-        writeSettings(&path, &Settings::default()).unwrap();
-        let written = std::fs::read_to_string(&path).unwrap();
-        assert!(!written.contains("StageWithout"));
-        let settings = Settings {
-            StageWithout: vec!["tree".into(), "ufo".into()],
+        let Directory = tempfile::tempdir().unwrap();
+        let Path = Directory.path().join("armillary").join("client.json");
+        WriteSettings(&Path, &Settings::default()).unwrap();
+        let Written = std::fs::read_to_string(&Path).unwrap();
+        assert!(!Written.contains("StageWithout"));
+        let Settings = Settings {
+            StageWithout: vec!["Tree".into(), "Ufo".into()],
             ..Settings::default()
         };
-        writeSettings(&path, &settings).unwrap();
-        let kept = readSettings(&path).unwrap().stageElementsKeptAway();
-        assert_eq!(kept, [Element::Tree, Element::Ufo]);
+        WriteSettings(&Path, &Settings).unwrap();
+        let Kept = ReadSettings(&Path).unwrap().StageElementsKeptAway();
+        assert_eq!(Kept, [Element::Tree, Element::Ufo]);
         // An element that left the cast is skipped; a name that never was one is refused.
-        std::fs::write(&path, br#"{"stageWithout":["pianist","owl"]}"#).unwrap();
-        let kept = readSettings(&path).unwrap().stageElementsKeptAway();
-        assert_eq!(kept, [Element::Owl]);
-        std::fs::write(&path, br#"{"stageWithout":["moon"]}"#).unwrap();
-        let error = readSettings(&path).err().unwrap();
-        assert_eq!(error.code, "file.settingsInvalid");
-        assert!(error.details.contains("moon"));
+        std::fs::write(&Path, br#"{"stageWithout":["pianist","owl"]}"#).unwrap();
+        let Kept = ReadSettings(&Path).unwrap().StageElementsKeptAway();
+        assert_eq!(Kept, [Element::Owl]);
+        std::fs::write(&Path, br#"{"stageWithout":["moon"]}"#).unwrap();
+        let Error = ReadSettings(&Path).err().unwrap();
+        assert_eq!(Error.Code, "File.SettingsInvalid");
+        assert!(Error.Details.contains("Moon"));
     }
     #[test]
-    fn stageLimitsDefaultAndRejectAnOutOfRangeSetting() {
+    fn StageLimitsDefaultAndRejectAnOutOfRangeSetting() {
         use crate::Sky::StageRendering::Limits;
-        let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("client.json");
-        assert_eq!(readSettings(&path).unwrap().StageLimits, Limits::default());
-        let settings = Settings {
+        let Directory = tempfile::tempdir().unwrap();
+        let Path = Directory.path().join("client.json");
+        assert_eq!(ReadSettings(&Path).unwrap().StageLimits, Limits::default());
+        let Settings = Settings {
             StageLimits: Limits {
-                maxObjects: 0,
-                emptyPercent: 80,
+                MaxObjects: 0,
+                EmptyPercent: 80,
             },
             ..Settings::default()
         };
-        writeSettings(&path, &settings).unwrap();
+        WriteSettings(&Path, &Settings).unwrap();
         assert_eq!(
-            readSettings(&path).unwrap().StageLimits,
-            settings.StageLimits
+            ReadSettings(&Path).unwrap().StageLimits,
+            Settings.StageLimits
         );
-        for outside in [
+        for Outside in [
             r#"{"stageLimits":{"maxObjects":3}}"#,
             r#"{"stageLimits":{"emptyPercent":101}}"#,
         ] {
-            std::fs::write(&path, outside).unwrap();
-            let fault = readSettings(&path).err().unwrap();
-            assert_eq!(fault.code, "file.settingsInvalid");
-            assert!(fault.details.contains("StageLimits"));
+            std::fs::write(&Path, Outside).unwrap();
+            let Fault = ReadSettings(&Path).err().unwrap();
+            assert_eq!(Fault.Code, "File.SettingsInvalid");
+            assert!(Fault.Details.contains("StageLimits"));
         }
     }
     #[test]
-    fn theObservingLocationIsKeptWhenSavedAndAPlaceOffTheEarthIsAFault() {
-        let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("armillary").join("client.json");
+    fn TheObservingLocationIsKeptWhenSavedAndAPlaceOffTheEarthIsAFault() {
+        let Directory = tempfile::tempdir().unwrap();
+        let Path = Directory.path().join("armillary").join("client.json");
         // Settings that name no location hold none, and are written without one.
-        writeSettings(&path, &Settings::default()).unwrap();
-        assert!(!std::fs::read_to_string(&path).unwrap().contains("Location"));
-        assert_eq!(readSettings(&path).unwrap().Location, None);
-        let sydney = crate::Sky::Location {
-            latitude: -33.9,
-            longitude: 151.2,
+        WriteSettings(&Path, &Settings::default()).unwrap();
+        assert!(!std::fs::read_to_string(&Path).unwrap().contains("Location"));
+        assert_eq!(ReadSettings(&Path).unwrap().Location, None);
+        let Sydney = crate::Sky::Location {
+            Latitude: -33.9,
+            Longitude: 151.2,
         };
-        let settings = Settings {
+        let Settings = Settings {
             Language: Some("la".into()),
-            Location: Some(sydney),
+            Location: Some(Sydney),
             ..Settings::default()
         };
-        writeSettings(&path, &settings).unwrap();
-        let read = readSettings(&path).unwrap();
-        assert_eq!(read.Location, Some(sydney));
-        assert_eq!(read.Language.as_deref(), Some("la"));
-        for invalid in [
+        WriteSettings(&Path, &Settings).unwrap();
+        let Read = ReadSettings(&Path).unwrap();
+        assert_eq!(Read.Location, Some(Sydney));
+        assert_eq!(Read.Language.as_deref(), Some("la"));
+        for Invalid in [
             r#"{"location":{"latitude":91,"longitude":0}}"#,
             r#"{"location":{"latitude":0,"longitude":-180.5}}"#,
             r#"{"location":{"latitude":46.2}}"#,
             r#"{"location":{"latitude":46.2,"longitude":6.15,"height":400}}"#,
         ] {
-            std::fs::write(&path, invalid).unwrap();
-            let error = readSettings(&path).err().unwrap();
-            assert_eq!(error.code, "file.settingsInvalid", "{invalid}");
+            std::fs::write(&Path, Invalid).unwrap();
+            let Error = ReadSettings(&Path).err().unwrap();
+            assert_eq!(Error.Code, "File.SettingsInvalid", "{Invalid}");
         }
     }
 }

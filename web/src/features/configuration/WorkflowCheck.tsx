@@ -8,9 +8,9 @@ import type { Data, Draft } from './editor.ts';
 import { toast } from '../../app/Toast.tsx';
 
 type Check = { draft: Draft } & (
-  | { state: 'pending' }
-  | { state: 'completed'; result: WorkflowCheckResult }
-  | { state: 'failed'; code: string; node?: string; path?: string }
+  | { state: 'Pending' }
+  | { state: 'Completed'; result: WorkflowCheckResult }
+  | { state: 'Failed'; code: string; node?: string; path?: string }
 );
 
 export function WorkflowCheck({
@@ -28,11 +28,11 @@ export function WorkflowCheck({
 }) {
   const [review, setReview] = useState(false);
   const baseId =
-    draft.baseId ?? revisions.find((item) => draftKey('workflows', revisionIdentity(item)) === identity)?.id;
+    draft.baseId ?? revisions.find((item) => draftKey('Workflows', revisionIdentity(item)) === identity)?.Id;
   const base =
     draft.expected === '0'
       ? {}
-      : revisions.find((item) => item.id === baseId && String(item.revision) === draft.expected);
+      : revisions.find((item) => item.Id === baseId && String(item.Revision) === draft.expected);
   let diff: ReturnType<typeof workflowDiff> | undefined;
   if (review && base) {
     try {
@@ -45,27 +45,27 @@ export function WorkflowCheck({
   const current = check?.draft.text === draft.text && check.draft.buffers === draft.buffers ? check : undefined;
 
   async function inspect() {
-    setCheck({ draft, state: 'pending' });
+    setCheck({ draft, state: 'Pending' });
     try {
       const result = await inspectDraft(draft);
-      setCheck({ draft, state: 'completed', result });
+      setCheck({ draft, state: 'Completed', result });
       toast(t('workflowCheckPassed'));
     } catch (error) {
       const params = error instanceof Failure && object(error.params) ? error.params : {};
       setCheck({
         draft,
-        state: 'failed',
-        code: error instanceof Failure ? error.code : 'config.input',
-        node: typeof params.node === 'string' ? params.node : undefined,
-        path: typeof params.path === 'string' ? params.path : undefined,
+        state: 'Failed',
+        code: error instanceof Failure ? error.code : 'Config.Input',
+        node: typeof params.Node === 'string' ? params.Node : undefined,
+        path: typeof params.Path === 'string' ? params.Path : undefined,
       });
       toast(t('workflowCheckFailed'), 'bad', {
         detail: (
           <code>
             {[
-              typeof params.node === 'string' ? params.node : '',
-              typeof params.path === 'string' ? params.path : '',
-              error instanceof Failure ? error.code : 'config.input',
+              typeof params.Node === 'string' ? params.Node : '',
+              typeof params.Path === 'string' ? params.Path : '',
+              error instanceof Failure ? error.code : 'Config.Input',
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -107,33 +107,33 @@ export function WorkflowCheck({
             </ul>
           ))}
       </details>
-      <button type="button" disabled={check?.state === 'pending'} onClick={() => void inspect()}>
+      <button type="button" disabled={check?.state === 'Pending'} onClick={() => void inspect()}>
         {t('workflowCheck')}
       </button>
-      {current?.state === 'failed' && (
+      {current?.state === 'Failed' && (
         <p className="check-result bad">
           {t('workflowCheckFailed')}{' '}
           <code>{[current.node, current.path, current.code].filter(Boolean).join(' · ')}</code>
         </p>
       )}
-      {current?.state === 'completed' && (
+      {current?.state === 'Completed' && (
         <>
           <p className="check-result good">{t('workflowCheckPassed')}</p>
           <details>
             <summary>{t('workflowPorts')}</summary>
-            {Object.entries(current.result.nodes).map(([id, node]) => (
+            {Object.entries(current.result.Nodes).map(([id, node]) => (
               <div key={id}>
                 <h4>
-                  {id} · {node.kind}
+                  {id} · {node.Kind}
                 </h4>
                 <dl>
                   <dt>{t('fieldInputSchema')}</dt>
                   <dd>
-                    <pre>{JSON.stringify(node.inputSchema, null, 2)}</pre>
+                    <pre>{JSON.stringify(node.InputSchema, null, 2)}</pre>
                   </dd>
                   <dt>{t('fieldOutputSchema')}</dt>
                   <dd>
-                    <pre>{JSON.stringify(node.outputSchema, null, 2)}</pre>
+                    <pre>{JSON.stringify(node.OutputSchema, null, 2)}</pre>
                   </dd>
                 </dl>
               </div>

@@ -7,7 +7,7 @@ use ArmillaryProtocol::{ModelControlContract, SessionSettings, SessionSettingsUp
 use std::collections::BTreeMap;
 
 /// The standard controls in display order.
-pub(crate) const STANDARD: &[&str] = &[
+pub(crate) const Standard: &[&str] = &[
     "temperature",
     "topP",
     "topK",
@@ -20,8 +20,8 @@ pub(crate) const STANDARD: &[&str] = &[
     "frequencyPenalty",
     "repetitionPenalty",
 ];
-fn standardMessage(name: &str) -> Option<M<'static>> {
-    Some(match name {
+fn StandardMessage(Name: &str) -> Option<M<'static>> {
+    Some(match Name {
         "temperature" => M::ControlTemperature,
         "topP" => M::ControlTopP,
         "topK" => M::ControlTopK,
@@ -45,45 +45,45 @@ pub(crate) enum SettingsRow {
 }
 
 /// A control's display name.
-pub(crate) fn controlName(locale: &Locale, name: &str) -> String {
-    standardMessage(name).map_or_else(|| name.to_owned(), |message| locale.t(message))
+pub(crate) fn ControlName(Locale: &Locale, Name: &str) -> String {
+    StandardMessage(Name).map_or_else(|| Name.to_owned(), |Phrase| Locale.T(Phrase))
 }
 /// A control value as one line of text.
-pub(crate) fn valueText(value: &Value) -> String {
-    match value {
-        Value::String(text) => text.clone(),
-        Value::Array(items) => items
+pub(crate) fn ValueText(Value: &Value) -> String {
+    match Value {
+        Value::String(Text) => Text.clone(),
+        Value::Array(Items) => Items
             .iter()
-            .map(|item| format!("{:?}", item.as_str().unwrap_or_default()))
+            .map(|Item| format!("{:?}", Item.as_str().unwrap_or_default()))
             .collect::<Vec<_>>()
             .join(" "),
-        other => other.to_string(),
+        Other => Other.to_string(),
     }
 }
 /// The value `text` states for `control`, one list item per line.
-fn parseValue(control: &ModelControlContract, text: &str) -> Option<Value> {
-    let text = text.trim();
-    match control.kind.as_str() {
-        "enum" => control
-            .values
+fn ParseValue(Control: &ModelControlContract, Text: &str) -> Option<Value> {
+    let Text = Text.trim();
+    match Control.Kind.as_str() {
+        "Enum" => Control
+            .Values
             .iter()
             .flatten()
-            .any(|value| value == text)
-            .then(|| json!(text)),
-        "boolean" => match text {
+            .any(|Value| Value == Text)
+            .then(|| json!(Text)),
+        "Boolean" => match Text.to_ascii_lowercase().as_str() {
             "true" | "on" => Some(json!(true)),
             "false" | "off" => Some(json!(false)),
             _ => None,
         },
-        "integer" => text.parse::<i64>().ok().map(|number| json!(number)),
-        "number" => text
+        "Integer" => Text.parse::<i64>().ok().map(|Number| json!(Number)),
+        "Number" => Text
             .parse::<f64>()
             .ok()
-            .filter(|number| number.is_finite())
-            .map(|number| json!(number)),
-        "list" => Some(json!(
-            text.lines()
-                .filter(|line| !line.is_empty())
+            .filter(|Number| Number.is_finite())
+            .map(|Number| json!(Number)),
+        "List" => Some(json!(
+            Text.lines()
+                .filter(|Line| !Line.is_empty())
                 .collect::<Vec<_>>()
         )),
         _ => None,
@@ -93,112 +93,112 @@ fn parseValue(control: &ModelControlContract, text: &str) -> Option<Value> {
 impl App {
     /// The Session's settings: the snapshot's, which follow every change, or
     /// those the dialog read.
-    pub(crate) fn sessionSettings(&self) -> Option<SessionSettings> {
-        self.snapshot()
-            .and_then(|snapshot| snapshot.get("settings"))
-            .or_else(|| self.settingsView.as_ref().map(|view| &view["settings"]))
-            .and_then(|value| serde_json::from_value(value.clone()).ok())
+    pub(crate) fn SessionSettings(&self) -> Option<SessionSettings> {
+        self.Snapshot()
+            .and_then(|Snapshot| Snapshot.get("Settings"))
+            .or_else(|| self.SettingsView.as_ref().map(|View| &View["Settings"]))
+            .and_then(|Value| serde_json::from_value(Value.clone()).ok())
     }
     /// The controls the Session's model offers, as the dialog read them.
-    pub(crate) fn offeredControls(&self) -> BTreeMap<String, ModelControlContract> {
-        self.settingsView
+    pub(crate) fn OfferedControls(&self) -> BTreeMap<String, ModelControlContract> {
+        self.SettingsView
             .as_ref()
-            .and_then(|view| serde_json::from_value(view["controls"].clone()).ok())
+            .and_then(|View| serde_json::from_value(View["Controls"].clone()).ok())
             .unwrap_or_default()
     }
-    pub(crate) fn settingsRows(&self) -> Vec<SettingsRow> {
-        let controls = self.offeredControls();
-        let mut names: Vec<_> = STANDARD
+    pub(crate) fn SettingsRows(&self) -> Vec<SettingsRow> {
+        let Controls = self.OfferedControls();
+        let mut Names: Vec<_> = Standard
             .iter()
-            .filter(|name| controls.contains_key(**name))
+            .filter(|Name| Controls.contains_key(**Name))
             .copied()
             .map(str::to_owned)
             .collect();
-        names.extend(
-            controls
+        Names.extend(
+            Controls
                 .keys()
-                .filter(|name| !STANDARD.contains(&name.as_str()))
+                .filter(|Name| !Standard.contains(&Name.as_str()))
                 .cloned(),
         );
         [SettingsRow::Instructions, SettingsRow::IdleCompaction]
             .into_iter()
-            .chain(names.into_iter().map(SettingsRow::Control))
+            .chain(Names.into_iter().map(SettingsRow::Control))
             .collect()
     }
-    pub(super) fn openSettings(&mut self) -> Result<()> {
-        let session = self.selectedSession()?;
-        self.dialog = Dialog::Settings;
-        self.selected = 0;
-        self.settingsView = None;
-        self.spawn(
-            Request::Settings(session.clone()),
-            Command::Session(SessionCommand::Settings(session)),
+    pub(super) fn OpenSettings(&mut self) -> Result<()> {
+        let Session = self.SelectedSession()?;
+        self.Dialog = Dialog::Settings;
+        self.Selected = 0;
+        self.SettingsView = None;
+        self.Spawn(
+            Request::Settings(Session.clone()),
+            Command::Session(SessionCommand::Settings(Session)),
         );
         Ok(())
     }
-    pub(super) fn settingsKey(&mut self, code: KeyCode) -> Result<()> {
-        let rows = self.settingsRows();
-        match code {
-            KeyCode::Up => self.selected = self.selected.saturating_sub(1),
-            KeyCode::Down => self.selected = (self.selected + 1).min(rows.len().saturating_sub(1)),
-            KeyCode::Delete | KeyCode::Backspace => match rows.get(self.selected) {
+    pub(super) fn SettingsKey(&mut self, Code: KeyCode) -> Result<()> {
+        let Rows = self.SettingsRows();
+        match Code {
+            KeyCode::Up => self.Selected = self.Selected.saturating_sub(1),
+            KeyCode::Down => self.Selected = (self.Selected + 1).min(Rows.len().saturating_sub(1)),
+            KeyCode::Delete | KeyCode::Backspace => match Rows.get(self.Selected) {
                 Some(SettingsRow::Instructions) => {
-                    self.publishSettings(|update| update.instructions = None)?
+                    self.PublishSettings(|Update| Update.Instructions = None)?
                 }
                 Some(SettingsRow::IdleCompaction) => {
-                    self.publishSettings(|update| update.idleCompaction = None)?
+                    self.PublishSettings(|Update| Update.IdleCompaction = None)?
                 }
-                Some(SettingsRow::Control(name)) => {
-                    let name = name.clone();
-                    self.publishSettings(move |update| {
-                        update.controls.remove(&name);
+                Some(SettingsRow::Control(Name)) => {
+                    let Name = Name.clone();
+                    self.PublishSettings(move |Update| {
+                        Update.Controls.remove(&Name);
                     })?
                 }
                 None => {}
             },
-            KeyCode::Enter => match rows.get(self.selected) {
+            KeyCode::Enter => match Rows.get(self.Selected) {
                 Some(SettingsRow::Instructions) => {
-                    let text = self
-                        .sessionSettings()
-                        .and_then(|settings| settings.instructions)
+                    let Text = self
+                        .SessionSettings()
+                        .and_then(|Settings| Settings.Instructions)
                         .unwrap_or_default();
-                    self.dialog = Dialog::None;
-                    self.editor.replace(format!("/instructions {text}"));
+                    self.Dialog = Dialog::None;
+                    self.Editor.Replace(format!("/instructions {Text}"));
                 }
                 Some(SettingsRow::IdleCompaction) => {
-                    let next = match self.sessionSettings().and_then(|s| s.idleCompaction) {
+                    let Next = match self.SessionSettings().and_then(|S| S.IdleCompaction) {
                         None => Some(true),
                         Some(true) => Some(false),
                         Some(false) => None,
                     };
-                    self.publishSettings(move |update| update.idleCompaction = next)?;
+                    self.PublishSettings(move |Update| Update.IdleCompaction = Next)?;
                 }
-                Some(SettingsRow::Control(name)) => {
-                    let control = self.offeredControls().remove(name);
-                    let current = self
-                        .sessionSettings()
-                        .and_then(|settings| settings.controls.get(name).cloned());
-                    let value = match (&current, control.as_ref().map(|c| c.kind.as_str())) {
-                        (Some(Value::Array(items)), _) => items
+                Some(SettingsRow::Control(Name)) => {
+                    let Control = self.OfferedControls().remove(Name);
+                    let Current = self
+                        .SessionSettings()
+                        .and_then(|Settings| Settings.Controls.get(Name).cloned());
+                    let Value = match (&Current, Control.as_ref().map(|C| C.Kind.as_str())) {
+                        (Some(Value::Array(Items)), _) => Items
                             .iter()
                             .filter_map(Value::as_str)
                             .collect::<Vec<_>>()
                             .join("\n"),
-                        (Some(value), _) => valueText(value),
+                        (Some(Value), _) => ValueText(Value),
                         (None, _) => String::new(),
                     };
-                    let separator = if control.as_ref().is_some_and(|c| c.kind == "list") {
+                    let Separator = if Control.as_ref().is_some_and(|C| C.Kind == "List") {
                         "\n"
                     } else {
                         " "
                     };
-                    self.notice = control
+                    self.Notice = Control
                         .as_ref()
-                        .map(|control| self.controlHint(control))
+                        .map(|Control| self.ControlHint(Control))
                         .unwrap_or_default();
-                    self.dialog = Dialog::None;
-                    self.editor
-                        .replace(format!("/set {name}{separator}{value}"));
+                    self.Dialog = Dialog::None;
+                    self.Editor
+                        .Replace(format!("/set {Name}{Separator}{Value}"));
                 }
                 None => {}
             },
@@ -207,140 +207,140 @@ impl App {
         Ok(())
     }
     /// What a control accepts: its choices or its range.
-    fn controlHint(&self, control: &ModelControlContract) -> String {
-        match (&control.values, control.minimum, control.maximum) {
-            (Some(values), _, _) => self.locale.t(M::SettingsControlChoices {
-                values: &values.join(", "),
+    fn ControlHint(&self, Control: &ModelControlContract) -> String {
+        match (&Control.Values, Control.Minimum, Control.Maximum) {
+            (Some(Values), _, _) => self.Locale.T(M::SettingsControlChoices {
+                Values: &Values.join(", "),
             }),
-            (_, Some(minimum), Some(maximum)) => self.locale.t(M::SettingsControlRange {
-                minimum: &minimum.to_string(),
-                maximum: &maximum.to_string(),
+            (_, Some(Minimum), Some(Maximum)) => self.Locale.T(M::SettingsControlRange {
+                Minimum: &Minimum.to_string(),
+                Maximum: &Maximum.to_string(),
             }),
             _ => String::new(),
         }
     }
     /// `/set name value`, `/set name default`; a list takes one item per line.
-    pub(super) fn setCommand(&mut self, text: &str) -> Result<Handled> {
-        let rest = remainder(text, &["/set"]);
-        let (name, value) = rest
-            .split_once(|character: char| character.is_whitespace())
-            .map_or((rest, ""), |(name, value)| (name, value));
-        if name.is_empty() {
-            self.openSettings()?;
+    pub(super) fn SetCommand(&mut self, Text: &str) -> Result<Handled> {
+        let Rest = Remainder(Text, &["/set"]);
+        let (Name, Value) = Rest
+            .split_once(|Character: char| Character.is_whitespace())
+            .map_or((Rest, ""), |(Name, Value)| (Name, Value));
+        if Name.is_empty() {
+            self.OpenSettings()?;
             return Ok(Handled::Clear);
         }
-        let name = name.to_owned();
-        if value.trim() == "default" {
-            self.publishSettings(move |update| {
-                update.controls.remove(&name);
+        let Name = Name.to_owned();
+        if Value.trim().eq_ignore_ascii_case("Default") {
+            self.PublishSettings(move |Update| {
+                Update.Controls.remove(&Name);
             })?;
             return Ok(Handled::Clear);
         }
-        let value = value.to_owned();
-        let session = self.selectedSession()?;
-        let client = self.client.clone();
+        let Value = Value.to_owned();
+        let Session = self.SelectedSession()?;
+        let Client = self.Client.clone();
         // The texts are made here: the locale stays on this thread.
-        let unknown = self.locale.t(M::SettingsControlInvalid {
-            name: &name,
-            value: value.trim(),
+        let Unknown = self.Locale.T(M::SettingsControlInvalid {
+            Name: &Name,
+            Value: Value.trim(),
         });
-        let invalid = self.locale.t(M::SettingsControlInvalid {
-            name: &controlName(&self.locale, &name),
-            value: value.trim(),
+        let Invalid = self.Locale.T(M::SettingsControlInvalid {
+            Name: &ControlName(&self.Locale, &Name),
+            Value: Value.trim(),
         });
-        self.jobs.spawn(async move {
-            let result = async {
-                let view: ArmillaryProtocol::SessionSettingsView = crate::Wire::decode(
-                    &client
-                        .request(Command::Session(SessionCommand::Settings(session.clone())))
+        self.Jobs.spawn(async move {
+            let Result = async {
+                let View: ArmillaryProtocol::SessionSettingsView = crate::Wire::Decode(
+                    &Client
+                        .Request(Command::Session(SessionCommand::Settings(Session.clone())))
                         .await?,
                 )?;
-                let control = view
-                    .controls
-                    .get(&name)
-                    .ok_or_else(|| Failure::new("controls.unknown", unknown))?;
-                let parsed = parseValue(control, &value)
-                    .ok_or_else(|| Failure::new("controls.invalid", invalid))?;
-                let mut update = updateOf(&view.settings);
-                update.controls.insert(name, parsed);
-                client
-                    .request(Command::Session(SessionCommand::PublishSettings {
-                        session: session.clone(),
-                        update,
+                let Control = View
+                    .Controls
+                    .get(&Name)
+                    .ok_or_else(|| Failure::New("Controls.Unknown", Unknown))?;
+                let Parsed = ParseValue(Control, &Value)
+                    .ok_or_else(|| Failure::New("Controls.Invalid", Invalid))?;
+                let mut Update = UpdateOf(&View.Settings);
+                Update.Controls.insert(Name, Parsed);
+                Client
+                    .Request(Command::Session(SessionCommand::PublishSettings {
+                        Session: Session.clone(),
+                        Update,
                     }))
                     .await
             }
             .await;
             Reply {
-                result,
-                request: Request::SettingsSaved(session),
+                Result,
+                Request: Request::SettingsSaved(Session),
             }
         });
         Ok(Handled::Clear)
     }
     /// `/instructions text`, `/instructions append|replace [text]`, `/instructions clear`.
-    pub(super) fn instructionsCommand(&mut self, text: &str) -> Result<Handled> {
-        let rest = remainder(text, &["/instructions"]);
-        let (first, after) = rest
-            .split_once(|character: char| character.is_whitespace())
-            .map_or((rest, ""), |(first, after)| (first, after.trim()));
-        match first {
-            "clear" if after.is_empty() => {
-                self.publishSettings(|update| update.instructions = None)?
+    pub(super) fn InstructionsCommand(&mut self, Text: &str) -> Result<Handled> {
+        let Rest = Remainder(Text, &["/instructions"]);
+        let (First, After) = Rest
+            .split_once(|Character: char| Character.is_whitespace())
+            .map_or((Rest, ""), |(First, After)| (First, After.trim()));
+        match First {
+            "Clear" if After.is_empty() => {
+                self.PublishSettings(|Update| Update.Instructions = None)?
             }
-            "append" | "replace" => {
-                let mode = first.to_owned();
-                let text = (!after.is_empty()).then(|| after.to_owned());
-                self.publishSettings(move |update| {
-                    update.instructionsMode = mode;
-                    if text.is_some() {
-                        update.instructions = text;
+            "Append" | "Replace" => {
+                let Mode = First.to_owned();
+                let Text = (!After.is_empty()).then(|| After.to_owned());
+                self.PublishSettings(move |Update| {
+                    Update.InstructionsMode = Mode;
+                    if Text.is_some() {
+                        Update.Instructions = Text;
                     }
                 })?
             }
             // The input becomes the multi-line editor of the current instructions.
             "" => {
-                let text = self
-                    .sessionSettings()
-                    .and_then(|settings| settings.instructions)
+                let Text = self
+                    .SessionSettings()
+                    .and_then(|Settings| Settings.Instructions)
                     .unwrap_or_default();
-                self.editor.replace(format!("/instructions {text}"));
+                self.Editor.Replace(format!("/instructions {Text}"));
                 return Ok(Handled::Keep);
             }
             _ => {
-                let text = rest.trim().to_owned();
-                self.publishSettings(move |update| update.instructions = Some(text))?
+                let Text = Rest.trim().to_owned();
+                self.PublishSettings(move |Update| Update.Instructions = Some(Text))?
             }
         }
         Ok(Handled::Clear)
     }
     /// Publishes the Session's current settings with `change` applied.
-    fn publishSettings(
+    fn PublishSettings(
         &mut self,
-        change: impl FnOnce(&mut SessionSettingsUpdate) + Send + 'static,
+        Change: impl FnOnce(&mut SessionSettingsUpdate) + Send + 'static,
     ) -> Result<()> {
-        let session = self.selectedSession()?;
-        let client = self.client.clone();
-        self.jobs.spawn(async move {
-            let result = async {
-                let view: ArmillaryProtocol::SessionSettingsView = crate::Wire::decode(
-                    &client
-                        .request(Command::Session(SessionCommand::Settings(session.clone())))
+        let Session = self.SelectedSession()?;
+        let Client = self.Client.clone();
+        self.Jobs.spawn(async move {
+            let Result = async {
+                let View: ArmillaryProtocol::SessionSettingsView = crate::Wire::Decode(
+                    &Client
+                        .Request(Command::Session(SessionCommand::Settings(Session.clone())))
                         .await?,
                 )?;
-                let mut update = updateOf(&view.settings);
-                change(&mut update);
-                client
-                    .request(Command::Session(SessionCommand::PublishSettings {
-                        session: session.clone(),
-                        update,
+                let mut Update = UpdateOf(&View.Settings);
+                Change(&mut Update);
+                Client
+                    .Request(Command::Session(SessionCommand::PublishSettings {
+                        Session: Session.clone(),
+                        Update,
                     }))
                     .await
             }
             .await;
             Reply {
-                result,
-                request: Request::SettingsSaved(session),
+                Result,
+                Request: Request::SettingsSaved(Session),
             }
         });
         Ok(())
@@ -348,13 +348,13 @@ impl App {
 }
 
 /// The update that keeps `settings` as they are.
-fn updateOf(settings: &SessionSettings) -> SessionSettingsUpdate {
+fn UpdateOf(Settings: &SessionSettings) -> SessionSettingsUpdate {
     SessionSettingsUpdate {
-        expectedRevision: settings.revision,
-        controls: settings.controls.clone(),
-        instructions: settings.instructions.clone(),
-        instructionsMode: settings.instructionsMode.clone(),
-        idleCompaction: settings.idleCompaction,
+        ExpectedRevision: Settings.Revision,
+        Controls: Settings.Controls.clone(),
+        Instructions: Settings.Instructions.clone(),
+        InstructionsMode: Settings.InstructionsMode.clone(),
+        IdleCompaction: Settings.IdleCompaction,
     }
 }
 
@@ -362,25 +362,25 @@ fn updateOf(settings: &SessionSettings) -> SessionSettingsUpdate {
 mod Tests {
     use super::*;
 
-    fn control(value: Value) -> ModelControlContract {
-        serde_json::from_value(value).unwrap()
+    fn Control(Value: Value) -> ModelControlContract {
+        serde_json::from_value(Value).unwrap()
     }
 
     #[test]
-    fn valuesAreReadByTheirControlKind() {
-        let effort = control(json!({"kind":"enum","values":["low","high"],"default":null}));
-        assert_eq!(parseValue(&effort, " high "), Some(json!("high")));
-        assert_eq!(parseValue(&effort, "max"), None);
-        let seed = control(json!({"kind":"integer","minimum":0.0,"maximum":10.0,"default":null}));
-        assert_eq!(parseValue(&seed, "7"), Some(json!(7)));
-        assert_eq!(parseValue(&seed, "7.5"), None);
-        let temperature = control(json!({"kind":"number","default":null}));
-        assert_eq!(parseValue(&temperature, "0.3"), Some(json!(0.3)));
-        let stop = control(json!({"kind":"list","maxItems":4,"default":null}));
+    fn ValuesAreReadByTheirControlKind() {
+        let Effort = Control(json!({"Kind":"Enum","Values":["low","high"],"Default":null}));
+        assert_eq!(ParseValue(&Effort, " high "), Some(json!("high")));
+        assert_eq!(ParseValue(&Effort, "Max"), None);
+        let Seed = Control(json!({"Kind":"integer","Minimum":0.0,"Maximum":10.0,"Default":null}));
+        assert_eq!(ParseValue(&Seed, "7"), Some(json!(7)));
+        assert_eq!(ParseValue(&Seed, "7.5"), None);
+        let Temperature = Control(json!({"Kind":"number","Default":null}));
+        assert_eq!(ParseValue(&Temperature, "0.3"), Some(json!(0.3)));
+        let Stop = Control(json!({"Kind":"List","MaxItems":4,"Default":null}));
         assert_eq!(
-            parseValue(&stop, "END\n\nSTOP"),
+            ParseValue(&Stop, "END\n\nSTOP"),
             Some(json!(["END", "STOP"]))
         );
-        assert_eq!(valueText(&json!(["END", "a b"])), "\"END\" \"a b\"");
+        assert_eq!(ValueText(&json!(["END", "a b"])), "\"END\" \"a b\"");
     }
 }

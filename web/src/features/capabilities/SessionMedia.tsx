@@ -23,7 +23,7 @@ export function SessionMedia({
       }}
     >
       <summary>{t('mediaAttachments')}</summary>
-      {api.holds('sessions:write') && (
+      {api.holds('Sessions:Write') && (
         <label>
           {t('artifactImport')}
           <input
@@ -39,9 +39,9 @@ export function SessionMedia({
           />
         </label>
       )}
-      {page && <Artifacts api={api} session={session} items={page.items} t={t} report={report} />}
-      {page?.nextBefore && (
-        <button disabled={busy} onClick={() => void load(page.nextBefore)}>
+      {page && <Artifacts api={api} session={session} items={page.Items} t={t} report={report} />}
+      {page?.NextBefore && (
+        <button disabled={busy} onClick={() => void load(page.NextBefore)}>
           {t('mediaOlder')}
         </button>
       )}

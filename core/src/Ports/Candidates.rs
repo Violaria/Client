@@ -4,150 +4,153 @@ use ArmillaryProtocol::*;
 #[derive(Clone, Debug)]
 pub enum CandidateCommand {
     List {
-        session: String,
-        after: u64,
+        Session: String,
+        After: u64,
     },
     Get {
-        session: String,
-        attempt: String,
+        Session: String,
+        Attempt: String,
     },
     Choose {
-        session: String,
-        attempt: String,
-        decision: ModelCandidateDecision,
+        Session: String,
+        Attempt: String,
+        Decision: ModelCandidateDecision,
     },
     Recover {
-        session: String,
-        run: String,
-        key: String,
-        request: RunCandidateRecoveryRequest,
+        Session: String,
+        Run: String,
+        Key: String,
+        Request: RunCandidateRecoveryRequest,
     },
 }
 impl CandidateCommand {
-    pub(super) async fn remote(self, client: &Transport::Client) -> Result<Value> {
-        let (endpoint, body, key, schema) = match &self {
-            Self::List { session, after } => (
+    pub(super) async fn Remote(self, Client: &Transport::Client) -> Result<Value> {
+        let (Endpoint, Body, Key, Schema) = match &self {
+            Self::List { Session, After } => (
                 Operation::ModelSelections
-                    .endpoint(&[("sessionId", Identifier(session))])?
-                    .with("after", after),
+                    .Endpoint(&[("SessionId", Identifier(Session))])?
+                    .With("After", After),
                 None,
                 None,
                 "ModelSelectionPage",
             ),
-            Self::Get { session, attempt } => (
-                Operation::ModelSelection.endpoint(&[
-                    ("sessionId", Identifier(session)),
-                    ("attemptId", PathValue::Attempt(attempt)),
+            Self::Get { Session, Attempt } => (
+                Operation::ModelSelection.Endpoint(&[
+                    ("SessionId", Identifier(Session)),
+                    ("AttemptId", PathValue::Attempt(Attempt)),
                 ])?,
                 None,
                 None,
                 "ModelSelectionDetail",
             ),
             Self::Choose {
-                session,
-                attempt,
-                decision,
+                Session,
+                Attempt,
+                Decision,
             } => (
-                Operation::ChooseModelCandidate.endpoint(&[
-                    ("sessionId", Identifier(session)),
-                    ("attemptId", PathValue::Attempt(attempt)),
+                Operation::ChooseModelCandidate.Endpoint(&[
+                    ("SessionId", Identifier(Session)),
+                    ("AttemptId", PathValue::Attempt(Attempt)),
                 ])?,
-                Some(json!(decision)),
+                Some(json!(Decision)),
                 None,
                 "ModelSelectionSummary",
             ),
             Self::Recover {
-                session,
-                run,
-                key,
-                request,
+                Session,
+                Run,
+                Key,
+                Request,
             } => (
-                Operation::RecoverRunCandidates.endpoint(&[
-                    ("sessionId", Identifier(session)),
-                    ("runId", Identifier(run)),
+                Operation::RecoverRunCandidates.Endpoint(&[
+                    ("SessionId", Identifier(Session)),
+                    ("RunId", Identifier(Run)),
                 ])?,
-                Some(json!(request)),
-                Some(key.as_str()),
+                Some(json!(Request)),
+                Some(Key.as_str()),
                 "RunView",
             ),
         };
-        let value = client.json(&endpoint, body, key, None).await?;
-        self.ValidateResponse(schema, &value)?;
-        Ok(value)
+        let Value = Client.Json(&Endpoint, Body, Key, None).await?;
+        self.ValidateResponse(Schema, &Value)?;
+        Ok(Value)
     }
-    pub fn ValidateResponse(&self, schema: &str, value: &Value) -> Result<()> {
-        ValidateDocument(schema, value).map_err(|error| Failure::new("protocol.invalid", error))?;
-        let scoped = |item: &Value, session: &str, attempt: Option<&str>| {
-            item["owner"]["sessionId"] == session
-                && attempt.is_none_or(|attemptId| item["attemptId"] == attemptId)
+    pub fn ValidateResponse(&self, Schema: &str, Value: &Value) -> Result<()> {
+        ValidateDocument(Schema, Value).map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+        let Scoped = |Item: &Value, Session: &str, Attempt: Option<&str>| {
+            Item["Owner"]["SessionId"] == Session
+                && Attempt.is_none_or(|AttemptId| Item["AttemptId"] == AttemptId)
         };
-        let valid = match self {
-            Self::List { session, after } => {
-                let items = crate::Wire::items(value, "items")?;
-                let mut previous = *after;
-                let mut ordered = true;
-                for item in items {
-                    let sequence = crate::Wire::number(item, "sequence")?;
-                    ordered &= scoped(item, session, None) && sequence > previous;
-                    previous = sequence;
+        let Valid = match self {
+            Self::List { Session, After } => {
+                let Items = crate::Wire::Items(Value, "Items")?;
+                let mut Previous = *After;
+                let mut Ordered = true;
+                for Item in Items {
+                    let Sequence = crate::Wire::Number(Item, "Sequence")?;
+                    Ordered &= Scoped(Item, Session, None) && Sequence > Previous;
+                    Previous = Sequence;
                 }
-                ordered
-                    && value["nextSequence"]
+                Ordered
+                    && Value["NextSequence"]
                         .as_u64()
-                        .is_none_or(|next| !items.is_empty() && next == previous)
+                        .is_none_or(|Next| !Items.is_empty() && Next == Previous)
             }
-            Self::Get { session, attempt } => scoped(&value["selection"], session, Some(attempt)),
+            Self::Get { Session, Attempt } => Scoped(&Value["Selection"], Session, Some(Attempt)),
             Self::Choose {
-                session,
-                attempt,
-                decision,
+                Session,
+                Attempt,
+                Decision,
             } => {
-                scoped(value, session, Some(attempt))
-                    && value["resultDigest"] == decision.resultDigest
-                    && value["candidateId"] == decision.candidateId
+                Scoped(Value, Session, Some(Attempt))
+                    && Value["ResultDigest"] == Decision.ResultDigest
+                    && Value["CandidateId"] == Decision.CandidateId
             }
-            Self::Recover { session, run, .. } => {
-                value["sessionId"] == *session && value["id"] == *run
+            Self::Recover { Session, Run, .. } => {
+                Value["SessionId"] == *Session && Value["Id"] == *Run
             }
         };
-        if !valid {
-            return Err(Failure::new(
-                "protocol.identity",
+        if !Valid {
+            return Err(Failure::New(
+                "Protocol.Identity",
                 "Candidate response differs from the requested execution or decision",
             ));
         }
         Ok(())
     }
     #[cfg(feature = "embedded")]
-    pub(super) async fn embedded(
+    pub(super) async fn Embedded(
         self,
-        host: &std::sync::Arc<ArmillaryHost::Host>,
+        Host: &std::sync::Arc<ArmillaryHost::Host>,
     ) -> ArmillaryHost::Result<Value> {
         Ok(match self {
-            Self::List { session, after } => {
+            Self::List { Session, After } => {
                 json!(
-                    host.modelCandidateSelections(OWNER, &session, after)
+                    Host.ModelCandidateSelections(LocalOwner, &Session, After)
                         .await?
                 )
             }
-            Self::Get { session, attempt } => {
-                json!(host.modelCandidateDetail(OWNER, &session, &attempt).await?)
+            Self::Get { Session, Attempt } => {
+                json!(
+                    Host.ModelCandidateDetail(LocalOwner, &Session, &Attempt)
+                        .await?
+                )
             }
             Self::Choose {
-                session,
-                attempt,
-                decision,
+                Session,
+                Attempt,
+                Decision,
             } => json!(
-                host.decideModelCandidate(OWNER, &session, &attempt, &decision)
+                Host.DecideModelCandidate(LocalOwner, &Session, &Attempt, &Decision)
                     .await?
             ),
             Self::Recover {
-                session,
-                run,
-                key,
-                request,
+                Session,
+                Run,
+                Key,
+                Request,
             } => json!(
-                host.recoverRunCandidates(OWNER, &session, &run, &key, &request)
+                Host.RecoverRunCandidates(LocalOwner, &Session, &Run, &Key, &Request)
                     .await?
             ),
         })
@@ -160,70 +163,70 @@ mod Tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[tokio::test]
-    async fn remoteCandidatePathsPreserveCompositeAttemptIds() {
-        let attempt = format!("sampling:{}:1", "a".repeat(64));
-        let digest = "b".repeat(64);
-        let summary = json!({"sequence":1,"attemptId":attempt,"resultId":"result","resultDigest":digest,"owner":{"kind":"run","sessionId":"session","runId":"run"},"policy":{"kind":"manual"},"candidateId":"choice-1"});
-        let detail = json!({"selection":summary,"outputTokens":10,"candidates":[{"id":"choice-1","index":1,"blocks":[{"kind":"text","text":"selected"}]}]});
-        let root = tempfile::tempdir().unwrap();
-        let token = root.path().join("token");
-        crate::Durable::ReplaceFile(&token, b"test-token").unwrap();
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let client = Transport::Client::new(
-            &format!("http://{}", listener.local_addr().unwrap()),
-            &token,
+    async fn RemoteCandidatePathsPreserveCompositeAttemptIds() {
+        let Attempt = format!("sampling:{}:1", "A".repeat(64));
+        let Digest = "B".repeat(64);
+        let Summary = json!({"Sequence":1,"AttemptId":Attempt,"ResultId":"result","ResultDigest":Digest,"Owner":{"Kind":"Run","SessionId":"Session","RunId":"Run"},"Policy":{"Kind":"Manual"},"CandidateId":"choice-1"});
+        let Detail = json!({"Selection":Summary,"OutputTokens":10,"Candidates":[{"Id":"choice-1","Index":1,"Blocks":[{"Kind":"Text","Text":"Selected"}]}]});
+        let Root = tempfile::tempdir().unwrap();
+        let Token = Root.path().join("token");
+        crate::Durable::ReplaceFile(&Token, b"test-token").unwrap();
+        let Listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let Client = Transport::Client::New(
+            &format!("http://{}", Listener.local_addr().unwrap()),
+            &Token,
         )
         .await
         .unwrap();
-        let encoded = attempt.replace(':', "%3A");
-        let server = tokio::spawn(async move {
-            for (method, suffix, value) in [("GET", "", detail), ("POST", "/choose", summary)] {
-                let (mut socket, _) = listener.accept().await.unwrap();
-                let mut bytes = vec![];
+        let Encoded = Attempt.replace(':', "%3A");
+        let Server = tokio::spawn(async move {
+            for (Method, Suffix, Value) in [("GET", "", Detail), ("POST", "/choose", Summary)] {
+                let (mut Socket, _) = Listener.accept().await.unwrap();
+                let mut Bytes = vec![];
                 loop {
-                    let mut buffer = [0; 4096];
-                    let count = socket.read(&mut buffer).await.unwrap();
-                    assert!(count > 0);
-                    bytes.extend_from_slice(&buffer[..count]);
-                    if let Some(end) = bytes.windows(4).position(|window| window == b"\r\n\r\n") {
-                        let headers = String::from_utf8_lossy(&bytes[..end]);
-                        assert!(headers.starts_with(&format!("{method} /api/v2/sessions/session/modelSelections/{encoded}{suffix} HTTP/1.1\r\n")));
-                        let length = headers
+                    let mut Buffer = [0; 4096];
+                    let Count = Socket.read(&mut Buffer).await.unwrap();
+                    assert!(Count > 0);
+                    Bytes.extend_from_slice(&Buffer[..Count]);
+                    if let Some(End) = Bytes.windows(4).position(|Window| Window == b"\r\n\r\n") {
+                        let Headers = String::from_utf8_lossy(&Bytes[..End]);
+                        assert!(Headers.starts_with(&format!("{Method} /Api/V3/Sessions/Session/ModelSelections/{Encoded}{Suffix} HTTP/1.1\r\n")));
+                        let Length = Headers
                             .lines()
-                            .find_map(|line| {
-                                line.to_lowercase()
+                            .find_map(|Line| {
+                                Line.to_lowercase()
                                     .strip_prefix("content-length:")
-                                    .map(|text| text.trim().parse::<usize>().unwrap())
+                                    .map(|Text| Text.trim().parse::<usize>().unwrap())
                             })
                             // A request without the header has no body.
                             .unwrap_or(0);
-                        if bytes.len() >= end + 4 + length {
+                        if Bytes.len() >= End + 4 + Length {
                             break;
                         }
                     }
                 }
-                let body = value.to_string();
-                socket.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).as_bytes()).await.unwrap();
+                let Body = Value.to_string();
+                Socket.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{Body}",Body.len()).as_bytes()).await.unwrap();
             }
         });
         CandidateCommand::Get {
-            session: "session".into(),
-            attempt: attempt.clone(),
+            Session: "Session".into(),
+            Attempt: Attempt.clone(),
         }
-        .remote(&client)
+        .Remote(&Client)
         .await
         .unwrap();
         CandidateCommand::Choose {
-            session: "session".into(),
-            attempt,
-            decision: ModelCandidateDecision {
-                resultDigest: digest,
-                candidateId: "choice-1".into(),
+            Session: "Session".into(),
+            Attempt,
+            Decision: ModelCandidateDecision {
+                ResultDigest: Digest,
+                CandidateId: "choice-1".into(),
             },
         }
-        .remote(&client)
+        .Remote(&Client)
         .await
         .unwrap();
-        server.await.unwrap();
+        Server.await.unwrap();
     }
 }

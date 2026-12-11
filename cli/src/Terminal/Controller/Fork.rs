@@ -2,70 +2,70 @@ use super::*;
 use ArmillaryProtocol::{SessionBranchReceipt, SessionBranchRequest, SessionHistoryPage};
 
 impl App {
-    pub(super) fn forkSession(&mut self, prompt: String) -> Result<()> {
-        let parent = self.selectedSession()?;
-        let client = self.client.clone();
-        self.jobs.spawn(async move {
+    pub(super) fn ForkSession(&mut self, Prompt: String) -> Result<()> {
+        let Parent = self.SelectedSession()?;
+        let Client = self.Client.clone();
+        self.Jobs.spawn(async move {
             Reply {
-                request: Request::Fork,
-                result: fork(&client, parent, prompt).await,
+                Request: Request::Fork,
+                Result: Fork(&Client, Parent, Prompt).await,
             }
         });
         Ok(())
     }
 }
 
-async fn fork(client: &ClientPort, parent: String, prompt: String) -> Result<Value> {
-    let request = if prompt.is_empty() {
+async fn Fork(Client: &ClientPort, Parent: String, Prompt: String) -> Result<Value> {
+    let Request = if Prompt.is_empty() {
         None
     } else {
-        Some(crate::App::Submission::runRequest(prompt, None, None)?)
+        Some(crate::App::Submission::RunRequest(Prompt, None, None)?)
     };
-    let history = client
-        .request(Command::Session(SessionCommand::History {
-            session: parent.clone(),
-            before: None,
-            text: None,
+    let History = Client
+        .Request(Command::Session(SessionCommand::History {
+            Session: Parent.clone(),
+            Before: None,
+            Text: None,
         }))
         .await?;
-    let page: SessionHistoryPage = crate::Wire::decode(&history)?;
-    if page.sessionId != parent {
-        return Err(Failure::new(
-            "protocol.identity",
+    let Page: SessionHistoryPage = crate::Wire::Decode(&History)?;
+    if Page.SessionId != Parent {
+        return Err(Failure::New(
+            "Protocol.Identity",
             "Unexpected session history",
         ));
     }
-    let latest = page
-        .items
+    let Latest = Page
+        .Items
         .first()
-        .ok_or_else(|| Failure::new("argument.session", "No conversation messages to fork"))?;
-    let value = client
-        .request(Command::Session(SessionCommand::Branch {
-            session: parent.clone(),
-            key: uuid::Uuid::new_v4().to_string(),
-            request: SessionBranchRequest {
-                throughMessageId: latest.messageId.clone(),
+        .ok_or_else(|| Failure::New("Argument.Session", "No conversation messages to fork"))?;
+    let Value = Client
+        .Request(Command::Session(SessionCommand::Branch {
+            Session: Parent.clone(),
+            Key: uuid::Uuid::new_v4().to_string(),
+            Request: SessionBranchRequest {
+                ThroughMessageId: Latest.MessageId.clone(),
             },
         }))
         .await?;
-    let receipt: SessionBranchReceipt = crate::Wire::decode(&value)?;
-    if receipt.lineage.parentSessionId != parent
-        || receipt.lineage.throughMessageId != latest.messageId
-        || receipt.session.id == parent
+    let Receipt: SessionBranchReceipt = crate::Wire::Decode(&Value)?;
+    if Receipt.Lineage.ParentSessionId != Parent
+        || Receipt.Lineage.ThroughMessageId != Latest.MessageId
+        || Receipt.Session.Id == Parent
     {
-        return Err(Failure::new("protocol.identity", "Unexpected fork receipt"));
+        return Err(Failure::New("Protocol.Identity", "Unexpected fork receipt"));
     }
-    let id = receipt.session.id;
-    if let Some(request) = request
-        && let Err(error) = client
-            .request(Command::Session(SessionCommand::Start {
-                session: id.clone(),
-                key: uuid::Uuid::new_v4().to_string(),
-                request: Box::new(request),
+    let Id = Receipt.Session.Id;
+    if let Some(Request) = Request
+        && let Err(Error) = Client
+            .Request(Command::Session(SessionCommand::Start {
+                Session: Id.clone(),
+                Key: uuid::Uuid::new_v4().to_string(),
+                Request: Box::new(Request),
             }))
             .await
     {
-        return Ok(json!({"session":id,"promptError":error.code}));
+        return Ok(json!({"Session":Id,"PromptError":Error.Code}));
     }
-    Ok(json!({"session":id}))
+    Ok(json!({"Session":Id}))
 }

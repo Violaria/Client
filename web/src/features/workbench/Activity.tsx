@@ -21,23 +21,23 @@ interface Row {
 }
 function ActivityRow({ item, api, t, open, href, onDragStart }: Row) {
   const row = useRef<HTMLElement>(null);
-  const session = item.subject.sessionId;
+  const session = item.Subject.SessionId;
   const title = useSessionTitle(api, session, row);
-  const name = title || item.recipe?.id || session?.slice(0, 8) || item.reason;
+  const name = title || item.Recipe?.Id || session?.slice(0, 8) || item.Reason;
   const content = (
     <>
       <span className="activity-mark" aria-hidden="true" />
       <span className="activity-name">{name}</span>
-      <span className="activity-state">{t('attentionKind', { kind: item.kind })}</span>
-      <span className="activity-recipe">{title ? item.recipe?.id : ''}</span>
-      <time dateTime={item.createdAt} title={formatDate(item.createdAt)}>
-        {age(t, item.createdAt)}
+      <span className="activity-state">{t('attentionKind', { Kind: item.Kind })}</span>
+      <span className="activity-recipe">{title ? item.Recipe?.Id : ''}</span>
+      <time dateTime={item.CreatedAt} title={formatDate(item.CreatedAt)}>
+        {age(t, item.CreatedAt)}
       </time>
     </>
   );
   const common = {
     className: 'activity-row',
-    'data-kind': item.kind,
+    'data-kind': item.Kind,
     title: [name, session].filter(Boolean).join(' · '),
   };
   return href ? (
@@ -78,13 +78,13 @@ export function Activity({
   const [all, setAll] = useState(false);
   const rows = sessionActivity(items);
   const shown = all ? rows : rows.slice(0, ROWS);
-  const outcomes = items.some((item) => item.kind === 'completed' || item.kind === 'failed');
+  const outcomes = items.some((item) => item.Kind === 'Completed' || item.Kind === 'Failed');
   const left = rows.length - shown.length;
   return (
     <div className="activity">
       {shown.map((item) => (
         <ActivityRow
-          key={item.subject.sessionId ?? item.id}
+          key={item.Subject.SessionId ?? item.Id}
           item={item}
           api={api}
           t={t}
@@ -95,7 +95,7 @@ export function Activity({
       ))}
       {(left > 0 || (seen && outcomes)) && (
         <div className="activity-actions">
-          {left > 0 && <button onClick={() => setAll(true)}>{t('attentionMore', { amount: String(left) })}</button>}
+          {left > 0 && <button onClick={() => setAll(true)}>{t('attentionMore', { Amount: String(left) })}</button>}
           {seen && outcomes && <button onClick={seen}>{t('attentionSeenAll')}</button>}
         </div>
       )}

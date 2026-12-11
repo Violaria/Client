@@ -1,3 +1,4 @@
+import { instanceText } from '../configuration/instanceName.ts';
 import { useEffect, useState } from 'react';
 import type { SessionSnapshot, SessionView, RunView } from '@armillary/protocol';
 import { CompositionGraph } from '../agents/CompositionGraph.tsx';
@@ -17,7 +18,7 @@ interface Props {
   report: (error: unknown) => void;
 }
 
-function StoredControls({ value, label }: { value?: SessionView['controls']; label: string }) {
+function StoredControls({ value, label }: { value?: SessionView['Controls']; label: string }) {
   if (!value || Object.keys(value).length === 0) return null;
   return (
     <section>
@@ -41,11 +42,11 @@ function StoredControls({ value, label }: { value?: SessionView['controls']; lab
 export function ConfigurationSnapshot({ api, config, session, runs, t, report }: Props) {
   const [runId, setRunId] = useState('');
   const [read, setRead] = useState<{ runId: string; config?: SessionSnapshot }>();
-  const run = runs.find((item) => item.id === runId);
-  const selected = run?.id;
+  const run = runs.find((item) => item.Id === runId);
+  const selected = run?.Id;
   const runConfig = read?.runId === selected ? read?.config : undefined;
   const value = run ? runConfig : config;
-  const route = value?.gatewayRoutes?.[frozenVersion(value.binding)]?.route;
+  const route = value?.GatewayRoutes?.[frozenVersion(value.Binding)]?.Route;
 
   useEffect(() => {
     if (!selected) return;
@@ -80,8 +81,8 @@ export function ConfigurationSnapshot({ api, config, session, runs, t, report }:
         >
           <option value="">{t('snapshotSession')}</option>
           {runs.map((item) => (
-            <option key={item.id} value={item.id}>
-              {t('snapshotRun', { id: item.id })}
+            <option key={item.Id} value={item.Id}>
+              {t('snapshotRun', { Id: item.Id })}
             </option>
           ))}
         </Select>
@@ -90,24 +91,24 @@ export function ConfigurationSnapshot({ api, config, session, runs, t, report }:
         <p role="status">{t(read?.runId === selected ? 'snapshotUnavailable' : 'loading')}</p>
       ) : (
         <>
-          <CompositionGraph key={selected ? `run/${selected}` : `session/${session.id}`} snapshot={value} t={t} />
+          <CompositionGraph key={selected ? `run/${selected}` : `session/${session.Id}`} snapshot={value} t={t} />
           <dl className="snapshot-versions">
             <div>
               <dt>{t('recipe')}</dt>
               <dd>
-                <code>{frozenVersion(value.recipe)}</code>
+                <code>{frozenVersion(value.Recipe)}</code>
               </dd>
             </div>
             <div>
               <dt>{t('binding')}</dt>
               <dd>
-                <code>{frozenVersion(value.binding)}</code>
+                <code>{frozenVersion(value.Binding)}</code>
               </dd>
             </div>
             <div>
               <dt>{t('instance')}</dt>
               <dd>
-                <code>{frozenVersion(value.instance)}</code>
+                <span title={frozenVersion(value.Instance)}>{instanceText(value.Instance.Id, [value.Instance])}</span>
               </dd>
             </div>
             {route && (
@@ -121,20 +122,20 @@ export function ConfigurationSnapshot({ api, config, session, runs, t, report }:
           </dl>
           <p>{t('snapshotControlsScope')}</p>
           <div className="snapshot-controls">
-            <StoredControls value={value.recipe.pinnedControls} label={t('snapshotPinnedControls')} />
-            {run && <StoredControls value={run.controls} label={t('snapshotRunControls')} />}
-            <StoredControls value={session.controls} label={t('snapshotSessionControls')} />
+            <StoredControls value={value.Recipe.PinnedControls} label={t('snapshotPinnedControls')} />
+            {run && <StoredControls value={run.Controls} label={t('snapshotRunControls')} />}
+            <StoredControls value={session.Controls} label={t('snapshotSessionControls')} />
           </div>
-          {Object.entries(value.recipe.prompts)
-            .filter(([, binding]) => binding.mode === 'none')
+          {Object.entries(value.Recipe.Prompts)
+            .filter(([, binding]) => binding.Mode === 'None')
             .map(([purpose]) => (
               <p key={purpose}>
                 <code>{purpose}</code> · {t('snapshotNoPrompt')}
               </p>
             ))}
-          {Object.entries(value.prompts).map(([purpose, prompt]) => (
+          {Object.entries(value.Prompts).map(([purpose, prompt]) => (
             <FrozenPrompt
-              key={`${purpose}/${frozenVersion(prompt.reference)}/${prompt.sha256}`}
+              key={`${purpose}/${frozenVersion(prompt.Reference)}/${prompt.Sha256}`}
               api={api}
               purpose={purpose}
               prompt={prompt}
@@ -142,24 +143,24 @@ export function ConfigurationSnapshot({ api, config, session, runs, t, report }:
               report={report}
             />
           ))}
-          {Object.entries(value.modelSelectors ?? {}).map(([key, selector]) => (
+          {Object.entries(value.ModelSelectors ?? {}).map(([key, selector]) => (
             <FrozenPrompt
               key={key}
               purpose={`${key}/candidateSelection`}
-              prompt={selector.prompt}
+              prompt={selector.Prompt}
               api={api}
               t={t}
               report={report}
             />
           ))}
-          {Object.entries(value.agentDefinitions ?? {})
+          {Object.entries(value.AgentDefinitions ?? {})
             .flatMap(([alias, agent]) => [
-              ...(agent.prompt ? [[alias, agent.prompt] as const] : []),
-              ...(agent.sourceMemoryPrompt ? [[`${alias}/sourceMemory`, agent.sourceMemoryPrompt] as const] : []),
+              ...(agent.Prompt ? [[alias, agent.Prompt] as const] : []),
+              ...(agent.SourceMemoryPrompt ? [[`${alias}/sourceMemory`, agent.SourceMemoryPrompt] as const] : []),
             ])
             .map(([purpose, prompt]) => (
               <FrozenPrompt
-                key={`agent/${purpose}/${frozenVersion(prompt.reference)}/${prompt.sha256}`}
+                key={`agent/${purpose}/${frozenVersion(prompt.Reference)}/${prompt.Sha256}`}
                 api={api}
                 purpose={purpose}
                 prompt={prompt}

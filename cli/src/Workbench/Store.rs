@@ -10,243 +10,242 @@ use ratatui::layout::Direction;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::Path};
 
-const VERSION: u32 = 1;
+const Version: u32 = 1;
 
 #[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 struct Saved {
-    version: u32,
-    spaces: Vec<SavedSpace>,
-    active: Option<String>,
-    next: u64,
+    Version: u32,
+    Spaces: Vec<SavedSpace>,
+    Active: Option<String>,
+    Next: u64,
 }
 #[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 struct SavedSpace {
-    id: String,
-    name: String,
-    active: Option<String>,
-    tabs: Vec<SavedTab>,
+    Id: String,
+    Name: String,
+    Active: Option<String>,
+    Tabs: Vec<SavedTab>,
 }
 #[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 struct SavedTab {
-    id: String,
-    name: String,
-    settled: Option<u64>,
-    focus: u32,
-    root: SavedNode,
-    views: BTreeMap<u32, View>,
+    Id: String,
+    Name: String,
+    Settled: Option<u64>,
+    Focus: u32,
+    Root: SavedNode,
+    Views: BTreeMap<u32, View>,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(untagged)]
 enum SavedNode {
     Pane {
-        pane: u32,
+        Pane: u32,
     },
     Split {
-        direction: SavedDirection,
-        ratio: f32,
-        first: Box<SavedNode>,
-        second: Box<SavedNode>,
+        Direction: SavedDirection,
+        Ratio: f32,
+        First: Box<SavedNode>,
+        Second: Box<SavedNode>,
     },
 }
 #[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 enum SavedDirection {
     Horizontal,
     Vertical,
 }
 
-fn saveNode(node: &Node) -> SavedNode {
-    match node {
-        Node::Pane(id) => SavedNode::Pane { pane: id.raw() },
+fn SaveNode(Node: &Node) -> SavedNode {
+    match Node {
+        Node::Pane(Id) => SavedNode::Pane { Pane: Id.Raw() },
         Node::Split {
-            direction,
-            ratio,
-            first,
-            second,
+            Direction,
+            Ratio,
+            First,
+            Second,
         } => SavedNode::Split {
-            direction: match direction {
+            Direction: match Direction {
                 Direction::Horizontal => SavedDirection::Horizontal,
                 Direction::Vertical => SavedDirection::Vertical,
             },
-            ratio: *ratio,
-            first: Box::new(saveNode(first)),
-            second: Box::new(saveNode(second)),
+            Ratio: *Ratio,
+            First: Box::new(SaveNode(First)),
+            Second: Box::new(SaveNode(Second)),
         },
     }
 }
-fn loadNode(node: SavedNode, panes: &mut Vec<u32>) -> Result<Node> {
-    Ok(match node {
-        SavedNode::Pane { pane } => {
-            if panes.contains(&pane) {
-                return Err(invalid("a pane appears twice"));
+fn LoadNode(Node: SavedNode, Panes: &mut Vec<u32>) -> Result<Node> {
+    Ok(match Node {
+        SavedNode::Pane { Pane } => {
+            if Panes.contains(&Pane) {
+                return Err(Invalid("a pane appears twice"));
             }
-            panes.push(pane);
-            Node::Pane(PaneId::fromRaw(pane))
+            Panes.push(Pane);
+            Node::Pane(PaneId::FromRaw(Pane))
         }
         SavedNode::Split {
-            direction,
-            ratio,
-            first,
-            second,
+            Direction,
+            Ratio,
+            First,
+            Second,
         } => {
-            if !(ratio > 0.0 && ratio < 1.0) {
-                return Err(invalid("a split ratio lies outside (0, 1)"));
+            if !(Ratio > 0.0 && Ratio < 1.0) {
+                return Err(Invalid("a split ratio lies outside (0, 1)"));
             }
             Node::Split {
-                direction: match direction {
+                Direction: match Direction {
                     SavedDirection::Horizontal => Direction::Horizontal,
                     SavedDirection::Vertical => Direction::Vertical,
                 },
-                ratio,
-                first: Box::new(loadNode(*first, panes)?),
-                second: Box::new(loadNode(*second, panes)?),
+                Ratio,
+                First: Box::new(LoadNode(*First, Panes)?),
+                Second: Box::new(LoadNode(*Second, Panes)?),
             }
         }
     })
 }
-fn invalid(reason: &str) -> Failure {
-    Failure::new(
-        "terminal.layout",
-        format!("Saved workbench is unusable: {reason}"),
+fn Invalid(Reason: &str) -> Failure {
+    Failure::New(
+        "Terminal.Layout",
+        format!("Saved workbench is unusable: {Reason}"),
     )
 }
 
 /// The workbench as saved.
-pub fn encode(workbench: &Workbench) -> Result<Vec<u8>> {
-    let saved = Saved {
-        version: VERSION,
-        active: workbench.active.clone(),
-        next: workbench.next,
-        spaces: workbench
-            .spaces
+pub fn Encode(Workbench: &Workbench) -> Result<Vec<u8>> {
+    let Saved = Saved {
+        Version: Version,
+        Active: Workbench.Active.clone(),
+        Next: Workbench.Next,
+        Spaces: Workbench
+            .Spaces
             .iter()
-            .map(|space| SavedSpace {
-                id: space.id.clone(),
-                name: space.name.clone(),
-                active: space.active.clone(),
-                tabs: space
-                    .tabs
+            .map(|Space| SavedSpace {
+                Id: Space.Id.clone(),
+                Name: Space.Name.clone(),
+                Active: Space.Active.clone(),
+                Tabs: Space
+                    .Tabs
                     .iter()
-                    .map(|tab| SavedTab {
-                        id: tab.id.clone(),
-                        name: tab.name.clone(),
-                        settled: tab.settled,
-                        focus: tab.layout.focused().raw(),
-                        root: saveNode(tab.layout.root()),
-                        views: tab
-                            .views
+                    .map(|Tab| SavedTab {
+                        Id: Tab.Id.clone(),
+                        Name: Tab.Name.clone(),
+                        Settled: Tab.Settled,
+                        Focus: Tab.Layout.Focused().Raw(),
+                        Root: SaveNode(Tab.Layout.Root()),
+                        Views: Tab
+                            .Views
                             .iter()
-                            .map(|(pane, view)| (pane.raw(), view.clone()))
+                            .map(|(Pane, View)| (Pane.Raw(), View.clone()))
                             .collect(),
                     })
                     .collect(),
             })
             .collect(),
     };
-    serde_json::to_vec_pretty(&saved)
-        .map_err(|error| Failure::new("terminal.layout", error.to_string()))
+    serde_json::to_vec_pretty(&Saved)
+        .map_err(|Error| Failure::New("Terminal.Layout", Error.to_string()))
 }
 /// A saved workbench, checked whole: every pane has a view, focus and
 /// selections name what exists.
-pub fn decode(bytes: &[u8]) -> Result<Workbench> {
-    let saved: Saved =
-        serde_json::from_slice(bytes).map_err(|error| invalid(&error.to_string()))?;
-    if saved.version != VERSION {
-        return Err(invalid("unknown version"));
+pub fn Decode(Bytes: &[u8]) -> Result<Workbench> {
+    let Saved: Saved =
+        serde_json::from_slice(Bytes).map_err(|Error| Invalid(&Error.to_string()))?;
+    if Saved.Version != Version {
+        return Err(Invalid("unknown version"));
     }
-    if saved.spaces.is_empty() {
-        return Err(invalid("no space"));
+    if Saved.Spaces.is_empty() {
+        return Err(Invalid("no space"));
     }
-    let mut spaces = Vec::new();
-    for space in saved.spaces {
-        if space.tabs.is_empty() {
-            return Err(invalid("a space has no tab"));
+    let mut Spaces = Vec::new();
+    for Space in Saved.Spaces {
+        if Space.Tabs.is_empty() {
+            return Err(Invalid("a space has no tab"));
         }
-        let mut tabs = Vec::new();
-        for tab in space.tabs {
-            let mut panes = Vec::new();
-            let root = loadNode(tab.root, &mut panes)?;
-            let mut viewed: Vec<u32> = tab.views.keys().copied().collect();
-            viewed.sort_unstable();
-            panes.sort_unstable();
-            if viewed != panes || !panes.contains(&tab.focus) {
-                return Err(invalid("panes, views and focus disagree"));
+        let mut Tabs = Vec::new();
+        for Tab in Space.Tabs {
+            let mut Panes = Vec::new();
+            let Root = LoadNode(Tab.Root, &mut Panes)?;
+            let mut Viewed: Vec<u32> = Tab.Views.keys().copied().collect();
+            Viewed.sort_unstable();
+            Panes.sort_unstable();
+            if Viewed != Panes || !Panes.contains(&Tab.Focus) {
+                return Err(Invalid("panes, views and focus disagree"));
             }
-            tabs.push(Tab {
-                id: tab.id,
-                name: tab.name,
-                layout: TileLayout::fromSaved(root, PaneId::fromRaw(tab.focus)),
-                views: tab
-                    .views
+            Tabs.push(Tab {
+                Id: Tab.Id,
+                Name: Tab.Name,
+                Layout: TileLayout::FromSaved(Root, PaneId::FromRaw(Tab.Focus)),
+                Views: Tab
+                    .Views
                     .into_iter()
-                    .map(|(pane, view)| (PaneId::fromRaw(pane), view))
+                    .map(|(Pane, View)| (PaneId::FromRaw(Pane), View))
                     .collect(),
-                settled: tab.settled,
+                Settled: Tab.Settled,
             });
         }
-        if space
-            .active
+        if Space
+            .Active
             .as_deref()
-            .is_some_and(|active| !tabs.iter().any(|tab| tab.id == active))
+            .is_some_and(|Active| !Tabs.iter().any(|Tab| Tab.Id == Active))
         {
-            return Err(invalid("a space selects a missing tab"));
+            return Err(Invalid("a space selects a missing tab"));
         }
-        spaces.push(Space {
-            id: space.id,
-            name: space.name,
-            tabs,
-            active: space.active,
+        Spaces.push(Space {
+            Id: Space.Id,
+            Name: Space.Name,
+            Tabs,
+            Active: Space.Active,
         });
     }
-    if saved
-        .active
+    if Saved
+        .Active
         .as_deref()
-        .is_some_and(|active| !spaces.iter().any(|space| space.id == active))
+        .is_some_and(|Active| !Spaces.iter().any(|Space| Space.Id == Active))
     {
-        return Err(invalid("the selected space is missing"));
+        return Err(Invalid("the selected space is missing"));
     }
     Ok(Workbench {
-        spaces,
-        active: saved.active,
-        next: saved.next,
+        Spaces,
+        Active: Saved.Active,
+        Next: Saved.Next,
     })
 }
 /// The saved workbench at `path`, or none when nothing was saved.
-pub fn load(path: &Path) -> Result<Option<Workbench>> {
-    match std::fs::read(path) {
-        Ok(bytes) => decode(&bytes).map(Some),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(Failure::new("terminal.layout", error.to_string())),
+pub fn Load(Path: &Path) -> Result<Option<Workbench>> {
+    match std::fs::read(Path) {
+        Ok(Bytes) => Decode(&Bytes).map(Some),
+        Err(Error) if Error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(Error) => Err(Failure::New("Terminal.Layout", Error.to_string())),
     }
 }
 /// Replaces the saved workbench at `path` atomically, readable by its owner only.
-pub fn save(path: &Path, workbench: &Workbench) -> Result<()> {
+pub fn Save(Path: &Path, Workbench: &Workbench) -> Result<()> {
     use std::io::Write;
-    let fail = |error: std::io::Error| Failure::new("terminal.storage", error.to_string());
-    let directory = path
+    let Fail = |Error: std::io::Error| Failure::New("Terminal.Storage", Error.to_string());
+    let Directory = Path
         .parent()
-        .ok_or_else(|| Failure::new("terminal.storage", "Layout has no directory"))?;
-    std::fs::create_dir_all(directory).map_err(fail)?;
-    let staged = directory.join(format!(".workbench-{}", uuid::Uuid::new_v4()));
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
+        .ok_or_else(|| Failure::New("Terminal.Storage", "Layout has no directory"))?;
+    std::fs::create_dir_all(Directory).map_err(Fail)?;
+    let Staged = Directory.join(format!(".workbench-{}", uuid::Uuid::new_v4()));
+    let mut Options = std::fs::OpenOptions::new();
+    Options.write(true).create_new(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
+        Options.mode(0o600);
     }
-    let mut file = options.open(&staged).map_err(fail)?;
-    let written = file
-        .write_all(&encode(workbench)?)
-        .and_then(|()| file.sync_all())
-        .and_then(|()| std::fs::rename(&staged, path));
-    if let Err(error) = written {
+    let mut File = Options.open(&Staged).map_err(Fail)?;
+    let Written = File
+        .write_all(&Encode(Workbench)?)
+        .and_then(|()| File.sync_all())
+        .and_then(|()| std::fs::rename(&Staged, Path));
+    if let Err(Error) = Written {
         // The staged copy is the only one this attempt made.
-        std::fs::remove_file(&staged).map_err(fail)?;
-        return Err(fail(error));
+        std::fs::remove_file(&Staged).map_err(Fail)?;
+        return Err(Fail(Error));
     }
     Ok(())
 }

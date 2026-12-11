@@ -7,7 +7,7 @@ type Decide = (decision: string, answers?: string[]) => Promise<void>;
 
 /** The requests a person answers rather than allows. */
 export function personal(approval: ApprovalView): boolean {
-  return approval.call.name === 'AskUserQuestion' || approval.call.name === 'ExitPlanMode';
+  return approval.Call.Name === 'AskUserQuestion' || approval.Call.Name === 'ExitPlanMode';
 }
 
 /** The questions of a call, or its plan, with what answers them. */
@@ -17,19 +17,19 @@ export function Dialogue({ approval, t, decide }: { approval: ApprovalView; t: T
     setDeciding(true);
     void decide(decision, answers).finally(() => setDeciding(false));
   };
-  return approval.call.name === 'ExitPlanMode' ? (
-    <Plan plan={(approval.call.arguments as ExitPlanModeInput).plan} t={t} deciding={deciding} settle={settle} />
+  return approval.Call.Name === 'ExitPlanMode' ? (
+    <Plan plan={(approval.Call.Arguments as ExitPlanModeInput).Plan} t={t} deciding={deciding} settle={settle} />
   ) : (
-    <Questions input={approval.call.arguments as AskUserQuestionInput} t={t} deciding={deciding} settle={settle} />
+    <Questions input={approval.Call.Arguments as AskUserQuestionInput} t={t} deciding={deciding} settle={settle} />
   );
 }
 
 type Part = { t: Translate; deciding: boolean; settle: (decision: string, answers?: string[]) => void };
 
 function Questions({ input, t, deciding, settle }: Part & { input: AskUserQuestionInput }) {
-  const [chosen, setChosen] = useState<readonly (readonly string[])[]>(() => input.questions.map(() => []));
-  const [typed, setTyped] = useState<readonly string[]>(() => input.questions.map(() => ''));
-  const answers = input.questions.map((_, index) => typed[index]?.trim() || (chosen[index] ?? []).join(', '));
+  const [chosen, setChosen] = useState<readonly (readonly string[])[]>(() => input.Questions.map(() => []));
+  const [typed, setTyped] = useState<readonly string[]>(() => input.Questions.map(() => ''));
+  const answers = input.Questions.map((_, index) => typed[index]?.trim() || (chosen[index] ?? []).join(', '));
   const choose = (index: number, label: string, several: boolean) => {
     setTyped((old) => old.with(index, ''));
     setChosen((old) => {
@@ -43,19 +43,19 @@ function Questions({ input, t, deciding, settle }: Part & { input: AskUserQuesti
       className="dialogue"
       onSubmit={(event) => {
         event.preventDefault();
-        settle('approve', answers);
+        settle('Approve', answers);
       }}
     >
-      {input.questions.map((question, index) => (
+      {input.Questions.map((question, index) => (
         <fieldset key={index} disabled={deciding}>
-          <legend>{question.question}</legend>
+          <legend>{question.Question}</legend>
           <div className="dialogue-options">
-            {question.options.map(({ label, description }) => (
+            {question.Options.map(({ Label: label, Description: description }) => (
               <button
                 key={label}
                 type="button"
                 aria-pressed={chosen[index]?.includes(label) ?? false}
-                onClick={() => choose(index, label, question.multiSelect === true)}
+                onClick={() => choose(index, label, question.MultiSelect === true)}
               >
                 <strong>{label}</strong>
                 {description && <small>{description}</small>}
@@ -80,7 +80,7 @@ function Questions({ input, t, deciding, settle }: Part & { input: AskUserQuesti
         <button className="primary" type="submit" disabled={deciding || answers.some((answer) => !answer)}>
           {t('dialogueSubmit')}
         </button>
-        <button type="button" disabled={deciding} onClick={() => settle('deny')}>
+        <button type="button" disabled={deciding} onClick={() => settle('Deny')}>
           {t('deny')}
         </button>
       </div>
@@ -96,7 +96,7 @@ function Plan({ plan, t, deciding, settle }: Part & { plan: string }) {
       className="dialogue"
       onSubmit={(event) => {
         event.preventDefault();
-        settle('approve', changes ? [changes] : undefined);
+        settle('Approve', changes ? [changes] : undefined);
       }}
     >
       <div className="dialogue-plan">
@@ -115,7 +115,7 @@ function Plan({ plan, t, deciding, settle }: Part & { plan: string }) {
         <button className="primary" type="submit" disabled={deciding}>
           {t(changes ? 'planRevise' : 'planAccept')}
         </button>
-        <button type="button" disabled={deciding} onClick={() => settle('deny')}>
+        <button type="button" disabled={deciding} onClick={() => settle('Deny')}>
           {t('deny')}
         </button>
       </div>

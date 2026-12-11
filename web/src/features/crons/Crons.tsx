@@ -26,7 +26,7 @@ export function Crons({
     <section className="session-crons">
       <details>
         <summary>
-          {t('crons')} · {c.list.items.length}
+          {t('crons')} · {c.list.Items.length}
         </summary>
         <button disabled={disabled} onClick={() => void c.refresh()}>
           {t('refresh')}
@@ -34,7 +34,7 @@ export function Crons({
         {c.pending && (
           <aside role="status">
             <p>{t('cronPending')}</p>
-            <pre>{JSON.stringify(c.pending.request, null, 2)}</pre>
+            <pre>{JSON.stringify(c.pending.Request, null, 2)}</pre>
             <button disabled={disabled} onClick={() => void c.create(true)}>
               {t('cronRetry')}
             </button>
@@ -89,7 +89,7 @@ export function Crons({
               {t('cronFold')}
               <Select
                 value={c.draft.fold}
-                onChange={(e) => c.edit({ ...c.draft, fold: e.target.value as 'first' | 'second' | 'both' })}
+                onChange={(e) => c.edit({ ...c.draft, fold: e.target.value as 'First' | 'Second' | 'Both' })}
               >
                 <option value="first">{t('triggerFoldFirst')}</option>
                 <option value="second">{t('triggerFoldSecond')}</option>
@@ -107,29 +107,29 @@ export function Crons({
             <button type="submit">{t('cronCreate')}</button>
           </fieldset>
         </form>
-        {[...c.list.items, ...c.list.recent].length === 0 && <p>{t('cronEmpty')}</p>}
-        {[...c.list.items, ...c.list.recent].map((task) => (
-          <article key={task.id} data-cron-id={task.id}>
-            <code>{task.id}</code> · {stateText(t, task.state)}
+        {[...c.list.Items, ...c.list.Recent].length === 0 && <p>{t('cronEmpty')}</p>}
+        {[...c.list.Items, ...c.list.Recent].map((task) => (
+          <article key={task.Id} data-cron-id={task.Id}>
+            <code>{task.Id}</code> · {stateText(t, task.State)}
             <p>
-              <code>{task.request.cron}</code> · {task.request.timezone} ·{' '}
-              {t(task.durable ? 'cronDurable' : 'cronHostLifetime')}
+              <code>{task.Request.Cron}</code> · {task.Request.Timezone} ·{' '}
+              {t(task.Durable ? 'cronDurable' : 'cronHostLifetime')}
             </p>
             <p>
-              {t('cronNext')}: {task.nextDueUnixMs ?? '—'}
+              {t('cronNext')}: {task.NextDueUnixMs ?? '—'}
             </p>
             <details>
               <summary>{t('cronPrompt')}</summary>
-              <pre>{task.request.prompt}</pre>
+              <pre>{task.Request.Prompt}</pre>
             </details>
-            {task.error && <code>{task.error.code}</code>}
+            {task.Error && <code>{task.Error.Code}</code>}
             <div className="actions">
-              {['scheduled', 'missed', 'blocked'].includes(task.state) && (
+              {['Scheduled', 'Missed', 'Blocked'].includes(task.State) && (
                 <button disabled={disabled} onClick={() => void c.mutate(task, 'delete')}>
                   {t('cronDelete')}
                 </button>
               )}
-              {task.state === 'missed' && (
+              {task.State === 'Missed' && (
                 <>
                   <button disabled={disabled || closed} onClick={() => void c.mutate(task, 'run')}>
                     {t('cronRun')}
@@ -148,15 +148,15 @@ export function Crons({
         {c.current && (
           <section aria-label={t('cronFires')}>
             <h3>
-              {t('cronFires')} · <code>{c.current.id}</code>
+              {t('cronFires')} · <code>{c.current.Id}</code>
             </h3>
-            {c.history.items.map((f) => (
-              <p key={f.id}>
-                {t('cronNominal')}: {f.nominalUnixMs} · {t('inputId')}: <code>{f.inputId}</code>
+            {c.history.Items.map((f) => (
+              <p key={f.Id}>
+                {t('cronNominal')}: {f.NominalUnixMs} · {t('inputId')}: <code>{f.InputId}</code>
               </p>
             ))}
-            {c.history.before && (
-              <button disabled={disabled} onClick={() => void c.page(c.current!, c.history.before)}>
+            {c.history.Before && (
+              <button disabled={disabled} onClick={() => void c.page(c.current!, c.history.Before)}>
                 {t('before')}
               </button>
             )}

@@ -23,7 +23,7 @@ import type {
 } from '@armillary/protocol';
 /** Whether a publication was refused because the state it expected has changed. */
 export function conflicted(error: unknown): boolean {
-  return error instanceof Failure && error.class === 'conflict';
+  return error instanceof Failure && error.class === 'Conflict';
 }
 export class Failure extends Error {
   code: string;
@@ -47,66 +47,66 @@ export class Failure extends Error {
 }
 export function validate(name: string, value: unknown): void {
   const validator = validators[name as keyof typeof validators];
-  if (!validator) throw new Failure('protocol.type', 'Unknown wire type');
-  if (!validator(value)) throw new Failure('protocol.invalid', `Invalid ${name}`);
+  if (!validator) throw new Failure('Protocol.Type', 'Unknown wire type');
+  if (!validator(value)) throw new Failure('Protocol.Invalid', `Invalid ${name}`);
 }
 export interface Snapshot {
-  sourceMemoryContext?: SourceMemoryContext;
-  memoryContext?: MemoryContext;
-  session: SessionView;
-  cursor: string;
-  messages: Message[];
-  runs: RunView[];
-  approvals: ApprovalView[];
-  jobs?: JobSummary[];
-  contextMeasurement?: ContextMeasurement;
-  contextInputComposition?: ContextInputComposition;
-  compaction?: ContextCompaction;
-  automaticCompaction?: AutomaticCompactionState;
-  taskMemo?: TaskMemo;
-  configSnapshot: SessionSnapshot;
-  settings?: SessionSettings;
+  SourceMemoryContext?: SourceMemoryContext;
+  MemoryContext?: MemoryContext;
+  Session: SessionView;
+  Cursor: string;
+  Messages: Message[];
+  Runs: RunView[];
+  Approvals: ApprovalView[];
+  Jobs?: JobSummary[];
+  ContextMeasurement?: ContextMeasurement;
+  ContextInputComposition?: ContextInputComposition;
+  Compaction?: ContextCompaction;
+  AutomaticCompaction?: AutomaticCompactionState;
+  TaskMemo?: TaskMemo;
+  ConfigSnapshot: SessionSnapshot;
+  Settings?: SessionSettings;
 }
 const cursorPattern = /^(0|[1-9][0-9]*)$/;
 export function validateSnapshot(value: unknown, session?: string): Snapshot {
   const snapshot = value as Snapshot;
   if (
     !snapshot ||
-    typeof snapshot.cursor !== 'string' ||
-    !cursorPattern.test(snapshot.cursor) ||
-    !Array.isArray(snapshot.messages) ||
-    !Array.isArray(snapshot.runs) ||
-    !Array.isArray(snapshot.approvals)
+    typeof snapshot.Cursor !== 'string' ||
+    !cursorPattern.test(snapshot.Cursor) ||
+    !Array.isArray(snapshot.Messages) ||
+    !Array.isArray(snapshot.Runs) ||
+    !Array.isArray(snapshot.Approvals)
   ) {
-    throw new Failure('protocol.invalid', 'Invalid snapshot');
+    throw new Failure('Protocol.Invalid', 'Invalid snapshot');
   }
-  validate('SessionView', snapshot.session);
-  validate('SessionSnapshot', snapshot.configSnapshot);
-  if (snapshot.settings !== undefined) validate('SessionSettings', snapshot.settings);
-  const owner = snapshot.session.id;
-  if ((session && owner !== session) || snapshot.session.cursor !== snapshot.cursor) {
-    throw new Failure('protocol.identity', 'Snapshot identity disagrees');
+  validate('SessionView', snapshot.Session);
+  validate('SessionSnapshot', snapshot.ConfigSnapshot);
+  if (snapshot.Settings !== undefined) validate('SessionSettings', snapshot.Settings);
+  const owner = snapshot.Session.Id;
+  if ((session && owner !== session) || snapshot.Session.Cursor !== snapshot.Cursor) {
+    throw new Failure('Protocol.Identity', 'Snapshot identity disagrees');
   }
-  for (const message of snapshot.messages) {
+  for (const message of snapshot.Messages) {
     validate('Message', message);
   }
-  for (const run of snapshot.runs) {
+  for (const run of snapshot.Runs) {
     validate('RunView', run);
-    if (run.sessionId !== owner) {
-      throw new Failure('protocol.identity', 'Run belongs to another session');
+    if (run.SessionId !== owner) {
+      throw new Failure('Protocol.Identity', 'Run belongs to another session');
     }
   }
-  for (const approval of snapshot.approvals) {
+  for (const approval of snapshot.Approvals) {
     validate('ApprovalView', approval);
   }
-  if (snapshot.jobs !== undefined) {
-    if (!Array.isArray(snapshot.jobs)) {
-      throw new Failure('protocol.invalid', 'Invalid jobs');
+  if (snapshot.Jobs !== undefined) {
+    if (!Array.isArray(snapshot.Jobs)) {
+      throw new Failure('Protocol.Invalid', 'Invalid jobs');
     }
-    for (const job of snapshot.jobs) {
+    for (const job of snapshot.Jobs) {
       validate('JobSummary', job);
-      if (job.sessionId !== owner) {
-        throw new Failure('protocol.identity', 'Job belongs to another session');
+      if (job.SessionId !== owner) {
+        throw new Failure('Protocol.Identity', 'Job belongs to another session');
       }
     }
   }
@@ -115,60 +115,60 @@ export function validateSnapshot(value: unknown, session?: string): Snapshot {
 }
 /** Checks the optional context records of a snapshot against its Session and Runs. */
 function validateSnapshotContext(snapshot: Snapshot): void {
-  const owner = snapshot.session.id;
-  const ownsRun = (runId: string) => snapshot.runs.some((run) => run.id === runId);
-  if (snapshot.contextMeasurement !== undefined) {
-    validate('ContextMeasurement', snapshot.contextMeasurement);
+  const owner = snapshot.Session.Id;
+  const ownsRun = (runId: string) => snapshot.Runs.some((run) => run.Id === runId);
+  if (snapshot.ContextMeasurement !== undefined) {
+    validate('ContextMeasurement', snapshot.ContextMeasurement);
   }
-  if (snapshot.contextInputComposition !== undefined) {
-    validate('ContextInputComposition', snapshot.contextInputComposition);
-    if (snapshot.contextInputComposition.requestId !== snapshot.contextMeasurement?.requestId) {
-      throw new Failure('protocol.identity', 'Context composition belongs to another measurement');
+  if (snapshot.ContextInputComposition !== undefined) {
+    validate('ContextInputComposition', snapshot.ContextInputComposition);
+    if (snapshot.ContextInputComposition.RequestId !== snapshot.ContextMeasurement?.RequestId) {
+      throw new Failure('Protocol.Identity', 'Context composition belongs to another measurement');
     }
   }
-  if (snapshot.compaction !== undefined) {
-    validate('ContextCompaction', snapshot.compaction);
-    if (snapshot.compaction.sessionId !== owner) {
-      throw new Failure('protocol.identity', 'Compaction belongs to another session');
+  if (snapshot.Compaction !== undefined) {
+    validate('ContextCompaction', snapshot.Compaction);
+    if (snapshot.Compaction.SessionId !== owner) {
+      throw new Failure('Protocol.Identity', 'Compaction belongs to another session');
     }
   }
-  if (snapshot.automaticCompaction !== undefined) {
-    validate('AutomaticCompactionState', snapshot.automaticCompaction);
-    if (snapshot.automaticCompaction.lastAttempt.sessionId !== owner) {
-      throw new Failure('protocol.identity', 'Automatic attempt belongs to another session');
+  if (snapshot.AutomaticCompaction !== undefined) {
+    validate('AutomaticCompactionState', snapshot.AutomaticCompaction);
+    if (snapshot.AutomaticCompaction.LastAttempt.SessionId !== owner) {
+      throw new Failure('Protocol.Identity', 'Automatic attempt belongs to another session');
     }
   }
-  if (snapshot.taskMemo !== undefined) validate('TaskMemo', snapshot.taskMemo);
-  const memory = snapshot.memoryContext;
+  if (snapshot.TaskMemo !== undefined) validate('TaskMemo', snapshot.TaskMemo);
+  const memory = snapshot.MemoryContext;
   if (memory !== undefined) {
     validate('MemoryContext', memory);
-    if (memory.sessionId !== owner || !ownsRun(memory.runId)) {
-      throw new Failure('protocol.identity', 'Memory context belongs to another Session or Run');
+    if (memory.SessionId !== owner || !ownsRun(memory.RunId)) {
+      throw new Failure('Protocol.Identity', 'Memory context belongs to another Session or Run');
     }
   }
-  const source = snapshot.sourceMemoryContext;
+  const source = snapshot.SourceMemoryContext;
   if (source !== undefined) {
     validate('SourceMemoryContext', source);
-    if (source.sessionId !== owner || !ownsRun(source.runId) || source.execution) {
-      throw new Failure('protocol.identity', 'Source context belongs to another Session or Run');
+    if (source.SessionId !== owner || !ownsRun(source.RunId) || source.Execution) {
+      throw new Failure('Protocol.Identity', 'Source context belongs to another Session or Run');
     }
   }
 }
 const known = new Set([
-  'session.state',
-  'session.settings',
-  'session.approvalMode',
-  'run.accepted',
-  'run.state',
-  'message.committed',
-  'tool.intent',
-  'tool.result',
-  'approval.requested',
-  'approval.decided',
-  'checkpoint.saved',
-  'model.text',
-  'model.reasoning',
-  'model.usage',
+  'Session.State',
+  'Session.Settings',
+  'Session.ApprovalMode',
+  'Run.Accepted',
+  'Run.State',
+  'Message.Committed',
+  'Tool.Intent',
+  'Tool.Result',
+  'Approval.Requested',
+  'Approval.Decided',
+  'Checkpoint.Saved',
+  'Model.Text',
+  'Model.Reasoning',
+  'Model.Usage',
 ]);
 export class Projection {
   cursor: bigint;
@@ -179,13 +179,13 @@ export class Projection {
   }
   accept(event: Event): boolean {
     validate('Event', event);
-    if (event.sessionId !== this.session) throw new Failure('events.session', 'Wrong session');
-    const sequence = BigInt(event.sequence);
-    if (event.eventId !== `${this.session}:${sequence}`) throw new Failure('events.id', 'ID disagrees with sequence');
+    if (event.SessionId !== this.session) throw new Failure('Events.Session', 'Wrong session');
+    const sequence = BigInt(event.Sequence);
+    if (event.EventId !== `${this.session}:${sequence}`) throw new Failure('Events.Id', 'ID disagrees with sequence');
     if (sequence <= this.cursor) return false;
-    if (sequence !== this.cursor + 1n) throw new Failure('events.gap', 'Event gap requires a new snapshot');
-    if (!known.has(event.type) && !event.type.startsWith('extension.'))
-      throw new Failure('protocol.criticalEvent', 'Unknown critical event');
+    if (sequence !== this.cursor + 1n) throw new Failure('Events.Gap', 'Event gap requires a new snapshot');
+    if (!known.has(event.Type) && !event.Type.startsWith('Extension.'))
+      throw new Failure('Protocol.CriticalEvent', 'Unknown critical event');
     this.cursor = sequence;
     return true;
   }
@@ -201,7 +201,7 @@ abstract class FrameDecoder<Item> {
     try {
       this.pending += this.decoder.decode(bytes, { stream: true });
     } catch {
-      throw new Failure('protocol.utf8', 'Invalid UTF-8 event stream');
+      throw new Failure('Protocol.Utf8', 'Invalid UTF-8 event stream');
     }
     const events: Item[] = [];
     let end = this.pending.indexOf('\n');
@@ -220,13 +220,13 @@ abstract class FrameDecoder<Item> {
       } else if (line.startsWith('id:')) {
         this.id = line.slice(3).trim();
       }
-      if (this.data.reduce((total, part) => total + part.length, 0) > ProtocolLimits.eventFrameBytes) {
-        throw new Failure('protocol.limit', 'Event frame is too large');
+      if (this.data.reduce((total, part) => total + part.length, 0) > ProtocolLimits.EventFrameBytes) {
+        throw new Failure('Protocol.Limit', 'Event frame is too large');
       }
       end = this.pending.indexOf('\n');
     }
-    if (this.pending.length > ProtocolLimits.eventFrameBytes) {
-      throw new Failure('protocol.limit', 'Event line is too large');
+    if (this.pending.length > ProtocolLimits.EventFrameBytes) {
+      throw new Failure('Protocol.Limit', 'Event line is too large');
     }
     return events;
   }
@@ -245,13 +245,13 @@ abstract class FrameDecoder<Item> {
     try {
       value = JSON.parse(data.join('\n'));
     } catch {
-      throw new Failure('protocol.json', 'Invalid event JSON');
+      throw new Failure('Protocol.Json', 'Invalid event JSON');
     }
-    if (kind === 'protocol.error') {
-      if (typeof value !== 'object' || value === null || !('code' in value) || typeof value.code !== 'string') {
-        throw new Failure('protocol.invalid', 'Invalid event stream fault');
+    if (kind === 'Protocol.Error') {
+      if (typeof value !== 'object' || value === null || !('Code' in value) || typeof value.Code !== 'string') {
+        throw new Failure('Protocol.Invalid', 'Invalid event stream fault');
       }
-      throw new Failure(value.code, 'Event stream requires resynchronization');
+      throw new Failure(value.Code, 'Event stream requires resynchronization');
     }
     return this.admit(id, value);
   }
@@ -262,8 +262,8 @@ export class SseDecoder extends FrameDecoder<Event> {
   protected admit(id: string, value: unknown): Event {
     validate('Event', value);
     const event = value as Event;
-    if (event.eventId !== id) {
-      throw new Failure('events.id', 'SSE ID disagrees with payload');
+    if (event.EventId !== id) {
+      throw new Failure('Events.Id', 'SSE ID disagrees with payload');
     }
     return event;
   }
@@ -273,8 +273,8 @@ export class AttentionDecoder extends FrameDecoder<AttentionEvent> {
   protected admit(id: string, value: unknown): AttentionEvent {
     validate('AttentionEvent', value);
     const event = value as AttentionEvent;
-    if (event.sequence !== id) {
-      throw new Failure('events.id', 'SSE ID disagrees with payload');
+    if (event.Sequence !== id) {
+      throw new Failure('Events.Id', 'SSE ID disagrees with payload');
     }
     return event;
   }
@@ -289,15 +289,15 @@ export class CallDecoder extends FrameDecoder<ModelCallEvent> {
   protected admit(id: string, value: unknown): ModelCallEvent {
     validate('ModelCallEvent', value);
     const event = value as ModelCallEvent;
-    if (id !== (event.kind === 'output.delta' ? '' : `${this.call}:${event.sequence}`)) {
-      throw new Failure('events.id', 'SSE ID disagrees with payload');
+    if (id !== (event.Kind === 'Output.Delta' ? '' : `${this.call}:${event.Sequence}`)) {
+      throw new Failure('Events.Id', 'SSE ID disagrees with payload');
     }
     return event;
   }
 }
 /** Whether an artifact belongs to the Session. */
 export function ownedBySession(ref: ArtifactRef, session: string): boolean {
-  return ref.owner.kind === 'session' && ref.owner.id === session;
+  return ref.Owner.Kind === 'Session' && ref.Owner.Id === session;
 }
 /** Draft state is client-owned and keyed by Session. Applying events never touches it. */
 export class Drafts {

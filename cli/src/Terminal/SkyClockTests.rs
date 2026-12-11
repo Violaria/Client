@@ -5,495 +5,495 @@ use crate::{
 use ratatui::{Terminal, backend::TestBackend};
 
 /// 2026-12-06 03:00:00 UTC: night in Geneva, the Moon not yet risen. Local mean solar time is 03:24.
-fn night() -> Moment {
+fn Night() -> Moment {
     1_796_526_000.4
 }
 /// Half a second later, in the same second.
-fn sameSecond() -> Moment {
+fn SameSecond() -> Moment {
     1_796_526_000.9
 }
 /// Twenty seconds later, in the same minute.
-fn sameMinute() -> Moment {
+fn SameMinute() -> Moment {
     1_796_526_020.0
 }
 /// 2026-12-24 22:00:00 UTC: the full Moon high in the evening sky.
-fn fullMoon() -> Moment {
+fn FullMoon() -> Moment {
     1_798_149_600.0
 }
-fn afterFullMoon() -> Moment {
+fn AfterFullMoon() -> Moment {
     1_798_149_603.0
 }
 /// An interface on a remote Host that is never reached, with no Session selected.
-async fn lobby(language: &str, directory: &std::path::Path, depth: Depth) -> App {
-    std::fs::create_dir_all(directory).unwrap();
-    let token = directory.join(format!("token-{language}"));
-    crate::Durable::ReplaceFile(&token, b"fixture").unwrap();
-    let client = ClientPort::remote("http://127.0.0.1:1", &token)
+async fn Lobby(Language: &str, Directory: &std::path::Path, Depth: Depth) -> App {
+    std::fs::create_dir_all(Directory).unwrap();
+    let Token = Directory.join(format!("token-{Language}"));
+    crate::Durable::ReplaceFile(&Token, b"Fixture").unwrap();
+    let Client = ClientPort::ConnectRemote("http://127.0.0.1:1", &Token)
         .await
         .unwrap();
-    let mut app = App::newIn(
-        client,
-        language,
-        "test",
+    let mut App = App::NewIn(
+        Client,
+        Language,
+        "Test",
         "http://127.0.0.1:1",
-        Keys::load(None).unwrap(),
-        directory.join(language),
+        Keys::Load(None).unwrap(),
+        Directory.join(Language),
         None,
     )
     .unwrap();
-    app.depth = depth;
-    app.clock = night;
-    app
+    App.Depth = Depth;
+    App.Clock = Night;
+    App
 }
 /// Opens Session `s` with these messages in a pane.
-fn open(app: &mut App, messages: serde_json::Value) {
-    let session = serde_json::json!({"id":"s","state":"active","recipe":{"id":"agent","revision":1},"workspaceId":"work","createdAt":"2026-12-06T01:09:00.000Z","cursor":"1","lifetime":"persistent","activity":"idle"});
-    let snapshot = serde_json::json!({"session":session,"cursor":"1","messages":messages,"runs":[],"approvals":[]});
-    app.session = Some("s".into());
-    app.admit(snapshot, "s").unwrap();
-    app.workbench.show(View::Session {
-        session: "s".into(),
+fn Open(App: &mut App, Messages: serde_json::Value) {
+    let Session = serde_json::json!({"Id":"s","State":"Active","Recipe":{"Id":"Agent","Revision":1},"WorkspaceId":"work","CreatedAt":"2026-12-06T01:09:00.000Z","Cursor":"1","Lifetime":"Persistent","Activity":"Idle"});
+    let Snapshot = serde_json::json!({"Session":Session,"Cursor":"1","Messages":Messages,"Runs":[],"Approvals":[]});
+    App.Session = Some("s".into());
+    App.Admit(Snapshot, "s").unwrap();
+    App.Workbench.Show(View::Session {
+        Session: "s".into(),
     });
 }
-fn drawn(app: &mut App, width: u16, height: u16) -> Buffer {
-    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+fn Drawn(App: &mut App, Width: u16, Height: u16) -> Buffer {
+    let mut Terminal = Terminal::new(TestBackend::new(Width, Height)).unwrap();
     // The interface rebuilds its transcripts before each frame.
-    app.rebuild().unwrap();
-    terminal
-        .draw(|frame| super::super::View::draw(frame, app))
+    App.Rebuild().unwrap();
+    Terminal
+        .draw(|Frame| super::super::View::Draw(Frame, App))
         .unwrap();
-    terminal.backend().buffer().clone()
+    Terminal.backend().buffer().clone()
 }
-fn rows(buffer: &Buffer) -> Vec<String> {
-    buffer
+fn Rows(Buffer: &Buffer) -> Vec<String> {
+    Buffer
         .content
-        .chunks(buffer.area.width as usize)
-        .map(|row| row.iter().map(|cell| cell.symbol()).collect())
+        .chunks(Buffer.area.width as usize)
+        .map(|Row| Row.iter().map(|Cell| Cell.symbol()).collect())
         .collect()
 }
 /// The row of the horizon and the columns its line runs over.
-fn horizon(buffer: &Buffer) -> Option<(usize, usize, usize)> {
-    rows(buffer).iter().enumerate().find_map(|(row, text)| {
-        let line: Vec<usize> = text
+fn Horizon(Buffer: &Buffer) -> Option<(usize, usize, usize)> {
+    Rows(Buffer).iter().enumerate().find_map(|(Row, Text)| {
+        let Line: Vec<usize> = Text
             .chars()
             .enumerate()
-            .filter_map(|(column, character)| (character == '▁').then_some(column))
+            .filter_map(|(Column, Character)| (Character == '▁').then_some(Column))
             .collect();
-        Some((row, *line.first()?, *line.last()?))
+        Some((Row, *Line.first()?, *Line.last()?))
     })
 }
 /// Text without the cells a wide character leaves behind it.
-fn squeezed(text: &str) -> String {
-    text.chars().filter(|character| *character != ' ').collect()
+fn Squeezed(Text: &str) -> String {
+    Text.chars().filter(|Character| *Character != ' ').collect()
 }
 /// Whether a character belongs to the picture: sky, stars, the Moon and the Sun, the horizon.
-fn pictured(glyph: char) -> bool {
-    matches!(glyph, ' ' | '✦' | '•' | '▁' | '\u{2580}'..='\u{259F}' | '\u{2801}'..='\u{28FF}')
+fn Pictured(Glyph: char) -> bool {
+    matches!(Glyph, ' ' | '✦' | '•' | '▁' | '\u{2580}'..='\u{259F}' | '\u{2801}'..='\u{28FF}')
 }
-fn starry(glyph: char) -> bool {
-    matches!(glyph, '✦' | '•' | '\u{2801}'..='\u{28FF}')
+fn Starry(Glyph: char) -> bool {
+    matches!(Glyph, '✦' | '•' | '\u{2801}'..='\u{28FF}')
 }
 /// The characters and grounds of a screen: what stays while the stars twinkle.
-fn still(buffer: &Buffer) -> Vec<(String, Color)> {
-    buffer
+fn Still(Buffer: &Buffer) -> Vec<(String, Color)> {
+    Buffer
         .content
         .iter()
-        .map(|cell| (cell.symbol().to_owned(), cell.bg))
+        .map(|Cell| (Cell.symbol().to_owned(), Cell.bg))
         .collect()
 }
 #[tokio::test]
-async fn theLobbyShowsTheSkyAtItsTopAndTheAttentionListOnceUnderIt() {
-    let temp = tempfile::tempdir().unwrap();
-    for language in ["en", "zh-Hans", "la"] {
-        let mut app = lobby(language, temp.path(), Depth::Full).await;
-        let locale = Locale::new(language);
-        let (title, clear) = (
-            squeezed(&locale.t(M::AttentionTitle)),
-            squeezed(&locale.t(M::AttentionClear)),
+async fn TheLobbyShowsTheSkyAtItsTopAndTheAttentionListOnceUnderIt() {
+    let Temp = tempfile::tempdir().unwrap();
+    for Language in ["en", "zh-Hans", "la"] {
+        let mut App = Lobby(Language, Temp.path(), Depth::Full).await;
+        let Locale = Locale::New(Language);
+        let (Title, Clear) = (
+            Squeezed(&Locale.T(M::AttentionTitle)),
+            Squeezed(&Locale.T(M::AttentionClear)),
         );
         // The picture starts under the tab bar and spans the screen: nine rows of sky at 80×24,
         // the seventeen and thirty its width asks for at 110×35 and 200×50.
-        for (width, height, horizonRow) in [(80, 24, 11), (110, 35, 19), (200, 50, 32)] {
-            let buffer = drawn(&mut app, width, height);
-            let text = rows(&buffer);
+        for (Width, Height, HorizonRow) in [(80, 24, 11), (110, 35, 19), (200, 50, 32)] {
+            let Buffer = Drawn(&mut App, Width, Height);
+            let Text = Rows(&Buffer);
             assert_eq!(
-                horizon(&buffer),
-                Some((horizonRow, 0, width as usize - 1)),
-                "{language} {width}"
+                Horizon(&Buffer),
+                Some((HorizonRow, 0, Width as usize - 1)),
+                "{Language} {Width}"
             );
             // The picture carries no text, and stars stand over the horizon.
-            let sky = || text[2..=horizonRow].iter().flat_map(|line| line.chars());
-            assert!(sky().all(pictured), "{language} {width}");
-            assert!(sky().filter(|glyph| starry(*glyph)).count() > 30);
+            let Sky = || Text[2..=HorizonRow].iter().flat_map(|Line| Line.chars());
+            assert!(Sky().all(Pictured), "{Language} {Width}");
+            assert!(Sky().filter(|Glyph| Starry(*Glyph)).count() > 30);
             // Under it: an empty line, the name of the list, the list, how to open a Session.
-            assert_eq!(text[horizonRow + 1].trim(), "");
-            assert_eq!(squeezed(&text[horizonRow + 2]), title);
-            assert_eq!(squeezed(&text[horizonRow + 3]), clear);
-            assert!(text[horizonRow + 5].contains("F2"));
+            assert_eq!(Text[HorizonRow + 1].trim(), "");
+            assert_eq!(Squeezed(&Text[HorizonRow + 2]), Title);
+            assert_eq!(Squeezed(&Text[HorizonRow + 3]), Clear);
+            assert!(Text[HorizonRow + 5].contains("F2"));
             // The list is on the screen once: the lobby has no attention sidebar beside it.
-            let named = text.iter().filter(|line| squeezed(line).contains(&clear));
-            assert_eq!(named.count(), 1, "{language} {width}");
+            let Named = Text.iter().filter(|Line| Squeezed(Line).contains(&Clear));
+            assert_eq!(Named.count(), 1, "{Language} {Width}");
             assert!(
-                !text
+                !Text
                     .iter()
-                    .any(|line| line.contains('┌') && squeezed(line).contains(&title))
+                    .any(|Line| Line.contains('┌') && Squeezed(Line).contains(&Title))
             );
         }
     }
 }
 #[tokio::test]
-async fn theLobbyListsWhatAsksForAttentionUnderTheSky() {
-    let temp = tempfile::tempdir().unwrap();
-    let mut app = lobby("en", temp.path(), Depth::Full).await;
-    for index in 0..3 {
-        let item = serde_json::json!({"id":format!("completed:once{index}"),"sequence":index.to_string(),"kind":"completed","subject":{"kind":"run","sessionId":format!("once{index}"),"runId":"r"},"reason":"run.completed","sessionSequence":"4","createdAt":"2026-11-13T00:00:00Z"});
-        app.attention.push(serde_json::from_value(item).unwrap());
+async fn TheLobbyListsWhatAsksForAttentionUnderTheSky() {
+    let Temp = tempfile::tempdir().unwrap();
+    let mut App = Lobby("en", Temp.path(), Depth::Full).await;
+    for Index in 0..3 {
+        let Item = serde_json::json!({"Id":format!("completed:once{Index}"),"Sequence":Index.to_string(),"Kind":"Completed","Subject":{"Kind":"Run","SessionId":format!("once{Index}"),"RunId":"r"},"Reason":"Run.Completed","SessionSequence":"4","CreatedAt":"2026-11-13T00:00:00Z"});
+        App.Attention.push(serde_json::from_value(Item).unwrap());
     }
-    let buffer = drawn(&mut app, 110, 35);
-    let text = rows(&buffer);
+    let Buffer = Drawn(&mut App, 110, 35);
+    let Text = Rows(&Buffer);
     // Three items take two rows more than the empty list, and the screen has them to spare.
-    let (row, first, last) = horizon(&buffer).expect("A horizon");
-    assert_eq!((row, first, last), (19, 0, 109));
-    assert_eq!(text[row + 2].trim(), "Attention");
-    for (index, line) in text[row + 3..row + 6].iter().enumerate() {
-        assert!(line.contains(&format!("✓ once{}", 2 - index)), "{line}");
+    let (Row, First, Last) = Horizon(&Buffer).expect("A horizon");
+    assert_eq!((Row, First, Last), (19, 0, 109));
+    assert_eq!(Text[Row + 2].trim(), "Attention");
+    for (Index, Line) in Text[Row + 3..Row + 6].iter().enumerate() {
+        assert!(Line.contains(&format!("✓ once{}", 2 - Index)), "{Line}");
     }
-    assert!(text[row + 7].contains("F2"));
+    assert!(Text[Row + 7].contains("F2"));
     // On a low screen the sky keeps its least height and the list shows the rows that remain.
-    let low = drawn(&mut app, 80, 24);
-    let text = rows(&low);
-    let (row, ..) = horizon(&low).expect("A horizon");
-    assert_eq!(row, 9);
-    assert!(text[row + 3].contains("once2") && text[row + 4].contains("once1"));
-    assert!(text[row + 5].contains("once0"));
-    assert!(text[row + 7].contains("F2"));
+    let Low = Drawn(&mut App, 80, 24);
+    let Text = Rows(&Low);
+    let (Row, ..) = Horizon(&Low).expect("A horizon");
+    assert_eq!(Row, 9);
+    assert!(Text[Row + 3].contains("Once2") && Text[Row + 4].contains("Once1"));
+    assert!(Text[Row + 5].contains("Once0"));
+    assert!(Text[Row + 7].contains("F2"));
     // A Session selected beside the attention pane: the pane is no lobby and shows its list alone.
-    open(
-        &mut app,
-        serde_json::json!([{"id":"m1","role":"user","blocks":[{"kind":"text","text":"read it"}]}]),
+    Open(
+        &mut App,
+        serde_json::json!([{"Id":"m1","Role":"User","Blocks":[{"Kind":"Text","Text":"read it"}]}]),
     );
-    app.workbench
-        .split(ratatui::layout::Direction::Horizontal, View::Attention);
-    let split = drawn(&mut app, 110, 35);
-    assert_eq!(horizon(&split), None);
-    let listed = rows(&split)
+    App.Workbench
+        .Split(ratatui::layout::Direction::Horizontal, View::Attention);
+    let Split = Drawn(&mut App, 110, 35);
+    assert_eq!(Horizon(&Split), None);
+    let Listed = Rows(&Split)
         .iter()
-        .filter(|line| line.contains("once0"))
+        .filter(|Line| Line.contains("Once0"))
         .count();
-    assert_eq!(listed, 1);
+    assert_eq!(Listed, 1);
 }
 #[tokio::test]
-async fn theSkyGivesWayToTheFirstMessageAndToAnAreaTooSmallForIt() {
-    let temp = tempfile::tempdir().unwrap();
-    let mut app = lobby("en", temp.path(), Depth::Full).await;
+async fn TheSkyGivesWayToTheFirstMessageAndToAnAreaTooSmallForIt() {
+    let Temp = tempfile::tempdir().unwrap();
+    let mut App = Lobby("en", Temp.path(), Depth::Full).await;
     // A Session without messages shows the sky at the top of its pane.
-    open(&mut app, serde_json::json!([]));
-    let buffer = drawn(&mut app, 100, 30);
-    let text = rows(&buffer);
-    assert!(text[2].starts_with("┌ Session · s"), "{}", text[2]);
-    let (row, first, last) = horizon(&buffer).expect("A horizon");
-    assert_eq!((first, last), (1, 98));
+    Open(&mut App, serde_json::json!([]));
+    let Buffer = Drawn(&mut App, 100, 30);
+    let Text = Rows(&Buffer);
+    assert!(Text[2].starts_with("┌ Session · s"), "{}", Text[2]);
+    let (Row, First, Last) = Horizon(&Buffer).expect("A horizon");
+    assert_eq!((First, Last), (1, 98));
     assert!(
-        text[3..=row]
+        Text[3..=Row]
             .iter()
-            .all(|line| line.chars().all(|glyph| pictured(glyph) || glyph == '│'))
+            .all(|Line| Line.chars().all(|Glyph| Pictured(Glyph) || Glyph == '│'))
     );
-    assert!(starryIn(&text[3]) || text[3..row].iter().any(|line| starryIn(line)));
+    assert!(StarryIn(&Text[3]) || Text[3..Row].iter().any(|Line| StarryIn(Line)));
     // The draft and the keys under the panes are as they are with a conversation.
-    let foot = text[text.len() - 8..].join("\n");
-    open(
-        &mut app,
-        serde_json::json!([{"id":"m1","role":"user","blocks":[{"kind":"text","text":"read it"}]}]),
+    let Foot = Text[Text.len() - 8..].join("\n");
+    Open(
+        &mut App,
+        serde_json::json!([{"Id":"m1","Role":"User","Blocks":[{"Kind":"Text","Text":"read it"}]}]),
     );
-    let said = drawn(&mut app, 100, 30);
-    assert_eq!(horizon(&said), None);
-    let text = rows(&said);
-    assert!(text.iter().any(|line| line.contains("read it")));
-    assert_eq!(text[text.len() - 8..].join("\n"), foot);
+    let Said = Drawn(&mut App, 100, 30);
+    assert_eq!(Horizon(&Said), None);
+    let Text = Rows(&Said);
+    assert!(Text.iter().any(|Line| Line.contains("read it")));
+    assert_eq!(Text[Text.len() - 8..].join("\n"), Foot);
     // An area under forty columns or eight rows shows no picture, in the lobby and in a pane.
-    for (width, height) in [(39, 30), (100, 18), (30, 14)] {
-        let mut small = lobby(
+    for (Width, Height) in [(39, 30), (100, 18), (30, 14)] {
+        let mut Small = Lobby(
             "en",
-            &temp.path().join(format!("{width}×{height}")),
+            &Temp.path().join(format!("{Width}×{Height}")),
             Depth::Full,
         )
         .await;
-        let screen = drawn(&mut small, width, height);
-        assert_eq!(horizon(&screen), None, "{width}×{height}");
+        let Screen = Drawn(&mut Small, Width, Height);
+        assert_eq!(Horizon(&Screen), None, "{Width}×{Height}");
         // The lobby still names its list.
         assert!(
-            rows(&screen)
+            Rows(&Screen)
                 .iter()
-                .any(|line| line.contains("Nothing needs attention."))
+                .any(|Line| Line.contains("Nothing needs attention."))
         );
-        open(&mut small, serde_json::json!([]));
+        Open(&mut Small, serde_json::json!([]));
         assert_eq!(
-            horizon(&drawn(&mut small, width, height)),
+            Horizon(&Drawn(&mut Small, Width, Height)),
             None,
-            "{width}×{height}"
+            "{Width}×{Height}"
         );
     }
 }
-fn starryIn(line: &str) -> bool {
-    line.chars().any(starry)
+fn StarryIn(Line: &str) -> bool {
+    Line.chars().any(Starry)
 }
 #[tokio::test]
-async fn theStarsTwinkleWithinTheSecondWhileThePictureIsKept() {
-    let temp = tempfile::tempdir().unwrap();
-    for depth in [Depth::Full, Depth::Indexed] {
-        let mut app = lobby("en", &temp.path().join(format!("{depth:?}")), depth).await;
-        let first = drawn(&mut app, 200, 50);
-        app.clock = sameSecond;
-        let later = drawn(&mut app, 200, 50);
+async fn TheStarsTwinkleWithinTheSecondWhileThePictureIsKept() {
+    let Temp = tempfile::tempdir().unwrap();
+    for Depth in [Depth::Full, Depth::Indexed] {
+        let mut App = Lobby("en", &Temp.path().join(format!("{Depth:?}")), Depth).await;
+        let First = Drawn(&mut App, 200, 50);
+        App.Clock = SameSecond;
+        let Later = Drawn(&mut App, 200, 50);
         // The same picture, the same characters and grounds; some stars changed their light.
-        assert_eq!(app.sky.pictures.len(), 1);
-        assert!(still(&later) == still(&first));
-        let changed: Vec<&str> = first
+        assert_eq!(App.Sky.Pictures.len(), 1);
+        assert!(Still(&Later) == Still(&First));
+        let Changed: Vec<&str> = First
             .content
             .iter()
-            .zip(&later.content)
-            .filter(|(before, after)| before.fg != after.fg)
-            .map(|(before, _)| before.symbol())
+            .zip(&Later.content)
+            .filter(|(Before, After)| Before.fg != After.fg)
+            .map(|(Before, _)| Before.symbol())
             .collect();
-        assert!(changed.len() > 20, "{depth:?}: {}", changed.len());
-        assert!(changed.iter().all(|symbol| symbol.chars().all(starry)));
+        assert!(Changed.len() > 20, "{Depth:?}: {}", Changed.len());
+        assert!(Changed.iter().all(|Symbol| Symbol.chars().all(Starry)));
     }
 }
 #[tokio::test]
-async fn twilightUsesAmberAtDuskAndRoseAtDawnOnAnIndexedScreen() {
-    let temp = tempfile::tempdir().unwrap();
-    let mut app = lobby("en", temp.path(), Depth::Indexed).await;
+async fn TwilightUsesAmberAtDuskAndRoseAtDawnOnAnIndexedScreen() {
+    let Temp = tempfile::tempdir().unwrap();
+    let mut App = Lobby("en", Temp.path(), Depth::Indexed).await;
     // Geneva on 2026-06-21, at 19:40 and 03:35 UTC respectively.
-    for (clock, entries, side) in [
+    for (Clock, Entries, Side) in [
         ((|| 1_782_070_800.0) as fn() -> Moment, [94, 137], false),
         (|| 1_782_012_900.0, [95, 138], true),
     ] {
-        app.clock = clock;
-        let buffer = drawn(&mut app, 110, 38);
-        let (horizon, left, right) = horizon(&buffer).expect("A horizon");
-        let observed = |rows: std::ops::Range<usize>, columns: std::ops::RangeInclusive<usize>| {
-            rows.flat_map(|row| {
-                columns
+        App.Clock = Clock;
+        let Buffer = Drawn(&mut App, 110, 38);
+        let (Horizon, Left, Right) = Horizon(&Buffer).expect("A horizon");
+        let Observed = |Rows: std::ops::Range<usize>, Columns: std::ops::RangeInclusive<usize>| {
+            Rows.flat_map(|Row| {
+                Columns
                     .clone()
-                    .map(move |column| (column as u16, row as u16))
+                    .map(move |Column| (Column as u16, Row as u16))
             })
-            .filter(|position| entries.map(Color::Indexed).contains(&buffer[*position].bg))
+            .filter(|Position| Entries.map(Color::Indexed).contains(&Buffer[*Position].bg))
             .count()
         };
-        let leftSide = left..=left + 14;
-        let rightSide = right - 14..=right;
-        let (warm, opposite) = if side {
-            (leftSide, rightSide)
+        let LeftSide = Left..=Left + 14;
+        let RightSide = Right - 14..=Right;
+        let (Warm, Opposite) = if Side {
+            (LeftSide, RightSide)
         } else {
-            (rightSide, leftSide)
+            (RightSide, LeftSide)
         };
-        assert!(observed(horizon - 3..horizon, warm) > 0, "{entries:?}");
-        assert_eq!(observed(horizon - 3..horizon, opposite), 0);
-        assert_eq!(observed(horizon - 15..horizon - 11, left..=right), 0);
+        assert!(Observed(Horizon - 3..Horizon, Warm) > 0, "{Entries:?}");
+        assert_eq!(Observed(Horizon - 3..Horizon, Opposite), 0);
+        assert_eq!(Observed(Horizon - 15..Horizon - 11, Left..=Right), 0);
     }
 }
 #[tokio::test]
-async fn coloursFollowTheDepthAndAPictureIsKeptUntilTheSkyMoved() {
-    let temp = tempfile::tempdir().unwrap();
+async fn ColoursFollowTheDepthAndAPictureIsKeptUntilTheSkyMoved() {
+    let Temp = tempfile::tempdir().unwrap();
     // Full depth: 24-bit colours, a new picture each second, the same picture within one.
-    let mut app = lobby("en", temp.path(), Depth::Full).await;
-    app.clock = fullMoon;
-    let first = drawn(&mut app, 80, 30);
-    let (row, left, right) = horizon(&first).expect("A horizon");
-    let top = row as u16 - 12;
-    let sky = |buffer: &Buffer| -> Vec<(Color, Color)> {
-        (top..row as u16)
-            .flat_map(|y| (left as u16..=right as u16).map(move |x| (x, y)))
-            .map(|place| (buffer[place].fg, buffer[place].bg))
+    let mut App = Lobby("en", Temp.path(), Depth::Full).await;
+    App.Clock = FullMoon;
+    let First = Drawn(&mut App, 80, 30);
+    let (Row, Left, Right) = Horizon(&First).expect("A horizon");
+    let Top = Row as u16 - 12;
+    let Sky = |Buffer: &Buffer| -> Vec<(Color, Color)> {
+        (Top..Row as u16)
+            .flat_map(|Y| (Left as u16..=Right as u16).map(move |X| (X, Y)))
+            .map(|Place| (Buffer[Place].fg, Buffer[Place].bg))
             .collect()
     };
     assert!(
-        sky(&first)
+        Sky(&First)
             .iter()
-            .all(|(_, ground)| matches!(ground, Color::Rgb(..)))
+            .all(|(_, Ground)| matches!(Ground, Color::Rgb(..)))
     );
     // The Moon is gold on a ground of many blues.
-    let golden = |colour: &Color| matches!(colour, Color::Rgb(red, _, blue) if *red > 180 && *red > blue + 40);
+    let Golden = |Colour: &Color| matches!(Colour, Color::Rgb(Red, _, Blue) if *Red > 180 && *Red > Blue + 40);
     assert!(
-        sky(&first)
+        Sky(&First)
             .iter()
-            .filter(|(_, ground)| golden(ground))
+            .filter(|(_, Ground)| Golden(Ground))
             .count()
             >= 8
     );
-    let mut blues: Vec<_> = sky(&first)
+    let mut Blues: Vec<_> = Sky(&First)
         .into_iter()
-        .map(|(_, ground)| format!("{ground:?}"))
+        .map(|(_, Ground)| format!("{Ground:?}"))
         .collect();
-    blues.sort();
-    blues.dedup();
-    assert!(blues.len() > 100, "{} grounds", blues.len());
-    assert_eq!(app.sky.pictures.len(), 1);
-    assert!(sky(&drawn(&mut app, 80, 30)) == sky(&first));
-    assert_eq!(app.sky.pictures.len(), 1);
-    app.clock = afterFullMoon;
-    assert!(sky(&drawn(&mut app, 80, 30)) != sky(&first));
-    assert_eq!(app.sky.pictures.len(), 1);
+    Blues.sort();
+    Blues.dedup();
+    assert!(Blues.len() > 100, "{} grounds", Blues.len());
+    assert_eq!(App.Sky.Pictures.len(), 1);
+    assert!(Sky(&Drawn(&mut App, 80, 30)) == Sky(&First));
+    assert_eq!(App.Sky.Pictures.len(), 1);
+    App.Clock = AfterFullMoon;
+    assert!(Sky(&Drawn(&mut App, 80, 30)) != Sky(&First));
+    assert_eq!(App.Sky.Pictures.len(), 1);
     // Indexed depth: quiet night entries with gold highlights, one picture a minute.
-    let mut app = lobby("en", &temp.path().join("indexed"), Depth::Indexed).await;
-    app.clock = fullMoon;
-    let first = drawn(&mut app, 80, 30);
-    let entries = |buffer: &Buffer| -> Vec<u8> {
-        let mut entries: Vec<u8> = sky(buffer)
+    let mut App = Lobby("en", &Temp.path().join("indexed"), Depth::Indexed).await;
+    App.Clock = FullMoon;
+    let First = Drawn(&mut App, 80, 30);
+    let Entries = |Buffer: &Buffer| -> Vec<u8> {
+        let mut Entries: Vec<u8> = Sky(Buffer)
             .into_iter()
-            .flat_map(|(fore, ground)| [fore, ground])
-            .map(|colour| match colour {
-                Color::Indexed(entry) => entry,
-                other => panic!("{other:?} is not a palette entry"),
+            .flat_map(|(Fore, Ground)| [Fore, Ground])
+            .map(|Colour| match Colour {
+                Color::Indexed(Entry) => Entry,
+                Other => panic!("{Other:?} is not a palette entry"),
             })
             .collect();
-        entries.sort_unstable();
-        entries.dedup();
-        entries
+        Entries.sort_unstable();
+        Entries.dedup();
+        Entries
     };
-    let used = entries(&first);
+    let Used = Entries(&First);
     assert!(
-        used.iter().all(|entry| [
+        Used.iter().all(|Entry| [
             94, 95, 137, 138, 180, 223, 230, 234, 235, 236, 237, 238, 254
         ]
-        .contains(entry)),
-        "{used:?}"
+        .contains(Entry)),
+        "{Used:?}"
     );
-    assert!(used.contains(&234) && used.contains(&223), "{used:?}");
+    assert!(Used.contains(&234) && Used.contains(&223), "{Used:?}");
     // The picture stays for the minute: its characters and grounds are the same seconds later.
-    app.clock = afterFullMoon;
-    assert!(still(&drawn(&mut app, 80, 30)) == still(&first));
-    assert_eq!(app.sky.pictures.len(), 1);
-    let mut app = lobby("en", &temp.path().join("minute"), Depth::Indexed).await;
-    let first = drawn(&mut app, 80, 30);
-    app.clock = sameMinute;
-    assert!(still(&drawn(&mut app, 80, 30)) == still(&first));
+    App.Clock = AfterFullMoon;
+    assert!(Still(&Drawn(&mut App, 80, 30)) == Still(&First));
+    assert_eq!(App.Sky.Pictures.len(), 1);
+    let mut App = Lobby("en", &Temp.path().join("minute"), Depth::Indexed).await;
+    let First = Drawn(&mut App, 80, 30);
+    App.Clock = SameMinute;
+    assert!(Still(&Drawn(&mut App, 80, 30)) == Still(&First));
 }
 #[tokio::test]
-async fn theInterfaceOpensOnTheLobbyUnlessASessionIsNamed() {
-    let temp = tempfile::tempdir().unwrap();
-    let said =
-        serde_json::json!([{"id":"m1","role":"user","blocks":[{"kind":"text","text":"read it"}]}]);
+async fn TheInterfaceOpensOnTheLobbyUnlessASessionIsNamed() {
+    let Temp = tempfile::tempdir().unwrap();
+    let Said =
+        serde_json::json!([{"Id":"m1","Role":"User","Blocks":[{"Kind":"Text","Text":"read it"}]}]);
     // The saved layout shows a Session in its focused pane, as the interface was left.
-    let directory = temp.path().join("left");
+    let Directory = Temp.path().join("left");
     {
-        let mut app = lobby("en", &directory, Depth::Full).await;
-        open(&mut app, said.clone());
-        app.workbenchChanged().unwrap();
-        app.saveLayout().unwrap();
-        assert_eq!(horizon(&drawn(&mut app, 100, 30)), None);
+        let mut App = Lobby("en", &Directory, Depth::Full).await;
+        Open(&mut App, Said.clone());
+        App.WorkbenchChanged().unwrap();
+        App.SaveLayout().unwrap();
+        assert_eq!(Horizon(&Drawn(&mut App, 100, 30)), None);
     }
     // Opened without naming a Session: the lobby, with the sky at its top and no dialog over it.
-    let mut app = lobby("en", &directory, Depth::Full).await;
-    assert_eq!(app.viewing(), Some("s"));
-    app.enter(None);
-    app.workbenchChanged().unwrap();
-    assert_eq!((app.viewing(), app.session.as_deref()), (None, None));
+    let mut App = Lobby("en", &Directory, Depth::Full).await;
+    assert_eq!(App.Viewing(), Some("s"));
+    App.Enter(None);
+    App.WorkbenchChanged().unwrap();
+    assert_eq!((App.Viewing(), App.Session.as_deref()), (None, None));
     // The Session the interface was left in is the one a dot returns to.
-    assert_eq!(app.dotSession().unwrap(), "s");
-    let buffer = drawn(&mut app, 100, 30);
-    let (row, first, last) = horizon(&buffer).expect("A horizon");
-    assert_eq!((first, last), (0, 99));
-    let text = rows(&buffer);
-    assert_eq!(text[row + 2].trim(), "Attention");
-    assert!(!text.iter().any(|line| line.contains("read it")));
+    assert_eq!(App.DotSession().unwrap(), "s");
+    let Buffer = Drawn(&mut App, 100, 30);
+    let (Row, First, Last) = Horizon(&Buffer).expect("A horizon");
+    assert_eq!((First, Last), (0, 99));
+    let Text = Rows(&Buffer);
+    assert_eq!(Text[Row + 2].trim(), "Attention");
+    assert!(!Text.iter().any(|Line| Line.contains("read it")));
     // A named Session shows in the focused pane.
-    let mut app = lobby("en", &temp.path().join("named"), Depth::Full).await;
-    app.enter(Some("s"));
-    assert_eq!(app.viewing(), Some("s"));
+    let mut App = Lobby("en", &Temp.path().join("named"), Depth::Full).await;
+    App.Enter(Some("s"));
+    assert_eq!(App.Viewing(), Some("s"));
     // An interface opened for the first time is on the lobby as well.
-    let mut app = lobby("en", &temp.path().join("first"), Depth::Full).await;
-    app.enter(None);
-    assert_eq!(app.viewing(), None);
-    assert!(horizon(&drawn(&mut app, 100, 30)).is_some());
+    let mut App = Lobby("en", &Temp.path().join("first"), Depth::Full).await;
+    App.Enter(None);
+    assert_eq!(App.Viewing(), None);
+    assert!(Horizon(&Drawn(&mut App, 100, 30)).is_some());
 }
 #[tokio::test]
-async fn theLobbyNamesTheCommandThatReturnsToTheSessionSelectedLast() {
-    let temp = tempfile::tempdir().unwrap();
-    let mut app = lobby("en", temp.path(), Depth::Full).await;
-    let returning = app.locale.t(M::TuiReturnHelp);
+async fn TheLobbyNamesTheCommandThatReturnsToTheSessionSelectedLast() {
+    let Temp = tempfile::tempdir().unwrap();
+    let mut App = Lobby("en", Temp.path(), Depth::Full).await;
+    let Returning = App.Locale.T(M::TuiReturnHelp);
     // No Session was selected on this Host: nothing to return to.
     assert!(
-        !rows(&drawn(&mut app, 100, 30))
+        !Rows(&Drawn(&mut App, 100, 30))
             .iter()
-            .any(|line| line.contains(&returning))
+            .any(|Line| Line.contains(&Returning))
     );
-    assert_eq!(app.dotSession().unwrap_err().code, "argument.session");
-    let (before, _, _) = horizon(&drawn(&mut app, 100, 30)).expect("A horizon");
+    assert_eq!(App.DotSession().unwrap_err().Code, "Argument.Session");
+    let (Before, _, _) = Horizon(&Drawn(&mut App, 100, 30)).expect("A horizon");
     // One was: the lobby names the command under how to open a Session, and the sky gives it a row.
-    app.lastSession = Some("earlier".into());
-    let buffer = drawn(&mut app, 100, 30);
-    let (row, _, _) = horizon(&buffer).expect("A horizon");
-    assert_eq!(row + 1, before);
-    let text = rows(&buffer);
-    assert!(text[row + 5].contains("F2"));
-    assert_eq!(text[row + 6].trim(), returning);
-    assert_eq!(app.dotSession().unwrap(), "earlier");
+    App.LastSession = Some("Earlier".into());
+    let Buffer = Drawn(&mut App, 100, 30);
+    let (Row, _, _) = Horizon(&Buffer).expect("A horizon");
+    assert_eq!(Row + 1, Before);
+    let Text = Rows(&Buffer);
+    assert!(Text[Row + 5].contains("F2"));
+    assert_eq!(Text[Row + 6].trim(), Returning);
+    assert_eq!(App.DotSession().unwrap(), "Earlier");
     // With a Session shown the dot names that one.
-    open(&mut app, serde_json::json!([]));
-    assert_eq!(app.dotSession().unwrap(), "s");
+    Open(&mut App, serde_json::json!([]));
+    assert_eq!(App.DotSession().unwrap(), "s");
 }
 #[tokio::test]
-async fn herdrIsToldBlockedForWhatNeedsThePersonWorkingForAnActiveRunAndIdleOtherwise() {
-    use crate::Terminal::Herdr::{State, standing};
-    let temp = tempfile::tempdir().unwrap();
-    let mut app = lobby("en", temp.path(), Depth::Full).await;
-    let told = standing(&app);
+async fn HerdrIsToldBlockedForWhatNeedsThePersonWorkingForAnActiveRunAndIdleOtherwise() {
+    use crate::Terminal::Herdr::{Standing, State};
+    let Temp = tempfile::tempdir().unwrap();
+    let mut App = Lobby("en", Temp.path(), Depth::Full).await;
+    let Told = Standing(&App);
     assert_eq!(
-        (told.state, told.message, told.session),
+        (Told.State, Told.Message, Told.Session),
         (State::Idle, None, None)
     );
     // A Session without an active Run is idle; a completion in the list does not block.
-    open(&mut app, serde_json::json!([]));
-    let completed = serde_json::json!({"id":"completed:s","sequence":"1","kind":"completed","subject":{"kind":"run","sessionId":"s","runId":"r"},"reason":"run.completed","sessionSequence":"4","createdAt":"2026-11-13T00:00:00Z"});
-    app.attention
-        .push(serde_json::from_value(completed).unwrap());
-    let told = standing(&app);
+    Open(&mut App, serde_json::json!([]));
+    let Completed = serde_json::json!({"Id":"completed:s","Sequence":"1","Kind":"Completed","Subject":{"Kind":"Run","SessionId":"s","RunId":"r"},"Reason":"Run.Completed","SessionSequence":"4","CreatedAt":"2026-11-13T00:00:00Z"});
+    App.Attention
+        .push(serde_json::from_value(Completed).unwrap());
+    let Told = Standing(&App);
     assert_eq!(
-        (told.state, told.session.as_deref()),
+        (Told.State, Told.Session.as_deref()),
         (State::Idle, Some("s"))
     );
     // An active Run of the selected Session.
-    let session = app.snapshot().unwrap()["session"].clone();
-    let running = serde_json::json!({"session":session,"cursor":"1","messages":[],"runs":[{"id":"r","sessionId":"s","state":"running","createdAt":"2026-12-06T01:10:00.000Z"}],"approvals":[]});
-    app.admit(running, "s").unwrap();
-    assert_eq!(standing(&app).state, State::Working);
+    let Session = App.Snapshot().unwrap()["Session"].clone();
+    let Running = serde_json::json!({"Session":Session,"Cursor":"1","Messages":[],"Runs":[{"Id":"r","SessionId":"s","State":"Running","CreatedAt":"2026-12-06T01:10:00.000Z"}],"Approvals":[]});
+    App.Admit(Running, "s").unwrap();
+    assert_eq!(Standing(&App).State, State::Working);
     // An approval in the attention list needs the person, whatever runs.
-    let approval = serde_json::json!({"id":"approval:a","sequence":"2","kind":"approval","subject":{"kind":"approval","sessionId":"other","approvalId":"a"},"reason":"exec","sessionSequence":"5","createdAt":"2026-11-13T00:00:00Z"});
-    app.attention
-        .push(serde_json::from_value(approval).unwrap());
-    let told = standing(&app);
-    assert_eq!(told.state, State::Blocked);
-    assert_eq!(told.message.as_deref(), Some("Approval · other · exec"));
+    let Approval = serde_json::json!({"Id":"approval:a","Sequence":"2","Kind":"Approval","Subject":{"Kind":"Approval","SessionId":"other","ApprovalId":"a"},"Reason":"exec","SessionSequence":"5","CreatedAt":"2026-11-13T00:00:00Z"});
+    App.Attention
+        .push(serde_json::from_value(Approval).unwrap());
+    let Told = Standing(&App);
+    assert_eq!(Told.State, State::Blocked);
+    assert_eq!(Told.Message.as_deref(), Some("Approval · other · exec"));
 }
 #[tokio::test]
-async fn theStageStandsInFrontOfTheSkyAndTheHorizonLineRunsUnderIt() {
-    let temp = tempfile::tempdir().unwrap();
-    let mut app = lobby("en", temp.path(), Depth::Full).await;
-    app.clock = sameMinute;
+async fn TheStageStandsInFrontOfTheSkyAndTheHorizonLineRunsUnderIt() {
+    let Temp = tempfile::tempdir().unwrap();
+    let mut App = Lobby("en", Temp.path(), Depth::Full).await;
+    App.Clock = SameMinute;
     // Without a seed the sky is shown alone.
-    let bare = drawn(&mut app, 110, 35);
-    app.stageLimits.maxObjects = 0;
-    app.stageSeed = Some(7);
-    assert_eq!(drawn(&mut app, 110, 35), bare);
-    app.stageLimits = crate::Sky::StageRendering::Limits::default();
-    let staged = (0..40u64)
-        .find_map(|seed| {
-            app.stageSeed = Some(seed);
-            let buffer = drawn(&mut app, 110, 35);
-            (buffer != bare).then_some(buffer)
+    let Bare = Drawn(&mut App, 110, 35);
+    App.StageLimits.MaxObjects = 0;
+    App.StageSeed = Some(7);
+    assert_eq!(Drawn(&mut App, 110, 35), Bare);
+    App.StageLimits = crate::Sky::StageRendering::Limits::default();
+    let Staged = (0..40u64)
+        .find_map(|Seed| {
+            App.StageSeed = Some(Seed);
+            let Buffer = Drawn(&mut App, 110, 35);
+            (Buffer != Bare).then_some(Buffer)
         })
         .expect("A seed whose lots put something on the stage");
-    assert_eq!(horizon(&staged), horizon(&bare));
+    assert_eq!(Horizon(&Staged), Horizon(&Bare));
     // The stage changes cells of the picture alone, and none of them holds text.
-    let (line, _, _) = horizon(&bare).expect("A horizon");
-    let cells = bare.content.iter().zip(staged.content.iter()).enumerate();
-    for (index, (_, stage)) in cells.filter(|(_, (sky, stage))| sky != stage) {
-        assert!((2..=line).contains(&(index / 110)));
-        let glyph = stage.symbol().chars().next().unwrap();
+    let (Line, _, _) = Horizon(&Bare).expect("A horizon");
+    let Cells = Bare.content.iter().zip(Staged.content.iter()).enumerate();
+    for (Index, (_, Stage)) in Cells.filter(|(_, (Sky, Stage))| Sky != Stage) {
+        assert!((2..=Line).contains(&(Index / 110)));
+        let Glyph = Stage.symbol().chars().next().unwrap();
         assert!(
-            matches!(glyph, ' ' | '▁' | '\u{2580}'..='\u{259F}' | '\u{2801}'..='\u{28FF}'),
-            "{glyph}"
+            matches!(Glyph, ' ' | '▁' | '\u{2580}'..='\u{259F}' | '\u{2801}'..='\u{28FF}'),
+            "{Glyph}"
         );
     }
 }

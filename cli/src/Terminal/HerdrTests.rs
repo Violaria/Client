@@ -2,85 +2,85 @@ use super::*;
 #[cfg(unix)]
 use std::{path::Path, time::Duration};
 
-fn environment<'a>(rows: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
-    move |name| {
-        rows.iter()
-            .find(|row| row.0 == name)
-            .map(|row| row.1.to_owned())
+fn Environment<'a>(Rows: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
+    move |Name| {
+        Rows.iter()
+            .find(|Row| Row.0 == Name)
+            .map(|Row| Row.1.to_owned())
     }
 }
-fn report(state: State, message: Option<&str>, session: Option<&str>) -> Report {
+fn Report(State: State, Message: Option<&str>, Session: Option<&str>) -> Report {
     Report {
-        state,
-        message: message.map(str::to_owned),
-        session: session.map(str::to_owned),
+        State,
+        Message: Message.map(str::to_owned),
+        Session: Session.map(str::to_owned),
     }
 }
 /// A command standing in for herdr: it appends its arguments to `record`, one command a line.
 #[cfg(unix)]
-fn recorder(directory: &Path, exit: i32) -> (std::path::PathBuf, std::path::PathBuf) {
-    let record = directory.join("record");
-    let binary = directory.join("herdr");
-    let script = format!(
-        "#!/bin/sh\nprintf '%s|' \"$@\" >> '{}'\necho >> '{}'\nexit {exit}\n",
-        record.display(),
-        record.display()
+fn Recorder(Directory: &Path, Exit: i32) -> (std::path::PathBuf, std::path::PathBuf) {
+    let Record = Directory.join("record");
+    let Binary = Directory.join("herdr");
+    let Script = format!(
+        "#!/bin/sh\nprintf '%s|' \"$@\" >> '{}'\necho >> '{}'\nexit {Exit}\n",
+        Record.display(),
+        Record.display()
     );
-    std::fs::write(&binary, script).unwrap();
-    std::fs::set_permissions(&binary, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-    (binary, record)
+    std::fs::write(&Binary, Script).unwrap();
+    std::fs::set_permissions(&Binary, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    (Binary, Record)
 }
 #[cfg(unix)]
-fn inPane(binary: &Path) -> Reporter {
-    let binary = binary.display().to_string();
-    let rows = [
+fn InPane(Binary: &Path) -> Reporter {
+    let Binary = Binary.display().to_string();
+    let Rows = [
         ("HERDR_ENV", "1"),
         ("HERDR_PANE_ID", "p_7"),
-        ("HERDR_BIN_PATH", binary.as_str()),
+        ("HERDR_BIN_PATH", Binary.as_str()),
     ];
-    Reporter::within(environment(&rows), vec![]).unwrap()
+    Reporter::Within(Environment(&Rows), vec![]).unwrap()
 }
 /// Waits for the command in flight and returns what it ended with.
 #[cfg(unix)]
-fn settled(reporter: &mut Reporter) -> Result<bool> {
+fn Settled(Reporter: &mut Reporter) -> Result<bool> {
     for _ in 0..500 {
-        match reporter.busy() {
+        match Reporter.Busy() {
             Ok(true) => std::thread::sleep(Duration::from_millis(10)),
-            other => return other,
+            Other => return Other,
         }
     }
     panic!("The command did not end");
 }
 #[cfg(unix)]
-fn recorded(record: &Path) -> Vec<Vec<String>> {
-    std::fs::read_to_string(record)
+fn Recorded(Record: &Path) -> Vec<Vec<String>> {
+    std::fs::read_to_string(Record)
         .unwrap()
         .lines()
-        .map(|line| line.split_terminator('|').map(str::to_owned).collect())
+        .map(|Line| Line.split_terminator('|').map(str::to_owned).collect())
         .collect()
 }
 #[test]
-fn theReporterExistsOnlyInAHerdrPane() {
-    let pane = [
+fn TheReporterExistsOnlyInAHerdrPane() {
+    let Pane = [
         ("HERDR_ENV", "1"),
         ("HERDR_PANE_ID", "p_7"),
         ("HERDR_BIN_PATH", "/opt/herdr"),
     ];
-    assert!(Reporter::within(environment(&pane), vec![]).is_some());
-    assert!(Reporter::within(environment(&[]), vec![]).is_none());
-    assert!(Reporter::within(environment(&pane[1..]), vec![]).is_none());
-    assert!(Reporter::within(environment(&pane[..2]), vec![]).is_none());
-    let outside = [("HERDR_ENV", "0"), pane[1], pane[2]];
-    assert!(Reporter::within(environment(&outside), vec![]).is_none());
-    let unnamed = [pane[0], ("HERDR_PANE_ID", ""), pane[2]];
-    assert!(Reporter::within(environment(&unnamed), vec![]).is_none());
+    assert!(Reporter::Within(Environment(&Pane), vec![]).is_some());
+    assert!(Reporter::Within(Environment(&[]), vec![]).is_none());
+    assert!(Reporter::Within(Environment(&Pane[1..]), vec![]).is_none());
+    assert!(Reporter::Within(Environment(&Pane[..2]), vec![]).is_none());
+    let Outside = [("HERDR_ENV", "0"), Pane[1], Pane[2]];
+    assert!(Reporter::Within(Environment(&Outside), vec![]).is_none());
+    let Unnamed = [Pane[0], ("HERDR_PANE_ID", ""), Pane[2]];
+    assert!(Reporter::Within(Environment(&Unnamed), vec![]).is_none());
 }
 #[test]
-fn aReportNamesTheStateTheSessionAndTheCommandThatReopensTheInterface() {
-    let options = vec!["--server".to_owned(), "https://host.example".to_owned()];
-    let blocked = report(State::Blocked, Some("Approval · s1 · exec"), Some("s1"));
+fn AReportNamesTheStateTheSessionAndTheCommandThatReopensTheInterface() {
+    let Options = vec!["--server".to_owned(), "https://host.example".to_owned()];
+    let Blocked = Report(State::Blocked, Some("Approval · s1 · exec"), Some("s1"));
     assert_eq!(
-        reportArguments("p_7", 42, &blocked, &options),
+        ReportArguments("p_7", 42, &Blocked, &Options),
         [
             "pane",
             "report-agent",
@@ -90,7 +90,7 @@ fn aReportNamesTheStateTheSessionAndTheCommandThatReopensTheInterface() {
             "--agent",
             "armillary",
             "--state",
-            "blocked",
+            "Blocked",
             "--seq",
             "42",
             "--message",
@@ -101,25 +101,25 @@ fn aReportNamesTheStateTheSessionAndTheCommandThatReopensTheInterface() {
             "armillary",
             "--server",
             "https://host.example",
-            "session",
-            "open",
+            "Session",
+            "Open",
             "s1"
         ]
     );
     // The lobby reopens as the lobby.
-    let idle = report(State::Idle, None, None);
+    let Idle = Report(State::Idle, None, None);
     assert_eq!(
-        reportArguments("p_7", 43, &idle, &[])[7..],
-        ["--state", "idle", "--seq", "43", "--", "armillary"]
+        ReportArguments("p_7", 43, &Idle, &[])[7..],
+        ["--state", "Idle", "--seq", "43", "--", "armillary"]
     );
     // herdr refuses an apostrophe or a control character; such a command is left out.
-    for refused in ["/home/o'neil/host.json", "a\nb"] {
-        let options = vec!["--local".to_owned(), refused.to_owned()];
-        let arguments = reportArguments("p_7", 44, &idle, &options);
-        assert_eq!(arguments[7..], ["--state", "idle", "--seq", "44"]);
+    for Refused in ["/home/o'neil/host.json", "a\nb"] {
+        let Options = vec!["--local".to_owned(), Refused.to_owned()];
+        let Arguments = ReportArguments("p_7", 44, &Idle, &Options);
+        assert_eq!(Arguments[7..], ["--state", "Idle", "--seq", "44"]);
     }
     assert_eq!(
-        releaseArguments("p_7", 45),
+        ReleaseArguments("p_7", 45),
         [
             "pane",
             "release-agent",
@@ -135,47 +135,47 @@ fn aReportNamesTheStateTheSessionAndTheCommandThatReopensTheInterface() {
 }
 #[cfg(unix)]
 #[test]
-fn onlyAChangedStateIsToldWithARisingSequenceAndQuittingReleasesThePane() {
-    let directory = tempfile::tempdir().unwrap();
-    let (binary, record) = recorder(directory.path(), 0);
-    let mut reporter = inPane(&binary);
+fn OnlyAChangedStateIsToldWithARisingSequenceAndQuittingReleasesThePane() {
+    let Directory = tempfile::tempdir().unwrap();
+    let (Binary, Record) = Recorder(Directory.path(), 0);
+    let mut Reporter = InPane(&Binary);
     // Nothing was told yet, so there is nothing to release.
-    reporter.release().unwrap();
-    assert!(!record.exists());
-    let idle = report(State::Idle, None, None);
-    let working = report(State::Working, None, Some("s1"));
-    reporter.report(&idle).unwrap();
-    assert!(!settled(&mut reporter).unwrap());
-    reporter.report(&idle).unwrap();
-    assert!(!settled(&mut reporter).unwrap());
-    reporter.report(&working).unwrap();
-    assert!(!settled(&mut reporter).unwrap());
-    reporter.release().unwrap();
-    assert!(!settled(&mut reporter).unwrap());
-    let commands = recorded(&record);
-    let states: Vec<_> = commands.iter().map(|command| command[1].as_str()).collect();
-    assert_eq!(states, ["report-agent", "report-agent", "release-agent"]);
-    assert_eq!(commands[0][7..9], ["--state", "idle"]);
-    assert_eq!(commands[1][7..9], ["--state", "working"]);
-    let sequence = |command: &Vec<String>| -> u64 {
-        let at = command.iter().position(|word| word == "--seq").unwrap();
-        command[at + 1].parse().unwrap()
+    Reporter.Release().unwrap();
+    assert!(!Record.exists());
+    let Idle = Report(State::Idle, None, None);
+    let Working = Report(State::Working, None, Some("s1"));
+    Reporter.Report(&Idle).unwrap();
+    assert!(!Settled(&mut Reporter).unwrap());
+    Reporter.Report(&Idle).unwrap();
+    assert!(!Settled(&mut Reporter).unwrap());
+    Reporter.Report(&Working).unwrap();
+    assert!(!Settled(&mut Reporter).unwrap());
+    Reporter.Release().unwrap();
+    assert!(!Settled(&mut Reporter).unwrap());
+    let Commands = Recorded(&Record);
+    let States: Vec<_> = Commands.iter().map(|Command| Command[1].as_str()).collect();
+    assert_eq!(States, ["report-agent", "report-agent", "release-agent"]);
+    assert_eq!(Commands[0][7..9], ["--state", "Idle"]);
+    assert_eq!(Commands[1][7..9], ["--state", "Working"]);
+    let Sequence = |Command: &Vec<String>| -> u64 {
+        let At = Command.iter().position(|Word| Word == "--seq").unwrap();
+        Command[At + 1].parse().unwrap()
     };
-    assert!(sequence(&commands[0]) < sequence(&commands[1]));
-    assert!(sequence(&commands[1]) < sequence(&commands[2]));
+    assert!(Sequence(&Commands[0]) < Sequence(&Commands[1]));
+    assert!(Sequence(&Commands[1]) < Sequence(&Commands[2]));
 }
 #[cfg(unix)]
 #[test]
-fn aFailedReportIsAFaultOnceAndNoFurtherCommandIsRun() {
-    let directory = tempfile::tempdir().unwrap();
-    let (binary, record) = recorder(directory.path(), 3);
-    let mut reporter = inPane(&binary);
-    let idle = report(State::Idle, None, None);
-    let working = report(State::Working, None, None);
-    reporter.report(&idle).unwrap();
+fn AFailedReportIsAFaultOnceAndNoFurtherCommandIsRun() {
+    let Directory = tempfile::tempdir().unwrap();
+    let (Binary, Record) = Recorder(Directory.path(), 3);
+    let mut Reporter = InPane(&Binary);
+    let Idle = Report(State::Idle, None, None);
+    let Working = Report(State::Working, None, None);
+    Reporter.Report(&Idle).unwrap();
     // The failure is seen when the command has ended, at the next report.
-    while reporter
-        .flying
+    while Reporter
+        .Flying
         .as_mut()
         .unwrap()
         .try_wait()
@@ -184,13 +184,13 @@ fn aFailedReportIsAFaultOnceAndNoFurtherCommandIsRun() {
     {
         std::thread::sleep(Duration::from_millis(10));
     }
-    let fault = reporter.report(&working).unwrap_err();
-    assert_eq!(fault.code, "terminal.herdr");
-    reporter.report(&working).unwrap();
-    reporter.release().unwrap();
-    assert_eq!(recorded(&record).len(), 1);
+    let Fault = Reporter.Report(&Working).unwrap_err();
+    assert_eq!(Fault.Code, "Terminal.Herdr");
+    Reporter.Report(&Working).unwrap();
+    Reporter.Release().unwrap();
+    assert_eq!(Recorded(&Record).len(), 1);
     // A herdr binary that cannot be started is the same fault.
-    let mut missing = inPane(&directory.path().join("absent"));
-    assert_eq!(missing.report(&idle).unwrap_err().code, "terminal.herdr");
-    missing.report(&working).unwrap();
+    let mut Missing = InPane(&Directory.path().join("absent"));
+    assert_eq!(Missing.Report(&Idle).unwrap_err().Code, "Terminal.Herdr");
+    Missing.Report(&Working).unwrap();
 }

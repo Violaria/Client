@@ -28,14 +28,14 @@ sessionId = Session ID
 runId = Run ID
 approvalId = Approval ID
 message = Message
-recipe = Agent Recipe
+recipe = Agent
 revision = Revision
 workspace = Server workspace
 binding = Model binding
 instance = Backend instance
 prompt = Prompt
 capability = Capability
-decision = Decision: approve or deny
+decision = Decision: Approve or Deny
 kind = Configuration kind
 identifier = Configuration ID
 file = JSON file to publish
@@ -59,25 +59,25 @@ emptySessions = No sessions yet.
 emptyMessages = Send a message to start a run.
 selectSession = Select or create a session.
 executionLocation = Tools execute in the authorized server workspace.
-sessionCreated = Session created: { $session }
-sessionSelected = Session selected: { $session }
-runAccepted = Run accepted: { $run }
-runEnded = Run { $run }: { $state }
-runLabel = Run { $run }
-approvalPending = Approval { $approval } is waiting for a decision.
-approvalInstruction = Use armillary approval decide { $approval } approve or deny.
+sessionCreated = Session created: { $Session }
+sessionSelected = Session selected: { $Session }
+runAccepted = Run accepted: { $Run }
+runEnded = Run { $Run }: { $State }
+runLabel = Run { $Run }
+approvalPending = Approval { $Approval } is waiting for a decision.
+approvalInstruction = Use armillary Approval Decide { $Approval } Approve or Deny.
 languageSaved = Interface language saved.
 disconnected = Disconnected. The server still owns the session.
 connected = Connected
-unknownError = The operation failed. Diagnostic code: { $code }
-invalidError = The request is invalid. Diagnostic code: { $code }
-notFoundError = The requested item does not exist. Diagnostic code: { $code }
-conflictError = The operation conflicts with the current state. Diagnostic code: { $code }
-limitError = The request exceeds a limit. Diagnostic code: { $code }
-unsupportedError = This Host does not support the operation. Diagnostic code: { $code }
-unavailableError = The service is temporarily unavailable. Diagnostic code: { $code }
-timeoutError = The operation timed out. Diagnostic code: { $code }
-connectionError = Cannot connect to Armillarium at { $server }.
+unknownError = The operation failed. Diagnostic code: { $Code }
+invalidError = The request is invalid. Diagnostic code: { $Code }
+notFoundError = The requested item does not exist. Diagnostic code: { $Code }
+conflictError = The operation conflicts with the current state. Diagnostic code: { $Code }
+limitError = The request exceeds a limit. Diagnostic code: { $Code }
+unsupportedError = This Host does not support the operation. Diagnostic code: { $Code }
+unavailableError = The service is temporarily unavailable. Diagnostic code: { $Code }
+timeoutError = The operation timed out. Diagnostic code: { $Code }
+connectionError = Cannot connect to Armillarium at { $Server }.
 authError = Authentication failed. Check the key and browser origin.
 configError = Configuration is missing, invalid, or has a revision conflict.
 permissionError = This operation is not authorized.
@@ -128,13 +128,13 @@ save = Save
 reset = Reset draft
 reasoning = Reasoning
 reconnect = Reconnecting…
-sessionCount = { $count ->
+sessionCount = { $Count ->
     [1] 1 session
-   *[other] { $countText } sessions
+   *[other] { $CountText } sessions
     }
-cliExamples = Create: armillary session create --recipe Local --workspace Project
-    Send: armillary run start SESSION "Hello"
-    Resume observation: armillary session watch SESSION
+cliExamples = Create: armillary Session Create --Recipe Local --Workspace Project
+    Send: armillary Run Start SESSION "Hello"
+    Resume observation: armillary Session Watch SESSION
     The session keeps running on the Host after this client exits.
 confirmClose = Close this session and cancel its owned work?
 roleUser = You
@@ -143,8 +143,8 @@ roleTool = Tool
 attemptOf = ID of the interrupted run this attempt continues
 retry = Start a new attempt
 localConfig = Run an embedded Host using this explicit configuration file
-localMode = Local Host · configuration: { $config }; tools run on this machine.
-remoteMode = Remote Host · { $server }; tools run in its authorized workspace.
+localMode = Local Host · configuration: { $Config }; tools run on this machine.
+remoteMode = Remote Host · { $Server }; tools run in its authorized workspace.
 localStopped = Stopping the local Host and saving interrupted work.
 localApproval = Approve this tool call? Type y and Enter to approve; any other answer denies.
 localDetachError = Local execution cannot detach. Connect to Armillarium for background runs.
@@ -162,7 +162,7 @@ resynchronized = Session snapshot reloaded. Durable history is restored; incompl
 
 tui = Open interactive terminal
 tuiKeys = Keymap JSON file
-tuiTty = Interactive mode needs terminal input and output and cannot use --json.
+tuiTty = Interactive mode needs terminal input and output and cannot use --Json.
 tuiHint = F1 Help · F2 Sessions · F6 Approvals · F7 Jobs
 tuiNewline = New Line
 tuiNoMatches = No Matches
@@ -201,11 +201,11 @@ tuiSelectKeys = ↑/↓: select · Enter: open · Esc: back
 tuiCommandError = Invalid Command or Arguments. Type / to Find Commands.
 tuiHelpCommands = Type / to Find Commands and Session Skills. Use // for Literal Slash Text.
 tuiIdle = Ready
-tuiObservationStopped = Observation stopped; /session select ID reloads it.
+tuiObservationStopped = Observation stopped; /session Select ID reloads it.
 tuiPrivateState = Draft/history storage is unavailable or held by another terminal.
 herdrReportError = Reporting the interface state to herdr failed. Reporting has stopped for this run.
 tuiEmptyHelp = F2 Continue a Session · F2 Then n Create a Session
-tuiReturnHelp = Use /session select . to return to the session selected last.
+tuiReturnHelp = Use /session Select . to return to the session selected last.
 tuiHistory = Conversation history
 tuiTools = Tool details
 tuiNoRun = No active run to cancel.
@@ -228,7 +228,7 @@ approvalPreviewError = This approval must acknowledge the displayed change previ
 toolGlob = Find files
 toolGrep = Search file contents
 toolExec = Execute command
-toolProcessIsolated = { $tool } (process isolation, no sandbox)
+toolProcessIsolated = { $Tool } (process isolation, no sandbox)
 commandPreview = Command preview
 commandProgram = Program
 commandArguments = Arguments (ordered array)
@@ -251,7 +251,7 @@ commandStderr = Standard error
 commandTruncated = Output truncated
 commandChanged = Execution identity changed. Prepare and approve a new command.
 commandTimeoutError = The command timed out. Check its effects before resolving this run.
-commandApprovalRequired = Exec requires approval in the recipe permissions.
+commandApprovalRequired = Exec requires approval in the Agent permissions.
 searchPatternError = The search pattern is invalid or too complex.
 
 jobs = Background jobs
@@ -267,14 +267,14 @@ jobPreview = Job submission preview
 jobKind = Executor kind
 jobAccepted = Job accepted; execution outcome is tracked separately.
 jobPendingResult = No confirmed execution outcome yet.
-jobWaitingWorkspace = Waiting for the workspace since { $since }
-jobWaitingWorkspaceJob = Waiting for the workspace, held by job { $job }, since { $since }
-jobWaitingWorkspaceOtherSession = Waiting for the workspace, held by a job of another session, since { $since }
-jobWaitingWorkspaceRun = Waiting for the workspace, in use by a tool of a run, since { $since }
-jobWaitingWorkspaceExternal = Waiting for the workspace, held by another process, since { $since }
-jobWaitingSessionQuota = Waiting: this session has reached its limit of running jobs, since { $since }
-jobWaitingPrincipalQuota = Waiting: the principal has reached its limit of running jobs, since { $since }
-jobWaitingHostCapacity = Waiting for a free job slot on the Host, since { $since }
+jobWaitingWorkspace = Waiting for the workspace since { $Since }
+jobWaitingWorkspaceJob = Waiting for the workspace, held by job { $Job }, since { $Since }
+jobWaitingWorkspaceOtherSession = Waiting for the workspace, held by a job of another session, since { $Since }
+jobWaitingWorkspaceRun = Waiting for the workspace, in use by a tool of a run, since { $Since }
+jobWaitingWorkspaceExternal = Waiting for the workspace, held by another process, since { $Since }
+jobWaitingSessionQuota = Waiting: this session has reached its limit of running jobs, since { $Since }
+jobWaitingPrincipalQuota = Waiting: the principal has reached its limit of running jobs, since { $Since }
+jobWaitingHostCapacity = Waiting for a free job slot on the Host, since { $Since }
 jobOutputIncomplete = Output may be incomplete.
 jobEmpty = No jobs in this session.
 jobMore = Older jobs
@@ -300,34 +300,34 @@ artifactDownload = Download result
 artifactExport = Export a session artifact
 artifactImport = Import a Media Attachment
 artifactMediaFile = PNG, JPEG or WAV File
-artifactImported = Media attachment { $id } was imported.
+artifactImported = Media attachment { $Id } was imported.
 mediaAttachments = Session Media
 mediaType = Media Format
 mediaPreview = Preview
 messageAttachments = Attachments of the message
-messageAttachmentsMore = { $count ->
+messageAttachmentsMore = { $Count ->
     [1] 1 more attachment
-   *[other] { $countText } more attachments
+   *[other] { $CountText } more attachments
     }
 messageAttachment = Attachment
 mediaOlder = Older Media
 artifactId = Artifact ID
 artifactFile = New output file path
-artifactSaved = Result saved: { $path }
+artifactSaved = Result saved: { $Path }
 
 configForm = Form
 configJson = JSON
 configNew = New
-configNewKind = Add to { $kind }
+configNewKind = Add to { $Kind }
 configDiscard = Discard changes
 configEffect = Existing sessions keep the settings they were created with.
 frozenConfiguration = Frozen Configuration
 snapshotScope = Inspect
 snapshotSession = Session
-snapshotRun = Run { $id }
+snapshotRun = Run { $Id }
 snapshotUnavailable = The Run snapshot could not be read.
-snapshotControlsScope = For the primary model, Recipe-pinned controls take precedence over Run controls, then Session controls. Other values use the Model Recipe defaults.
-snapshotPinnedControls = Recipe-Pinned Controls
+snapshotControlsScope = For the primary model, Agent-pinned controls take precedence over Run controls, then Session controls. Other values use the Model Recipe defaults.
+snapshotPinnedControls = Agent-Pinned Controls
 snapshotRunControls = Controls for This Run
 snapshotSessionControls = Session Controls
 snapshotNoPrompt = Prompt explicitly omitted
@@ -345,6 +345,7 @@ contextComposition = Logical Input Composition
 contextMessageBytes = Message Text
 contextToolExchangeBytes = Tool Arguments and Results
 contextToolDefinitionBytes = Tool Definitions
+contextToolSizes = Size of Each Tool Definition
 configPublished = Saved.
 configConflict = This revision has changed. Your draft is retained; choose the latest version explicitly before editing a new revision.
 configUncertain = Publication is unconfirmed. The exact request is retained; check it or explicitly retry the same revision.
@@ -356,9 +357,9 @@ configUnsupported = Edit this schema shape as JSON. All original fields are reta
 configAdd = Add field
 configAddItem = Add item
 configKey = Field name
-configOptional = Set { $name }
+configOptional = Set { $Name }
 configRequired = Required
-configInvalidFields = Check fields: { $paths }
+configInvalidFields = Check fields: { $Paths }
 configSelect = Select a version
 configSaved = Unsaved changes are kept in this browser tab.
 fieldId = Configuration ID
@@ -377,7 +378,7 @@ fieldCapabilities = Capabilities
 fieldCapability = Capability
 fieldModelBinding = Chat binding
 fieldModelRoute = Model
-fieldDisplayName = Display name
+fieldDisplayName = Name
 fieldCapabilityBindings = Capability aliases
 fieldPrompts = Prompt bindings
 fieldPermissions = Permissions
@@ -427,8 +428,8 @@ workflowCanvasInput = Use the Form or JSON to Give Each Node a Unique ID.
 workflowNodeKind = Node Type
 workflowAddNode = Add Node
 workflowRemoveNode = Remove Node
-workflowNodeTimeout = { $seconds } s
-workflowNodeAttempts = Up to { $count } attempts
+workflowNodeTimeout = { $Seconds } s
+workflowNodeAttempts = Up to { $Count } attempts
 workflowNodeConditional = Conditional
 workflowInspector = Workflow node
 workflowInspectorEmpty = Select a node to edit it here.
@@ -444,7 +445,7 @@ activityTool = Tool call
 activityPath = Step path
 activityReserved = Reserved tokens
 activityUsed = Used tokens
-activityKeys = n: next page · r: refresh from start · Esc: close · a: approve this path · /workflow reconcile JOB SEQUENCE FILE
+activityKeys = n: next page · r: refresh from start · Esc: close · a: approve this path · /workflow Reconcile JOB SEQUENCE FILE
 fieldModelBindings = Auxiliary model bindings
 fieldTools = Node tool allowlist
 fieldMaxTokensPerTurn = Output tokens per turn
@@ -453,7 +454,7 @@ workflowReconcile = Record investigated tool result
 workflowReconcileFile = JSON file with ToolResult and investigation note
 workflowReconcileHint = Effect outcome is unknown. Investigate the change, record its result, then explicitly resume the workflow.
 workflowReconcileResult = Investigated ToolResult (JSON)
-workflowApprovalScope = Job { $job } · Path { $path } · Attempt { $attempt }
+workflowApprovalScope = Job { $Job } · Path { $Path } · Attempt { $Attempt }
 activitySequence = Activity sequence
 
 stateWaiting = Waiting
@@ -469,7 +470,7 @@ workflowWaitDeadline = Deadline
 workflowWaitTimer = Timer
 workflowWaitSignal = Named signal
 workflowWaitHint = Waiting releases execution capacity. Local timers continue only while Armillary is running.
-workflowSignalCommand = /workflow signal JOB FILE
+workflowSignalCommand = /workflow Signal JOB FILE
 workflowSignalError = This wait cannot accept that signal. Check its name, delivery key, deadline and current state.
 fieldWaitSeconds = Delay (seconds)
 
@@ -540,11 +541,11 @@ inputRetry = Retry queued submission
 inputPending = Uncertain queued submission
 inputId = Input ID
 inputQueueHelp = Queued text runs in this Session. Pause holds the queue; closing withdraws pending input. Restart requires resume. The queue remains after Cancel Run.
-inputHold = Queue held: { $code }
+inputHold = Queue held: { $Code }
 inputEmpty = No pending input
-inputAccepted = Input accepted: { $id }
+inputAccepted = Input accepted: { $Id }
 inputError = The input queue operation could not be completed.
-inputCommands = /input list: queue · /input send now|next|later TEXT: enqueue · /input withdraw ID: withdraw to draft · /input retry: retry the original request. Enter while running queues text after current tools. /attach PATH: attach an image, PDF or WAV to the next message · /attach: list attachments · /detach: remove them.
+inputCommands = /input List: queue · /input Send Now|Next|Later TEXT: enqueue · /input Withdraw ID: withdraw to draft · /input Retry: retry the original request. Enter while running queues text after current tools. /attach PATH: attach an image, PDF or WAV to the next message · /attach: list attachments · /detach: remove them.
 stateConsumed = Consumed
 stateWithdrawn = Withdrawn
 inputKeys = Up/Down: select · w: withdraw to draft · Esc: return
@@ -560,7 +561,7 @@ cronFires = Delivery history
 cronPending = Unconfirmed schedule creation
 cronRetry = Retry original schedule request
 cronEmpty = No schedules
-cronCommands = /cron list · /cron create JSON · /cron delete ID · /cron decide ID run/skip · /cron fires ID [before] · /cron retry
+cronCommands = /cron List · /cron Create JSON · /cron Delete ID · /cron Decide ID Run/Skip · /cron Fires ID [before] · /cron Retry
 cronNext = Next due (Unix ms)
 cronNominal = Scheduled time (Unix ms)
 cronDurable = Survives Host restart; Session recovery required
@@ -574,8 +575,8 @@ cronFold = Repeated clock hour
 cronExpiry = Expiry (Unix ms; 0 = none, blank = default)
 cronRun = Deliver missed prompt
 cronSkip = Skip missed prompt
-cronAccepted = Schedule accepted: { $id }
-cronSource = Scheduled notification · { $id }
+cronAccepted = Schedule accepted: { $Id }
+cronSource = Scheduled notification · { $Id }
 cronForeground = This local Host is serving Session schedules. Keep it open; Ctrl-C stops it.
 cronError = The schedule operation failed. Check the task state and retry the original request if acceptance is uncertain.
 stateScheduled = Scheduled
@@ -592,7 +593,7 @@ fieldArgumentHint = Argument hint
 fieldDisableModelInvocation = Disable model invocation
 
 skillCommands = Session skills
-skillCommandsHelp = Use /alias arguments to invoke a bound skill; use // for literal slash text. In the terminal, /skill list shows them; local commands take precedence.
+skillCommandsHelp = Use /alias arguments to invoke a bound skill; use // for literal slash text. In the terminal, /skill List shows them; local commands take precedence.
 skillCommandsEmpty = No user-invocable skills are bound to this Session.
 skillCommandError = This skill command is unavailable or invalid. Check the Session skills and arguments; use // for literal slash text.
 fieldUserInvocable = Allow user invocation
@@ -605,7 +606,7 @@ contextSourceVllmRender = vLLM native renderer
 contextSourceVllmLowerBound = vLLM overflow lower bound (not an exact count)
 contextSourceEstimate = UTF-8 estimate
 contextSourceProvider = provider count
-contextDetail = Input { $input } · reserved output { $output } · limit { $limit } · remaining input { $remaining }
+contextDetail = Input { $Input } · reserved output { $Output } · limit { $Limit } · remaining input { $Remaining }
 contextBlocked = Context limit exceeded
 fieldContextMeter = Context measurement
 
@@ -614,42 +615,42 @@ compactInstructions = Summary instructions (optional)
 compactHelp = Use /compact [instructions] to summarize older context. The original history remains available.
 autocompactOption = Automatic compaction window for this launch only, such as 600k or 1M
 autocompactHelp = Use /autocompact to show the automatic compaction window; /autocompact 600k saves a window for the current model; /autocompact auto returns it to auto.
-autocompactInvalid = The automatic compaction window { $value } is not recognized: give at least 100K tokens, such as 600000, 600k or 1M.
-autocompactRaised = ARMILLARY_AUTO_COMPACT_WINDOW is { $value }, below 100K; 100K applies.
-autocompactShow = The automatic compaction window is { $window } ({ $source }); compaction starts at { $trigger } input tokens.
-autocompactPinned = The automatic compaction window is { $window } ({ $source }).
+autocompactInvalid = The automatic compaction window { $Value } is not recognized: give at least 100K tokens, such as 600000, 600k or 1M.
+autocompactRaised = ARMILLARY_AUTO_COMPACT_WINDOW is { $Value }, below 100K; 100K applies.
+autocompactShow = The automatic compaction window is { $Window } ({ $Source }); compaction starts at { $Trigger } input tokens.
+autocompactPinned = The automatic compaction window is { $Window } ({ $Source }).
 autocompactUnknown = The Session has no context reading yet; the automatic compaction window shows after the next request.
 autocompactNoModel = The Session has no context reading yet, so the model to set is unknown.
-autocompactSaved = The automatic compaction window of { $model } is { $window } from the next Run.
-autocompactCleared = The automatic compaction window of { $model } is auto again.
-autocompactOverridden = The window of this launch, { $window } ({ $source }), takes precedence over this setting.
+autocompactSaved = The automatic compaction window of { $Model } is { $Window } from the next Run.
+autocompactCleared = The automatic compaction window of { $Model } is auto again.
+autocompactOverridden = The window of this launch, { $Window } ({ $Source }), takes precedence over this setting.
 compactionSourceEnvironment = environment variable
 compactionSourceLaunch = launch flag
-compactionSourceAgent = agent definition
+compactionSourceAgent = Subagent definition
 compactionSourceModel = model setting
 compactionSourceGlobal = global setting
 compactionSourceBinding = binding default
 compactionSourceAuto = auto
-contextCompaction = Automatic compaction window { $window } ({ $source }); compaction starts at { $trigger } input tokens
+contextCompaction = Automatic compaction window { $Window } ({ $Source }); compaction starts at { $Trigger } input tokens
 sessionSettings = Session settings
-settingsModelWindow = Automatic compaction window of { $model }
+settingsModelWindow = Automatic compaction window of { $Model }
 settingsGlobalWindow = Global automatic compaction window
 settingsIdleCompaction = Compact when the Session is idle past the prompt cache lifetime
 settingsWindowAuto = Return to auto
 settingsModelControls = Model parameters
-settingsTunedCount = { $count } tuned
+settingsTunedCount = { $Count } tuned
 settingsControlsDefault = These parameters use the provider defaults
-settingsControlRange = Range { $minimum }–{ $maximum }
-settingsControlCandidates = Applied by { $models } only
-settingsControlRemove = Restore default · { $name }
+settingsControlRange = Range { $Minimum }–{ $Maximum }
+settingsControlCandidates = Applied by { $Models } only
+settingsControlRemove = Restore default · { $Name }
 settingsControlsReset = Restore all defaults
-settingsControlInvalid = { $name } does not accept { $value }.
+settingsControlInvalid = { $Name } does not accept { $Value }.
 settingsControlDefault = Default
 settingsInstructions = Session instructions
 settingsInstructionsMode = Placement of the instructions
-settingsInstructionsAppend = Append to the Recipe prompt
-settingsInstructionsReplace = Replace the Recipe prompt
-settingsInstructionsCount = { $count } / { $maximum } characters
+settingsInstructionsAppend = Append to the Agent prompt
+settingsInstructionsReplace = Replace the Agent prompt
+settingsInstructionsCount = { $Count } / { $Maximum } characters
 settingsInstructionsClear = Clear instructions
 settingsSessionIdle = Idle compaction of this Session
 settingsIdleFollow = Use the user setting
@@ -661,24 +662,24 @@ approvalModeApproveAll = Approve all
 approvalModeTurnOn = Turn on Approve all: this Session's approval requests are approved when raised; permissions stay as they are
 approvalModeTurnOff = Turn off Approve all: later approval requests wait for a decision
 approvalAutomatic = Approved automatically
-approvalModeSet = Approval mode: { $mode }
+approvalModeSet = Approval mode: { $Mode }
 approvalModeAsk = Ask each time
-approvalModeHelp = /approve auto turns on Auto mode, /approve all turns on Approve all, /approve ask returns to asking, /plan turns on Plan mode; Shift+Tab goes through them
+approvalModeHelp = /approve Auto turns on Auto mode, /approve All turns on Approve all, /approve Ask returns to asking, /plan turns on Plan mode; Shift+Tab goes through them
 approvalModeOption = Approve all: the Session opened and the Sessions created by this launch approve their approval requests automatically
 autoModeOption = Auto mode: in the Session opened and the Sessions created by this launch, the model judges approval requests
 approvalModes = Approval mode
 approvalModeAuto = Auto mode
 approvalModeAutoOn = Turn on Auto mode: approval requests the model judges safe are approved; the others wait for a decision
 approvalModeAutoOff = Turn off Auto mode: later approval requests wait for a decision
-approvalJudgment = Auto mode left this to you: { $reason }
+approvalJudgment = Auto mode left this to you: { $Reason }
 anonymousSession = Anonymous
 anonymousSessionOption = Anonymous Session
 anonymousSessionHint = An anonymous Session is left out of Session lists and attention, writes no memory, and is deleted with its attachments when it closes; it closes after an hour without a connected client
 anonymousSessionOwner = Anonymous Session
 anonymousOption = Anonymous: Sessions created by this launch are anonymous; leaving the terminal closes and deletes the anonymous Sessions it showed
 tuiSettingsKeys = ↑/↓ select · Enter edit · Delete default · Esc close
-settingsControlChoices = Choices: { $values }
-settingsHelp = Use /settings to view and change the Session settings; /set name value sets a model parameter and /set name default restores its default; /instructions text sets the Session instructions, /instructions replace text makes them replace the Recipe prompt, and /instructions clear removes them.
+settingsControlChoices = Choices: { $Values }
+settingsHelp = Use /settings to view and change the Session settings; /set name value sets a model parameter and /set name default restores its default; /instructions text sets the Session instructions, /instructions replace text makes them replace the Agent prompt, and /instructions clear removes them.
 controlTemperature = Temperature
 controlTopP = Top P
 controlTopK = Top K
@@ -692,14 +693,14 @@ controlFrequencyPenalty = Frequency penalty
 controlRepetitionPenalty = Repetition penalty
 compactionSettingsSaved = Compaction settings are saved and apply from the next Run.
 compactDone = Context compacted
-compactDetail = Input tokens: { $before } → { $after }; retained messages: { $retained }.
+compactDetail = Input tokens: { $Before } → { $After }; retained messages: { $Retained }.
 compactHistory = Original conversation history is preserved.
 compactRetry = Retry preserves the original compaction instructions.
 errorCompaction = Context compaction could not be completed. The previous context is preserved.
 compactKeepRounds = Recent API rounds to retain
 compactMaxTokens = Summary output token limit
 compactSummaryRoute = Summary route
-compactSummaryModel = The summary was written by { $model }.
+compactSummaryModel = The summary was written by { $Model }.
 
 automaticCompact = Automatic context compaction
 automaticCompactOrigin = Compacted automatically
@@ -708,14 +709,14 @@ automaticCompactStarted = Preparing a summary
 automaticCompactCommitted = Summary committed; task continues
 automaticCompactFailed = Summary failed; previous context preserved
 automaticCompactInterrupted = Summary interrupted; previous context preserved
-automaticCompactDetail = Input { $input } / threshold { $threshold }; output reserved { $reserved }, charged { $charged }; consecutive failures { $failures }.
+automaticCompactDetail = Input { $Input } / threshold { $Threshold }; output reserved { $Reserved }, charged { $Charged }; consecutive failures { $Failures }.
 automaticCompactReset = At the configured failure limit, automatic attempts stop. A successful manual compaction resets the counter.
 automaticCompactHeadroom = Input headroom (tokens)
 automaticCompactAttempts = Maximum attempts per Run
 automaticCompactFailures = Consecutive failure limit
 
 chunkedCompact = Chunked summary fallback
-chunkedDetail = Summary calls: { $count }; source bytes processed: { $bytes }; total summary output: { $tokens } tokens.
+chunkedDetail = Summary calls: { $Count }; source bytes processed: { $Bytes }; total summary output: { $Tokens } tokens.
 chunkedMaxCalls = Maximum summary calls
 chunkedMaxOutput = Total summary output budget
 chunkedMaxSource = Maximum summary source bytes
@@ -737,39 +738,39 @@ memoryStoreParameters = Storage parameters
 memoryRetrievalParameters = Retrieval parameters
 memoryIndexLines = Index line limit
 memoryIndexBytes = Index UTF-8 byte limit
-memoryIndex = { $alias } · { $space } · document revision { $revision } · { $bytes } source bytes
+memoryIndex = { $Alias } · { $Space } · document revision { $Revision } · { $Bytes } source bytes
 memoryTruncated = Index truncated; read the document for full content.
 memoryMissing = Index absent or forgotten.
-memoryFrozen = Loaded at { $time } for Run { $run }. Later edits apply to the next Run.
+memoryFrozen = Loaded at { $Time } for Run { $Run }. Later edits apply to the next Run.
 memoryProvenance = Index source digest
 
-agents = Agents
-agentHelp = Agents share this Session’s limits. A stopped Agent receives input after it is restarted.
-agentId = Agent ID
+agents = Subagents
+agentHelp = Subagents share this Session’s limits. A stopped Subagent receives input after it is restarted.
+agentId = Subagent ID
 agentExecution = Execution
 agentParent = Parent / origin
-agentDefinition = Agent
+agentDefinition = Subagent
 agentGraphTitle = Agent Composition
 agentGraphRoles = Bound Epicycle Roles
-agentGraphBindings = Bindings of { $agent }
+agentGraphBindings = Bindings of { $Agent }
 agentGraphDelegates = Configured Delegation Targets
 agentGraphTool = Tool
 agentGraphNativeTool = Provider Tool
 agentGraphToolDigest = Implementation Digest
 agentGraphMissing = Frozen definition unavailable.
-agentGraphApproval = The Recipe requires approval for this tool.
+agentGraphApproval = The Agent requires approval for this tool.
 agentGraphRoutePolicy = Route Policy
 agentBudget = Budget / charged usage
 agentDeadline = Original deadline
 agentCompaction = Context compaction
-agentCompacted = The context of sub-agent { $agent } was compacted automatically.
+agentCompacted = The context of Subagent { $Agent } was compacted automatically.
 agentMode = Execution mode
 agentForeground = Wait in foreground
 agentBackground = Run in background
 agentContext = Starting context
 agentEmpty = Task only
 agentFork = Copy complete conversation rounds
-agentStart = Start Agent
+agentStart = Start Subagent
 agentContinue = Continue with new budget
 agentSend = Send to inbox
 agentStop = Stop this execution tree
@@ -778,21 +779,21 @@ agentInbox = Inbox
 agentExecutions = Execution history
 agentActivities = Model and tool activity
 agentTranscript = Private transcript
-agentPending = An Agent operation has an unconfirmed receipt. Retry the original request.
-agentRetry = Retry original Agent operation
-agentEmptyList = No Agents in this Session.
+agentPending = A Subagent operation has an unconfirmed receipt. Retry the original request.
+agentRetry = Retry original Subagent operation
+agentEmptyList = No Subagents in this Session.
 agentNewInput = Task or directed message
 agentTurns = Maximum model turns
 agentTokens = Total output token budget
 agentPerTurn = Maximum tokens per call
 agentTimeout = Time limit (seconds)
 agentResult = Result
-agentError = Agent operation was rejected. Inspect its state, permissions, budget and pending effects.
-agentUnsupported = This Host does not support Session Agents.
+agentError = Subagent operation was rejected. Inspect its state, permissions, budget and pending effects.
+agentUnsupported = This Host does not support Session Subagents.
 agentReconcile = Record investigated effect result
 agentReconcileNote = Investigation evidence
-agentCommands = Commands: /agent list · /agent get ID · /agent activities ID EXECUTION · /agent send ID TEXT · /agent stop ID · /agent recover ID EXECUTION · /agent start JSON · /agent continue ID JSON · /agent retry
-agentWatch = Observe Agent execution
+agentCommands = Commands: /agent List · /agent Get ID · /agent Activities ID EXECUTION · /agent Send ID TEXT · /agent Stop ID · /agent Recover ID EXECUTION · /agent Start JSON · /agent Continue ID JSON · /agent Retry
+agentWatch = Observe Subagent execution
 
 # Source-backed archives, retrieval and explicit federation
 sourceMemoryTitle = Source memory
@@ -819,11 +820,11 @@ sourceMemoryGrant = Transfer grant
 sourceMemoryRunFile = Run request file for transient contribution
 sourceMemoryUnsupported = This Host does not expose source memory; existing document memory remains readable.
 sourceMemoryError = The source memory operation failed. Check the operation status and error code.
-sourceMemoryProgress = { $id } · { $state } · { $done } / { $total }
-sourceMemoryVersion = { $source } · revision { $revision } · { $bytes } bytes · { $state }
-sourceMemoryWatermarks = Source watermark { $source }; index watermark { $index }.
-sourceMemoryStage = { $stage } · { $state } · { $reason }
-sourceMemoryWithheld = { $withheld } withdrawn results; truncated: { $truncated }.
+sourceMemoryProgress = { $Id } · { $State } · { $Done } / { $Total }
+sourceMemoryVersion = { $Source } · revision { $Revision } · { $Bytes } bytes · { $State }
+sourceMemoryWatermarks = Source watermark { $Source }; index watermark { $Index }.
+sourceMemoryStage = { $Stage } · { $State } · { $Reason }
+sourceMemoryWithheld = { $Withheld } withdrawn results; truncated: { $Truncated }.
 sourceMemoryEmpty = No sources or results in this selection.
 sourceMemoryNext = Next page
 sourceMemoryOriginal = Exact original evidence
@@ -836,8 +837,8 @@ sourceMemoryExport = Export signed packet
 sourceMemoryReceive = Receive signed packet
 sourceMemoryTransient = Transient originals remain in this Host process only. Restart or expiry makes them unavailable.
 sourceMemoryDurable = Durable copies retain origin references. Withdrawal takes effect when relayed.
-sourceMemoryFrozen = Accepted source selection for Run { $run }; original text is read again before use.
-sourceMemoryContribution = Transient contribution { $grant } · source count { $sources } · { $policy }
+sourceMemoryFrozen = Accepted source selection for Run { $Run }; original text is read again before use.
+sourceMemoryContribution = Transient contribution { $Grant } · source count { $Sources } · { $Policy }
 sourceMemoryRetry = Retry the same request
 sourceMemoryPending = This request has no confirmed receipt. Keep its operation key when retrying.
 sourceMemorySubmit = Run with accepted transient contribution
@@ -873,38 +874,38 @@ gatewayConnectionFailed = Unreachable
 gatewayConnectionUntested = Connection not yet tested
 gatewayConnectionBlocked = The Host cannot use this instance
 notesUnreadable = The folder does not exist, or the Host may not read it.
-gatewayTestDenied = The service refused the credential (HTTP { $status }).
-gatewayTestRefused = The service answered HTTP { $status }.
+gatewayTestDenied = The service refused the credential (HTTP { $Status }).
+gatewayTestRefused = The service answered HTTP { $Status }.
 gatewayTestUnreachable = The service address does not respond.
 gatewayTestAnswer = The service answered in an unexpected format; check the address.
-gatewayLastTest = last tested { $time }
-gatewayModels = Available models ({ $count })
+gatewayLastTest = last tested { $Time }
+gatewayModels = Available models ({ $Count })
 gatewayModelsNone = The instance lists no models.
-gatewayModelsObserved = listed { $time }
+gatewayModelsObserved = listed { $Time }
 gatewayConnectModel = Connect
 gatewayModelNoDriver = No driver on this instance serves this type of model.
 gatewayBindingName = Name
-gatewayBindingSettings = Settings of { $name }
+gatewayBindingSettings = Settings of { $Name }
 gatewayModelTags = Tags
-gatewayCapabilityMissing = Capability { $capability } has no published definition.
-gatewayModelConnected = { $model } is connected as { $name }.
+gatewayCapabilityMissing = Capability { $Capability } has no published definition.
+gatewayModelConnected = { $Model } is connected as { $Name }.
 gatewayDisconnectModel = Disconnect
-gatewayDisconnectConfirm = Disconnect { $model } and delete the binding { $name } with its route?
-gatewayModelDisconnected = The binding { $name } is deleted.
-gatewayConnectedModels = Connected models ({ $count })
+gatewayDisconnectConfirm = Disconnect { $Model } and delete the binding { $Name } with its route?
+gatewayModelDisconnected = The binding { $Name } is deleted.
+gatewayConnectedModels = Connected models ({ $Count })
 gatewayConnectedNone = No model of this instance is connected.
 knowledgeTitle = Knowledge bases
 knowledgeServiceAdd = Add service
 knowledgeServiceSettings = Service settings
 knowledgeServiceType = Type
-knowledgeServiceDeleteConfirm = Delete the knowledge service { $name }?
+knowledgeServiceDeleteConfirm = Delete the knowledge service { $Name }?
 knowledgeElasticsearchKey = The API key is an Elasticsearch API key, or “user:password”.
 knowledgeName = Name
 knowledgeBaseAdd = Add knowledge base
 knowledgeBaseNew = New knowledge base
-knowledgeBaseDeleteConfirm = Delete the knowledge base { $name }? The { $count } recipes that search it will give it up.
+knowledgeBaseDeleteConfirm = Delete the knowledge base { $Name }? The { $Count } Agents that search it will give it up.
 knowledgeNameInvalid = A name starts with a letter and has only letters, digits, underscores and hyphens, up to 64 characters.
-knowledgeNameTaken = The name { $name } is taken.
+knowledgeNameTaken = The name { $Name } is taken.
 knowledgeDescription = Contents
 knowledgeDescriptionNote = The model decides from this text when to search the knowledge base.
 knowledgeDatasets = Datasets searched
@@ -930,24 +931,24 @@ knowledgeSpaces = Spaces searched
 knowledgePages = Pages searched
 knowledgeConfluenceKey = For Confluence Cloud the API key is “account email:API token”; for a server of your own, a personal access token.
 knowledgeNotionKey = The API key is the secret of a Notion connection. The pages shared with that connection are searched; they are synced every 5 minutes.
-knowledgeFound = { $base }: { $count } passages
+knowledgeFound = { $Base }: { $Count } passages
 knowledgeOpen = Open the document
 knowledgeFolders = Folders searched
 knowledgeModelNone = None
-knowledgeIndexed = { $notes } notes indexed, { $passages } passages in all.
-knowledgeIndexing = Building the index: { $done } of { $total } passages.
+knowledgeIndexed = { $Notes } notes indexed, { $Passages } passages in all.
+knowledgeIndexing = Building the index: { $Done } of { $Total } passages.
 knowledgeIndexStarting = Reading the notes.
-knowledgeIndexFailed = The index could not be updated ({ $code }); it will be tried again.
+knowledgeIndexFailed = The index could not be updated ({ $Code }); it will be tried again.
 knowledgeFieldEmbedding = Semantic search model
 knowledgeFieldRerank = Rerank model
 gatewayChooseModels = Choose models
 gatewayModelFilter = Filter models
-gatewayModelsMatchNone = No model name contains “{ $text }”.
-gatewayUnrouted = Models without an enabled route ({ $count })
-gatewayModelUnrouted = { $model } is connected as { $name }. Once a route for it is configured under Routes and policies, the Models page lists it.
+gatewayModelsMatchNone = No model name contains “{ $Text }”.
+gatewayUnrouted = Models without an enabled route ({ $Count })
+gatewayModelUnrouted = { $Model } is connected as { $Name }. Once a route for it is configured under Routes and policies, the Models page lists it.
 gatewayInstancePolicyNone = This instance has no instance policy.
 gatewayInstancePolicyCreate = New instance policy
-gatewayPricesOf = Prices ({ $count })
+gatewayPricesOf = Prices ({ $Count })
 gatewayPriceAdd = Add price
 modelRoute = Route settings
 gatewayRouteModels = Models called
@@ -958,7 +959,7 @@ gatewayRouteRemove = Remove
 gatewayRouteAddFallback = Add fallback model
 gatewayRouteRename = Rename
 gatewayRouteNewName = New name
-gatewayRouteRenamed = The route is now { $name }; the recipes and consumers that named it use the new name.
+gatewayRouteRenamed = The route is now { $Name }; the Recipes and consumers that named it use the new name.
 gatewayStrategyPriority = In order
 gatewayStrategyRoundRobin = In turn
 gatewayStrategyWeighted = By weight
@@ -1016,7 +1017,7 @@ mapTitle = Agent composition
 mapPrimary = Primary model
 mapRouteOwn = Primary route
 mapRouteSwitchable = Switchable route
-mapPrimaryRoute = Primary model · route { $route }
+mapPrimaryRoute = Primary model · route { $Route }
 mapZoom = Zoom
 mapZoomIn = Zoom in
 mapZoomOut = Zoom out
@@ -1025,18 +1026,18 @@ mapModel = Model
 mapCapability = Capability
 mapSourceMemory = Source memory
 mapMemory = Memory space
-mapAgent = Child Agent
+mapAgent = Subagent
 mapWorkflow = Workflow
 mapSkill = Skill
 mapSearch = Web search
 mapTools = Tools
 mapProviderTools = Provider tools
-mapProviderToolUngranted = not granted by the Recipe
+mapProviderToolUngranted = not granted by the Agent
 mapToolsFiles = Files
 mapToolsExecution = Execution and jobs
 mapToolsCapabilities = Capability calls
 mapToolsMemory = Memory
-mapToolsAgents = Child Agents
+mapToolsAgents = Subagents
 mapToolsSchedule = Schedules
 mapToolsWeb = Web
 mapToolsOther = Other
@@ -1044,8 +1045,8 @@ mapWindow = Period
 mapWindowDay = 24 hours
 mapWindowWeek = 7 days
 mapWindowMonth = 30 days
-mapCalls = { $count } calls
-mapCallsAtLeast = At least { $count } calls
+mapCalls = { $Count } calls
+mapCallsAtLeast = At least { $Count } calls
 mapMissing = The referenced configuration is not published
 modelTagChat = Chat
 modelTagTools = Tools
@@ -1068,8 +1069,8 @@ gatewayDriverMissing = This Host lacks the driver this instance requires.
 gatewayInstanceDisabled = The instance policy disables this instance.
 gatewayKeyMissing = This instance has no API key.
 gatewayConfigInvalid = This instance's configuration fails validation; check its address and driver settings.
-gatewayRecentCalls = Last minute: { $ok } succeeded, { $failed } failed.
-gatewayCooldownUntil = The provider asked for a pause in requests until { $time }.
+gatewayRecentCalls = Last minute: { $Succeeded } succeeded, { $Failed } failed.
+gatewayCooldownUntil = The provider asked for a pause in requests until { $Time }.
 gatewayCircuitOpenNote = Requests to this instance are paused after repeated failures and resume automatically.
 gatewayHealth = Health and circuit
 gatewayUsage = Usage
@@ -1094,7 +1095,7 @@ gatewaySecretSuccess = Credential operation committed
 gatewayPending = Response uncertain. A retry reuses the original operation and input; credentials must be entered again.
 gatewayError = Gateway operation failed; inspect the error code and current revision.
 gatewayUnsupported = This Host does not support the requested gateway operation.
-gatewayTerminalHelp = /gateway list KIND; /gateway get KIND ID REV; /gateway publish KIND FILE EXPECTED OPERATION; /gateway status ID REV; /credential set REF EXPECTED OPERATION; /gateway health ID REV; /gateway usage FROM UNTIL AFTER [--instance ID] [--consumer ID] [--call ID] [--state STATE] [--limit N]
+gatewayTerminalHelp = /gateway List KIND; /gateway Get KIND ID REV; /gateway Publish KIND FILE EXPECTED OPERATION; /gateway Status INSTANCE [REV]; /credential Set REF EXPECTED OPERATION; /gateway Health INSTANCE [REV]; /gateway Usage FROM UNTIL AFTER [--Instance INSTANCE] [--Consumer ID] [--Call ID] [--State STATE] [--Limit N]
 gatewaySecretKeys = Enter: submit · Esc: cancel · input is hidden
 gatewayProbeBusy = This instance is being tested, or its last test was less than 10 seconds ago. Test it again shortly.
 gatewayProbeNoPolicy = This instance has no instance policy and cannot be tested. Create one under Routes and Policies first.
@@ -1151,7 +1152,7 @@ gatewayUsageMissingMetrics = Missing metrics
 gatewayUsagePrices = Prices frozen at admission
 gatewayUsageReservations = Admission reservations (history)
 gatewayUsageUnresolved = Unresolved reservations
-gatewayUsageExecution = Run / Agent reservation
+gatewayUsageExecution = Run / Subagent reservation
 gatewayUsageWorkflow = Workflow reservation
 gatewayUsageAccounting = Accounting
 gatewayUsageNone = None recorded
@@ -1209,7 +1210,7 @@ mcpUnavailable = Unavailable
 mcpPending = An MCP operation is in progress.
 mcpUnsupported = This Host does not support MCP tools.
 mcpError = MCP operation failed.
-mcpTerminalHelp = /mcp list · /mcp probe <server-id>
+mcpTerminalHelp = /mcp List · /mcp Probe <server-id>
 hookTitle = Hooks
 hookHelp = Inspect the hooks configured on this Host.
 hookList = List configured hooks
@@ -1218,8 +1219,8 @@ hookEvent = When
 hookTools = Covered tools
 hookAllTools = All tools
 hookReads = Reads the workspace
-hookSource = Hook · { $id }
-hookNotice = { $hook } asks for approval: { $message }
+hookSource = Hook · { $Id }
+hookNotice = { $Hook } asks for approval: { $Message }
 hookUnsupported = This Host does not support hooks.
 hookError = The hook operation failed.
 hookPending = Reading the hook list.
@@ -1279,11 +1280,11 @@ researchNoArchives = No memory archives are configured.
 
 researchHelp = Inspect providers, frozen bindings and evidence; publish configurations and collect selected pages.
 researchSession = Inspect the Session’s frozen research bindings
-researchNoBinding = This Session has no research binding. Choose a configured Recipe when creating a new Session.
+researchNoBinding = This Session has no research binding. Choose a configured Agent when creating a new Session.
 researchPublish = Publish a fixed configuration revision; preserve the original request until confirmed
 researchPending = Research operation in progress
 researchPendingHelp = Pending requests retain the original target, parameters and operation ID. Use retry or publication retry to resume.
-researchTerminalHelp = /research providers; /research session .; /research inspect . EVIDENCE; /research list KIND; /research get KIND ID --revision N; /research publish KIND FILE --expected N; /config pending; /config retry; /research collect . EVIDENCE ARCHIVE --revision N; /research pending .; /research retry . — The dot selects the current Session. Quote file paths containing spaces. Configure a Recipe and use /session create to select it for a new Session.
+researchTerminalHelp = /research Providers; /research Session .; /research Inspect . EVIDENCE; /research List KIND; /research Get KIND ID --Revision N; /research Publish KIND FILE --Expected N; /config Pending; /config Retry; /research Collect . EVIDENCE ARCHIVE --Revision N; /research Pending .; /research Retry . — The dot selects the current Session. Quote file paths containing spaces. Configure an Agent and use /session Create to select it for a new Session.
 
 candidates = Model candidates
 candidateShow = Inspect candidate content
@@ -1296,19 +1297,19 @@ candidateCursor = Last selection sequence
 candidateRecoveryKey = Stable recovery key; reuse the same key and request after an uncertain response
 candidateHelp = Choosing commits a decision. Recovery resumes the original Run with its remaining budget and deadline.
 candidateLocalInteractive = Use the persistent TUI for local candidate selection and recovery. One-shot local commands close their Host on exit.
-contextAggregate = Aggregate output allowance for all candidates: { $tokens } tokens
+contextAggregate = Aggregate output allowance for all candidates: { $Tokens } tokens
 candidatePreviewHelp = Once a candidate is confirmed, its branch runs the tools.
 candidatePending = The candidate operation has no confirmed reply. Retry the original request before choosing another branch or recovering again.
 candidateFirstPage = First page
 candidateEmpty = No candidate results on this page.
 candidateOwner = Owning execution
-candidateSelected = Selected: { $id }
+candidateSelected = Selected: { $Id }
 candidateUnselected = Awaiting a decision
 candidatePolicyManual = Manual selection
 candidatePolicyIndex = Configured index selection
 candidatePolicyModel = Model selection
 
-candidateTerminalHelp = Commands: /candidate list [CURSOR]; /candidate get ATTEMPT; /candidate choose ATTEMPT DIGEST CANDIDATE; /candidate recover RUN ATTEMPT DIGEST; /candidate pending; /candidate retry. Escape closes this panel. Only manual policies accept operator choices; child and workflow recovery use their existing commands.
+candidateTerminalHelp = Commands: /candidate List [CURSOR]; /candidate Get ATTEMPT; /candidate Choose ATTEMPT DIGEST CANDIDATE; /candidate Recover RUN ATTEMPT DIGEST; /candidate Pending; /candidate Retry. Escape closes this panel. Only manual policies accept operator choices; child and workflow recovery use their existing commands.
 
 modelRecipeTitle = Model Recipe
 modelRecipeUnavailable = The selected instance or native Recipe catalog is unavailable. Existing values are retained; use full JSON and let the Host validate them.
@@ -1324,12 +1325,12 @@ catalogInteger = Integer
 catalogEnum = Choice
 catalogBoolean = Switch
 catalogString = Text
-catalogStep = step { $step }
+catalogStep = step { $Step }
 catalogList = Text list
 catalogInts = Integer list
 catalogBias = Token bias
-catalogMaxLength = up to { $count } characters
-catalogMaxItems = up to { $count } items
+catalogMaxLength = up to { $Count } characters
+catalogMaxItems = up to { $Count } items
 modelDefaults = Native model defaults
 modelRecipeOptions = Native Recipe options
 modelProfile = Call mode
@@ -1374,7 +1375,7 @@ recipeEditorStorage = Private draft storage is unavailable or another editor hol
 recipeEditorConflict = Published version or acknowledgement differs. Draft retained; no replacement sent.
 recipeEditorCatalogError = Exact driver/catalog revision unavailable. Inspect catalog; native JSON remains editable.
 recipeEditorInput = Invalid command, JSON path, revision or Protocol structure. set/remove cannot change draft identity or revision.
-recipeEditorHelp = Commands: /draft list KIND; /draft begin KIND ID REVISION; /draft import KIND EXPECTED FILE; /draft get; /draft catalogs; /draft catalog; /draft pin REVISION; /draft set POINTER JSON; /draft remove POINTER; /draft validate; /draft export NEW_FILE; /draft publish; /draft retry; /draft discard. KIND: bindings, instances, recipes. Escape returns to input. JSON is literal without shell quoting.
+recipeEditorHelp = Commands: /draft List KIND; /draft Begin KIND ID REVISION; /draft Import KIND EXPECTED FILE; /draft Get; /draft Catalogs; /draft Catalog; /draft Pin REVISION; /draft Set POINTER JSON; /draft Remove POINTER; /draft Validate; /draft Export NEW_FILE; /draft Publish; /draft Retry; /draft Discard. KIND: bindings, instances, recipes. Escape returns to input. JSON is literal without shell quoting.
 commandRun = Runs
 commandApproval = Approvals
 commandWorkflow = Workflows
@@ -1416,11 +1417,11 @@ commandAuth = Identity and the stored key
 commandPrincipal = Principals and their access
 commandKey = Keys of a principal
 commandCall = Models and model calls
-commandRecipe = Recipe catalog and one-shot runs
+commandRecipe = Agent catalog and one-shot runs
 authWhoami = Show the current principal, credential and access
 authLogin = Store a key after the server accepts it
 authLogout = Remove the stored key
-authLoggedIn = Signed in as { $principal }; key stored in { $file }.
+authLoggedIn = Signed in as { $Principal }; key stored in { $File }.
 authLoggedOut = The stored key was removed.
 keyInputFile = Read the key from this private file
 keyInputStdin = Read the key from standard input
@@ -1429,7 +1430,7 @@ keyId = Key ID
 displayName = Display name
 accessScope = Scope the access holds (repeatable)
 accessModels = Granted models: all, none, or comma-separated Route IDs
-accessRecipes = Granted recipes: all, none, or comma-separated IDs
+accessRecipes = Granted Agents: all, none, or comma-separated IDs
 accessWorkspaces = Granted workspaces: all, none, or comma-separated IDs
 controlValue = Control value as name=value (repeatable)
 sessionModel = Model the Session uses, as a Route ID or alias
@@ -1451,7 +1452,7 @@ keyGet = Show a key
 keyCreate = Issue a key; without access options it carries the principal's access
 keyExpiresAt = Expiry as an RFC 3339 timestamp
 keyRevoke = Revoke a key
-keyIssuedOnce = Key { $key } issued. This is the only time it is shown:
+keyIssuedOnce = Key { $Key } issued. This is the only time it is shown:
 callModels = List the models this key may call
 callModel = Show a model's contract and controls
 callCreate = Call a model and stream its output
@@ -1460,18 +1461,18 @@ callList = List your calls
 callGet = Show a call
 callWatch = Follow a call to its end
 callCancel = Cancel a call
-callKey = Idempotency key { $key }; repeat the command with --key { $key } to retry this call.
-callEnded = Call { $call }: { $state }
-recipeList = List the recipes this key may run
-recipeGet = Show a recipe's contract
-recipeRun = Run a recipe once in a Session that closes after the Run
+callKey = Idempotency key { $Key }; repeat the command with --Key { $Key } to retry this call.
+callEnded = Call { $Call }: { $State }
+recipeList = List the Agents this key may run
+recipeGet = Show an Agent’s contract
+recipeRun = Run an Agent once in a Session that closes after the Run
 identityLocalOwner = Local owner of the embedded Host, with every scope and resource.
-identityPrincipal = Principal: { $principal } ({ $name })
-identityCredential = Credential: { $kind } { $key }
-identityScopes = Scopes: { $scopes }
+identityPrincipal = Principal: { $Principal } ({ $Name })
+identityCredential = Credential: { $Kind } { $Key }
+identityScopes = Scopes: { $Scopes }
 listEmpty = Nothing to list.
-listNext = More follow; continue with --after { $after }.
-keyFileError = No usable key file. Run `armillary auth login` or name one with --keyFile.
+listNext = More follow; continue with --After { $After }.
+keyFileError = No usable key file. Run `armillary Auth Login` or name one with --KeyFile.
 authScopeMissing = The key lacks the scope this operation requires.
 authKeyEnded = The key is invalid, expired or revoked.
 authPasswordInvalid = The account or password is incorrect.
@@ -1489,59 +1490,59 @@ identityTitle = Signed in as
 sessionExpires = Browser session ends
 principalsTitle = Principals
 keysTitle = Keys
-keyRevokeConfirm = Revoke key { $key }? Requests and event streams that use it end at once.
+keyRevokeConfirm = Revoke key { $Key }? Requests and event streams that use it end at once.
 controlsTitle = Controls
 controlsNone = This model declares no controls.
-controlDefault = Default: { $value }
-controlPinned = fixed by the recipe
+controlDefault = Default: { $Value }
+controlPinned = fixed by the Agent
 controlInvalid = This value does not fit the control.
-controlRange = Use a value from { $minimum } to { $maximum }.
+controlRange = Use a value from { $Minimum } to { $Maximum }.
 modelsTitle = Model Routes
 modelsEmpty = This key may call no model.
 modelsChoose = Choose a model to see its controls and call it.
 modelNames = Aliases
 modelContext = Context tokens
 callSend = Call
-callContinue = Continue after call { $call }
+callContinue = Continue after call { $Call }
 callsNotAllowed = This key may read models but not call them.
 callHistory = Call History
 callRecent = Recent calls
 logout = Sign out
-sessionModelDefault = The recipe's model
+sessionModelDefault = Default
 workbenchPrefixKey = Workbench keys (prefix)
 workbenchPrefix = Workbench: press a key · F1 lists them
 workbenchKeys = After the prefix: % split side by side · " split top and bottom · arrows or hjkl move between panes · HJKL resize · x close pane · c new tab · & close tab · n/p switch tabs · 1–9 pick a tab · z settle tab · Z bring back the last settled tab · C new space · X close space · N/P switch spaces · t attention list · g gateway usage · s selected session · a attention sidebar (↑/↓ select, Enter jump)
 workbenchLayoutError = The saved workbench layout is unreadable; an empty workbench opened in its place.
 workbenchLoading = Reading…
-workbenchSettled = Settled: { $count }
+workbenchSettled = Settled: { $Count }
 workbenchStopped = observation stopped
 attentionTitle = Attention
 attentionClear = Nothing needs attention.
-attentionKind = { $kind ->
-    [approval] Approval
-    [decision] Decision
-    [reconcile] To review
-    [interrupted] Interrupted
-    [failed] Failed
-   *[completed] Completed
+attentionKind = { $Kind ->
+    [Approval] Approval
+    [Decision] Decision
+    [Reconcile] To review
+    [Interrupted] Interrupted
+    [Failed] Failed
+   *[Completed] Completed
     }
 agoNow = just now
-agoMinutes = { $amount } min ago
-agoHours = { $amount } h ago
-agoDays = { $amount } d ago
-attentionMore = Show { $amount } more
+agoMinutes = { $Amount } min ago
+agoHours = { $Amount } h ago
+agoDays = { $Amount } d ago
+attentionMore = Show { $Amount } more
 attentionSeenAll = Mark all as seen
-viewKind = { $kind ->
-    [session] Session
-    [run] Run
-    [agentExecution] Sub-agent execution
-    [job] Job
-    [gatewayUsage] Gateway usage
-   *[attention] Attention
+viewKind = { $Kind ->
+    [Session] Session
+    [Run] Run
+    [AgentExecution] Sub-agent execution
+    [Job] Job
+    [GatewayUsage] Gateway usage
+   *[Attention] Attention
     }
 workbenchToolbar = Workbench
-workbenchSpace = Space { $name }
-workbenchTab = Tab { $name }
+workbenchSpace = Space { $Name }
+workbenchTab = Tab { $Name }
 workbenchNewSpace = New space
 workbenchNewTab = New tab
 workbenchCloseSpace = Close space
@@ -1557,8 +1558,8 @@ attentionList = List attention items
 attentionWatch = Follow attention events
 attentionSeen = Mark a Session seen through a cursor
 seenCursor = Session event sequence seen through
-attentionSeenThrough = Session { $session } seen through { $cursor }.
-attentionCursor = Listed at attention sequence { $cursor }.
+attentionSeenThrough = Session { $Session } seen through { $Cursor }.
+attentionCursor = Listed at attention sequence { $Cursor }.
 
 observeJob = Observe Job
 interactJob = Interact With Job
@@ -1604,33 +1605,33 @@ worktreeStateReady = Ready
 worktreeStateRemoving = Removing
 worktreeStateRemoved = Removed
 worktreeFree = Free
-worktreeHeldBy = Used by Session { $session }
-worktreeChanges = { $files } changed files, { $commits } unmerged commits
+worktreeHeldBy = Used by Session { $Session }
+worktreeChanges = { $Files } changed files, { $Commits } unmerged commits
 worktreeChangesUnknown = Changes unknown
 worktreeNone = No worktrees
-worktreeRemoved = Worktree { $name } removed
-worktreeDiscarded = Discarded { $files } changed files and { $commits } unmerged commits
-sessionWorktree = Worktree { $name } on branch { $branch }
+worktreeRemoved = Worktree { $Name } removed
+worktreeDiscarded = Discarded { $Files } changed files and { $Commits } unmerged commits
+sessionWorktree = Worktree { $Name } on branch { $Branch }
 worktreeNew = New worktree
 worktreeNameOptional = Worktree name (empty: derived from the Session)
 worktreeBranch = Branch
 worktreeBaseCommit = Base commit
 worktreePath = Directory
-worktreeRemoveConfirm = Remove worktree { $name } and discard { $files } changed files and { $commits } unmerged commits?
-worktreeRemoveUnknownConfirm = Remove worktree { $name }? Its changes cannot be determined and are discarded.
+worktreeRemoveConfirm = Remove worktree { $Name } and discard { $Files } changed files and { $Commits } unmerged commits?
+worktreeRemoveUnknownConfirm = Remove worktree { $Name }? Its changes cannot be determined and are discarded.
 worktreeWorkspace = Workspace of the worktrees
 worktreeKeys = ↑/↓: select · r: remove · Esc: back
 worktreeConfirmKeys = y: remove · Esc: back
-worktreeCommands = Worktrees: /session create RECIPE WORKSPACE --worktree [NAME]; /worktree list [WORKSPACE]; /worktree remove ID [--discard].
+worktreeCommands = Worktrees: /session Create AGENT WORKSPACE --Worktree [NAME]; /worktree List [WORKSPACE]; /worktree Remove ID [--Discard].
 worktreeRemoveAction = Remove
 helpArguments = Arguments
 helpGlobalOptions = Global Options
-helpGlobalHint = Global options: armillary --help
+helpGlobalHint = Global options: armillary --Help
 helpExamples = Examples
-helpDefault = default { $value }
-helpMore = More help: { $command } --help
-hostLocal = Local Host · { $config }
-hostRemote = Remote Host · { $server }
+helpDefault = default { $Value }
+helpMore = More help: { $Command } --Help
+hostLocal = Local Host · { $Config }
+hostRemote = Remote Host · { $Server }
 helpAction = Action
 columnSession = Session
 columnState = State
@@ -1638,7 +1639,7 @@ columnWorkspace = Workspace
 columnWorktree = Worktree
 columnCreated = Created
 columnUpdated = Updated
-columnRecipe = Recipe
+columnRecipe = Agent
 columnRun = Run
 columnJob = Job
 columnKind = Kind
@@ -1666,23 +1667,25 @@ columnCall = Call
 columnItem = Item
 sectionRuns = Runs
 sectionApprovals = Pending Approvals
-listTotal = { $total } listed
+listTotal = { $Total } listed
 valueNone = —
 stateIdle = Idle
 stateWorking = Working
 columnTools = Tools
 columnModels = Models
 sessionNotFound = The Session does not exist, or this key may not see it.
+instanceAmbiguous = Several instances use this name. Name one of them as Driver/Name.
+instanceNotFound = No instance has this ID or name.
 dialogKeys = Esc: back · PgUp/PgDn: scroll
 helpKeys = Keys
 helpWorkbench = Workbench
 
 hostTitle = Hosts
 hostUnnamed = Unnamed Host
-hostActivityCount = { $count ->
+hostActivityCount = { $Count ->
     [0] No activity
     [1] 1 update
-   *[other] { $countText } updates
+   *[other] { $CountText } updates
     }
 hostOrigin = Host Address
 hostIdentity = Host Identity
@@ -1716,7 +1719,7 @@ historyOrdinal = Position
 historyRole = Role
 historyPreview = Preview
 historyEmpty = No Messages in This Page
-historyNext = Earlier Messages: --before { $before }
+historyNext = Earlier Messages: --Before { $Before }
 historyOlder = Load Earlier Messages
 historyFind = Search History
 historyBranch = Branch From Here
@@ -1729,35 +1732,35 @@ workspaceLanguageLine = Zero-based Line
 workspaceLanguageCharacter = Zero-based UTF-16 Column
 jobNotice = Send Job Status to Session
 jobNoticeAccepted = Job status added to the input queue.
-jobNoticeSource = Job status · { $id }
+jobNoticeSource = Job status · { $Id }
 commandLocation = Observing Location
 saveLocation = Save the observing location of the sky clock
 locationSaved = Observing location saved.
 latitude = Latitude in degrees, north positive
 longitude = Longitude in degrees, east positive
-skyPhase = { $phase ->
-    [new] New Moon
-    [waxingCrescent] Waxing Crescent
-    [firstQuarter] First Quarter
-    [waxingGibbous] Waxing Gibbous
-    [full] Full Moon
-    [waningGibbous] Waning Gibbous
-    [lastQuarter] Last Quarter
-   *[waningCrescent] Waning Crescent
+skyPhase = { $Phase ->
+    [New] New Moon
+    [WaxingCrescent] Waxing Crescent
+    [FirstQuarter] First Quarter
+    [WaxingGibbous] Waxing Gibbous
+    [Full] Full Moon
+    [WaningGibbous] Waning Gibbous
+    [LastQuarter] Last Quarter
+   *[WaningCrescent] Waning Crescent
     }
-skyCardinal = { $point ->
-    [north] N
-    [east] E
-    [south] S
-   *[west] W
+skyCardinal = { $Point ->
+    [North] N
+    [East] E
+    [South] S
+   *[West] W
     }
-skyLatitude = { $degrees }° { $side ->
-    [north] N
-   *[south] S
+skyLatitude = { $Degrees }° { $Side ->
+    [North] N
+   *[South] S
     }
-skyLongitude = { $degrees }° { $side ->
-    [east] E
-   *[west] W
+skyLongitude = { $Degrees }° { $Side ->
+    [East] E
+   *[West] W
     }
 commandStage = Figures of the Sky Clock
 listStage = List the figures of the sky clock and whether each is enabled
@@ -1767,120 +1770,120 @@ disableStage = Disable one figure
 configureStage = Configure the Stage Object Limit and Empty-Round Chance
 stageMaxObjects = Maximum Objects per Picture (0–2)
 stageEmptyPercent = Ordinary Empty-Round Chance (0–100)
-stageLimits = Up to { $maximum } Objects per Picture. The Ordinary Empty-Round Chance Is { $empty }%.
+stageLimits = Up to { $Maximum } Objects per Picture. The Ordinary Empty-Round Chance Is { $Empty }%.
 stageElement = Name of the figure
-stageElementName = { $element ->
-    [tree] Tree
-    [owl] Owl
-    [rabbit] Rabbit
-    [stargazer] Stargazer
-    [wizard] Wizard
-    [cloud] Cloud
-    [island] Floating island
-    [ufo] UFO
-    [dragon] Dragon
-    [rainbow] Rainbow
-    [christmasTree] Christmas tree
-    [santa] Santa Claus and reindeer
-    [pumpkinLantern] Pumpkin Lantern
-    [blackCat] Black Cat
-    [bats] Bats
-    [ghost] Ghost
-    [skeleton] Skeleton
-    [vampire] Vampire
-    [witch] Broomstick Witch
-    [lighthouse] Lighthouse
-    [windmill] Windmill
-    [whale] Sky Whale
-    [hotAirBalloon] Hot-Air Balloon
-    [meteorShower] Meteor Shower
-    [cat] Cat
-    [dog] Dog
-    [fireworks] New Year Fireworks
-    [easterRabbit] Easter Rabbit
-    [clown] Clown
-   *[other] { $element }
+stageElementName = { $Element ->
+    [Tree] Tree
+    [Owl] Owl
+    [Rabbit] Rabbit
+    [Stargazer] Stargazer
+    [Wizard] Wizard
+    [Cloud] Cloud
+    [Island] Floating island
+    [Ufo] UFO
+    [Dragon] Dragon
+    [Rainbow] Rainbow
+    [ChristmasTree] Christmas tree
+    [Santa] Santa Claus and reindeer
+    [PumpkinLantern] Pumpkin Lantern
+    [BlackCat] Black Cat
+    [Bats] Bats
+    [Ghost] Ghost
+    [Skeleton] Skeleton
+    [Vampire] Vampire
+    [Witch] Broomstick Witch
+    [Lighthouse] Lighthouse
+    [Windmill] Windmill
+    [Whale] Sky Whale
+    [HotAirBalloon] Hot-Air Balloon
+    [MeteorShower] Meteor Shower
+    [Cat] Cat
+    [Dog] Dog
+    [Fireworks] New Year Fireworks
+    [EasterRabbit] Easter Rabbit
+    [Clown] Clown
+   *[other] { $Element }
     }
 columnStageElement = Figure
 columnStagePlace = Place
-stagePlace = { $place ->
-    [horizon] Horizon
-   *[sky] Sky
+stagePlace = { $Place ->
+    [Horizon] Horizon
+   *[Sky] Sky
     }
 columnStageMotion = Motion
-stageMotion = { $motion ->
-    [moving] Moving
-   *[still] Still
+stageMotion = { $Motion ->
+    [Moving] Moving
+   *[Still] Still
     }
 columnStageTime = Appears
-stageTime = { $time ->
-    [day] By day
-    [dark] Twilight and night
-    [night] Night
-    [christmas] At Christmas (24 and 25 December)
-    [halloween] Halloween (October 31)
-    [walpurgis] Walpurgis Night
-    [newYear] New Year's Eve
-    [easter] Western Easter
-    [aprilFools] April Fools’ Day (April 1)
-    [lowSun] Low Daytime Sun (6°–30°)
-   *[always] At every hour
+stageTime = { $Time ->
+    [Day] By day
+    [Dark] Twilight and night
+    [Night] Night
+    [Christmas] At Christmas (24 and 25 December)
+    [Halloween] Halloween (October 31)
+    [Walpurgis] Walpurgis Night
+    [NewYear] New Year's Eve
+    [Easter] Western Easter
+    [AprilFools] April Fools’ Day (April 1)
+    [LowSun] Low Daytime Sun (6°–30°)
+   *[Always] At every hour
     }
 columnStageChance = Candidate Chance (Day / Twilight / Night)
-stageChance = { $day }% / { $twilight }% / { $night }%
+stageChance = { $Day }% / { $Twilight }% / { $Night }%
 columnStageGroup = Group
-stageGroup = { $group ->
-    [performer] Performer
-    [wonder] Wonder of the sky
-   *[single] Alone
+stageGroup = { $Group ->
+    [Performer] Performer
+    [Wonder] Wonder of the sky
+   *[Single] Alone
     }
-stageState = { $state ->
-    [enabled] Enabled
-   *[disabled] Disabled
+stageState = { $State ->
+    [Enabled] Enabled
+   *[Disabled] Disabled
     }
-stageNow = At the observing location it is now { $hours ->
-    [day] day
-    [twilight] twilight
-   *[night] night
-    }; festival today: { $festival }.
-stageFestivalName = { $festival ->
-    [christmas] Christmas
-    [halloween] Halloween
-    [walpurgis] Walpurgis Night
-    [newYear] New Year's Eve
-    [easter] Easter
-    [aprilFools] April Fools’ Day
-   *[none] None
+stageNow = At the observing location it is now { $Hours ->
+    [Day] day
+    [Twilight] twilight
+   *[Night] night
+    }; festival today: { $Festival }.
+stageFestivalName = { $Festival ->
+    [Christmas] Christmas
+    [Halloween] Halloween
+    [Walpurgis] Walpurgis Night
+    [NewYear] New Year's Eve
+    [Easter] Easter
+    [AprilFools] April Fools’ Day
+   *[None] None
     }
-stageWitchChance = Broomstick Witch Casting Chance Is { $halloween }% on Halloween and { $walpurgis }% on Walpurgis Night.
-stageCasting = The Stage Draws Its Cast Every { $minutes } Minutes. Candidate Chances Apply Before the Empty Draw and the Object Limit.
-stageUsage = Use armillary stage show [NAME] to View the Figures. Use armillary stage configure to Inspect or Change Its Settings.
-stageEnabled = Figure "{ $element }" enabled.
-stageDisabled = Figure "{ $element }" disabled.
-stageKeptByHost = The Host keeps the stage settings, now in version { $version }; they apply to every client of this Host.
+stageWitchChance = Broomstick Witch Casting Chance Is { $Halloween }% on Halloween and { $Walpurgis }% on Walpurgis Night.
+stageCasting = The Stage Draws Its Cast Every { $Minutes } Minutes. Candidate Chances Apply Before the Empty Draw and the Object Limit.
+stageUsage = Use armillary Stage Show [NAME] to View the Figures. Use armillary Stage Configure to Inspect or Change Its Settings.
+stageEnabled = Figure "{ $Element }" enabled.
+stageDisabled = Figure "{ $Element }" disabled.
+stageKeptByHost = The Host keeps the stage settings, now in version { $Version }; they apply to every client of this Host.
 stageKeptByClient = The settings file of this client keeps the stage settings.
 stageTitle = Stage
 stageSettingsHeading = Stage Settings
 stageFigures = Figures
 stagePending = The stage settings are being read.
-stageVersion = These are the settings of version { $version }.
+stageVersion = These are the settings of version { $Version }.
 stageUnsaved = This page holds changes that have not been saved.
-stageSaved = The stage settings have been saved as version { $version }.
-stageConflict = The stage settings were changed elsewhere. The page now shows version { $version } of the Host, and the unsaved changes of this page have been discarded.
+stageSaved = The stage settings have been saved as version { $Version }.
+stageConflict = The stage settings were changed elsewhere. The page now shows version { $Version } of the Host, and the unsaved changes of this page have been discarded.
 stageReadOnly = This Key may read the configuration. The switches and the limits on this page are shown for reading.
-stageUnknownNames = The settings hold names of figures this page does not have: { $names }. Saving keeps these names as they are.
+stageUnknownNames = The settings hold names of figures this page does not have: { $Names }. Saving keeps these names as they are.
 stageDiscard = Discard Changes
 stageSkyChoice = Sky of the Preview
-stageHours = { $hours ->
-    [day] Day
-    [twilight] Twilight
-   *[night] Night
+stageHours = { $Hours ->
+    [Day] Day
+    [Twilight] Twilight
+   *[Night] Night
     }
-stageEnableFigure = Enable the figure "{ $element }"
+stageEnableFigure = Enable the figure "{ $Element }"
 
 groupConversation = Conversation
 groupSessionWork = Session Work
-groupModels = Models and Recipes
+groupModels = Models and Agents
 groupConfiguration = Configuration and Gateway
 groupMemoryResearch = Memory and Research
 groupAccess = Access
@@ -1903,8 +1906,8 @@ composerAdd = Add
 archiveSession = Archive session
 restoreSession = Restore to sessions
 deleteSession = Delete permanently
-confirmDeleteSession = Permanently delete “{ $name }” and its conversation history?
-confirmCloseDeleteSession = End work in “{ $name }” and permanently delete this conversation and its history?
+confirmDeleteSession = Permanently delete “{ $Name }” and its conversation history?
+confirmCloseDeleteSession = End work in “{ $Name }” and permanently delete this conversation and its history?
 recipeFieldAssistantText = Assistant text
 recipeFieldContext = Context
 recipeFieldDenseCandidates = Vector candidates
@@ -1923,7 +1926,7 @@ memoryFieldDimensions = Vector dimensions
 recipeFieldLexicalCandidates = Lexical candidates
 recipeFieldLexicalWeight = Lexical weight
 recipeFieldMaxActiveExecutions = Concurrent executions
-recipeFieldMaxAgents = Agent limit
+recipeFieldMaxAgents = Subagent limit
 recipeFieldMaxBytes = Byte limit
 recipeFieldMaxDepth = Maximum depth
 recipeFieldMaxEvidenceBytes = Evidence byte limit
@@ -1984,34 +1987,34 @@ workflowExecutionGraph = Recorded Execution Graph
 workflowEvidenceMissing = No Recorded Evidence
 workflowInvocation = Workflow Invocation
 workflowOverlap = Overlapping Recorded Attempts
-publishTarget = Publishes as { $target }
-revisionConflict = { $target } was saved elsewhere with newer settings. The changes here are not saved yet.
-configIdFixed = A saved configuration keeps its ID, { $id }; a new ID needs a new configuration.
-configRestoreId = Restore { $id }
+publishTarget = Publishes as { $Target }
+revisionConflict = { $Target } was saved elsewhere with newer settings. The changes here are not saved yet.
+configIdFixed = A saved configuration keeps its ID, { $Id }; a new ID needs a new configuration.
+configRestoreId = Restore { $Id }
 rebaseDraft = Keep These Changes on the Latest Settings
-configNewerSaved = Version { $revision } is saved; this draft is based on version { $expected }.
-configUseNewest = Use version { $revision }
+configNewerSaved = Version { $Revision } is saved; this draft is based on version { $Expected }.
+configUseNewest = Use version { $Revision }
 triggerSchedule = Schedule Kind
 triggerExpires = Set Expiration
 triggerExpiresAt = Expiration (Local Time)
 gatewayHealthProbeTime = Last Probe
 gatewayHealthProbeResult = Last Probe Succeeded
 accessGrantAll = All
-configItemRemove = Remove Item { $number }
-configItem = Item { $number }
+configItemRemove = Remove Item { $Number }
+configItem = Item { $Number }
 dismiss = Close
 operationCompleted = The operation has completed.
 workflowPanelNode = Node
 workflowPanelCheck = Check
 workflowPanelTrial = Trial run
 workflowNoDependencies = This node has no dependencies and can run when the workflow starts.
-workflowDependencyRemove = Remove the dependency on { $node }
+workflowDependencyRemove = Remove the dependency on { $Node }
 researchOverview = Service overview
 researchProviderList = Search providers
 researchSessionTools = Session search tools
 researchToolsOn = Enabled
 researchToolsOff = Not enabled
-configGroupAgents = Agents and models
+configGroupAgents = Agents
 configGroupOrchestration = Orchestration and capabilities
 configGroupMemory = Memory
 modelDriverTitle = Driver and parameter catalogue
@@ -2020,7 +2023,7 @@ modelCatalogDiffers = Differs from the draft
 codeEdit = Edit
 codeDone = Done
 configOptionalMore = Optional settings
-configRemoveField = Remove { $name }
+configRemoveField = Remove { $Name }
 fieldAllowedDomains = Allowed domains
 fieldBlockedDomains = Blocked domains
 fieldAllowedPorts = Allowed ports
@@ -2029,7 +2032,7 @@ fieldMaxResults = Maximum results
 fieldTimeoutMs = Timeout (ms)
 fieldProvider = Search provider
 fieldProviderModel = Upstream model name
-fieldDelegates = Delegate agents
+fieldDelegates = Delegate Subagents
 fieldSkillAliases = Skill aliases
 fieldControls = Adjustable controls
 fieldDefault = Default value
@@ -2050,9 +2053,9 @@ fieldBinding = Model binding
 fieldSchema = Schema
 fieldIdleTimeout = Idle timeout (seconds)
 recipeFieldCompact = Compaction prompt
-mcpDiscoveryTitle = Remote tools of { $server }
+mcpDiscoveryTitle = Remote tools of { $Server }
 
-recipeFamilies = Agent Recipe
+recipeFamilies = Recipe
 recipeFamilyRoot = Default
 recipeBranchOverrides = Branch overrides
 recipeLegacyBranches = Legacy branch assignments
@@ -2061,7 +2064,7 @@ recipeEffectiveValue = Effective Value
 recipeFieldSource = Defined In
 recipeFieldRemoved = Removed
 recipeFamilySaved = Saved.
-recipeFamilySave = Save a Recipe Family
+recipeFamilySave = Save Recipe
 mappingStructured = Structure
 mappingWhole = Empty for the whole value
 mappingSource = Value source
@@ -2085,57 +2088,54 @@ sourceMemoryPublished = Current index
 sourceMemoryChunks = Chunks
 sourceMemoryRebuildPlan = Rebuild parameters (JSON)
 configVersions = History
-historyVersion = Version { $revision }
+historyVersion = Version { $Revision }
 historyCurrent = Current
 historyView = View
 historyHide = Hide
 historyRestore = Revert to this version
 historyClose = Close history
-historyRestored = Reverted to version { $revision }; it takes effect when saved.
-historyReverted = Reverted to version { $revision }.
+historyRestored = Reverted to version { $Revision }; it takes effect when saved.
+historyReverted = Reverted to version { $Revision }.
 historyUnsaved = Unsaved changes
 configUnsaved = Unsaved
-recipeNewBranchTitle = New branch of { $family }
+recipeNewBranchTitle = New branch of { $Family }
 recipeBranchName = Branch name
 recipeBranchCreate = Create
-recipeBranchHint = A new branch starts identical to the ROOT of { $family } and records only the settings it changes.
+recipeBranchHint = A new branch starts identical to the ROOT of { $Family } and records only the settings it changes.
 recipeBranchNameInvalid = A branch name has at most 128 characters, contains no @, / or whitespace, and is not ROOT.
-recipeBranchNameTaken = This recipe family already has a branch with this name.
+recipeBranchNameTaken = This Recipe already has a branch with this name.
 recipeBranchDelete = Delete branch
-recipeBranchDeleteConfirm = Delete branch { $name }?
-recipeBranchDeleteEdited = Delete branch { $name } and save the unsaved changes of recipe family { $family }?
+recipeBranchDeleteConfirm = Delete branch { $Name }?
+recipeBranchDeleteEdited = Delete branch { $Name } and save the unsaved changes of Recipe { $Family }?
 recipeRename = Rename
-recipeRenameFamilyTitle = Rename recipe family { $family }
-recipeRenameBranchTitle = Rename branch { $branch } of { $family }
+recipeRenameFamilyTitle = Rename Recipe { $Family }
+recipeRenameBranchTitle = Rename branch { $Branch } of { $Family }
 recipeRenameName = New name
-recipeRenameFamilyHint = Every recipe of the family is renamed: { $family }@branch becomes new name@branch. Recipe names in key grants and triggers are updated.
-recipeRenameBranchHint = Recipe names in key grants and triggers are updated.
-recipeRenameUnsaved = This recipe has unsaved changes. Save them, or revert in History, before renaming.
+recipeRenameFamilyHint = Every Agent of the Recipe is renamed: { $Family }@branch becomes new name@branch. Agent names in key grants and triggers are updated.
+recipeRenameBranchHint = Agent names in key grants and triggers are updated.
+recipeRenameUnsaved = This Recipe has unsaved changes. Save them, or revert in History, before renaming.
 recipeRenameConfirm = Rename
-recipeRenamed = Renamed to { $name }.
+recipeRenamed = Renamed to { $Name }.
 configDelete = Delete
-configDeleteConfirm = Delete the { $kind } { $name }?
-recipeFamilyDeleteConfirm = Delete the Agent Recipe { $name } and all of its members: { $members }?
-instanceDeleteConfirm = Delete the backend instance { $name } with its instance policy and prices?
-configDeleted = { $name } is deleted.
-configInUse = { $name } is referenced by { $references }.
+configDeleteConfirm = Delete the { $Kind } { $Name }?
+recipeFamilyDeleteConfirm = Delete the Recipe { $Name } and all of its Agents: { $Members }?
+instanceDeleteConfirm = Delete the backend instance { $Name } with its instance policy and prices?
+configDeleted = { $Name } is deleted.
+configInUse = { $Name } is referenced by { $References }.
 listSeparator = {", "}
 instanceNew = New backend instance
 instanceDriver = Driver
-instanceLabel = Label
-instanceIdIs = The instance ID is { $id }.
-instanceLabelInvalid = A label starts with a letter or digit and contains only letters, digits, dots, underscores and hyphens, up to 64 characters.
-instanceTaken = The instance { $id } already exists.
+instanceLabel = Name
+instanceLabelInvalid = A name has no leading or trailing spaces and has at most 64 characters.
+instanceTaken = A { $Driver } instance named { $Name } already exists.
 instanceCreate = Create
-recipeNameTaken = Another recipe already uses this name.
-recipeNewFamily = New recipe
+recipeNameTaken = Another Recipe already uses this name.
+recipeNewFamily = New Recipe
 recipeFamilyName = Recipe name
-recipeOverrides = This branch changes { $count } settings
-recipeOverridesNone = This branch changes no setting and equals the root recipe.
+recipeOverrides = This branch changes { $Count } settings
+recipeOverridesNone = This branch changes no setting and equals ROOT.
 recipeInherit = Reset to inherited value
 recipeOverridden = Overridden
-referenceStale = { $name } has been updated; this reference still uses the settings saved earlier.
-referenceUpdate = Use the latest
 apiKey = API key
 apiKeySet = Set
 apiKeyMissing = Not set
@@ -2143,17 +2143,17 @@ apiKeyEnter = Set
 apiKeyChange = Replace
 apiKeyPrompt = Paste the API key
 apiKeyCancel = Cancel
-apiKeyFile = The API key comes from the server configuration file ({ $name }).
+apiKeyFile = The API key comes from the server configuration file ({ $Name }).
 apiKeySaved = The API key is saved.
 apiKeyNeedsId = The API key can be set once the configuration ID is filled in.
 
-attachStaged = Attached { $name }; it is sent with the next message.
-attachList = Attachments for the next message: { $names }
+attachStaged = Attached { $Name }; it is sent with the next message.
+attachList = Attachments for the next message: { $Names }
 attachNone = The next message has no attachments.
 attachCleared = All attachments for the next message were removed.
 attachFile = Attach file
 attachRemove = Remove attachment
-attachUploading = Uploading { $name }
+attachUploading = Uploading { $Name }
 nativeToolWebSearch = Web search
 nativeToolWebFetch = Web page read
 nativeToolCodeExecution = Code execution
@@ -2163,6 +2163,7 @@ providerTools = Provider tools
 providerToolUnsupported = The last probe reports that this model does not support this tool
 bindingToolUnsupported = The last probe reports that this model does not support a provider tool the binding declares. Clear that tool under Provider tools, then publish.
 bindingMediaUnsupported = The last probe reports that this model does not accept an input the binding declares. Remove that input type, then publish.
+compactionSummaryWindow = A model of this summary Route has a context window smaller than the summary length plus the summary prompt. Choose a model with a larger window, or lower the summary length.
 nativeToolFailed = Failed
 nativeToolSources = Sources
 projectOpen = Open a Session in the current folder
@@ -2191,9 +2192,9 @@ clientCheckError = A check failed.
 updateCommand = Update this client
 updateCheck = Only report the version the server distributes
 updateAutomatic = Automatic updates
-updateCurrent = This client matches the server: { $release }
-updateAvailable = The server distributes a new client, { $release }. Run armillary update to install it.
-updateInstalled = The client was updated to { $release }; it is used the next time the client opens.
+updateCurrent = This client matches the server: { $Release }
+updateAvailable = The server distributes a new client, { $Release }. Run armillary Update to install it.
+updateInstalled = The client was updated to { $Release }; it is used the next time the client opens.
 updateAutomaticOn = Automatic updates are on.
 updateAutomaticOff = Automatic updates are off.
 updateAbsentError = The server distributes no client for this system.
@@ -2205,10 +2206,10 @@ keyIssue = Issue key
 keyName = Name
 keyExpiry = Expiry
 keyExpiryNever = Never
-keyExpiryDays = In { $count } days
+keyExpiryDays = In { $Count } days
 keyAccessSame = Same as the principal
 keyAccessCustom = Custom
-keyIssued = Key issued: { $name }
+keyIssued = Key issued: { $Name }
 keyShownOnce = Copy it now; it cannot be shown again once closed.
 keyCopy = Copy
 keyCopied = Copied
@@ -2216,9 +2217,9 @@ keySignIn = Sign-in command
 keyCurrent = Signed in with this key
 keyLastUsed = Last used
 keyUnused = Never used
-keysEnded = Ended keys ({ $count })
-keyRevokeCurrent = Revoke key { $key }? You are signed in with it and will be signed out.
-keyRevoked = Key revoked: { $name }
+keysEnded = Ended keys ({ $Count })
+keyRevokeCurrent = Revoke key { $Key }? You are signed in with it and will be signed out.
+keyRevoked = Key revoked: { $Name }
 keyStateActive = Active
 keyStateRevoked = Revoked
 principalEdit = Edit access
@@ -2239,11 +2240,11 @@ identityUnsetError = No enterprise identity is set. Set one with mcp setup.
 projectServe = Serve the project tools over MCP
 projectServeChanges = Also offer the tools that change files and run commands
 copyReply = Copy a reply
-copySent = Sent to the clipboard and saved to { $path }
-copySaved = Saved to { $path }
+copySent = Sent to the clipboard and saved to { $Path }
+copySaved = Saved to { $Path }
 exportSession = Export the conversation
 exportFile = File to create
-exportSaved = Exported to { $path }
+exportSaved = Exported to { $Path }
 tuiVim = Vim keys
 tuiVimOn = Vim keys are on
 tuiVimOff = Vim keys are off
@@ -2252,7 +2253,7 @@ tuiInputColor = Color of the message input
 tuiStatusLine = Status line command
 tuiStatusLineNone = No status line command is set
 tuiKeybindings = Key map file
-tuiKeysFile = Key map: { $path }. It is read when the interface starts.
+tuiKeysFile = Key map: { $Path }. It is read when the interface starts.
 statisticsCommand = Activity statistics
 statisticsPeriod = Days covered
 statisticsCalls = Model calls
@@ -2264,20 +2265,20 @@ statisticsBusiest = Busiest day
 statisticsModel = Model
 reviewCommand = Review of the year
 reviewYear = Year
-reviewTitle = { $year } under the stars
+reviewTitle = { $Year } under the stars
 reviewEmpty = No model call was recorded in this year.
-reviewCalls = { $calls } model calls and { $sessions } new Sessions.
-reviewTokens = { $input } tokens were read and { $output } written.
-reviewDays = { $days } active days, up to { $streak } in a row.
-reviewBusiest = The busiest day was { $date }, with { $calls } calls.
-reviewHour = Most calls came after { $hour } UTC.
-reviewModel = { $model } answered most often: { $calls } calls.
+reviewCalls = { $Calls } model calls and { $Sessions } new Sessions.
+reviewTokens = { $Input } tokens were read and { $Output } written.
+reviewDays = { $Days } active days, up to { $Streak } in a row.
+reviewBusiest = The busiest day was { $Date }, with { $Calls } calls.
+reviewHour = Most calls came after { $Hour } UTC.
+reviewModel = { $Model } answered most often: { $Calls } calls.
 statusCommand = Status
 statusSession = Session
 statusRun = Run
 forkSession = Fork conversation in background
-forkCreated = Background session { $id }
-forkPromptError = Background session { $id } created. Prompt submission failed ({ $code }).
+forkCreated = Background session { $Id }
+forkPromptError = Background session { $Id } created. Prompt submission failed ({ $Code }).
 permissionRuleTitle = Permission rules
 permissionRuleListCommand = List permission rules
 permissionRuleAllow = Add a permission rule: requests it covers are approved automatically
@@ -2288,20 +2289,20 @@ permissionRuleCommand = Program and arguments of Exec, separated by spaces
 permissionRuleMore = Any arguments may follow
 permissionRuleReadOnly = Read-only commands
 permissionRulePath = Path in the Workspace; *, ? and ** are patterns
-permissionRuleTool = Every call of { $tool }
+permissionRuleTool = Every call of { $Tool }
 permissionRuleCovers = Approved automatically
 permissionRuleScope = Scope
-permissionRuleSession = Session { $session } only
-permissionRuleGrantedBy = Added by { $who }, { $time }
+permissionRuleSession = Session { $Session } only
+permissionRuleGrantedBy = Added by { $Who }, { $Time }
 permissionRuleEmpty = No permission rules yet. Choose “Always allow” on an approval to add one.
 permissionRulePending = Reading the permission rules.
-permissionRuleTerminalHelp = /permissions lists the rules, /permissions remove ID removes one
+permissionRuleTerminalHelp = /permissions lists the rules, /permissions Remove ID removes one
 permissionRuleError = The permission rule is invalid or missing, or this Host does not support permission rules.
 approvalRemember = Also add the suggested permission rules to the session or workspace
 approvalRememberSession = Always allow in this session
 approvalRememberWorkspace = Always allow in this workspace
 approvalSuggestedRules = Can always be allowed
-approvalRememberHint = Add --remember session or --remember workspace to approve from now on: { $rules }
+approvalRememberHint = Add --Remember Session or --Remember Workspace to approve from now on: { $Rules }
 runUnresolved = An operation of this run has an unknown outcome and the session is waiting. Press F6 to resolve it.
 runResolve = Resolve operations of unknown outcome
 runResolveNote = These operations were sent and their outcome is unknown. Choose what happened and the session continues.
@@ -2310,15 +2311,15 @@ runResolveUnknown = Unknown, continue
 runResolveApplied = It ran
 runResolveNotApplied = It did not run
 runResolveNone = This session has no operation of unknown outcome.
-runResolveHelp = /resolve unknown, /resolve applied or /resolve notApplied, then an optional note
+runResolveHelp = /resolve Unknown, /resolve Applied or /resolve NotApplied, then an optional note
 tuiApprovalRuleKeys = a: approve once · s: always in this session · w: always in this workspace · d: deny · Esc: back
 tuiResolveKeys = u: unknown, continue · a: it ran · n: it did not run · Esc: back
 permissionRuleDelete = Remove
 projectSsh = Open a Session in a folder of another computer over SSH
 projectSshHost = SSH host
 projectSshDirectory = Directory on that computer
-projectSshConnecting = Connecting to { $host }
-projectSshCopying = Copying the client to { $host }
+projectSshConnecting = Connecting to { $Host }
+projectSshCopying = Copying the client to { $Host }
 projectSshSystemError = The other computer does not run 64-bit Linux.
 projectEditorInstalled = The extension is installed. Open this folder in the editor.
 projectEditorInstallError = The editor extension could not be installed.
@@ -2347,17 +2348,21 @@ sessionLeave = Return the session to its workspace
 sessionMoveOption = Worktree name; without one the session returns to its workspace
 sessionBusyError = Work of the session is unfinished; its worktree can change once that ends.
 promptUnlabelled = Unlabelled
-promptLanguageTag = Language tag
 promptAddLanguage = Add language
-promptAssignLanguage = Assign this language to the text
+promptAssignLanguage = Label language
+promptLanguage = Language
+promptRemoveLanguage = Remove { $Name }
+promptAddVariable = Add variable
+promptVariableName = Variable name
+promptDeclareVariable = Declare the variable { $Name } used in the text
 promptSelectLanguage = Choose a prompt language
 promptLanguageMissing = This revision has no text in this language.
 sessionTasks = Show the task memo of the Session's workspace
 taskMemoTitle = Task memo
 taskMemoEmpty = This workspace has no task memo.
-taskMemoRevision = Revision { $revision }
+taskMemoRevision = Revision { $Revision }
 taskMemoQuotes = Original words
-taskMemoQuoteTruncated = Message { $message } is longer; this is its beginning.
+taskMemoQuoteTruncated = Message { $Message } is longer; this is its beginning.
 taskMemoSummary = Summary
 taskMemoPlan = Plan
 taskMemoTasks = Tasks
@@ -2365,16 +2370,16 @@ taskStatePending = Pending
 taskStateInProgress = In progress
 taskStateDone = Done
 taskStateDropped = Dropped
-changesCount = Files changed: { $count }
+changesCount = Files changed: { $Count }
 changesTitle = File changes
-approvalFollowing = { $count } more waiting
+approvalFollowing = { $Count } more waiting
 approvalAlways = Always allow…
 commandDirectory = Directory
-folderAllow = Allow Sessions to read and write files and run commands in { $path }?
+folderAllow = Allow Sessions to read and write files and run commands in { $Path }?
 computerNoun = Computers
 computerConnect = Let Sessions work in folders of this computer
-computerConnected = Connected to { $server }
-computerConnecting = Connecting to { $server }
+computerConnected = Connected to { $Server }
+computerConnecting = Connecting to { $Server }
 computerStartup = Connect when you sign in to this computer
 computerStartupState = On or off
 computerStartupOn = This computer connects when you sign in
@@ -2382,7 +2387,7 @@ computerStartupOff = This computer no longer connects when you sign in
 computerList = List computers and their folders
 computerForget = Remove a computer
 computerReference = Name or ID of the computer
-computerForgotten = { $name } removed
+computerForgotten = { $Name } removed
 computerOnline = Online
 computerOffline = Computer offline
 computerOfflineWork = Computer offline; files and commands are unavailable
@@ -2422,4 +2427,4 @@ deskRunning = Take back changes after the run has ended
 toolBrowser = Open page
 toolEditor = Read editor diagnostics
 toolNotification = Show desktop notification
-deskOpened = Opened in { $editor }
+deskOpened = Opened in { $Editor }

@@ -5,23 +5,23 @@
 import { memberEdits, members, effective } from '../configuration/family.ts';
 import { object, put, type Data, type Path } from '../configuration/editor.ts';
 
+/** A configuration named by ID. */
 export interface Ref {
-  id: string;
-  revision: number;
+  Id: string;
 }
 const TOOL = 'KnowledgeSearch';
-const TOOLS: Path = ['permissions', 'allowedTools'];
+const TOOLS: Path = ['Permissions', 'AllowedTools'];
 
 const refOf = (value: unknown): Ref | undefined =>
-  object(value) && typeof value.id === 'string' ? { id: value.id, revision: Number(value.revision) } : undefined;
+  object(value) && typeof value.Id === 'string' ? { Id: value.Id } : undefined;
 function bindings(recipe: Data): [string, Ref][] {
-  return Object.entries(object(recipe.capabilityBindings) ? recipe.capabilityBindings : {}).flatMap(([name, value]) => {
+  return Object.entries(object(recipe.CapabilityBindings) ? recipe.CapabilityBindings : {}).flatMap(([name, value]) => {
     const ref = refOf(value);
     return ref ? [[name, ref] as [string, Ref]] : [];
   });
 }
 function tools(recipe: Data): string[] {
-  const listed = object(recipe.permissions) ? recipe.permissions.allowedTools : undefined;
+  const listed = object(recipe.Permissions) ? recipe.Permissions.AllowedTools : undefined;
   return Array.isArray(listed) ? listed.map(String) : [];
 }
 function without(value: unknown, path: Path): unknown {
@@ -36,13 +36,13 @@ export function granted(family: Data, base: string): string[] {
   return members(family)
     .filter(({ name }) => {
       const recipe = effective(family, name);
-      return tools(recipe).includes(TOOL) && bindings(recipe).some(([, ref]) => ref.id === base);
+      return tools(recipe).includes(TOOL) && bindings(recipe).some(([, ref]) => ref.Id === base);
     })
     .map(({ label }) => label);
 }
 
 /**
- * The family whose recipes named in `wanted` may search `base` at its given revision, and whose others may not.
+ * The family whose recipes named in `wanted` may search `base`, and whose others may not.
  * `bases` are the IDs of every knowledge base: a recipe left without one gives up the tool.
  */
 export function withGrants(family: Data, base: Ref, wanted: ReadonlySet<string>, bases: ReadonlySet<string>): Data {
@@ -62,19 +62,19 @@ export function withGrants(family: Data, base: Ref, wanted: ReadonlySet<string>,
   for (const { name, label } of members(family)) {
     const recipe = effective(next, name);
     const bound = bindings(recipe);
-    const own = bound.find(([, ref]) => ref.id === base.id);
+    const own = bound.find(([, ref]) => ref.Id === base.Id);
     if (wanted.has(label)) {
-      if (own?.[1].revision !== base.revision) {
+      if (!own) {
         const taken = new Set(bound.map(([alias]) => alias));
-        let alias = own?.[0] ?? base.id.charAt(0).toLowerCase() + base.id.slice(1);
-        if (!own) while (taken.has(alias)) alias = `${alias}2`;
-        edit(name, (edits) => edits.set(['capabilityBindings', alias], { ...base }));
+        let alias = base.Id.charAt(0).toLowerCase() + base.Id.slice(1);
+        while (taken.has(alias)) alias = `${alias}2`;
+        edit(name, (edits) => edits.set(['CapabilityBindings', alias], { Id: base.Id }));
       }
       if (!tools(recipe).includes(TOOL)) edit(name, (edits) => edits.append(TOOLS, TOOL));
     } else if (own) {
-      edit(name, (edits) => edits.remove(['capabilityBindings', own[0]]));
+      edit(name, (edits) => edits.remove(['CapabilityBindings', own[0]]));
       const index = tools(recipe).indexOf(TOOL);
-      if (index >= 0 && !bound.some(([, ref]) => ref.id !== base.id && bases.has(ref.id)))
+      if (index >= 0 && !bound.some(([, ref]) => ref.Id !== base.Id && bases.has(ref.Id)))
         edit(name, (edits) => edits.remove([...TOOLS, index]));
     }
   }

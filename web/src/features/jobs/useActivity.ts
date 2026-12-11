@@ -20,7 +20,7 @@ export function useActivity(api: Api, session: string, job: string, path: string
     setPage(null);
     setBusy(true);
     void api
-      .request(route('workflowActivities', { sessionId: session, jobId: job }, { stepPath: path, after }))
+      .request(route('WorkflowActivities', { SessionId: session, JobId: job }, { StepPath: path, After: after }))
       .then((value) => {
         if (alive) setPage(activityPage(value, path, after));
       })
@@ -41,30 +41,30 @@ export function useActivity(api: Api, session: string, job: string, path: string
     setDrafts((old) => ({ ...old, [sequence]: { ...draft(sequence), [key]: value } }));
   }
   async function reconcile(item: WorkflowActivity) {
-    if (mutating || !supports(api, 'workflowEffects')) return;
+    if (mutating || !supports(api, 'WorkflowEffects')) return;
     setMutating(true);
     try {
-      const input = draft(item.sequence);
+      const input = draft(item.Sequence);
       let result: unknown;
       try {
         result = JSON.parse(input.result);
       } catch {
-        throw new Failure('request.invalidJson', 'Tool result must be JSON');
+        throw new Failure('Request.InvalidJson', 'Tool result must be JSON');
       }
-      const request = { result, note: input.note };
+      const request = { Result: result, Note: input.note };
       validate('WorkflowReconcileRequest', request);
       const value = await api.request(
-        route('reconcileWorkflowActivity', { sessionId: session, jobId: job, sequence: item.sequence }),
+        route('ReconcileWorkflowActivity', { SessionId: session, JobId: job, Sequence: item.Sequence }),
         request,
       );
       validate('WorkflowActivity', value);
       const activity = value as WorkflowActivity;
-      if (activity.sequence !== item.sequence || activity.stepPath !== path)
-        throw new Failure('protocol.identity', 'Reconciled activity identity differs');
+      if (activity.Sequence !== item.Sequence || activity.StepPath !== path)
+        throw new Failure('Protocol.Identity', 'Reconciled activity identity differs');
       setRefresh((n) => n + 1);
       setDrafts((old) => {
         const next = { ...old };
-        delete next[item.sequence];
+        delete next[item.Sequence];
         return next;
       });
     } catch (error) {
@@ -77,12 +77,12 @@ export function useActivity(api: Api, session: string, job: string, path: string
     if (mutating) return;
     setMutating(true);
     try {
-      if (approval.sessionId !== session || approval.workflow?.jobId !== job || approval.workflow.stepPath !== path)
-        throw new Failure('protocol.identity', 'Approval belongs to another workflow path');
-      const value = await api.request(route('decideApproval', { approvalId: approval.id }), {
-        decision,
-        ...(approval.preview ? { previewDigest: approval.preview.digest } : {}),
-        ...(remember ? { remember } : {}),
+      if (approval.SessionId !== session || approval.Workflow?.JobId !== job || approval.Workflow.StepPath !== path)
+        throw new Failure('Protocol.Identity', 'Approval belongs to another workflow path');
+      const value = await api.request(route('DecideApproval', { ApprovalId: approval.Id }), {
+        Decision: decision,
+        ...(approval.Preview ? { PreviewDigest: approval.Preview.Digest } : {}),
+        ...(remember ? { Remember: remember } : {}),
       });
       validate('ApprovalView', value);
       setRefresh((n) => n + 1);
@@ -106,7 +106,7 @@ export function useActivity(api: Api, session: string, job: string, path: string
       setRefresh((n) => n + 1);
     },
     next: () => {
-      if (page && !page.complete) setAfter(page.nextCursor);
+      if (page && !page.Complete) setAfter(page.NextCursor);
     },
   };
 }

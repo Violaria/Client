@@ -18,28 +18,28 @@ export function mutation(raw: unknown): Mutation {
   const m = raw as Mutation;
   validate('PtyIdentity', m.identity);
   validate('JobInteractionRequest', m.request);
-  validate('TerminalInteraction', m.request.operation);
-  const op = m.request.operation as { kind: string; data: string };
-  if (op.kind === 'input' && !bytes(op.data, ProtocolLimits.ptyInputBytes).length) throw identity();
-  if (BigInt(m.request.sequence) < 1n || BigInt(m.request.sequence) > BigInt(ProtocolLimits.jobInteractions))
+  validate('TerminalInteraction', m.request.Operation);
+  const op = m.request.Operation as { Kind: string; Data: string };
+  if (op.Kind === 'Input' && !bytes(op.Data, ProtocolLimits.PtyInputBytes).length) throw identity();
+  if (BigInt(m.request.Sequence) < 1n || BigInt(m.request.Sequence) > BigInt(ProtocolLimits.JobInteractions))
     throw identity();
   return m;
 }
 export function receipt(m: Mutation, raw: unknown, session: string) {
   validate('JobInteractionReceipt', raw);
   const ack = raw as JobInteractionReceipt;
-  if (ack.preview.kind !== 'jobInteraction') throw identity();
-  const plan = ack.preview.jobInteraction;
-  const result = view(ack.value).view;
-  sameIdentity(m.identity, result.identity);
-  const op = m.request.operation as { kind: string; size: unknown };
+  if (ack.Preview.Kind !== 'JobInteraction') throw identity();
+  const plan = ack.Preview.JobInteraction;
+  const result = view(ack.Value).view;
+  sameIdentity(m.identity, result.Identity);
+  const op = m.request.Operation as { Kind: string; Size: unknown };
   if (
-    m.identity.sessionId !== session ||
-    plan.jobId !== m.identity.jobId ||
-    !equal(plan.request, m.request) ||
-    ack.preview.digest !== digest(plan) ||
-    result.appliedSequence !== m.request.sequence ||
-    (op.kind === 'resize' && !equal(result.size, op.size))
+    m.identity.SessionId !== session ||
+    plan.JobId !== m.identity.JobId ||
+    !equal(plan.Request, m.request) ||
+    ack.Preview.Digest !== digest(plan) ||
+    result.AppliedSequence !== m.request.Sequence ||
+    (op.Kind === 'Resize' && !equal(result.Size, op.Size))
   )
     throw identity();
 }
@@ -56,9 +56,9 @@ export class TerminalSubmissions extends MutationSubmissions<Mutation> {
       mutation,
       receipt,
       retainRejected: true,
-      pendingBytes: ProtocolLimits.requestBytes,
+      pendingBytes: ProtocolLimits.RequestBytes,
       request: (p) => {
-        if (p.mutation.identity.sessionId !== p.session || p.mutation.identity.jobId !== job) throw identity();
+        if (p.mutation.identity.SessionId !== p.session || p.mutation.identity.JobId !== job) throw identity();
         return request(p);
       },
     });

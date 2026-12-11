@@ -27,284 +27,286 @@ pub mod Research;
 pub mod Skills;
 pub mod Sky;
 pub mod SourceMemory;
-pub mod UsageStatistics;
 pub mod Terminal;
 pub mod TerminalJob;
 pub mod Tools;
 pub mod Transcript;
+pub mod UsageStatistics;
 pub use ArmillaryClient::Transport;
 pub mod Views;
 pub use ArmillaryClient::Wire;
 use ArmillaryProtocol::FaultClass;
-use fluent_bundle::{FluentArgs, FluentBundle, FluentResource};
 use Messages::Message;
-use Registry::{DEFAULT_LANGUAGE_POSITION, LANGUAGES, languagePosition};
+use Registry::{DefaultLanguagePosition, LanguagePosition, Languages};
+use fluent_bundle::{FluentArgs, FluentBundle, FluentResource};
 
 pub struct Locale {
-    pub language: &'static str,
-    bundle: FluentBundle<FluentResource>,
+    pub Language: &'static str,
+    Bundle: FluentBundle<FluentResource>,
 }
 impl Locale {
-    pub fn new(language: &str) -> Self {
-        let (language, source) = catalog(language);
-        let resource =
-            FluentResource::try_new(source.to_string()).expect("Checked Fluent resource");
-        let mut bundle = FluentBundle::new(vec![language.parse().expect("Checked locale")]);
-        bundle.set_use_isolating(false);
-        bundle
-            .add_resource(resource)
+    pub fn New(Language: &str) -> Self {
+        let (Language, Source) = Catalog(Language);
+        let Resource =
+            FluentResource::try_new(Source.to_string()).expect("Checked Fluent resource");
+        let mut Bundle = FluentBundle::new(vec![Language.parse().expect("Checked locale")]);
+        Bundle.set_use_isolating(false);
+        Bundle
+            .add_resource(Resource)
             .expect("Unique checked message IDs");
-        Self { language, bundle }
+        Self { Language, Bundle }
     }
-    pub fn t(&self, message: Message<'_>) -> String {
-        let (key, args) = message.parts();
-        self.format(key, &args).expect("Checked message parameters")
+    pub fn T(&self, Phrase: Message<'_>) -> String {
+        let (Key, Args) = Phrase.Parts();
+        self.Format(Key, &Args).expect("Checked message parameters")
     }
-    pub fn format(&self, key: &str, args: &FluentArgs<'_>) -> Result<String, String> {
-        let message = self
-            .bundle
-            .get_message(key)
-            .ok_or_else(|| format!("Missing translation: {key}"))?;
-        let pattern = message
+    pub fn Format(&self, Key: &str, Args: &FluentArgs<'_>) -> Result<String, String> {
+        let Phrase = self
+            .Bundle
+            .get_message(Key)
+            .ok_or_else(|| format!("Missing translation: {Key}"))?;
+        let Pattern = Phrase
             .value()
-            .ok_or_else(|| format!("Missing message value: {key}"))?;
-        let mut errors = Vec::new();
-        let text = self
-            .bundle
-            .format_pattern(pattern, Some(args), &mut errors)
+            .ok_or_else(|| format!("Missing message value: {Key}"))?;
+        let mut Errors = Vec::new();
+        let Text = self
+            .Bundle
+            .format_pattern(Pattern, Some(Args), &mut Errors)
             .into_owned();
-        if !errors.is_empty() {
-            return Err(format!("Invalid message arguments: {key}"));
+        if !Errors.is_empty() {
+            return Err(format!("Invalid message arguments: {Key}"));
         }
-        Ok(text)
+        Ok(Text)
     }
-    pub fn state(&self, state: &str) -> String {
+    pub fn State(&self, State: &str) -> String {
         // Wire state value to message; a state without a message is shown as received.
-        let message = match state {
-            "awaitingPermission" | "waitingApproval" => Message::StateAwaitingPermission,
-            "active" => Message::StateActive,
-            "approved" => Message::StateApproved,
-            "blocked" => Message::StateBlocked,
-            "cancelled" => Message::StateCancelled,
-            "captured" => Message::StateCaptured,
-            "closed" => Message::StateClosed,
-            "closing" => Message::StateClosing,
-            "completed" => Message::StateCompleted,
-            "consumed" => Message::StateConsumed,
-            "deleted" => Message::StateDeleted,
-            "disabled" => Message::StateDisabled,
-            "denied" => Message::StateDenied,
-            "enabled" => Message::StateEnabled,
-            "expired" => Message::StateExpired,
-            "exited" => Message::StateExited,
-            "timedOut" => Message::StateTimedOut,
-            "exhausted" => Message::StateExhausted,
-            "failed" => Message::StateFailed,
-            "interrupted" => Message::StateInterrupted,
-            "missed" => Message::StateMissed,
-            "omitted" => Message::StateOmitted,
-            "paused" => Message::StatePaused,
-            "pausing" => Message::StatePausing,
-            "pending" => Message::StatePending,
-            "queued" => Message::StateQueued,
-            "ready" => Message::StateReady,
-            "reconcileRequired" => Message::StateReconcileRequired,
-            "revoked" => Message::StateRevoked,
-            "running" => Message::StateRunning,
-            "scheduled" => Message::StateScheduled,
-            "skipped" => Message::StateSkipped,
-            "stopped" => Message::StateStopped,
-            "unknown" => Message::StateUnknown,
-            "submitted" => Message::StateSubmitted,
-            "unavailable" => Message::StateUnavailable,
-            "waiting" => Message::StateWaiting,
-            "withdrawn" => Message::StateWithdrawn,
-            "idle" => Message::StateIdle,
-            "working" => Message::StateWorking,
-            _ => return state.into(),
+        let Phrase = match State {
+            "AwaitingPermission" | "WaitingApproval" => Message::StateAwaitingPermission,
+            "Active" => Message::StateActive,
+            "Approved" => Message::StateApproved,
+            "Blocked" => Message::StateBlocked,
+            "Cancelled" => Message::StateCancelled,
+            "Captured" => Message::StateCaptured,
+            "Closed" => Message::StateClosed,
+            "Closing" => Message::StateClosing,
+            "Completed" => Message::StateCompleted,
+            "Consumed" => Message::StateConsumed,
+            "Deleted" => Message::StateDeleted,
+            "Disabled" => Message::StateDisabled,
+            "Denied" => Message::StateDenied,
+            "Enabled" => Message::StateEnabled,
+            "Expired" => Message::StateExpired,
+            "Exited" => Message::StateExited,
+            "TimedOut" => Message::StateTimedOut,
+            "Exhausted" => Message::StateExhausted,
+            "Failed" => Message::StateFailed,
+            "Interrupted" => Message::StateInterrupted,
+            "Missed" => Message::StateMissed,
+            "Omitted" => Message::StateOmitted,
+            "Paused" => Message::StatePaused,
+            "Pausing" => Message::StatePausing,
+            "Pending" => Message::StatePending,
+            "Queued" => Message::StateQueued,
+            "Ready" => Message::StateReady,
+            "ReconcileRequired" => Message::StateReconcileRequired,
+            "Revoked" => Message::StateRevoked,
+            "Running" => Message::StateRunning,
+            "Scheduled" => Message::StateScheduled,
+            "Skipped" => Message::StateSkipped,
+            "Stopped" => Message::StateStopped,
+            "Unknown" => Message::StateUnknown,
+            "Submitted" => Message::StateSubmitted,
+            "Unavailable" => Message::StateUnavailable,
+            "Waiting" => Message::StateWaiting,
+            "Withdrawn" => Message::StateWithdrawn,
+            "Idle" => Message::StateIdle,
+            "Working" => Message::StateWorking,
+            _ => return State.into(),
         };
-        self.t(message)
+        self.T(Phrase)
     }
     /// The text of a fault: the text of its exact code, else of its domain
     /// in its class, else of its domain, else of its class, else the code
     /// itself as a diagnostic.
-    pub fn error(&self, error: &Transport::Failure, server: &str) -> String {
-        let code = error.code.as_str();
-        let domain = code.split('.').next();
-        let text = CODE_TEXT
+    pub fn Error(&self, Error: &Transport::Failure, Server: &str) -> String {
+        let Code = Error.Code.as_str();
+        let Domain = Code.split('.').next();
+        let Text = CodeText
             .iter()
-            .find(|row| row.0 == code)
-            .map(|row| row.1)
-            .or_else(|| scopeText(domain, Some(&error.class)))
-            .or_else(|| scopeText(domain, None))
-            .or_else(|| scopeText(None, Some(&error.class)));
-        self.t(match text {
-            Some(text) => text(server),
-            None => Message::UnknownError { code },
+            .find(|Row| Row.0 == Code)
+            .map(|Row| Row.1)
+            .or_else(|| ScopeText(Domain, Some(&Error.Class)))
+            .or_else(|| ScopeText(Domain, None))
+            .or_else(|| ScopeText(None, Some(&Error.Class)));
+        self.T(match Text {
+            Some(Text) => Text(Server),
+            None => Message::UnknownError { Code },
         })
     }
 }
 /// The text of one fault row, given the server the client talks to.
 type FaultText = for<'a> fn(&'a str) -> Message<'a>;
 /// Codes whose text says more than the text of their domain.
-const CODE_TEXT: &[(&str, FaultText)] = &[
-    ("argument.localDetach", |_| Message::LocalDetachError),
-    ("session.notFound", |_| Message::SessionNotFound),
-    ("argument.insecureServer", |_| Message::InsecureServerError),
-    ("file.keyPermissions", |_| Message::KeyPermissionsError),
-    ("file.key", |_| Message::KeyFileError),
-    ("auth.scopeMissing", |_| Message::AuthScopeMissing),
-    ("auth.keyInvalid", |_| Message::AuthKeyEnded),
-    ("auth.keyExpired", |_| Message::AuthKeyEnded),
-    ("auth.keyRevoked", |_| Message::AuthKeyEnded),
-    ("auth.principalDisabled", |_| Message::AuthPrincipalDisabled),
-    ("auth.delegationExceeded", |_| {
+const CodeText: &[(&str, FaultText)] = &[
+    ("Argument.LocalDetach", |_| Message::LocalDetachError),
+    ("Session.NotFound", |_| Message::SessionNotFound),
+    ("Instance.Ambiguous", |_| Message::InstanceAmbiguous),
+    ("Instance.NotFound", |_| Message::InstanceNotFound),
+    ("Argument.InsecureServer", |_| Message::InsecureServerError),
+    ("File.KeyPermissions", |_| Message::KeyPermissionsError),
+    ("File.Key", |_| Message::KeyFileError),
+    ("Auth.ScopeMissing", |_| Message::AuthScopeMissing),
+    ("Auth.KeyInvalid", |_| Message::AuthKeyEnded),
+    ("Auth.KeyExpired", |_| Message::AuthKeyEnded),
+    ("Auth.KeyRevoked", |_| Message::AuthKeyEnded),
+    ("Auth.PrincipalDisabled", |_| Message::AuthPrincipalDisabled),
+    ("Auth.DelegationExceeded", |_| {
         Message::AuthDelegationExceeded
     }),
-    ("argument.control", |_| Message::ControlsError),
-    ("file.settingsInvalid", |_| Message::SettingsInvalidError),
-    ("file.conflict", |_| Message::FileVersionConflict),
-    ("file.match", |_| Message::FileEditMatch),
-    ("terminal.tty", |_| Message::TuiTty),
-    ("terminal.keys", |_| Message::TuiKeyError),
-    ("terminal.layout", |_| Message::WorkbenchLayoutError),
-    ("terminal.draftBusy", |_| Message::TuiDraftBusy),
-    ("terminal.storage", |_| Message::TuiPrivateState),
-    ("terminal.limit", |_| Message::TuiLimit),
-    ("terminal.herdr", |_| Message::HerdrReportError),
-    ("terminal.command", |_| Message::TuiCommandError),
-    ("submission.pending", |_| Message::SubmissionPending),
-    ("submission.storage", |_| Message::SubmissionStorage),
-    ("submission.busy", |_| Message::SubmissionBusy),
-    ("submission.empty", |_| Message::SubmissionEmpty),
-    ("recipe_editor.locked", |_| Message::RecipeEditorLocked),
-    ("recipe_editor.empty", |_| Message::RecipeEditorEmpty),
-    ("recipe_editor.storage", |_| Message::RecipeEditorStorage),
-    ("recipe_editor.busy", |_| Message::RecipeEditorStorage),
-    ("recipe_editor.conflict", |_| Message::RecipeEditorConflict),
-    ("recipe_editor.receipt", |_| Message::RecipeEditorConflict),
-    ("recipe_editor.catalog", |_| {
+    ("Argument.Control", |_| Message::ControlsError),
+    ("File.SettingsInvalid", |_| Message::SettingsInvalidError),
+    ("File.Conflict", |_| Message::FileVersionConflict),
+    ("File.Match", |_| Message::FileEditMatch),
+    ("Terminal.Tty", |_| Message::TuiTty),
+    ("Terminal.Keys", |_| Message::TuiKeyError),
+    ("Terminal.Layout", |_| Message::WorkbenchLayoutError),
+    ("Terminal.DraftBusy", |_| Message::TuiDraftBusy),
+    ("Terminal.Storage", |_| Message::TuiPrivateState),
+    ("Terminal.Limit", |_| Message::TuiLimit),
+    ("Terminal.Herdr", |_| Message::HerdrReportError),
+    ("Terminal.Command", |_| Message::TuiCommandError),
+    ("Submission.Pending", |_| Message::SubmissionPending),
+    ("Submission.Storage", |_| Message::SubmissionStorage),
+    ("Submission.Busy", |_| Message::SubmissionBusy),
+    ("Submission.Empty", |_| Message::SubmissionEmpty),
+    ("RecipeEditor.Locked", |_| Message::RecipeEditorLocked),
+    ("RecipeEditor.Empty", |_| Message::RecipeEditorEmpty),
+    ("RecipeEditor.Storage", |_| Message::RecipeEditorStorage),
+    ("RecipeEditor.Busy", |_| Message::RecipeEditorStorage),
+    ("RecipeEditor.Conflict", |_| Message::RecipeEditorConflict),
+    ("RecipeEditor.Receipt", |_| Message::RecipeEditorConflict),
+    ("RecipeEditor.Catalog", |_| {
         Message::RecipeEditorCatalogError
     }),
-    ("approval.localInteractiveRequired", |_| {
+    ("Approval.LocalInteractiveRequired", |_| {
         Message::LocalApprovalError
     }),
-    ("approval.previewMismatch", |_| {
+    ("Approval.PreviewMismatch", |_| {
         Message::ApprovalPreviewError
     }),
-    ("candidate.localInteractiveRequired", |_| {
+    ("Candidate.LocalInteractiveRequired", |_| {
         Message::CandidateLocalInteractive
     }),
-    ("client.check", |_| Message::ClientCheckError),
-    ("client.updateAbsent", |_| Message::UpdateAbsentError),
-    ("client.updateFailed", |_| Message::UpdateFailedError),
-    ("client.updateInvalid", |_| Message::UpdateInvalidError),
-    ("client.updateManaged", |_| Message::UpdateManagedError),
-    ("client.updateRunning", |_| Message::UpdateRunningError),
-    ("identity.login", |_| Message::IdentityLoginError),
-    ("identity.unset", |_| Message::IdentityUnsetError),
-    ("session.busy", |_| Message::SessionBusyError),
-    ("project.editorInstall", |_| {
+    ("Client.Check", |_| Message::ClientCheckError),
+    ("Client.UpdateAbsent", |_| Message::UpdateAbsentError),
+    ("Client.UpdateFailed", |_| Message::UpdateFailedError),
+    ("Client.UpdateInvalid", |_| Message::UpdateInvalidError),
+    ("Client.UpdateManaged", |_| Message::UpdateManagedError),
+    ("Client.UpdateRunning", |_| Message::UpdateRunningError),
+    ("Identity.Login", |_| Message::IdentityLoginError),
+    ("Identity.Unset", |_| Message::IdentityUnsetError),
+    ("Session.Busy", |_| Message::SessionBusyError),
+    ("Project.EditorInstall", |_| {
         Message::ProjectEditorInstallError
     }),
-    ("project.plugin", |_| Message::ProjectPluginError),
-    ("project.sshSystem", |_| Message::ProjectSshSystemError),
-    ("project.command", |_| Message::ProjectCommandError),
-    ("research.command", |_| Message::ResearchTerminalHelp),
-    ("exec.changed", |_| Message::CommandChanged),
-    ("exec.previewChanged", |_| Message::CommandChanged),
-    ("exec.timeout", |_| Message::CommandTimeoutError),
-    ("permission.execApproval", |_| {
+    ("Project.Plugin", |_| Message::ProjectPluginError),
+    ("Project.SshSystem", |_| Message::ProjectSshSystemError),
+    ("Project.Command", |_| Message::ProjectCommandError),
+    ("Research.Command", |_| Message::ResearchTerminalHelp),
+    ("Exec.Changed", |_| Message::CommandChanged),
+    ("Exec.PreviewChanged", |_| Message::CommandChanged),
+    ("Exec.Timeout", |_| Message::CommandTimeoutError),
+    ("Permission.ExecApproval", |_| {
         Message::CommandApprovalRequired
     }),
-    ("search.pattern", |_| Message::SearchPatternError),
-    ("budget.legacyAttempt", |_| Message::BudgetLegacyAttempt),
-    ("model.generationTimeout", |_| {
+    ("Search.Pattern", |_| Message::SearchPatternError),
+    ("Budget.LegacyAttempt", |_| Message::BudgetLegacyAttempt),
+    ("Model.GenerationTimeout", |_| {
         Message::ModelGenerationTimeoutError
     }),
-    ("model.outputLimit", |_| Message::ModelOutputLimitError),
-    ("workflow.signalConflict", |_| Message::WorkflowSignalError),
-    ("workflow.signalKey", |_| Message::WorkflowSignalError),
-    ("workflow.signalName", |_| Message::WorkflowSignalError),
-    ("workflow.signalState", |_| Message::WorkflowSignalError),
-    ("workflow.waitNotFound", |_| Message::WorkflowSignalError),
+    ("Model.OutputLimit", |_| Message::ModelOutputLimitError),
+    ("Workflow.SignalConflict", |_| Message::WorkflowSignalError),
+    ("Workflow.SignalKey", |_| Message::WorkflowSignalError),
+    ("Workflow.SignalName", |_| Message::WorkflowSignalError),
+    ("Workflow.SignalState", |_| Message::WorkflowSignalError),
+    ("Workflow.WaitNotFound", |_| Message::WorkflowSignalError),
 ];
 /// Text by fault domain, the first segment of a code, and fault class. A row
 /// without a class holds for every class of its domain; a row without a
 /// domain holds for every domain of its class.
-const SCOPE_TEXT: &[(Option<&str>, Option<FaultClass>, FaultText)] = &[
-    (Some("research"), Some(FaultClass::Unsupported), |_| {
+const ScopeTexts: &[(Option<&str>, Option<FaultClass>, FaultText)] = &[
+    (Some("Research"), Some(FaultClass::Unsupported), |_| {
         Message::ResearchUnsupported
     }),
-    (Some("hook"), Some(FaultClass::Unsupported), |_| {
+    (Some("Hook"), Some(FaultClass::Unsupported), |_| {
         Message::HookUnsupported
     }),
-    (Some("mcp"), Some(FaultClass::Unsupported), |_| {
+    (Some("Mcp"), Some(FaultClass::Unsupported), |_| {
         Message::McpUnsupported
     }),
-    (Some("gateway"), Some(FaultClass::Unsupported), |_| {
+    (Some("Gateway"), Some(FaultClass::Unsupported), |_| {
         Message::GatewayUnsupported
     }),
-    (Some("memory"), Some(FaultClass::Unsupported), |_| {
+    (Some("Memory"), Some(FaultClass::Unsupported), |_| {
         Message::SourceMemoryUnsupported
     }),
-    (Some("agent"), Some(FaultClass::Unsupported), |_| {
+    (Some("Agent"), Some(FaultClass::Unsupported), |_| {
         Message::AgentUnsupported
     }),
-    (Some("trigger"), Some(FaultClass::Unsupported), |_| {
+    (Some("Trigger"), Some(FaultClass::Unsupported), |_| {
         Message::TriggerUnavailable
     }),
-    (Some("connection"), None, |server| {
-        Message::ConnectionError { server }
+    (Some("Connection"), None, |Server| {
+        Message::ConnectionError { Server }
     }),
-    (Some("auth"), None, |_| Message::AuthError),
-    (Some("config"), None, |_| Message::ConfigError),
-    (Some("prompt"), None, |_| Message::ConfigError),
-    (Some("binding"), None, |_| Message::ConfigError),
-    (Some("instance"), None, |_| Message::ConfigError),
-    (Some("snapshot"), None, |_| Message::ConfigError),
-    (Some("permissionRule"), None, |_| {
+    (Some("Auth"), None, |_| Message::AuthError),
+    (Some("Config"), None, |_| Message::ConfigError),
+    (Some("Prompt"), None, |_| Message::ConfigError),
+    (Some("Binding"), None, |_| Message::ConfigError),
+    (Some("Instance"), None, |_| Message::ConfigError),
+    (Some("Snapshot"), None, |_| Message::ConfigError),
+    (Some("PermissionRule"), None, |_| {
         Message::PermissionRuleError
     }),
-    (Some("permission"), None, |_| Message::PermissionError),
-    (Some("workspace"), None, |_| Message::PermissionError),
-    (Some("model"), None, |_| Message::ModelError),
-    (Some("call"), None, |_| Message::CallError),
-    (Some("controls"), None, |_| Message::ControlsError),
-    (Some("principal"), None, |_| Message::PrincipalError),
-    (Some("budget"), None, |_| Message::ModelError),
-    (Some("driver"), None, |_| Message::ModelError),
-    (Some("capability"), None, |_| Message::CapabilityError),
-    (Some("workflow"), None, |_| Message::WorkflowError),
-    (Some("storage"), None, |_| Message::StorageError),
-    (Some("artifact"), None, |_| Message::StorageError),
-    (Some("backup"), None, |_| Message::StorageError),
-    (Some("session"), None, |_| Message::SessionError),
-    (Some("run"), None, |_| Message::SessionError),
-    (Some("idempotency"), None, |_| Message::SessionError),
-    (Some("protocol"), None, |_| Message::ProtocolError),
-    (Some("events"), None, |_| Message::ProtocolError),
-    (Some("approval"), None, |_| Message::ApprovalError),
-    (Some("platform"), None, |_| Message::PlatformError),
-    (Some("worker"), None, |_| Message::WorkerError),
-    (Some("tool"), None, |_| Message::WorkerError),
-    (Some("task"), None, |_| Message::TaskError),
-    (Some("project"), None, |_| Message::ProjectError),
-    (Some("argument"), None, |_| Message::ArgumentError),
-    (Some("file"), None, |_| Message::FileError),
-    (Some("research"), None, |_| Message::ResearchError),
-    (Some("hook"), None, |_| Message::HookError),
-    (Some("mcp"), None, |_| Message::McpError),
-    (Some("gateway"), None, |_| Message::GatewayError),
-    (Some("secret"), None, |_| Message::GatewayError),
-    (Some("memory"), None, |_| Message::SourceMemoryError),
-    (Some("agent"), None, |_| Message::AgentError),
-    (Some("compaction"), None, |_| Message::ErrorCompaction),
-    (Some("skill"), None, |_| Message::SkillCommandError),
-    (Some("cron"), None, |_| Message::CronError),
-    (Some("input"), None, |_| Message::InputError),
-    (Some("trigger"), None, |_| Message::TriggerError),
-    (Some("recipe_editor"), None, |_| Message::RecipeEditorInput),
+    (Some("Permission"), None, |_| Message::PermissionError),
+    (Some("Workspace"), None, |_| Message::PermissionError),
+    (Some("Model"), None, |_| Message::ModelError),
+    (Some("Call"), None, |_| Message::CallError),
+    (Some("Controls"), None, |_| Message::ControlsError),
+    (Some("Principal"), None, |_| Message::PrincipalError),
+    (Some("Budget"), None, |_| Message::ModelError),
+    (Some("Driver"), None, |_| Message::ModelError),
+    (Some("Capability"), None, |_| Message::CapabilityError),
+    (Some("Workflow"), None, |_| Message::WorkflowError),
+    (Some("Storage"), None, |_| Message::StorageError),
+    (Some("Artifact"), None, |_| Message::StorageError),
+    (Some("Backup"), None, |_| Message::StorageError),
+    (Some("Session"), None, |_| Message::SessionError),
+    (Some("Run"), None, |_| Message::SessionError),
+    (Some("Idempotency"), None, |_| Message::SessionError),
+    (Some("Protocol"), None, |_| Message::ProtocolError),
+    (Some("Events"), None, |_| Message::ProtocolError),
+    (Some("Approval"), None, |_| Message::ApprovalError),
+    (Some("Platform"), None, |_| Message::PlatformError),
+    (Some("Worker"), None, |_| Message::WorkerError),
+    (Some("Tool"), None, |_| Message::WorkerError),
+    (Some("Task"), None, |_| Message::TaskError),
+    (Some("Project"), None, |_| Message::ProjectError),
+    (Some("Argument"), None, |_| Message::ArgumentError),
+    (Some("File"), None, |_| Message::FileError),
+    (Some("Research"), None, |_| Message::ResearchError),
+    (Some("Hook"), None, |_| Message::HookError),
+    (Some("Mcp"), None, |_| Message::McpError),
+    (Some("Gateway"), None, |_| Message::GatewayError),
+    (Some("Secret"), None, |_| Message::GatewayError),
+    (Some("Memory"), None, |_| Message::SourceMemoryError),
+    (Some("Agent"), None, |_| Message::AgentError),
+    (Some("Compaction"), None, |_| Message::ErrorCompaction),
+    (Some("Skill"), None, |_| Message::SkillCommandError),
+    (Some("Cron"), None, |_| Message::CronError),
+    (Some("Input"), None, |_| Message::InputError),
+    (Some("Trigger"), None, |_| Message::TriggerError),
+    (Some("RecipeEditor"), None, |_| Message::RecipeEditorInput),
     (None, Some(FaultClass::Unauthorized), |_| Message::AuthError),
     (None, Some(FaultClass::Forbidden), |_| {
         Message::PermissionError
@@ -313,55 +315,55 @@ const SCOPE_TEXT: &[(Option<&str>, Option<FaultClass>, FaultText)] = &[
     (None, Some(FaultClass::Upstream), |_| Message::ModelError),
 ];
 /// The text of the row with exactly this domain and class.
-fn scopeText(domain: Option<&str>, class: Option<&FaultClass>) -> Option<FaultText> {
-    SCOPE_TEXT
+fn ScopeText(Domain: Option<&str>, Class: Option<&FaultClass>) -> Option<FaultText> {
+    ScopeTexts
         .iter()
-        .find(|row| row.0 == domain && row.1.as_ref() == class)
-        .map(|row| row.2)
+        .find(|Row| Row.0 == Domain && Row.1.as_ref() == Class)
+        .map(|Row| Row.2)
 }
 /// Registers the message catalog of each language under the registry's own
 /// tag for it. A tag the registry lacks does not compile; the catalog is the
 /// file its language names, which only a literal can include.
-macro_rules! catalogs {
-    ($($tag:literal,)*) => {
+macro_rules! Catalogs {
+    ($($Tag:literal,)*) => {
         [$((
-            LANGUAGES[languagePosition($tag)],
-            include_str!(concat!("../../locales/", $tag, "/messages.ftl")),
+            Languages[LanguagePosition($Tag)],
+            include_str!(concat!("../../locales/", $Tag, "/messages.ftl")),
         ),)*]
     };
 }
 /// The message catalog of each registry language, in registry order.
-const CATALOGS: [(&str, &str); LANGUAGES.len()] = catalogs!["zh-Hans", "en", "la",];
+const Catalogs: [(&str, &str); Languages.len()] = Catalogs!["zh-Hans", "en", "la",];
 /// The language and catalog a language setting or an environment locale
 /// selects: those of the registry language with the same primary subtag, or
 /// those of the default language.
-fn catalog(language: &str) -> (&'static str, &'static str) {
-    let primary = |tag: &str| {
-        tag.split(['-', '_', '.'])
+fn Catalog(Language: &str) -> (&'static str, &'static str) {
+    let Primary = |Tag: &str| {
+        Tag.split(['-', '_', '.'])
             .next()
             .map(str::to_ascii_lowercase)
     };
-    CATALOGS
+    Catalogs
         .iter()
         .copied()
-        .find(|(candidate, _)| primary(candidate) == primary(language))
+        .find(|(Candidate, _)| Primary(Candidate) == Primary(Language))
         // A language outside the registry is answered in the default one.
-        .unwrap_or(CATALOGS[DEFAULT_LANGUAGE_POSITION])
+        .unwrap_or(Catalogs[DefaultLanguagePosition])
 }
-pub fn normalize(language: &str) -> &'static str {
-    catalog(language).0
+pub fn Normalize(Language: &str) -> &'static str {
+    Catalog(Language).0
 }
-pub fn formatDate(value: &str) -> Result<String, String> {
-    let time = time::OffsetDateTime::parse(value, &time::format_description::well_known::Rfc3339)
-        .map_err(|error| error.to_string())?
+pub fn FormatDate(Value: &str) -> Result<String, String> {
+    let Time = time::OffsetDateTime::parse(Value, &time::format_description::well_known::Rfc3339)
+        .map_err(|Error| Error.to_string())?
         .to_offset(time::UtcOffset::UTC);
     Ok(format!(
         "{:04}-{:02}-{:02} {:02}:{:02} UTC",
-        time.year(),
-        u8::from(time.month()),
-        time.day(),
-        time.hour(),
-        time.minute()
+        Time.year(),
+        u8::from(Time.month()),
+        Time.day(),
+        Time.hour(),
+        Time.minute()
     ))
 }
 
@@ -374,164 +376,164 @@ pub mod Worktrees;
 #[cfg(test)]
 mod ErrorText {
     use super::*;
-    use Registry::DEFAULT_LANGUAGE;
+    use Registry::DefaultLanguage;
     use Transport::Failure;
-    fn classed(code: &str, class: FaultClass) -> Failure {
+    fn Classed(Code: &str, Class: FaultClass) -> Failure {
         Failure {
-            class,
-            ..Failure::new(code, "")
+            Class,
+            ..Failure::New(Code, "")
         }
     }
     #[test]
-    fn runtimeFaultCodesHaveTheirOwnTextInEveryLanguage() {
-        for language in LANGUAGES {
-            let locale = Locale::new(language);
-            let text = |code: &str| locale.error(&Failure::new(code, ""), "");
-            assert_eq!(text("task.panic"), locale.t(Message::TaskError));
-            assert_eq!(text("task.aborted"), locale.t(Message::TaskError));
+    fn RuntimeFaultCodesHaveTheirOwnTextInEveryLanguage() {
+        for Language in Languages {
+            let Locale = Locale::New(Language);
+            let Text = |Code: &str| Locale.Error(&Failure::New(Code, ""), "");
+            assert_eq!(Text("Task.Panic"), Locale.T(Message::TaskError));
+            assert_eq!(Text("Task.Aborted"), Locale.T(Message::TaskError));
             assert_eq!(
-                text("model.generationTimeout"),
-                locale.t(Message::ModelGenerationTimeoutError)
+                Text("Model.GenerationTimeout"),
+                Locale.T(Message::ModelGenerationTimeoutError)
             );
-            assert_ne!(text("model.generationTimeout"), text("model.http"));
-            assert_eq!(text("model.http"), locale.t(Message::ModelError));
+            assert_ne!(Text("Model.GenerationTimeout"), Text("Model.Http"));
+            assert_eq!(Text("Model.Http"), Locale.T(Message::ModelError));
             assert_eq!(
-                text("run.invalidTransition"),
-                locale.t(Message::SessionError)
+                Text("Run.InvalidTransition"),
+                Locale.T(Message::SessionError)
             );
-            assert_eq!(text("artifact.corrupt"), locale.t(Message::StorageError));
-            assert_eq!(text("storage.db"), locale.t(Message::StorageError));
-            assert_eq!(text("auth.required"), locale.t(Message::AuthError));
-            assert_eq!(text("config.intervals"), locale.t(Message::ConfigError));
-            assert_eq!(text("agent.busy"), locale.t(Message::AgentError));
-            for row in CODE_TEXT {
-                assert_eq!(text(row.0), locale.t((row.1)("")));
+            assert_eq!(Text("Artifact.Corrupt"), Locale.T(Message::StorageError));
+            assert_eq!(Text("storage.db"), Locale.T(Message::StorageError));
+            assert_eq!(Text("Auth.Required"), Locale.T(Message::AuthError));
+            assert_eq!(Text("Config.Intervals"), Locale.T(Message::ConfigError));
+            assert_eq!(Text("Agent.Busy"), Locale.T(Message::AgentError));
+            for Row in CodeText {
+                assert_eq!(Text(Row.0), Locale.T((Row.1)("")));
             }
         }
     }
     #[test]
-    fn textFollowsCodeThenDomainInClassThenDomainThenClass() {
-        let locale = Locale::new(DEFAULT_LANGUAGE);
-        let unknown = |code: &str| locale.t(Message::UnknownError { code });
+    fn TextFollowsCodeThenDomainInClassThenDomainThenClass() {
+        let Locale = Locale::New(DefaultLanguage);
+        let Unknown = |Code: &str| Locale.T(Message::UnknownError { Code });
         // A code without text of its own takes the text of its domain.
-        for (code, message) in [
-            ("research.future", Message::ResearchError),
-            ("platform.future", Message::PlatformError),
-            ("mcp.future", Message::McpError),
-            ("gateway.future", Message::GatewayError),
-            ("secret.future", Message::GatewayError),
-            ("memory.future", Message::SourceMemoryError),
-            ("agent.future", Message::AgentError),
-            ("cron.future", Message::CronError),
-            ("input.future", Message::InputError),
-            ("trigger.future", Message::TriggerError),
-            ("skill.future", Message::SkillCommandError),
-            ("compaction.future", Message::ErrorCompaction),
-            ("workflow.signalFuture", Message::WorkflowError),
-            ("recipe_editor.future", Message::RecipeEditorInput),
-            ("argument.future", Message::ArgumentError),
-            ("events.resetRequired", Message::ProtocolError),
+        for (Code, Phrase) in [
+            ("Research.Future", Message::ResearchError),
+            ("Platform.Future", Message::PlatformError),
+            ("Mcp.Future", Message::McpError),
+            ("Gateway.Future", Message::GatewayError),
+            ("Secret.Future", Message::GatewayError),
+            ("Memory.Future", Message::SourceMemoryError),
+            ("Agent.Future", Message::AgentError),
+            ("Cron.Future", Message::CronError),
+            ("Input.Future", Message::InputError),
+            ("Trigger.Future", Message::TriggerError),
+            ("Skill.Future", Message::SkillCommandError),
+            ("Compaction.Future", Message::ErrorCompaction),
+            ("Workflow.SignalFuture", Message::WorkflowError),
+            ("RecipeEditor.Future", Message::RecipeEditorInput),
+            ("Argument.Future", Message::ArgumentError),
+            ("Events.ResetRequired", Message::ProtocolError),
         ] {
             assert_eq!(
-                locale.error(&Failure::new(code, ""), "host"),
-                locale.t(message),
-                "{code}"
+                Locale.Error(&Failure::New(Code, ""), "Host"),
+                Locale.T(Phrase),
+                "{Code}"
             );
         }
         // The class narrows the text of a domain that has a row for it.
-        for (code, message) in [
-            ("research.future", Message::ResearchUnsupported),
-            ("mcp.future", Message::McpUnsupported),
-            ("gateway.future", Message::GatewayUnsupported),
-            ("memory.future", Message::SourceMemoryUnsupported),
-            ("agent.future", Message::AgentUnsupported),
-            ("trigger.unavailable", Message::TriggerUnavailable),
-            ("cron.unavailable", Message::CronError),
+        for (Code, Phrase) in [
+            ("Research.Future", Message::ResearchUnsupported),
+            ("Mcp.Future", Message::McpUnsupported),
+            ("Gateway.Future", Message::GatewayUnsupported),
+            ("Memory.Future", Message::SourceMemoryUnsupported),
+            ("Agent.Future", Message::AgentUnsupported),
+            ("Trigger.Unavailable", Message::TriggerUnavailable),
+            ("Cron.Unavailable", Message::CronError),
         ] {
             assert_eq!(
-                locale.error(&classed(code, FaultClass::Unsupported), ""),
-                locale.t(message),
-                "{code}"
+                Locale.Error(&Classed(Code, FaultClass::Unsupported), ""),
+                Locale.T(Phrase),
+                "{Code}"
             );
         }
         assert_eq!(
-            locale.error(&Failure::unsupported("research.unsupported", ""), ""),
-            locale.t(Message::ResearchUnsupported)
+            Locale.Error(&Failure::Unsupported("Research.Unsupported", ""), ""),
+            Locale.T(Message::ResearchUnsupported)
         );
         // A domain without text takes the text of the class the Host sent.
         assert_eq!(
-            locale.error(&classed("future.refused", FaultClass::Forbidden), ""),
-            locale.t(Message::PermissionError)
+            Locale.Error(&Classed("Future.Refused", FaultClass::Forbidden), ""),
+            Locale.T(Message::PermissionError)
         );
         assert_eq!(
-            locale.error(&classed("future.upstream", FaultClass::Upstream), ""),
-            locale.t(Message::ModelError)
+            Locale.Error(&Classed("Future.Upstream", FaultClass::Upstream), ""),
+            Locale.T(Message::ModelError)
         );
         // Neither domain nor class has text: the code is the diagnostic.
-        for code in ["future.refused", "request.tooLarge", "undotted"] {
-            assert_eq!(locale.error(&Failure::new(code, ""), "host"), unknown(code));
+        for Code in ["Future.Refused", "Request.TooLarge", "Undotted"] {
+            assert_eq!(Locale.Error(&Failure::New(Code, ""), "Host"), Unknown(Code));
         }
         // An exact code keeps its text in any class.
         assert_eq!(
-            locale.error(&classed("research.command", FaultClass::Internal), ""),
-            locale.t(Message::ResearchTerminalHelp)
+            Locale.Error(&Classed("Research.Command", FaultClass::Internal), ""),
+            Locale.T(Message::ResearchTerminalHelp)
         );
-        for code in Transport::CONNECTION_FAULTS {
+        for Code in Transport::ConnectionFaults {
             assert_eq!(
-                locale.error(&Failure::new(code, ""), "host"),
-                locale.t(Message::ConnectionError { server: "host" })
+                Locale.Error(&Failure::New(Code, ""), "Host"),
+                Locale.T(Message::ConnectionError { Server: "Host" })
             );
         }
     }
     #[test]
-    fn everyFaultRowIsReachableAndHasTextInEveryLanguage() {
-        for (index, row) in CODE_TEXT.iter().enumerate() {
+    fn EveryFaultRowIsReachableAndHasTextInEveryLanguage() {
+        for (Index, Row) in CodeText.iter().enumerate() {
             assert!(
-                CODE_TEXT[..index].iter().all(|earlier| earlier.0 != row.0),
+                CodeText[..Index].iter().all(|Earlier| Earlier.0 != Row.0),
                 "{}",
-                row.0
+                Row.0
             );
         }
-        for (index, row) in SCOPE_TEXT.iter().enumerate() {
-            assert!(row.0.is_some() || row.1.is_some());
+        for (Index, Row) in ScopeTexts.iter().enumerate() {
+            assert!(Row.0.is_some() || Row.1.is_some());
             assert!(
-                SCOPE_TEXT[..index]
+                ScopeTexts[..Index]
                     .iter()
-                    .all(|earlier| (earlier.0, &earlier.1) != (row.0, &row.1)),
+                    .all(|Earlier| (Earlier.0, &Earlier.1) != (Row.0, &Row.1)),
                 "{:?} {:?}",
-                row.0,
-                row.1
+                Row.0,
+                Row.1
             );
         }
-        for language in LANGUAGES {
-            let locale = Locale::new(language);
-            for text in CODE_TEXT
+        for Language in Languages {
+            let Locale = Locale::New(Language);
+            for Text in CodeText
                 .iter()
-                .map(|row| row.1)
-                .chain(SCOPE_TEXT.iter().map(|row| row.2))
+                .map(|Row| Row.1)
+                .chain(ScopeTexts.iter().map(|Row| Row.2))
             {
-                assert!(!locale.t(text("host")).is_empty());
+                assert!(!Locale.T(Text("Host")).is_empty());
             }
         }
     }
     #[test]
-    fn everyRegistryLanguageHasItsCatalogAndEnvironmentLocalesSelectIt() {
-        for (index, language) in LANGUAGES.iter().enumerate() {
-            assert_eq!(CATALOGS[index].0, *language);
-            assert_eq!(Locale::new(language).language, *language);
-            assert_eq!(normalize(&language.to_uppercase()), *language);
+    fn EveryRegistryLanguageHasItsCatalogAndEnvironmentLocalesSelectIt() {
+        for (Index, Language) in Languages.iter().enumerate() {
+            assert_eq!(Catalogs[Index].0, *Language);
+            assert_eq!(Locale::New(Language).Language, *Language);
+            assert_eq!(Normalize(&Language.to_uppercase()), *Language);
         }
-        for (value, language) in [
+        for (Value, Language) in [
             ("zh_CN.UTF-8", "zh-Hans"),
             ("zh", "zh-Hans"),
             ("la_VA", "la"),
             ("la-VA", "la"),
             ("en_US.UTF-8", "en"),
-            ("C", DEFAULT_LANGUAGE),
-            ("lat", DEFAULT_LANGUAGE),
-            ("", DEFAULT_LANGUAGE),
+            ("C", DefaultLanguage),
+            ("Lat", DefaultLanguage),
+            ("", DefaultLanguage),
         ] {
-            assert_eq!(normalize(value), language, "{value}");
+            assert_eq!(Normalize(Value), Language, "{Value}");
         }
     }
 }

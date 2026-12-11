@@ -152,32 +152,32 @@ function Login({ app }: Part) {
 /** The selected Session and what can be done with it. */
 function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () => void }) {
   const { t } = app;
-  const { session } = snapshot;
-  const name = session.name || conversationTitle(snapshot) || session.worktree?.name || session.recipe.id;
+  const { Session: session } = snapshot;
+  const name = session.Name || conversationTitle(snapshot) || session.Worktree?.Name || session.Recipe.Id;
   const [labels, setLabels] = useState(false);
-  const mode = session.approvalMode?.mode ?? 'ask';
-  const setsApproval = supports(api, 'approvalModes') && api.holds('approvals:auto');
-  const plans = supports(api, 'approvalModes') && api.holds('approvals:write');
+  const mode = session.ApprovalMode?.Mode ?? 'Ask';
+  const setsApproval = supports(api, 'ApprovalModes') && api.holds('Approvals:Auto');
+  const plans = supports(api, 'ApprovalModes') && api.holds('Approvals:Write');
   const setMode = (mode: ApprovalMode) =>
     void app.action(async () => {
-      await setApprovalMode(api, session.id, mode);
+      await setApprovalMode(api, session.Id, mode);
     });
   return (
     <div className="session-header">
       <h1>{name}</h1>
-      {session.anonymous && <span className="anonymous-mark">{t('anonymousSession')}</span>}
-      {session.state !== 'active' && <small>{stateText(t, session.state)}</small>}
-      {mode !== 'ask' &&
+      {session.Anonymous && <span className="anonymous-mark">{t('anonymousSession')}</span>}
+      {session.State !== 'Active' && <small>{stateText(t, session.State)}</small>}
+      {mode !== 'Ask' &&
         (setsApproval ? (
           <button
             className="approval-mode on"
             title={t(
               (
-                { plan: 'approvalModePlanOff', auto: 'approvalModeAutoOff', approveAll: 'approvalModeTurnOff' } as const
+                { Plan: 'approvalModePlanOff', Auto: 'approvalModeAutoOff', ApproveAll: 'approvalModeTurnOff' } as const
               )[mode],
             )}
             disabled={app.busy}
-            onClick={() => setMode('ask')}
+            onClick={() => setMode('Ask')}
           >
             {t(approvalModeName[mode])}
           </button>
@@ -192,34 +192,34 @@ function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () 
             <button className="open-inspector" onClick={inspect} aria-haspopup="dialog">
               {t('sessionDetails')}
             </button>
-            {supports(api, 'sessionLabels') && api.holds('sessions:write') && (
+            {supports(api, 'SessionLabels') && api.holds('Sessions:Write') && (
               <button onClick={() => setLabels(true)}>{t('sessionLabels')}</button>
             )}
-            {setsApproval && mode !== 'auto' && (
-              <button title={t('approvalModeAutoOn')} disabled={app.busy} onClick={() => setMode('auto')}>
+            {setsApproval && mode !== 'Auto' && (
+              <button title={t('approvalModeAutoOn')} disabled={app.busy} onClick={() => setMode('Auto')}>
                 {t('approvalModeAuto')}
               </button>
             )}
-            {setsApproval && mode !== 'approveAll' && (
-              <button title={t('approvalModeTurnOn')} disabled={app.busy} onClick={() => setMode('approveAll')}>
+            {setsApproval && mode !== 'ApproveAll' && (
+              <button title={t('approvalModeTurnOn')} disabled={app.busy} onClick={() => setMode('ApproveAll')}>
                 {t('approvalModeApproveAll')}
               </button>
             )}
-            {plans && mode !== 'plan' && (
-              <button title={t('approvalModePlanOn')} disabled={app.busy} onClick={() => setMode('plan')}>
+            {plans && mode !== 'Plan' && (
+              <button title={t('approvalModePlanOn')} disabled={app.busy} onClick={() => setMode('Plan')}>
                 {t('approvalModePlan')}
               </button>
             )}
-            {supports(api, 'sessionArchive') && api.holds('sessions:write') && (
+            {supports(api, 'SessionArchive') && api.holds('Sessions:Write') && (
               <>
-                {!session.anonymous && (
+                {!session.Anonymous && (
                   <button
                     disabled={app.busy}
                     onClick={() =>
-                      void app.fileSession(session.archived ? 'restoreSession' : 'archiveSession', session)
+                      void app.fileSession(session.Archived ? 'RestoreSession' : 'ArchiveSession', session)
                     }
                   >
-                    {session.archived ? t('restoreSession') : t('archiveSession')}
+                    {session.Archived ? t('restoreSession') : t('archiveSession')}
                   </button>
                 )}
                 <button
@@ -228,10 +228,12 @@ function SessionHeader({ api, app, snapshot, inspect }: Session & { inspect: () 
                   onClick={() => {
                     if (
                       confirm(
-                        t(session.state === 'closed' ? 'confirmDeleteSession' : 'confirmCloseDeleteSession', { name }),
+                        t(session.State === 'Closed' ? 'confirmDeleteSession' : 'confirmCloseDeleteSession', {
+                          Name: name,
+                        }),
                       )
                     )
-                      void app.fileSession('deleteSession', session);
+                      void app.fileSession('DeleteSession', session);
                   }}
                 >
                   {t('deleteSession')}
@@ -260,57 +262,57 @@ function SessionConfiguration({ api, app, snapshot, selected }: Session) {
   const { t, report, busy, active, pending, inputPending, compact } = app;
   return (
     <>
-      <code>{snapshot.session.id}</code>
-      {snapshot.configSnapshot.lineage && (
+      <code>{snapshot.Session.Id}</code>
+      {snapshot.ConfigSnapshot.Lineage && (
         <p>
           {t('historyParent')} ·{' '}
-          <button onClick={() => app.setSelected(snapshot.configSnapshot.lineage!.parentSessionId)}>
-            {snapshot.configSnapshot.lineage.parentSessionId}
+          <button onClick={() => app.setSelected(snapshot.ConfigSnapshot.Lineage!.ParentSessionId)}>
+            {snapshot.ConfigSnapshot.Lineage.ParentSessionId}
           </button>
         </p>
       )}
-      {snapshot.session.worktree && (
+      {snapshot.Session.Worktree && (
         <p>
           {t('sessionWorktree', {
-            name: snapshot.session.worktree.name,
-            branch: snapshot.session.worktree.branch,
+            Name: snapshot.Session.Worktree.Name,
+            Branch: snapshot.Session.Worktree.Branch,
           })}
         </p>
       )}
       <ConfigurationSnapshot
         key={selected}
         api={api}
-        config={snapshot.configSnapshot}
-        session={snapshot.session}
-        runs={snapshot.runs}
+        config={snapshot.ConfigSnapshot}
+        session={snapshot.Session}
+        runs={snapshot.Runs}
         t={t}
         report={report}
       />
       <Composition key={`cap-${selected}`} api={api} session={selected} t={t} report={report} />
-      {snapshot.sourceMemoryContext && (
+      {snapshot.SourceMemoryContext && (
         <SourceContext
-          key={snapshot.sourceMemoryContext.runId}
-          context={snapshot.sourceMemoryContext}
-          workspace={snapshot.session.workspaceId}
+          key={snapshot.SourceMemoryContext.RunId}
+          context={snapshot.SourceMemoryContext}
+          workspace={snapshot.Session.WorkspaceId}
           api={api}
           t={t}
           report={report}
         />
       )}
-      {snapshot.memoryContext && <MemoryView value={snapshot.memoryContext} t={t} />}
-      {snapshot.contextMeasurement && (
+      {snapshot.MemoryContext && <MemoryView value={snapshot.MemoryContext} t={t} />}
+      {snapshot.ContextMeasurement && (
         <ContextMeasurementView
-          value={snapshot.contextMeasurement}
-          composition={snapshot.contextInputComposition}
+          value={snapshot.ContextMeasurement}
+          composition={snapshot.ContextInputComposition}
           t={t}
         />
       )}
-      {snapshot.automaticCompaction && <AutomaticCompactionView value={snapshot.automaticCompaction} t={t} />}
-      {snapshot.compaction && <CompactionView value={snapshot.compaction} t={t} />}
-      {supports(api, 'contextCompaction') && (
+      {snapshot.AutomaticCompaction && <AutomaticCompactionView value={snapshot.AutomaticCompaction} t={t} />}
+      {snapshot.Compaction && <CompactionView value={snapshot.Compaction} t={t} />}
+      {supports(api, 'ContextCompaction') && (
         <CompactionControls
           snapshot={snapshot}
-          disabled={busy || !!active || !!pending || !!inputPending || snapshot.session.state !== 'active'}
+          disabled={busy || !!active || !!pending || !!inputPending || snapshot.Session.State !== 'Active'}
           t={t}
           submit={compact}
         />
@@ -323,7 +325,7 @@ function SessionWork({ api, app, snapshot, selected }: Session) {
   const { t, report, jobRevision, busy, lifecycle } = app;
   return (
     <>
-      {snapshot.taskMemo && <TaskMemoView value={snapshot.taskMemo} t={t} />}
+      {snapshot.TaskMemo && <TaskMemoView value={snapshot.TaskMemo} t={t} />}
       <SessionMedia key={`media-${selected}`} api={api} session={selected} t={t} report={report} />
       <Jobs
         standalone
@@ -331,41 +333,41 @@ function SessionWork({ api, app, snapshot, selected }: Session) {
         api={api}
         session={selected}
         revision={jobRevision}
-        tools={snapshot.configSnapshot.toolDefinitions}
+        tools={snapshot.ConfigSnapshot.ToolDefinitions}
         t={t}
         report={report}
       />
-      {supports(api, 'sessionAgents') && (
+      {supports(api, 'SessionAgents') && (
         <Agents
           key={`agent-${selected}`}
           api={api}
           session={selected}
-          revision={snapshot.cursor}
-          snapshot={snapshot.configSnapshot}
+          revision={snapshot.Cursor}
+          snapshot={snapshot.ConfigSnapshot}
           t={t}
           report={report}
-          closed={['closed', 'closing'].includes(snapshot.session.state)}
+          closed={['Closed', 'Closing'].includes(snapshot.Session.State)}
         />
       )}
-      {supports(api, 'sessionCronTools') && (
+      {supports(api, 'SessionCronTools') && (
         <Crons
           key={`cron-${selected}`}
           api={api}
           session={selected}
-          revision={snapshot.cursor}
+          revision={snapshot.Cursor}
           t={t}
           report={report}
-          closed={snapshot.session.state === 'closed'}
+          closed={snapshot.Session.State === 'Closed'}
         />
       )}
       <div className="actions">
         <button
-          onClick={() => void lifecycle(snapshot.session.state === 'paused' ? 'resume' : 'pause')}
-          disabled={busy || snapshot.session.state === 'closed'}
+          onClick={() => void lifecycle(snapshot.Session.State === 'Paused' ? 'resume' : 'pause')}
+          disabled={busy || snapshot.Session.State === 'Closed'}
         >
-          {snapshot.session.state === 'paused' ? t('resume') : t('pause')}
+          {snapshot.Session.State === 'Paused' ? t('resume') : t('pause')}
         </button>
-        <button disabled={busy || snapshot.session.state === 'closed'} onClick={() => void lifecycle('close')}>
+        <button disabled={busy || snapshot.Session.State === 'Closed'} onClick={() => void lifecycle('close')}>
           {t('close')}
         </button>
       </div>
@@ -376,7 +378,7 @@ function SessionWork({ api, app, snapshot, selected }: Session) {
 function SessionContent(props: Session & { positions: ReadingPositions }) {
   const { api, app, snapshot, selected } = props;
   const { t, report, refresh } = app;
-  const online = useOnline(api, snapshot.session.folder);
+  const online = useOnline(api, snapshot.Session.Folder);
   const scroller = useReadingPosition(selected, props.positions);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
@@ -395,10 +397,10 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
   const [eventDetail, setEventDetail] = useState<EventDetail>();
   const [opened, setOpened] = useState(false);
   const origin = useRef<HTMLElement | null>(null);
-  const files = useMemo(() => changedFiles(snapshot.messages), [snapshot.messages]);
+  const files = useMemo(() => changedFiles(snapshot.Messages), [snapshot.Messages]);
   const shownRun =
     eventDetail && 'run' in eventDetail
-      ? (snapshot.runs.find((run) => run.id === eventDetail.run.id) ?? eventDetail.run)
+      ? (snapshot.Runs.find((run) => run.Id === eventDetail.run.Id) ?? eventDetail.run)
       : undefined;
   function openPanel() {
     if (document.activeElement instanceof HTMLElement) origin.current = document.activeElement;
@@ -432,21 +434,21 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
       <SessionHeader
         {...props}
         inspect={() => {
-          const last = snapshot.runs.at(-1);
+          const last = snapshot.Runs.at(-1);
           if (last) inspectEvent({ run: last });
           else inspect('configuration');
         }}
       />
       <div ref={scroller} className="conversation-scroll">
         <Transcript {...props} inspectEvent={inspectEvent} />
-        {supports(api, 'modelCandidateSelection') && (
+        {supports(api, 'ModelCandidateSelection') && (
           <Candidates
             key={`candidates-${selected}`}
             api={api}
             session={selected}
-            revision={snapshot.cursor}
-            runs={snapshot.runs}
-            active={snapshot.session.state === 'active'}
+            revision={snapshot.Cursor}
+            runs={snapshot.Runs}
+            active={snapshot.Session.State === 'Active'}
             t={t}
             report={report}
             changed={refresh}
@@ -456,7 +458,7 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
       </div>
       <div className="conversation-dock">
         <Decisions {...props} />
-        {snapshot.session.folder && <FolderBar folder={snapshot.session.folder.folder} online={online} t={t} />}
+        {snapshot.Session.Folder && <FolderBar folder={snapshot.Session.Folder.Folder} online={online} t={t} />}
         <ChangesBar files={files} t={t} open={() => inspect('changes')} />
         <Composer {...props} online={online} />
       </div>
@@ -478,12 +480,12 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
         <div className="inspector-head">
           <div>
             <small>
-              {place(snapshot.session)} · {selected.slice(0, 8)}
+              {place(snapshot.Session)} · {selected.slice(0, 8)}
             </small>
             <h2 id={title}>
               {eventDetail
                 ? 'run' in eventDetail
-                  ? t('snapshotRun', { id: eventDetail.run.id.slice(0, 8) })
+                  ? t('snapshotRun', { Id: eventDetail.run.Id.slice(0, 8) })
                   : t('roleTool')
                 : t(inspectionLabels[area])}
             </h2>
@@ -495,8 +497,8 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
         <div className="inspect-tabs" role="group" aria-label={t('snapshotScope')}>
           {(['changes', 'history', 'configuration', 'work', 'settings'] as const)
             .filter((item) => item !== 'changes' || files.length > 0)
-            .filter((item) => item !== 'history' || supports(api, 'sessionHistory'))
-            .filter((item) => item !== 'settings' || supports(api, 'compactionSettings'))
+            .filter((item) => item !== 'history' || supports(api, 'SessionHistory'))
+            .filter((item) => item !== 'settings' || supports(api, 'CompactionSettings'))
             .map((item) => (
               <button
                 key={item}
@@ -512,10 +514,10 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
           <div className="inspector-body event-detail">
             {'run' in eventDetail ? (
               <RunDetail
-                key={eventDetail.run.id}
+                key={eventDetail.run.Id}
                 api={api}
                 run={shownRun ?? eventDetail.run}
-                runs={snapshot.runs}
+                runs={snapshot.Runs}
                 select={(run) => setEventDetail({ run })}
                 t={t}
                 report={report}
@@ -524,7 +526,7 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
               <MessageView
                 expanded
                 message={eventDetail.message}
-                tools={snapshot.configSnapshot.toolDefinitions}
+                tools={snapshot.ConfigSnapshot.ToolDefinitions}
                 api={api}
                 t={t}
                 session={selected}
@@ -539,7 +541,7 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
         <div className="inspector-body" hidden={!!eventDetail || area !== 'history'}>
           {visited.history && (
             <>
-              {supports(api, 'sessionHistory') && (
+              {supports(api, 'SessionHistory') && (
                 <History
                   key={selected}
                   api={api}
@@ -566,10 +568,10 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
           {visited.settings && (
             <SessionSettings
               api={api}
-              session={snapshot.session.id}
-              settings={snapshot.settings}
-              model={snapshot.contextMeasurement?.binding.id ?? snapshot.configSnapshot.binding.id}
-              reading={snapshot.contextMeasurement?.compaction}
+              session={snapshot.Session.Id}
+              settings={snapshot.Settings}
+              model={snapshot.ContextMeasurement?.Binding.Id ?? snapshot.ConfigSnapshot.Binding.Id}
+              reading={snapshot.ContextMeasurement?.Compaction}
               t={t}
               report={report}
             />
@@ -588,19 +590,19 @@ function Transcript({
   inspectEvent,
 }: Session & { inspectEvent: (value: EventDetail) => void }) {
   const { t, partial, report } = app;
-  const speaker = snapshot.session.recipe.id;
+  const speaker = snapshot.Session.Recipe.Id;
   // Streamed text goes on with the turn when its last message is not the person's.
-  const going = (snapshot.messages.at(-1)?.role ?? 'user') !== 'user';
-  const last = snapshot.runs.at(-1);
+  const going = (snapshot.Messages.at(-1)?.Role ?? 'User') !== 'User';
+  const last = snapshot.Runs.at(-1);
   return (
     <div className="messages" aria-live="polite">
-      {snapshot.messages.length === 0 && <p className="muted">{t('emptyMessages')}</p>}
+      {snapshot.Messages.length === 0 && <p className="muted">{t('emptyMessages')}</p>}
       <MessageList
-        messages={snapshot.messages}
-        approvals={snapshot.approvals}
+        messages={snapshot.Messages}
+        approvals={snapshot.Approvals}
         speaker={speaker}
-        inspect={(message, blocks) => inspectEvent({ message: { ...message, blocks } })}
-        tools={snapshot.configSnapshot.toolDefinitions}
+        inspect={(message, blocks) => inspectEvent({ message: { ...message, Blocks: blocks } })}
+        tools={snapshot.ConfigSnapshot.ToolDefinitions}
         t={t}
         api={api}
         session={selected}
@@ -614,11 +616,11 @@ function Transcript({
           </article>
         ))}
       </MessageList>
-      {last && last.state !== 'completed' && (
-        <button className="run-event" data-state={last.state} onClick={() => inspectEvent({ run: last })}>
+      {last && last.State !== 'Completed' && (
+        <button className="run-event" data-state={last.State} onClick={() => inspectEvent({ run: last })}>
           <span className="tool-mark" aria-hidden="true" />
-          <span className="event-label">{t('runLabel', { run: last.id.slice(0, 8) })}</span>
-          <span className="tool-state">{stateText(t, last.state)}</span>
+          <span className="event-label">{t('runLabel', { Run: last.Id.slice(0, 8) })}</span>
+          <span className="tool-state">{stateText(t, last.State)}</span>
         </button>
       )}
     </div>
@@ -628,18 +630,18 @@ function Transcript({
 /** What the Session waits for a person to decide, beside the composer. */
 function Decisions({ api, app, snapshot }: Session) {
   const { t, report, decide } = app;
-  const last = snapshot.runs.at(-1);
-  const tools = snapshot.configSnapshot.toolDefinitions;
+  const last = snapshot.Runs.at(-1);
+  const tools = snapshot.ConfigSnapshot.ToolDefinitions;
   return (
     <DecisionBank
       single
-      approvals={snapshot.approvals}
+      approvals={snapshot.Approvals}
       tools={tools}
       t={t}
       decide={decide}
       remember={grants(api)}
       resolution={
-        last?.state === 'reconcileRequired' && supports(api, 'runResolution') ? (
+        last?.State === 'ReconcileRequired' && supports(api, 'RunResolution') ? (
           <RunResolutionView api={api} run={last} tools={tools} t={t} report={report} />
         ) : undefined
       }
@@ -666,10 +668,10 @@ function ConversationActions({ api, app, snapshot }: Session) {
   }, [recovering]);
   return (
     <>
-      {supports(api, 'sessionInputQueue') &&
-      (inputQueue?.pending.length ||
-        inputQueue?.recent.length ||
-        inputQueue?.blockedReason ||
+      {supports(api, 'SessionInputQueue') &&
+      (inputQueue?.Pending.length ||
+        inputQueue?.Recent.length ||
+        inputQueue?.BlockedReason ||
         inputPending ||
         inputWithdrawals.length) ? (
         <Inputs
@@ -687,14 +689,14 @@ function ConversationActions({ api, app, snapshot }: Session) {
           <p>{t('submissionUncertain')}</p>
           <details>
             <summary>{t('pendingSubmission')}</summary>
-            <pre>{pending.request.input}</pre>
+            <pre>{pending.request.Input}</pre>
           </details>
           <button disabled={busy} onClick={() => void retrySubmission()}>
             {t('retrySubmission')}
           </button>
         </aside>
       )}
-      {snapshot.runs.at(-1)?.state === 'interrupted' && snapshot.runs.at(-1)?.workflow && (
+      {snapshot.Runs.at(-1)?.State === 'Interrupted' && snapshot.Runs.at(-1)?.Workflow && (
         <p>{t('workflowRetryFixed')}</p>
       )}
     </>
@@ -717,17 +719,17 @@ function Composer({ api, app, snapshot, online }: Session & { online: boolean })
     attach,
     detach,
   } = app;
-  const attachable = snapshot.session.state !== 'closed';
+  const attachable = snapshot.Session.State !== 'Closed';
   const attaching = useAttaching(attachable, (files) => void attach(files));
   const sendable =
     !busy &&
     !pending &&
     !inputPending &&
-    (!active || supports(api, 'sessionInputQueue')) &&
-    snapshot.session.state === 'active' &&
+    (!active || supports(api, 'SessionInputQueue')) &&
+    snapshot.Session.State === 'Active' &&
     !!draft.trim();
-  const sendLabel = active ? t('inputAdd') : snapshot.runs.at(-1)?.state === 'interrupted' ? t('retry') : t('send');
-  const slash = useSlashMenu(supports(api, 'explicitSkillInput') ? snapshot : null, draft, editDraft);
+  const sendLabel = active ? t('inputAdd') : snapshot.Runs.at(-1)?.State === 'Interrupted' ? t('retry') : t('send');
+  const slash = useSlashMenu(supports(api, 'ExplicitSkillInput') ? snapshot : null, draft, editDraft);
   return (
     <>
       <form className={attaching.dragging ? 'composer dragging' : 'composer'} onSubmit={send} {...attaching.dropping}>
@@ -749,7 +751,7 @@ function Composer({ api, app, snapshot, online }: Session & { online: boolean })
           onPaste={attaching.onPaste}
           aria-controls={slash.open ? slash.id : undefined}
           aria-expanded={slash.open}
-          disabled={snapshot.session.state === 'closed'}
+          disabled={snapshot.Session.State === 'Closed'}
           placeholder={t('message')}
           rows={2}
         />
@@ -764,13 +766,13 @@ function Composer({ api, app, snapshot, online }: Session & { online: boolean })
                 <button type="button" className="attach" disabled={busy} onClick={attaching.pick}>
                   {t('attachFile')}
                 </button>
-                {supports(api, 'sessionInputQueue') && !active && (
+                {supports(api, 'SessionInputQueue') && !active && (
                   <button
                     type="button"
                     disabled={
                       busy ||
                       !!inputPending ||
-                      !['active', 'paused', 'pausing'].includes(snapshot.session.state) ||
+                      !['Active', 'Paused', 'Pausing'].includes(snapshot.Session.State) ||
                       !draft.trim()
                     }
                     onClick={() => void queueInput()}
@@ -781,7 +783,7 @@ function Composer({ api, app, snapshot, online }: Session & { online: boolean })
               </>
             }
           />
-          {supports(api, 'sessionInputQueue') && !online && !!draft.trim() && (
+          {supports(api, 'SessionInputQueue') && !online && !!draft.trim() && (
             <button
               type="button"
               className="quiet"
@@ -791,7 +793,7 @@ function Composer({ api, app, snapshot, online }: Session & { online: boolean })
               {t('inputWhenOnline')}
             </button>
           )}
-          {supports(api, 'sessionInputQueue') && active && !!draft.trim() && (
+          {supports(api, 'SessionInputQueue') && active && !!draft.trim() && (
             <Select
               aria-label={t('inputPriority')}
               className="quiet"
@@ -809,7 +811,7 @@ function Composer({ api, app, snapshot, online }: Session & { online: boolean })
               className="icon-button stop"
               aria-label={t('cancel')}
               title={t('cancel')}
-              onClick={() => void app.cancel(active.id)}
+              onClick={() => void app.cancel(active.Id)}
             >
               <Icon name="stop" />
             </button>
@@ -829,7 +831,7 @@ function Conversation({ api, app, positions }: Part & { positions: ReadingPositi
   const { t, selected, snapshot } = app;
   return (
     <main className="conversation">
-      {!snapshot || snapshot.session.id !== selected ? (
+      {!snapshot || snapshot.Session.Id !== selected ? (
         <p>{t('loading')}</p>
       ) : (
         <SessionContent
@@ -938,7 +940,7 @@ function SessionDesk({ api, app }: Part) {
             if (narrow && (app.selected || !session)) dismissIndex();
           }}
         />
-        {supports(api, 'attentionView') ? (
+        {supports(api, 'AttentionView') ? (
           <WorkbenchView
             api={api}
             t={app.t}
@@ -1000,7 +1002,7 @@ function Page({ api, app, editors }: Part & { editors: Editors }) {
             <InstanceStatus
               roster={roster}
               tiles={tiles}
-              key={`${instance.id}@${instance.revision}`}
+              key={`${instance.Id}@${instance.Revision}`}
               api={api}
               t={t}
               report={report}
@@ -1013,7 +1015,7 @@ function Page({ api, app, editors }: Part & { editors: Editors }) {
           session={app.selected}
           sessions={app.sessions}
           selectSession={app.setSelected}
-          snapshot={app.snapshot?.session.id === app.selected ? app.snapshot : null}
+          snapshot={app.snapshot?.Session.Id === app.selected ? app.snapshot : null}
           send={app.sendWorkflow}
           openSession={() => setTab('sessions')}
           revision={app.jobRevision}
@@ -1042,7 +1044,7 @@ function Page({ api, app, editors }: Part & { editors: Editors }) {
       key={page}
       api={api}
       editors={editors}
-      recipeChoices={app.catalog.map((item) => item.recipe.id)}
+      recipeChoices={app.catalog.map((item) => item.Recipe.Id)}
       t={t}
       report={report}
       changed={refresh}
@@ -1050,7 +1052,7 @@ function Page({ api, app, editors }: Part & { editors: Editors }) {
       session={app.selected}
       sessions={app.sessions}
       selectSession={app.setSelected}
-      snapshot={app.snapshot?.session.id === app.selected ? app.snapshot : null}
+      snapshot={app.snapshot?.Session.Id === app.selected ? app.snapshot : null}
       send={app.sendWorkflow}
       openSession={() => setTab('sessions')}
       revision={app.jobRevision}
@@ -1097,7 +1099,7 @@ export function App({ api }: { api: Api }) {
             <span className="sr-only">{t('connected')}</span>
             <span className="host-dot" aria-hidden="true" />
             <span>{location.host}</span>
-            <small>{api.identity?.principal.id}</small>
+            <small>{api.identity?.Principal.Id}</small>
           </div>
         )}
         <label className="language">

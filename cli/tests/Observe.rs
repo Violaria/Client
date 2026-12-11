@@ -11,302 +11,302 @@ use std::{
     time::{Duration, Instant},
 };
 
-fn scenario(mode: &str) -> std::process::Output {
-    timedScenario(mode).0
+fn Scenario(Mode: &str) -> std::process::Output {
+    TimedScenario(Mode).0
 }
 /// Runs `session watch` against a fixture server and returns its output with the
 /// times at which the server accepted each event stream request.
-fn timedScenario(mode: &str) -> (std::process::Output, Vec<Instant>) {
-    let temp = tempfile::tempdir().unwrap();
-    let token = temp.path().join("token");
-    ArmillaryCli::Durable::ReplaceFile(&token, b"fixture").unwrap();
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    listener.set_nonblocking(true).unwrap();
-    let stop = Arc::new(AtomicBool::new(false));
-    let stopped = stop.clone();
-    let streamRequests = Arc::new(Mutex::new(Vec::new()));
-    let recorded = streamRequests.clone();
-    let plain = mode == "reset-plain";
-    let text = plain || mode == "escape" || mode == "approval";
-    let mode = mode.to_string();
-    let server = std::thread::spawn(move || {
-        let mut streams = 0;
-        while !stopped.load(Ordering::SeqCst) {
-            let (mut socket, _) = match listener.accept() {
-                Ok(connection) => connection,
+fn TimedScenario(Mode: &str) -> (std::process::Output, Vec<Instant>) {
+    let Temp = tempfile::tempdir().unwrap();
+    let Token = Temp.path().join("token");
+    ArmillaryCli::Durable::ReplaceFile(&Token, b"Fixture").unwrap();
+    let Listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let Url = format!("http://{}", Listener.local_addr().unwrap());
+    Listener.set_nonblocking(true).unwrap();
+    let Stop = Arc::new(AtomicBool::new(false));
+    let Stopped = Stop.clone();
+    let StreamRequests = Arc::new(Mutex::new(Vec::new()));
+    let Recorded = StreamRequests.clone();
+    let Plain = Mode == "reset-plain";
+    let Text = Plain || Mode == "Escape" || Mode == "Approval";
+    let Mode = Mode.to_string();
+    let Server = std::thread::spawn(move || {
+        let mut Streams = 0;
+        while !Stopped.load(Ordering::SeqCst) {
+            let (mut Socket, _) = match Listener.accept() {
+                Ok(Connection) => Connection,
                 Err(_) => {
                     std::thread::sleep(Duration::from_millis(5));
                     continue;
                 }
             };
             // Winsock passes the listener's nonblocking mode to the accepted socket.
-            socket.set_nonblocking(false).unwrap();
-            socket
+            Socket.set_nonblocking(false).unwrap();
+            Socket
                 .set_read_timeout(Some(Duration::from_secs(3)))
                 .unwrap();
-            let mut bytes = Vec::new();
-            let mut buffer = [0; 4096];
-            while !bytes.windows(4).any(|window| window == b"\r\n\r\n") {
-                let count = socket.read(&mut buffer).unwrap();
-                if count == 0 {
+            let mut Bytes = Vec::new();
+            let mut Buffer = [0; 4096];
+            while !Bytes.windows(4).any(|Window| Window == b"\r\n\r\n") {
+                let Count = Socket.read(&mut Buffer).unwrap();
+                if Count == 0 {
                     break;
                 }
-                bytes.extend_from_slice(&buffer[..count]);
+                Bytes.extend_from_slice(&Buffer[..Count]);
             }
-            let request = String::from_utf8_lossy(&bytes);
-            let path = request
+            let Request = String::from_utf8_lossy(&Bytes);
+            let Path = Request
                 .lines()
                 .next()
                 .unwrap()
                 .split_whitespace()
                 .nth(1)
                 .unwrap();
-            let (status, kind, body) = if path == "/api/v2/auth" {
-                ("200 OK", "application/json", identity().to_string())
-            } else if path == "/api/v2/meta" {
-                ("200 OK","application/json",json!({"serverInstanceId":"host","supportedProtocols":["2.0"],"features":[],"limits":{}}).to_string())
-            } else if path == "/api/v2/sessions" {
+            let (Status, Kind, Body) = if Path == "/Api/V3/Auth" {
+                ("200 OK", "application/json", Identity().to_string())
+            } else if Path == "/Api/V3/Meta" {
+                ("200 OK","application/json",json!({"ServerInstanceId":"Host","SupportedProtocols":["2.0"],"Features":[],"Limits":{}}).to_string())
+            } else if Path == "/Api/V3/Sessions" {
                 (
                     "200 OK",
                     "application/json",
-                    json!([{"id":"s"}]).to_string(),
+                    json!([{"Id":"s"}]).to_string(),
                 )
-            } else if path == "/api/v2/tools" {
+            } else if Path == "/Api/V3/Tools" {
                 // The names and display keys are crossed: only the display key may decide the label.
-                let definition = |name: &str, displayKey: &str| json!({"name":name,"description":"","inputSchema":{},"outputSchema":{},"sideEffect":"reconcile","implementationDigest":"a".repeat(64),"attributes":{"displayKey":displayKey,"approval":{"kind":"effect"},"scope":"both","capture":true,"selfRecorded":false}});
+                let Definition = |Name: &str, DisplayKey: &str| json!({"Name":Name,"Description":"","InputSchema":{},"OutputSchema":{},"SideEffect":"Reconcile","ImplementationDigest":"a".repeat(64),"Attributes":{"DisplayKey":DisplayKey,"Approval":{"Kind":"Effect"},"Scope":"Both","Capture":true,"SelfRecorded":false}});
                 (
                     "200 OK",
                     "application/json",
                     json!([
-                        definition("Archive", "file.write"),
-                        definition("Write", "worker")
+                        Definition("Archive", "File.Write"),
+                        Definition("Write", "worker")
                     ])
                     .to_string(),
                 )
-            } else if path.contains("/events?") {
-                recorded.lock().unwrap().push(Instant::now());
-                streams += 1;
-                if mode.starts_with("reset") && streams == 1 {
-                    ("409 Conflict","application/json",json!({"error":{"code":"events.resetRequired","class":"conflict","message":"pruned","params":{},"requestId":"request","retryable":false}}).to_string())
-                } else if mode == "disconnect" && streams == 1 || mode == "outage" && streams <= 4 {
+            } else if Path.contains("/events?") {
+                Recorded.lock().unwrap().push(Instant::now());
+                Streams += 1;
+                if Mode.starts_with("Reset") && Streams == 1 {
+                    ("409 Conflict","application/json",json!({"Error":{"Code":"Events.ResetRequired","Class":"Conflict","Message":"pruned","Params":{},"RequestId":"Request","Retryable":false}}).to_string())
+                } else if Mode == "Disconnect" && Streams == 1 || Mode == "Outage" && Streams <= 4 {
                     continue;
-                } else if mode.starts_with("flap") && streams <= 3 {
+                } else if Mode.starts_with("Flap") && Streams <= 3 {
                     // The stream opens and ends at once; only "flap-alive" delivers a frame first.
                     (
                         "200 OK",
                         "text/event-stream",
-                        if mode == "flap-alive" {
+                        if Mode == "flap-alive" {
                             ": alive\n\n"
                         } else {
                             ""
                         }
                         .to_string(),
                     )
-                } else if mode == "approval" {
-                    let approval = |sequence: u64, name: &str| json!({"protocolVersion":"2.0","sessionId":"s","runId":"r","sequence":sequence.to_string(),"eventId":format!("s:{sequence}"),"type":"approval.requested","payload":{"id":format!("approval-{sequence}"),"sessionId":"s","runId":"r","status":"pending","call":{"id":format!("call-{sequence}"),"name":name,"arguments":{"path":"notes.txt"}}}});
-                    let end = json!({"protocolVersion":"2.0","sessionId":"s","runId":"r","sequence":"3","eventId":"s:3","type":"run.state","payload":{"runId":"r","state":"completed"}});
+                } else if Mode == "Approval" {
+                    let Approval = |Sequence: u64, Name: &str| json!({"ProtocolVersion":"2.0","SessionId":"s","RunId":"r","Sequence":Sequence.to_string(),"EventId":format!("s:{Sequence}"),"Type":"Approval.Requested","Payload":{"Id":format!("approval-{Sequence}"),"SessionId":"s","RunId":"r","Status":"Pending","Call":{"Id":format!("call-{Sequence}"),"Name":Name,"Arguments":{"Path":"notes.txt"}}}});
+                    let End = json!({"ProtocolVersion":"2.0","SessionId":"s","RunId":"r","Sequence":"3","EventId":"s:3","Type":"Run.State","Payload":{"RunId":"r","State":"Completed"}});
                     (
                         "200 OK",
                         "text/event-stream",
                         format!(
-                            "id: s:1\nevent: armillary\ndata: {}\n\nid: s:2\nevent: armillary\ndata: {}\n\nid: s:3\nevent: armillary\ndata: {end}\n\n",
-                            approval(1, "Archive"),
-                            approval(2, "Write")
+                            "id: s:1\nevent: armillary\ndata: {}\n\nid: s:2\nevent: armillary\ndata: {}\n\nid: s:3\nevent: armillary\ndata: {End}\n\n",
+                            Approval(1, "Archive"),
+                            Approval(2, "Write")
                         ),
                     )
-                } else if mode == "escape" {
-                    let delta = json!({"protocolVersion":"2.0","sessionId":"s","runId":"r","sequence":"1","eventId":"s:1","type":"model.text","payload":{"text":"safe\u{1b}[2J\u{1b}]0;owned\u{7}text"}});
-                    let end = json!({"protocolVersion":"2.0","sessionId":"s","runId":"r","sequence":"2","eventId":"s:2","type":"run.state","payload":{"runId":"r","state":"completed"}});
+                } else if Mode == "Escape" {
+                    let Delta = json!({"ProtocolVersion":"2.0","SessionId":"s","RunId":"r","Sequence":"1","EventId":"s:1","Type":"Model.Text","Payload":{"Text":"safe\u{1b}[2J\u{1b}]0;owned\u{7}text"}});
+                    let End = json!({"ProtocolVersion":"2.0","SessionId":"s","RunId":"r","Sequence":"2","EventId":"s:2","Type":"Run.State","Payload":{"RunId":"r","State":"Completed"}});
                     (
                         "200 OK",
                         "text/event-stream",
                         format!(
-                            "id: s:1\nevent: armillary\ndata: {delta}\n\nid: s:2\nevent: armillary\ndata: {end}\n\n"
+                            "id: s:1\nevent: armillary\ndata: {Delta}\n\nid: s:2\nevent: armillary\ndata: {End}\n\n"
                         ),
                     )
                 } else {
-                    let seq = if plain {
+                    let Seq = if Plain {
                         6
-                    } else if mode == "reset" {
+                    } else if Mode == "Reset" {
                         5
                     } else {
                         1
                     };
-                    if mode.starts_with("reset") {
-                        assert!(path.ends_with("after=4"));
+                    if Mode.starts_with("Reset") {
+                        assert!(Path.ends_with("after=4"));
                     }
-                    let event = json!({"protocolVersion":"2.0","sessionId":"s","runId":"r","sequence":seq.to_string(),"eventId":format!("s:{seq}"),"type":if mode=="critical"{"future.critical"}else{"run.state"},"payload":{"runId":"r","state":"completed"}});
-                    let prefix = if plain {
-                        let committed = json!({"protocolVersion":"2.0","sessionId":"s","runId":"r","sequence":"5","eventId":"s:5","type":"message.committed","payload":{"id":"m2","role":"assistant","blocks":[{"kind":"text","text":"Complete recovered answer"}]}});
-                        format!("id: s:5\nevent: armillary\ndata: {committed}\n\n")
+                    let Event = json!({"ProtocolVersion":"2.0","SessionId":"s","RunId":"r","Sequence":Seq.to_string(),"EventId":format!("s:{Seq}"),"type":if Mode=="critical"{"Future.Critical"}else{"Run.State"},"Payload":{"RunId":"r","State":"Completed"}});
+                    let Prefix = if Plain {
+                        let Committed = json!({"ProtocolVersion":"2.0","SessionId":"s","RunId":"r","Sequence":"5","EventId":"s:5","Type":"Message.Committed","Payload":{"Id":"m2","Role":"Assistant","Blocks":[{"Kind":"Text","Text":"Complete recovered answer"}]}});
+                        format!("id: s:5\nevent: armillary\ndata: {Committed}\n\n")
                     } else {
                         String::new()
                     };
                     (
                         "200 OK",
                         "text/event-stream",
-                        format!("{prefix}id: s:{seq}\nevent: armillary\ndata: {event}\n\n"),
+                        format!("{Prefix}id: s:{Seq}\nevent: armillary\ndata: {Event}\n\n"),
                     )
                 }
             } else {
-                ("200 OK","application/json",json!({"session":{"id":"s","state":"active","recipe":{"id":"a","revision":1},"workspaceId":"w","createdAt":"2026-11-05T00:00:00Z","cursor":"4","lifetime":"persistent","activity":"idle"},"cursor":"4","messages":[{"id":"m1","role":"assistant","blocks":[{"kind":"text","text":"Persisted answer from snapshot"}]}],"runs":[{"id":"r","sessionId":"s","state":"running","createdAt":"2026-11-05T00:00:00Z"}],"approvals":[],"configSnapshot":{}}).to_string())
+                ("200 OK","application/json",json!({"Session":{"Id":"s","State":"Active","Recipe":{"Id":"a","Revision":1},"WorkspaceId":"w","CreatedAt":"2026-11-05T00:00:00Z","Cursor":"4","Lifetime":"Persistent","Activity":"Idle"},"Cursor":"4","Messages":[{"Id":"m1","Role":"Assistant","Blocks":[{"Kind":"Text","Text":"Persisted answer from snapshot"}]}],"Runs":[{"Id":"r","SessionId":"s","State":"Running","CreatedAt":"2026-11-05T00:00:00Z"}],"Approvals":[],"ConfigSnapshot":{}}).to_string())
             };
             let _ = write!(
-                socket,
-                "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
+                Socket,
+                "HTTP/1.1 {Status}\r\nContent-Type: {Kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{Body}",
+                Body.len()
             );
         }
     });
-    let output = std::process::Command::new(TestExecutable::Cli())
+    let Output = std::process::Command::new(TestExecutable::Cli())
         .args([
             "--server",
-            &url,
+            &Url,
             "--keyFile",
-            token.to_str().unwrap(),
-            if text { "--lang=en" } else { "--json" },
-            "session",
-            "watch",
+            Token.to_str().unwrap(),
+            if Text { "--lang=en" } else { "--json" },
+            "Session",
+            "Watch",
             "s",
             "--run",
-            "r",
+            "R",
         ])
-        .env("XDG_CONFIG_HOME", temp.path().join("config"))
+        .env("XDG_CONFIG_HOME", Temp.path().join("config"))
         .output()
         .unwrap();
-    stop.store(true, Ordering::SeqCst);
-    server.join().unwrap();
-    let requests = streamRequests.lock().unwrap().clone();
-    (output, requests)
+    Stop.store(true, Ordering::SeqCst);
+    Server.join().unwrap();
+    let Requests = StreamRequests.lock().unwrap().clone();
+    (Output, Requests)
 }
 /// The pauses between consecutive event stream requests.
-fn gaps(requests: &[Instant]) -> Vec<Duration> {
-    requests.windows(2).map(|pair| pair[1] - pair[0]).collect()
+fn Gaps(Requests: &[Instant]) -> Vec<Duration> {
+    Requests.windows(2).map(|Pair| Pair[1] - Pair[0]).collect()
 }
 /// The identity a fixture server reports for the key it is sent.
-fn identity() -> serde_json::Value {
-    let access = serde_json::json!({"scopes":[],"grants":{"models":{"kind":"all"},"recipes":{"kind":"all"},"workspaces":{"kind":"all"}}});
-    serde_json::json!({"principal":{"id":"owner","name":"Owner","status":"active","access":access,"createdAt":"2026-11-13T00:00:00Z"},"credential":{"kind":"key","keyId":"fixturekey0001"},"access":access})
+fn Identity() -> serde_json::Value {
+    let Access = serde_json::json!({"Scopes":[],"Grants":{"Models":{"Kind":"All"},"Recipes":{"Kind":"All"},"Workspaces":{"Kind":"All"}}});
+    serde_json::json!({"Principal":{"Id":"owner","Name":"Owner","Status":"Active","Access":Access,"CreatedAt":"2026-11-13T00:00:00Z"},"Credential":{"Kind":"Key","KeyId":"fixturekey0001"},"Access":Access})
 }
 #[test]
-fn expiredCursorLoadsSnapshotThenObservesFromReplacementCursor() {
-    let output = scenario("reset");
+fn ExpiredCursorLoadsSnapshotThenObservesFromReplacementCursor() {
+    let Output = Scenario("Reset");
     assert!(
-        output.status.success(),
+        Output.status.success(),
         "{}",
-        String::from_utf8_lossy(&output.stdout)
+        String::from_utf8_lossy(&Output.stdout)
     );
-    let records: Vec<Value> = String::from_utf8(output.stdout)
+    let Records: Vec<Value> = String::from_utf8(Output.stdout)
         .unwrap()
         .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
+        .map(|Line| serde_json::from_str(Line).unwrap())
         .collect();
-    assert_eq!(records[0]["type"], "client.snapshot");
-    assert_eq!(records[1]["sequence"], "5");
+    assert_eq!(Records[0]["type"], "Client.Snapshot");
+    assert_eq!(Records[1]["Sequence"], "5");
 }
 #[test]
-fn disconnectedStreamRetriesWithoutAdvancingCursor() {
-    let output = scenario("disconnect");
+fn DisconnectedStreamRetriesWithoutAdvancingCursor() {
+    let Output = Scenario("Disconnect");
     assert!(
-        output.status.success(),
+        Output.status.success(),
         "{}",
-        String::from_utf8_lossy(&output.stdout)
+        String::from_utf8_lossy(&Output.stdout)
     );
     assert_eq!(
-        serde_json::from_slice::<Value>(&output.stdout).unwrap()["sequence"],
+        serde_json::from_slice::<Value>(&Output.stdout).unwrap()["Sequence"],
         "1"
     );
 }
 #[test]
-fn unknownCriticalEventIsFatal() {
-    let output = scenario("critical");
-    assert!(!output.status.success());
+fn UnknownCriticalEventIsFatal() {
+    let Output = Scenario("Critical");
+    assert!(!Output.status.success());
     assert_eq!(
-        serde_json::from_slice::<Value>(&output.stdout).unwrap()["error"]["code"],
-        "protocol.criticalEvent"
+        serde_json::from_slice::<Value>(&Output.stdout).unwrap()["Error"]["Code"],
+        "Protocol.CriticalEvent"
     );
 }
 #[test]
-fn plainRecoveryPrintsDurableHistoryAndCompleteCommittedAnswer() {
-    let output = scenario("reset-plain");
+fn PlainRecoveryPrintsDurableHistoryAndCompleteCommittedAnswer() {
+    let Output = Scenario("reset-plain");
     assert!(
-        output.status.success(),
+        Output.status.success(),
         "{}",
-        String::from_utf8_lossy(&output.stderr)
+        String::from_utf8_lossy(&Output.stderr)
     );
-    let text = String::from_utf8(output.stdout).unwrap();
-    assert!(text.contains("Persisted answer from snapshot"));
-    assert!(text.contains("Complete recovered answer"));
+    let Text = String::from_utf8(Output.stdout).unwrap();
+    assert!(Text.contains("Persisted answer from snapshot"));
+    assert!(Text.contains("Complete recovered answer"));
 }
 #[test]
-fn repeatedDisconnectsBackOffAndResumeInsteadOfEndingObservation() {
-    let output = scenario("outage");
+fn RepeatedDisconnectsBackOffAndResumeInsteadOfEndingObservation() {
+    let Output = Scenario("Outage");
     assert!(
-        output.status.success(),
+        Output.status.success(),
         "{}",
-        String::from_utf8_lossy(&output.stdout)
+        String::from_utf8_lossy(&Output.stdout)
     );
     assert_eq!(
-        serde_json::from_slice::<Value>(&output.stdout).unwrap()["sequence"],
+        serde_json::from_slice::<Value>(&Output.stdout).unwrap()["Sequence"],
         "1"
     );
 }
 #[test]
-fn modelTextReachesTheTerminalWithoutControlCharacters() {
-    let output = scenario("escape");
+fn ModelTextReachesTheTerminalWithoutControlCharacters() {
+    let Output = Scenario("Escape");
     assert!(
-        output.status.success(),
+        Output.status.success(),
         "{}",
-        String::from_utf8_lossy(&output.stderr)
+        String::from_utf8_lossy(&Output.stderr)
     );
-    assert!(!output.stdout.contains(&0x1b) && !output.stdout.contains(&0x07));
+    assert!(!Output.stdout.contains(&0x1b) && !Output.stdout.contains(&0x07));
     assert!(
-        String::from_utf8(output.stdout)
+        String::from_utf8(Output.stdout)
             .unwrap()
             .contains("safe[2J]0;ownedtext")
     );
 }
 #[test]
-fn aLinkThatConnectsAndDropsBacksOffUntilAFrameArrives() {
+fn ALinkThatConnectsAndDropsBacksOffUntilAFrameArrives() {
     // Three silent streams are followed by pauses of 250, 500 and 1000 ms; three
     // that each deliver a keep-alive are followed by 250 ms every time. The pauses
     // are measured between the requests the server receives, so process start-up
     // and machine load do not count towards them.
-    let (output, requests) = timedScenario("flap");
-    assert!(output.status.success());
-    let silent = gaps(&requests);
-    assert_eq!(silent.len(), 3, "{silent:?}");
-    for (gap, floor) in silent.iter().zip([250, 500, 1000]) {
-        assert!(*gap >= Duration::from_millis(floor), "{silent:?}");
+    let (Output, Requests) = TimedScenario("Flap");
+    assert!(Output.status.success());
+    let Silent = Gaps(&Requests);
+    assert_eq!(Silent.len(), 3, "{Silent:?}");
+    for (Gap, Floor) in Silent.iter().zip([250, 500, 1000]) {
+        assert!(*Gap >= Duration::from_millis(Floor), "{Silent:?}");
     }
-    let (output, requests) = timedScenario("flap-alive");
-    assert!(output.status.success());
-    let alive = gaps(&requests);
-    assert_eq!(alive.len(), 3, "{alive:?}");
+    let (Output, Requests) = TimedScenario("flap-alive");
+    assert!(Output.status.success());
+    let Alive = Gaps(&Requests);
+    assert_eq!(Alive.len(), 3, "{Alive:?}");
     assert!(
-        alive.iter().all(|gap| *gap >= Duration::from_millis(250)),
-        "{alive:?}"
+        Alive.iter().all(|Gap| *Gap >= Duration::from_millis(250)),
+        "{Alive:?}"
     );
     // An escalated backoff would wait at least 500 ms and then 1000 ms.
-    assert!(alive[2] < Duration::from_millis(1000), "{alive:?}");
-    assert!(alive[2] < silent[2], "{alive:?} {silent:?}");
+    assert!(Alive[2] < Duration::from_millis(1000), "{Alive:?}");
+    assert!(Alive[2] < Silent[2], "{Alive:?} {Silent:?}");
 }
 #[test]
-fn approvalsAreLabelledByTheDisplayKeyOfTheToolDefinition() {
-    let output = scenario("approval");
+fn ApprovalsAreLabelledByTheDisplayKeyOfTheToolDefinition() {
+    let Output = Scenario("Approval");
     assert!(
-        output.status.success(),
+        Output.status.success(),
         "{}",
-        String::from_utf8_lossy(&output.stderr)
+        String::from_utf8_lossy(&Output.stderr)
     );
-    let text = String::from_utf8(output.stdout).unwrap() + &String::from_utf8_lossy(&output.stderr);
+    let Text = String::from_utf8(Output.stdout).unwrap() + &String::from_utf8_lossy(&Output.stderr);
     // "Archive" declares the display key of a file write; "Write" declares a
     // key this client has no text for and is shown by its own name.
     assert_eq!(
-        text.matches("Write file · Tool arguments").count(),
+        Text.matches("Write file · Tool arguments").count(),
         1,
-        "{text}"
+        "{Text}"
     );
-    assert_eq!(text.matches("Write · Tool arguments").count(), 1, "{text}");
+    assert_eq!(Text.matches("Write · Tool arguments").count(), 1, "{Text}");
 }

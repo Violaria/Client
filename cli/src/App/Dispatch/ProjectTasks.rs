@@ -1,91 +1,90 @@
 //! The task list of the project in the current directory.
 use crate::{
-    Locale,
-    App::{Arguments::value, Commands::TaskOperation},
-    Output,
-    Present::{self, Text, dim, plain},
+    App::{Arguments::Value, Commands::TaskOperation},
+    Locale, Output,
+    Present::{self, Dim, Plain, Text},
     Transport::{Failure, Result},
 };
 use ArmillaryProject::Tasks::{Status, Task, Tasks};
 use clap::ArgMatches;
 use serde_json::{Value, json};
 
-fn fault(error: impl std::fmt::Display) -> Failure {
-    Failure::new("project.command", error.to_string())
+fn Fault(Error: impl std::fmt::Display) -> Failure {
+    Failure::New("Project.Command", Error.to_string())
 }
-pub(in crate::App) fn execute(
-    operation: TaskOperation,
-    arguments: &ArgMatches,
-    locale: &Locale,
-    jsonMode: bool,
+pub(in crate::App) fn Execute(
+    Operation: TaskOperation,
+    Arguments: &ArgMatches,
+    Locale: &Locale,
+    JsonMode: bool,
 ) -> Result<()> {
-    let root = std::env::current_dir()
-        .and_then(|directory| directory.canonicalize())
-        .map_err(fault)?;
-    let tasks = Tasks::of(&crate::App::State::stateHome()?, &root);
-    let id = || -> Result<u64> { value(arguments, "id")?.parse().map_err(fault) };
-    let named = |name: &str| arguments.get_one::<String>(name).cloned();
-    let result: Value = match operation {
+    let Root = std::env::current_dir()
+        .and_then(|Directory| Directory.canonicalize())
+        .map_err(Fault)?;
+    let Tasks = Tasks::Of(&crate::App::State::StateHome()?, &Root);
+    let Id = || -> Result<u64> { Value(Arguments, "Id")?.parse().map_err(Fault) };
+    let Named = |Name: &str| Arguments.get_one::<String>(Name).cloned();
+    let Result: Value = match Operation {
         TaskOperation::Path => {
-            Output::line(tasks.path().display());
+            Output::Line(Tasks.Path().display());
             return Ok(());
         }
-        TaskOperation::List => json!(tasks.list().map_err(fault)?),
-        TaskOperation::Get => json!([tasks.get(id()?).map_err(fault)?]),
+        TaskOperation::List => json!(Tasks.List().map_err(Fault)?),
+        TaskOperation::Get => json!([Tasks.Get(Id()?).map_err(Fault)?]),
         TaskOperation::Create => {
-            let description = match named("description") {
-                Some(description) => description,
+            let Description = match Named("Description") {
+                Some(Description) => Description,
                 None => String::new(),
             };
-            json!([tasks
-                .create(value(arguments, "subject")?, &description)
-                .map_err(fault)?])
+            json!([Tasks
+                .Create(Value(Arguments, "Subject")?, &Description)
+                .map_err(Fault)?])
         }
         TaskOperation::Update => {
-            let mut fields = serde_json::Map::new();
-            for name in ["subject", "description", "status"] {
-                if let Some(text) = named(name) {
-                    fields.insert(name.into(), json!(text));
+            let mut Fields = serde_json::Map::new();
+            for Name in ["Subject", "Description", "Status"] {
+                if let Some(Text) = Named(Name) {
+                    Fields.insert(Name.into(), json!(Text));
                 }
             }
-            let changed = tasks.update(id()?, &Value::Object(fields)).map_err(fault)?;
-            if changed.get("deleted").is_some() {
+            let Changed = Tasks.Update(Id()?, &Value::Object(Fields)).map_err(Fault)?;
+            if Changed.get("Deleted").is_some() {
                 json!([])
             } else {
-                json!([changed])
+                json!([Changed])
             }
         }
     };
-    if jsonMode {
-        Output::line(serde_json::to_string_pretty(&result).map_err(fault)?);
+    if JsonMode {
+        Output::Line(serde_json::to_string_pretty(&Result).map_err(Fault)?);
     } else {
-        let items: Vec<Task> = serde_json::from_value(result).map_err(fault)?;
-        Output::show(&rows(locale, &items));
+        let Items: Vec<Task> = serde_json::from_value(Result).map_err(Fault)?;
+        Output::Show(&Rows(Locale, &Items));
     }
     Ok(())
 }
 /// One row per task: its number, its state and its subject, then what it waits for.
-pub(super) fn rows(locale: &Locale, tasks: &[Task]) -> Text {
-    let mut text = Text::default();
-    for task in tasks {
-        let mut row = vec![dim(format!("{:>3}  ", task.id))];
-        row.extend(Present::state(
-            locale,
-            match task.status {
-                Status::Pending => "pending",
-                Status::InProgress => "running",
-                Status::Completed => "completed",
+pub(super) fn Rows(Locale: &Locale, Tasks: &[Task]) -> Text {
+    let mut Text = Text::default();
+    for Task in Tasks {
+        let mut Row = vec![Dim(format!("{:>3}  ", Task.Id))];
+        Row.extend(Present::State(
+            Locale,
+            match Task.Status {
+                Status::Pending => "Pending",
+                Status::InProgress => "Running",
+                Status::Completed => "Completed",
             },
         ));
-        row.push(plain(format!("  {}", task.subject)));
-        if !task.blockedBy.is_empty() {
-            let blocking: Vec<_> = task.blockedBy.iter().map(u64::to_string).collect();
-            row.push(dim(format!("  ← {}", blocking.join(", "))));
+        Row.push(Plain(format!("  {}", Task.Subject)));
+        if !Task.BlockedBy.is_empty() {
+            let Blocking: Vec<_> = Task.BlockedBy.iter().map(u64::to_string).collect();
+            Row.push(Dim(format!("  ← {}", Blocking.join(", "))));
         }
-        text.row(row);
-        if !task.description.is_empty() {
-            text.row(vec![dim(format!("     {}", task.description))]);
+        Text.Row(Row);
+        if !Task.Description.is_empty() {
+            Text.Row(vec![Dim(format!("     {}", Task.Description))]);
         }
     }
-    text
+    Text
 }

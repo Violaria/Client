@@ -9,14 +9,14 @@ use ArmillaryProtocol::HookEvent;
 use clap::ArgMatches;
 use serde_json::Value;
 
-pub async fn execute(client: &ClientPort, args: &ArgMatches) -> Result<Value> {
-    match args.subcommand() {
-        Some(("list", _)) => client.request(Command::Host(HostCommand::Hooks)).await,
-        _ => Err(Failure::new("argument.command", "Unknown hook operation")),
+pub async fn Execute(Client: &ClientPort, Args: &ArgMatches) -> Result<Value> {
+    match Args.subcommand() {
+        Some(("List", _)) => Client.Request(Command::Host(HostCommand::Hooks)).await,
+        _ => Err(Failure::New("Argument.Command", "Unknown hook operation")),
     }
 }
-pub fn eventLabel(event: &HookEvent) -> M<'static> {
-    match event {
+pub fn EventLabel(Event: &HookEvent) -> M<'static> {
+    match Event {
         HookEvent::PreToolUse => M::HookPreToolUse,
         HookEvent::PostToolUse => M::HookPostToolUse,
         HookEvent::Stop => M::HookStop,
@@ -27,13 +27,13 @@ pub fn eventLabel(event: &HookEvent) -> M<'static> {
     }
 }
 /// The line that names the hook that asked for `approval`, if one did.
-pub fn notice(approval: &Value, locale: &Locale) -> Result<Option<String>> {
-    let Some(notice) = approval.get("hook") else {
+pub fn Notice(Approval: &Value, Locale: &Locale) -> Result<Option<String>> {
+    let Some(Notice) = Approval.get("Hook") else {
         return Ok(None);
     };
-    let notice: ArmillaryProtocol::HookNotice = crate::Wire::decode(notice)?;
-    Ok(Some(locale.t(M::HookNotice {
-        hook: &notice.hook,
-        message: &notice.message,
+    let Notice: ArmillaryProtocol::HookNotice = crate::Wire::Decode(Notice)?;
+    Ok(Some(Locale.T(M::HookNotice {
+        Hook: &Notice.Hook,
+        Message: &Notice.Message,
     })))
 }

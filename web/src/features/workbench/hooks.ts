@@ -15,20 +15,20 @@ import { Notices, decide } from './notification.ts';
 import { ATTENTION_PAGE_BYTES, readAttention } from './attention.ts';
 
 type Report = (error: unknown) => void;
-const terminal = new Set(['completed', 'cancelled', 'failed', 'interrupted', 'reconcileRequired']);
+const terminal = new Set(['Completed', 'Cancelled', 'Failed', 'Interrupted', 'ReconcileRequired']);
 /** The pause before the attention list is read again after its stream ended with a fault. */
 const ATTENTION_RETRY_MS = 10000;
 
 /** The layout of this browser for the Host and principal: read once, saved after every change. */
 export function useWorkbench(api: Api, report: Report) {
-  const key = `armillary.workbench/${api.hostId}/${api.identity?.principal.id ?? ''}`;
+  const key = `Armillary.Workbench/${api.hostId}/${api.identity?.Principal.Id ?? ''}`;
   const [state] = useState(() => {
     try {
       const stored = localStorage.getItem(key);
       return { workbench: stored === null ? Workbench.create() : decode(JSON.parse(stored)), fault: null };
     } catch (error) {
       const fault =
-        error instanceof Failure ? error : new Failure('workbench.layout', 'Saved workbench is unusable: not JSON');
+        error instanceof Failure ? error : new Failure('Workbench.Layout', 'Saved workbench is unusable: not JSON');
       return { workbench: Workbench.create(), fault };
     }
   });
@@ -43,7 +43,7 @@ export function useWorkbench(api: Api, report: Report) {
       try {
         localStorage.setItem(key, JSON.stringify(encode(state.workbench)));
       } catch {
-        report(new Failure('submission.storage', 'Client preferences storage is unavailable'));
+        report(new Failure('Submission.Storage', 'Client preferences storage is unavailable'));
       }
       setVersion((version) => version + 1);
     },
@@ -56,7 +56,7 @@ export function useWorkbench(api: Api, report: Report) {
 function ordered(items: AttentionItem[]): AttentionItem[] {
   return [...items].sort(
     (left, right) =>
-      priority(right.kind) - priority(left.kind) || Number(BigInt(right.sequence) - BigInt(left.sequence)),
+      priority(right.Kind) - priority(left.Kind) || Number(BigInt(right.Sequence) - BigInt(left.Sequence)),
   );
 }
 async function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
@@ -86,10 +86,10 @@ export function useAttention(
   changedRef.current = changed;
   const [notices] = useState(() => new Notices());
   const [, setTick] = useState(0);
-  const available = enabled && supports(api, 'attentionView') && api.holds('sessions:read');
+  const available = enabled && supports(api, 'AttentionView') && api.holds('Sessions:Read');
   const markSeen = useCallback(
     (session: string, cursor: string) => {
-      api.request(route('markSessionSeen', { sessionId: session }), { cursor }).catch(report);
+      api.request(route('MarkSessionSeen', { SessionId: session }), { Cursor: cursor }).catch(report);
     },
     [api, report],
   );
@@ -104,15 +104,15 @@ export function useAttention(
     const { signal } = controller;
     const onEvent = (event: AttentionEvent) => {
       const now = Date.now();
-      const rest = current.current.filter((item) => item.id !== event.itemId);
-      if (event.kind === 'attention.upserted' && event.item) publish([...rest, event.item]);
+      const rest = current.current.filter((item) => item.Id !== event.ItemId);
+      if (event.Kind === 'Attention.Upserted' && event.Item) publish([...rest, event.Item]);
       else {
         publish(rest);
-        notices.retire(event.itemId, now);
+        notices.retire(event.ItemId, now);
       }
       const decision = decide(event, viewingRef.current);
-      if (decision.notify && event.item) notices.push(event.item, now);
-      const session = event.item?.subject.sessionId;
+      if (decision.notify && event.Item) notices.push(event.Item, now);
+      const session = event.Item?.Subject.SessionId;
       if (decision.markSeen !== null && session !== undefined) markSeen(session, decision.markSeen);
       setTick((tick) => tick + 1);
     };
@@ -129,7 +129,7 @@ export function useAttention(
         } catch (error) {
           if (signal.aborted) return;
           // A cursor older than the retained events reads the list again at once.
-          if (error instanceof Failure && error.code === 'events.resetRequired') continue;
+          if (error instanceof Failure && error.code === 'Events.ResetRequired') continue;
           report(error);
           await pause(ATTENTION_RETRY_MS, signal);
         }
@@ -149,18 +149,18 @@ export function useAttention(
   useEffect(() => {
     if (viewing === null) return;
     const seen = current.current
-      .filter((item) => item.subject.sessionId === viewing && (item.kind === 'completed' || item.kind === 'failed'))
-      .flatMap((item) => (item.sessionSequence === undefined ? [] : [BigInt(item.sessionSequence)]));
+      .filter((item) => item.Subject.SessionId === viewing && (item.Kind === 'Completed' || item.Kind === 'Failed'))
+      .flatMap((item) => (item.SessionSequence === undefined ? [] : [BigInt(item.SessionSequence)]));
     if (seen.length > 0) markSeen(viewing, String(seen.reduce((left, right) => (left > right ? left : right))));
   }, [viewing, items, markSeen]);
   /** Marks the outcomes of every Session seen. */
   const seeAll = useCallback(() => {
     const latest = new Map<string, bigint>();
-    for (const { kind, subject, sessionSequence } of current.current) {
-      if ((kind !== 'completed' && kind !== 'failed') || !subject.sessionId || sessionSequence === undefined) continue;
+    for (const { Kind: kind, Subject: subject, SessionSequence: sessionSequence } of current.current) {
+      if ((kind !== 'Completed' && kind !== 'Failed') || !subject.SessionId || sessionSequence === undefined) continue;
       const sequence = BigInt(sessionSequence);
-      const other = latest.get(subject.sessionId);
-      if (other === undefined || sequence > other) latest.set(subject.sessionId, sequence);
+      const other = latest.get(subject.SessionId);
+      if (other === undefined || sequence > other) latest.set(subject.SessionId, sequence);
     }
     for (const [session, sequence] of latest) markSeen(session, String(sequence));
   }, [markSeen]);
@@ -184,12 +184,12 @@ export function useSessionFeed(api: Api, session: string | undefined, report: Re
     const controller = new AbortController();
     let cursor: string | undefined;
     const load = async () => {
-      const next = validateSnapshot(await api.request(route('sessionSnapshot', { sessionId: session })), session);
-      if (controller.signal.aborted || (cursor !== undefined && BigInt(cursor) > BigInt(next.cursor))) return next;
-      cursor = next.cursor;
+      const next = validateSnapshot(await api.request(route('SessionSnapshot', { SessionId: session })), session);
+      if (controller.signal.aborted || (cursor !== undefined && BigInt(cursor) > BigInt(next.Cursor))) return next;
+      cursor = next.Cursor;
       setSnapshot(next);
       setStreams((old) =>
-        held(old, next.cursor, (id) => next.runs.some((run) => run.id === id && terminal.has(run.state))),
+        held(old, next.Cursor, (id) => next.Runs.some((run) => run.Id === id && terminal.has(run.State))),
       );
       return next;
     };
@@ -199,11 +199,11 @@ export function useSessionFeed(api: Api, session: string | undefined, report: Re
         const reload = coalesced(load, report);
         return api.observe(
           session,
-          initial.cursor,
+          initial.Cursor,
           controller.signal,
           (event) => {
-            if (event.type === 'message.committed' && event.runId)
-              setStreams((previous) => committed(previous, event.runId!, event.sequence, cursor));
+            if (event.Type === 'Message.Committed' && event.RunId)
+              setStreams((previous) => committed(previous, event.RunId!, event.Sequence, cursor));
             const effect = eventEffect(event, cursor);
             if (effect === 'delta') {
               const delta = modelDelta(event);
@@ -212,7 +212,7 @@ export function useSessionFeed(api: Api, session: string | undefined, report: Re
             else if (effect !== 'none') reload();
           },
           (next) => {
-            cursor = next.cursor;
+            cursor = next.Cursor;
             setSnapshot(next);
             setStreams({});
           },
@@ -227,10 +227,10 @@ export function useSessionFeed(api: Api, session: string | undefined, report: Re
   const decide = useCallback(
     (approval: string, decision: string, previewDigest?: string, remember?: RuleScope) =>
       api
-        .request(route('decideApproval', { approvalId: approval }), {
-          decision,
-          ...(previewDigest ? { previewDigest } : {}),
-          ...(remember ? { remember } : {}),
+        .request(route('DecideApproval', { ApprovalId: approval }), {
+          Decision: decision,
+          ...(previewDigest ? { PreviewDigest: previewDigest } : {}),
+          ...(remember ? { Remember: remember } : {}),
         })
         .then(() => undefined)
         .catch(report),

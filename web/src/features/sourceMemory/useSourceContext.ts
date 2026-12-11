@@ -15,11 +15,14 @@ export function useSourceContext({ api, report }: SourceContextProps) {
   const [original, setOriginal] = useState<MemoryCitationResult | null>(null);
   async function read(
     access: MemoryArchiveAccess,
-    citation: SourceMemoryContext['recalls'][number]['selections'][number]['citation'],
+    citation: SourceMemoryContext['Recalls'][number]['Selections'][number]['Citation'],
   ) {
     try {
       setOriginal(
-        await client.call<MemoryCitationResult>('citations/read', { ...access, read: { citation, maxBytes: 131072 } }),
+        await client.call<MemoryCitationResult>('Citations/Read', {
+          ...access,
+          Read: { Citation: citation, MaxBytes: 131072 },
+        }),
       );
     } catch (e) {
       report(e);

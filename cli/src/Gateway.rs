@@ -3,44 +3,46 @@ use crate::{
     Locale,
     Messages::Message as M,
     Ports::{ClientPort, Command, GatewayCommand},
-    Registry::{ConfigurationKind, GATEWAY_CONFIGURATION_KIND_NAMES, GatewayOperation, kindNames},
+    Registry::{ConfigurationKind, GatewayConfigurationKindNames, GatewayOperation, KindNames},
     Transport::{Failure, Result},
 };
 use ArmillaryProtocol::LimitRequestBytes;
 use clap::{ArgMatches, Command as Cli};
 use serde_json::{Value, json};
-use std::io::{IsTerminal, Read, Write};
+use std::{
+    collections::BTreeMap,
+    io::{IsTerminal, Read, Write},
+};
 mod Presentation;
 
 /// The configuration kinds the gateway catalog holds.
-const CATALOG_KINDS: &[ConfigurationKind] = &[
+const CatalogKinds: &[ConfigurationKind] = &[
     ConfigurationKind::Instances,
     ConfigurationKind::Bindings,
     ConfigurationKind::Recipes,
     ConfigurationKind::Capabilities,
     ConfigurationKind::CapabilityBindings,
 ];
-const CATALOG_KIND_NAMES: [&str; CATALOG_KINDS.len()] = kindNames(CATALOG_KINDS);
+const CatalogKindNames: [&str; CatalogKinds.len()] = KindNames(CatalogKinds);
 /// The gateway's own configuration kinds.
-const POLICY_KINDS: [&str; GATEWAY_CONFIGURATION_KIND_NAMES.len()] =
-    GATEWAY_CONFIGURATION_KIND_NAMES;
-const fn everyKind<const COUNT: usize>() -> [&'static str; COUNT] {
-    let mut names = [""; COUNT];
-    let mut index = 0;
-    while index < COUNT {
-        names[index] = if index < CATALOG_KIND_NAMES.len() {
-            CATALOG_KIND_NAMES[index]
+const PolicyKinds: [&str; GatewayConfigurationKindNames.len()] = GatewayConfigurationKindNames;
+const fn EveryKind<const Count: usize>() -> [&'static str; Count] {
+    let mut Names = [""; Count];
+    let mut Index = 0;
+    while Index < Count {
+        Names[Index] = if Index < CatalogKindNames.len() {
+            CatalogKindNames[Index]
         } else {
-            POLICY_KINDS[index - CATALOG_KIND_NAMES.len()]
+            PolicyKinds[Index - CatalogKindNames.len()]
         };
-        index += 1;
+        Index += 1;
     }
-    names
+    Names
 }
 /// Every kind a gateway command accepts.
-pub const KINDS: [&str; CATALOG_KINDS.len() + POLICY_KINDS.len()] = everyKind();
-pub fn cli(locale: &Locale) -> Cli {
-    crate::App::Arguments::noun(locale, "gateway")
+pub const Kinds: [&str; CatalogKinds.len() + PolicyKinds.len()] = EveryKind();
+pub fn Cli(Locale: &Locale) -> Cli {
+    crate::App::Arguments::Noun(Locale, "Gateway")
 }
 /// Where the gateway keeps a kind: its catalog, or its own configurations.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,217 +51,272 @@ pub enum Namespace {
     Configurations,
 }
 impl Namespace {
-    fn publishes(self) -> GatewayOperation {
+    fn Publishes(self) -> GatewayOperation {
         match self {
             Self::Catalog => GatewayOperation::CatalogPublish,
             Self::Configurations => GatewayOperation::ConfigurationsPublish,
         }
     }
-    fn lists(self) -> GatewayOperation {
+    fn Lists(self) -> GatewayOperation {
         match self {
             Self::Catalog => GatewayOperation::CatalogList,
             Self::Configurations => GatewayOperation::ConfigurationsList,
         }
     }
-    fn reads(self) -> GatewayOperation {
+    fn Reads(self) -> GatewayOperation {
         match self {
             Self::Catalog => GatewayOperation::CatalogRead,
             Self::Configurations => GatewayOperation::ConfigurationsRead,
         }
     }
 }
-pub fn namespace(kind: &str) -> Result<Namespace> {
-    if CATALOG_KIND_NAMES.contains(&kind) {
+pub fn Namespace(Kind: &str) -> Result<Namespace> {
+    if CatalogKindNames.contains(&Kind) {
         Ok(Namespace::Catalog)
-    } else if POLICY_KINDS.contains(&kind) {
+    } else if PolicyKinds.contains(&Kind) {
         Ok(Namespace::Configurations)
     } else {
-        Err(Failure::new(
-            "gateway.kind",
+        Err(Failure::New(
+            "Gateway.Kind",
             "Unknown gateway configuration kind",
         ))
     }
 }
-pub async fn call(port: &ClientPort, operation: GatewayOperation, input: Value) -> Result<Value> {
-    port.request(Command::Gateway(GatewayCommand { operation, input }))
+pub async fn Call(Port: &ClientPort, Operation: GatewayOperation, Input: Value) -> Result<Value> {
+    Port.Request(Command::Gateway(GatewayCommand { Operation, Input }))
         .await
 }
-fn text<'a>(arguments: &'a ArgMatches, key: &str) -> Result<&'a str> {
-    arguments
-        .get_one::<String>(key)
+fn Text<'a>(Arguments: &'a ArgMatches, Key: &str) -> Result<&'a str> {
+    Arguments
+        .get_one::<String>(Key)
         .map(String::as_str)
-        .ok_or_else(|| Failure::new("argument.missing", "Missing gateway argument"))
+        .ok_or_else(|| Failure::New("Argument.Missing", "Missing gateway argument"))
 }
-fn number(arguments: &ArgMatches, key: &str) -> Result<u64> {
-    text(arguments, key)?
+fn Number(Arguments: &ArgMatches, Key: &str) -> Result<u64> {
+    Text(Arguments, Key)?
         .parse()
-        .map_err(|_| Failure::new("argument.number", "Invalid decimal number"))
+        .map_err(|_| Failure::New("Argument.Number", "Invalid decimal number"))
 }
-pub fn readConfiguration(path: &str) -> Result<Value> {
-    let file = std::fs::File::open(path)
-        .map_err(|_| Failure::new("file.read", "Cannot read configuration file"))?;
-    let mut bytes = Vec::new();
-    file.take(LimitRequestBytes + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| Failure::new("file.read", "Cannot read configuration file"))?;
-    if bytes.len() as u64 > LimitRequestBytes {
-        return Err(Failure::new(
-            "request.tooLarge",
+pub fn ReadConfiguration(Path: &str) -> Result<Value> {
+    let File = std::fs::File::open(Path)
+        .map_err(|_| Failure::New("File.Read", "Cannot read configuration file"))?;
+    let mut Bytes = Vec::new();
+    File.take(LimitRequestBytes + 1)
+        .read_to_end(&mut Bytes)
+        .map_err(|_| Failure::New("File.Read", "Cannot read configuration file"))?;
+    if Bytes.len() as u64 > LimitRequestBytes {
+        return Err(Failure::New(
+            "Request.TooLarge",
             "Configuration exceeds 1 MiB",
         ));
     }
-    serde_json::from_slice(&bytes).map_err(|_| {
-        Failure::new(
-            "request.invalid",
+    serde_json::from_slice(&Bytes).map_err(|_| {
+        Failure::New(
+            "Request.Invalid",
             "Configuration file must contain valid JSON",
         )
     })
 }
-pub fn publication(
-    kind: &str,
-    body: Value,
-    expected: u64,
-    operation: &str,
+pub fn Publication(
+    Kind: &str,
+    Body: Value,
+    Expected: u64,
+    Operation: &str,
 ) -> Result<GatewayCommand> {
-    let namespace = namespace(kind)?;
-    let mut input = json!({"expectedRevision":expected,"configuration":{"kind":kind,"value":body}});
-    if namespace == Namespace::Configurations {
-        input["operationId"] = json!(operation);
+    let Namespace = Namespace(Kind)?;
+    let mut Input = json!({"ExpectedRevision":Expected,"Configuration":{"Kind":Kind,"Value":Body}});
+    if Namespace == Namespace::Configurations {
+        Input["OperationId"] = json!(Operation);
     }
     Ok(GatewayCommand {
-        operation: namespace.publishes(),
-        input,
+        Operation: Namespace.Publishes(),
+        Input,
     })
 }
-pub fn list(kind: &str, limit: u64, after: Option<&str>) -> Result<GatewayCommand> {
-    let namespace = namespace(kind)?;
-    let mut input = json!({"kind":kind,"limit":limit});
-    if let Some(after) = after {
-        input["afterId"] = json!(after);
+pub fn List(Kind: &str, Limit: u64, After: Option<&str>) -> Result<GatewayCommand> {
+    let Namespace = Namespace(Kind)?;
+    let mut Input = json!({"Kind":Kind,"Limit":Limit});
+    if let Some(After) = After {
+        Input["AfterId"] = json!(After);
     }
     Ok(GatewayCommand {
-        operation: namespace.lists(),
-        input,
+        Operation: Namespace.Lists(),
+        Input,
     })
 }
-pub fn get(kind: &str, id: &str, revision: u64) -> Result<GatewayCommand> {
+pub fn Get(Kind: &str, Id: &str, Revision: u64) -> Result<GatewayCommand> {
     Ok(GatewayCommand {
-        operation: namespace(kind)?.reads(),
-        input: json!({"kind":kind,"reference":{"id":id,"revision":revision}}),
+        Operation: Namespace(Kind)?.Reads(),
+        Input: json!({"Kind":Kind,"Reference":{"Id":Id,"Revision":Revision}}),
     })
 }
 /// Runs a `credential` command: the status of a secret reference, or a
 /// write of a managed credential whose value never appears as an argument.
-pub async fn executeCredential(
-    port: &ClientPort,
-    noun: &ArgMatches,
-    locale: &Locale,
+pub async fn ExecuteCredential(
+    Port: &ClientPort,
+    Noun: &ArgMatches,
+    Locale: &Locale,
 ) -> Result<Value> {
-    let (verb, arguments) = noun
+    let (Verb, Arguments) = Noun
         .subcommand()
-        .ok_or_else(|| Failure::new("argument.command", "Missing credential command"))?;
-    let reference = text(arguments, "reference")?;
-    if verb == "get" {
-        return call(
-            port,
+        .ok_or_else(|| Failure::New("Argument.Command", "Missing credential command"))?;
+    let Reference = Text(Arguments, "Reference")?;
+    if Verb == "Get" {
+        return Call(
+            Port,
             GatewayOperation::CredentialsStatus,
-            json!({"secretRef":reference}),
+            json!({"SecretRef":Reference}),
         )
         .await;
     }
-    let secret = readSecret(
-        arguments.get_one::<String>("file").map(String::as_str),
-        arguments.get_flag("stdin"),
-        locale,
+    let Secret = ReadSecret(
+        Arguments.get_one::<String>("File").map(String::as_str),
+        Arguments.get_flag("Stdin"),
+        Locale,
     )?;
-    call(
-        port,
+    Call(
+        Port,
         GatewayOperation::CredentialsWrite,
-        json!({"secretRef":reference,"operationId":text(arguments,"operation")?,"expectedRevision":number(arguments,"expected")?,"value":secret}),
+        json!({"SecretRef":Reference,"OperationId":Text(Arguments,"Operation")?,"ExpectedRevision":Number(Arguments,"Expected")?,"Value":Secret}),
     )
     .await
 }
-pub async fn execute(port: &ClientPort, noun: &ArgMatches) -> Result<Value> {
-    let (command, arguments) = noun
+pub async fn Execute(Port: &ClientPort, Noun: &ArgMatches) -> Result<Value> {
+    let (Verb, Arguments) = Noun
         .subcommand()
-        .ok_or_else(|| Failure::new("argument.command", "Missing gateway command"))?;
-    match command {
-        "roster" => {
-            let mut input = json!({"instance":{"id":text(arguments,"id")?,"revision":number(arguments,"revision")?},"limit":number(arguments,"limit")?});
-            if let Some(after) = arguments.get_one::<String>("after") {
-                input["afterId"] = json!(after);
-            }
-            call(port, GatewayOperation::RostersList, input).await
-        }
-        "status" | "probe" | "health" => {
-            call(
-                port,
-                match command {
-                    "status" => GatewayOperation::InstancesStatus,
-                    "probe" => GatewayOperation::InstancesProbe,
-                    _ => GatewayOperation::HealthRead,
-                },
-                json!({"instance":{"id":text(arguments,"id")?,"revision":number(arguments,"revision")?}}),
-            )
-            .await
-        }
-        "usage" => port.request(Command::Gateway(usage(arguments)?)).await,
-        _ => Err(Failure::new("argument.command", "Unknown gateway command")),
+        .ok_or_else(|| Failure::New("Argument.Command", "Missing gateway command"))?;
+    let Operation = match Verb {
+        "Roster" => GatewayOperation::RostersList,
+        "Status" => GatewayOperation::InstancesStatus,
+        "Probe" => GatewayOperation::InstancesProbe,
+        "Health" => GatewayOperation::HealthRead,
+        "Usage" => return Send(Port, Usage(Arguments)?).await,
+        _ => return Err(Failure::New("Argument.Command", "Unknown gateway command")),
+    };
+    let mut Input = json!({"Instance":{"Id":Text(Arguments,"Id")?}});
+    if Arguments.get_one::<String>("Revision").is_some() {
+        Input["Instance"]["Revision"] = json!(Number(Arguments, "Revision")?);
     }
+    if Operation == GatewayOperation::RostersList {
+        Input["Limit"] = json!(Number(Arguments, "Limit")?);
+        if let Some(After) = Arguments.get_one::<String>("After") {
+            Input["AfterId"] = json!(After);
+        }
+    }
+    Send(Port, GatewayCommand { Operation, Input }).await
 }
-pub fn usage(arguments: &ArgMatches) -> Result<GatewayCommand> {
-    let mut input = json!({"fromUnixMs":number(arguments,"from")?,"untilUnixMs":number(arguments,"until")?,"limit":number(arguments,"limit")?});
-    for (arg, key) in [
-        ("instance", "instanceId"),
-        ("consumer", "consumer"),
-        ("call", "callId"),
-        ("state", "state"),
-    ] {
-        if let Some(filter) = arguments.get_one::<String>(arg) {
-            input[key] = json!(filter);
-        }
-    }
-    if arguments.get_one::<String>("after").is_some() {
-        input["afterSequence"] = json!(number(arguments, "after")?);
-    }
-    Ok(GatewayCommand {
-        operation: GatewayOperation::UsageQuery,
-        input,
+/// `Name · Driver` of each instance by ID, as the last gateway command found them.
+static InstanceLabels: std::sync::Mutex<BTreeMap<String, String>> =
+    std::sync::Mutex::new(BTreeMap::new());
+/// How a view shows an instance reference: its name and driver, then its ID and revision.
+pub(crate) fn InstanceLabel(Reference: &Value) -> Option<String> {
+    let Id = Reference["Id"].as_str()?;
+    let Label = InstanceLabels.lock().ok()?.get(Id)?.clone();
+    Some(match Reference["Revision"].as_u64() {
+        Some(Revision) => format!("{Label} ({Id}@{Revision})"),
+        None => format!("{Label} ({Id})"),
     })
 }
-pub fn readSecret(path: Option<&str>, stdin: bool, locale: &Locale) -> Result<String> {
-    let mut bytes = Vec::new();
-    if let Some(path) = path {
-        let file = std::fs::File::open(path)
-            .map_err(|_| Failure::new("secret.input", "Cannot read credential input"))?;
-        let meta = file
+/// Sends a gateway command. An instance it names by ID, `Driver/Name` or name is
+/// resolved first, at its newest revision unless one is given; the instances'
+/// names are kept for the views of the result.
+pub async fn Send(Port: &ClientPort, mut Command: GatewayCommand) -> Result<Value> {
+    use crate::App::Configuration::{InstanceName, Instances, NamedInstance};
+    let Named =
+        Command.Input["Instance"]["Id"].is_string() || Command.Input["InstanceId"].is_string();
+    let Shows = Named
+        || matches!(
+            Command.Operation,
+            GatewayOperation::UsageQuery | GatewayOperation::HealthRead
+        );
+    if Shows {
+        let Listed = Instances(Port).await;
+        let Instances = match Listed {
+            Ok(Instances) => Instances,
+            Err(Error) if Named => return Err(Error),
+            Err(_) => Vec::new(),
+        };
+        if let Ok(mut Labels) = InstanceLabels.lock() {
+            *Labels = Instances
+                .iter()
+                .filter_map(|Instance| {
+                    Some((
+                        Instance["Id"].as_str()?.to_owned(),
+                        format!(
+                            "{} · {}",
+                            InstanceName(Instance),
+                            Instance["Driver"].as_str().unwrap_or_default()
+                        ),
+                    ))
+                })
+                .collect();
+        }
+        if let Some(Argument) = Command.Input["Instance"]["Id"].as_str() {
+            let Instance = NamedInstance(&Instances, Argument)?;
+            if Command.Input["Instance"].get("Revision").is_none() {
+                Command.Input["Instance"]["Revision"] = Instance["Revision"].clone();
+            }
+            Command.Input["Instance"]["Id"] = Instance["Id"].clone();
+        }
+        if let Some(Argument) = Command.Input["InstanceId"].as_str() {
+            Command.Input["InstanceId"] = NamedInstance(&Instances, Argument)?["Id"].clone();
+        }
+    }
+    Port.Request(Command::Gateway(Command)).await
+}
+pub fn Usage(Arguments: &ArgMatches) -> Result<GatewayCommand> {
+    let mut Input = json!({"FromUnixMs":Number(Arguments,"From")?,"UntilUnixMs":Number(Arguments,"Until")?,"Limit":Number(Arguments,"Limit")?});
+    for (Arg, Key) in [
+        ("Instance", "InstanceId"),
+        ("Consumer", "Consumer"),
+        ("Call", "CallId"),
+        ("State", "State"),
+    ] {
+        if let Some(Filter) = Arguments.get_one::<String>(Arg) {
+            Input[Key] = json!(Filter);
+        }
+    }
+    if Arguments.get_one::<String>("After").is_some() {
+        Input["AfterSequence"] = json!(Number(Arguments, "After")?);
+    }
+    Ok(GatewayCommand {
+        Operation: GatewayOperation::UsageQuery,
+        Input,
+    })
+}
+pub fn ReadSecret(Path: Option<&str>, Stdin: bool, Locale: &Locale) -> Result<String> {
+    let mut Bytes = Vec::new();
+    if let Some(Path) = Path {
+        let File = std::fs::File::open(Path)
+            .map_err(|_| Failure::New("Secret.Input", "Cannot read credential input"))?;
+        let Meta = File
             .metadata()
-            .map_err(|_| Failure::new("secret.input", "Cannot inspect credential input"))?;
-        if !meta.is_file() || meta.len() > 16386 {
-            return Err(Failure::new(
-                "secret.input",
+            .map_err(|_| Failure::New("Secret.Input", "Cannot inspect credential input"))?;
+        if !Meta.is_file() || Meta.len() > 16386 {
+            return Err(Failure::New(
+                "Secret.Input",
                 "Credential input must be a bounded private file",
             ));
         }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            if meta.permissions().mode() & 0o077 != 0 {
-                return Err(Failure::new(
-                    "secret.input",
+            if Meta.permissions().mode() & 0o077 != 0 {
+                return Err(Failure::New(
+                    "Secret.Input",
                     "Credential input must not be accessible by group or others",
                 ));
             }
         }
-        file.take(16387)
-            .read_to_end(&mut bytes)
-            .map_err(|_| Failure::new("secret.input", "Cannot read credential input"))?;
-    } else if stdin && !std::io::stdin().is_terminal() {
+        File.take(16387)
+            .read_to_end(&mut Bytes)
+            .map_err(|_| Failure::New("Secret.Input", "Cannot read credential input"))?;
+    } else if Stdin && !std::io::stdin().is_terminal() {
         std::io::stdin()
             .take(16387)
-            .read_to_end(&mut bytes)
-            .map_err(|_| Failure::new("secret.input", "Cannot read credential input"))?;
-    } else if !stdin && std::io::stdin().is_terminal() && std::io::stderr().is_terminal() {
+            .read_to_end(&mut Bytes)
+            .map_err(|_| Failure::New("Secret.Input", "Cannot read credential input"))?;
+    } else if !Stdin && std::io::stdin().is_terminal() && std::io::stderr().is_terminal() {
         use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
         struct Raw;
         impl Drop for Raw {
@@ -267,171 +324,182 @@ pub fn readSecret(path: Option<&str>, stdin: bool, locale: &Locale) -> Result<St
                 // Best effort while leaving hidden input: a terminal that
                 // cannot leave raw mode has no other way to be restored here.
                 let _ = crossterm::terminal::disable_raw_mode();
-                crate::Output::notice("");
+                crate::Output::Notice("");
             }
         }
-        crate::Output::prompt(format_args!("{}: ", locale.t(M::GatewaySecretPrompt)));
+        crate::Output::Prompt(format_args!("{}: ", Locale.T(M::GatewaySecretPrompt)));
         // A prompt that cannot be flushed only appears late; the input is still read.
         let _ = std::io::stderr().flush();
         crossterm::terminal::enable_raw_mode()
-            .map_err(|_| Failure::new("secret.input", "Hidden input unavailable"))?;
-        let _raw = Raw;
-        let mut value = String::new();
+            .map_err(|_| Failure::New("Secret.Input", "Hidden input unavailable"))?;
+        let _Raw = Raw;
+        let mut Value = String::new();
         loop {
-            if let Event::Key(key) = crossterm::event::read()
-                .map_err(|_| Failure::new("secret.input", "Hidden input failed"))?
+            if let Event::Key(Key) = crossterm::event::read()
+                .map_err(|_| Failure::New("Secret.Input", "Hidden input failed"))?
             {
-                if key.kind == KeyEventKind::Release {
+                if Key.kind == KeyEventKind::Release {
                     continue;
                 }
-                match key.code {
+                match Key.code {
                     KeyCode::Enter => break,
                     KeyCode::Esc => {
-                        return Err(Failure::new(
-                            "secret.cancelled",
+                        return Err(Failure::New(
+                            "Secret.Cancelled",
                             "Credential input cancelled",
                         ));
                     }
-                    KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                        return Err(Failure::new(
-                            "secret.cancelled",
+                    KeyCode::Char('c') if Key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        return Err(Failure::New(
+                            "Secret.Cancelled",
                             "Credential input cancelled",
                         ));
                     }
                     KeyCode::Backspace => {
-                        value.pop();
+                        Value.pop();
                     }
-                    KeyCode::Char(character)
-                        if !character.is_control()
-                            && !key.modifiers.contains(KeyModifiers::CONTROL)
-                            && value.len() + character.len_utf8() <= 16384 =>
+                    KeyCode::Char(Character)
+                        if !Character.is_control()
+                            && !Key.modifiers.contains(KeyModifiers::CONTROL)
+                            && Value.len() + Character.len_utf8() <= 16384 =>
                     {
-                        value.push(character)
+                        Value.push(Character)
                     }
                     _ => {}
                 }
             }
         }
-        return Ok(value);
+        return Ok(Value);
     } else {
-        return Err(Failure::new(
-            "secret.input",
+        return Err(Failure::New(
+            "Secret.Input",
             "Use a private file, redirected --stdin or an interactive terminal",
         ));
     }
-    let value = String::from_utf8(bytes)
-        .map_err(|_| Failure::new("secret.input", "Credential input is not UTF-8"))?;
-    let value = value.trim_end_matches(['\r', '\n']);
-    if value.is_empty() || value.len() > 16384 || value.chars().any(char::is_control) {
-        return Err(Failure::new("secret.input", "Invalid credential input"));
+    let Value = String::from_utf8(Bytes)
+        .map_err(|_| Failure::New("Secret.Input", "Credential input is not UTF-8"))?;
+    let Value = Value.trim_end_matches(['\r', '\n']);
+    if Value.is_empty() || Value.len() > 16384 || Value.chars().any(char::is_control) {
+        return Err(Failure::New("Secret.Input", "Invalid credential input"));
     }
-    Ok(value.into())
+    Ok(Value.into())
 }
-pub fn document(
-    value: &Value,
-    locale: &Locale,
-    limit: Option<usize>,
+pub fn Document(
+    Value: &Value,
+    Locale: &Locale,
+    Limit: Option<usize>,
 ) -> Result<crate::Present::Text> {
-    crate::Views::Resources::gateway(value, locale, limit, Presentation::document(value, locale))
+    // An instance reads as its name and driver, followed by its ID.
+    let Labelled;
+    let Value = match InstanceLabel(&Value["Instance"]) {
+        Some(Label) if Value.is_object() => {
+            let mut Copy = Value.clone();
+            Copy["Instance"] = Value::String(Label);
+            Labelled = Copy;
+            &Labelled
+        }
+        _ => Value,
+    };
+    crate::Views::Resources::Gateway(Value, Locale, Limit, Presentation::Document(Value, Locale))
 }
-pub fn format(value: &Value, locale: &Locale) -> Result<String> {
-    Ok(document(value, locale, None)?.unstyled())
+pub fn Format(Value: &Value, Locale: &Locale) -> Result<String> {
+    Ok(Document(Value, Locale, None)?.Unstyled())
 }
 
 #[cfg(test)]
 mod Tests {
     use super::*;
     #[test]
-    fn usageFiltersAreSharedWithTheTerminal() {
-        let matches = cli(&Locale::new("en"))
+    fn UsageFiltersAreSharedWithTheTerminal() {
+        let Matches = Cli(&Locale::New("en"))
             .try_get_matches_from([
-                "gateway",
-                "usage",
-                "--from",
+                "Gateway",
+                "Usage",
+                "--From",
                 "10",
-                "--until",
+                "--Until",
                 "20",
-                "--after",
+                "--After",
                 "2",
-                "--limit",
+                "--Limit",
                 "3",
-                "--instance",
-                "a",
-                "--consumer",
-                "deferent.generate",
-                "--state",
-                "uncertain",
-                "--call",
-                "c",
+                "--Instance",
+                "A",
+                "--Consumer",
+                "Deferent.Generate",
+                "--State",
+                "Uncertain",
+                "--Call",
+                "C",
             ])
             .unwrap();
-        let command = usage(matches.subcommand_matches("usage").unwrap()).unwrap();
+        let Command = Usage(Matches.subcommand_matches("Usage").unwrap()).unwrap();
         assert_eq!(
-            command.input,
-            json!({"fromUnixMs":10,"untilUnixMs":20,"afterSequence":2,"limit":3,"instanceId":"a","consumer":"deferent.generate","state":"uncertain","callId":"c"})
+            Command.Input,
+            json!({"FromUnixMs":10,"UntilUnixMs":20,"AfterSequence":2,"Limit":3,"InstanceId":"a","Consumer":"Deferent.Generate","State":"Uncertain","CallId":"c"})
         );
     }
     #[test]
-    fn nativePublicationPreservesExtensionsAndSecretCommandHasNoValueArgument() {
-        let body =
-            json!({"id":"native","revision":2,"parameters":{"provider_only":{"mode":"ē 星"}}});
-        let command = publication("bindings", body.clone(), 1, "stable").unwrap();
-        assert_eq!(command.operation, GatewayOperation::CatalogPublish);
-        let policy = publication("instancePolicies", json!({}), 1, "stable").unwrap();
-        assert_eq!(policy.operation, GatewayOperation::ConfigurationsPublish);
-        assert_eq!(policy.input["configuration"]["kind"], "instancePolicies");
-        assert_eq!(policy.input["operationId"], "stable");
-        assert_eq!(command.input["configuration"]["value"], body);
-        for language in ["en", "zh-Hans", "la"] {
-            let locale = Locale::new(language);
+    fn NativePublicationPreservesExtensionsAndSecretCommandHasNoValueArgument() {
+        let Body =
+            json!({"Id":"native","Revision":2,"Parameters":{"provider_only":{"mode":"ē 星"}}});
+        let Command = Publication("Bindings", Body.clone(), 1, "Stable").unwrap();
+        assert_eq!(Command.Operation, GatewayOperation::CatalogPublish);
+        let Policy = Publication("InstancePolicies", json!({}), 1, "Stable").unwrap();
+        assert_eq!(Policy.Operation, GatewayOperation::ConfigurationsPublish);
+        assert_eq!(Policy.Input["Configuration"]["Kind"], "InstancePolicies");
+        assert_eq!(Policy.Input["OperationId"], "Stable");
+        assert_eq!(Command.Input["Configuration"]["Value"], Body);
+        for Language in ["en", "zh-Hans", "la"] {
+            let Locale = Locale::New(Language);
             assert!(
-                crate::App::Arguments::noun(&locale, "credential")
+                crate::App::Arguments::Noun(&Locale, "Credential")
                     .try_get_matches_from([
-                        "credential",
-                        "set",
+                        "Credential",
+                        "Set",
                         "managed:a",
-                        "--expected",
+                        "--Expected",
                         "0",
-                        "--operation",
-                        "op",
-                        "--value",
-                        "secret"
+                        "--Operation",
+                        "Op",
+                        "--Value",
+                        "Secret"
                     ])
                     .is_err()
             );
             assert!(
-                crate::App::Arguments::noun(&locale, "credential")
+                crate::App::Arguments::Noun(&Locale, "Credential")
                     .try_get_matches_from([
-                        "credential",
-                        "set",
+                        "Credential",
+                        "Set",
                         "managed:a",
-                        "--expected",
+                        "--Expected",
                         "0",
-                        "--operation",
-                        "op",
-                        "--stdin"
+                        "--Operation",
+                        "Op",
+                        "--Stdin"
                     ])
                     .is_ok()
             );
         }
     }
     #[test]
-    fn credentialInputReadsOnlyBoundedPrivateFiles() {
-        let temp = tempfile::NamedTempFile::new().unwrap();
-        let path = temp.path().to_str().unwrap();
-        std::fs::write(path, "private-fixture\n").unwrap();
+    fn CredentialInputReadsOnlyBoundedPrivateFiles() {
+        let Temp = tempfile::NamedTempFile::new().unwrap();
+        let Path = Temp.path().to_str().unwrap();
+        std::fs::write(Path, "private-fixture\n").unwrap();
         assert_eq!(
-            readSecret(Some(path), false, &Locale::new("en")).unwrap(),
+            ReadSecret(Some(Path), false, &Locale::New("en")).unwrap(),
             "private-fixture"
         );
-        std::fs::write(path, "x".repeat(16385)).unwrap();
-        assert!(readSecret(Some(path), false, &Locale::new("en")).is_err());
+        std::fs::write(Path, "X".repeat(16385)).unwrap();
+        assert!(ReadSecret(Some(Path), false, &Locale::New("en")).is_err());
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            std::fs::write(path, "private-fixture").unwrap();
-            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644)).unwrap();
-            assert!(readSecret(Some(path), false, &Locale::new("en")).is_err());
+            std::fs::write(Path, "private-fixture").unwrap();
+            std::fs::set_permissions(Path, std::fs::Permissions::from_mode(0o644)).unwrap();
+            assert!(ReadSecret(Some(Path), false, &Locale::New("en")).is_err());
         }
     }
 }

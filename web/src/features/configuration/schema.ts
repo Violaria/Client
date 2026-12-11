@@ -30,7 +30,7 @@ export function resolve(schema: Schema, root: Schema): Schema {
   while (object(schema) && typeof schema.$ref === 'string') {
     if (!schema.$ref.startsWith('#/') || seen.has(schema.$ref) || seen.size > 12) return {};
     // Sibling constraints may materially change the shape: preserve JSON fallback.
-    if (Object.keys(schema).some((k) => !['$ref', '$defs', '$schema', 'title', 'description'].includes(k))) return {};
+    if (Object.keys(schema).some((k) => !['$ref', '$defs', '$schema', 'Title', 'Description'].includes(k))) return {};
     seen.add(schema.$ref);
     const path = schema.$ref
       .slice(2)
@@ -46,81 +46,81 @@ export function specialized(kind: Kind, body: Data, catalog: Catalog, path: Path
   const model = modelSchema(kind, body, catalog, path);
   if (model !== undefined) return { schema: model, root: model };
   if (
-    kind === 'workflows' &&
+    kind === 'Workflows' &&
     path.length === 3 &&
-    path[0] === 'nodes' &&
+    path[0] === 'Nodes' &&
     typeof path[1] === 'number' &&
-    path[2] === 'config'
+    path[2] === 'Config'
   ) {
-    const node = Array.isArray(body.nodes) ? body.nodes[path[1]] : undefined;
-    const schema = object(node) ? catalog.nodes?.find((m) => m.kind === node.kind)?.configSchema : undefined;
+    const node = Array.isArray(body.Nodes) ? body.Nodes[path[1]] : undefined;
+    const schema = object(node) ? catalog.nodes?.find((m) => m.Kind === node.Kind)?.ConfigSchema : undefined;
     return object(schema) || typeof schema === 'boolean' ? { schema, root: schema } : current;
   }
-  if (kind === 'searchRecipes' && path.length === 1 && path[0] === 'nativeParameters' && object(body.instance)) {
-    const instance = catalog.configs.searchInstances.find(
-      (v) => v.id === (body.instance as Data).id && v.revision === (body.instance as Data).revision,
+  if (kind === 'SearchRecipes' && path.length === 1 && path[0] === 'NativeParameters' && object(body.Instance)) {
+    const instance = catalog.configs.SearchInstances.find(
+      (v) => v.Id === (body.Instance as Data).Id && v.Revision === (body.Instance as Data).Revision,
     );
-    const schema = catalog.research?.providers.find((p) => p.id === instance?.provider)?.parametersSchema;
+    const schema = catalog.research?.Providers.find((p) => p.Id === instance?.Provider)?.ParametersSchema;
     return object(schema) || typeof schema === 'boolean' ? { schema, root: schema } : current;
   }
-  if (path.length !== 1 || path[0] !== 'parameters') return current;
+  if (path.length !== 1 || path[0] !== 'Parameters') return current;
   let schema: unknown;
-  if (kind === 'capabilityBindings' && object(body.capability)) {
-    const named = object(body.instance) ? body.instance.id : undefined;
-    const instance = catalog.configs.instances.find((v) => v.id === named);
+  if (kind === 'CapabilityBindings' && object(body.Capability)) {
+    const named = object(body.Instance) ? body.Instance.Id : undefined;
+    const instance = catalog.configs.Instances.find((v) => v.Id === named);
     schema =
-      knowledgeSchema(body.driver ?? instance?.driver) ??
-      catalog.configs.capabilities.find(
-        (v) => v.id === (body.capability as Data).id && v.revision === (body.capability as Data).revision,
-      )?.parametersSchema;
+      knowledgeSchema(body.Driver ?? instance?.Driver) ??
+      catalog.configs.Capabilities.find(
+        (v) => v.Id === (body.Capability as Data).Id && v.Revision === (body.Capability as Data).Revision,
+      )?.ParametersSchema;
   }
-  if (kind === 'instances') schema = modelDriver(kind, body, catalog)?.instanceParametersSchema;
-  if (kind === 'bindings') schema = modelDriver(kind, body, catalog)?.modelParametersSchema;
+  if (kind === 'Instances') schema = modelDriver(kind, body, catalog)?.InstanceParametersSchema;
+  if (kind === 'Bindings') schema = modelDriver(kind, body, catalog)?.ModelParametersSchema;
   return object(schema) || typeof schema === 'boolean' ? { schema, root: schema } : current;
 }
 /** What a reference field names: a configuration kind, or a gateway route. */
-export type Referenced = Kind | 'routes' | 'policies';
+export type Referenced = Kind | 'Routes' | 'Policies';
 export function reference(kind: Kind, path: Path): Referenced | undefined {
-  if (kind === 'recipeFamilies' && path[0] === 'root') return reference('recipes', path.slice(1));
-  if (kind === 'bindings' && path.join('/') === 'recipe/candidateSelection/binding') return 'bindings';
-  if (kind === 'bindings' && path.join('/') === 'recipe/candidateSelection/prompt') return 'prompts';
-  if (kind === 'searchInstances' && path.length === 1 && path[0] === 'scope') return 'researchScopes';
-  if (kind === 'searchRecipes' && path.length === 1 && path[0] === 'instance') return 'searchInstances';
-  if (kind === 'recipes' && path.length === 2 && path[0] === 'research' && path[1] === 'fetchScope')
-    return 'researchScopes';
-  if (kind === 'recipes' && path.length === 3 && path[0] === 'research' && path[1] === 'search') return 'searchRecipes';
+  if (kind === 'RecipeFamilies' && path[0] === 'Root') return reference('Recipes', path.slice(1));
+  if (kind === 'Bindings' && path.join('/') === 'Recipe/CandidateSelection/Binding') return 'Bindings';
+  if (kind === 'Bindings' && path.join('/') === 'Recipe/CandidateSelection/Prompt') return 'Prompts';
+  if (kind === 'SearchInstances' && path.length === 1 && path[0] === 'Scope') return 'ResearchScopes';
+  if (kind === 'SearchRecipes' && path.length === 1 && path[0] === 'Instance') return 'SearchInstances';
+  if (kind === 'Recipes' && path.length === 2 && path[0] === 'Research' && path[1] === 'FetchScope')
+    return 'ResearchScopes';
+  if (kind === 'Recipes' && path.length === 3 && path[0] === 'Research' && path[1] === 'Search') return 'SearchRecipes';
   if (
-    (kind === 'recipes' || kind === 'agents') &&
+    (kind === 'Recipes' || kind === 'Agents') &&
     path.length === 4 &&
-    path[0] === 'sourceMemory' &&
-    path[1] === 'bindings' &&
-    path[3] === 'archive'
+    path[0] === 'SourceMemory' &&
+    path[1] === 'Bindings' &&
+    path[3] === 'Archive'
   )
-    return 'memoryArchives';
-  if (kind === 'agents' && path.length === 2 && path[0] === 'sourceMemoryPrompt' && path[1] === 'reference')
-    return 'prompts';
-  if (kind === 'recipes' && path.length === 3 && path[0] === 'agents' && path[1] === 'bindings') return 'agents';
-  if (kind === 'agents' && path.length === 2 && path[0] === 'prompt' && path[1] === 'reference') return 'prompts';
-  if (kind === 'recipes' && path.length === 4 && path[0] === 'memory' && path[1] === 'bindings' && path[3] === 'space')
-    return 'memorySpaces';
-  if (kind === 'recipes' && path.length === 2 && path[0] === 'skillBindings') return 'skills';
-  if (kind === 'recipes' && path.length === 2 && path[0] === 'modelBindings') return 'bindings';
-  if (kind === 'recipes' && path.length === 2 && path[0] === 'compaction' && path[1] === 'summaryRoute')
-    return 'routes';
+    return 'MemoryArchives';
+  if (kind === 'Agents' && path.length === 2 && path[0] === 'SourceMemoryPrompt' && path[1] === 'Reference')
+    return 'Prompts';
+  if (kind === 'Recipes' && path.length === 3 && path[0] === 'Agents' && path[1] === 'Bindings') return 'Agents';
+  if (kind === 'Agents' && path.length === 2 && path[0] === 'Prompt' && path[1] === 'Reference') return 'Prompts';
+  if (kind === 'Recipes' && path.length === 4 && path[0] === 'Memory' && path[1] === 'Bindings' && path[3] === 'Space')
+    return 'MemorySpaces';
+  if (kind === 'Recipes' && path.length === 2 && path[0] === 'SkillBindings') return 'Skills';
+  if (kind === 'Recipes' && path.length === 2 && path[0] === 'ModelBindings') return 'Bindings';
+  if (kind === 'Recipes' && path.length === 2 && path[0] === 'Compaction' && path[1] === 'SummaryRoute')
+    return 'Routes';
   if (path.length === 1) {
-    if (path[0] === 'instance') return 'instances';
-    if (path[0] === 'capability') return 'capabilities';
-    if (path[0] === 'modelBinding') return 'bindings';
-    if (path[0] === 'modelRoute') return 'routes';
-    if (path[0] === 'policy') return 'policies';
-    if (path[0] === 'route') return 'routes';
+    if (path[0] === 'Instance') return 'Instances';
+    if (path[0] === 'Capability') return 'Capabilities';
+    if (path[0] === 'ModelBinding') return 'Bindings';
+    if (path[0] === 'ModelRoute') return 'Routes';
+    if (path[0] === 'Policy') return 'Policies';
+    if (path[0] === 'Route') return 'Routes';
   }
   // A gateway route's model candidates name bindings.
-  if (path.length === 4 && path[0] === 'candidates' && path[2] === 'target' && path[3] === 'reference')
-    return 'bindings';
-  if (kind === 'recipes' && path.length === 2 && path[0] === 'workflowBindings') return 'workflows';
-  if (kind === 'recipes' && path.length === 2 && path[0] === 'capabilityBindings') return 'capabilityBindings';
-  if (kind === 'recipes' && path.length === 3 && path[0] === 'prompts' && path[2] === 'reference') return 'prompts';
+  if (path.length === 4 && path[0] === 'Candidates' && path[2] === 'Target' && path[3] === 'Reference')
+    return 'Bindings';
+  if (kind === 'Recipes' && path.length === 2 && path[0] === 'WorkflowBindings') return 'Workflows';
+  if (kind === 'Recipes' && path.length === 2 && path[0] === 'CapabilityBindings') return 'CapabilityBindings';
+  if (kind === 'Recipes' && path.length === 3 && path[0] === 'Prompts' && path[2] === 'Reference') return 'Prompts';
   return undefined;
 }
 export function shape(schema: Schema): string {
@@ -225,9 +225,9 @@ export function initial(schema: Schema, root: Schema, depth = 0): unknown {
 export function initialConfig(kind: Kind): Data {
   const s = base(kind);
   const value = initial(s.schema, s.root) as Data;
-  if (kind === 'prompts') value.content = '';
-  value.parameters = Object.hasOwn(value, 'parameters') ? {} : value.parameters;
-  if (value.parameters === undefined) delete value.parameters;
+  if (kind === 'Prompts') value.Content = '';
+  value.Parameters = Object.hasOwn(value, 'Parameters') ? {} : value.Parameters;
+  if (value.Parameters === undefined) delete value.Parameters;
   return value;
 }
 /** A usability check only. The Host validates full dynamic schemas on publication. */
@@ -291,52 +291,52 @@ export function configurationIssues(kind: Kind, body: Data, catalog: Catalog): P
   const s = base(kind),
     errors = issues(s.schema, s.root, body);
   function requireRoute(recipe: Data, path: Path) {
-    if (!object(recipe.modelRoute)) errors.push([...path, 'modelRoute']);
-    if (Object.hasOwn(recipe, 'modelBinding')) errors.push([...path, 'modelBinding']);
+    if (!object(recipe.ModelRoute)) errors.push([...path, 'ModelRoute']);
+    if (Object.hasOwn(recipe, 'ModelBinding')) errors.push([...path, 'ModelBinding']);
   }
-  if (kind === 'recipes' || kind === 'agents') requireRoute(body, []);
-  if (kind === 'recipeFamilies') {
+  if (kind === 'Recipes' || kind === 'Agents') requireRoute(body, []);
+  if (kind === 'RecipeFamilies') {
     for (const { name } of members(body)) requireRoute(effective(body, name), memberBase(name));
   }
-  if (kind === 'prompts' && object(body.variants)) {
-    const tags = Object.keys(body.variants);
+  if (kind === 'Prompts' && object(body.Variants)) {
+    const tags = Object.keys(body.Variants);
     if (
       !catalog.promptLanguageVariants ||
       !tags.length ||
       new Set(tags.map((t) => t.toLowerCase())).size !== tags.length
     )
-      errors.push(['variants']);
-    for (const [tag, text] of Object.entries(body.variants)) {
-      if (typeof text !== 'string' || !text.trim()) errors.push(['variants', tag]);
+      errors.push(['Variants']);
+    for (const [tag, text] of Object.entries(body.Variants)) {
+      if (typeof text !== 'string' || !text.trim()) errors.push(['Variants', tag]);
     }
   }
-  if (kind === 'recipeFamilies') {
-    for (const member of ['root', ...Object.keys(object(body.branches) ? body.branches : {})]) {
-      for (const issue of promptReferenceIssues('recipes', effective(body, member), catalog)) {
-        errors.push([...(member === 'root' ? ['root'] : ['branches', member]), ...issue]);
+  if (kind === 'RecipeFamilies') {
+    for (const member of ['Root', ...Object.keys(object(body.Branches) ? body.Branches : {})]) {
+      for (const issue of promptReferenceIssues('Recipes', effective(body, member), catalog)) {
+        errors.push([...(member === 'Root' ? ['Root'] : ['Branches', member]), ...issue]);
       }
     }
   } else errors.push(...promptReferenceIssues(kind, body, catalog));
   const layer = layerPath(kind);
-  if (layer && object(at(body, layer)) && Object.hasOwn(at(body, layer) as Data, 'aliases')) {
-    const path = [...layer, 'aliases'],
+  if (layer && object(at(body, layer)) && Object.hasOwn(at(body, layer) as Data, 'Aliases')) {
+    const path = [...layer, 'Aliases'],
       schema = modelSchema(kind, body, catalog, path) ?? {};
     errors.push(...issues(schema, schema, at(body, path), path));
   }
-  if (Object.hasOwn(body, 'parameters')) {
-    const p = specialized(kind, body, catalog, ['parameters'], { schema: {}, root: {} });
-    errors.push(...issues(p.schema, p.root, body.parameters, ['parameters']));
+  if (Object.hasOwn(body, 'Parameters')) {
+    const p = specialized(kind, body, catalog, ['Parameters'], { schema: {}, root: {} });
+    errors.push(...issues(p.schema, p.root, body.Parameters, ['Parameters']));
   }
-  if (kind === 'searchRecipes') {
-    const p = specialized(kind, body, catalog, ['nativeParameters'], { schema: {}, root: {} });
-    errors.push(...issues(p.schema, p.root, body.nativeParameters, ['nativeParameters']));
+  if (kind === 'SearchRecipes') {
+    const p = specialized(kind, body, catalog, ['NativeParameters'], { schema: {}, root: {} });
+    errors.push(...issues(p.schema, p.root, body.NativeParameters, ['NativeParameters']));
   }
-  if (kind === 'workflows' && Array.isArray(body.nodes))
-    body.nodes.forEach((node, i) => {
+  if (kind === 'Workflows' && Array.isArray(body.Nodes))
+    body.Nodes.forEach((node, i) => {
       if (object(node)) {
-        const path: Path = ['nodes', i, 'config'],
+        const path: Path = ['Nodes', i, 'Config'],
           p = specialized(kind, body, catalog, path, { schema: {}, root: {} });
-        errors.push(...issues(p.schema, p.root, node.config, path));
+        errors.push(...issues(p.schema, p.root, node.Config, path));
       }
     });
   return errors;
@@ -345,8 +345,8 @@ export function configurationIssues(kind: Kind, body: Data, catalog: Catalog): P
 export function newest(items: readonly Data[]): Data[] {
   const latest = new Map<unknown, Data>();
   for (const item of items) {
-    const top = latest.get(item.id);
-    if (!top || Number(item.revision) > Number(top.revision)) latest.set(item.id, item);
+    const top = latest.get(item.Id);
+    if (!top || Number(item.Revision) > Number(top.Revision)) latest.set(item.Id, item);
   }
   return [...latest.values()];
 }
@@ -355,41 +355,41 @@ export function newest(items: readonly Data[]): Data[] {
 export function modelRouteChoices(routes: readonly Data[]) {
   return newest(routes).filter(
     (route) =>
-      route.enabled === true &&
-      object(route.requirements) &&
-      Array.isArray(route.requirements.capabilities) &&
-      route.requirements.capabilities.includes('chat') &&
-      Array.isArray(route.candidates) &&
-      route.candidates.length > 0 &&
-      route.candidates.every(
-        (candidate) => object(candidate) && object(candidate.target) && candidate.target.kind === 'model',
+      route.Enabled === true &&
+      object(route.Requirements) &&
+      Array.isArray(route.Requirements.Capabilities) &&
+      route.Requirements.Capabilities.includes('Chat') &&
+      Array.isArray(route.Candidates) &&
+      route.Candidates.length > 0 &&
+      route.Candidates.every(
+        (candidate) => object(candidate) && object(candidate.Target) && candidate.Target.Kind === 'Model',
       ),
   );
 }
 
 function promptReferenceIssues(kind: Kind, body: Data, catalog: Catalog): Path[] {
   const paths: Path[] =
-    kind === 'recipes'
-      ? Object.keys(object(body.prompts) ? body.prompts : {}).map((p) => ['prompts', p, 'reference'])
-      : kind === 'agents'
+    kind === 'Recipes'
+      ? Object.keys(object(body.Prompts) ? body.Prompts : {}).map((p) => ['Prompts', p, 'Reference'])
+      : kind === 'Agents'
         ? [
-            ['prompt', 'reference'],
-            ['sourceMemoryPrompt', 'reference'],
+            ['Prompt', 'Reference'],
+            ['SourceMemoryPrompt', 'Reference'],
           ]
-        : kind === 'bindings'
-          ? [['recipe', 'candidateSelection', 'prompt']]
+        : kind === 'Bindings'
+          ? [['Recipe', 'CandidateSelection', 'Prompt']]
           : [];
   return paths
     .filter((path) => {
       const ref = at(body, path);
       if (!object(ref)) return false;
-      const prompt = catalog.configs.prompts?.find((p) => p.id === ref.id && p.revision === ref.revision);
-      if (object(prompt?.variants))
+      const prompt = catalog.configs.Prompts?.find((p) => p.Id === ref.Id && p.Revision === ref.Revision);
+      if (object(prompt?.Variants))
         return (
           !catalog.promptLanguageVariants ||
-          !Object.keys(prompt.variants).some((tag) => tag.toLowerCase() === String(ref.language ?? '').toLowerCase())
+          !Object.keys(prompt.Variants).some((tag) => tag.toLowerCase() === String(ref.Language ?? '').toLowerCase())
         );
-      return ref.language !== undefined;
+      return ref.Language !== undefined;
     })
-    .map((path) => [...path, 'language']);
+    .map((path) => [...path, 'Language']);
 }

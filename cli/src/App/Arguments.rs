@@ -1,5 +1,5 @@
 //! Builds the argument parser and help output from the command table.
-use super::Commands::{Accepts, COMMANDS, CommandSpec, Form, NOUNS, Parameter};
+use super::Commands::{Accepts, CommandSpec, Commands, Form, NounTable, Parameter};
 use crate::{
     Locale,
     Messages::Message as M,
@@ -7,218 +7,228 @@ use crate::{
 };
 use clap::{Arg, ArgAction, ArgMatches, Command};
 
-fn argument(locale: &Locale, name: &'static str, label: M<'_>) -> Arg {
-    Arg::new(name).help(locale.t(label))
+fn Argument(Locale: &Locale, Name: &'static str, Label: M<'_>) -> Arg {
+    Arg::new(Name).help(Locale.T(Label))
 }
-fn node(locale: &Locale, name: &'static str, label: M<'_>) -> Command {
-    Command::new(name)
-        .about(locale.t(label))
+fn Node(Locale: &Locale, Name: &'static str, Label: M<'_>) -> Command {
+    Command::new(Name)
+        .about(Locale.T(Label))
         .disable_help_flag(true)
         .disable_help_subcommand(true)
         .help_template(format!(
             "Armillary CLI\n{{about}}\n\n{}: {{usage}}\n\n{{all-args}}{{after-help}}",
-            locale.t(M::Usage)
+            Locale.T(M::Usage)
         ))
-        .subcommand_help_heading(locale.t(M::Commands))
-        .next_help_heading(locale.t(M::Options))
+        .subcommand_help_heading(Locale.T(M::Commands))
+        .next_help_heading(Locale.T(M::Options))
         .arg(
-            argument(locale, "help", M::Help)
-                .long("help")
+            Argument(Locale, "Help", M::Help)
+                .long("Help")
                 .short('h')
                 .action(ArgAction::Help),
         )
 }
-fn decimal(least: u64) -> clap::builder::ValueParser {
-    clap::builder::ValueParser::new(move |text: &str| {
-        text.parse::<u64>()
+fn Decimal(Least: u64) -> clap::builder::ValueParser {
+    clap::builder::ValueParser::new(move |Text: &str| {
+        Text.parse::<u64>()
             .ok()
-            .filter(|number| *number >= least)
-            .map(|_| text.to_string())
+            .filter(|Number| *Number >= Least)
+            .map(|_| Text.to_string())
             .ok_or("Invalid decimal number")
     })
 }
-fn degrees(limit: f64) -> clap::builder::ValueParser {
-    clap::builder::ValueParser::new(move |text: &str| {
-        text.parse::<f64>()
+fn Degrees(Limit: f64) -> clap::builder::ValueParser {
+    clap::builder::ValueParser::new(move |Text: &str| {
+        Text.parse::<f64>()
             .ok()
-            .filter(|degrees| degrees.abs() <= limit)
-            .map(|_| text.to_string())
+            .filter(|Degrees| Degrees.abs() <= Limit)
+            .map(|_| Text.to_string())
             .ok_or("Invalid number of degrees")
     })
 }
-fn parameterArgument(locale: &Locale, parameter: &Parameter) -> Arg {
-    let mut argument = argument(locale, parameter.name, (parameter.label)());
-    argument = match parameter.form {
-        Form::Positional => argument,
-        Form::Option => argument.long(parameter.name),
-        Form::Flag => argument.long(parameter.name).action(ArgAction::SetTrue),
+/// One of the declared values, however its capitals are written.
+fn Choice(Values: &'static [&'static str]) -> clap::builder::ValueParser {
+    clap::builder::ValueParser::new(move |Text: &str| {
+        Values
+            .iter()
+            .find(|Value| Value.eq_ignore_ascii_case(Text))
+            .map(|Value| (*Value).to_owned())
+            .ok_or_else(|| format!("expected one of: {}", Values.join(", ")))
+    })
+}
+fn ParameterArgument(Locale: &Locale, Parameter: &Parameter) -> Arg {
+    let mut Argument = Argument(Locale, Parameter.Name, (Parameter.Label)());
+    Argument = match Parameter.Form {
+        Form::Positional => Argument,
+        Form::Option => Argument.long(Parameter.Name),
+        Form::Flag => Argument.long(Parameter.Name).action(ArgAction::SetTrue),
         // `--set name=value` reads as the Session settings command does.
-        Form::Repeated if parameter.name == "control" => argument
-            .long(parameter.name)
-            .visible_alias("set")
+        Form::Repeated if Parameter.Name == "Control" => Argument
+            .long(Parameter.Name)
+            .visible_alias("Set")
             .action(ArgAction::Append),
-        Form::Repeated => argument.long(parameter.name).action(ArgAction::Append),
+        Form::Repeated => Argument.long(Parameter.Name).action(ArgAction::Append),
     };
-    argument = match parameter.accepts {
-        Accepts::Text => argument,
-        Accepts::Number(least) => argument.value_parser(decimal(least)),
-        Accepts::Choice(values) => argument.value_parser(values.to_vec()),
+    Argument = match Parameter.Accepts {
+        Accepts::Text => Argument,
+        Accepts::Number(Least) => Argument.value_parser(Decimal(Least)),
+        Accepts::Choice(Values) => Argument.value_parser(Choice(Values)),
         // A southern latitude or a western longitude begins with a minus sign.
-        Accepts::Degrees(limit) => argument
-            .value_parser(degrees(limit))
+        Accepts::Degrees(Limit) => Argument
+            .value_parser(Degrees(Limit))
             .allow_negative_numbers(true),
-        Accepts::MemoryOperation => argument.value_parser(
+        Accepts::MemoryOperation => Argument.value_parser(
             ArmillaryProtocol::MemoryOperations
                 .iter()
-                .map(|operation| operation.0)
+                .map(|Operation| Operation.0)
                 .collect::<Vec<_>>(),
         ),
     };
-    if let Some(value) = parameter.default {
-        argument = argument.default_value(value);
+    if let Some(Value) = Parameter.Default {
+        Argument = Argument.default_value(Value);
     }
-    if let Some(other) = parameter.unless {
-        argument = argument.required_unless_present(other);
+    if let Some(Other) = Parameter.Unless {
+        Argument = Argument.required_unless_present(Other);
     }
-    argument
-        .required(parameter.required)
-        .conflicts_with_all(parameter.conflicts)
-        .requires_ifs(parameter.requires.iter().map(|other| {
+    Argument
+        .required(Parameter.Required)
+        .conflicts_with_all(Parameter.Conflicts)
+        .requires_ifs(Parameter.Requires.iter().map(|Other| {
             (
                 clap::builder::ArgPredicate::IsPresent,
-                clap::Id::from(*other),
+                clap::Id::from(*Other),
             )
         }))
 }
-fn verb(locale: &Locale, command: &CommandSpec) -> Command {
-    command.parameters.iter().fold(
-        node(locale, command.verb, (command.label)()),
-        |verb, parameter| verb.arg(parameterArgument(locale, parameter)),
+fn Verb(Locale: &Locale, Command: &CommandSpec) -> Command {
+    Command.Parameters.iter().fold(
+        Node(Locale, Command.Verb, (Command.Label)()),
+        |Verb, Parameter| Verb.arg(ParameterArgument(Locale, Parameter)),
     )
 }
 /// The parser of one noun with all of its verbs, as the terminal's text
 /// commands and the full command line both use it.
-pub fn noun(locale: &Locale, name: &str) -> Command {
-    let noun = NOUNS
+pub fn Noun(Locale: &Locale, Name: &str) -> Command {
+    let Noun = NounTable
         .iter()
-        .find(|noun| noun.name == name)
+        .find(|Noun| Noun.Name == Name)
         .expect("Declared noun");
-    COMMANDS.iter().filter(|command| command.noun == name).fold(
-        node(locale, noun.name, (noun.label)()).subcommand_required(true),
-        |noun, command| noun.subcommand(verb(locale, command)),
+    Commands.iter().filter(|Command| Command.Noun == Name).fold(
+        Node(Locale, Noun.Name, (Noun.Label)()).subcommand_required(true),
+        |Noun, Command| Noun.subcommand(Verb(Locale, Command)),
     )
 }
 /// An option every command accepts.
 pub(super) struct Global {
-    pub name: &'static str,
-    pub short: Option<char>,
+    pub Name: &'static str,
+    pub Short: Option<char>,
     /// Whether the option takes a value.
-    pub value: bool,
-    pub label: super::Commands::Label,
+    pub Value: bool,
+    pub Label: super::Commands::Label,
 }
-const fn global(name: &'static str, value: bool, label: super::Commands::Label) -> Global {
+const fn Global(Name: &'static str, Value: bool, Label: super::Commands::Label) -> Global {
     Global {
-        name,
-        short: None,
-        value,
-        label,
+        Name,
+        Short: None,
+        Value,
+        Label,
     }
 }
 /// The global options, in the order help lists them. `help` is answered by
 /// the help renderer before a line is parsed.
-pub(super) const GLOBALS: &[Global] = &[
-    global("server", true, || M::Server),
-    global("keyFile", true, || M::KeyFile),
-    global("local", true, || M::LocalConfig),
-    global("lang", true, || M::Language),
-    global("autocompact", true, || M::AutocompactOption),
+pub(super) const Globals: &[Global] = &[
+    Global("Server", true, || M::Server),
+    Global("KeyFile", true, || M::KeyFile),
+    Global("Local", true, || M::LocalConfig),
+    Global("Lang", true, || M::Language),
+    Global("AutoCompact", true, || M::AutocompactOption),
     Global {
-        short: Some('y'),
-        ..global("approveAll", false, || M::ApprovalModeOption)
+        Short: Some('y'),
+        ..Global("ApproveAll", false, || M::ApprovalModeOption)
     },
-    global("auto", false, || M::AutoModeOption),
-    global("anonymous", false, || M::AnonymousOption),
-    global("json", false, || M::JsonOutput),
+    Global("Auto", false, || M::AutoModeOption),
+    Global("Anonymous", false, || M::AnonymousOption),
+    Global("Json", false, || M::JsonOutput),
     Global {
-        short: Some('h'),
-        ..global("help", false, || M::Help)
+        Short: Some('h'),
+        ..Global("Help", false, || M::Help)
     },
     Global {
-        short: Some('V'),
-        ..global("version", false, || M::Version)
+        Short: Some('V'),
+        ..Global("Version", false, || M::Version)
     },
 ];
-pub(super) fn cli(locale: &Locale) -> Command {
-    let root = GLOBALS
+pub(super) fn Cli(Locale: &Locale) -> Command {
+    let Root = Globals
         .iter()
         // `node` declares the help option of every command.
-        .filter(|global| global.name != "help")
+        .filter(|Global| Global.Name != "Help")
         .fold(
-            node(locale, "armillary", M::AppAbout).display_name("Armillary CLI"),
-            |root, global| {
-                let mut argument = argument(locale, global.name, (global.label)())
-                    .long(global.name)
+            Node(Locale, "armillary", M::AppAbout).display_name("Armillary CLI"),
+            |Root, Global| {
+                let mut Argument = Argument(Locale, Global.Name, (Global.Label)())
+                    .long(Global.Name)
                     // The version is asked of the program, not of a command.
-                    .global(global.name != "version");
-                if let Some(short) = global.short {
-                    argument = argument.short(short);
+                    .global(Global.Name != "Version");
+                if let Some(Short) = Global.Short {
+                    Argument = Argument.short(Short);
                 }
-                if !global.value {
-                    argument = argument.action(ArgAction::SetTrue);
+                if !Global.Value {
+                    Argument = Argument.action(ArgAction::SetTrue);
                 }
-                if global.name == "local" {
-                    argument = argument.conflicts_with_all(["server", "keyFile"]);
+                if Global.Name == "Local" {
+                    Argument = Argument.conflicts_with_all(["Server", "KeyFile"]);
                 }
-                root.arg(argument)
+                Root.arg(Argument)
             },
         );
-    NOUNS.iter().fold(root, |root, entry| {
-        root.subcommand(noun(locale, entry.name))
+    NounTable.iter().fold(Root, |Root, Entry| {
+        Root.subcommand(Noun(Locale, Entry.Name))
     })
 }
-pub(super) fn value<'a>(matches: &'a ArgMatches, key: &str) -> Result<&'a str> {
-    matches
-        .get_one::<String>(key)
+pub(super) fn Value<'a>(Matches: &'a ArgMatches, Key: &str) -> Result<&'a str> {
+    Matches
+        .get_one::<String>(Key)
         .map(String::as_str)
-        .ok_or_else(|| Failure::new("argument.missing", key))
+        .ok_or_else(|| Failure::New("Argument.Missing", Key))
 }
 /// The number an optional argument gives, or the default its command declares.
-pub(super) fn number(matches: &ArgMatches, key: &str, default: u64) -> Result<u64> {
-    matches
-        .get_one::<String>(key)
-        .map(|text| {
-            text.parse()
-                .map_err(|_| Failure::new("argument.number", key))
+pub(super) fn Number(Matches: &ArgMatches, Key: &str, Default: u64) -> Result<u64> {
+    Matches
+        .get_one::<String>(Key)
+        .map(|Text| {
+            Text.parse()
+                .map_err(|_| Failure::New("Argument.Number", Key))
         })
-        .unwrap_or(Ok(default))
+        .unwrap_or(Ok(Default))
 }
 /// The control values `--control name=value` options give. A value that
 /// reads as a JSON number or boolean is that value; any other value is text.
 /// JSON objects, lists and null are refused.
-pub(super) fn controlValues(
-    matches: &ArgMatches,
+pub(super) fn ControlValues(
+    Matches: &ArgMatches,
 ) -> Result<Option<std::collections::BTreeMap<String, serde_json::Value>>> {
     // A command that declares no control option gives none.
-    let Ok(Some(pairs)) = matches.try_get_many::<String>("control") else {
+    let Ok(Some(Pairs)) = Matches.try_get_many::<String>("Control") else {
         return Ok(None);
     };
-    pairs
-        .map(|pair| {
-            let (name, text) = pair
+    Pairs
+        .map(|Pair| {
+            let (Name, Text) = Pair
                 .split_once('=')
-                .ok_or_else(|| Failure::new("argument.control", pair.clone()))?;
-            let value = match serde_json::from_str(text) {
-                Ok(value) => value,
-                Err(_) => serde_json::Value::from(text),
+                .ok_or_else(|| Failure::New("Argument.Control", Pair.clone()))?;
+            let Value = match serde_json::from_str(Text) {
+                Ok(Value) => Value,
+                Err(_) => serde_json::Value::from(Text),
             };
             // A control value is a string, number, boolean or list of strings.
-            let list = value
+            let List = Value
                 .as_array()
-                .is_some_and(|items| items.iter().all(serde_json::Value::is_string));
-            if value.is_object() || (value.is_array() && !list) || value.is_null() {
-                return Err(Failure::new("argument.control", pair.clone()));
+                .is_some_and(|Items| Items.iter().all(serde_json::Value::is_string));
+            if Value.is_object() || (Value.is_array() && !List) || Value.is_null() {
+                return Err(Failure::New("Argument.Control", Pair.clone()));
             }
-            Ok((name.to_owned(), value))
+            Ok((Name.to_owned(), Value))
         })
         .collect::<Result<_>>()
         .map(Some)
@@ -226,89 +236,89 @@ pub(super) fn controlValues(
 /// Whether a command line asks for JSON output, read before it is parsed so
 /// that a line that does not parse is still answered in the requested form.
 /// Arguments after `--` are values.
-pub(super) fn jsonRequested(arguments: &[String]) -> bool {
-    arguments
+pub(super) fn JsonRequested(Arguments: &[String]) -> bool {
+    Arguments
         .iter()
         .skip(1)
-        .take_while(|argument| *argument != "--")
-        .any(|argument| argument == "--json")
+        .take_while(|Argument| *Argument != "--")
+        .any(|Argument| Argument == "--Json")
 }
 /// The fault of a command line the parser refused. Its parameters name the
 /// refused argument, value or command; its message is the parser's first line.
-pub(super) fn usageFault(error: &clap::Error) -> Failure {
+pub(super) fn UsageFault(Error: &clap::Error) -> Failure {
     use clap::error::{ContextKind, ContextValue};
-    let rendered = error.to_string();
+    let Rendered = Error.to_string();
     // The parser's first line states the fault; usage and hints follow it.
-    let message = rendered
+    let Message = Rendered
         .lines()
         .next()
-        .map(|line| line.trim_start_matches("error: "))
+        .map(|Line| Line.trim_start_matches("error: "))
         .unwrap_or_default();
-    let mut fault = Failure::new("argument.usage", message);
-    for (kind, name) in [
-        (ContextKind::InvalidArg, "argument"),
-        (ContextKind::InvalidValue, "value"),
-        (ContextKind::InvalidSubcommand, "command"),
+    let mut Fault = Failure::New("Argument.Usage", Message);
+    for (Kind, Name) in [
+        (ContextKind::InvalidArg, "Argument"),
+        (ContextKind::InvalidValue, "Value"),
+        (ContextKind::InvalidSubcommand, "Command"),
     ] {
-        match error.get(kind) {
-            Some(ContextValue::String(text)) => fault.params[name] = text.clone().into(),
+        match Error.get(Kind) {
+            Some(ContextValue::String(Text)) => Fault.Params[Name] = Text.clone().into(),
             // The parser lists several arguments on the lines after its first.
-            Some(ContextValue::Strings(texts)) => {
-                fault.details = format!("{} {}", fault.details, texts.join(", "));
-                fault.params[name] = texts.clone().into();
+            Some(ContextValue::Strings(Texts)) => {
+                Fault.Details = format!("{} {}", Fault.Details, Texts.join(", "));
+                Fault.Params[Name] = Texts.clone().into();
             }
             _ => {}
         }
     }
-    fault
+    Fault
 }
 #[cfg(test)]
 mod CandidateTests {
     use super::*;
     #[test]
-    fn candidateCommandsRequireExplicitDecisionsAndStableRecoveryKeysInAllLocales() {
-        for language in ["en", "zh-Hans", "la"] {
-            let locale = Locale::new(language);
-            let digest = "a".repeat(64);
-            let args = [
+    fn CandidateCommandsRequireExplicitDecisionsAndStableRecoveryKeysInAllLocales() {
+        for Language in ["en", "zh-Hans", "la"] {
+            let Locale = Locale::New(Language);
+            let Digest = "A".repeat(64);
+            let Args = [
                 "armillary",
-                "candidate",
-                "recover",
-                "session",
-                "run",
-                "attempt",
-                "--digest",
-                &digest,
-                "--key",
-                "stable",
+                "Candidate",
+                "Recover",
+                "Session",
+                "Run",
+                "Attempt",
+                "--Digest",
+                &Digest,
+                "--Key",
+                "Stable",
             ];
-            let matches = cli(&locale).try_get_matches_from(args).unwrap();
-            let parsed =
-                crate::Candidates::parse(matches.subcommand_matches("candidate").unwrap(), "s")
+            let Matches = Cli(&Locale).try_get_matches_from(Args).unwrap();
+            let Parsed =
+                crate::Candidates::Parse(Matches.subcommand_matches("Candidate").unwrap(), "s")
                     .unwrap();
             assert!(
-                matches!(parsed, crate::Ports::CandidateCommand::Recover { key, .. } if key == "stable")
+                matches!(Parsed, crate::Ports::CandidateCommand::Recover { Key, .. } if Key == "Stable")
             );
-            assert!(cli(&locale).try_get_matches_from(&args[..8]).is_err());
+            assert!(Cli(&Locale).try_get_matches_from(&Args[..8]).is_err());
             assert!(
-                cli(&locale)
+                Cli(&Locale)
                     .try_get_matches_from([
                         "armillary",
-                        "candidate",
-                        "choose",
-                        "session",
-                        "attempt",
-                        "candidate"
+                        "Candidate",
+                        "Choose",
+                        "Session",
+                        "Attempt",
+                        "Candidate"
                     ])
                     .is_err()
             );
-            let matches = cli(&locale)
-                .try_get_matches_from(["armillary", "candidate", "list", "session"])
+            let Matches = Cli(&Locale)
+                .try_get_matches_from(["armillary", "Candidate", "List", "Session"])
                 .unwrap();
             assert!(matches!(
-                crate::Candidates::parse(matches.subcommand_matches("candidate").unwrap(), "s")
+                crate::Candidates::Parse(Matches.subcommand_matches("Candidate").unwrap(), "s")
                     .unwrap(),
-                crate::Ports::CandidateCommand::List { after: 0, .. }
+                crate::Ports::CandidateCommand::List { After: 0, .. }
             ));
         }
     }
@@ -318,22 +328,22 @@ mod CandidateTests {
 mod ModelEditorTests {
     use super::*;
     #[test]
-    fn draftJsonValueDoesNotShadowGlobalJsonOutputFlag() {
-        for language in ["en", "zh-Hans", "la"] {
-            let locale = Locale::new(language);
-            let matches = cli(&locale)
+    fn DraftJsonValueDoesNotShadowGlobalJsonOutputFlag() {
+        for Language in ["en", "zh-Hans", "la"] {
+            let Locale = Locale::New(Language);
+            let Matches = Cli(&Locale)
                 .try_get_matches_from([
                     "armillary",
-                    "--json",
-                    "draft",
-                    "set",
-                    "/parameters",
-                    "{\"native\":false}",
+                    "--Json",
+                    "Draft",
+                    "Set",
+                    "/Parameters",
+                    "{\"Native\":false}",
                 ])
                 .unwrap();
-            assert!(matches.get_flag("json"));
+            assert!(Matches.get_flag("Json"));
             assert!(
-                matches!(crate::ModelEditor::parse(matches.subcommand_matches("draft").unwrap()).unwrap(),crate::ModelEditor::Action::Draft(crate::ModelEditor::DraftAction::Set{value,..}) if value["native"]==false)
+                matches!(crate::ModelEditor::Parse(Matches.subcommand_matches("Draft").unwrap()).unwrap(),crate::ModelEditor::Action::Draft(crate::ModelEditor::DraftAction::Set{Value,..}) if Value["Native"]==false)
             );
         }
     }
@@ -343,318 +353,318 @@ mod ModelEditorTests {
 mod GrammarTests {
     use super::*;
     use crate::App::Commands::{
-        CatalogOperation, JobOperation, Module, Operation, SessionOperation, find,
+        CatalogOperation, Find, JobOperation, Module, Operation, SessionOperation,
     };
-    fn operation(arguments: &[&str]) -> Option<Operation> {
-        let matches = cli(&Locale::new("en"))
-            .try_get_matches_from(arguments)
+    fn Operation(Arguments: &[&str]) -> Option<Operation> {
+        let Matches = Cli(&Locale::New("en"))
+            .try_get_matches_from(Arguments)
             .ok()?;
-        let (noun, verbs) = matches.subcommand()?;
-        find(noun, verbs.subcommand()?.0).map(|command| command.operation)
+        let (Noun, Verbs) = Matches.subcommand()?;
+        Find(Noun, Verbs.subcommand()?.0).map(|Command| Command.Operation)
     }
     #[test]
-    fn commandsAreNounThenVerbAndFormerSpellingsAreGone() {
-        for (arguments, expected) in [
+    fn CommandsAreNounThenVerbAndFormerSpellingsAreGone() {
+        for (Arguments, Expected) in [
             (
-                vec!["armillary", "session", "list"],
+                vec!["armillary", "Session", "List"],
                 Operation::Session(SessionOperation::List),
             ),
             (
                 vec![
                     "armillary",
-                    "run",
-                    "start",
+                    "Run",
+                    "Start",
                     "s",
-                    "hello",
-                    "--attemptOf",
-                    "r",
+                    "Hello",
+                    "--AttemptOf",
+                    "R",
                 ],
                 Operation::Session(SessionOperation::RunStart),
             ),
             (
-                vec!["armillary", "job", "cancel", "s", "j"],
+                vec!["armillary", "Job", "Cancel", "s", "J"],
                 Operation::Job(JobOperation::Cancel),
             ),
             (
-                vec!["armillary", "workflow", "signal", "s", "j", "--file", "f"],
+                vec!["armillary", "Workflow", "Signal", "s", "J", "--File", "F"],
                 Operation::Job(JobOperation::WorkflowSignal),
             ),
             (
                 vec![
                     "armillary",
-                    "approval",
-                    "decide",
-                    "a",
-                    "deny",
-                    "--digest",
-                    "d",
+                    "Approval",
+                    "Decide",
+                    "A",
+                    "Deny",
+                    "--Digest",
+                    "D",
                 ],
                 Operation::Session(SessionOperation::ApprovalDecide),
             ),
             (
-                vec!["armillary", "config", "publish", "recipes", "--file", "f"],
+                vec!["armillary", "Config", "Publish", "Recipes", "--File", "F"],
                 Operation::Catalog(CatalogOperation::ConfigPublish),
             ),
             (
-                vec!["armillary", "research", "collect", "--file", "f"],
+                vec!["armillary", "Research", "Collect", "--File", "F"],
                 Operation::Module(Module::Research),
             ),
             (
-                vec!["armillary", "--keyFile", "t", "session", "open"],
+                vec!["armillary", "--KeyFile", "t", "Session", "Open"],
                 Operation::Session(SessionOperation::TerminalOpen),
             ),
         ] {
-            assert_eq!(operation(&arguments), Some(expected), "{arguments:?}");
+            assert_eq!(Operation(&Arguments), Some(Expected), "{Arguments:?}");
         }
-        for (arguments, module) in [
+        for (Arguments, Module) in [
             (
-                vec!["armillary", "credential", "get", "managed:a"],
+                vec!["armillary", "Credential", "Get", "managed:a"],
                 Module::Credential,
             ),
             (
-                vec!["armillary", "research", "collect", "s", "e", "a"],
+                vec!["armillary", "Research", "Collect", "s", "E", "A"],
                 Module::Research,
             ),
         ] {
             assert_eq!(
-                operation(&arguments),
-                Some(Operation::Module(module)),
-                "{arguments:?}"
+                Operation(&Arguments),
+                Some(Operation::Module(Module)),
+                "{Arguments:?}"
             );
         }
-        for former in [
-            vec!["armillary", "terminal", "open"],
-            vec!["armillary", "publication", "retry"],
-            vec!["armillary", "instance", "probe", "backend"],
-            vec!["armillary", "model", "catalogs"],
-            vec!["armillary", "model", "list", "recipes"],
-            vec!["armillary", "model", "begin", "bindings", "model", "1"],
-            vec!["armillary", "call", "models"],
-            vec!["armillary", "call", "model", "model"],
-            vec!["armillary", "gateway", "list", "routes"],
-            vec!["armillary", "gateway", "get", "routes", "route", "1"],
+        for Former in [
+            vec!["armillary", "Terminal", "Open"],
+            vec!["armillary", "Publication", "Retry"],
+            vec!["armillary", "Instance", "Probe", "Backend"],
+            vec!["armillary", "Model", "Catalogs"],
+            vec!["armillary", "Model", "List", "Recipes"],
+            vec!["armillary", "Model", "Begin", "Bindings", "Model", "1"],
+            vec!["armillary", "Call", "Models"],
+            vec!["armillary", "Call", "Model", "Model"],
+            vec!["armillary", "Gateway", "List", "Routes"],
+            vec!["armillary", "Gateway", "Get", "Routes", "Route", "1"],
             vec![
                 "armillary",
-                "gateway",
-                "publish",
-                "routes",
-                "--file",
-                "f",
-                "--expected",
+                "Gateway",
+                "Publish",
+                "Routes",
+                "--File",
+                "F",
+                "--Expected",
                 "0",
             ],
-            vec!["armillary", "research", "list", "recipes"],
-            vec!["armillary", "research", "get", "recipes", "r"],
+            vec!["armillary", "Research", "List", "Recipes"],
+            vec!["armillary", "Research", "Get", "Recipes", "R"],
             vec![
                 "armillary",
-                "research",
-                "publish",
-                "recipes",
-                "f",
-                "--expected",
+                "Research",
+                "Publish",
+                "Recipes",
+                "F",
+                "--Expected",
                 "0",
             ],
-            vec!["armillary", "draft", "import", "recipes", "0", "f"],
-            vec!["armillary", "draft", "export", "f"],
-            vec!["armillary", "sessions"],
-            vec!["armillary", "send", "s", "hello"],
-            vec!["armillary", "cancel-job", "s", "j"],
-            vec!["armillary", "job", "s", "j"],
-            vec!["armillary", "workflow-signal", "s", "j", "--file", "f"],
-            vec!["armillary", "approve", "a", "deny"],
-            vec!["armillary", "approval", "decide", "a", "maybe"],
-            vec!["armillary", "config", "recipes"],
-            vec!["armillary", "tui"],
-            vec!["armillary", "gateway", "credential-set", "r"],
+            vec!["armillary", "Draft", "Import", "Recipes", "0", "F"],
+            vec!["armillary", "Draft", "Export", "F"],
+            vec!["armillary", "Sessions"],
+            vec!["armillary", "Send", "s", "Hello"],
+            vec!["armillary", "cancel-job", "s", "J"],
+            vec!["armillary", "Job", "s", "J"],
+            vec!["armillary", "workflow-signal", "s", "J", "--File", "F"],
+            vec!["armillary", "Approve", "A", "Deny"],
+            vec!["armillary", "Approval", "Decide", "A", "Maybe"],
+            vec!["armillary", "Config", "Recipes"],
+            vec!["armillary", "Tui"],
+            vec!["armillary", "Gateway", "credential-set", "R"],
             vec![
                 "armillary",
-                "gateway",
-                "setCredential",
-                "r",
-                "--expected",
+                "Gateway",
+                "SetCredential",
+                "R",
+                "--Expected",
                 "0",
-                "--operation",
-                "o",
+                "--Operation",
+                "O",
             ],
-            vec!["armillary", "research", "collectPage", "--file", "f"],
-            vec!["armillary", "research", "retryPublish"],
+            vec!["armillary", "Research", "CollectPage", "--File", "F"],
+            vec!["armillary", "Research", "RetryPublish"],
             vec![
                 "armillary",
-                "research",
-                "collect",
+                "Research",
+                "Collect",
                 "s",
-                "e",
-                "a",
-                "--file",
-                "f",
+                "E",
+                "A",
+                "--File",
+                "F",
             ],
-            vec!["armillary", "research", "collect", "s"],
+            vec!["armillary", "Research", "Collect", "s"],
         ] {
-            assert_eq!(operation(&former), None, "{former:?}");
+            assert_eq!(Operation(&Former), None, "{Former:?}");
         }
     }
     #[test]
-    fn retiredKebabCaseOptionSpellingsAreRejectedAsUnknownArguments() {
-        for (retired, current) in [
+    fn RetiredKebabCaseOptionSpellingsAreRejectedAsUnknownArguments() {
+        for (Retired, Current) in [
             (
-                vec!["armillary", "--token-file", "t", "session", "list"],
-                vec!["armillary", "--keyFile", "t", "session", "list"],
+                vec!["armillary", "--token-file", "t", "Session", "List"],
+                vec!["armillary", "--KeyFile", "t", "Session", "List"],
             ),
             (
                 vec![
                     "armillary",
-                    "run",
-                    "start",
+                    "Run",
+                    "Start",
                     "s",
-                    "hello",
+                    "Hello",
                     "--attempt-of",
-                    "r",
+                    "R",
                 ],
                 vec![
                     "armillary",
-                    "run",
-                    "start",
+                    "Run",
+                    "Start",
                     "s",
-                    "hello",
-                    "--attemptOf",
-                    "r",
+                    "Hello",
+                    "--AttemptOf",
+                    "R",
                 ],
             ),
         ] {
-            let error = cli(&Locale::new("en"))
-                .try_get_matches_from(&retired)
+            let Error = Cli(&Locale::New("en"))
+                .try_get_matches_from(&Retired)
                 .unwrap_err();
             assert_eq!(
-                error.kind(),
+                Error.kind(),
                 clap::error::ErrorKind::UnknownArgument,
-                "{retired:?}"
+                "{Retired:?}"
             );
-            assert!(operation(&current).is_some(), "{current:?}");
+            assert!(Operation(&Current).is_some(), "{Current:?}");
         }
     }
     #[test]
-    fn noOptionOfAnyCommandIsSpelledInKebabOrSnakeCase() {
-        fn check(command: &Command) {
-            for argument in command.get_arguments() {
-                let spellings = argument
+    fn NoOptionOfAnyCommandIsSpelledInKebabOrSnakeCase() {
+        fn Check(Command: &Command) {
+            for Argument in Command.get_arguments() {
+                let Spellings = Argument
                     .get_long_and_visible_aliases()
                     .into_iter()
                     .flatten()
-                    .chain(argument.get_all_aliases().into_iter().flatten());
-                for long in spellings {
+                    .chain(Argument.get_all_aliases().into_iter().flatten());
+                for Long in Spellings {
                     assert!(
-                        !long.contains(['-', '_']),
-                        "{} --{long}",
-                        command.get_name()
+                        !Long.contains(['-', '_']),
+                        "{} --{Long}",
+                        Command.get_name()
                     );
                 }
             }
-            for nested in command.get_subcommands() {
-                assert!(nested.get_all_aliases().next().is_none());
-                check(nested);
+            for Nested in Command.get_subcommands() {
+                assert!(Nested.get_all_aliases().next().is_none());
+                Check(Nested);
             }
         }
-        check(&cli(&Locale::new("en")));
+        Check(&Cli(&Locale::New("en")));
     }
     #[test]
-    fn theObservingLocationIsTwoSignedNumbersOfDegreesWithinTheirLimits() {
-        let parsed = |arguments: &[&str]| {
-            let line = [&["armillary", "location", "set"], arguments].concat();
-            let matches = cli(&Locale::new("en")).try_get_matches_from(line).ok()?;
-            let (_, verbs) = matches.subcommand()?;
-            let (_, values) = verbs.subcommand()?;
+    fn TheObservingLocationIsTwoSignedNumbersOfDegreesWithinTheirLimits() {
+        let Parsed = |Arguments: &[&str]| {
+            let Line = [&["armillary", "Location", "Set"], Arguments].concat();
+            let Matches = Cli(&Locale::New("en")).try_get_matches_from(Line).ok()?;
+            let (_, Verbs) = Matches.subcommand()?;
+            let (_, Values) = Verbs.subcommand()?;
             Some((
-                value(values, "latitude").ok()?.to_owned(),
-                value(values, "longitude").ok()?.to_owned(),
+                Value(Values, "Latitude").ok()?.to_owned(),
+                Value(Values, "Longitude").ok()?.to_owned(),
             ))
         };
-        let pair =
-            |latitude: &str, longitude: &str| Some((latitude.to_owned(), longitude.to_owned()));
-        assert_eq!(parsed(&["46.2", "6.15"]), pair("46.2", "6.15"));
+        let Pair =
+            |Latitude: &str, Longitude: &str| Some((Latitude.to_owned(), Longitude.to_owned()));
+        assert_eq!(Parsed(&["46.2", "6.15"]), Pair("46.2", "6.15"));
         // A southern latitude and a western longitude begin with a minus sign.
-        assert_eq!(parsed(&["-33.9", "151.2"]), pair("-33.9", "151.2"));
-        assert_eq!(parsed(&["40.7", "-74"]), pair("40.7", "-74"));
-        assert_eq!(parsed(&["-90", "-180"]), pair("-90", "-180"));
-        for refused in [
+        assert_eq!(Parsed(&["-33.9", "151.2"]), Pair("-33.9", "151.2"));
+        assert_eq!(Parsed(&["40.7", "-74"]), Pair("40.7", "-74"));
+        assert_eq!(Parsed(&["-90", "-180"]), Pair("-90", "-180"));
+        for Refused in [
             &["90.1", "0"][..],
             &["0", "180.5"],
             &["-91", "0"],
-            &["north", "0"],
+            &["North", "0"],
             &["NaN", "0"],
             &["46.2"],
             &["46.2", "6.15", "400"],
         ] {
-            assert_eq!(parsed(refused), None, "{refused:?}");
+            assert_eq!(Parsed(Refused), None, "{Refused:?}");
         }
         assert_eq!(
-            operation(&["armillary", "location", "set", "-33.9", "151.2"]),
+            Operation(&["armillary", "Location", "Set", "-33.9", "151.2"]),
             Some(Operation::LocationSet)
         );
     }
     #[test]
-    fn theStageCommandsTakeTheNameOfAnElementAndShowTakesNoneForAll() {
+    fn TheStageCommandsTakeTheNameOfAnElementAndShowTakesNoneForAll() {
         use crate::App::Commands::StageOperation;
-        let stage = |arguments: &[&str]| {
-            let line = [&["armillary", "stage"], arguments].concat();
-            operation(&line)
+        let Stage = |Arguments: &[&str]| {
+            let Line = [&["armillary", "Stage"], Arguments].concat();
+            Operation(&Line)
         };
-        for (arguments, expected) in [
-            (&["list"][..], StageOperation::List),
-            (&["show"], StageOperation::Show),
-            (&["show", "dragon"], StageOperation::Show),
-            (&["enable", "rainbow"], StageOperation::Enable),
-            (&["disable", "ufo"], StageOperation::Disable),
+        for (Arguments, Expected) in [
+            (&["List"][..], StageOperation::List),
+            (&["Show"], StageOperation::Show),
+            (&["Show", "Dragon"], StageOperation::Show),
+            (&["Enable", "Rainbow"], StageOperation::Enable),
+            (&["Disable", "Ufo"], StageOperation::Disable),
         ] {
-            assert_eq!(stage(arguments), Some(Operation::Stage(expected)));
+            assert_eq!(Stage(Arguments), Some(Operation::Stage(Expected)));
         }
-        for refused in [&["show", "moon"][..], &["enable"], &["disable", "sun"]] {
-            assert_eq!(stage(refused), None, "{refused:?}");
+        for Refused in [&["Show", "Moon"][..], &["Enable"], &["Disable", "Sun"]] {
+            assert_eq!(Stage(Refused), None, "{Refused:?}");
         }
     }
     #[test]
-    fn usageFaultNamesTheRefusedArgumentValueOrCommand() {
-        let fault = |arguments: &[&str]| {
-            usageFault(
-                &cli(&Locale::new("en"))
-                    .try_get_matches_from(arguments)
+    fn UsageFaultNamesTheRefusedArgumentValueOrCommand() {
+        let Fault = |Arguments: &[&str]| {
+            UsageFault(
+                &Cli(&Locale::New("en"))
+                    .try_get_matches_from(Arguments)
                     .unwrap_err(),
             )
         };
-        let unknown = fault(&["armillary", "--token-file", "t", "session", "list"]);
-        assert_eq!(unknown.code, "argument.usage");
-        assert_eq!(unknown.class, ArmillaryProtocol::FaultClass::Invalid);
-        assert_eq!(unknown.params["argument"], "--token-file");
-        assert!(unknown.details.contains("--token-file"));
-        assert!(!unknown.details.contains('\n') && !unknown.details.starts_with("error:"));
-        let value = fault(&["armillary", "approval", "decide", "a", "maybe"]);
-        assert_eq!(value.params["value"], "maybe");
-        assert!(value.details.contains("maybe"));
-        let command = fault(&["armillary", "sessions"]);
-        assert_eq!(command.params["command"], "sessions");
-        let missing = fault(&["armillary", "job", "cancel", "s"]);
-        assert_eq!(missing.params["argument"], serde_json::json!(["<id>"]));
-        assert!(missing.details.ends_with("<id>"), "{}", missing.details);
+        let Unknown = Fault(&["armillary", "--token-file", "t", "Session", "List"]);
+        assert_eq!(Unknown.Code, "Argument.Usage");
+        assert_eq!(Unknown.Class, ArmillaryProtocol::FaultClass::Invalid);
+        assert_eq!(Unknown.Params["Argument"], "--token-file");
+        assert!(Unknown.Details.contains("--token-file"));
+        assert!(!Unknown.Details.contains('\n') && !Unknown.Details.starts_with("error:"));
+        let Value = Fault(&["armillary", "Approval", "Decide", "A", "Maybe"]);
+        assert_eq!(Value.Params["Value"], "Maybe");
+        assert!(Value.Details.contains("Maybe"));
+        let Command = Fault(&["armillary", "Sessions"]);
+        assert_eq!(Command.Params["Command"], "Sessions");
+        let Missing = Fault(&["armillary", "Job", "Cancel", "s"]);
+        assert_eq!(Missing.Params["Argument"], serde_json::json!(["<id>"]));
+        assert!(Missing.Details.ends_with("<id>"), "{}", Missing.Details);
     }
     #[test]
-    fn jsonRequestIsReadBeforeParsingAndStopsAtTheValueSeparator() {
-        let line = |arguments: &[&str]| -> Vec<String> {
-            arguments.iter().map(|text| text.to_string()).collect()
+    fn JsonRequestIsReadBeforeParsingAndStopsAtTheValueSeparator() {
+        let Line = |Arguments: &[&str]| -> Vec<String> {
+            Arguments.iter().map(|Text| Text.to_string()).collect()
         };
-        assert!(jsonRequested(&line(&["armillary", "--json", "--bogus"])));
-        assert!(jsonRequested(&line(&[
+        assert!(JsonRequested(&Line(&["armillary", "--Json", "--Bogus"])));
+        assert!(JsonRequested(&Line(&[
             "armillary",
-            "job",
-            "list",
-            "--json"
+            "Job",
+            "List",
+            "--Json"
         ])));
-        assert!(!jsonRequested(&line(&["armillary", "job", "list"])));
-        assert!(!jsonRequested(&line(&[
+        assert!(!JsonRequested(&Line(&["armillary", "Job", "List"])));
+        assert!(!JsonRequested(&Line(&[
             "armillary",
-            "run",
-            "start",
+            "Run",
+            "Start",
             "s",
             "--",
-            "--json"
+            "--Json"
         ])));
     }
 }
@@ -664,107 +674,107 @@ mod ClientApiTests {
     use super::*;
     use serde_json::json;
     #[test]
-    fn controlsReadAsJsonOrTextAndClientApiCommandsParseInEveryLanguage() {
-        for language in ["en", "zh-Hans", "la"] {
-            let locale = Locale::new(language);
-            let matches = cli(&locale)
+    fn ControlsReadAsJsonOrTextAndClientApiCommandsParseInEveryLanguage() {
+        for Language in ["en", "zh-Hans", "la"] {
+            let Locale = Locale::New(Language);
+            let Matches = Cli(&Locale)
                 .try_get_matches_from([
                     "armillary",
-                    "call",
-                    "create",
-                    "pool",
-                    "hello",
-                    "--control",
+                    "Call",
+                    "Create",
+                    "Pool",
+                    "Hello",
+                    "--Control",
                     "topK=23",
-                    "--control",
+                    "--Control",
                     "thinking=false",
-                    "--control",
+                    "--Control",
                     "effort=high",
                 ])
                 .unwrap();
-            let (_, call) = matches.subcommand().unwrap();
-            let (_, create) = call.subcommand().unwrap();
+            let (_, Call) = Matches.subcommand().unwrap();
+            let (_, Create) = Call.subcommand().unwrap();
             assert_eq!(
-                json!(controlValues(create).unwrap()),
+                json!(ControlValues(Create).unwrap()),
                 json!({"topK":23,"thinking":false,"effort":"high"})
             );
-            let refused = cli(&locale).try_get_matches_from([
+            let Refused = Cli(&Locale).try_get_matches_from([
                 "armillary",
-                "principal",
-                "create",
-                "reader",
-                "--name",
+                "Principal",
+                "Create",
                 "Reader",
-                "--scope",
-                "everything",
+                "--Name",
+                "Reader",
+                "--Scope",
+                "Everything",
             ]);
-            assert!(refused.is_err());
+            assert!(Refused.is_err());
             // A request file replaces the message.
             assert!(
-                cli(&locale)
+                Cli(&Locale)
                     .try_get_matches_from([
                         "armillary",
-                        "call",
-                        "create",
-                        "pool",
-                        "--file",
+                        "Call",
+                        "Create",
+                        "Pool",
+                        "--File",
                         "r.json"
                     ])
                     .is_ok()
             );
             assert!(
-                cli(&locale)
-                    .try_get_matches_from(["armillary", "call", "create", "pool"])
+                Cli(&Locale)
+                    .try_get_matches_from(["armillary", "Call", "Create", "Pool"])
                     .is_err()
             );
         }
-        let matches = cli(&Locale::new("en"))
+        let Matches = Cli(&Locale::New("en"))
             .try_get_matches_from([
                 "armillary",
-                "run",
-                "start",
+                "Run",
+                "Start",
                 "s",
-                "hi",
-                "--control",
-                "broken",
+                "Hi",
+                "--Control",
+                "Broken",
             ])
             .unwrap();
-        let (_, run) = matches.subcommand().unwrap();
-        let (_, start) = run.subcommand().unwrap();
-        assert_eq!(controlValues(start).unwrap_err().code, "argument.control");
-        for refused in ["stop=[1]", "budget={\"a\":1}", "seed=null"] {
-            let matches = cli(&Locale::new("en"))
+        let (_, Run) = Matches.subcommand().unwrap();
+        let (_, Start) = Run.subcommand().unwrap();
+        assert_eq!(ControlValues(Start).unwrap_err().Code, "Argument.Control");
+        for Refused in ["stop=[1]", "budget={\"a\":1}", "seed=null"] {
+            let Matches = Cli(&Locale::New("en"))
                 .try_get_matches_from([
                     "armillary",
-                    "run",
-                    "start",
+                    "Run",
+                    "Start",
                     "s",
-                    "hi",
-                    "--control",
-                    refused,
+                    "Hi",
+                    "--Control",
+                    Refused,
                 ])
                 .unwrap();
-            let (_, run) = matches.subcommand().unwrap();
-            let (_, start) = run.subcommand().unwrap();
-            assert_eq!(controlValues(start).unwrap_err().code, "argument.control");
+            let (_, Run) = Matches.subcommand().unwrap();
+            let (_, Start) = Run.subcommand().unwrap();
+            assert_eq!(ControlValues(Start).unwrap_err().Code, "Argument.Control");
         }
         // A list of strings is a value, and `--set` reads as `--control`.
-        let matches = cli(&Locale::new("en"))
+        let Matches = Cli(&Locale::New("en"))
             .try_get_matches_from([
                 "armillary",
-                "run",
-                "start",
+                "Run",
+                "Start",
                 "s",
-                "hi",
-                "--set",
+                "Hi",
+                "--Set",
                 "stop=[\"END\"]",
             ])
             .unwrap();
-        let (_, run) = matches.subcommand().unwrap();
-        let (_, start) = run.subcommand().unwrap();
+        let (_, Run) = Matches.subcommand().unwrap();
+        let (_, Start) = Run.subcommand().unwrap();
         assert_eq!(
-            json!(controlValues(start).unwrap()),
-            json!({"stop":["END"]})
+            json!(ControlValues(Start).unwrap()),
+            json!({"Stop":["END"]})
         );
     }
 }

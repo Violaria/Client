@@ -3,20 +3,20 @@ import { inputDraft, sameSkill } from '../features/conversation/skills.ts';
 import { Failure, validate } from '../protocol.ts';
 import type { RunRequest, RunView, SessionInputRequest, SessionCronRequest } from '@armillary/protocol';
 export interface CronPending {
-  schemaVersion: 1;
-  scope: string;
-  session: string;
-  key: string;
-  request: SessionCronRequest;
-  attempts: number;
+  SchemaVersion: 1;
+  Scope: string;
+  Session: string;
+  Key: string;
+  Request: SessionCronRequest;
+  Attempts: number;
 }
 export interface InputPending {
-  schemaVersion: 1;
-  scope: string;
-  session: string;
-  key: string;
-  request: SessionInputRequest;
-  attempts: number;
+  SchemaVersion: 1;
+  Scope: string;
+  Session: string;
+  Key: string;
+  Request: SessionInputRequest;
+  Attempts: number;
 }
 export interface StoragePort {
   getItem(key: string): string | null;
@@ -33,9 +33,9 @@ export interface Pending {
 }
 export type Exclusive = <T>(key: string, operation: () => Promise<T>) => Promise<T>;
 export const browserExclusive: Exclusive = async (key, operation) => {
-  if (!navigator.locks) throw new Failure('submission.lock', 'This browser needs Web Locks for coordinated submission');
+  if (!navigator.locks) throw new Failure('Submission.Lock', 'This browser needs Web Locks for coordinated submission');
   return navigator.locks.request(key, { mode: 'exclusive', ifAvailable: true }, async (lock) => {
-    if (!lock) throw new Failure('submission.busy', 'Another tab is submitting to this session');
+    if (!lock) throw new Failure('Submission.Busy', 'Another tab is submitting to this session');
     return operation();
   });
 };
@@ -54,7 +54,7 @@ function sameJson(a: unknown, b: unknown): boolean {
 function stateError(error: unknown): Failure {
   return error instanceof Failure
     ? error
-    : new Failure('submission.storage', 'Client state could not be read or written');
+    : new Failure('Submission.Storage', 'Client state could not be read or written');
 }
 export class ClientState {
   private storage: StoragePort;
@@ -66,7 +66,7 @@ export class ClientState {
     this.tab = tab;
   }
   key(kind: string, session: string): string {
-    return `armillary.v1.${kind}.${JSON.stringify([this.scope, session])}`;
+    return `Armillary.${kind}.${JSON.stringify([this.scope, session])}`;
   }
   private read(key: string): unknown {
     try {
@@ -98,11 +98,11 @@ export class ClientState {
       !Number.isSafeInteger(p.attempts) ||
       p.attempts < 0
     )
-      throw new Failure('submission.storage', 'Invalid pending identity');
+      throw new Failure('Submission.Storage', 'Invalid pending identity');
     try {
       validate('RunRequest', p.request);
     } catch {
-      throw new Failure('submission.storage', 'Invalid stored request');
+      throw new Failure('Submission.Storage', 'Invalid stored request');
     }
     return p as Pending;
   }
@@ -122,21 +122,21 @@ export class ClientState {
     const p = raw as Partial<InputPending>;
     if (
       !p ||
-      p.schemaVersion !== 1 ||
-      p.scope !== this.scope ||
-      p.session !== session ||
-      typeof p.key !== 'string' ||
-      !/^[!-~]{1,128}$/.test(p.key) ||
-      typeof p.attempts !== 'number' ||
-      !Number.isSafeInteger(p.attempts) ||
-      p.attempts < 0
+      p.SchemaVersion !== 1 ||
+      p.Scope !== this.scope ||
+      p.Session !== session ||
+      typeof p.Key !== 'string' ||
+      !/^[!-~]{1,128}$/.test(p.Key) ||
+      typeof p.Attempts !== 'number' ||
+      !Number.isSafeInteger(p.Attempts) ||
+      p.Attempts < 0
     )
-      throw new Failure('submission.storage', 'Invalid queued intent');
-    validate('SessionInputRequest', p.request);
+      throw new Failure('Submission.Storage', 'Invalid queued intent');
+    validate('SessionInputRequest', p.Request);
     return p as InputPending;
   }
   saveInput(p: InputPending): void {
-    this.write(this.key('input-pending', p.session), p);
+    this.write(this.key('input-pending', p.Session), p);
   }
   clearInput(session: string): void {
     try {
@@ -151,21 +151,21 @@ export class ClientState {
     const p = raw as Partial<CronPending>;
     if (
       !p ||
-      p.schemaVersion !== 1 ||
-      p.scope !== this.scope ||
-      p.session !== session ||
-      typeof p.key !== 'string' ||
-      !/^[!-~]{1,128}$/.test(p.key) ||
-      typeof p.attempts !== 'number' ||
-      !Number.isSafeInteger(p.attempts) ||
-      p.attempts < 0
+      p.SchemaVersion !== 1 ||
+      p.Scope !== this.scope ||
+      p.Session !== session ||
+      typeof p.Key !== 'string' ||
+      !/^[!-~]{1,128}$/.test(p.Key) ||
+      typeof p.Attempts !== 'number' ||
+      !Number.isSafeInteger(p.Attempts) ||
+      p.Attempts < 0
     )
-      throw new Failure('submission.storage', 'Invalid Cron intent');
-    validate('SessionCronRequest', p.request);
+      throw new Failure('Submission.Storage', 'Invalid Cron intent');
+    validate('SessionCronRequest', p.Request);
     return p as CronPending;
   }
   saveCron(p: CronPending): void {
-    this.write(this.key('cron-pending', p.session), p);
+    this.write(this.key('cron-pending', p.Session), p);
   }
   clearCron(session: string): void {
     try {
@@ -184,7 +184,7 @@ export class ClientState {
     const value = this.read(this.key(`input-withdraw.${this.tab}`, session));
     if (value === null) return [];
     if (!Array.isArray(value) || value.some((v) => typeof v !== 'string'))
-      throw new Failure('submission.storage', 'Invalid withdrawal intent');
+      throw new Failure('Submission.Storage', 'Invalid withdrawal intent');
     return value;
   }
   saveWithdrawal(session: string, id: string): void {
@@ -203,7 +203,7 @@ export class ClientState {
     if (typeof value === 'string') return { text: value, restored: [] };
     const d = value as { text?: unknown; restored?: unknown };
     if (!d || typeof d.text !== 'string' || !Array.isArray(d.restored) || d.restored.some((v) => typeof v !== 'string'))
-      throw new Failure('submission.storage', 'Invalid draft');
+      throw new Failure('Submission.Storage', 'Invalid draft');
     return { text: d.text, restored: d.restored as string[] };
   }
   draft(session: string): string {
@@ -241,22 +241,22 @@ export class Submissions {
         explicitKey !== undefined &&
         (!explicitKey.length || explicitKey.length > 128 || !/^[!-~]+$/.test(explicitKey))
       )
-        throw new Failure('argument.key', 'Invalid submission key');
+        throw new Failure('Argument.Key', 'Invalid submission key');
       if (pending && explicitKey !== undefined && pending.key !== explicitKey)
-        throw new Failure('submission.pending', 'Another submission is already pending');
+        throw new Failure('Submission.Pending', 'Another submission is already pending');
       if (
         pending &&
         body &&
-        (pending.request.input !== body.input ||
-          pending.request.attemptOf !== body.attemptOf ||
-          !sameSkill(pending.request.skill, body.skill) ||
-          !sameJson(pending.request.workflow, body.workflow) ||
-          !sameJson(pending.request.compaction, body.compaction) ||
-          !sameJson(pending.request.controls, body.controls))
+        (pending.request.Input !== body.Input ||
+          pending.request.AttemptOf !== body.AttemptOf ||
+          !sameSkill(pending.request.Skill, body.Skill) ||
+          !sameJson(pending.request.Workflow, body.Workflow) ||
+          !sameJson(pending.request.Compaction, body.Compaction) ||
+          !sameJson(pending.request.Controls, body.Controls))
       )
-        throw new Failure('submission.pending', 'Retry the original submission before sending edited input');
+        throw new Failure('Submission.Pending', 'Retry the original submission before sending edited input');
       if (!pending) {
-        if (!body) throw new Failure('submission.empty', 'No uncertain submission');
+        if (!body) throw new Failure('Submission.Empty', 'No uncertain submission');
         validate('RunRequest', body);
         pending = {
           schemaVersion: 1,
@@ -268,7 +268,7 @@ export class Submissions {
         };
       }
       pending.attempts++;
-      if (!Number.isSafeInteger(pending.attempts)) throw new Failure('submission.storage', 'Submission attempt limit');
+      if (!Number.isSafeInteger(pending.attempts)) throw new Failure('Submission.Storage', 'Submission attempt limit');
       this.state.save(pending); // Before any transport request.
       let receipt: unknown;
       try {
@@ -281,22 +281,22 @@ export class Submissions {
       validate('RunView', receipt);
       const run = receipt as RunView;
       if (
-        run.sessionId !== session ||
-        !sameSkill(run.skill, pending.request.skill) ||
-        !sameJson(run.compaction, pending.request.compaction) ||
-        !sameJson(run.workflow, pending.request.workflow) ||
-        !sameJson(run.controls, pending.request.controls)
+        run.SessionId !== session ||
+        !sameSkill(run.Skill, pending.request.Skill) ||
+        !sameJson(run.Compaction, pending.request.Compaction) ||
+        !sameJson(run.Workflow, pending.request.Workflow) ||
+        !sameJson(run.Controls, pending.request.Controls)
       )
-        throw new Failure('protocol.identity', 'Receipt belongs to another session');
+        throw new Failure('Protocol.Identity', 'Receipt belongs to another session');
       this.state.clear(session);
       if (
         this.state.draft(session) ===
-        (pending.request.compaction
-          ? '/compact' + (pending.request.compaction.instructions ? ' ' + pending.request.compaction.instructions : '')
-          : inputDraft(pending.request.input, pending.request.skill))
+        (pending.request.Compaction
+          ? '/compact' + (pending.request.Compaction.Instructions ? ' ' + pending.request.Compaction.Instructions : '')
+          : inputDraft(pending.request.Input, pending.request.Skill))
       )
         this.state.setDraft(session, '');
-      return { run, input: pending.request.input };
+      return { run, input: pending.request.Input };
     });
   }
 }
@@ -324,7 +324,7 @@ export function browserTabId(): Promise<string> {
           })
           .catch(reject);
       } catch {
-        reject(new Failure('submission.storage', 'Tab identity storage is unavailable'));
+        reject(new Failure('Submission.Storage', 'Tab identity storage is unavailable'));
       }
     };
     claim();

@@ -1,184 +1,184 @@
 //! The commands of this computer as a place Sessions work in.
 use super::Commands::ComputerOperation;
 use crate::{
-    Locale, Computer,
+    Computer, Locale,
     Messages::Message as M,
     Output,
-    Present::{Role, Text, dim, plain, span},
+    Present::{Dim, Plain, Role, Span, Text},
     Transport::{Client, Failure, Result},
 };
 use clap::ArgMatches;
 use serde_json::json;
 use std::{io::IsTerminal, path::Path};
 
-pub(super) async fn execute(
-    operation: ComputerOperation,
-    arguments: &ArgMatches,
-    locale: &Locale,
-    server: &str,
-    keyFile: &Path,
-    jsonMode: bool,
+pub(super) async fn Execute(
+    Operation: ComputerOperation,
+    Arguments: &ArgMatches,
+    Locale: &Locale,
+    Server: &str,
+    KeyFile: &Path,
+    JsonMode: bool,
 ) -> Result<()> {
-    if operation == ComputerOperation::Startup {
-        let on = super::Arguments::value(arguments, "state")? == "on";
-        startup(on)?;
-        Output::line(locale.t(if on {
+    if Operation == ComputerOperation::Startup {
+        let On = super::Arguments::Value(Arguments, "State")? == "On";
+        Startup(On)?;
+        Output::Line(Locale.T(if On {
             M::ComputerStartupOn
         } else {
             M::ComputerStartupOff
         }));
         return Ok(());
     }
-    let client = Client::new(server, keyFile).await?;
-    match operation {
-        ComputerOperation::Connect => connect(client, locale, server).await,
+    let Client = Client::New(Server, KeyFile).await?;
+    match Operation {
+        ComputerOperation::Connect => Connect(Client, Locale, Server).await,
         ComputerOperation::List => {
-            let list = Computer::ListComputers(&client).await?;
-            if jsonMode {
-                Output::line(json!(list));
+            let List = Computer::ListComputers(&Client).await?;
+            if JsonMode {
+                Output::Line(json!(List));
                 return Ok(());
             }
-            let mut text = Text::default();
-            for computer in &list.items {
-                let (state, role) = if computer.online {
+            let mut Text = Text::default();
+            for Computer in &List.Items {
+                let (State, Role) = if Computer.Online {
                     (M::ComputerOnline, Role::Good)
                 } else {
                     (M::ComputerOffline, Role::Dim)
                 };
-                text.row(vec![
-                    span(&computer.name, Role::Strong),
-                    plain("  "),
-                    span(locale.t(state), role),
-                    dim(format!("  {}", computer.id)),
+                Text.Row(vec![
+                    Span(&Computer.Name, Role::Strong),
+                    Plain("  "),
+                    Span(Locale.T(State), Role),
+                    Dim(format!("  {}", Computer.Id)),
                 ]);
-                for folder in &computer.folders {
-                    text.row(vec![plain(format!("  {}", folder.path))]);
+                for Folder in &Computer.Folders {
+                    Text.Row(vec![Plain(format!("  {}", Folder.Path))]);
                 }
             }
-            if list.items.is_empty() {
-                text.row(vec![dim(locale.t(M::ListEmpty))]);
+            if List.Items.is_empty() {
+                Text.Row(vec![Dim(Locale.T(M::ListEmpty))]);
             }
-            Output::show(&text);
+            Output::Show(&Text);
             Ok(())
         }
         ComputerOperation::Forget => {
-            let id = super::Arguments::value(arguments, "computer")?;
-            let list = Computer::ListComputers(&client).await?;
-            let found = list
-                .items
+            let Id = super::Arguments::Value(Arguments, "Computer")?;
+            let List = Computer::ListComputers(&Client).await?;
+            let Found = List
+                .Items
                 .iter()
-                .find(|computer| computer.id == id || computer.name == id)
-                .ok_or_else(|| Failure::new("computer.notFound", id))?;
-            Computer::Forget(&client, &found.id).await?;
-            Output::line(locale.t(M::ComputerForgotten { name: &found.name }));
+                .find(|Computer| Computer.Id == Id || Computer.Name == Id)
+                .ok_or_else(|| Failure::New("Computer.NotFound", Id))?;
+            Computer::Forget(&Client, &Found.Id).await?;
+            Output::Line(Locale.T(M::ComputerForgotten { Name: &Found.Name }));
             Ok(())
         }
         ComputerOperation::Startup => Ok(()),
     }
 }
 /// Keeps this computer connected until the process ends.
-async fn connect(client: Client, locale: &Locale, server: &str) -> Result<()> {
-    let mut connection = Computer::Connect(client, server)?;
+async fn Connect(Client: Client, Locale: &Locale, Server: &str) -> Result<()> {
+    let mut Connection = Computer::Connect(Client, Server)?;
     loop {
-        let online = *connection.online.borrow_and_update();
-        Output::notice(locale.t(if online {
-            M::ComputerConnected { server }
+        let Online = *Connection.Online.borrow_and_update();
+        Output::Notice(Locale.T(if Online {
+            M::ComputerConnected { Server }
         } else {
-            M::ComputerConnecting { server }
+            M::ComputerConnecting { Server }
         }));
         tokio::select! {
-            changed = connection.online.changed() => {
-                if changed.is_err() {
+            Changed = Connection.Online.changed() => {
+                if Changed.is_err() {
                     return Ok(());
                 }
             }
-            () = super::interrupted() => return Ok(()),
+            () = super::Interrupted() => return Ok(()),
         }
     }
 }
 /// Asks whether Sessions may work in a folder.
-pub(super) fn consent(locale: &Locale, path: &str) -> Result<bool> {
+pub(super) fn Consent(Locale: &Locale, Path: &str) -> Result<bool> {
     if !std::io::stderr().is_terminal() {
         return Ok(false);
     }
-    Output::prompt(format!("{} [y/N] ", locale.t(M::FolderAllow { path })));
-    let mut line = String::new();
+    Output::Prompt(format!("{} [y/N] ", Locale.T(M::FolderAllow { Path })));
+    let mut Line = String::new();
     std::io::stdin()
-        .read_line(&mut line)
-        .map_err(|error| Failure::new("file.terminal", error.to_string()))?;
-    let allowed = line.trim().eq_ignore_ascii_case("y");
-    if allowed {
-        Computer::Allow(path)?;
+        .read_line(&mut Line)
+        .map_err(|Error| Failure::New("File.Terminal", Error.to_string()))?;
+    let Allowed = Line.trim().eq_ignore_ascii_case("y");
+    if Allowed {
+        Computer::Allow(Path)?;
     }
-    Ok(allowed)
+    Ok(Allowed)
 }
-fn ran(command: &mut std::process::Command) -> Result<()> {
-    let failed = |message: String| Failure::new("computer.startup", message);
-    let output = command
+fn Ran(Command: &mut std::process::Command) -> Result<()> {
+    let Failed = |Message: String| Failure::New("Computer.Startup", Message);
+    let Output = Command
         .output()
-        .map_err(|error| failed(error.to_string()))?;
-    if output.status.success() {
+        .map_err(|Error| Failed(Error.to_string()))?;
+    if Output.status.success() {
         Ok(())
     } else {
-        Err(failed(
-            String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        Err(Failed(
+            String::from_utf8_lossy(&Output.stderr).trim().to_owned(),
         ))
     }
 }
 /// Starts the connection when the operator signs in to this computer.
 #[cfg(windows)]
-fn startup(on: bool) -> Result<()> {
-    const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
-    let mut command = std::process::Command::new("reg");
-    if on {
-        let program = std::env::current_exe()
-            .map_err(|error| Failure::new("computer.startup", error.to_string()))?;
+fn Startup(On: bool) -> Result<()> {
+    const Key: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+    let mut Command = std::process::Command::new("reg");
+    if On {
+        let Program = std::env::current_exe()
+            .map_err(|Error| Failure::New("Computer.Startup", Error.to_string()))?;
         // The console host runs it without a window.
-        let line = format!(
+        let Line = format!(
             "conhost.exe --headless \"{}\" computer connect",
-            program.display()
+            Program.display()
         );
-        command.args([
+        Command.args([
             "add",
-            KEY,
+            Key,
             "/v",
             "Armillary",
             "/t",
             "REG_SZ",
             "/d",
-            &line,
+            &Line,
             "/f",
         ]);
     } else {
-        command.args(["delete", KEY, "/v", "Armillary", "/f"]);
+        Command.args(["delete", Key, "/v", "Armillary", "/f"]);
     }
-    ran(&mut command)
+    Ran(&mut Command)
 }
 #[cfg(not(windows))]
-fn startup(on: bool) -> Result<()> {
-    let failed = |error: std::io::Error| Failure::new("computer.startup", error.to_string());
-    const UNIT: &str = "armillary-computer.service";
-    let directory = super::State::configHome()?
+fn Startup(On: bool) -> Result<()> {
+    let Failed = |Error: std::io::Error| Failure::New("Computer.Startup", Error.to_string());
+    const UnitName: &str = "armillary-computer.service";
+    let Directory = super::State::ConfigHome()?
         .parent()
-        .ok_or_else(|| Failure::new("file.home", "No configuration directory"))?
+        .ok_or_else(|| Failure::New("File.Home", "No configuration directory"))?
         .join("systemd/user");
-    let systemctl = || {
-        let mut command = std::process::Command::new("systemctl");
-        command.arg("--user");
-        command
+    let Systemctl = || {
+        let mut Command = std::process::Command::new("systemctl");
+        Command.arg("--user");
+        Command
     };
-    if on {
-        let program = std::env::current_exe().map_err(failed)?;
-        std::fs::create_dir_all(&directory).map_err(failed)?;
-        let unit = format!(
+    if On {
+        let Program = std::env::current_exe().map_err(Failed)?;
+        std::fs::create_dir_all(&Directory).map_err(Failed)?;
+        let Unit = format!(
             "[Unit]\nDescription=Armillary computer connection\nAfter=network-online.target\n\n[Service]\nExecStart=\"{}\" computer connect\nRestart=always\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n",
-            program.display()
+            Program.display()
         );
-        std::fs::write(directory.join(UNIT), unit).map_err(failed)?;
-        ran(systemctl().arg("daemon-reload"))?;
-        ran(systemctl().args(["enable", "--now", UNIT]))
+        std::fs::write(Directory.join(UnitName), Unit).map_err(Failed)?;
+        Ran(Systemctl().arg("daemon-reload"))?;
+        Ran(Systemctl().args(["enable", "--now", UnitName]))
     } else {
-        ran(systemctl().args(["disable", "--now", UNIT]))?;
-        std::fs::remove_file(directory.join(UNIT)).map_err(failed)
+        Ran(Systemctl().args(["disable", "--now", UnitName]))?;
+        std::fs::remove_file(Directory.join(UnitName)).map_err(Failed)
     }
 }

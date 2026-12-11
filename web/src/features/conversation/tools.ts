@@ -3,21 +3,21 @@ import type { Translate } from '../../l10n.ts';
 
 // Display key a tool definition declares to the message that names it.
 const displayMessages = {
-  'file.read': 'toolRead',
-  'file.glob': 'toolGlob',
-  'file.grep': 'toolGrep',
-  'file.inspect': 'toolInspectFile',
-  'file.write': 'toolWrite',
-  'file.edit': 'toolEdit',
-  'dialogue.ask': 'toolAskUser',
-  'dialogue.enterPlan': 'toolEnterPlan',
-  'dialogue.exitPlan': 'toolExitPlan',
+  'File.Read': 'toolRead',
+  'File.Glob': 'toolGlob',
+  'File.Grep': 'toolGrep',
+  'File.Inspect': 'toolInspectFile',
+  'File.Write': 'toolWrite',
+  'File.Edit': 'toolEdit',
+  'Dialogue.Ask': 'toolAskUser',
+  'Dialogue.EnterPlan': 'toolEnterPlan',
+  'Dialogue.ExitPlan': 'toolExitPlan',
   WebBrowser: 'toolBrowser',
   EditorDiagnostics: 'toolEditor',
   PushNotification: 'toolNotification',
   NotebookEdit: 'toolEdit',
-  command: 'toolExec',
-  'capability.call': 'callCapability',
+  Command: 'toolExec',
+  'Capability.Call': 'callCapability',
 } as const;
 
 /**
@@ -26,31 +26,31 @@ const displayMessages = {
  * tool name: the Runtime records such a call under its own name.
  */
 export function toolLabel(definitions: readonly ToolDefinition[], name: string, t: Translate): string {
-  const attributes = definitions.find((definition) => definition.name === name)?.attributes;
-  const displayKey = attributes?.displayKey ?? name;
+  const attributes = definitions.find((definition) => definition.Name === name)?.Attributes;
+  const displayKey = attributes?.DisplayKey ?? name;
   const label = Object.hasOwn(displayMessages, displayKey)
     ? t(displayMessages[displayKey as keyof typeof displayMessages])
     : name;
   // A worker tool that runs as a plain process says so after its name.
-  return attributes?.isolation === 'process' ? t('toolProcessIsolated', { tool: label }) : label;
+  return attributes?.Isolation === 'Process' ? t('toolProcessIsolated', { Tool: label }) : label;
 }
 
 // Arguments that say what a call works on, in the order a summary prefers them.
 const SUBJECTS = [
-  'path',
+  'Path',
   'file_path',
-  'filePath',
-  'command',
-  'pattern',
-  'query',
-  'url',
-  'prompt',
-  'question',
-  'name',
-  'id',
+  'FilePath',
+  'Command',
+  'Pattern',
+  'Query',
+  'Url',
+  'Prompt',
+  'Question',
+  'Name',
+  'Id',
 ];
 // Arguments that name the capability, Agent or Job a call hands its input to.
-const NAMED = ['binding', 'agent', 'kind'];
+const NAMED = ['Binding', 'Agent', 'Kind'];
 
 /** One line naming what a tool call works on, such as the file it reads or the command it runs. */
 export function toolSubject(args: unknown): string | undefined {
@@ -61,15 +61,15 @@ export function toolSubject(args: unknown): string | undefined {
     return typeof value === 'string' && value.trim() ? value : undefined;
   };
   const first = (names: readonly string[]) => names.map(filled).find((value) => value !== undefined);
-  const program = filled('program');
-  if (program !== undefined && Array.isArray(record.arguments)) {
-    const words = record.arguments.map(String);
+  const program = filled('Program');
+  if (program !== undefined && Array.isArray(record.Arguments)) {
+    const words = record.Arguments.map(String);
     // A shell given a script: the script is what runs.
     return line((words[0] === '-c' || words[0] === '-lc') && words[1] ? words[1] : [program, ...words].join(' '));
   }
   const subject = first(SUBJECTS);
   if (subject !== undefined) return line(subject);
-  const named = [first(NAMED), toolSubject(record.input)].filter((value) => value !== undefined);
+  const named = [first(NAMED), toolSubject(record.Input)].filter((value) => value !== undefined);
   if (named.length) return line(named.join(' · '));
   const any = first(Object.keys(record));
   return any === undefined ? undefined : line(any);

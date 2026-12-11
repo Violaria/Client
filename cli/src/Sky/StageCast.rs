@@ -6,27 +6,27 @@
 use super::*;
 use serde_json::{Value, json};
 
-const FILE: &str = "../web/src/features/stage/cast.json";
+const File: &str = "../web/src/features/stage/cast.json";
 /// The seconds a figure of several shapes shows each of them on the page.
-const SHAPE_SECONDS: f64 = 6.0;
+const ShapeSeconds: f64 = 6.0;
 /// The share of the day's sky in the sky the page shows for the twilight.
-const TWILIGHT_SHARE: f32 = 0.45;
+const TwilightShare: f32 = 0.45;
 /// The size in cells of the sky the rainbow of the page stands in.
-const RAINBOW_SKY: (usize, usize) = (64, 16);
+const RainbowSky: (usize, usize) = (64, 16);
 
 /// The groups of which one member at most is on the stage, each with the
 /// chance that none of it is.
-const SLOTS: [(&[Element], f64); 6] = [
-    (&PERFORMERS, PERFORMER_NONE),
-    (&HALLOWEEN_PERFORMERS, HALLOWEEN_PERFORMER_NONE),
-    (&WONDERS, WONDER_NONE),
-    (&HALLOWEEN_WONDERS, WONDER_NONE),
-    (&LANDMARKS, LANDMARK_NONE),
-    (&COMPANIONS, COMPANION_NONE),
+const Slots: [(&[Element], f64); 6] = [
+    (&PerformerElements, NoPerformerShare),
+    (&HalloweenPerformers, HalloweenPerformerNone),
+    (&Wonders, WonderNone),
+    (&HalloweenWonders, WonderNone),
+    (&Landmarks, LandmarkNone),
+    (&Companions, CompanionNone),
 ];
 /// The lists of figures kept away for which the file states the chances, so
 /// that the page's own reckoning is tested against this one.
-const SAMPLES: [&[Element]; 6] = [
+const Samples: [&[Element]; 6] = [
     &[],
     &[Element::Dragon],
     &[Element::Tree],
@@ -49,181 +49,181 @@ const SAMPLES: [&[Element]; 6] = [
     ],
 ];
 
-fn names(elements: &[Element]) -> Vec<&'static str> {
-    elements.iter().map(|element| element.name()).collect()
+fn Names(Elements: &[Element]) -> Vec<&'static str> {
+    Elements.iter().map(|Element| Element.Name()).collect()
 }
 
 /// The seconds the page shows each drawing of the element; none for a figure of one drawing.
-fn seconds(element: Element) -> Vec<f64> {
-    let count = element.drawings().len();
-    match element {
-        _ if count < 2 => vec![0.0; count],
-        Element::Owl => vec![TWITCH_EVERY * 1.7 - TWITCH_SECONDS, TWITCH_SECONDS],
+fn Seconds(Element: Element) -> Vec<f64> {
+    let Count = Element.Drawings().len();
+    match Element {
+        _ if Count < 2 => vec![0.0; Count],
+        Element::Owl => vec![TwitchEvery * 1.7 - TwitchSeconds, TwitchSeconds],
         Element::Rabbit | Element::EasterRabbit => {
-            vec![TWITCH_EVERY - TWITCH_SECONDS, TWITCH_SECONDS, HOP_SECONDS]
+            vec![TwitchEvery - TwitchSeconds, TwitchSeconds, HopSeconds]
         }
-        Element::Fireworks => vec![FIREWORK_RISE, FIREWORK_CYCLE - FIREWORK_RISE],
-        Element::Windmill => vec![WINDMILL_BEAT; count],
-        element => match element.flight() {
-            Some(flight) => vec![flight.beat; count],
-            None => vec![SHAPE_SECONDS; count],
+        Element::Fireworks => vec![FireworkRise, FireworkCycle - FireworkRise],
+        Element::Windmill => vec![WindmillBeat; Count],
+        Element => match Element.Flight() {
+            Some(Flight) => vec![Flight.Beat; Count],
+            None => vec![ShapeSeconds; Count],
         },
     }
 }
 
 /// The rainbow as a drawing: its bands by quarters of cells, in the digits of the band tones.
-fn rainbow() -> Value {
-    let mut stage = Stage::empty(RAINBOW_SKY.0, RAINBOW_SKY.1);
-    stage.arch(RAINBOW_SKY.0 as f64 / 2.0, stage.radius());
-    let rows: Vec<String> = (0..stage.sky * 2)
-        .map(|row| {
-            (0..stage.columns * 2)
-                .map(|column| {
-                    let cell = stage.rainbow[row / 2 * stage.columns + column / 2];
-                    match cell[row % 2 * 2 + column % 2] {
+fn Rainbow() -> Value {
+    let mut Stage = Stage::Empty(RainbowSky.0, RainbowSky.1);
+    Stage.Arch(RainbowSky.0 as f64 / 2.0, Stage.Radius());
+    let Rows: Vec<String> = (0..Stage.Sky * 2)
+        .map(|Row| {
+            (0..Stage.Columns * 2)
+                .map(|Column| {
+                    let Cell = Stage.Rainbow[Row / 2 * Stage.Columns + Column / 2];
+                    match Cell[Row % 2 * 2 + Column % 2] {
                         0 => '.',
-                        band => char::from(b'0' + band),
+                        Band => char::from(b'0' + Band),
                     }
                 })
                 .collect()
         })
         .collect();
-    let drawn: Vec<&String> = rows
+    let Drawn: Vec<&String> = Rows
         .iter()
-        .skip_while(|row| row.chars().all(|pixel| pixel == '.'))
+        .skip_while(|Row| Row.chars().all(|Pixel| Pixel == '.'))
         .collect();
-    json!({"rows": drawn, "detailed": false, "seconds": 0.0})
+    json!({"Rows": Drawn, "Detailed": false, "Seconds": 0.0})
 }
 
-fn figure(element: Element) -> Value {
-    let slot = SLOTS
+fn Figure(Element: Element) -> Value {
+    let Slot = Slots
         .iter()
-        .find(|(members, _)| members.contains(&element))
-        .map(|(members, none)| json!({"members": names(members), "none": none}));
-    let frames: Vec<Value> = if element == Element::Rainbow {
-        vec![rainbow()]
+        .find(|(Members, _)| Members.contains(&Element))
+        .map(|(Members, Empty)| json!({"Members": Names(Members), "None": Empty}));
+    let Frames: Vec<Value> = if Element == Element::Rainbow {
+        vec![Rainbow()]
     } else {
-        element
-            .drawings()
+        Element
+            .Drawings()
             .iter()
-            .zip(seconds(element))
-            .map(|(drawing, seconds)| {
-                json!({"rows": drawing.rows, "detailed": drawing.detailed, "seconds": seconds})
+            .zip(Seconds(Element))
+            .map(|(Drawing, Seconds)| {
+                json!({"Rows": Drawing.Rows, "Detailed": Drawing.Detailed, "Seconds": Seconds})
             })
             .collect()
     };
     json!({
-        "name": element.name(),
-        "place": element.place(),
-        "motion": element.motion(),
-        "time": element.time(),
-        "group": element.group(),
-        "festival": element.festival().map(Festival::name),
-        "weights": Hours::ALL.map(|hours| element.weight(element.stated(hours))),
-        "slot": slot,
-        "withoutTree": LANDMARKS.contains(&element),
-        "withTree": element == Element::Owl,
-        "frames": frames,
+        "Name": Element.Name(),
+        "Place": Element.Place(),
+        "Motion": Element.Motion(),
+        "Time": Element.Time(),
+        "Group": Element.Group(),
+        "Festival": Element.Festival().map(Festival::Name),
+        "Weights": Hours::All.map(|Hours| Element.Weight(Element.Stated(Hours))),
+        "Slot": Slot,
+        "WithoutTree": Landmarks.contains(&Element),
+        "WithTree": Element == Element::Owl,
+        "Frames": Frames,
     })
 }
 
-fn sample(away: &[Element]) -> Value {
-    let chances: serde_json::Map<String, Value> = Element::ALL
+fn Sample(Away: &[Element]) -> Value {
+    let Chances: serde_json::Map<String, Value> = Element::All
         .into_iter()
-        .map(|element| (element.name().to_owned(), json!(element.chances(away))))
+        .map(|Element| (Element.Name().to_owned(), json!(Element.Chances(Away))))
         .collect();
-    let witch = |festival| {
-        let time = Time {
-            hours: Hours::Night,
-            festivals: Festivals::only(festival),
+    let Witch = |Festival| {
+        let Time = Time {
+            Hours: Hours::Night,
+            Festivals: Festivals::Only(Festival),
             ..Time::default()
         };
-        Element::Witch.chance(time, away)
+        Element::Witch.Chance(Time, Away)
     };
     json!({
-        "without": names(away),
-        "chances": chances,
-        "witch": {"halloween": witch(Festival::Halloween), "walpurgis": witch(Festival::Walpurgis)},
+        "Without": Names(Away),
+        "Chances": Chances,
+        "Witch": {"Halloween": Witch(Festival::Halloween), "Walpurgis": Witch(Festival::Walpurgis)},
     })
 }
 
-fn cast() -> Value {
-    let mut tones: Vec<Value> = TONES
+fn Cast() -> Value {
+    let mut Tones: Vec<Value> = ToneTable
         .iter()
-        .map(|tone| json!({"pixel": char::from(tone.pixel), "colour": tone.colour, "light": tone.light}))
+        .map(|Tone| json!({"Pixel": char::from(Tone.Pixel), "Colour": Tone.Colour, "Light": Tone.Light}))
         .collect();
-    for (band, colour) in BANDS.iter().enumerate() {
-        tones.push(
-            json!({"pixel": char::from(b'1' + band as u8), "colour": colour, "light": false}),
+    for (Band, Colour) in BandColours.iter().enumerate() {
+        Tones.push(
+            json!({"Pixel": char::from(b'1' + Band as u8), "Colour": Colour, "Light": false}),
         );
     }
-    let limits = Limits::default();
+    let Limits = Limits::default();
     json!({
-        "sceneSeconds": SCENE_SECONDS,
-        "limits": {
-            "maxObjects": limits.maxObjects,
-            "emptyPercent": limits.emptyPercent,
-            "mostObjects": MAX_SCENE_OBJECTS,
-            "mostPercent": MAX_PERCENT,
+        "SceneSeconds": SceneSeconds,
+        "Limits": {
+            "MaxObjects": Limits.MaxObjects,
+            "EmptyPercent": Limits.EmptyPercent,
+            "MostObjects": MaxSceneObjects,
+            "MostPercent": MaxPercent,
         },
-        "skies": {
-            "day": DAY_SKY,
-            "twilight": mix(NIGHT_SKY, DAY_SKY, TWILIGHT_SHARE),
-            "night": NIGHT_SKY,
+        "Skies": {
+            "Day": DaySky,
+            "Twilight": Mix(NightSky, DaySky, TwilightShare),
+            "Night": NightSky,
         },
-        "line": LINE,
-        "dimming": {"airShare": AIR_SHARE, "nightShare": NIGHT_SHARE, "lightFrom": LIGHT_FROM},
-        "witch": {
-            "halloween": HALLOWEEN_WITCH_CHANCE,
-            "walpurgis": Element::Witch.weight(Time {
-                festivals: Festivals::only(Festival::Walpurgis),
+        "Line": LineColour,
+        "Dimming": {"AirShare": AirShare, "NightShare": NightShare, "LightFrom": LightFrom},
+        "Witch": {
+            "Halloween": HalloweenWitchChance,
+            "Walpurgis": Element::Witch.Weight(Time {
+                Festivals: Festivals::Only(Festival::Walpurgis),
                 ..Time::default()
             }),
         },
-        "tree": Element::Tree.name(),
-        "tones": tones,
-        "figures": Element::ALL.map(figure),
-        "samples": SAMPLES.map(sample),
+        "Tree": Element::Tree.Name(),
+        "Tones": Tones,
+        "Figures": Element::All.map(Figure),
+        "Samples": Samples.map(Sample),
     })
 }
 
 #[test]
-fn theCastOfTheWebConsoleIsTheCastOfThisSource() {
-    let text = format!("{}\n", serde_json::to_string_pretty(&cast()).unwrap());
+fn TheCastOfTheWebConsoleIsTheCastOfThisSource() {
+    let Text = format!("{}\n", serde_json::to_string_pretty(&Cast()).unwrap());
     if std::env::var_os("ARMILLARY_WRITE_CAST").is_some() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(FILE);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, &text).unwrap();
+        let Path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(File);
+        std::fs::create_dir_all(Path.parent().unwrap()).unwrap();
+        std::fs::write(Path, &Text).unwrap();
         return;
     }
     assert!(
-        include_str!("../../../web/src/features/stage/cast.json").replace("\r\n", "\n") == text,
-        "{FILE} differs from the cast; run this test with ARMILLARY_WRITE_CAST=1"
+        include_str!("../../../web/src/features/stage/cast.json").replace("\r\n", "\n") == Text,
+        "{File} differs from the cast; run this test with ARMILLARY_WRITE_CAST=1"
     );
 }
 
 #[test]
-fn everyPixelOfTheCastHasATone() {
-    let cast = cast();
-    let known: Vec<&str> = cast["tones"]
+fn EveryPixelOfTheCastHasATone() {
+    let Cast = Cast();
+    let Known: Vec<&str> = Cast["Tones"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|tone| tone["pixel"].as_str().unwrap())
+        .map(|Tone| Tone["Pixel"].as_str().unwrap())
         .collect();
-    let figures = cast["figures"].as_array().unwrap();
-    assert_eq!(figures.len(), Element::ALL.len());
-    for figure in figures {
-        let frames = figure["frames"].as_array().unwrap();
-        assert!(!frames.is_empty(), "{} has no drawing", figure["name"]);
-        for frame in frames {
-            for row in frame["rows"].as_array().unwrap() {
-                let row = row.as_str().unwrap();
+    let Figures = Cast["Figures"].as_array().unwrap();
+    assert_eq!(Figures.len(), Element::All.len());
+    for Figure in Figures {
+        let Frames = Figure["Frames"].as_array().unwrap();
+        assert!(!Frames.is_empty(), "{} has no drawing", Figure["Name"]);
+        for Frame in Frames {
+            for Row in Frame["Rows"].as_array().unwrap() {
+                let Row = Row.as_str().unwrap();
                 assert!(
-                    row.chars()
-                        .all(|pixel| pixel == '.' || known.contains(&pixel.to_string().as_str())),
+                    Row.chars()
+                        .all(|Pixel| Pixel == '.' || Known.contains(&Pixel.to_string().as_str())),
                     "{} has a pixel that is no tone",
-                    figure["name"]
+                    Figure["Name"]
                 );
             }
         }

@@ -14,88 +14,89 @@ pub enum TriggerCommand {
     Decide(String, String, TriggerFireDecision),
 }
 impl TriggerCommand {
-    pub(super) async fn remote(self, client: &Transport::Client) -> Result<Value> {
-        let trigger =
-            |operation: Operation, id: &str| operation.endpoint(&[("triggerId", Identifier(id))]);
-        let (endpoint, body, schema, identity) = match self {
+    pub(super) async fn Remote(self, Client: &Transport::Client) -> Result<Value> {
+        let Trigger =
+            |Operation: Operation, Id: &str| Operation.Endpoint(&[("TriggerId", Identifier(Id))]);
+        let (Endpoint, Body, Schema, Identity) = match self {
             Self::List => (
-                Operation::ListTriggers.endpoint(&[])?,
+                Operation::ListTriggers.Endpoint(&[])?,
                 None,
                 "TriggerList",
                 None,
             ),
-            Self::Get(id) => (
-                trigger(Operation::GetTrigger, &id)?,
+            Self::Get(Id) => (
+                Trigger(Operation::GetTrigger, &Id)?,
                 None,
                 "TriggerView",
-                Some(id),
+                Some(Id),
             ),
-            Self::Publish(request) => (
-                Operation::PublishTrigger.endpoint(&[])?,
-                Some(json!(request)),
+            Self::Publish(Request) => (
+                Operation::PublishTrigger.Endpoint(&[])?,
+                Some(json!(Request)),
                 "TriggerView",
-                Some(request.definition.id),
+                Some(Request.Definition.Id),
             ),
-            Self::Preview(request) => (
-                Operation::PreviewTrigger.endpoint(&[])?,
-                Some(json!(request)),
+            Self::Preview(Request) => (
+                Operation::PreviewTrigger.Endpoint(&[])?,
+                Some(json!(Request)),
                 "TriggerPreview",
                 None,
             ),
-            Self::State(id, request) => (
-                trigger(Operation::SetTriggerState, &id)?,
-                Some(json!(request)),
+            Self::State(Id, Request) => (
+                Trigger(Operation::SetTriggerState, &Id)?,
+                Some(json!(Request)),
                 "TriggerView",
-                Some(id),
+                Some(Id),
             ),
-            Self::Event(id, request) => (
-                trigger(Operation::DeliverTriggerEvent, &id)?,
-                Some(json!(request)),
+            Self::Event(Id, Request) => (
+                Trigger(Operation::DeliverTriggerEvent, &Id)?,
+                Some(json!(Request)),
                 "TriggerFireView",
-                Some(id),
+                Some(Id),
             ),
-            Self::History(id, before) => (
-                trigger(Operation::TriggerHistory, &id)?.withOptional("before", before),
+            Self::History(Id, Before) => (
+                Trigger(Operation::TriggerHistory, &Id)?.WithOptional("Before", Before),
                 None,
                 "TriggerHistory",
-                Some(id),
+                Some(Id),
             ),
-            Self::Fire(id, fire) => (
-                Operation::TriggerFire.endpoint(&[
-                    ("triggerId", Identifier(&id)),
-                    ("fireId", Identifier(&fire)),
+            Self::Fire(Id, Fire) => (
+                Operation::TriggerFire.Endpoint(&[
+                    ("TriggerId", Identifier(&Id)),
+                    ("FireId", Identifier(&Fire)),
                 ])?,
                 None,
                 "TriggerFireView",
-                Some(id),
+                Some(Id),
             ),
-            Self::Decide(id, fire, request) => (
-                Operation::DecideTriggerFire.endpoint(&[
-                    ("triggerId", Identifier(&id)),
-                    ("fireId", Identifier(&fire)),
+            Self::Decide(Id, Fire, Request) => (
+                Operation::DecideTriggerFire.Endpoint(&[
+                    ("TriggerId", Identifier(&Id)),
+                    ("FireId", Identifier(&Fire)),
                 ])?,
-                Some(json!(request)),
+                Some(json!(Request)),
                 "TriggerFireView",
-                Some(id),
+                Some(Id),
             ),
         };
-        let value = client.json(&endpoint, body, None, None).await?;
-        ValidateDocument(schema, &value).map_err(|error| Failure::new("protocol.invalid", error))?;
-        if let Some(id) = identity {
-            let valid = match schema {
-                "TriggerView" => value["definition"]["id"] == id,
-                "TriggerHistory" => value["items"]
+        let Value = Client.Json(&Endpoint, Body, None, None).await?;
+        ValidateDocument(Schema, &Value)
+            .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+        if let Some(Id) = Identity {
+            let Valid = match Schema {
+                "TriggerView" => Value["Definition"]["Id"] == Id,
+                "TriggerHistory" => Value["Items"]
                     .as_array()
-                    .is_some_and(|items| items.iter().all(|item| item["triggerId"] == id)),
-                _ => value["triggerId"] == id,
+                    .is_some_and(|Items| Items.iter().all(|Item| Item["TriggerId"] == Id)),
+                _ => Value["TriggerId"] == Id,
             };
-            if !valid {
-                return Err(Failure::new(
-                    "protocol.identity",
+            if !Valid {
+                return Err(Failure::New(
+                    "Protocol.Identity",
                     "Trigger response belongs to another definition",
                 ));
             }
         }
-        Ok(value)
+        Ok(Value)
     }
 }

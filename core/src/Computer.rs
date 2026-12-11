@@ -1,7 +1,7 @@
 //! This computer as the place Sessions work in: the folders its operator
 //! allowed, and the connection that runs the calls of a Host in them.
 use crate::{
-    Profile::{ConfigHome as configHome, StateHome as stateHome},
+    Profile::{ConfigHome, StateHome},
     Registry::{Operation, PathValue::Identifier},
     Transport::{Client, Failure, FrameDecoder, Result},
 };
@@ -25,105 +25,107 @@ use tokio::{
 };
 
 /// Between two signs of life.
-const BEAT: Duration = Duration::from_secs(30);
+const BeatInterval: Duration = Duration::from_secs(30);
 /// Between two attempts to connect, or to look whether another process is connected.
-const RETRY: Duration = Duration::from_secs(3);
+const Retry: Duration = Duration::from_secs(3);
 /// How long an answer is offered to a Host that cannot be reached.
-const ANSWER: Duration = Duration::from_secs(300);
+const Answer: Duration = Duration::from_secs(300);
 
-fn fault(error: impl std::fmt::Display) -> Failure {
-    Failure::new("file.state", error.to_string())
+fn Fault(Error: impl std::fmt::Display) -> Failure {
+    Failure::New("File.State", Error.to_string())
 }
 
 /// What this computer keeps about itself.
 #[derive(Serialize, Deserialize)]
 struct ComputerProfile {
     #[serde(alias = "id")]
+    #[serde(rename = "Id")]
     Id: String,
     /// The folders in which Sessions may read, write and run commands.
     #[serde(default, alias = "folders")]
+    #[serde(rename = "Folders")]
     Folders: Vec<String>,
 }
 /// Serialize first registration and allowlist updates across CLI and desktop processes.
 fn WithProfile<T>(
-    state: &Path,
-    operation: impl FnOnce(&mut ComputerProfile) -> (T, bool),
+    State: &Path,
+    Operation: impl FnOnce(&mut ComputerProfile) -> (T, bool),
 ) -> Result<T> {
-    std::fs::create_dir_all(state).map_err(fault)?;
-    let guard = std::fs::File::options()
+    std::fs::create_dir_all(State).map_err(Fault)?;
+    let Guard = std::fs::File::options()
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
-        .open(state.join("ComputerProfile.lock"))
-        .map_err(fault)?;
-    guard.lock().map_err(fault)?;
-    let path = state.join("computer.json");
-    let (mut record, created) = match std::fs::read(&path) {
-        Ok(bytes) => (serde_json::from_slice(&bytes).map_err(fault)?, false),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => (
+        .open(State.join("ComputerProfile.lock"))
+        .map_err(Fault)?;
+    Guard.lock().map_err(Fault)?;
+    let Path = State.join("computer.json");
+    let (mut Record, Created) = match std::fs::read(&Path) {
+        Ok(Bytes) => (serde_json::from_slice(&Bytes).map_err(Fault)?, false),
+        Err(Error) if Error.kind() == std::io::ErrorKind::NotFound => (
             ComputerProfile {
                 Id: uuid::Uuid::new_v4().to_string(),
                 Folders: Vec::new(),
             },
             true,
         ),
-        Err(error) => return Err(fault(error)),
+        Err(Error) => return Err(Fault(Error)),
     };
-    let (result, changed) = operation(&mut record);
-    if created || changed {
-        crate::Durable::ReplaceFile(&path, &serde_json::to_vec_pretty(&record).map_err(fault)?)
-            .map_err(fault)?;
+    let (Result, Changed) = Operation(&mut Record);
+    if Created || Changed {
+        crate::Durable::ReplaceFile(&Path, &serde_json::to_vec_pretty(&Record).map_err(Fault)?)
+            .map_err(Fault)?;
     }
-    Ok(result)
+    Ok(Result)
 }
 pub fn Identity() -> Result<String> {
-    WithProfile(&stateHome()?, |record| (record.Id.clone(), false))
+    WithProfile(&StateHome()?, |Record| (Record.Id.clone(), false))
 }
-pub fn IsAllowed(path: &str) -> Result<bool> {
-    AllowedInProfile(&stateHome()?, path)
+pub fn IsAllowed(Path: &str) -> Result<bool> {
+    AllowedInProfile(&StateHome()?, Path)
 }
-fn AllowedInProfile(State: &Path, path: &str) -> Result<bool> {
-    WithProfile(State, |record| {
-        (record.Folders.iter().any(|folder| folder == path), false)
+fn AllowedInProfile(State: &Path, Path: &str) -> Result<bool> {
+    WithProfile(State, |Record| {
+        (Record.Folders.iter().any(|Folder| Folder == Path), false)
     })
 }
-pub fn Allow(path: &str) -> Result<()> {
-    WithProfile(&stateHome()?, |record| {
-        let changed = !record.Folders.iter().any(|folder| folder == path);
-        if changed {
-            record.Folders.push(path.into());
+pub fn Allow(Path: &str) -> Result<()> {
+    WithProfile(&StateHome()?, |Record| {
+        let Changed = !Record.Folders.iter().any(|Folder| Folder == Path);
+        if Changed {
+            Record.Folders.push(Path.into());
         }
-        ((), changed)
+        ((), Changed)
     })
 }
 /// The path of the directory this process was started in, unless that is the
 /// home directory or the root of a file system.
 pub fn CurrentFolder() -> Result<Option<String>> {
-    let current = std::env::current_dir().map_err(fault)?;
-    let path = Folder::open(&current).map_err(fault)?.path();
-    let home = ["HOME", "USERPROFILE"].into_iter().any(|name| {
-        std::env::var_os(name)
-            .and_then(|home| Folder::open(Path::new(&home)).ok())
-            .is_some_and(|home| home.path() == path)
+    let Current = std::env::current_dir().map_err(Fault)?;
+    let Path = Folder::Open(&Current).map_err(Fault)?.Path();
+    let Home = ["HOME", "USERPROFILE"].into_iter().any(|Name| {
+        std::env::var_os(Name)
+            .and_then(|Home| Folder::Open(Path::new(&Home)).ok())
+            .is_some_and(|Home| Home.Path() == Path)
     });
-    let root = Path::new(&path).parent().is_none();
-    Ok((!home && !root).then_some(path))
+    let Root = Path::new(&Path).parent().is_none();
+    Ok((!Home && !Root).then_some(Path))
 }
-fn name() -> String {
-    let named = if cfg!(windows) {
+fn Name() -> String {
+    let Named = if cfg!(windows) {
         std::env::var("COMPUTERNAME").ok()
     } else {
         std::fs::read_to_string("/etc/hostname")
             .ok()
             .or_else(|| std::env::var("HOSTNAME").ok())
     };
-    named
-        .map(|name| name.trim().to_owned())
-        .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| "computer".into())
+    Named
+        .map(|Name| Name.trim().to_owned())
+        .filter(|Name| !Name.is_empty())
+        .unwrap_or_else(|| "Computer".into())
 }
-const PLATFORM: ComputerPlatform = if cfg!(windows) {
+const Platform: ComputerPlatform = if cfg!(windows) {
     ComputerPlatform::Windows
 } else if cfg!(target_os = "macos") {
     ComputerPlatform::Macos
@@ -132,16 +134,16 @@ const PLATFORM: ComputerPlatform = if cfg!(windows) {
 };
 
 /// Tells the Host of this computer.
-async fn announce(client: &Client, id: &str) -> Result<()> {
-    let request = ComputerConnect {
-        id: id.into(),
-        name: name(),
-        platform: PLATFORM,
+async fn Announce(Client: &Client, Id: &str) -> Result<()> {
+    let Request = ComputerConnect {
+        Id: Id.into(),
+        Name: Name(),
+        Platform: Platform,
     };
-    client
-        .json(
-            &Operation::ConnectComputer.endpoint(&[])?,
-            Some(json!(request)),
+    Client
+        .Json(
+            &Operation::ConnectComputer.Endpoint(&[])?,
+            Some(json!(Request)),
             None,
             None,
         )
@@ -149,32 +151,32 @@ async fn announce(client: &Client, id: &str) -> Result<()> {
     Ok(())
 }
 /// The folder at `path` as the Host knows it.
-pub async fn OpenFolder(client: &Client, path: &str) -> Result<ArmillaryProtocol::Folder> {
-    let id = Identity()?;
-    announce(client, &id).await?;
-    let value = client
-        .json(
-            &Operation::OpenFolder.endpoint(&[("computerId", Identifier(&id))])?,
-            Some(json!({ "path": path })),
+pub async fn OpenFolder(Client: &Client, Path: &str) -> Result<ArmillaryProtocol::Folder> {
+    let Id = Identity()?;
+    Announce(Client, &Id).await?;
+    let Value = Client
+        .Json(
+            &Operation::OpenFolder.Endpoint(&[("ComputerId", Identifier(&Id))])?,
+            Some(json!({ "Path": Path })),
             None,
             None,
         )
         .await?;
-    ValidateDocument("Folder", &value).map_err(|error| Failure::new("protocol.invalid", error))?;
-    crate::Wire::decode(&value)
+    ValidateDocument("Folder", &Value).map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    crate::Wire::Decode(&Value)
 }
-pub async fn ListComputers(client: &Client) -> Result<ComputerList> {
-    let value = client
-        .json(&Operation::ListComputers.endpoint(&[])?, None, None, None)
+pub async fn ListComputers(Client: &Client) -> Result<ComputerList> {
+    let Value = Client
+        .Json(&Operation::ListComputers.Endpoint(&[])?, None, None, None)
         .await?;
-    ValidateDocument("ComputerList", &value)
-        .map_err(|error| Failure::new("protocol.invalid", error))?;
-    crate::Wire::decode(&value)
+    ValidateDocument("ComputerList", &Value)
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    crate::Wire::Decode(&Value)
 }
-pub async fn Forget(client: &Client, id: &str) -> Result<()> {
-    client
-        .json(
-            &Operation::DeleteComputer.endpoint(&[("computerId", Identifier(id))])?,
+pub async fn Forget(Client: &Client, Id: &str) -> Result<()> {
+    Client
+        .Json(
+            &Operation::DeleteComputer.Endpoint(&[("ComputerId", Identifier(Id))])?,
             None,
             None,
             None,
@@ -186,242 +188,243 @@ pub async fn Forget(client: &Client, id: &str) -> Result<()> {
 /// The connection of this computer, kept until this is dropped.
 pub struct Connection {
     /// Whether this computer is connected, by this process or another.
-    pub online: watch::Receiver<bool>,
-    task: JoinHandle<()>,
+    pub Online: watch::Receiver<bool>,
+    Task: JoinHandle<()>,
 }
 impl Drop for Connection {
     fn drop(&mut self) {
-        self.task.abort();
+        self.Task.abort();
     }
 }
-pub fn Connect(client: Client, server: &str) -> Result<Connection> {
-    let id = Identity()?;
-    let state = stateHome()?;
-    let config = configHome()?;
-    let lock = state.join(format!(
+pub fn Connect(Client: Client, Server: &str) -> Result<Connection> {
+    let Id = Identity()?;
+    let State = StateHome()?;
+    let Config = ConfigHome()?;
+    let Lock = State.join(format!(
         "computer-{:.16}.lock",
-        format!("{:x}", sha2::Sha256::digest(server.as_bytes()))
+        format!("{:x}", sha2::Sha256::digest(Server.as_bytes()))
     ));
-    let ledger = Arc::new(Ledger::open(&state).map_err(fault)?);
-    let (told, online) = watch::channel(false);
-    let task = tokio::spawn(async move {
-        let worker = Arc::new(Worker {
-            client,
-            id,
-            ledger,
-            config,
-            state,
-            running: Mutex::default(),
+    let Ledger = Arc::new(Ledger::Open(&State).map_err(Fault)?);
+    let (Told, Online) = watch::channel(false);
+    let Task = tokio::spawn(async move {
+        let Worker = Arc::new(Worker {
+            Client,
+            Id,
+            Ledger,
+            Config,
+            State,
+            Running: Mutex::default(),
         });
         loop {
-            if let Some(_lease) = lease(&lock) {
+            if let Some(_Lease) = Lease(&Lock) {
                 // This process connects from here on.
                 loop {
                     // A connection that ended is made again.
-                    let _ = worker.serve(&told).await;
-                    told.send_replace(false);
-                    tokio::time::sleep(RETRY).await;
+                    let _ = Worker.Serve(&Told).await;
+                    Told.send_replace(false);
+                    tokio::time::sleep(Retry).await;
                 }
             }
             // Another process of this computer holds the connection.
-            let connected = ListComputers(&worker.client).await.is_ok_and(|list| {
-                list.items
+            let Connected = ListComputers(&Worker.Client).await.is_ok_and(|List| {
+                List.Items
                     .iter()
-                    .any(|computer| computer.id == worker.id && computer.online)
+                    .any(|Computer| Computer.Id == Worker.Id && Computer.Online)
             });
-            told.send_replace(connected);
-            tokio::time::sleep(RETRY).await;
+            Told.send_replace(Connected);
+            tokio::time::sleep(Retry).await;
         }
     });
-    Ok(Connection { online, task })
+    Ok(Connection { Online, Task })
 }
 /// The right of one process to connect this computer.
-fn lease(path: &Path) -> Option<std::fs::File> {
-    let file = std::fs::OpenOptions::new()
+fn Lease(Path: &Path) -> Option<std::fs::File> {
+    let File = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
-        .open(path)
+        .open(Path)
         .ok()?;
-    file.try_lock().ok()?;
-    Some(file)
+    File.try_lock().ok()?;
+    Some(File)
 }
 
 struct Worker {
-    client: Client,
-    id: String,
-    ledger: Arc<Ledger>,
+    Client: Client,
+    Id: String,
+    Ledger: Arc<Ledger>,
     /// Where the operator's own skills are.
-    config: PathBuf,
+    Config: PathBuf,
     /// Where what file changes replaced is kept.
-    state: PathBuf,
+    State: PathBuf,
     /// The calls that are running, by ID.
-    running: Mutex<HashMap<String, Arc<Notify>>>,
+    Running: Mutex<HashMap<String, Arc<Notify>>>,
 }
 impl Worker {
-    fn running(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<Notify>>> {
-        self.running.lock().unwrap_or_else(PoisonError::into_inner)
+    fn Running(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<Notify>>> {
+        self.Running.lock().unwrap_or_else(PoisonError::into_inner)
     }
     /// Holds one stream of calls until it ends.
-    async fn serve(self: &Arc<Self>, online: &watch::Sender<bool>) -> Result<()> {
-        announce(&self.client, &self.id).await?;
-        let mut stream = self.client.computerCalls(&self.id).await?;
-        online.send_replace(true);
-        let idle = Duration::from_millis(LimitEventIdleMilliseconds);
-        let mut decoder = FrameDecoder::default();
-        let mut beat = tokio::time::interval_at(tokio::time::Instant::now() + BEAT, BEAT);
+    async fn Serve(self: &Arc<Self>, Online: &watch::Sender<bool>) -> Result<()> {
+        Announce(&self.Client, &self.Id).await?;
+        let mut Stream = self.Client.ComputerCalls(&self.Id).await?;
+        Online.send_replace(true);
+        let Idle = Duration::from_millis(LimitEventIdleMilliseconds);
+        let mut Decoder = FrameDecoder::default();
+        let mut Beat =
+            tokio::time::interval_at(tokio::time::Instant::now() + BeatInterval, BeatInterval);
         loop {
             tokio::select! {
-                chunk = tokio::time::timeout(idle, stream.chunk()) => {
-                    let chunk = chunk
-                        .map_err(|_| Failure::new("connection.idle", "The stream is silent"))?
-                        .map_err(|error| Failure::new("connection.stream", error.to_string()))?;
-                    let Some(chunk) = chunk else {
+                Chunk = tokio::time::timeout(Idle, Stream.chunk()) => {
+                    let Chunk = Chunk
+                        .map_err(|_| Failure::New("Connection.Idle", "The stream is silent"))?
+                        .map_err(|Error| Failure::New("Connection.Stream", Error.to_string()))?;
+                    let Some(Chunk) = Chunk else {
                         return Ok(());
                     };
-                    for frame in decoder.push(&chunk)? {
-                        ValidateDocument("ComputerCall", &frame.data)
-                            .map_err(|error| Failure::new("protocol.invalid", error))?;
-                        self.receive(crate::Wire::decode(&frame.data)?);
+                    for Frame in Decoder.Push(&Chunk)? {
+                        ValidateDocument("ComputerCall", &Frame.Data)
+                            .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+                        self.Receive(crate::Wire::Decode(&Frame.Data)?);
                     }
                 }
-                _ = beat.tick() => {
-                    let worker = self.clone();
+                _ = Beat.tick() => {
+                    let Worker = self.clone();
                     tokio::spawn(async move {
                         // A Host that did not hear this ends the stream.
-                        let _ = announce(&worker.client, &worker.id).await;
+                        let _ = Announce(&Worker.Client, &Worker.Id).await;
                     });
                 }
             }
         }
     }
-    fn receive(self: &Arc<Self>, call: ComputerCall) {
-        let mut running = self.running();
-        if call.kind == ComputerCallKind::Cancel {
-            if let Some(cancel) = running.get(&call.id) {
-                cancel.notify_one();
+    fn Receive(self: &Arc<Self>, Call: ComputerCall) {
+        let mut Running = self.Running();
+        if Call.Kind == ComputerCallKind::Cancel {
+            if let Some(Cancel) = Running.get(&Call.Id) {
+                Cancel.notify_one();
             }
             return;
         }
         // A call that is sent again while it runs is answered once.
-        if running.contains_key(&call.id) {
+        if Running.contains_key(&Call.Id) {
             return;
         }
-        let cancel = Arc::new(Notify::new());
-        running.insert(call.id.clone(), cancel.clone());
-        drop(running);
-        let worker = self.clone();
+        let Cancel = Arc::new(Notify::new());
+        Running.insert(Call.Id.clone(), Cancel.clone());
+        drop(Running);
+        let Worker = self.clone();
         tokio::spawn(async move {
-            let id = call.id.clone();
-            let reply = worker.perform(call, cancel).await;
-            worker.answer(&id, &reply).await;
-            worker.running().remove(&id);
+            let Id = Call.Id.clone();
+            let Reply = Worker.Perform(Call, Cancel).await;
+            Worker.Answer(&Id, &Reply).await;
+            Worker.Running().remove(&Id);
         });
     }
-    async fn perform(&self, request: ComputerCall, cancel: Arc<Notify>) -> ComputerReply {
-        let refuse = |code: &str, message: String| {
-            FolderWorkspace::reply(Err(FolderWorkspace::fault(code, message)))
+    async fn Perform(&self, Request: ComputerCall, Cancel: Arc<Notify>) -> ComputerReply {
+        let Refuse = |Code: &str, Message: String| {
+            FolderWorkspace::Reply(Err(FolderWorkspace::Fault(Code, Message)))
         };
-        let Some(path) = request.path else {
-            return refuse("request.invalid", "The call names no folder".into());
+        let Some(Path) = Request.Path else {
+            return Refuse("Request.Invalid", "The call names no folder".into());
         };
-        match AllowedInProfile(&self.state, &path) {
+        match AllowedInProfile(&self.State, &Path) {
             Ok(true) => {}
             Ok(false) => {
-                return refuse(
-                    "workspace.folder",
-                    format!("The operator of this computer has not allowed Sessions in {path}"),
+                return Refuse(
+                    "Workspace.Folder",
+                    format!("The operator of this computer has not allowed Sessions in {Path}"),
                 );
             }
-            Err(error) => return refuse(&error.code, error.details),
+            Err(Error) => return Refuse(&Error.Code, Error.Details),
         }
-        if request.kind == ComputerCallKind::Describe {
-            let config = self.config.clone();
-            let described = tokio::task::spawn_blocking(move || {
-                FolderWorkspace::context(Path::new(&path), &config)
+        if Request.Kind == ComputerCallKind::Describe {
+            let Config = self.Config.clone();
+            let Described = tokio::task::spawn_blocking(move || {
+                FolderWorkspace::Context(Path::new(&Path), &Config)
             });
-            return match described.await {
-                Ok(Ok(context)) => ComputerReply {
-                    context: Some(context),
-                    preview: None,
-                    result: None,
-                    fault: None,
+            return match Described.await {
+                Ok(Ok(Context)) => ComputerReply {
+                    Context: Some(Context),
+                    Preview: None,
+                    Result: None,
+                    Fault: None,
                 },
-                Ok(Err(error)) => refuse("workspace.missing", error.to_string()),
-                Err(error) => refuse("tool.join", error.to_string()),
+                Ok(Err(Error)) => Refuse("Workspace.Missing", Error.to_string()),
+                Err(Error) => Refuse("Tool.Join", Error.to_string()),
             };
         }
-        let Some(call) = request.call else {
-            return refuse("request.invalid", "The call names no tool".into());
+        let Some(Call) = Request.Call else {
+            return Refuse("Request.Invalid", "The call names no tool".into());
         };
-        let folder = match Folder::open(Path::new(&path)) {
-            Ok(folder) => Arc::new(folder.keeping(&self.state)),
-            Err(error) => return refuse("workspace.missing", error.to_string()),
+        let Folder = match Folder::Open(Path::new(&Path)) {
+            Ok(Folder) => Arc::new(Folder.Keeping(&self.State)),
+            Err(Error) => return Refuse("Workspace.Missing", Error.to_string()),
         };
-        if request.kind == ComputerCallKind::Prepare {
-            return match tokio::task::spawn_blocking(move || folder.prepare(&call)).await {
-                Ok(Ok(preview)) => ComputerReply {
-                    context: None,
-                    preview: Some(preview),
-                    result: None,
-                    fault: None,
+        if Request.Kind == ComputerCallKind::Prepare {
+            return match tokio::task::spawn_blocking(move || Folder.Prepare(&Call)).await {
+                Ok(Ok(Preview)) => ComputerReply {
+                    Context: None,
+                    Preview: Some(Preview),
+                    Result: None,
+                    Fault: None,
                 },
-                Ok(Err(fault)) => FolderWorkspace::reply(Err(fault)),
-                Err(error) => refuse("tool.join", error.to_string()),
+                Ok(Err(Fault)) => FolderWorkspace::Reply(Err(Fault)),
+                Err(Error) => Refuse("Tool.Join", Error.to_string()),
             };
         }
-        if call.name == "EditorDiagnostics" {
-            let outcome = crate::EditorBridge::diagnostics(Path::new(&path), &call.arguments).await;
-            return FolderWorkspace::reply(
-                outcome
-                    .map(|content| FolderWorkspace::answer(&call, content))
-                    .map_err(|error| FolderWorkspace::fault("editor.unavailable", error.details)),
+        if Call.Name == "EditorDiagnostics" {
+            let Outcome = crate::EditorBridge::Diagnostics(Path::new(&Path), &Call.Arguments).await;
+            return FolderWorkspace::Reply(
+                Outcome
+                    .map(|Content| FolderWorkspace::Answer(&Call, Content))
+                    .map_err(|Error| FolderWorkspace::Fault("Editor.Unavailable", Error.Details)),
             );
         }
-        let changes = request.preview.is_some();
-        if changes {
-            match self.ledger.begin(&request.id) {
+        let Changes = Request.Preview.is_some();
+        if Changes {
+            match self.Ledger.Begin(&Request.Id) {
                 Ok(Entry::Begun) => {}
-                Ok(Entry::Known(reply)) => return *reply,
-                Err(error) => return refuse("file.state", error.to_string()),
+                Ok(Entry::Known(Reply)) => return *Reply,
+                Err(Error) => return Refuse("File.State", Error.to_string()),
             }
         }
-        let reply = folder
-            .invoke(
-                call,
-                request.preview,
-                async move { cancel.notified().await },
+        let Reply = Folder
+            .Invoke(
+                Call,
+                Request.Preview,
+                async move { Cancel.notified().await },
             )
             .await;
-        if changes && let Err(error) = self.ledger.finish(&request.id, &reply) {
-            let mut Fault = FolderWorkspace::fault("tool.effectUnknown", error.to_string());
-            Fault.unknown = Some(true);
-            return FolderWorkspace::reply(Err(Fault));
+        if Changes && let Err(Error) = self.Ledger.Finish(&Request.Id, &Reply) {
+            let mut Fault = FolderWorkspace::Fault("Tool.EffectUnknown", Error.to_string());
+            Fault.Unknown = Some(true);
+            return FolderWorkspace::Reply(Err(Fault));
         }
-        reply
+        Reply
     }
-    async fn answer(&self, id: &str, reply: &ComputerReply) {
-        let send = async {
+    async fn Answer(&self, Id: &str, Reply: &ComputerReply) {
+        let Send = async {
             loop {
-                let endpoint = Operation::ReplyComputerCall.endpoint(&[
-                    ("computerId", Identifier(&self.id)),
-                    ("callId", Identifier(id)),
+                let Endpoint = Operation::ReplyComputerCall.Endpoint(&[
+                    ("ComputerId", Identifier(&self.Id)),
+                    ("CallId", Identifier(Id)),
                 ]);
-                let Ok(endpoint) = endpoint else { return };
+                let Ok(Endpoint) = Endpoint else { return };
                 match self
-                    .client
-                    .json(&endpoint, Some(json!(reply)), None, None)
+                    .Client
+                    .Json(&Endpoint, Some(json!(Reply)), None, None)
                     .await
                 {
-                    Err(error) if error.disconnected() => tokio::time::sleep(RETRY).await,
+                    Err(Error) if Error.Disconnected() => tokio::time::sleep(Retry).await,
                     // Delivered, or the Host no longer waits for it.
                     _ => return,
                 }
             }
         };
         // A Host that comes back later asks again.
-        let _ = tokio::time::timeout(ANSWER, send).await;
+        let _ = tokio::time::timeout(Answer, Send).await;
     }
 }
 
@@ -436,32 +439,44 @@ mod Tests {
         WithProfile(Profile.path(), |Record| {
             Record.Folders.push(PathName.to_owned());
             ((), true)
-        }).unwrap();
+        })
+        .unwrap();
         let OpenWorker = || Worker {
-            client: Client::withKey("http://127.0.0.1:1", "fixture").unwrap(),
-            id: "folder-test".into(),
-            ledger: Arc::new(Ledger::open(Profile.path()).unwrap()),
-            config: Profile.path().to_owned(),
-            state: Profile.path().to_owned(),
-            running: Mutex::default(),
+            Client: Client::WithKey("http://127.0.0.1:1", "Fixture").unwrap(),
+            Id: "folder-test".into(),
+            Ledger: Arc::new(Ledger::Open(Profile.path()).unwrap()),
+            Config: Profile.path().to_owned(),
+            State: Profile.path().to_owned(),
+            Running: Mutex::default(),
         };
         let mut Request: ComputerCall = serde_json::from_value(serde_json::json!({
-            "id": "accepted-write", "kind": "prepare", "path": PathName,
-            "call": {"id": "tool-call", "name": "Write", "arguments": {
-                "path": "accepted.txt", "expectedVersion": "missing", "content": "approved"
+            "Id": "accepted-write", "Kind": "Prepare", "Path": PathName,
+            "Call": {"Id": "tool-call", "Name": "Write", "Arguments": {
+                "Path": "accepted.txt", "ExpectedVersion": "missing", "Content": "Approved"
             }}
-        })).unwrap();
+        }))
+        .unwrap();
         let Worker = OpenWorker();
-        let Preview = Worker.perform(Request.clone(), Arc::new(Notify::new())).await;
-        Request.preview = Some(Preview.preview.expect("file preview"));
-        Request.kind = ComputerCallKind::Invoke;
-        let First = Worker.perform(Request.clone(), Arc::new(Notify::new())).await;
-        assert!(First.result.as_ref().is_some_and(|Result| !Result.isError), "{First:?}");
+        let Preview = Worker
+            .Perform(Request.clone(), Arc::new(Notify::new()))
+            .await;
+        Request.Preview = Some(Preview.Preview.expect("file preview"));
+        Request.Kind = ComputerCallKind::Invoke;
+        let First = Worker
+            .Perform(Request.clone(), Arc::new(Notify::new()))
+            .await;
+        assert!(
+            First.Result.as_ref().is_some_and(|Result| !Result.IsError),
+            "{First:?}"
+        );
         drop(Worker);
         let FileName = Workspace.path().join("accepted.txt");
-        assert_eq!(std::fs::read_to_string(&FileName).unwrap(), "approved");
+        assert_eq!(std::fs::read_to_string(&FileName).unwrap(), "Approved");
         std::fs::write(&FileName, "later change").unwrap();
-        assert_eq!(OpenWorker().perform(Request, Arc::new(Notify::new())).await, First);
+        assert_eq!(
+            OpenWorker().Perform(Request, Arc::new(Notify::new())).await,
+            First
+        );
         assert_eq!(std::fs::read_to_string(FileName).unwrap(), "later change");
     }
 
@@ -492,7 +507,7 @@ mod Tests {
         assert_eq!(Saved["Id"], "OldPc");
         assert_eq!(Saved["Folders"][0], "Mixed/Folder");
         assert_eq!(Saved["Folders"].as_array().unwrap().len(), 5);
-        assert!(Saved.get("id").is_none());
+        assert!(Saved.get("Id").is_none());
         std::fs::write(&PathName, br#"{"Id":"a","id":"b","Folders":[]}"#).unwrap();
         assert!(WithProfile(State.path(), |_| ((), false)).is_err());
     }

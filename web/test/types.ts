@@ -8,19 +8,19 @@ import type { Command, Kind as GatewayKind } from '../src/features/gateway/clien
 
 const host = { features: [] };
 
-route('listSessions');
-route('getJob', { sessionId: 's', jobId: 'j' });
-route('listJobs', { sessionId: 's' }, { before: '1' });
+route('ListSessions');
+route('GetJob', { SessionId: 's', JobId: 'j' });
+route('ListJobs', { SessionId: 's' }, { Before: '1' });
 // @ts-expect-error an unregistered operation
 route('listEverything');
 // @ts-expect-error a path parameter is missing
-route('getJob', { sessionId: 's' });
+route('GetJob', { SessionId: 's' });
 // @ts-expect-error path parameters are required
-route('getJob');
+route('GetJob');
 // @ts-expect-error a parameter the path does not hold
-route('getJob', { sessionId: 's', jobId: 'j', runId: 'r' });
+route('GetJob', { SessionId: 's', JobId: 'j', runId: 'r' });
 
-supports(host, 'workflowWaits');
+supports(host, 'WorkflowWaits');
 // @ts-expect-error an unregistered feature
 supports(host, 'workflowWait');
 
@@ -28,13 +28,13 @@ translator(normalize('en'));
 // @ts-expect-error an unregistered language
 translator('fr');
 
-export const registeredKind: Kind = 'recipes';
+export const registeredKind: Kind = 'Recipes';
 // @ts-expect-error an unregistered configuration kind
-export const unregisteredKind: Kind = 'recipe';
+export const unregisteredKind: Kind = 'Recipe';
 
-export const gatewayCommand: Command = { operation: 'configurations/list', input: {} };
+export const gatewayCommand: Command = { operation: 'Configurations/List', input: {} };
 // @ts-expect-error a sub-path the gateway operation table does not hold
 export const unregisteredCommand: Command = { operation: 'configurations/remove', input: {} };
-export const instancePolicies: GatewayKind = 'instancePolicies';
+export const instancePolicies: GatewayKind = 'InstancePolicies';
 // @ts-expect-error an unregistered gateway configuration kind
 export const unregisteredGatewayKind: GatewayKind = 'instancePolicy';

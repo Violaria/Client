@@ -1,11 +1,11 @@
 use super::{
     Controller::{App, Dialog},
-    Editor::{position, rows, visible},
-    Style::{line, paragraph, shown, style},
+    Editor::{Position, Rows, Visible},
+    Style::{Line, Paragraph, Shown, Style},
 };
 use crate::{
     Messages::Message as M,
-    Present::{self, Role, Row, Table, Text, dim, plain, span},
+    Present::{self, Dim, Plain, Role, Row, Span, Table, Text},
     Transport::Result,
 };
 use ArmillaryProtocol::ApprovalMode;
@@ -23,324 +23,324 @@ use std::collections::BTreeSet;
 /// scroll offset.
 #[derive(Default)]
 pub struct Document {
-    text: Text,
-    userRows: BTreeSet<usize>,
-    width: usize,
-    lines: Vec<(Row, bool)>,
-    dirty: bool,
+    Text: Text,
+    UserRows: BTreeSet<usize>,
+    Width: usize,
+    Lines: Vec<(Row, bool)>,
+    Dirty: bool,
 }
 impl Document {
-    pub fn set(&mut self, text: Text) {
-        self.setTranscript(text, BTreeSet::new());
+    pub fn Set(&mut self, Text: Text) {
+        self.SetTranscript(Text, BTreeSet::new());
     }
-    pub(super) fn setTranscript(&mut self, text: Text, userRows: BTreeSet<usize>) {
-        if self.text != text || self.userRows != userRows {
-            self.text = text;
-            self.userRows = userRows;
-            self.dirty = true;
+    pub(super) fn SetTranscript(&mut self, Text: Text, UserRows: BTreeSet<usize>) {
+        if self.Text != Text || self.UserRows != UserRows {
+            self.Text = Text;
+            self.UserRows = UserRows;
+            self.Dirty = true;
         }
     }
     /// Lays the rows out for `width` and returns how many lines were added
     /// at an unchanged width.
-    pub fn reflow(&mut self, width: usize) -> isize {
-        let width = width.max(1);
-        let sameWidth = width == self.width;
-        let before = self.lines.len();
-        if !sameWidth || self.dirty {
-            self.lines.clear();
-            for index in 0..self.text.rows.len() {
-                let user = self.userRows.contains(&index);
+    pub fn Reflow(&mut self, Width: usize) -> isize {
+        let Width = Width.max(1);
+        let SameWidth = Width == self.Width;
+        let Before = self.Lines.len();
+        if !SameWidth || self.Dirty {
+            self.Lines.clear();
+            for Index in 0..self.Text.Rows.len() {
+                let User = self.UserRows.contains(&Index);
                 // Leave room for a full-width character beside the two-column gutter.
-                let gutter = user && width >= 4;
-                let columns = if gutter { width - 2 } else { width };
-                for mut row in self.text.reflowRow(index, columns) {
-                    if gutter {
-                        row.insert(0, dim("▏ "));
+                let Gutter = User && Width >= 4;
+                let Columns = if Gutter { Width - 2 } else { Width };
+                for mut Row in self.Text.ReflowRow(Index, Columns) {
+                    if Gutter {
+                        Row.insert(0, Dim("▏ "));
                     }
-                    self.lines.push((row, user));
+                    self.Lines.push((Row, User));
                 }
             }
-            self.width = width;
-            self.dirty = false;
+            self.Width = Width;
+            self.Dirty = false;
         }
-        if sameWidth {
-            self.lines.len() as isize - before as isize
+        if SameWidth {
+            self.Lines.len() as isize - Before as isize
         } else {
             0
         }
     }
-    pub fn len(&self) -> usize {
-        self.lines.len()
+    pub fn Len(&self) -> usize {
+        self.Lines.len()
     }
-    pub fn isEmpty(&self) -> bool {
-        self.text.rows.is_empty()
+    pub fn IsEmpty(&self) -> bool {
+        self.Text.Rows.is_empty()
     }
-    pub fn window(&self, offset: usize, height: usize) -> Vec<Line<'static>> {
-        self.lines
+    pub fn Window(&self, Offset: usize, Height: usize) -> Vec<Line<'static>> {
+        self.Lines
             .iter()
-            .skip(offset)
-            .take(height)
-            .map(|(row, user)| {
-                if *user {
-                    super::Style::userLine(row, self.width)
+            .skip(Offset)
+            .take(Height)
+            .map(|(Row, User)| {
+                if *User {
+                    super::Style::UserLine(Row, self.Width)
                 } else {
-                    line(row)
+                    Line(Row)
                 }
             })
             .collect()
     }
 }
 /// A screen narrower or lower than this gives a dialog all of it.
-const DIALOG_MARGIN_FROM: (u16, u16) = (50, 14);
+const DialogMarginFrom: (u16, u16) = (50, 14);
 /// The inner width a dialog has at least, when the screen allows it.
-const DIALOG_LEAST: usize = 40;
+const DialogLeast: usize = 40;
 /// The widest a dialog's running text is laid out.
-const PROSE_MOST: usize = 88;
+const ProseMost: usize = 88;
 /// The mark of the selected row of a list, and the room it takes.
-const SELECTED: &str = "› ";
-const UNSELECTED: &str = "  ";
+const SelectedMark: &str = "› ";
+const Unselected: &str = "  ";
 
 /// A bordered box: accent when it has the focus, dim otherwise.
-pub(super) fn frame(title: String, focused: bool) -> Block<'static> {
-    let look = style(if focused { Role::Accent } else { Role::Dim });
+pub(super) fn Frame(Title: String, Focused: bool) -> Block<'static> {
+    let Look = Style(if Focused { Role::Accent } else { Role::Dim });
     Block::default()
-        .style(style(Role::Plain))
+        .style(Style(Role::Plain))
         .title(Line::styled(
-            format!(" {title} "),
-            look.add_modifier(Modifier::BOLD),
+            format!(" {Title} "),
+            Look.add_modifier(Modifier::BOLD),
         ))
         .borders(Borders::ALL)
-        .border_style(look)
+        .border_style(Look)
 }
-pub(super) fn panel(title: String) -> Block<'static> {
-    frame(title, true)
+pub(super) fn Panel(Title: String) -> Block<'static> {
+    Frame(Title, true)
 }
-pub(super) fn safe(value: impl AsRef<str>) -> String {
-    visible(value.as_ref())
+pub(super) fn Safe(Value: impl AsRef<str>) -> String {
+    Visible(Value.as_ref())
 }
 /// The first screen line: the product, the state of the active Run, the
 /// workspace and worktree of the selected Session, and the Host at the end.
-fn header(app: &App, width: usize) -> Line<'static> {
-    let locale = &app.locale;
-    let active = app.activeRun();
-    let glyph = if active.is_some() {
-        ["✦", "☾", "✦", "☽"][(app.tick / 3 % 4) as usize]
+fn Header(App: &App, Width: usize) -> Line<'static> {
+    let Locale = &App.Locale;
+    let Active = App.ActiveRun();
+    let Glyph = if Active.is_some() {
+        ["✦", "☾", "✦", "☽"][(App.Tick / 3 % 4) as usize]
     } else {
         "✦"
     };
-    let mut row = vec![
-        span(format!("{glyph} Armillary CLI"), Role::Accent),
-        plain("  "),
+    let mut Row = vec![
+        Span(format!("{Glyph} Armillary CLI"), Role::Accent),
+        Plain("  "),
     ];
     // A Session without an active Run is idle.
-    match active.and_then(|run| run["state"].as_str()) {
-        Some(code) => row.extend(Present::state(locale, code)),
-        None => row.push(dim(locale.t(M::TuiIdle))),
+    match Active.and_then(|Run| Run["State"].as_str()) {
+        Some(Code) => Row.extend(Present::State(Locale, Code)),
+        None => Row.push(Dim(Locale.T(M::TuiIdle))),
     }
     // No snapshot is loaded until a Session is selected.
-    if let Some(session) = app.snapshot().map(|snapshot| &snapshot["session"]) {
-        if let Some(name) = session["name"].as_str() {
-            row.extend([dim(" · "), shown(name, Role::Strong)]);
+    if let Some(Session) = App.Snapshot().map(|Snapshot| &Snapshot["Session"]) {
+        if let Some(Name) = Session["Name"].as_str() {
+            Row.extend([Dim(" · "), Shown(Name, Role::Strong)]);
         }
-        if let Ok(place) = crate::Views::place(session) {
-            row.extend([dim(" · "), shown(place, Role::Plain)]);
+        if let Ok(Place) = crate::Views::Place(Session) {
+            Row.extend([Dim(" · "), Shown(Place, Role::Plain)]);
         }
-        if app.folderOffline(session) {
-            row.extend([dim(" · "), span(locale.t(M::ComputerOffline), Role::Warn)]);
+        if App.FolderOffline(Session) {
+            Row.extend([Dim(" · "), Span(Locale.T(M::ComputerOffline), Role::Warn)]);
         }
-        if let Some(worktree) = session.get("worktree") {
-            row.extend([
-                dim(" · "),
-                shown(crate::Wire::optionalText(worktree, "name"), Role::Plain),
-                shown(
-                    format!(" · {}", crate::Wire::optionalText(worktree, "branch")),
+        if let Some(Worktree) = Session.get("Worktree") {
+            Row.extend([
+                Dim(" · "),
+                Shown(crate::Wire::OptionalText(Worktree, "Name"), Role::Plain),
+                Shown(
+                    format!(" · {}", crate::Wire::OptionalText(Worktree, "Branch")),
                     Role::Dim,
                 ),
             ]);
         }
     }
     // Tuned controls mark the Session; their values are in the settings dialog.
-    let tuned = app
-        .snapshot()
-        .and_then(|snapshot| snapshot["settings"]["controls"].as_object())
-        .map_or(0, |controls| controls.len());
-    if tuned > 0 {
-        row.extend([
-            dim(" · "),
-            span(
-                locale.t(M::SettingsTunedCount {
-                    count: tuned as u64,
+    let Tuned = App
+        .Snapshot()
+        .and_then(|Snapshot| Snapshot["Settings"]["Controls"].as_object())
+        .map_or(0, |Controls| Controls.len());
+    if Tuned > 0 {
+        Row.extend([
+            Dim(" · "),
+            Span(
+                Locale.T(M::SettingsTunedCount {
+                    Count: Tuned as u64,
                 }),
                 Role::Accent,
             ),
         ]);
     }
-    if app
-        .snapshot()
-        .is_some_and(|snapshot| snapshot["session"]["anonymous"] == true)
+    if App
+        .Snapshot()
+        .is_some_and(|Snapshot| Snapshot["Session"]["Anonymous"] == true)
     {
-        row.extend([dim(" · "), span(locale.t(M::AnonymousSession), Role::Warn)]);
+        Row.extend([Dim(" · "), Span(Locale.T(M::AnonymousSession), Role::Warn)]);
     }
-    let mode = match app.approvalMode() {
+    let Mode = match App.ApprovalMode() {
         ApprovalMode::Ask => None,
         ApprovalMode::Auto => Some((M::ApprovalModeAuto, Role::Warn)),
         ApprovalMode::ApproveAll => Some((M::ApprovalModeApproveAll, Role::Warn)),
         ApprovalMode::Plan => Some((M::ApprovalModePlan, Role::Accent)),
     };
-    if let Some((name, role)) = mode {
-        row.extend([dim(" · "), span(locale.t(name), role)]);
+    if let Some((Name, Role)) = Mode {
+        Row.extend([Dim(" · "), Span(Locale.T(Name), Role)]);
     }
-    let host = crate::App::hostLabel(locale, app.local.then_some(app.host.as_str()), &app.host);
-    let host = shown(host, Role::Dim);
-    let taken = Present::width(&row) + Present::width(std::slice::from_ref(&host));
+    let Host = crate::App::HostLabel(Locale, App.Local.then_some(App.Host.as_str()), &App.Host);
+    let Host = Shown(Host, Role::Dim);
+    let Taken = Present::Width(&Row) + Present::Width(std::slice::from_ref(&Host));
     // The Host is the first thing a narrow line gives up.
-    if taken + 2 <= width {
-        row.extend([plain(" ".repeat(width - taken)), host]);
+    if Taken + 2 <= Width {
+        Row.extend([Plain(" ".repeat(Width - Taken)), Host]);
     }
-    line(&row)
+    Line(&Row)
 }
 /// The line under the panes: what asks for an action, else the last notice,
 /// else that a request is in progress.
-fn status(app: &App) -> Option<Line<'static>> {
-    let locale = &app.locale;
-    let notice = if app.pending {
-        span(locale.t(M::SubmissionUncertain), Role::Warn)
-    } else if !app.notice.is_empty() {
-        shown(&app.notice, Role::Plain)
-    } else if app.busy() {
-        dim(locale.t(M::TuiBusy))
+fn Status(App: &App) -> Option<Line<'static>> {
+    let Locale = &App.Locale;
+    let Notice = if App.Pending {
+        Span(Locale.T(M::SubmissionUncertain), Role::Warn)
+    } else if !App.Notice.is_empty() {
+        Shown(&App.Notice, Role::Plain)
+    } else if App.Busy() {
+        Dim(Locale.T(M::TuiBusy))
     } else {
         return None;
     };
-    Some(line(&[notice]))
+    Some(Line(&[Notice]))
 }
-pub(crate) fn draw(frame: &mut Frame, app: &mut App) {
-    let theme = match app.dialog {
-        Dialog::Theme(index) => super::Theme::Theme::ALL[index],
-        _ => app.theme,
+pub(crate) fn Draw(Frame: &mut Frame, App: &mut App) {
+    let Theme = match App.Dialog {
+        Dialog::Theme(Index) => super::Theme::Theme::All[Index],
+        _ => App.Theme,
     };
     // The choice under the cursor is shown before it is taken.
-    let kept = app.depth;
-    if let Dialog::ColorMode(index) = app.dialog {
-        app.depth = super::Preferences::COLOR_MODES[index]
+    let Kept = App.Depth;
+    if let Dialog::ColorMode(Index) = App.Dialog {
+        App.Depth = super::Preferences::ColorModes[Index]
             .1
-            .unwrap_or_else(crate::Present::Depth::detected);
+            .unwrap_or_else(crate::Present::Depth::Detected);
     }
-    super::Style::withPalette(theme.palette(app.depth), || drawWorkbench(frame, app));
-    app.depth = kept;
+    super::Style::WithPalette(Theme.Palette(App.Depth), || DrawWorkbench(Frame, App));
+    App.Depth = Kept;
 }
-fn drawWorkbench(frame: &mut Frame, app: &mut App) {
-    frame.render_widget(Block::default().style(style(Role::Plain)), frame.area());
-    let area = frame.area();
-    let notice = status(app);
-    let regions = Layout::vertical([
+fn DrawWorkbench(Frame: &mut Frame, App: &mut App) {
+    Frame.render_widget(Block::default().style(Style(Role::Plain)), Frame.area());
+    let Area = Frame.area();
+    let Notice = Status(App);
+    let Regions = Layout::vertical([
         Constraint::Length(1),
         Constraint::Min(1),
-        Constraint::Length(u16::from(notice.is_some())),
+        Constraint::Length(u16::from(Notice.is_some())),
         Constraint::Length(6),
         Constraint::Length(1),
     ])
-    .split(area);
-    frame.render_widget(
-        Paragraph::new(header(app, regions[0].width as usize)),
-        regions[0],
+    .split(Area);
+    Frame.render_widget(
+        Paragraph::new(Header(App, Regions[0].width as usize)),
+        Regions[0],
     );
-    super::Panes::draw(frame, app, regions[1]);
-    if let Some(notice) = notice {
-        frame.render_widget(Paragraph::new(notice), regions[2]);
+    super::Panes::Draw(Frame, App, Regions[1]);
+    if let Some(Notice) = Notice {
+        Frame.render_widget(Paragraph::new(Notice), Regions[2]);
     }
-    let writing = matches!(app.dialog, Dialog::None);
-    let inputTitle = match &app.session {
-        Some(id) => format!(
+    let Writing = matches!(App.Dialog, Dialog::None);
+    let InputTitle = match &App.Session {
+        Some(Id) => format!(
             "{} · {}",
-            app.locale.t(M::TuiMessageInput),
-            crate::Present::shortId(id)
+            App.Locale.T(M::TuiMessageInput),
+            crate::Present::ShortId(Id)
         ),
-        None => app.locale.t(M::TuiMessageInput),
+        None => App.Locale.T(M::TuiMessageInput),
     };
-    let inputTitle = match &app.vim {
-        Some(vim) if vim.normal => format!("{inputTitle} · {}", app.locale.t(M::TuiVimNormal)),
-        _ => inputTitle,
+    let InputTitle = match &App.Vim {
+        Some(Vim) if Vim.Normal => format!("{InputTitle} · {}", App.Locale.T(M::TuiVimNormal)),
+        _ => InputTitle,
     };
-    let mut input = self::frame(inputTitle, writing).title_bottom(
-        line(&[dim(format!(" {} ", app.keys.essentials(&app.locale)))]).right_aligned(),
+    let mut Input = self::Frame(InputTitle, Writing).title_bottom(
+        Line(&[Dim(format!(" {} ", App.Keys.Essentials(&App.Locale)))]).right_aligned(),
     );
-    if let Some(color) = app.preferences.color() {
-        input = input.border_style(style(Role::Plain).fg(color));
+    if let Some(Color) = App.Preferences.Color() {
+        Input = Input.border_style(Style(Role::Plain).fg(Color));
     }
-    let editorArea = input.inner(regions[3]);
-    frame.render_widget(input, regions[3]);
-    app.inputWidth = (editorArea.width as usize).max(1);
-    let text = &app.editor.buffer.text;
-    let lines = rows(text, app.inputWidth);
-    let (row, column) = position(text, &lines, app.editor.buffer.cursor);
-    let start = row.saturating_sub((editorArea.height as usize).saturating_sub(1));
-    let visibleLines: Vec<Line<'static>> = lines
+    let EditorArea = Input.inner(Regions[3]);
+    Frame.render_widget(Input, Regions[3]);
+    App.InputWidth = (EditorArea.width as usize).max(1);
+    let Text = &App.Editor.Buffer.Text;
+    let Lines = Rows(Text, App.InputWidth);
+    let (Row, Column) = Position(Text, &Lines, App.Editor.Buffer.Cursor);
+    let Start = Row.saturating_sub((EditorArea.height as usize).saturating_sub(1));
+    let VisibleLines: Vec<Line<'static>> = Lines
         .iter()
-        .skip(start)
-        .take(editorArea.height as usize)
-        .map(|range| Line::from(visible(&text[range.clone()])))
+        .skip(Start)
+        .take(EditorArea.height as usize)
+        .map(|Range| Line::from(Visible(&Text[Range.clone()])))
         .collect();
-    frame.render_widget(Paragraph::new(visibleLines), editorArea);
-    if writing && editorArea.width > 0 && editorArea.height > 0 {
-        frame.set_cursor_position((
-            editorArea.x + column.min(editorArea.width.saturating_sub(1) as usize) as u16,
-            editorArea.y + (row - start) as u16,
+    Frame.render_widget(Paragraph::new(VisibleLines), EditorArea);
+    if Writing && EditorArea.width > 0 && EditorArea.height > 0 {
+        Frame.set_cursor_position((
+            EditorArea.x + Column.min(EditorArea.width.saturating_sub(1) as usize) as u16,
+            EditorArea.y + (Row - Start) as u16,
         ));
     }
-    frame.render_widget(
-        Paragraph::new(line(&[if app.preferences.statusLine.is_some() {
-            shown(&app.statusLine.text, Role::Dim)
+    Frame.render_widget(
+        Paragraph::new(Line(&[if App.Preferences.StatusLine.is_some() {
+            Shown(&App.StatusLine.Text, Role::Dim)
         } else {
-            dim(app.locale.t(M::TuiHint))
+            Dim(App.Locale.T(M::TuiHint))
         }])),
-        regions[4],
+        Regions[4],
     );
-    if !writing {
-        dialog(frame, app, area);
-    } else if app.suggesting() {
-        let choices = app.choices();
-        if choices.is_empty() {
+    if !Writing {
+        Dialog(Frame, App, Area);
+    } else if App.Suggesting() {
+        let Choices = App.Choices();
+        if Choices.is_empty() {
             return;
         }
-        let selected = app.menuIndex(choices.len());
-        let count = choices
+        let Selected = App.MenuIndex(Choices.len());
+        let Count = Choices
             .len()
             .min(5)
-            .min(regions[1].height.saturating_sub(2) as usize);
-        if count > 0 {
-            let rect = Rect::new(
-                area.x,
-                regions[1].bottom() - count as u16 - 2,
-                area.width,
-                count as u16 + 2,
+            .min(Regions[1].height.saturating_sub(2) as usize);
+        if Count > 0 {
+            let Rect = Rect::new(
+                Area.x,
+                Regions[1].bottom() - Count as u16 - 2,
+                Area.width,
+                Count as u16 + 2,
             );
-            frame.render_widget(Clear, rect);
-            let rows = choices
+            Frame.render_widget(Clear, Rect);
+            let Rows = Choices
                 .iter()
                 .enumerate()
-                .skip((selected + 1).saturating_sub(count))
-                .take(count)
-                .map(|(i, c)| {
-                    line(&[
-                        plain(
-                            if app.menuSelection == Some(i)
-                                || (app.editor.buffer.text == "/" && i == selected)
+                .skip((Selected + 1).saturating_sub(Count))
+                .take(Count)
+                .map(|(I, C)| {
+                    Line(&[
+                        Plain(
+                            if App.MenuSelection == Some(I)
+                                || (App.Editor.Buffer.Text == "/" && I == Selected)
                             {
-                                SELECTED
+                                SelectedMark
                             } else {
-                                UNSELECTED
+                                Unselected
                             },
                         ),
-                        shown(&c.command, Role::Accent),
-                        plain("  "),
-                        shown(&c.label, Role::Plain),
+                        Shown(&C.Command, Role::Accent),
+                        Plain("  "),
+                        Shown(&C.Label, Role::Plain),
                     ])
                 })
                 .collect::<Vec<_>>();
-            frame.render_widget(
-                Paragraph::new(rows).block(panel(app.locale.t(M::Commands))),
-                rect,
+            Frame.render_widget(
+                Paragraph::new(Rows).block(Panel(App.Locale.T(M::Commands))),
+                Rect,
             );
         }
     }
@@ -349,73 +349,73 @@ fn drawWorkbench(frame: &mut Frame, app: &mut App) {
 /// scrolling row that must stay in sight.
 #[derive(Default)]
 struct Body {
-    head: Text,
-    rows: Text,
-    focus: Option<usize>,
+    Head: Text,
+    Rows: Text,
+    Focus: Option<usize>,
 }
 impl Body {
     /// Text without layout of its own, one row per line.
-    fn plain(text: &str) -> Self {
-        let mut rows = Text::default();
-        paragraph(&mut rows, text, Role::Plain);
+    fn Plain(Text: &str) -> Self {
+        let mut Rows = Text::default();
+        Paragraph(&mut Rows, Text, Role::Plain);
         Self {
-            rows,
+            Rows,
             ..Self::default()
         }
     }
-    fn structured(rows: Text) -> Self {
+    fn Structured(Rows: Text) -> Self {
         Self {
-            rows,
+            Rows,
             ..Self::default()
         }
     }
     /// A table whose rows can be selected: the header stays in place and
     /// the selected row carries the mark and is bold.
-    fn list(table: &Table, selected: usize, limit: usize, empty: String) -> Self {
-        let mut body = Self::default();
-        if table.len() == 0 {
-            body.rows.row(vec![dim(empty)]);
-            return body;
+    fn List(Table: &Table, Selected: usize, Limit: usize, Empty: String) -> Self {
+        let mut Body = Self::default();
+        if Table.Len() == 0 {
+            Body.Rows.Row(vec![Dim(Empty)]);
+            return Body;
         }
-        let mut rows = table
-            .rows(Some(limit.saturating_sub(SELECTED.len())))
+        let mut Rows = Table
+            .Rows(Some(Limit.saturating_sub(SelectedMark.len())))
             .into_iter();
         // A row of a list stays one row: what does not fit is cut.
-        if let Some(header) = rows.next() {
-            let mut row = vec![plain(UNSELECTED)];
-            row.extend(header);
-            body.head.row(Present::cut(&row, limit));
+        if let Some(Header) = Rows.next() {
+            let mut Row = vec![Plain(Unselected)];
+            Row.extend(Header);
+            Body.Head.Row(Present::Cut(&Row, Limit));
         }
-        for (index, cells) in rows.enumerate() {
-            let chosen = index == selected;
-            let mut row = vec![if chosen {
-                span(SELECTED, Role::Accent)
+        for (Index, Cells) in Rows.enumerate() {
+            let Chosen = Index == Selected;
+            let mut Row = vec![if Chosen {
+                Span(SelectedMark, Role::Accent)
             } else {
-                plain(UNSELECTED)
+                Plain(Unselected)
             }];
-            row.extend(cells.into_iter().map(|mut cell| {
-                if chosen && cell.role == Role::Plain {
-                    cell.role = Role::Strong;
+            Row.extend(Cells.into_iter().map(|mut Cell| {
+                if Chosen && Cell.Role == Role::Plain {
+                    Cell.Role = Role::Strong;
                 }
-                cell
+                Cell
             }));
-            body.rows.row(Present::cut(&row, limit));
+            Body.Rows.Row(Present::Cut(&Row, Limit));
         }
-        body.focus = Some(selected);
-        body
+        Body.Focus = Some(Selected);
+        Body
     }
 }
 /// The title, the keys and the body of the open dialog.
-fn content(app: &App, limit: usize) -> (String, String, Result<Body>) {
-    let locale = &app.locale;
-    let keys = |message: M<'_>| locale.t(message);
-    let scrolls = keys(M::DialogKeys);
-    match &app.dialog {
+fn Content(App: &App, Limit: usize) -> (String, String, Result<Body>) {
+    let Locale = &App.Locale;
+    let Keys = |Phrase: M<'_>| Locale.T(Phrase);
+    let Scrolls = Keys(M::DialogKeys);
+    match &App.Dialog {
         Dialog::None | Dialog::Terminal => (String::new(), String::new(), Ok(Body::default())),
-        Dialog::CancelJob(id) => (
-            locale.t(M::CancelJob),
-            keys(M::TuiConfirmKeys),
-            Ok(Body::plain(id)),
+        Dialog::CancelJob(Id) => (
+            Locale.T(M::CancelJob),
+            Keys(M::TuiConfirmKeys),
+            Ok(Body::Plain(Id)),
         ),
         Dialog::Menu
         | Dialog::Theme(_)
@@ -425,788 +425,788 @@ fn content(app: &App, limit: usize) -> (String, String, Result<Body>) {
         | Dialog::DraftObjects
         | Dialog::NewRecipe
         | Dialog::NewWorkspace(_) => {
-            let (title, choices, selected) = match &app.dialog {
+            let (Title, Choices, Selected) = match &App.Dialog {
                 Dialog::Menu => {
-                    let choices = app.choices();
-                    let selected = app.menuIndex(choices.len());
+                    let Choices = App.Choices();
+                    let Selected = App.MenuIndex(Choices.len());
                     (
-                        format!("{} · {}", locale.t(M::Commands), safe(&app.menuQuery)),
-                        choices
+                        format!("{} · {}", Locale.T(M::Commands), Safe(&App.MenuQuery)),
+                        Choices
                             .into_iter()
-                            .map(|c| format!("{}  {}", c.label, c.command))
+                            .map(|C| format!("{}  {}", C.Label, C.Command))
                             .collect::<Vec<_>>(),
-                        selected,
+                        Selected,
                     )
                 }
-                Dialog::Theme(index) => (
-                    locale.t(M::TuiTheme),
-                    super::Theme::Theme::ALL
+                Dialog::Theme(Index) => (
+                    Locale.T(M::TuiTheme),
+                    super::Theme::Theme::All
                         .iter()
-                        .map(|theme| theme.label(locale))
+                        .map(|Theme| Theme.Label(Locale))
                         .collect(),
-                    *index,
+                    *Index,
                 ),
-                Dialog::Language(index) => (
-                    locale.t(M::Language),
+                Dialog::Language(Index) => (
+                    Locale.T(M::Language),
                     ArmillaryProtocol::Locales
                         .iter()
-                        .map(|row| row.1.to_owned())
+                        .map(|Row| Row.1.to_owned())
                         .collect(),
-                    *index,
+                    *Index,
                 ),
-                Dialog::ColorMode(index) => (
-                    locale.t(M::TuiColorMode),
+                Dialog::ColorMode(Index) => (
+                    Locale.T(M::TuiColorMode),
                     [
                         M::TuiColorModeAuto,
                         M::TuiColorModeFull,
                         M::TuiColorModeIndexed,
                     ]
-                    .map(|mode| locale.t(mode))
+                    .map(|Mode| Locale.T(Mode))
                     .into(),
-                    *index,
+                    *Index,
                 ),
                 Dialog::DraftKinds => (
-                    locale.t(M::RecipeEditorTitle),
-                    crate::ModelEditor::KIND_NAMES
+                    Locale.T(M::RecipeEditorTitle),
+                    crate::ModelEditor::KindNameTable
                         .iter()
-                        .map(|kind| kind.to_string())
-                        .chain(std::iter::once(locale.t(M::RecipeEditorShow)))
+                        .map(|Kind| Kind.to_string())
+                        .chain(std::iter::once(Locale.T(M::RecipeEditorShow)))
                         .collect(),
-                    app.selected,
+                    App.Selected,
                 ),
                 Dialog::DraftObjects => (
-                    locale.t(M::ConfigSelect),
-                    app.draftObjects.iter().map(|r| r.id.clone()).collect(),
-                    app.selected,
+                    Locale.T(M::ConfigSelect),
+                    App.DraftObjects.iter().map(|R| R.Id.clone()).collect(),
+                    App.Selected,
                 ),
                 Dialog::NewRecipe => (
-                    locale.t(M::Recipe),
-                    app.creationRecipes.iter().map(|r| r.id.clone()).collect(),
-                    app.selected,
+                    Locale.T(M::Recipe),
+                    App.CreationRecipes.iter().map(|R| R.Id.clone()).collect(),
+                    App.Selected,
                 ),
                 _ => (
-                    locale.t(M::Workspace),
-                    app.creationWorkspaces.clone(),
-                    app.selected,
+                    Locale.T(M::Workspace),
+                    App.CreationWorkspaces.clone(),
+                    App.Selected,
                 ),
             };
-            let mut body = Body::default();
-            for (i, option) in choices.iter().enumerate() {
-                body.rows.row(Present::cut(
+            let mut Body = Body::default();
+            for (I, Option) in Choices.iter().enumerate() {
+                Body.Rows.Row(Present::Cut(
                     &[
-                        plain(if i == selected { SELECTED } else { UNSELECTED }),
-                        shown(option, Role::Plain),
+                        Plain(if I == Selected {
+                            SelectedMark
+                        } else {
+                            Unselected
+                        }),
+                        Shown(Option, Role::Plain),
                     ],
-                    limit,
+                    Limit,
                 ));
             }
-            if choices.is_empty() {
-                body.rows.row(vec![dim(if app.busy() {
-                    locale.t(M::Loading)
+            if Choices.is_empty() {
+                Body.Rows.Row(vec![Dim(if App.Busy() {
+                    Locale.T(M::Loading)
                 } else {
-                    locale.t(M::TuiNoMatches)
+                    Locale.T(M::TuiNoMatches)
                 })]);
             }
-            body.focus = Some(selected);
+            Body.Focus = Some(Selected);
             (
-                title,
-                keys(match app.dialog {
+                Title,
+                Keys(match App.Dialog {
                     Dialog::Menu => M::TuiMenuKeys,
                     Dialog::Theme(_) | Dialog::ColorMode(_) => M::TuiThemeKeys,
                     _ => M::TuiSelectKeys,
                 }),
-                Ok(body),
+                Ok(Body),
             )
         }
         Dialog::Sessions => (
-            locale.t(M::Sessions),
-            keys(M::TuiSessionKeys),
-            crate::Views::sessionTable(locale, app.sessions.iter().map(|session| &session.view))
-                .map(|table| Body::list(&table, app.selected, limit, locale.t(M::TuiEmptyHelp))),
+            Locale.T(M::Sessions),
+            Keys(M::TuiSessionKeys),
+            crate::Views::SessionTable(Locale, App.Sessions.iter().map(|Session| &Session.View))
+                .map(|Table| Body::List(&Table, App.Selected, Limit, Locale.T(M::TuiEmptyHelp))),
         ),
         Dialog::Tasks => (
-            locale.t(M::Jobs),
-            keys(M::JobListKeys),
-            crate::Views::jobTable(locale, &app.taskList)
-                .map(|table| Body::list(&table, app.taskSelected, limit, locale.t(M::JobEmpty))),
+            Locale.T(M::Jobs),
+            Keys(M::JobListKeys),
+            crate::Views::JobTable(Locale, &App.TaskList)
+                .map(|Table| Body::List(&Table, App.TaskSelected, Limit, Locale.T(M::JobEmpty))),
         ),
-        Dialog::Job => (locale.t(M::Job), keys(M::JobDetailKeys), jobBody(app)),
+        Dialog::Job => (Locale.T(M::Job), Keys(M::JobDetailKeys), JobBody(App)),
         Dialog::Activity => (
-            locale.t(M::WorkflowActivity),
-            keys(M::ActivityKeys),
-            activityBody(app),
+            Locale.T(M::WorkflowActivity),
+            Keys(M::ActivityKeys),
+            ActivityBody(App),
         ),
         Dialog::GatewaySecret => (
-            locale.t(M::GatewaySecretSet),
-            keys(M::GatewaySecretKeys),
-            Ok(gatewaySecretBody(app)),
+            Locale.T(M::GatewaySecretSet),
+            Keys(M::GatewaySecretKeys),
+            Ok(GatewaySecretBody(App)),
         ),
-        Dialog::Help => (locale.t(M::Help), scrolls, Ok(helpBody(app))),
-        Dialog::Approval(approval) => (
-            locale.t(M::Approve),
-            keys(if approval.get("suggestedRules").is_some() {
+        Dialog::Help => (Locale.T(M::Help), Scrolls, Ok(HelpBody(App))),
+        Dialog::Approval(Approval) => (
+            Locale.T(M::Approve),
+            Keys(if Approval.get("SuggestedRules").is_some() {
                 M::TuiApprovalRuleKeys
             } else {
                 M::TuiApprovalKeys
             }),
-            approvalBody(app, approval),
+            ApprovalBody(App, Approval),
         ),
-        Dialog::Dialogue(dialogue) => (
-            locale.t(if dialogue.question().is_some() {
+        Dialog::Dialogue(Dialogue) => (
+            Locale.T(if Dialogue.Question().is_some() {
                 M::ToolAskUser
             } else {
                 M::ToolExitPlan
             }),
-            keys(if dialogue.question().is_some() {
+            Keys(if Dialogue.Question().is_some() {
                 M::TuiQuestionKeys
             } else {
                 M::TuiPlanKeys
             }),
-            dialogueBody(app, dialogue),
+            DialogueBody(App, Dialogue),
         ),
         Dialog::Resolution => (
-            locale.t(M::RunResolve),
-            keys(M::TuiResolveKeys),
-            resolutionBody(app),
+            Locale.T(M::RunResolve),
+            Keys(M::TuiResolveKeys),
+            ResolutionBody(App),
         ),
         Dialog::Close => (
-            locale.t(M::Close),
-            keys(M::TuiCloseKeys),
-            Ok(closeBody(app)),
+            Locale.T(M::Close),
+            Keys(M::TuiCloseKeys),
+            Ok(CloseBody(App)),
         ),
         Dialog::Worktrees => (
-            locale.t(M::Worktrees),
-            keys(M::WorktreeKeys),
-            Ok(worktreesBody(app, limit)),
+            Locale.T(M::Worktrees),
+            Keys(M::WorktreeKeys),
+            Ok(WorktreesBody(App, Limit)),
         ),
-        Dialog::WorktreeRemove(view) => (
-            locale.t(M::WorktreeRemove),
-            keys(M::WorktreeConfirmKeys),
-            Ok(worktreeRemoveBody(app, view)),
+        Dialog::WorktreeRemove(View) => (
+            Locale.T(M::WorktreeRemove),
+            Keys(M::WorktreeConfirmKeys),
+            Ok(WorktreeRemoveBody(App, View)),
         ),
         Dialog::Inputs => (
-            locale.t(M::Inputs),
-            keys(M::InputKeys),
-            app.inputDocument().map(|text| Body::plain(&text)),
+            Locale.T(M::Inputs),
+            Keys(M::InputKeys),
+            App.InputDocument().map(|Text| Body::Plain(&Text)),
         ),
         Dialog::Context => (
-            locale.t(M::TuiContextUsage),
-            scrolls,
-            crate::Context::format(
-                app.snapshot()
-                    .map_or(&serde_json::Value::Null, |s| &s["contextMeasurement"]),
-                locale,
+            Locale.T(M::TuiContextUsage),
+            Scrolls,
+            crate::Context::Format(
+                App.Snapshot()
+                    .map_or(&serde_json::Value::Null, |S| &S["ContextMeasurement"]),
+                Locale,
             )
-            .map(|text| match text {
-                Some(detail) => Body::plain(&detail),
-                None => Body::plain(&locale.t(M::TuiContextEmpty)),
+            .map(|Text| match Text {
+                Some(Detail) => Body::Plain(&Detail),
+                None => Body::Plain(&Locale.T(M::TuiContextEmpty)),
             }),
         ),
-        Dialog::Page => match &app.page {
-            Some(page) => {
-                let mut text = page.text.clone();
-                if let Some(start) = page.told {
+        Dialog::Page => match &App.Page {
+            Some(Page) => {
+                let mut Text = Page.Text.clone();
+                if let Some(Start) = Page.Told {
                     // One more line every 300 ms.
-                    text.rows
-                        .truncate((app.tick.wrapping_sub(start) / 3) as usize + 1);
+                    Text.Rows
+                        .truncate((App.Tick.wrapping_sub(Start) / 3) as usize + 1);
                 }
-                (page.title.clone(), scrolls, Ok(Body::structured(text)))
+                (Page.Title.clone(), Scrolls, Ok(Body::Structured(Text)))
             }
-            None => (String::new(), scrolls, Ok(Body::default())),
+            None => (String::new(), Scrolls, Ok(Body::default())),
         },
-        Dialog::Settings => settingsDialog(app, limit),
+        Dialog::Settings => SettingsDialog(App, Limit),
         Dialog::Skills => (
-            locale.t(M::SkillCommands),
-            scrolls,
-            crate::Views::Resources::skills(app.snapshot(), locale, Some(limit))
-                .map(Body::structured),
+            Locale.T(M::SkillCommands),
+            Scrolls,
+            crate::Views::Resources::Skills(App.Snapshot(), Locale, Some(Limit))
+                .map(Body::Structured),
         ),
-        module => {
-            let (title, text) = moduleText(app, module, limit);
+        Module => {
+            let (Title, Text) = ModuleText(App, Module, Limit);
             (
-                title,
-                if matches!(module, Dialog::ModelEditor) {
-                    keys(M::TuiDraftKeys)
+                Title,
+                if matches!(Module, Dialog::ModelEditor) {
+                    Keys(M::TuiDraftKeys)
                 } else {
-                    scrolls
+                    Scrolls
                 },
-                text.map(Body::structured),
+                Text.map(Body::Structured),
             )
         }
     }
 }
 /// Title and text of a dialog that shows a module's shared view.
-fn moduleText(app: &App, dialog: &Dialog, limit: usize) -> (String, Result<Text>) {
+fn ModuleText(App: &App, Dialog: &Dialog, Limit: usize) -> (String, Result<Text>) {
     use crate::Views::Resources as views;
-    fn resource<V>(
-        app: &App,
-        view: &Option<V>,
-        placeholder: M<'_>,
-        width: usize,
-        present: fn(&V, &crate::Locale, Option<usize>) -> Result<Text>,
+    fn Resource<V>(
+        App: &App,
+        View: &Option<V>,
+        Placeholder: M<'_>,
+        Width: usize,
+        Present: fn(&V, &crate::Locale, Option<usize>) -> Result<Text>,
     ) -> Result<Text> {
-        match view {
-            Some(value) => present(value, &app.locale, Some(width)),
-            None => Ok(Text::lines(&app.locale.t(placeholder))),
+        match View {
+            Some(Value) => Present(Value, &App.Locale, Some(Width)),
+            None => Ok(Text::Lines(&App.Locale.T(Placeholder))),
         }
     }
 
-    let locale = &app.locale;
-    match dialog {
+    let Locale = &App.Locale;
+    match Dialog {
         Dialog::Candidates => (
-            locale.t(M::Candidates),
-            resource(
-                app,
-                &app.candidateView,
+            Locale.T(M::Candidates),
+            Resource(
+                App,
+                &App.CandidateView,
                 M::CandidateTerminalHelp,
-                limit,
-                views::candidates,
+                Limit,
+                views::Candidates,
             ),
         ),
         Dialog::Research => (
-            locale.t(M::ResearchTitle),
-            resource(
-                app,
-                &app.researchView,
+            Locale.T(M::ResearchTitle),
+            Resource(
+                App,
+                &App.ResearchView,
                 M::ResearchTerminalHelp,
-                limit,
-                views::research,
+                Limit,
+                views::Research,
             ),
         ),
         Dialog::Hooks => (
-            locale.t(M::HookTitle),
-            resource(app, &app.hooksView, M::HookPending, limit, views::hooks),
+            Locale.T(M::HookTitle),
+            Resource(App, &App.HooksView, M::HookPending, Limit, views::Hooks),
         ),
         Dialog::PermissionRules => (
-            locale.t(M::PermissionRuleTitle),
-            resource(
-                app,
-                &app.permissionRulesView,
+            Locale.T(M::PermissionRuleTitle),
+            Resource(
+                App,
+                &App.PermissionRulesView,
                 M::PermissionRulePending,
-                limit,
-                views::permissionRules,
+                Limit,
+                views::PermissionRules,
             ),
         ),
         Dialog::Mcp => (
-            locale.t(M::McpTitle),
-            resource(app, &app.mcpView, M::McpTerminalHelp, limit, views::mcp),
+            Locale.T(M::McpTitle),
+            Resource(App, &App.McpView, M::McpTerminalHelp, Limit, views::Mcp),
         ),
         Dialog::ModelEditor => (
-            locale.t(M::RecipeEditorTitle),
-            resource(
-                app,
-                &app.modelEditorView,
+            Locale.T(M::RecipeEditorTitle),
+            Resource(
+                App,
+                &App.ModelEditorView,
                 M::RecipeEditorHelp,
-                limit,
-                views::draft,
+                Limit,
+                views::Draft,
             ),
         ),
         Dialog::Gateway => (
-            locale.t(M::GatewayTitle),
-            resource(
-                app,
-                &app.gatewayView,
+            Locale.T(M::GatewayTitle),
+            Resource(
+                App,
+                &App.GatewayView,
                 M::GatewayTerminalHelp,
-                limit,
-                crate::Gateway::document,
+                Limit,
+                crate::Gateway::Document,
             ),
         ),
         Dialog::Agents => (
-            locale.t(M::Agents),
-            resource(app, &app.agentView, M::AgentHelp, limit, views::agents),
+            Locale.T(M::Agents),
+            Resource(App, &App.AgentView, M::AgentHelp, Limit, views::Agents),
         ),
         Dialog::Crons => (
-            locale.t(M::Crons),
-            resource(app, &app.cronView, M::Loading, limit, views::crons),
+            Locale.T(M::Crons),
+            Resource(App, &App.CronView, M::Loading, Limit, views::Crons),
         ),
         _ => (
-            locale.t(M::Composition),
-            resource(
-                app,
-                &app.capabilities,
+            Locale.T(M::Composition),
+            Resource(
+                App,
+                &App.Capabilities,
                 M::Loading,
-                limit,
-                views::composition,
+                Limit,
+                views::Composition,
             ),
         ),
     }
 }
 /// The box of a dialog on `area`: as wide and high as its content asks,
 /// within the screen less a margin, centred; the whole of a small screen.
-fn dialogBox(area: Rect, wanted: (usize, usize)) -> Rect {
-    let small = area.width < DIALOG_MARGIN_FROM.0 || area.height < DIALOG_MARGIN_FROM.1;
-    let (mostWidth, mostHeight) = if small {
-        (area.width, area.height)
+fn DialogBox(Area: Rect, Wanted: (usize, usize)) -> Rect {
+    let Small = Area.width < DialogMarginFrom.0 || Area.height < DialogMarginFrom.1;
+    let (MostWidth, MostHeight) = if Small {
+        (Area.width, Area.height)
     } else {
-        (area.width - 4, area.height - 2)
+        (Area.width - 4, Area.height - 2)
     };
     // Two columns of border and two of padding; two rows of border.
-    let width = (wanted.0.max(DIALOG_LEAST) + 4).min(mostWidth as usize) as u16;
-    let height = (wanted.1 + 2).min(mostHeight as usize) as u16;
+    let Width = (Wanted.0.max(DialogLeast) + 4).min(MostWidth as usize) as u16;
+    let Height = (Wanted.1 + 2).min(MostHeight as usize) as u16;
     Rect::new(
-        area.x + (area.width - width) / 2,
-        area.y + (area.height - height) / 2,
-        width,
-        height,
+        Area.x + (Area.width - Width) / 2,
+        Area.y + (Area.height - Height) / 2,
+        Width,
+        Height,
     )
 }
-fn dialog(frame: &mut Frame, app: &mut App, area: Rect) {
-    if matches!(app.dialog, Dialog::Terminal) {
+fn Dialog(Frame: &mut Frame, App: &mut App, Area: Rect) {
+    if matches!(App.Dialog, Dialog::Terminal) {
         // A terminal Job takes the screen it can get.
-        let inset = if area.width > 30 && area.height > 12 {
+        let Inset = if Area.width > 30 && Area.height > 12 {
             2
         } else {
             0
         };
-        let rect = Rect::new(
-            area.x + inset,
-            area.y + inset,
-            area.width.saturating_sub(inset * 2),
-            area.height.saturating_sub(inset * 2),
+        let Rect = Rect::new(
+            Area.x + Inset,
+            Area.y + Inset,
+            Area.width.saturating_sub(Inset * 2),
+            Area.height.saturating_sub(Inset * 2),
         );
-        frame.render_widget(Clear, rect);
-        return super::TerminalView::draw(frame, app, rect);
+        Frame.render_widget(Clear, Rect);
+        return super::TerminalView::Draw(Frame, App, Rect);
     }
-    let most = dialogBox(area, (usize::MAX / 2, 0)).width.saturating_sub(4) as usize;
-    let (title, keys, body) = content(app, most);
+    let Most = DialogBox(Area, (usize::MAX / 2, 0)).width.saturating_sub(4) as usize;
+    let (Title, Keys, Body) = Content(App, Most);
     // A view that cannot be presented shows the fault that prevents it.
-    let body = match body {
-        Ok(body) => body,
-        Err(error) => Body::plain(&app.faultText(&error)),
+    let Body = match Body {
+        Ok(Body) => Body,
+        Err(Error) => Body::Plain(&App.FaultText(&Error)),
     };
-    let keys = [dim(keys)];
+    let Keys = [Dim(Keys)];
     // A list keeps its columns; other text is wrapped at a readable width.
-    let rowsWidth = match body.focus {
-        Some(_) => body.rows.width(),
-        None => body
-            .rows
-            .width()
-            .min(PROSE_MOST)
-            .max(body.rows.tableWidth()),
+    let RowsWidth = match Body.Focus {
+        Some(_) => Body.Rows.Width(),
+        None => Body.Rows.Width().min(ProseMost).max(Body.Rows.TableWidth()),
     };
-    let wanted = body
-        .head
-        .width()
-        .max(rowsWidth)
-        .max(Present::width(&keys).min(72))
-        .max(Present::width(&[plain(&title)]) + 4)
-        .max(DIALOG_LEAST)
-        .min(most.max(1));
-    let keyRows = Present::wrap(&keys, wanted);
-    let mut document = Document::default();
-    let focus = body.focus;
-    document.set(body.rows);
-    document.reflow(wanted);
+    let Wanted = Body
+        .Head
+        .Width()
+        .max(RowsWidth)
+        .max(Present::Width(&Keys).min(72))
+        .max(Present::Width(&[Plain(&Title)]) + 4)
+        .max(DialogLeast)
+        .min(Most.max(1));
+    let KeyRows = Present::Wrap(&Keys, Wanted);
+    let mut Document = Document::default();
+    let Focus = Body.Focus;
+    Document.Set(Body.Rows);
+    Document.Reflow(Wanted);
     // The head, the body, a blank row and the keys.
-    let fixed = body.head.rows.len() + 1 + keyRows.len();
-    let rect = dialogBox(area, (wanted, fixed + document.len().max(1)));
-    frame.render_widget(Clear, rect);
-    let block = panel(title).padding(Padding::horizontal(1));
-    let inner = block.inner(rect);
-    frame.render_widget(block, rect);
-    let [headArea, bodyArea, _, keyArea] = Layout::vertical([
-        Constraint::Length(body.head.rows.len() as u16),
+    let Fixed = Body.Head.Rows.len() + 1 + KeyRows.len();
+    let Rect = DialogBox(Area, (Wanted, Fixed + Document.Len().max(1)));
+    Frame.render_widget(Clear, Rect);
+    let Block = Panel(Title).padding(Padding::horizontal(1));
+    let Inner = Block.inner(Rect);
+    Frame.render_widget(Block, Rect);
+    let [HeadArea, BodyArea, _, KeyArea] = Layout::vertical([
+        Constraint::Length(Body.Head.Rows.len() as u16),
         Constraint::Min(0),
         Constraint::Length(1),
-        Constraint::Length(keyRows.len() as u16),
+        Constraint::Length(KeyRows.len() as u16),
     ])
-    .areas(inner);
-    let height = bodyArea.height as usize;
-    let last = document.len().saturating_sub(height);
-    let offset = match focus {
+    .areas(Inner);
+    let Height = BodyArea.height as usize;
+    let Last = Document.Len().saturating_sub(Height);
+    let Offset = match Focus {
         // The selected row stays in sight.
-        Some(row) => (row + 1).saturating_sub(height).min(last),
+        Some(Row) => (Row + 1).saturating_sub(Height).min(Last),
         None => {
-            app.dialogScroll = app.dialogScroll.min(last);
-            app.dialogScroll
+            App.DialogScroll = App.DialogScroll.min(Last);
+            App.DialogScroll
         }
     };
-    frame.render_widget(
+    Frame.render_widget(
         Paragraph::new(
-            body.head
-                .rows
+            Body.Head
+                .Rows
                 .iter()
-                .map(|row| line(row))
+                .map(|Row| Line(Row))
                 .collect::<Vec<_>>(),
         ),
-        headArea,
+        HeadArea,
     );
-    frame.render_widget(Paragraph::new(document.window(offset, height)), bodyArea);
-    frame.render_widget(
-        Paragraph::new(keyRows.iter().map(|row| line(row)).collect::<Vec<_>>()),
-        keyArea,
+    Frame.render_widget(Paragraph::new(Document.Window(Offset, Height)), BodyArea);
+    Frame.render_widget(
+        Paragraph::new(KeyRows.iter().map(|Row| Line(Row)).collect::<Vec<_>>()),
+        KeyArea,
     );
 }
 /// The text of a view the Host has answered with, or `placeholder` until it has.
-fn viewText<V>(
-    view: &Option<V>,
-    placeholder: M<'_>,
-    app: &App,
-    format: impl Fn(&V, &crate::Locale) -> Result<String>,
+fn ViewText<V>(
+    View: &Option<V>,
+    Placeholder: M<'_>,
+    App: &App,
+    Format: impl Fn(&V, &crate::Locale) -> Result<String>,
 ) -> Result<String> {
-    match view {
-        Some(view) => format(view, &app.locale),
-        None => Ok(app.locale.t(placeholder)),
+    match View {
+        Some(View) => Format(View, &App.Locale),
+        None => Ok(App.Locale.T(Placeholder)),
     }
 }
 // The dialog that takes a Gateway secret.
-fn gatewaySecretBody(app: &App) -> Body {
-    let locale = &app.locale;
-    let mut detail = Present::Detail::default();
-    detail.push(
-        locale.t(M::Expected),
-        vec![shown(app.gatewaySecret.expected.to_string(), Role::Plain)],
+fn GatewaySecretBody(App: &App) -> Body {
+    let Locale = &App.Locale;
+    let mut Detail = Present::Detail::default();
+    Detail.Push(
+        Locale.T(M::Expected),
+        vec![Shown(App.GatewaySecret.Expected.to_string(), Role::Plain)],
     );
-    detail.push(
-        locale.t(M::GatewayOperation),
-        vec![shown(&app.gatewaySecret.operation, Role::Plain)],
+    Detail.Push(
+        Locale.T(M::GatewayOperation),
+        vec![Shown(&App.GatewaySecret.Operation, Role::Plain)],
     );
-    let mut rows = Text::default();
-    paragraph(&mut rows, &locale.t(M::GatewaySecretHint), Role::Dim);
-    rows.blank();
-    rows.row(vec![shown(&app.gatewaySecret.reference, Role::Strong)]);
-    rows.rows(detail.rows());
-    rows.blank();
-    rows.row(vec![span("••••••••", Role::Accent)]);
+    let mut Rows = Text::default();
+    Paragraph(&mut Rows, &Locale.T(M::GatewaySecretHint), Role::Dim);
+    Rows.Blank();
+    Rows.Row(vec![Shown(&App.GatewaySecret.Reference, Role::Strong)]);
+    Rows.Rows(Detail.Rows());
+    Rows.Blank();
+    Rows.Row(vec![Span("••••••••", Role::Accent)]);
     Body {
-        rows,
+        Rows,
         ..Body::default()
     }
 }
 // The dialog that explains keys and commands.
-fn helpBody(app: &App) -> Body {
-    let locale = &app.locale;
-    let mut rows = Text::default();
-    rows.heading(locale.t(M::HelpKeys));
-    paragraph(&mut rows, &locale.t(M::TuiHint), Role::Plain);
-    let mut keys = Present::Detail::default();
-    for (key, action) in app.keys.listed(locale) {
-        keys.push(key, vec![plain(action)]);
+fn HelpBody(App: &App) -> Body {
+    let Locale = &App.Locale;
+    let mut Rows = Text::default();
+    Rows.Heading(Locale.T(M::HelpKeys));
+    Paragraph(&mut Rows, &Locale.T(M::TuiHint), Role::Plain);
+    let mut Keys = Present::Detail::default();
+    for (Key, Action) in App.Keys.Listed(Locale) {
+        Keys.Push(Key, vec![Plain(Action)]);
     }
-    rows.rows(keys.rows());
-    rows.heading(locale.t(M::HelpWorkbench));
-    paragraph(&mut rows, &locale.t(M::WorkbenchKeys), Role::Plain);
-    rows.heading(locale.t(M::Commands));
-    for commands in [
+    Rows.Rows(Keys.Rows());
+    Rows.Heading(Locale.T(M::HelpWorkbench));
+    Paragraph(&mut Rows, &Locale.T(M::WorkbenchKeys), Role::Plain);
+    Rows.Heading(Locale.T(M::Commands));
+    for CommandRows in [
         M::TuiHelpCommands,
         M::InputCommands,
         M::CronCommands,
         M::WorktreeCommands,
     ] {
-        paragraph(&mut rows, &locale.t(commands), Role::Plain);
+        Paragraph(&mut Rows, &Locale.T(CommandRows), Role::Plain);
     }
     Body {
-        rows,
+        Rows,
         ..Body::default()
     }
 }
 // The dialog that asks what became of a Run's calls of unknown outcome.
-fn resolutionBody(app: &App) -> Result<Body> {
-    let locale = &app.locale;
-    let mut rows = Text::default();
-    paragraph(&mut rows, &locale.t(M::RunResolveNote), Role::Plain);
-    let calls = app
-        .unresolvedRun()
-        .and_then(|run| run["unresolved"].as_array())
+fn ResolutionBody(App: &App) -> Result<Body> {
+    let Locale = &App.Locale;
+    let mut Rows = Text::default();
+    Paragraph(&mut Rows, &Locale.T(M::RunResolveNote), Role::Plain);
+    let Calls = App
+        .UnresolvedRun()
+        .and_then(|Run| Run["Unresolved"].as_array())
         .into_iter()
         .flatten();
-    for call in calls {
-        rows.heading(
-            app.tools
-                .label(crate::Wire::text(&call["call"], "name")?, locale),
+    for Call in Calls {
+        Rows.Heading(
+            App.Tools
+                .Label(crate::Wire::Text(&Call["Call"], "Name")?, Locale),
         );
-        let shown = match crate::Effects::preview(&call["preview"], locale)? {
-            Some(preview) => preview,
-            None => crate::Wire::pretty(&call["call"]["arguments"]),
+        let Shown = match crate::Effects::Preview(&Call["Preview"], Locale)? {
+            Some(Preview) => Preview,
+            None => crate::Wire::Pretty(&Call["Call"]["Arguments"]),
         };
-        paragraph(&mut rows, &shown, Role::Plain);
+        Paragraph(&mut Rows, &Shown, Role::Plain);
     }
     Ok(Body {
-        rows,
+        Rows,
         ..Body::default()
     })
 }
 /// The dialog of a question or a plan.
-fn dialogueBody(app: &App, dialogue: &super::Controller::Dialogue) -> Result<Body> {
-    let locale = &app.locale;
-    let mut rows = Text::default();
-    if let Some(question) = dialogue.question() {
-        let total = dialogue.questions().len();
-        if total > 1 {
-            rows.row(vec![dim(format!("{}/{total}", dialogue.index + 1))]);
+fn DialogueBody(App: &App, Dialogue: &super::Controller::Dialogue) -> Result<Body> {
+    let Locale = &App.Locale;
+    let mut Rows = Text::default();
+    if let Some(Question) = Dialogue.Question() {
+        let Total = Dialogue.Questions().len();
+        if Total > 1 {
+            Rows.Row(vec![Dim(format!("{}/{Total}", Dialogue.Index + 1))]);
         }
-        paragraph(
-            &mut rows,
-            crate::Wire::text(question, "question")?,
+        Paragraph(
+            &mut Rows,
+            crate::Wire::Text(Question, "Question")?,
             Role::Strong,
         );
-        rows.blank();
-        for (index, option) in question["options"]
+        Rows.Blank();
+        for (Index, Option) in Question["Options"]
             .as_array()
             .into_iter()
             .flatten()
             .enumerate()
         {
-            let mark = if dialogue.chosen.contains(&index) {
+            let Mark = if Dialogue.Chosen.contains(&Index) {
                 "●"
             } else {
                 " "
             };
-            rows.row(vec![
-                span(format!("{mark} {}. ", index + 1), Role::Accent),
-                shown(crate::Wire::text(option, "label")?, Role::Plain),
+            Rows.Row(vec![
+                Span(format!("{Mark} {}. ", Index + 1), Role::Accent),
+                Shown(crate::Wire::Text(Option, "Label")?, Role::Plain),
             ]);
-            if let Some(description) = option["description"].as_str() {
-                paragraph(&mut rows, &format!("     {description}"), Role::Dim);
+            if let Some(Description) = Option["Description"].as_str() {
+                Paragraph(&mut Rows, &format!("     {Description}"), Role::Dim);
             }
         }
     } else {
-        super::renderMarkdown(
-            &mut rows,
-            crate::Wire::text(&dialogue.approval["call"]["arguments"], "plan")?,
+        super::RenderMarkdown(
+            &mut Rows,
+            crate::Wire::Text(&Dialogue.Approval["Call"]["Arguments"], "Plan")?,
         );
     }
-    rows.blank();
-    rows.row(vec![
-        dim(format!(
+    Rows.Blank();
+    Rows.Row(vec![
+        Dim(format!(
             "{} ",
-            locale.t(if dialogue.question().is_some() {
+            Locale.T(if Dialogue.Question().is_some() {
                 M::DialogueOther
             } else {
                 M::PlanFeedback
             })
         )),
-        shown(format!("{}▏", dialogue.text), Role::Plain),
+        Shown(format!("{}▏", Dialogue.Text), Role::Plain),
     ]);
     Ok(Body {
-        rows,
+        Rows,
         ..Body::default()
     })
 }
 // The dialog that asks for a decision on an `ApprovalView`.
-fn approvalBody(app: &App, approval: &serde_json::Value) -> Result<Body> {
-    let locale = &app.locale;
-    let mut rows = Text::default();
-    let mut place = vec![shown(&app.host, Role::Dim)];
+fn ApprovalBody(App: &App, Approval: &serde_json::Value) -> Result<Body> {
+    let Locale = &App.Locale;
+    let mut Rows = Text::default();
+    let mut Place = vec![Shown(&App.Host, Role::Dim)];
     // An approval is shown for the Session whose snapshot carries it.
-    if let Some(snapshot) = app.snapshot() {
-        place.push(shown(
-            format!(" · {}", crate::Views::place(&snapshot["session"])?),
+    if let Some(Snapshot) = App.Snapshot() {
+        Place.push(Shown(
+            format!(" · {}", crate::Views::Place(&Snapshot["Session"])?),
             Role::Dim,
         ));
     }
-    rows.row(place);
-    let scope = crate::Effects::workflowScope(approval, locale)?;
-    if !scope.is_empty() {
-        paragraph(&mut rows, &scope, Role::Plain);
+    Rows.Row(Place);
+    let Scope = crate::Effects::WorkflowScope(Approval, Locale)?;
+    if !Scope.is_empty() {
+        Paragraph(&mut Rows, &Scope, Role::Plain);
     }
-    if let Some(notice) = crate::Hooks::notice(approval, locale)? {
-        paragraph(&mut rows, &notice, Role::Strong);
+    if let Some(Notice) = crate::Hooks::Notice(Approval, Locale)? {
+        Paragraph(&mut Rows, &Notice, Role::Strong);
     }
-    if let Some(reason) = approval["judgment"].as_str() {
-        let judgment = locale.t(M::ApprovalJudgment { reason });
-        paragraph(&mut rows, &judgment, Role::Strong);
+    if let Some(Reason) = Approval["Judgment"].as_str() {
+        let Judgment = Locale.T(M::ApprovalJudgment { Reason });
+        Paragraph(&mut Rows, &Judgment, Role::Strong);
     }
-    let suggestions = crate::PermissionRules::suggestions(approval, locale)?;
-    if !suggestions.is_empty() {
-        rows.heading(locale.t(M::ApprovalSuggestedRules));
-        for suggestion in suggestions {
-            paragraph(&mut rows, &suggestion, Role::Plain);
+    let Suggestions = crate::PermissionRules::Suggestions(Approval, Locale)?;
+    if !Suggestions.is_empty() {
+        Rows.Heading(Locale.T(M::ApprovalSuggestedRules));
+        for Suggestion in Suggestions {
+            Paragraph(&mut Rows, &Suggestion, Role::Plain);
         }
     }
     // The schema leaves an approval's preview optional.
-    if let Some(preview) = crate::Effects::preview(&approval["preview"], locale)? {
-        rows.blank();
-        paragraph(&mut rows, &preview, Role::Plain);
+    if let Some(Preview) = crate::Effects::Preview(&Approval["Preview"], Locale)? {
+        Rows.Blank();
+        Paragraph(&mut Rows, &Preview, Role::Plain);
     }
-    rows.heading(locale.t(M::ToolArguments));
-    paragraph(
-        &mut rows,
-        &crate::Wire::pretty(&approval["call"]),
+    Rows.Heading(Locale.T(M::ToolArguments));
+    Paragraph(
+        &mut Rows,
+        &crate::Wire::Pretty(&Approval["Call"]),
         Role::Plain,
     );
     Ok(Body {
-        rows,
+        Rows,
         ..Body::default()
     })
 }
 // The worktree list: the workspace, then the table.
 /// The settings dialog: the title with the model and the count of tuned
 /// controls, then one row per setting with its value or 「默认」.
-fn settingsDialog(app: &App, limit: usize) -> (String, String, Result<Body>) {
-    use super::Controller::{SettingsRow, controlName, valueText};
-    let locale = &app.locale;
-    let model = app
-        .snapshot()
-        .and_then(|snapshot| snapshot["configSnapshot"]["binding"]["id"].as_str())
+fn SettingsDialog(App: &App, Limit: usize) -> (String, String, Result<Body>) {
+    use super::Controller::{ControlName, SettingsRow, ValueText};
+    let Locale = &App.Locale;
+    let Model = App
+        .Snapshot()
+        .and_then(|Snapshot| Snapshot["ConfigSnapshot"]["Binding"]["Id"].as_str())
         .unwrap_or_default()
         .to_owned();
-    let settings = app.sessionSettings();
-    let tuned = settings
+    let Settings = App.SessionSettings();
+    let Tuned = Settings
         .as_ref()
-        .map_or(0, |settings| settings.controls.len());
-    let mut title = format!("{} · {model}", locale.t(M::SessionSettings));
-    if tuned > 0 {
-        title = format!(
-            "{title} · {}",
-            locale.t(M::SettingsTunedCount {
-                count: tuned as u64
+        .map_or(0, |Settings| Settings.Controls.len());
+    let mut Title = format!("{} · {Model}", Locale.T(M::SessionSettings));
+    if Tuned > 0 {
+        Title = format!(
+            "{Title} · {}",
+            Locale.T(M::SettingsTunedCount {
+                Count: Tuned as u64
             })
         );
     }
-    let keys = locale.t(M::TuiSettingsKeys);
-    let mut body = Body::default();
-    let (Some(settings), true) = (settings, app.settingsView.is_some()) else {
-        body.rows.row(vec![dim(locale.t(M::Loading))]);
-        return (title, keys, Ok(body));
+    let Keys = Locale.T(M::TuiSettingsKeys);
+    let mut Body = Body::default();
+    let (Some(Settings), true) = (Settings, App.SettingsView.is_some()) else {
+        Body.Rows.Row(vec![Dim(Locale.T(M::Loading))]);
+        return (Title, Keys, Ok(Body));
     };
-    let fallback = locale.t(M::SettingsControlDefault);
-    let rows: Vec<(String, String)> = app
-        .settingsRows()
+    let Fallback = Locale.T(M::SettingsControlDefault);
+    let Rows: Vec<(String, String)> = App
+        .SettingsRows()
         .into_iter()
-        .map(|row| match row {
+        .map(|Row| match Row {
             SettingsRow::Instructions => (
-                locale.t(M::SettingsInstructions),
-                match &settings.instructions {
-                    Some(text) => {
-                        let line = text.lines().next().unwrap_or_default().to_owned();
-                        if settings.instructionsMode == "replace" {
-                            format!("{line} · {}", locale.t(M::SettingsInstructionsReplace))
+                Locale.T(M::SettingsInstructions),
+                match &Settings.Instructions {
+                    Some(Text) => {
+                        let Line = Text.lines().next().unwrap_or_default().to_owned();
+                        if Settings.InstructionsMode == "Replace" {
+                            format!("{Line} · {}", Locale.T(M::SettingsInstructionsReplace))
                         } else {
-                            line
+                            Line
                         }
                     }
-                    None => fallback.clone(),
+                    None => Fallback.clone(),
                 },
             ),
             SettingsRow::IdleCompaction => (
-                locale.t(M::SettingsSessionIdle),
-                locale.t(match settings.idleCompaction {
+                Locale.T(M::SettingsSessionIdle),
+                Locale.T(match Settings.IdleCompaction {
                     None => M::SettingsIdleFollow,
                     Some(true) => M::SettingsIdleOn,
                     Some(false) => M::SettingsIdleOff,
                 }),
             ),
-            SettingsRow::Control(name) => (
-                controlName(locale, &name),
-                settings
-                    .controls
-                    .get(&name)
-                    .map_or_else(|| fallback.clone(), valueText),
+            SettingsRow::Control(Name) => (
+                ControlName(Locale, &Name),
+                Settings
+                    .Controls
+                    .get(&Name)
+                    .map_or_else(|| Fallback.clone(), ValueText),
             ),
         })
         .collect();
-    let column = rows
+    let Column = Rows
         .iter()
-        .map(|(label, _)| Present::width(&[plain(label)]))
+        .map(|(Label, _)| Present::Width(&[Plain(Label)]))
         .max()
         .unwrap_or_default();
-    for (index, (label, value)) in rows.iter().enumerate() {
-        let chosen = index == app.selected;
-        let padding = column - Present::width(&[plain(label)]) + 2;
-        let role = if value == &fallback {
+    for (Index, (Label, Value)) in Rows.iter().enumerate() {
+        let Chosen = Index == App.Selected;
+        let Padding = Column - Present::Width(&[Plain(Label)]) + 2;
+        let Role = if Value == &Fallback {
             Role::Dim
-        } else if chosen {
+        } else if Chosen {
             Role::Strong
         } else {
             Role::Plain
         };
-        body.rows.row(Present::cut(
+        Body.Rows.Row(Present::Cut(
             &[
-                if chosen {
-                    span(SELECTED, Role::Accent)
+                if Chosen {
+                    Span(SelectedMark, Role::Accent)
                 } else {
-                    plain(UNSELECTED)
+                    Plain(Unselected)
                 },
-                shown(
-                    &format!("{label}{}", " ".repeat(padding)),
-                    if chosen { Role::Strong } else { Role::Plain },
+                Shown(
+                    &format!("{Label}{}", " ".repeat(Padding)),
+                    if Chosen { Role::Strong } else { Role::Plain },
                 ),
-                shown(value, role),
+                Shown(Value, Role),
             ],
-            limit,
+            Limit,
         ));
     }
-    body.focus = Some(app.selected);
-    (title, keys, Ok(body))
+    Body.Focus = Some(App.Selected);
+    (Title, Keys, Ok(Body))
 }
-fn worktreesBody(app: &App, limit: usize) -> Body {
-    let locale = &app.locale;
-    let mut body = Body::list(
-        &crate::Views::worktreeTable(locale, &app.worktrees),
-        app.selected,
-        limit,
-        locale.t(M::WorktreeNone),
+fn WorktreesBody(App: &App, Limit: usize) -> Body {
+    let Locale = &App.Locale;
+    let mut Body = Body::List(
+        &crate::Views::WorktreeTable(Locale, &App.Worktrees),
+        App.Selected,
+        Limit,
+        Locale.T(M::WorktreeNone),
     );
-    if let Some(workspace) = &app.worktreeWorkspace {
-        body.head.rows.insert(0, vec![shown(workspace, Role::Dim)]);
+    if let Some(Workspace) = &App.WorktreeWorkspace {
+        Body.Head.Rows.insert(0, vec![Shown(Workspace, Role::Dim)]);
     }
-    body
+    Body
 }
 // The dialog that asks before removal discards a worktree's work.
-fn worktreeRemoveBody(app: &App, view: &ArmillaryProtocol::WorktreeView) -> Body {
-    let locale = &app.locale;
-    let question = match &view.changes {
-        Some(changes) => locale.t(M::WorktreeRemoveConfirm {
-            name: &view.name,
-            files: &changes.files.to_string(),
-            commits: &changes.commits.to_string(),
+fn WorktreeRemoveBody(App: &App, View: &ArmillaryProtocol::WorktreeView) -> Body {
+    let Locale = &App.Locale;
+    let Question = match &View.Changes {
+        Some(Changes) => Locale.T(M::WorktreeRemoveConfirm {
+            Name: &View.Name,
+            Files: &Changes.Files.to_string(),
+            Commits: &Changes.Commits.to_string(),
         }),
-        None => locale.t(M::WorktreeRemoveUnknownConfirm { name: &view.name }),
+        None => Locale.T(M::WorktreeRemoveUnknownConfirm { Name: &View.Name }),
     };
-    let mut rows = Text::default();
-    paragraph(&mut rows, &question, Role::Plain);
-    rows.row(vec![shown(&view.path, Role::Dim)]);
+    let mut Rows = Text::default();
+    Paragraph(&mut Rows, &Question, Role::Plain);
+    Rows.Row(vec![Shown(&View.Path, Role::Dim)]);
     Body {
-        rows,
+        Rows,
         ..Body::default()
     }
 }
 // The dialog that confirms closing the Session.
-fn closeBody(app: &App) -> Body {
-    let mut rows = Text::default();
+fn CloseBody(App: &App) -> Body {
+    let mut Rows = Text::default();
     // The dialog opens only for a selected Session.
-    if let Some(session) = &app.session {
-        rows.row(vec![shown(session, Role::Strong)]);
+    if let Some(Session) = &App.Session {
+        Rows.Row(vec![Shown(Session, Role::Strong)]);
     }
     Body {
-        rows,
+        Rows,
         ..Body::default()
     }
 }
-fn activityBody(app: &App) -> Result<Body> {
-    let mut body = Body::plain(&viewText(
-        &app.activity,
+fn ActivityBody(App: &App) -> Result<Body> {
+    let mut Body = Body::Plain(&ViewText(
+        &App.Activity,
         M::Loading,
-        app,
-        crate::Activity::render,
+        App,
+        crate::Activity::Render,
     )?);
     // The dialog opens only with the step path it shows.
-    if let Some(path) = &app.activityPath {
-        body.head.row(vec![shown(path, Role::Dim)]);
+    if let Some(Path) = &App.ActivityPath {
+        Body.Head.Row(vec![Shown(Path, Role::Dim)]);
     }
-    Ok(body)
+    Ok(Body)
 }
-fn jobBody(app: &App) -> Result<Body> {
-    let locale = &app.locale;
-    let mut body = Body::plain(&viewText(
-        &app.taskDetail,
+fn JobBody(App: &App) -> Result<Body> {
+    let Locale = &App.Locale;
+    let mut Body = Body::Plain(&ViewText(
+        &App.TaskDetail,
         M::Loading,
-        app,
-        crate::Effects::job,
+        App,
+        crate::Effects::Job,
     )?);
-    body.rows.heading(locale.t(M::JobOutput));
-    paragraph(
-        &mut body.rows,
-        &crate::Effects::jobOutputText(
-            &app.taskOutput.entries,
-            app.taskOutput.complete,
-            app.taskOutput.truncated,
-            locale,
+    Body.Rows.Heading(Locale.T(M::JobOutput));
+    Paragraph(
+        &mut Body.Rows,
+        &crate::Effects::JobOutputText(
+            &App.TaskOutput.Entries,
+            App.TaskOutput.Complete,
+            App.TaskOutput.Truncated,
+            Locale,
         ),
         Role::Plain,
     );
-    Ok(body)
+    Ok(Body)
 }
 
 #[cfg(test)]
@@ -1215,415 +1215,414 @@ mod Tests {
     use crate::{Ports::ClientPort, Terminal::Keys::Keys, Workbench::View};
     use ratatui::{Terminal, backend::TestBackend};
     #[tokio::test]
-    async fn threeLanguagesNarrowResizingAndApprovalKeepTheEditorIntact() {
-        let temp = tempfile::tempdir().unwrap();
-        let token = temp.path().join("token");
-        crate::Durable::ReplaceFile(&token, b"fixture").unwrap();
-        for language in ["en", "zh-Hans", "la"] {
-            let client = ClientPort::remote("http://127.0.0.1:1", &token)
+    async fn ThreeLanguagesNarrowResizingAndApprovalKeepTheEditorIntact() {
+        let Temp = tempfile::tempdir().unwrap();
+        let Token = Temp.path().join("token");
+        crate::Durable::ReplaceFile(&Token, b"Fixture").unwrap();
+        for Language in ["en", "zh-Hans", "la"] {
+            let Client = ClientPort::ConnectRemote("http://127.0.0.1:1", &Token)
                 .await
                 .unwrap();
-            let mut app = App::newIn(
-                client,
-                language,
-                "test",
+            let mut App = App::NewIn(
+                Client,
+                Language,
+                "Test",
                 "remote:fixture",
-                Keys::load(None).unwrap(),
-                temp.path().join(language),
+                Keys::Load(None).unwrap(),
+                Temp.path().join(Language),
                 None,
             )
             .unwrap();
-            app.editor.insert("中文 e\u{301} 👨‍👩‍👧‍👦\nunsent");
-            let before = app.editor.buffer.clone();
-            app.session = Some("s".into());
-            let snapshot = serde_json::json!({"session":{"id":"s","state":"active","recipe":{"id":"agent","revision":1},"workspaceId":"w","createdAt":"now","cursor":"1","lifetime":"persistent","activity":"idle"},"cursor":"1","messages":[],"runs":[],"approvals":[]});
-            app.admit(snapshot, "s").unwrap();
-            app.workbench.show(View::Session {
-                session: "s".into(),
+            App.Editor.Insert("中文 e\u{301} 👨‍👩‍👧‍👦\nunsent");
+            let Before = App.Editor.Buffer.clone();
+            App.Session = Some("s".into());
+            let Snapshot = serde_json::json!({"Session":{"Id":"s","State":"Active","Recipe":{"Id":"Agent","Revision":1},"WorkspaceId":"w","CreatedAt":"now","Cursor":"1","Lifetime":"Persistent","Activity":"Idle"},"Cursor":"1","Messages":[],"Runs":[],"Approvals":[]});
+            App.Admit(Snapshot, "s").unwrap();
+            App.Workbench.Show(View::Session {
+                Session: "s".into(),
             });
-            app.projectionMut("s")
+            App.ProjectionMut("s")
                 .unwrap()
-                .transcript
-                .set(Text::lines(&"A long model answer\n".repeat(200)));
+                .Transcript
+                .Set(Text::Lines(&"A long model answer\n".repeat(200)));
             // A second pane shows the attention list beside the conversation.
-            app.workbench
-                .split(ratatui::layout::Direction::Horizontal, View::Attention);
-            for (width, height) in [(100, 35), (30, 14), (8, 5), (120, 40)] {
-                let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-                terminal.draw(|frame| draw(frame, &mut app)).unwrap();
-                assert_eq!(app.editor.buffer, before);
-                app.dialog = Dialog::Help;
-                terminal.draw(|frame| draw(frame, &mut app)).unwrap();
-                assert_eq!(app.editor.buffer, before);
-                app.dialog = Dialog::Approval(
-                    serde_json::json!({"id":"approval-exact","call":{"name":"Read","arguments":{"path":"value.txt"}}}),
+            App.Workbench
+                .Split(ratatui::layout::Direction::Horizontal, View::Attention);
+            for (Width, Height) in [(100, 35), (30, 14), (8, 5), (120, 40)] {
+                let mut Terminal = Terminal::new(TestBackend::new(Width, Height)).unwrap();
+                Terminal.draw(|Frame| Draw(Frame, &mut App)).unwrap();
+                assert_eq!(App.Editor.Buffer, Before);
+                App.Dialog = Dialog::Help;
+                Terminal.draw(|Frame| Draw(Frame, &mut App)).unwrap();
+                assert_eq!(App.Editor.Buffer, Before);
+                App.Dialog = Dialog::Approval(
+                    serde_json::json!({"Id":"approval-exact","Call":{"Name":"Read","Arguments":{"Path":"value.txt"}}}),
                 );
-                terminal.draw(|frame| draw(frame, &mut app)).unwrap();
-                assert_eq!(app.editor.buffer, before);
-                app.dialog = Dialog::Candidates;
-                app.candidateView = Some(
-                    serde_json::json!({"selection":{"attemptId":"sampling:a:1","resultDigest":"a".repeat(64),"owner":{"kind":"run","sessionId":"s","runId":"r"},"policy":{"kind":"manual"}},"candidates":[{"id":"choice-1","blocks":[{"kind":"text","text":"中文 e\u{301} 👨‍👩‍👧‍👦 preview"}]}]}),
+                Terminal.draw(|Frame| Draw(Frame, &mut App)).unwrap();
+                assert_eq!(App.Editor.Buffer, Before);
+                App.Dialog = Dialog::Candidates;
+                App.CandidateView = Some(
+                    serde_json::json!({"Selection":{"AttemptId":"sampling:a:1","ResultDigest":"a".repeat(64),"Owner":{"Kind":"Run","SessionId":"s","RunId":"r"},"Policy":{"Kind":"Manual"}},"Candidates":[{"Id":"choice-1","Blocks":[{"Kind":"Text","Text":"中文 e\u{301} 👨‍👩‍👧‍👦 preview"}]}]}),
                 );
-                terminal.draw(|frame| draw(frame, &mut app)).unwrap();
-                assert_eq!(app.editor.buffer, before);
-                app.dialog = Dialog::None;
+                Terminal.draw(|Frame| Draw(Frame, &mut App)).unwrap();
+                assert_eq!(App.Editor.Buffer, Before);
+                App.Dialog = Dialog::None;
             }
         }
     }
     /// An interface on a remote Host that is never reached, with Session `s` selected.
-    async fn fixture(
-        language: &str,
-        directory: &std::path::Path,
-        messages: serde_json::Value,
+    async fn Fixture(
+        Language: &str,
+        Directory: &std::path::Path,
+        Messages: serde_json::Value,
     ) -> App {
-        let token = directory.join(format!("token-{language}"));
-        crate::Durable::ReplaceFile(&token, b"fixture").unwrap();
-        let client = ClientPort::remote("http://127.0.0.1:1", &token)
+        let Token = Directory.join(format!("token-{Language}"));
+        crate::Durable::ReplaceFile(&Token, b"Fixture").unwrap();
+        let Client = ClientPort::ConnectRemote("http://127.0.0.1:1", &Token)
             .await
             .unwrap();
-        let mut app = App::newIn(
-            client,
-            language,
-            "test",
+        let mut App = App::NewIn(
+            Client,
+            Language,
+            "Test",
             "http://127.0.0.1:1",
-            Keys::load(None).unwrap(),
-            directory.join(language),
+            Keys::Load(None).unwrap(),
+            Directory.join(Language),
             None,
         )
         .unwrap();
-        app.session = Some("s".into());
-        let snapshot = serde_json::json!({"session":sessionView("s", "active"),"cursor":"1","messages":messages,"runs":[],"approvals":[]});
-        app.admit(snapshot, "s").unwrap();
-        app.workbench.show(View::Session {
-            session: "s".into(),
+        App.Session = Some("s".into());
+        let Snapshot = serde_json::json!({"Session":SessionView("s", "Active"),"Cursor":"1","Messages":Messages,"Runs":[],"Approvals":[]});
+        App.Admit(Snapshot, "s").unwrap();
+        App.Workbench.Show(View::Session {
+            Session: "s".into(),
         });
-        app
+        App
     }
-    fn sessionView(id: &str, state: &str) -> serde_json::Value {
-        serde_json::json!({"id":id,"state":state,"recipe":{"id":"agent","revision":1},"workspaceId":"work","createdAt":"2026-12-06T01:09:00.000Z","cursor":"1","lifetime":"persistent","activity":"idle"})
+    fn SessionView(Id: &str, State: &str) -> serde_json::Value {
+        serde_json::json!({"Id":Id,"State":State,"Recipe":{"Id":"Agent","Revision":1},"WorkspaceId":"work","CreatedAt":"2026-12-06T01:09:00.000Z","Cursor":"1","Lifetime":"Persistent","Activity":"Idle"})
     }
     /// The screen as rows of text, as `draw` leaves it.
-    fn screen(app: &mut App, width: u16, height: u16) -> Vec<String> {
-        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-        terminal.draw(|frame| draw(frame, app)).unwrap();
-        let buffer = terminal.backend().buffer();
-        buffer
+    fn Screen(App: &mut App, Width: u16, Height: u16) -> Vec<String> {
+        let mut Terminal = Terminal::new(TestBackend::new(Width, Height)).unwrap();
+        Terminal.draw(|Frame| Draw(Frame, App)).unwrap();
+        let Buffer = Terminal.backend().buffer();
+        Buffer
             .content
-            .chunks(width as usize)
-            .map(|row| row.iter().map(|cell| cell.symbol()).collect())
+            .chunks(Width as usize)
+            .map(|Row| Row.iter().map(|Cell| Cell.symbol()).collect())
             .collect()
     }
     /// Text without the cells a wide character leaves behind it.
-    fn squeezed(text: &str) -> String {
-        text.chars().filter(|character| *character != ' ').collect()
+    fn Squeezed(Text: &str) -> String {
+        Text.chars().filter(|Character| *Character != ' ').collect()
     }
     #[tokio::test]
-    async fn userGutterFollowsDisplayLinesAndLeavesOtherSpeakersDistinct() {
-        let temp = tempfile::tempdir().unwrap();
-        let mut app = fixture(
+    async fn UserGutterFollowsDisplayLinesAndLeavesOtherSpeakersDistinct() {
+        let Temp = tempfile::tempdir().unwrap();
+        let mut App = Fixture(
             "zh-Hans",
-            temp.path(),
+            Temp.path(),
             serde_json::json!([
-                {"id":"input","role":"user","blocks":[{"kind":"text","text":"你好吗呀\n\nOK"}]},
-                {"id":"reply","role":"assistant","blocks":[{"kind":"text","text":"Hi"}]},
-                {"id":"automatic","role":"user","source":{"kind":"jobNotice","taskId":"job-1","nominalUnixMs":0},
-                 "blocks":[{"kind":"text","text":"notice"}]},
-                {"id":"tool-output","role":"tool","blocks":[{"kind":"text","text":"result"}]}
+                {"Id":"Input","Role":"User","Blocks":[{"Kind":"Text","Text":"你好吗呀\n\nOK"}]},
+                {"Id":"reply","Role":"Assistant","Blocks":[{"Kind":"Text","Text":"Hi"}]},
+                {"Id":"Automatic","Role":"User","Source":{"Kind":"JobNotice","TaskId":"job-1","NominalUnixMs":0},
+                 "Blocks":[{"Kind":"Text","Text":"notice"}]},
+                {"Id":"tool-output","Role":"Tool","Blocks":[{"Kind":"Text","Text":"result"}]}
             ]),
         )
         .await;
-        app.rebuild().unwrap();
-        let transcript = &mut app.projectionMut("s").unwrap().transcript;
-        for (width, userLines) in [
+        App.Rebuild().unwrap();
+        let Transcript = &mut App.ProjectionMut("s").unwrap().Transcript;
+        for (Width, UserLines) in [
             (32, vec!["▏ 你好吗呀", "▏", "▏ OK"]),
             (6, vec!["▏ 你好", "▏ 吗呀", "▏", "▏ OK"]),
             (2, vec!["你", "好", "吗", "呀", "", "OK"]),
         ] {
-            transcript.reflow(width);
-            let lines: Vec<_> = transcript
-                .window(0, transcript.len())
+            Transcript.Reflow(Width);
+            let Lines: Vec<_> = Transcript
+                .Window(0, Transcript.Len())
                 .iter()
-                .map(|line| line.to_string().trim_end().to_owned())
+                .map(|Line| Line.to_string().trim_end().to_owned())
                 .collect();
-            assert_eq!(&lines[..userLines.len()], &userLines);
+            assert_eq!(&Lines[..UserLines.len()], &UserLines);
             assert!(
-                lines[userLines.len()..]
+                Lines[UserLines.len()..]
                     .iter()
-                    .all(|row| !row.starts_with('▏'))
+                    .all(|Row| !Row.starts_with('▏'))
             );
-            if width == 32 {
-                assert_eq!(&lines[3..7], &["", "agent", "Hi", ""]);
-                assert!(lines.iter().any(|row| row.contains("job-1")));
-                assert!(lines.iter().any(|row| row == "notice"));
-                assert!(lines.iter().any(|row| row == "result"));
+            if Width == 32 {
+                assert_eq!(&Lines[3..7], &["", "Agent", "Hi", ""]);
+                assert!(Lines.iter().any(|Row| Row.contains("job-1")));
+                assert!(Lines.iter().any(|Row| Row == "Notice"));
+                assert!(Lines.iter().any(|Row| Row == "Result"));
             }
         }
     }
     #[tokio::test]
-    async fn conversationShowsItsSpeakerAndKeepsMeasuredCountsInDetails() {
-        let temp = tempfile::tempdir().unwrap();
-        for (language, inputTitle) in [
+    async fn ConversationShowsItsSpeakerAndKeepsMeasuredCountsInDetails() {
+        let Temp = tempfile::tempdir().unwrap();
+        for (Language, InputTitle) in [
             ("zh-Hans", "输入消息"),
             ("en", "Enter Message"),
             ("la", "Nuntium Scribe"),
         ] {
-            let mut app = fixture(
-                language,
-                temp.path(),
+            let mut App = Fixture(
+                Language,
+                Temp.path(),
                 serde_json::json!([
-                    {"id":"reply","role":"assistant","blocks":[{"kind":"text","text":"Salve!"}]}
+                    {"Id":"reply","Role":"Assistant","Blocks":[{"Kind":"Text","Text":"Salve!"}]}
                 ]),
             )
             .await;
-            let locale = crate::Locale::new(language);
-            let projection = app.projectionMut("s").unwrap();
-            let mut Snapshot = projection.State.Snapshot().clone();
-            Snapshot["session"]["recipe"] =
-                serde_json::json!({"id":"Aurora@Coding","revision":3});
-            Snapshot["contextMeasurement"] = serde_json::json!({
-                "requestId":"r","binding":{"id":"b","revision":1},"source":"utf8Estimate",
-                "inputTokens":5949,"reservedOutputTokens":4096,"effectiveContextTokens":131072,
-                "configuredContextTokens":131072,"remainingInputTokens":121027,"fits":true
+            let Locale = crate::Locale::New(Language);
+            let Projection = App.ProjectionMut("s").unwrap();
+            let mut Snapshot = Projection.State.Snapshot().clone();
+            Snapshot["Session"]["Recipe"] = serde_json::json!({"Id":"Aurora@Coding","Revision":3});
+            Snapshot["ContextMeasurement"] = serde_json::json!({
+                "RequestId":"r","Binding":{"Id":"b","Revision":1},"Source":"Utf8Estimate",
+                "InputTokens":5949,"ReservedOutputTokens":4096,"EffectiveContextTokens":131072,
+                "ConfiguredContextTokens":131072,"RemainingInputTokens":121027,"Fits":true
             });
-            projection.State.ReplaceSnapshot(Snapshot).unwrap();
-            projection.invalidate();
-            app.rebuild().unwrap();
-            let rows = screen(&mut app, 132, 32);
+            Projection.State.ReplaceSnapshot(Snapshot).unwrap();
+            Projection.Invalidate();
+            App.Rebuild().unwrap();
+            let Rows = Screen(&mut App, 132, 32);
             assert!(
-                rows.iter()
-                    .any(|row| squeezed(row).contains(&squeezed(&format!("{inputTitle} · s"))))
+                Rows.iter()
+                    .any(|Row| Squeezed(Row).contains(&Squeezed(&format!("{InputTitle} · s"))))
             );
             assert!(
-                rows.iter().any(|row| row.contains("Aurora@Coding")),
-                "{rows:?}"
+                Rows.iter().any(|Row| Row.contains("Aurora@Coding")),
+                "{Rows:?}"
             );
-            assert!(rows.iter().all(|row| !row.contains("Aurora@Coding@")));
-            assert!(rows.iter().any(|row| row.contains("Salve!")));
-            assert!(!rows.iter().any(|row| row.contains("121027")));
-            app.dialog = Dialog::Context;
-            let details = squeezed(&screen(&mut app, 132, 32).join("\n"));
-            for count in ["5949", "4096", "131072", "121027"] {
-                assert!(details.contains(count));
+            assert!(Rows.iter().all(|Row| !Row.contains("Aurora@Coding@")));
+            assert!(Rows.iter().any(|Row| Row.contains("Salve!")));
+            assert!(!Rows.iter().any(|Row| Row.contains("121027")));
+            App.Dialog = Dialog::Context;
+            let Details = Squeezed(&Screen(&mut App, 132, 32).join("\n"));
+            for Count in ["5949", "4096", "131072", "121027"] {
+                assert!(Details.contains(Count));
             }
-            assert!(details.contains(&squeezed(&locale.t(M::ContextSourceEstimate))));
-            app.dialog = Dialog::None;
-            let projection = app.projectionMut("s").unwrap();
-            let mut Snapshot = projection.State.Snapshot().clone();
-            Snapshot["contextMeasurement"]["fits"] = serde_json::json!(false);
-            projection.State.ReplaceSnapshot(Snapshot).unwrap();
-            projection.invalidate();
-            app.rebuild().unwrap();
-            let warning = squeezed(&locale.t(M::ContextBlocked));
+            assert!(Details.contains(&Squeezed(&Locale.T(M::ContextSourceEstimate))));
+            App.Dialog = Dialog::None;
+            let Projection = App.ProjectionMut("s").unwrap();
+            let mut Snapshot = Projection.State.Snapshot().clone();
+            Snapshot["ContextMeasurement"]["Fits"] = serde_json::json!(false);
+            Projection.State.ReplaceSnapshot(Snapshot).unwrap();
+            Projection.Invalidate();
+            App.Rebuild().unwrap();
+            let Warning = Squeezed(&Locale.T(M::ContextBlocked));
             assert!(
-                screen(&mut app, 132, 32)
+                Screen(&mut App, 132, 32)
                     .iter()
-                    .any(|row| squeezed(row).contains(&warning))
+                    .any(|Row| Squeezed(Row).contains(&Warning))
             );
         }
     }
     #[tokio::test]
-    async fn themePreviewStylesTheWholeFrameAndReopeningLoadsTheSavedChoice() {
+    async fn ThemePreviewStylesTheWholeFrameAndReopeningLoadsTheSavedChoice() {
         use crate::Present::Depth;
         use crate::Terminal::Theme::Theme;
-        let temp = tempfile::tempdir().unwrap();
-        let mut app = fixture("en", temp.path(), serde_json::json!([])).await;
-        for depth in [Depth::Full, Depth::Indexed] {
-            app.depth = depth;
-            for (index, theme) in Theme::ALL.iter().enumerate() {
-                app.dialog = Dialog::Theme(index);
-                let mut terminal = Terminal::new(TestBackend::new(110, 30)).unwrap();
-                terminal.draw(|frame| draw(frame, &mut app)).unwrap();
-                let buffer = terminal.backend().buffer();
-                let palette = theme.palette(depth);
-                assert_eq!(buffer[(0, 0)].fg, palette.accent);
-                assert_eq!(buffer[(0, 0)].bg, palette.background);
-                assert_eq!(buffer[(0, 29)].bg, palette.background);
-                assert_eq!(app.theme, Theme::Terminal);
+        let Temp = tempfile::tempdir().unwrap();
+        let mut App = Fixture("en", Temp.path(), serde_json::json!([])).await;
+        for Depth in [Depth::Full, Depth::Indexed] {
+            App.Depth = Depth;
+            for (Index, Theme) in Theme::All.iter().enumerate() {
+                App.Dialog = Dialog::Theme(Index);
+                let mut Terminal = Terminal::new(TestBackend::new(110, 30)).unwrap();
+                Terminal.draw(|Frame| Draw(Frame, &mut App)).unwrap();
+                let Buffer = Terminal.backend().buffer();
+                let Palette = Theme.Palette(Depth);
+                assert_eq!(Buffer[(0, 0)].fg, Palette.Accent);
+                assert_eq!(Buffer[(0, 0)].bg, Palette.Background);
+                assert_eq!(Buffer[(0, 29)].bg, Palette.Background);
+                assert_eq!(App.Theme, Theme::Terminal);
             }
         }
-        Theme::Nord.save(&temp.path().join("en")).unwrap();
-        drop(app);
-        let app = fixture("en", temp.path(), serde_json::json!([])).await;
-        assert_eq!(app.theme, Theme::Nord);
+        Theme::Nord.Save(&Temp.path().join("en")).unwrap();
+        drop(App);
+        let App = Fixture("en", Temp.path(), serde_json::json!([])).await;
+        assert_eq!(App.Theme, Theme::Nord);
     }
     #[tokio::test]
-    async fn userBackgroundReachesBothEdgesAndStopsAtTheSeparator() {
+    async fn UserBackgroundReachesBothEdgesAndStopsAtTheSeparator() {
         use crate::Terminal::Theme::Theme;
-        let temp = tempfile::tempdir().unwrap();
-        let mut app = fixture(
+        let Temp = tempfile::tempdir().unwrap();
+        let mut App = Fixture(
             "en",
-            temp.path(),
+            Temp.path(),
             serde_json::json!([
-                {"id":"u","role":"user","blocks":[{"kind":"text","text":"first\n\nlast"}]},
-                {"id":"a","role":"assistant","blocks":[{"kind":"text","text":"reply"}]}
+                {"Id":"u","Role":"User","Blocks":[{"Kind":"Text","Text":"first\n\nlast"}]},
+                {"Id":"a","Role":"Assistant","Blocks":[{"Kind":"Text","Text":"reply"}]}
             ]),
         )
         .await;
-        app.rebuild().unwrap();
-        for depth in [crate::Present::Depth::Full, crate::Present::Depth::Indexed] {
-            app.depth = depth;
-            for theme in Theme::ALL {
-                app.theme = theme;
-                let colors = theme.palette(depth);
-                let mut terminal = Terminal::new(TestBackend::new(80, 30)).unwrap();
-                terminal.draw(|frame| draw(frame, &mut app)).unwrap();
-                let buffer = terminal.backend().buffer();
-                let row = (0..30).find(|y| buffer[(1, *y)].symbol() == "▏").unwrap();
-                assert_ne!(colors.userBackground, colors.background);
-                for y in row..row + 3 {
-                    for x in 1..79 {
-                        assert_eq!(buffer[(x, y)].bg, colors.userBackground);
+        App.Rebuild().unwrap();
+        for Depth in [crate::Present::Depth::Full, crate::Present::Depth::Indexed] {
+            App.Depth = Depth;
+            for Theme in Theme::All {
+                App.Theme = Theme;
+                let Colors = Theme.Palette(Depth);
+                let mut Terminal = Terminal::new(TestBackend::new(80, 30)).unwrap();
+                Terminal.draw(|Frame| Draw(Frame, &mut App)).unwrap();
+                let Buffer = Terminal.backend().buffer();
+                let Row = (0..30).find(|Y| Buffer[(1, *Y)].symbol() == "▏").unwrap();
+                assert_ne!(Colors.UserBackground, Colors.Background);
+                for Y in Row..Row + 3 {
+                    for X in 1..79 {
+                        assert_eq!(Buffer[(X, Y)].bg, Colors.UserBackground);
                     }
                 }
-                for y in row + 3..row + 6 {
-                    assert_eq!(buffer[(1, y)].bg, colors.background);
+                for Y in Row + 3..Row + 6 {
+                    assert_eq!(Buffer[(1, Y)].bg, Colors.Background);
                 }
             }
         }
     }
     #[tokio::test]
-    async fn idleConversationUsesTheNoticeRowUntilFeedbackIsNeeded() {
-        let temp = tempfile::tempdir().unwrap();
-        let mut app = fixture("en", temp.path(), serde_json::json!([])).await;
-        let idle = screen(&mut app, 110, 30);
-        let input = idle
+    async fn IdleConversationUsesTheNoticeRowUntilFeedbackIsNeeded() {
+        let Temp = tempfile::tempdir().unwrap();
+        let mut App = Fixture("en", Temp.path(), serde_json::json!([])).await;
+        let Idle = Screen(&mut App, 110, 30);
+        let Input = Idle
             .iter()
-            .position(|row| row.contains("Enter Message"))
+            .position(|Row| Row.contains("Enter Message"))
             .unwrap();
-        assert!(idle[input - 1].contains('└'));
-        assert_eq!(idle.join("\n").matches("Ready").count(), 1);
+        assert!(Idle[Input - 1].contains('└'));
+        assert_eq!(Idle.join("\n").matches("Ready").count(), 1);
 
-        app.notice = "Message delivery failed".into();
-        let warning = screen(&mut app, 110, 30);
-        assert!(warning[input - 1].contains("Message delivery failed"));
-        assert!(warning[input - 2].contains('└'));
-        app.pending = true;
-        let pending = screen(&mut app, 110, 30);
-        assert!(pending[input - 1].contains(&app.locale.t(M::SubmissionUncertain)));
+        App.Notice = "Message delivery failed".into();
+        let Warning = Screen(&mut App, 110, 30);
+        assert!(Warning[Input - 1].contains("Message delivery failed"));
+        assert!(Warning[Input - 2].contains('└'));
+        App.Pending = true;
+        let Pending = Screen(&mut App, 110, 30);
+        assert!(Pending[Input - 1].contains(&App.Locale.T(M::SubmissionUncertain)));
     }
     #[tokio::test]
-    async fn theHeaderIsOneLineAndADialogIsSizedWithItsKeysInItsLastRow() {
-        let temp = tempfile::tempdir().unwrap();
-        for language in ["en", "zh-Hans", "la"] {
-            let mut app = fixture(language, temp.path(), serde_json::json!([])).await;
-            let locale = crate::Locale::new(language);
-            let rows = screen(&mut app, 100, 30);
-            let first = squeezed(&rows[0]);
-            assert!(first.starts_with("✦ArmillaryCLI"), "{first}");
-            assert!(first.contains(&squeezed(&locale.t(M::TuiIdle))) && first.contains("work"));
-            let host = locale.t(M::HostRemote {
-                server: "http://127.0.0.1:1",
+    async fn TheHeaderIsOneLineAndADialogIsSizedWithItsKeysInItsLastRow() {
+        let Temp = tempfile::tempdir().unwrap();
+        for Language in ["en", "zh-Hans", "la"] {
+            let mut App = Fixture(Language, Temp.path(), serde_json::json!([])).await;
+            let Locale = crate::Locale::New(Language);
+            let Rows = Screen(&mut App, 100, 30);
+            let First = Squeezed(&Rows[0]);
+            assert!(First.starts_with("✦ArmillaryCLI"), "{First}");
+            assert!(First.contains(&Squeezed(&Locale.T(M::TuiIdle))) && First.contains("Work"));
+            let Host = Locale.T(M::HostRemote {
+                Server: "http://127.0.0.1:1",
             });
-            assert!(first.ends_with(&squeezed(&host)), "{first}");
+            assert!(First.ends_with(&Squeezed(&Host)), "{First}");
             // The panes start on the second line.
-            assert!(rows[1].starts_with('◆'), "{}", rows[1]);
+            assert!(Rows[1].starts_with('◆'), "{}", Rows[1]);
             // A narrow line gives up the Host and keeps the state.
-            let narrow = squeezed(&screen(&mut app, 44, 20)[0]);
-            assert!(narrow.contains("work") && !narrow.contains("127.0.0.1"));
+            let Narrow = Squeezed(&Screen(&mut App, 44, 20)[0]);
+            assert!(Narrow.contains("Work") && !Narrow.contains("127.0.0.1"));
 
-            app.dialog = Dialog::Close;
-            let rows = screen(&mut app, 100, 30);
-            let title = squeezed(&locale.t(M::Close));
-            let top = rows
+            App.Dialog = Dialog::Close;
+            let Rows = Screen(&mut App, 100, 30);
+            let Title = Squeezed(&Locale.T(M::Close));
+            let Top = Rows
                 .iter()
-                .position(|row| row.contains('┌') && squeezed(row).contains(&title))
+                .position(|Row| Row.contains('┌') && Squeezed(Row).contains(&Title))
                 .unwrap();
-            let bottom = (top..rows.len())
-                .find(|index| rows[*index].contains('└') && !rows[*index].starts_with('└'))
+            let Bottom = (Top..Rows.len())
+                .find(|Index| Rows[*Index].contains('└') && !Rows[*Index].starts_with('└'))
                 .unwrap();
             // Smaller than the screen, and the keys are the last inner row.
-            assert!(bottom - top < 8, "{rows:#?}");
-            assert!(rows[top].find('┌').unwrap() > 10);
-            assert!(squeezed(&rows[bottom - 1]).contains(&squeezed(&locale.t(M::TuiCloseKeys))));
-            assert!(rows[top + 1].contains('s'));
+            assert!(Bottom - Top < 8, "{Rows:#?}");
+            assert!(Rows[Top].find('┌').unwrap() > 10);
+            assert!(Squeezed(&Rows[Bottom - 1]).contains(&Squeezed(&Locale.T(M::TuiCloseKeys))));
+            assert!(Rows[Top + 1].contains('s'));
             // A screen without room for a margin gives a long dialog all of it.
-            app.dialog = Dialog::Help;
-            let small = screen(&mut app, 40, 12);
+            App.Dialog = Dialog::Help;
+            let Small = Screen(&mut App, 40, 12);
             assert!(
-                small[0].starts_with('┌') && small[11].starts_with('└'),
-                "{small:#?}"
+                Small[0].starts_with('┌') && Small[11].starts_with('└'),
+                "{Small:#?}"
             );
-            app.dialog = Dialog::None;
+            App.Dialog = Dialog::None;
         }
     }
     #[tokio::test]
-    async fn theSessionListIsTheCommandLineTableWithOneSelectionMarkAndHelpListsEveryKey() {
-        let temp = tempfile::tempdir().unwrap();
-        for language in ["en", "zh-Hans", "la"] {
-            let mut app = fixture(language, temp.path(), serde_json::json!([])).await;
-            let locale = crate::Locale::new(language);
-            app.sessions = [
+    async fn TheSessionListIsTheCommandLineTableWithOneSelectionMarkAndHelpListsEveryKey() {
+        let Temp = tempfile::tempdir().unwrap();
+        for Language in ["en", "zh-Hans", "la"] {
+            let mut App = Fixture(Language, Temp.path(), serde_json::json!([])).await;
+            let Locale = crate::Locale::New(Language);
+            App.Sessions = [
                 "7c3576dc-4aec-48f1-8926-69c8a2021c88",
                 "140d76f7-7ba5-4170-91a1-92c8d51c16c2",
             ]
             .into_iter()
-            .zip(["active", "closed"])
-            .map(|(id, state)| crate::Terminal::Controller::SessionRow {
-                id: id.into(),
-                view: sessionView(id, state),
+            .zip(["Active", "Closed"])
+            .map(|(Id, State)| crate::Terminal::Controller::SessionRow {
+                Id: Id.into(),
+                View: SessionView(Id, State),
             })
             .collect();
-            app.selected = 1;
-            app.dialog = Dialog::Sessions;
-            let rows = screen(&mut app, 110, 30);
-            let header = rows
+            App.Selected = 1;
+            App.Dialog = Dialog::Sessions;
+            let Rows = Screen(&mut App, 110, 30);
+            let Header = Rows
                 .iter()
-                .position(|row| squeezed(row).contains(&squeezed(&locale.t(M::ColumnWorkspace))))
+                .position(|Row| Squeezed(Row).contains(&Squeezed(&Locale.T(M::ColumnWorkspace))))
                 .unwrap();
-            let (first, second) = (&rows[header + 1], &rows[header + 2]);
+            let (First, Second) = (&Rows[Header + 1], &Rows[Header + 2]);
             assert!(
-                first.contains("7c3576dc") && second.contains("140d76f7"),
-                "{rows:#?}"
+                First.contains("7c3576dc") && Second.contains("140d76f7"),
+                "{Rows:#?}"
             );
-            assert!(!first.contains('›') && second.contains('›'));
+            assert!(!First.contains('›') && Second.contains('›'));
             // The state column starts at the same place in both rows.
-            let column = |row: &str, mark| row.chars().position(|character| character == mark);
-            assert_eq!(column(first, '●'), column(second, '○'));
-            assert!(squeezed(&rows.join("")).contains(&squeezed(&locale.t(M::TuiSessionKeys))));
+            let Column = |Row: &str, Mark| Row.chars().position(|Character| Character == Mark);
+            assert_eq!(Column(First, '●'), Column(Second, '○'));
+            assert!(Squeezed(&Rows.join("")).contains(&Squeezed(&Locale.T(M::TuiSessionKeys))));
 
             // On a narrow screen a row is cut, not wrapped.
-            let narrow = screen(&mut app, 60, 24);
-            let marked = narrow.iter().position(|row| row.contains('›')).unwrap();
-            assert!(narrow[marked].contains("140d76f7") && narrow[marked].contains('…'));
-            assert!(narrow[marked - 1].contains("7c3576dc"), "{narrow:#?}");
+            let Narrow = Screen(&mut App, 60, 24);
+            let Marked = Narrow.iter().position(|Row| Row.contains('›')).unwrap();
+            assert!(Narrow[Marked].contains("140d76f7") && Narrow[Marked].contains('…'));
+            assert!(Narrow[Marked - 1].contains("7c3576dc"), "{Narrow:#?}");
 
-            app.dialog = Dialog::Help;
-            let help = squeezed(&screen(&mut app, 120, 70).join(""));
-            for heading in [M::HelpKeys, M::HelpWorkbench, M::Commands] {
-                assert!(help.contains(&squeezed(&locale.t(heading))));
+            App.Dialog = Dialog::Help;
+            let Help = Squeezed(&Screen(&mut App, 120, 70).join(""));
+            for Heading in [M::HelpKeys, M::HelpWorkbench, M::Commands] {
+                assert!(Help.contains(&Squeezed(&Locale.T(Heading))));
             }
-            for (key, action) in app.keys.listed(&locale) {
+            for (Key, Action) in App.Keys.Listed(&Locale) {
                 assert!(
-                    help.contains(&squeezed(&format!("{key}  {action}"))),
-                    "{key} {action}"
+                    Help.contains(&Squeezed(&format!("{Key}  {Action}"))),
+                    "{Key} {Action}"
                 );
             }
         }
     }
     #[tokio::test]
-    async fn theTranscriptShowsToolWorkAsRowsWithoutTheBlockJson() {
-        let temp = tempfile::tempdir().unwrap();
-        let messages = serde_json::json!([
-            {"id":"m1","role":"user","blocks":[{"kind":"text","text":"read it"}]},
-            {"id":"m2","role":"assistant","blocks":[{"kind":"toolCall","toolCall":{"id":"call-1","name":"Read","arguments":{"path":"value.txt"}}}]},
-            {"id":"m3","role":"tool","blocks":[{"kind":"toolResult","toolResult":{"callId":"call-1","name":"Read","content":{"text":"fixture \u{1b}[2J text","truncated":false},"isError":false,"artifacts":[]}}]},
-            {"id":"m4","role":"tool","blocks":[{"kind":"toolResult","toolResult":{"callId":"call-2","name":"Exec","content":"exit 2","isError":true,"artifacts":[]}}]},
+    async fn TheTranscriptShowsToolWorkAsRowsWithoutTheBlockJson() {
+        let Temp = tempfile::tempdir().unwrap();
+        let Messages = serde_json::json!([
+            {"Id":"m1","Role":"User","Blocks":[{"Kind":"Text","Text":"read it"}]},
+            {"Id":"m2","Role":"Assistant","Blocks":[{"Kind":"ToolCall","ToolCall":{"Id":"call-1","Name":"Read","Arguments":{"Path":"value.txt"}}}]},
+            {"Id":"m3","Role":"Tool","Blocks":[{"Kind":"ToolResult","ToolResult":{"CallId":"call-1","Name":"Read","Content":{"Text":"fixture \u{1b}[2J text","Truncated":false},"IsError":false,"Artifacts":[]}}]},
+            {"Id":"m4","Role":"Tool","Blocks":[{"Kind":"ToolResult","ToolResult":{"CallId":"call-2","Name":"Exec","Content":"exit 2","IsError":true,"Artifacts":[]}}]},
         ]);
-        let mut app = fixture("en", temp.path(), messages).await;
-        app.rebuild().unwrap();
-        let rows = screen(&mut app, 100, 40);
-        let text = rows.join("\n");
-        assert!(text.contains("✓ Read value.txt"), "{text}");
-        assert!(text.contains("✗ Exec") && text.contains("exit 2"));
-        assert!(!text.contains("fixture"));
+        let mut App = Fixture("en", Temp.path(), Messages).await;
+        App.Rebuild().unwrap();
+        let Rows = Screen(&mut App, 100, 40);
+        let Text = Rows.join("\n");
+        assert!(Text.contains("✓ Read value.txt"), "{Text}");
+        assert!(Text.contains("✗ Exec") && Text.contains("exit 2"));
+        assert!(!Text.contains("Fixture"));
         // The details show the content.
-        app.details = true;
-        app.invalidate();
-        app.rebuild().unwrap();
-        let text = screen(&mut app, 100, 40).join("\n");
-        assert!(text.contains("truncated  false"));
+        App.Details = true;
+        App.Invalidate();
+        App.Rebuild().unwrap();
+        let Text = Screen(&mut App, 100, 40).join("\n");
+        assert!(Text.contains("truncated  false"));
         // The escape character does not reach the screen, and the block's own fields are not shown.
-        assert!(!text.contains('\u{1b}') && text.contains("[2J text"));
-        assert!(!text.contains("callId") && !text.contains("\"kind\""));
+        assert!(!Text.contains('\u{1b}') && Text.contains("[2J text"));
+        assert!(!Text.contains("CallId") && !Text.contains("\"kind\""));
     }
 }

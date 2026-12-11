@@ -19,13 +19,13 @@ pub fn KeyPath() -> Result<PathBuf> {
 /// Replaces the key file with `key`, readable by its owner only.
 pub fn StoreKey(PathName: &Path, Key: &str) -> Result<()> {
     crate::Durable::ReplaceFile(PathName, format!("{Key}\n").as_bytes())
-        .map_err(|Error| Failure::new("file.key", Error.to_string()))
+        .map_err(|Error| Failure::New("File.Key", Error.to_string()))
 }
 /// Removes the key file; an absent file is already removed.
-pub fn RemoveKey(path: &Path) -> Result<()> {
-    match std::fs::remove_file(path) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-            Err(Failure::new("file.key", error.to_string()))
+pub fn RemoveKey(Path: &Path) -> Result<()> {
+    match std::fs::remove_file(Path) {
+        Err(Error) if Error.kind() != std::io::ErrorKind::NotFound => {
+            Err(Failure::New("File.Key", Error.to_string()))
         }
         _ => Ok(()),
     }
@@ -36,32 +36,32 @@ pub fn StateHome() -> Result<PathBuf> {
 }
 /// An XDG base directory: the variable when set, else its standard place
 /// under the home directory. Without either there is no place to name.
-fn BaseDirectory(variable: &str, underHome: &str) -> Result<PathBuf> {
+fn BaseDirectory(Variable: &str, UnderHome: &str) -> Result<PathBuf> {
     #[cfg(windows)]
-    let named = std::env::var_os(variable).or_else(|| {
-        let name = if variable == "XDG_CONFIG_HOME" {
+    let Named = std::env::var_os(Variable).or_else(|| {
+        let Name = if Variable == "XDG_CONFIG_HOME" {
             "APPDATA"
         } else {
             "LOCALAPPDATA"
         };
-        std::env::var_os(name)
+        std::env::var_os(Name)
     });
     #[cfg(not(windows))]
-    let named = std::env::var_os(variable);
-    BaseDirectoryFrom(named, std::env::var_os("HOME"), variable, underHome)
+    let Named = std::env::var_os(Variable);
+    BaseDirectoryFrom(Named, std::env::var_os("HOME"), Variable, UnderHome)
 }
 fn BaseDirectoryFrom(
-    named: Option<std::ffi::OsString>,
-    home: Option<std::ffi::OsString>,
-    variable: &str,
-    underHome: &str,
+    Named: Option<std::ffi::OsString>,
+    Home: Option<std::ffi::OsString>,
+    Variable: &str,
+    UnderHome: &str,
 ) -> Result<PathBuf> {
-    if let Some(named) = named {
-        return Ok(PathBuf::from(named));
+    if let Some(Named) = Named {
+        return Ok(PathBuf::from(Named));
     }
-    let home = home
-        .ok_or_else(|| Failure::new("file.home", format!("Neither {variable} nor HOME is set")))?;
-    Ok(PathBuf::from(home).join(underHome))
+    let Home = Home
+        .ok_or_else(|| Failure::New("File.Home", format!("Neither {Variable} nor HOME is set")))?;
+    Ok(PathBuf::from(Home).join(UnderHome))
 }
 /// Absent settings are the initial state; unreadable or invalid settings are a
 /// fault, because saving over them would discard the user's selections.
@@ -70,17 +70,17 @@ mod Tests {
     use super::*;
     #[test]
     fn MissingProfileDirectoryIsReported() {
-        let named = BaseDirectoryFrom(Some("/xdg".into()), None, "XDG_STATE_HOME", ".local/state");
-        assert_eq!(named.unwrap(), PathBuf::from("/xdg"));
-        let underHome = BaseDirectoryFrom(
+        let Named = BaseDirectoryFrom(Some("/xdg".into()), None, "XDG_STATE_HOME", ".local/state");
+        assert_eq!(Named.unwrap(), PathBuf::from("/xdg"));
+        let UnderHome = BaseDirectoryFrom(
             None,
             Some("/home/u".into()),
             "XDG_STATE_HOME",
             ".local/state",
         );
-        assert_eq!(underHome.unwrap(), PathBuf::from("/home/u/.local/state"));
-        let fault = BaseDirectoryFrom(None, None, "XDG_STATE_HOME", ".local/state").unwrap_err();
-        assert_eq!(fault.code, "file.home");
-        assert!(fault.details.contains("XDG_STATE_HOME"));
+        assert_eq!(UnderHome.unwrap(), PathBuf::from("/home/u/.local/state"));
+        let Fault = BaseDirectoryFrom(None, None, "XDG_STATE_HOME", ".local/state").unwrap_err();
+        assert_eq!(Fault.Code, "File.Home");
+        assert!(Fault.Details.contains("XDG_STATE_HOME"));
     }
 }

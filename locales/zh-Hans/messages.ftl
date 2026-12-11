@@ -28,14 +28,14 @@ sessionId = 会话 ID
 runId = 运行 ID
 approvalId = 审批 ID
 message = 消息
-recipe = Agent Recipe
+recipe = Agent
 revision = 版本
 workspace = 服务端工作区
 binding = 模型绑定
 instance = 后端实例
 prompt = Prompt
 capability = 能力
-decision = 审批决定：approve 或 deny
+decision = 审批决定：Approve 或 Deny
 kind = 配置类别
 identifier = 配置 ID
 file = 待发布的 JSON 文件
@@ -59,25 +59,25 @@ emptySessions = 尚无会话。
 emptyMessages = 发送消息以开始运行。
 selectSession = 请选择或创建会话。
 executionLocation = 工具在服务端授权的工作区中执行。
-sessionCreated = 已创建会话：{ $session }
-sessionSelected = 已选择会话：{ $session }
-runAccepted = 已接受运行：{ $run }
-runEnded = 运行 { $run }：{ $state }
-runLabel = 运行 { $run }
-approvalPending = 审批 { $approval } 正在等待决定。
-approvalInstruction = 使用 armillary approval decide { $approval } approve 或 deny。
+sessionCreated = 已创建会话：{ $Session }
+sessionSelected = 已选择会话：{ $Session }
+runAccepted = 已接受运行：{ $Run }
+runEnded = 运行 { $Run }：{ $State }
+runLabel = 运行 { $Run }
+approvalPending = 审批 { $Approval } 正在等待决定。
+approvalInstruction = 使用 armillary Approval Decide { $Approval } Approve 或 Deny。
 languageSaved = 已保存界面语言。
 disconnected = 已断开连接，会话仍由服务端持有。
 connected = 已连接
-unknownError = 操作失败。诊断代码：{ $code }
-invalidError = 请求无效。诊断代码：{ $code }
-notFoundError = 请求的对象不存在。诊断代码：{ $code }
-conflictError = 操作与当前状态冲突。诊断代码：{ $code }
-limitError = 请求超出限额。诊断代码：{ $code }
-unsupportedError = 此 Host 不支持该操作。诊断代码：{ $code }
-unavailableError = 服务暂时不可用。诊断代码：{ $code }
-timeoutError = 操作超时。诊断代码：{ $code }
-connectionError = 无法连接到 Armillarium：{ $server }。
+unknownError = 操作失败。诊断代码：{ $Code }
+invalidError = 请求无效。诊断代码：{ $Code }
+notFoundError = 请求的对象不存在。诊断代码：{ $Code }
+conflictError = 操作与当前状态冲突。诊断代码：{ $Code }
+limitError = 请求超出限额。诊断代码：{ $Code }
+unsupportedError = 此 Host 不支持该操作。诊断代码：{ $Code }
+unavailableError = 服务暂时不可用。诊断代码：{ $Code }
+timeoutError = 操作超时。诊断代码：{ $Code }
+connectionError = 无法连接到 Armillarium：{ $Server }。
 authError = 认证失败，请检查 Key 和浏览器来源。
 configError = 配置缺失、无效或存在版本冲突。
 permissionError = 此操作未获授权。
@@ -128,13 +128,13 @@ save = 保存
 reset = 重置草稿
 reasoning = 思考过程
 reconnect = 正在重连…
-sessionCount = { $count ->
+sessionCount = { $Count ->
     [1] 1 个会话
-   *[other] { $countText } 个会话
+   *[other] { $CountText } 个会话
     }
-cliExamples = 创建：armillary session create --recipe Local --workspace Project
-    发送：armillary run start SESSION "你好"
-    继续观察：armillary session watch SESSION
+cliExamples = 创建：armillary Session Create --Recipe Local --Workspace Project
+    发送：armillary Run Start SESSION "你好"
+    继续观察：armillary Session Watch SESSION
     退出客户端后，会话在 Host 上继续运行。
 confirmClose = 关闭此会话并取消它持有的工作？
 roleUser = 你
@@ -143,8 +143,8 @@ roleTool = 工具
 attemptOf = 本次尝试所承接的中断运行 ID
 retry = 开始新尝试
 localConfig = 使用指定配置文件，在本机运行嵌入式 Host
-localMode = 本地 Host · 配置：{ $config }；工具在本机执行。
-remoteMode = 远程 Host · { $server }；工具在该 Host 的授权工作区执行。
+localMode = 本地 Host · 配置：{ $Config }；工具在本机执行。
+remoteMode = 远程 Host · { $Server }；工具在该 Host 的授权工作区执行。
 localStopped = 正在停止本地 Host 并保存中断状态。
 localApproval = 批准这次工具调用？输入 y 并回车批准，其他回答均拒绝。
 localDetachError = 本地运行不能脱离前台。需要后台运行时请连接 Armillarium。
@@ -162,7 +162,7 @@ resynchronized = 已重新加载会话快照。持久历史已恢复，未完成
 
 tui = 打开交互终端
 tuiKeys = 键位 JSON 文件
-tuiTty = 交互模式需要终端输入和输出，不能使用 --json。
+tuiTty = 交互模式需要终端输入和输出，不能使用 --Json。
 tuiHint = F1 帮助 · F2 会话 · F6 审批 · F7 任务
 tuiNewline = 换行
 tuiNoMatches = 未找到可选项。
@@ -201,11 +201,11 @@ tuiSelectKeys = ↑/↓：选择 · Enter：打开 · Esc：返回
 tuiCommandError = 命令或参数无效。输入 / 查看可用命令。
 tuiHelpCommands = 输入 / 查找命令和会话 Skill。使用 // 输入以斜杠开头的正文。
 tuiIdle = 就绪
-tuiObservationStopped = 观察已停止，可用 /session select ID 重新加载。
+tuiObservationStopped = 观察已停止，可用 /session Select ID 重新加载。
 tuiPrivateState = 草稿／历史存储不可用，或另一终端正在编辑此会话。
 herdrReportError = 向 herdr 上报界面状态失败，本次运行已停止上报。
 tuiEmptyHelp = F2 继续会话 · F2 后按 n 新建会话
-tuiReturnHelp = 使用 /session select . 返回上次选择的会话。
+tuiReturnHelp = 使用 /session Select . 返回上次选择的会话。
 tuiHistory = 会话历史
 tuiTools = 工具详情
 tuiNoRun = 没有可取消的运行。
@@ -228,7 +228,7 @@ approvalPreviewError = 批准操作必须确认当前显示的修改预览。
 toolGlob = 查找文件
 toolGrep = 搜索文件内容
 toolExec = 执行命令
-toolProcessIsolated = { $tool }（进程隔离，无沙箱）
+toolProcessIsolated = { $Tool }（进程隔离，无沙箱）
 commandPreview = 命令预览
 commandProgram = 程序
 commandArguments = 参数（有序数组）
@@ -251,7 +251,7 @@ commandStderr = 标准错误
 commandTruncated = 输出已截断
 commandChanged = 执行身份已变更，请重新准备并批准命令。
 commandTimeoutError = 命令已超时。请核查实际影响后再处理本轮状态。
-commandApprovalRequired = Recipe 权限必须要求批准 Exec。
+commandApprovalRequired = Agent 权限必须要求批准 Exec。
 searchPatternError = 搜索表达式无效或过于复杂。
 
 jobs = 后台任务
@@ -267,14 +267,14 @@ jobPreview = 任务提交预览
 jobKind = 执行器类型
 jobAccepted = 任务已接受；实际执行结果请查看任务详情。
 jobPendingResult = 尚无确认的执行结果。
-jobWaitingWorkspace = 自 { $since } 起等待工作区
-jobWaitingWorkspaceJob = 自 { $since } 起等待工作区：任务 { $job } 占用中
-jobWaitingWorkspaceOtherSession = 自 { $since } 起等待工作区：另一会话的任务占用中
-jobWaitingWorkspaceRun = 自 { $since } 起等待工作区：运行中的工具占用中
-jobWaitingWorkspaceExternal = 自 { $since } 起等待工作区：另一进程占用中
-jobWaitingSessionQuota = 自 { $since } 起等待：本会话运行中的任务已达上限
-jobWaitingPrincipalQuota = 自 { $since } 起等待：该主体运行中的任务已达上限
-jobWaitingHostCapacity = 自 { $since } 起等待 Host 的空闲任务位
+jobWaitingWorkspace = 自 { $Since } 起等待工作区
+jobWaitingWorkspaceJob = 自 { $Since } 起等待工作区：任务 { $Job } 占用中
+jobWaitingWorkspaceOtherSession = 自 { $Since } 起等待工作区：另一会话的任务占用中
+jobWaitingWorkspaceRun = 自 { $Since } 起等待工作区：运行中的工具占用中
+jobWaitingWorkspaceExternal = 自 { $Since } 起等待工作区：另一进程占用中
+jobWaitingSessionQuota = 自 { $Since } 起等待：本会话运行中的任务已达上限
+jobWaitingPrincipalQuota = 自 { $Since } 起等待：该主体运行中的任务已达上限
+jobWaitingHostCapacity = 自 { $Since } 起等待 Host 的空闲任务位
 jobOutputIncomplete = 输出可能不完整。
 jobEmpty = 此会话暂无任务。
 jobMore = 更早的任务
@@ -300,34 +300,34 @@ artifactDownload = 下载结果
 artifactExport = 导出会话产物
 artifactImport = 导入媒体附件
 artifactMediaFile = PNG、JPEG 或 WAV 文件
-artifactImported = 媒体附件 { $id } 已导入。
+artifactImported = 媒体附件 { $Id } 已导入。
 mediaAttachments = 会话媒体
 mediaType = 媒体格式
 mediaPreview = 预览
 messageAttachments = 消息的附件
-messageAttachmentsMore = { $count ->
+messageAttachmentsMore = { $Count ->
     [1] 另有 1 个附件
-   *[other] 另有 { $countText } 个附件
+   *[other] 另有 { $CountText } 个附件
     }
 messageAttachment = 附件
 mediaOlder = 较早的媒体
 artifactId = 产物 ID
 artifactFile = 新输出文件路径
-artifactSaved = 结果已保存：{ $path }
+artifactSaved = 结果已保存：{ $Path }
 
 configForm = 表单
 configJson = JSON
 configNew = 新建
-configNewKind = 新建{ $kind }
+configNewKind = 新建{ $Kind }
 configDiscard = 放弃修改
 configEffect = 已有会话继续使用创建时的设置。
 frozenConfiguration = 冻结配置
 snapshotScope = 查看范围
 snapshotSession = 会话
-snapshotRun = 运行 { $id }
+snapshotRun = 运行 { $Id }
 snapshotUnavailable = 无法读取该运行的快照。
-snapshotControlsScope = 主模型优先使用 Recipe 锁定值，其次是本次运行的值，再其次是会话设定值。其余取模型 Recipe 的默认值。
-snapshotPinnedControls = Recipe 锁定的参数
+snapshotControlsScope = 主模型优先使用 Agent 锁定值，其次是本次运行的值，再其次是会话设定值。其余取模型 Recipe 的默认值。
+snapshotPinnedControls = Agent 锁定的参数
 snapshotRunControls = 本次运行的参数
 snapshotSessionControls = 会话设定的参数
 snapshotNoPrompt = 已明确省略 Prompt
@@ -345,6 +345,7 @@ contextComposition = 逻辑输入构成
 contextMessageBytes = 消息文本
 contextToolExchangeBytes = 工具参数和结果
 contextToolDefinitionBytes = 工具定义
+contextToolSizes = 各工具定义的字节数
 configPublished = 已保存。
 configConflict = 版本已变化。草稿已保留，请明确选择最新版本，再编辑新版本。
 configUncertain = 发布结果尚未确认，原请求已保存。可核对结果，或明确重试同一版本。
@@ -356,9 +357,9 @@ configUnsupported = 此结构使用 JSON 编辑，原有字段全部保留。
 configAdd = 添加字段
 configAddItem = 添加一项
 configKey = 字段名
-configOptional = 设置{ $name }
+configOptional = 设置{ $Name }
 configRequired = 必填
-configInvalidFields = 请检查字段：{ $paths }
+configInvalidFields = 请检查字段：{ $Paths }
 configSelect = 选择版本
 configSaved = 未保存的修改暂存在此浏览器标签页。
 fieldId = 配置 ID
@@ -377,7 +378,7 @@ fieldCapabilities = 能力
 fieldCapability = 能力
 fieldModelBinding = 聊天绑定
 fieldModelRoute = 模型
-fieldDisplayName = 显示名
+fieldDisplayName = 名称
 fieldCapabilityBindings = 能力别名绑定
 fieldPrompts = Prompt 绑定
 fieldPermissions = 权限
@@ -427,8 +428,8 @@ workflowCanvasInput = 请在表单或 JSON 中校正节点列表，每个节点�
 workflowNodeKind = 节点类型
 workflowAddNode = 添加节点
 workflowRemoveNode = 移除节点
-workflowNodeTimeout = { $seconds } 秒
-workflowNodeAttempts = 最多 { $count } 次
+workflowNodeTimeout = { $Seconds } 秒
+workflowNodeAttempts = 最多 { $Count } 次
 workflowNodeConditional = 有执行条件
 workflowInspector = 工作流节点
 workflowInspectorEmpty = 选择节点后在此编辑。
@@ -444,7 +445,7 @@ activityTool = 工具调用
 activityPath = 步骤路径
 activityReserved = 预留 token
 activityUsed = 已用 token
-activityKeys = n：下一页 · r：从头刷新 · Esc：关闭 · a：审批此路径 · /workflow reconcile JOB SEQUENCE FILE
+activityKeys = n：下一页 · r：从头刷新 · Esc：关闭 · a：审批此路径 · /workflow Reconcile JOB SEQUENCE FILE
 fieldModelBindings = 辅助模型绑定
 fieldTools = 节点工具白名单
 fieldMaxTokensPerTurn = 每轮输出 token 上限
@@ -453,7 +454,7 @@ workflowReconcile = 记录工具结果核实结论
 workflowReconcileFile = 包含 ToolResult 和核实说明的 JSON 文件
 workflowReconcileHint = 操作结果尚未确认。请调查实际变化，记录核实结果后，再显式恢复工作流。
 workflowReconcileResult = 已核实的 ToolResult（JSON）
-workflowApprovalScope = Job { $job } · 路径 { $path } · 尝试 { $attempt }
+workflowApprovalScope = Job { $Job } · 路径 { $Path } · 尝试 { $Attempt }
 activitySequence = 活动序号
 
 stateWaiting = 等待中
@@ -469,7 +470,7 @@ workflowWaitDeadline = 截止时间
 workflowWaitTimer = 定时等待
 workflowWaitSignal = 命名信号
 workflowWaitHint = 等待会释放执行槽位。本地定时器仅在 Armillary 运行期间继续。
-workflowSignalCommand = /workflow signal JOB FILE
+workflowSignalCommand = /workflow Signal JOB FILE
 workflowSignalError = 此等待无法接收该信号。请检查名称、投递标识、截止时间和当前状态。
 fieldWaitSeconds = 等待秒数
 
@@ -540,11 +541,11 @@ inputRetry = 重试队列提交
 inputPending = 结果未知的队列提交
 inputId = 输入 ID
 inputQueueHelp = 队列文字在当前 Session 中执行。暂停会保留队列，关闭会撤回待处理输入，重启后需恢复。取消 Run 后队列保留。
-inputHold = 队列已等待：{ $code }
+inputHold = 队列已等待：{ $Code }
 inputEmpty = 没有待处理输入
-inputAccepted = 输入已接收：{ $id }
+inputAccepted = 输入已接收：{ $Id }
 inputError = 未能完成输入队列操作。
-inputCommands = /input list：查看队列；/input send now|next|later 文字：入队；/input withdraw ID：撤回到草稿；/input retry：重试原请求。运行时按发送会在当前工具完成后补入文字。/attach 路径：为下一条消息附加图片、PDF 或 WAV；/attach：查看附件；/detach：移除附件。
+inputCommands = /input List：查看队列；/input Send Now|Next|Later 文字：入队；/input Withdraw ID：撤回到草稿；/input Retry：重试原请求。运行时按发送会在当前工具完成后补入文字。/attach 路径：为下一条消息附加图片、PDF 或 WAV；/attach：查看附件；/detach：移除附件。
 stateConsumed = 已消费
 stateWithdrawn = 已撤回
 inputKeys = 上下键：选择；w：撤回到草稿；Esc：返回
@@ -560,7 +561,7 @@ cronFires = 投递历史
 cronPending = 待确认的任务创建
 cronRetry = 重试原始创建请求
 cronEmpty = 没有定时任务
-cronCommands = /cron list · /cron create JSON · /cron delete ID · /cron decide ID run/skip · /cron fires ID [before] · /cron retry
+cronCommands = /cron List · /cron Create JSON · /cron Delete ID · /cron Decide ID Run/Skip · /cron Fires ID [before] · /cron Retry
 cronNext = 下次触发（Unix 毫秒）
 cronNominal = 计划时间（Unix 毫秒）
 cronDurable = Host 重启后保留，须恢复原会话
@@ -574,8 +575,8 @@ cronFold = 时钟重复时段
 cronExpiry = 过期时间（Unix 毫秒；0 不过期，空白用默认值）
 cronRun = 投递错过的提示
 cronSkip = 跳过错过的提示
-cronAccepted = 定时任务已受理：{ $id }
-cronSource = 定时通知 · { $id }
+cronAccepted = 定时任务已受理：{ $Id }
+cronSource = 定时通知 · { $Id }
 cronForeground = 本地 Host 正在承载会话定时任务。请保持窗口开启，Ctrl-C 退出。
 cronError = 定时任务操作失败。请检查任务状态；受理结果不确定时重试原请求。
 stateScheduled = 已安排
@@ -592,7 +593,7 @@ fieldArgumentHint = 参数提示
 fieldDisableModelInvocation = 禁止模型调用
 
 skillCommands = Session Skill
-skillCommandsHelp = 输入 /别名 参数 调用绑定的 Skill；以 // 开头可发送字面量斜杠文本。终端中用 /skill list 查看列表，本地命令优先。
+skillCommandsHelp = 输入 /别名 参数 调用绑定的 Skill；以 // 开头可发送字面量斜杠文本。终端中用 /skill List 查看列表，本地命令优先。
 skillCommandsEmpty = 此 Session 未绑定可由用户调用的 Skill。
 skillCommandError = 此 Skill 命令不可用或参数无效。请检查 Session 的 Skill 和参数；字面量斜杠文本以 // 开头。
 fieldUserInvocable = 允许用户调用
@@ -605,7 +606,7 @@ contextSourceVllmRender = vLLM 原生渲染计数
 contextSourceVllmLowerBound = vLLM 超限下界（非精确计数）
 contextSourceEstimate = UTF-8 估算
 contextSourceProvider = 服务商计数
-contextDetail = 输入 { $input } · 预留输出 { $output } · 上限 { $limit } · 剩余输入空间 { $remaining }
+contextDetail = 输入 { $Input } · 预留输出 { $Output } · 上限 { $Limit } · 剩余输入空间 { $Remaining }
 contextBlocked = 超出上下文上限
 fieldContextMeter = 上下文计量方式
 
@@ -614,42 +615,42 @@ compactInstructions = 摘要要求（可选）
 compactHelp = 使用 /compact [要求] 压缩较早的上下文，原始历史仍可查看。
 autocompactOption = 自动压缩窗口，只对本次启动生效，例如 600k 或 1M
 autocompactHelp = 使用 /autocompact 查看自动压缩窗口；/autocompact 600k 为当前模型保存窗口；/autocompact auto 恢复自动。
-autocompactInvalid = 无法识别自动压缩窗口 { $value }：应为不少于 100K 的 token 数，例如 600000、600k 或 1M。
-autocompactRaised = 环境变量 ARMILLARY_AUTO_COMPACT_WINDOW 的值 { $value } 低于 100K，已按 100K 计。
-autocompactShow = 自动压缩窗口为 { $window }（{ $source }），输入达到 { $trigger } token 时压缩。
-autocompactPinned = 自动压缩窗口为 { $window }（{ $source }）。
+autocompactInvalid = 无法识别自动压缩窗口 { $Value }：应为不少于 100K 的 token 数，例如 600000、600k 或 1M。
+autocompactRaised = 环境变量 ARMILLARY_AUTO_COMPACT_WINDOW 的值 { $Value } 低于 100K，已按 100K 计。
+autocompactShow = 自动压缩窗口为 { $Window }（{ $Source }），输入达到 { $Trigger } token 时压缩。
+autocompactPinned = 自动压缩窗口为 { $Window }（{ $Source }）。
 autocompactUnknown = 当前会话尚无上下文读数，下一次请求后显示自动压缩窗口。
 autocompactNoModel = 当前会话尚无上下文读数，无法确定要设置的模型。
-autocompactSaved = 已将 { $model } 的自动压缩窗口设为 { $window }，从下一次运行起生效。
-autocompactCleared = 已将 { $model } 的自动压缩窗口恢复为自动。
-autocompactOverridden = 本次启动的窗口 { $window }（{ $source }）优先于这项设置。
+autocompactSaved = 已将 { $Model } 的自动压缩窗口设为 { $Window }，从下一次运行起生效。
+autocompactCleared = 已将 { $Model } 的自动压缩窗口恢复为自动。
+autocompactOverridden = 本次启动的窗口 { $Window }（{ $Source }）优先于这项设置。
 compactionSourceEnvironment = 环境变量
 compactionSourceLaunch = 启动参数
-compactionSourceAgent = Agent 定义
+compactionSourceAgent = Subagent 定义
 compactionSourceModel = 模型设置
 compactionSourceGlobal = 全局设置
 compactionSourceBinding = 模型绑定默认
 compactionSourceAuto = 自动
-contextCompaction = 自动压缩窗口 { $window }（{ $source }），输入达到 { $trigger } 时压缩
+contextCompaction = 自动压缩窗口 { $Window }（{ $Source }），输入达到 { $Trigger } 时压缩
 sessionSettings = 会话设置
-settingsModelWindow = { $model } 的自动压缩窗口
+settingsModelWindow = { $Model } 的自动压缩窗口
 settingsGlobalWindow = 全局自动压缩窗口
 settingsIdleCompaction = 会话空闲超过缓存有效期时压缩
 settingsWindowAuto = 恢复自动
 settingsModelControls = 模型参数
-settingsTunedCount = 已调参 { $count }
+settingsTunedCount = 已调参 { $Count }
 settingsControlsDefault = 下列参数使用提供方默认值
-settingsControlRange = 范围 { $minimum }–{ $maximum }
-settingsControlCandidates = 仅 { $models } 应用
-settingsControlRemove = 恢复默认 · { $name }
+settingsControlRange = 范围 { $Minimum }–{ $Maximum }
+settingsControlCandidates = 仅 { $Models } 应用
+settingsControlRemove = 恢复默认 · { $Name }
 settingsControlsReset = 全部恢复默认
-settingsControlInvalid = { $name } 不接受 { $value }。
+settingsControlInvalid = { $Name } 不接受 { $Value }。
 settingsControlDefault = 默认
 settingsInstructions = 会话补充说明
 settingsInstructionsMode = 说明的位置
-settingsInstructionsAppend = 追加在配方提示词之后
-settingsInstructionsReplace = 替换配方提示词
-settingsInstructionsCount = { $count } / { $maximum } 字
+settingsInstructionsAppend = 追加在 Agent 提示词之后
+settingsInstructionsReplace = 替换 Agent 提示词
+settingsInstructionsCount = { $Count } / { $Maximum } 字
 settingsInstructionsClear = 清除说明
 settingsSessionIdle = 本会话空闲压缩
 settingsIdleFollow = 沿用用户设置
@@ -661,24 +662,24 @@ approvalModeApproveAll = 全部批准
 approvalModeTurnOn = 开启全部批准：本会话的审批请求在产生时自动批准，权限范围不变
 approvalModeTurnOff = 关闭全部批准：之后的审批请求逐个确认
 approvalAutomatic = 自动批准
-approvalModeSet = 审批模式：{ $mode }
+approvalModeSet = 审批模式：{ $Mode }
 approvalModeAsk = 逐个确认
-approvalModeHelp = /approve auto 开启自动模式，/approve all 开启全部批准，/approve ask 恢复逐个确认，/plan 进入计划模式；Shift+Tab 依次切换
+approvalModeHelp = /approve Auto 开启自动模式，/approve All 开启全部批准，/approve Ask 恢复逐个确认，/plan 进入计划模式；Shift+Tab 依次切换
 approvalModeOption = 全部批准：命令行打开的会话与本次新建的会话自动批准审批请求
 autoModeOption = 自动模式：命令行打开的会话与本次新建的会话由模型判断审批请求
 approvalModes = 审批模式
 approvalModeAuto = 自动模式
 approvalModeAutoOn = 自动模式：模型判断安全的审批请求自动批准，其余等待确认
 approvalModeAutoOff = 关闭自动模式：之后的审批请求逐个确认
-approvalJudgment = 自动模式留待确认：{ $reason }
+approvalJudgment = 自动模式留待确认：{ $Reason }
 anonymousSession = 匿名
 anonymousSessionOption = 匿名会话
 anonymousSessionHint = 匿名会话不出现在会话列表与待办中，不写入记忆，关闭后连同附件一并删除；一小时没有客户端连接时自动关闭
 anonymousSessionOwner = 匿名会话
 anonymousOption = 匿名：本次启动新建的会话为匿名会话，退出终端时关闭并删除终端中打开的匿名会话
 tuiSettingsKeys = ↑/↓ 选择 · Enter 修改 · Delete 恢复默认 · Esc 关闭
-settingsControlChoices = 可选值：{ $values }
-settingsHelp = 使用 /settings 查看和修改会话设置；/set 名称 值 设置模型参数，/set 名称 default 恢复默认；/instructions 文本 设置会话补充说明，/instructions replace 文本 以说明替换配方提示词，/instructions clear 清除说明。
+settingsControlChoices = 可选值：{ $Values }
+settingsHelp = 使用 /settings 查看和修改会话设置；/set 名称 值 设置模型参数，/set 名称 default 恢复默认；/instructions 文本 设置会话补充说明，/instructions replace 文本 以说明替换Agent 提示词，/instructions clear 清除说明。
 controlTemperature = 温度
 controlTopP = Top P
 controlTopK = Top K
@@ -692,14 +693,14 @@ controlFrequencyPenalty = 频率惩罚
 controlRepetitionPenalty = 重复惩罚
 compactionSettingsSaved = 压缩设置已保存，从下一次运行起生效。
 compactDone = 上下文已压缩
-compactDetail = 输入 token：{ $before } → { $after }；保留消息：{ $retained }。
+compactDetail = 输入 token：{ $Before } → { $After }；保留消息：{ $Retained }。
 compactHistory = 原始会话历史完整保留。
 compactRetry = 重试会保留原来的压缩要求。
 errorCompaction = 上下文压缩未完成，原有上下文保持不变。
 compactKeepRounds = 保留的近期 API 轮次
 compactMaxTokens = 摘要输出 token 上限
 compactSummaryRoute = 摘要路由
-compactSummaryModel = 摘要由 { $model } 生成。
+compactSummaryModel = 摘要由 { $Model } 生成。
 
 automaticCompact = 自动压缩上下文
 automaticCompactOrigin = 已自动压缩
@@ -708,14 +709,14 @@ automaticCompactStarted = 正在生成摘要
 automaticCompactCommitted = 摘要已提交，继续原任务
 automaticCompactFailed = 摘要失败，保留原上下文
 automaticCompactInterrupted = 摘要中断，保留原上下文
-automaticCompactDetail = 输入 { $input } / 阈值 { $threshold }；预留输出 { $reserved }，预算扣除 { $charged }；连续失败 { $failures } 次。
+automaticCompactDetail = 输入 { $Input } / 阈值 { $Threshold }；预留输出 { $Reserved }，预算扣除 { $Charged }；连续失败 { $Failures } 次。
 automaticCompactReset = 达到配置的连续失败上限后停止自动尝试。手动压缩成功可重置计数。
 automaticCompactHeadroom = 输入余量（token）
 automaticCompactAttempts = 每个 Run 最多尝试次数
 automaticCompactFailures = 连续失败上限
 
 chunkedCompact = 超窗口分块摘要
-chunkedDetail = 摘要调用 { $count } 次；已处理原文 { $bytes } 字节；摘要总输出 { $tokens } tokens。
+chunkedDetail = 摘要调用 { $Count } 次；已处理原文 { $Bytes } 字节；摘要总输出 { $Tokens } tokens。
 chunkedMaxCalls = 摘要调用次数上限
 chunkedMaxOutput = 摘要总输出预算
 chunkedMaxSource = 待摘要原文最大字节数
@@ -737,39 +738,39 @@ memoryStoreParameters = 存储参数
 memoryRetrievalParameters = 检索参数
 memoryIndexLines = 索引行数上限
 memoryIndexBytes = 索引 UTF-8 字节上限
-memoryIndex = { $alias } · { $space } · 文档版本 { $revision } · 原文 { $bytes } 字节
+memoryIndex = { $Alias } · { $Space } · 文档版本 { $Revision } · 原文 { $Bytes } 字节
 memoryTruncated = 索引已截断；可读取文档获取完整内容。
 memoryMissing = 索引尚未创建或已遗忘。
-memoryFrozen = 于 { $time } 为 Run { $run } 加载。之后的修改在下一次 Run 生效。
+memoryFrozen = 于 { $Time } 为 Run { $Run } 加载。之后的修改在下一次 Run 生效。
 memoryProvenance = 索引原文摘要
 
-agents = 子 Agent
-agentHelp = 子 Agent 受本会话统一约束。已停止的 Agent 须重新启动才接收消息。
-agentId = Agent 标识
+agents = Subagent
+agentHelp = Subagent 受本会话统一约束。已停止的 Subagent 须重新启动才接收消息。
+agentId = Subagent 标识
 agentExecution = 执行批次
 agentParent = 父级／发起来源
-agentDefinition = Agent
+agentDefinition = Subagent
 agentGraphTitle = Agent 组合图
 agentGraphRoles = 已绑定的 Epicycle 角色
-agentGraphBindings = { $agent } 的绑定
+agentGraphBindings = { $Agent } 的绑定
 agentGraphDelegates = 配置中的委派目标
 agentGraphTool = 工具
 agentGraphNativeTool = 供应商原生工具
 agentGraphToolDigest = 实现摘要
 agentGraphMissing = 快照中没有对应的冻结定义。
-agentGraphApproval = Recipe 要求对此工具进行审批。
+agentGraphApproval = Agent 要求对此工具进行审批。
 agentGraphRoutePolicy = 路由策略
 agentBudget = 预算／已占用费用
 agentDeadline = 原截止时间
 agentCompaction = 上下文压缩
-agentCompacted = 子 Agent { $agent } 的上下文已自动压缩。
+agentCompacted = Subagent { $Agent } 的上下文已自动压缩。
 agentMode = 执行方式
 agentForeground = 前台等待
 agentBackground = 后台运行
 agentContext = 初始上下文
 agentEmpty = 仅任务
 agentFork = 复制完整对话轮次
-agentStart = 启动 Agent
+agentStart = 启动 Subagent
 agentContinue = 分配新预算并继续运行
 agentSend = 发送到收件箱
 agentStop = 停止此执行子树
@@ -778,21 +779,21 @@ agentInbox = 收件箱
 agentExecutions = 执行历史
 agentActivities = 模型与工具活动
 agentTranscript = 私有对话记录
-agentPending = 一项 Agent 操作的回执尚未确认，请重试原请求。
-agentRetry = 重试原 Agent 操作
-agentEmptyList = 本会话尚无子 Agent。
+agentPending = 一项 Subagent 操作的回执尚未确认，请重试原请求。
+agentRetry = 重试原 Subagent 操作
+agentEmptyList = 本会话尚无 Subagent。
 agentNewInput = 任务或定向消息
 agentTurns = 模型轮次上限
 agentTokens = 输出令牌总预算
 agentPerTurn = 每次调用令牌上限
 agentTimeout = 时限（秒）
 agentResult = 结果
-agentError = Agent 操作被拒绝，请检查状态、权限、预算和待核实的效果。
-agentUnsupported = 此 Host 尚不支持会话子 Agent。
+agentError = Subagent 操作被拒绝，请检查状态、权限、预算和待核实的效果。
+agentUnsupported = 此 Host 尚不支持会话 Subagent。
 agentReconcile = 记录已核实的效果结果
 agentReconcileNote = 核实依据
-agentCommands = 命令：/agent list · /agent get ID · /agent activities ID EXECUTION · /agent send ID TEXT · /agent stop ID · /agent recover ID EXECUTION · /agent start JSON · /agent continue ID JSON · /agent retry
-agentWatch = 观察 Agent 执行
+agentCommands = 命令：/agent List · /agent Get ID · /agent Activities ID EXECUTION · /agent Send ID TEXT · /agent Stop ID · /agent Recover ID EXECUTION · /agent Start JSON · /agent Continue ID JSON · /agent Retry
+agentWatch = 观察 Subagent 执行
 
 # Source-backed archives, retrieval and explicit federation
 sourceMemoryTitle = 原文记忆
@@ -819,11 +820,11 @@ sourceMemoryGrant = 传输授权
 sourceMemoryRunFile = 临时贡献对应的 Run 请求文件
 sourceMemoryUnsupported = 此 Host 尚未提供原文记忆接口；已有文档记忆仍可查看。
 sourceMemoryError = 原文记忆操作失败，请检查操作状态和错误码。
-sourceMemoryProgress = { $id } · { $state } · { $done } / { $total }
-sourceMemoryVersion = { $source } · 修订 { $revision } · { $bytes } 字节 · { $state }
-sourceMemoryWatermarks = 来源水位 { $source }；索引水位 { $index }。
-sourceMemoryStage = { $stage } · { $state } · { $reason }
-sourceMemoryWithheld = 已屏蔽 { $withheld } 条失效结果；是否截断：{ $truncated }。
+sourceMemoryProgress = { $Id } · { $State } · { $Done } / { $Total }
+sourceMemoryVersion = { $Source } · 修订 { $Revision } · { $Bytes } 字节 · { $State }
+sourceMemoryWatermarks = 来源水位 { $Source }；索引水位 { $Index }。
+sourceMemoryStage = { $Stage } · { $State } · { $Reason }
+sourceMemoryWithheld = 已屏蔽 { $Withheld } 条失效结果；是否截断：{ $Truncated }。
 sourceMemoryEmpty = 当前选择中没有来源或结果。
 sourceMemoryNext = 下一页
 sourceMemoryOriginal = 精确原文证据
@@ -836,8 +837,8 @@ sourceMemoryExport = 导出签名包
 sourceMemoryReceive = 接收签名包
 sourceMemoryTransient = 临时原文仅保留在此 Host 的内存中，重启或到期后失效。
 sourceMemoryDurable = 持久副本保留来源引用，撤回在中继送达后生效。
-sourceMemoryFrozen = Run { $run } 已固定来源选择；使用前会重新校验并读取原文。
-sourceMemoryContribution = 临时贡献 { $grant } · { $sources } 个来源 · { $policy }
+sourceMemoryFrozen = Run { $Run } 已固定来源选择；使用前会重新校验并读取原文。
+sourceMemoryContribution = 临时贡献 { $Grant } · { $Sources } 个来源 · { $Policy }
 sourceMemoryRetry = 重试同一请求
 sourceMemoryPending = 此请求尚无已确认回执，重试时须保留原操作标识。
 sourceMemorySubmit = 使用已接收的临时贡献运行
@@ -873,38 +874,38 @@ gatewayConnectionFailed = 无法连接
 gatewayConnectionUntested = 尚未测试连接
 gatewayConnectionBlocked = Host 无法使用此实例
 notesUnreadable = 文件夹不存在，或 Host 没有读取权限。
-gatewayTestDenied = 服务拒绝了凭据（HTTP { $status }）。
-gatewayTestRefused = 服务返回 HTTP { $status }。
+gatewayTestDenied = 服务拒绝了凭据（HTTP { $Status }）。
+gatewayTestRefused = 服务返回 HTTP { $Status }。
 gatewayTestUnreachable = 服务地址没有响应。
 gatewayTestAnswer = 服务的回应格式不符，请核对地址。
-gatewayLastTest = 最近一次测试于 { $time }
-gatewayModels = 可用模型（{ $count }）
+gatewayLastTest = 最近一次测试于 { $Time }
+gatewayModels = 可用模型（{ $Count }）
 gatewayModelsNone = 实例未列出任何模型。
-gatewayModelsObserved = 获取于 { $time }
+gatewayModelsObserved = 获取于 { $Time }
 gatewayConnectModel = 接入
 gatewayModelNoDriver = 该模型的类型在此实例上没有驱动。
 gatewayBindingName = 名称
-gatewayBindingSettings = { $name } 的参数
+gatewayBindingSettings = { $Name } 的参数
 gatewayModelTags = 标签
-gatewayCapabilityMissing = 能力 { $capability } 尚未发布定义。
-gatewayModelConnected = 已接入 { $model }，名称为 { $name }。
+gatewayCapabilityMissing = 能力 { $Capability } 尚未发布定义。
+gatewayModelConnected = 已接入 { $Model }，名称为 { $Name }。
 gatewayDisconnectModel = 取消接入
-gatewayDisconnectConfirm = 取消接入 { $model }，并删除绑定 { $name } 及其路由？
-gatewayModelDisconnected = 已删除绑定 { $name }。
-gatewayConnectedModels = 已接入的模型（{ $count }）
+gatewayDisconnectConfirm = 取消接入 { $Model }，并删除绑定 { $Name } 及其路由？
+gatewayModelDisconnected = 已删除绑定 { $Name }。
+gatewayConnectedModels = 已接入的模型（{ $Count }）
 gatewayConnectedNone = 此实例尚未接入模型。
 knowledgeTitle = 知识库
 knowledgeServiceAdd = 添加服务
 knowledgeServiceSettings = 服务设置
 knowledgeServiceType = 类型
-knowledgeServiceDeleteConfirm = 删除知识库服务 { $name }？
+knowledgeServiceDeleteConfirm = 删除知识库服务 { $Name }？
 knowledgeElasticsearchKey = API Key 处可填写 Elasticsearch 的 API Key，或「用户名:密码」。
 knowledgeName = 名称
 knowledgeBaseAdd = 添加知识库
 knowledgeBaseNew = 新知识库
-knowledgeBaseDeleteConfirm = 删除知识库 { $name }？可检索它的 { $count } 个 Recipe 将一并解除关联。
+knowledgeBaseDeleteConfirm = 删除知识库 { $Name }？可检索它的 { $Count } 个 Agent 将一并解除关联。
 knowledgeNameInvalid = 名称以字母开头，只含字母、数字、下划线和连字符，至多 64 个字符。
-knowledgeNameTaken = 名称 { $name } 已被使用。
+knowledgeNameTaken = 名称 { $Name } 已被使用。
 knowledgeDescription = 内容说明
 knowledgeDescriptionNote = 模型根据这段说明判断何时检索此知识库。
 knowledgeDatasets = 检索的数据集
@@ -930,24 +931,24 @@ knowledgeSpaces = 检索的空间
 knowledgePages = 检索的页面
 knowledgeConfluenceKey = Confluence Cloud 的 API Key 填「账号邮箱:API Token」；自建服务器填个人访问令牌。
 knowledgeNotionKey = API Key 填 Notion 连接的密钥。检索范围是在 Notion 中共享给该连接的页面，每 5 分钟同步一次。
-knowledgeFound = { $base }：{ $count } 段
+knowledgeFound = { $Base }：{ $Count } 段
 knowledgeOpen = 打开原文
 knowledgeFolders = 检索的文件夹
 knowledgeModelNone = 不使用
-knowledgeIndexed = 已索引 { $notes } 篇笔记，共 { $passages } 段。
-knowledgeIndexing = 正在建立索引：{ $done } / { $total } 段。
+knowledgeIndexed = 已索引 { $Notes } 篇笔记，共 { $Passages } 段。
+knowledgeIndexing = 正在建立索引：{ $Done } / { $Total } 段。
 knowledgeIndexStarting = 正在读取笔记。
-knowledgeIndexFailed = 索引更新失败（{ $code }），稍后自动重试。
+knowledgeIndexFailed = 索引更新失败（{ $Code }），稍后自动重试。
 knowledgeFieldEmbedding = 语义检索模型
 knowledgeFieldRerank = 重排模型
 gatewayChooseModels = 选择模型
 gatewayModelFilter = 筛选模型
-gatewayModelsMatchNone = 没有名称包含「{ $text }」的模型。
-gatewayUnrouted = 尚未启用路由的模型（{ $count }）
-gatewayModelUnrouted = 已接入 { $model }，名称为 { $name }。在「路由与策略」中为其配置路由后，模型页列出此模型。
+gatewayModelsMatchNone = 没有名称包含「{ $Text }」的模型。
+gatewayUnrouted = 尚未启用路由的模型（{ $Count }）
+gatewayModelUnrouted = 已接入 { $Model }，名称为 { $Name }。在「路由与策略」中为其配置路由后，模型页列出此模型。
 gatewayInstancePolicyNone = 此实例尚无实例策略。
 gatewayInstancePolicyCreate = 新建实例策略
-gatewayPricesOf = 价目（{ $count }）
+gatewayPricesOf = 价目（{ $Count }）
 gatewayPriceAdd = 新增价目
 modelRoute = 路由设置
 gatewayRouteModels = 调用的模型
@@ -958,7 +959,7 @@ gatewayRouteRemove = 移除
 gatewayRouteAddFallback = 添加备用模型
 gatewayRouteRename = 重命名
 gatewayRouteNewName = 新名称
-gatewayRouteRenamed = 路由已改名为 { $name }，引用它的配方与调用方已改用新名称。
+gatewayRouteRenamed = 路由已改名为 { $Name }，引用它的 Recipe 与调用方已改用新名称。
 gatewayStrategyPriority = 按顺序尝试
 gatewayStrategyRoundRobin = 轮流使用
 gatewayStrategyWeighted = 按权重分配
@@ -1016,7 +1017,7 @@ mapTitle = Agent 组成
 mapPrimary = 主模型
 mapRouteOwn = 主模型路由
 mapRouteSwitchable = 可切换路由
-mapPrimaryRoute = 主模型 · 路由 { $route }
+mapPrimaryRoute = 主模型 · 路由 { $Route }
 mapZoom = 缩放
 mapZoomIn = 放大
 mapZoomOut = 缩小
@@ -1025,18 +1026,18 @@ mapModel = 模型
 mapCapability = 能力
 mapSourceMemory = 原文记忆
 mapMemory = 记忆空间
-mapAgent = 子 Agent
+mapAgent = Subagent
 mapWorkflow = 工作流
 mapSkill = Skill
 mapSearch = 网页搜索
 mapTools = 工具
 mapProviderTools = 服务商工具
-mapProviderToolUngranted = 配方未授权
+mapProviderToolUngranted = Agent 未授权
 mapToolsFiles = 文件
 mapToolsExecution = 执行与作业
 mapToolsCapabilities = 能力调用
 mapToolsMemory = 记忆
-mapToolsAgents = 子 Agent
+mapToolsAgents = Subagent
 mapToolsSchedule = 定时
 mapToolsWeb = 联网
 mapToolsOther = 其他
@@ -1044,8 +1045,8 @@ mapWindow = 统计时段
 mapWindowDay = 24 小时
 mapWindowWeek = 7 天
 mapWindowMonth = 30 天
-mapCalls = { $count } 次调用
-mapCallsAtLeast = 至少 { $count } 次调用
+mapCalls = { $Count } 次调用
+mapCallsAtLeast = 至少 { $Count } 次调用
 mapMissing = 引用的配置尚未发布
 modelTagChat = 对话
 modelTagTools = 工具调用
@@ -1068,8 +1069,8 @@ gatewayDriverMissing = 此 Host 没有此实例所需的驱动。
 gatewayInstanceDisabled = 实例策略已停用此实例。
 gatewayKeyMissing = 此实例尚未设置 API Key。
 gatewayConfigInvalid = 此实例的配置未通过校验，请检查地址与驱动参数。
-gatewayRecentCalls = 最近一分钟：成功 { $ok } 次，失败 { $failed } 次。
-gatewayCooldownUntil = 供应商要求暂停请求，至 { $time } 结束。
+gatewayRecentCalls = 最近一分钟：成功 { $Succeeded } 次，失败 { $Failed } 次。
+gatewayCooldownUntil = 供应商要求暂停请求，至 { $Time } 结束。
 gatewayCircuitOpenNote = 连续失败后已暂停向此实例发送请求，稍后自动重试。
 gatewayHealth = 健康与熔断
 gatewayUsage = 用量
@@ -1094,7 +1095,7 @@ gatewaySecretSuccess = 凭据操作已提交
 gatewayPending = 响应不确定。重试沿用原操作和原输入；凭据需重新输入。
 gatewayError = 网关操作失败；请检查错误码和当前版本。
 gatewayUnsupported = 此 Host 不支持请求的网关操作。
-gatewayTerminalHelp = /gateway list 类型；/gateway get 类型 ID 版本；/gateway publish 类型 文件 预期版本 操作ID；/gateway status ID 版本；/credential set 引用 预期版本 操作ID；/gateway health ID 版本; /gateway usage FROM UNTIL AFTER [--instance ID] [--consumer ID] [--call ID] [--state STATE] [--limit N]
+gatewayTerminalHelp = /gateway List 类型；/gateway Get 类型 ID 版本；/gateway Publish 类型 文件 预期版本 操作ID；/gateway Status 实例 [版本]；/credential Set 引用 预期版本 操作ID；/gateway Health 实例 [版本]; /gateway Usage FROM UNTIL AFTER [--Instance 实例] [--Consumer ID] [--Call ID] [--State STATE] [--Limit N]
 gatewaySecretKeys = Enter：提交 · Esc：取消 · 输入隐藏
 gatewayProbeBusy = 此实例正在测试连接，或距上次测试不足 10 秒。请稍后再测试。
 gatewayProbeNoPolicy = 此实例尚无实例策略，无法测试连接。请先在「路由与策略」中为它建立实例策略。
@@ -1151,7 +1152,7 @@ gatewayUsageMissingMetrics = 缺失指标
 gatewayUsagePrices = 准入时冻结的价格
 gatewayUsageReservations = 准入预留（历史）
 gatewayUsageUnresolved = 尚未结算的预留
-gatewayUsageExecution = Run / Agent 预留
+gatewayUsageExecution = Run / Subagent 预留
 gatewayUsageWorkflow = 工作流预留
 gatewayUsageAccounting = 核算状态
 gatewayUsageNone = 无记录
@@ -1209,7 +1210,7 @@ mcpUnavailable = 不可用
 mcpPending = MCP 操作正在进行。
 mcpUnsupported = 此 Host 不支持 MCP 工具。
 mcpError = MCP 操作失败。
-mcpTerminalHelp = /mcp list · /mcp probe <服务器标识>
+mcpTerminalHelp = /mcp List · /mcp Probe <服务器标识>
 hookTitle = Hook
 hookHelp = 查看此 Host 配置的 Hook。
 hookList = 列出已配置的 Hook
@@ -1218,8 +1219,8 @@ hookEvent = 触发时机
 hookTools = 适用工具
 hookAllTools = 全部工具
 hookReads = 读取工作区
-hookSource = Hook · { $id }
-hookNotice = { $hook } 要求审批：{ $message }
+hookSource = Hook · { $Id }
+hookNotice = { $Hook } 要求审批：{ $Message }
 hookUnsupported = 此 Host 不支持 Hook。
 hookError = Hook 操作失败。
 hookPending = 正在读取 Hook 列表。
@@ -1279,11 +1280,11 @@ researchNoArchives = 尚未配置记忆档案库。
 
 researchHelp = 查看提供方、冻结绑定与证据；发布配置并收录选定网页。
 researchSession = 查看会话已冻结的调研绑定
-researchNoBinding = 此会话未绑定联网调研。创建新会话时选择已配置调研的 Recipe。
+researchNoBinding = 此会话未绑定联网调研。创建新会话时选择已配置调研的 Agent。
 researchPublish = 发布固定配置版本；确认前保留原请求
 researchPending = 调研操作处理中
 researchPendingHelp = 待确认请求保留原目标、参数和操作编号。使用 retry 或 publication retry 继续。
-researchTerminalHelp = /research providers；/research session .；/research inspect . EVIDENCE；/research list KIND；/research get KIND ID --revision N；/research publish KIND FILE --expected N；/config pending；/config retry；/research collect . EVIDENCE ARCHIVE --revision N；/research pending .；/research retry .。点号表示当前会话，带空格路径请加引号。配置 Recipe 后用 /session create 为新会话选择它。
+researchTerminalHelp = /research Providers；/research Session .；/research Inspect . EVIDENCE；/research List KIND；/research Get KIND ID --Revision N；/research Publish KIND FILE --Expected N；/config Pending；/config Retry；/research Collect . EVIDENCE ARCHIVE --Revision N；/research Pending .；/research Retry .。点号表示当前会话，带空格路径请加引号。配置 Agent 后用 /session Create 为新会话选择它。
 
 candidates = 模型候选结果
 candidateShow = 查看候选内容
@@ -1296,19 +1297,19 @@ candidateCursor = 上一条候选序号
 candidateRecoveryKey = 固定恢复键；响应不确定时使用相同键和请求重试
 candidateHelp = 选择操作提交候选决定。恢复操作沿用原 Run 的剩余预算和截止时间。
 candidateLocalInteractive = 本地候选选择与恢复请使用持续运行的 TUI；本地一次性命令退出会关闭 Host。
-contextAggregate = 全部候选合计输出预留：{ $tokens } token
+contextAggregate = 全部候选合计输出预留：{ $Tokens } token
 candidatePreviewHelp = 确认一个候选后，它所在的分支执行工具。
 candidatePending = 候选操作的回执尚未确认。请重试原请求，再选择其它分支或再次恢复。
 candidateFirstPage = 第一页
 candidateEmpty = 本页没有候选结果。
 candidateOwner = 所属执行
-candidateSelected = 已选择：{ $id }
+candidateSelected = 已选择：{ $Id }
 candidateUnselected = 等待选择
 candidatePolicyManual = 人工选择
 candidatePolicyIndex = 配置索引选择
 candidatePolicyModel = 模型选择
 
-candidateTerminalHelp = 命令：/candidate list [游标]；/candidate get 调用ID；/candidate choose 调用ID 完整摘要 候选ID；/candidate recover RunID 调用ID 完整摘要；/candidate pending；/candidate retry。Escape 关闭面板。仅人工策略接受用户选择；子 Agent 和工作流恢复沿用各自原命令。
+candidateTerminalHelp = 命令：/candidate List [游标]；/candidate Get 调用ID；/candidate Choose 调用ID 完整摘要 候选ID；/candidate Recover RunID 调用ID 完整摘要；/candidate Pending；/candidate Retry。Escape 关闭面板。仅人工策略接受用户选择；Subagent 和工作流恢复沿用各自原命令。
 
 modelRecipeTitle = 模型 Recipe
 modelRecipeUnavailable = 选中的实例或原生 Recipe 目录不可用。已有值保持原样，可用完整 JSON 编辑，由 Host 验证。
@@ -1324,12 +1325,12 @@ catalogInteger = 整数
 catalogEnum = 选项
 catalogBoolean = 开关
 catalogString = 文本
-catalogStep = 步长 { $step }
+catalogStep = 步长 { $Step }
 catalogList = 文本列表
 catalogInts = 整数列表
 catalogBias = 词元偏置
-catalogMaxLength = 最长 { $count } 字符
-catalogMaxItems = 最多 { $count } 项
+catalogMaxLength = 最长 { $Count } 字符
+catalogMaxItems = 最多 { $Count } 项
 modelDefaults = 模型原生默认参数
 modelRecipeOptions = 原生 Recipe 选项
 modelProfile = 调用方式
@@ -1374,7 +1375,7 @@ recipeEditorStorage = 私有草稿存储不可用，或另一编辑器持有锁�
 recipeEditorConflict = 已发布版本或回执不匹配。保留草稿，未发送替代请求。
 recipeEditorCatalogError = 指定驱动或目录版本不可用。请查看 catalog；仍可编辑原生 JSON。
 recipeEditorInput = 命令、JSON 路径、版本或协议结构无效。set/remove 不可修改草稿标识和修订。
-recipeEditorHelp = 命令：/draft list KIND；/draft begin KIND ID REVISION；/draft import KIND EXPECTED FILE；/draft get；/draft catalogs；/draft catalog；/draft pin REVISION；/draft set POINTER JSON；/draft remove POINTER；/draft validate；/draft export NEW_FILE；/draft publish；/draft retry；/draft discard。KIND：bindings、instances、recipes。Esc 返回输入。直接输入 JSON，不加 shell 引号。
+recipeEditorHelp = 命令：/draft List KIND；/draft Begin KIND ID REVISION；/draft Import KIND EXPECTED FILE；/draft Get；/draft Catalogs；/draft Catalog；/draft Pin REVISION；/draft Set POINTER JSON；/draft Remove POINTER；/draft Validate；/draft Export NEW_FILE；/draft Publish；/draft Retry；/draft Discard。KIND：bindings、instances、recipes。Esc 返回输入。直接输入 JSON，不加 shell 引号。
 commandRun = 运行
 commandApproval = 审批
 commandWorkflow = 工作流
@@ -1416,11 +1417,11 @@ commandAuth = 身份与已保存的 Key
 commandPrincipal = 主体及其权限
 commandKey = 主体的 Key
 commandCall = 模型与模型调用
-commandRecipe = Recipe 目录与一次性运行
+commandRecipe = Agent 目录与一次性运行
 authWhoami = 显示当前主体、凭据和权限
 authLogin = 服务端验证通过后保存 Key
 authLogout = 删除已保存的 Key
-authLoggedIn = 已以 { $principal } 登录；Key 保存在 { $file }。
+authLoggedIn = 已以 { $Principal } 登录；Key 保存在 { $File }。
 authLoggedOut = 已删除保存的 Key。
 keyInputFile = 从此私有文件读取 Key
 keyInputStdin = 从标准输入读取 Key
@@ -1429,7 +1430,7 @@ keyId = Key ID
 displayName = 显示名称
 accessScope = 权限包含的作用域（可重复）
 accessModels = 授权的模型：all、none 或逗号分隔的路由 ID
-accessRecipes = 授权的 Recipe：all、none 或逗号分隔的 ID
+accessRecipes = 授权的 Agent：all、none 或逗号分隔的 ID
 accessWorkspaces = 授权的工作区：all、none 或逗号分隔的 ID
 controlValue = 可调项取值，写作 name=value（可重复）
 sessionModel = 会话使用的模型，填路由 ID 或别名
@@ -1451,7 +1452,7 @@ keyGet = 显示 Key
 keyCreate = 签发 Key；未给权限选项时沿用主体的权限
 keyExpiresAt = 过期时间（RFC 3339 时间戳）
 keyRevoke = 吊销 Key
-keyIssuedOnce = 已签发 Key { $key }。它只显示这一次：
+keyIssuedOnce = 已签发 Key { $Key }。它只显示这一次：
 callModels = 列出此 Key 可调用的模型
 callModel = 显示模型的契约与可调项
 callCreate = 调用模型并流式输出
@@ -1460,18 +1461,18 @@ callList = 列出你的调用
 callGet = 显示调用
 callWatch = 跟随调用直到结束
 callCancel = 取消调用
-callKey = 幂等键 { $key }；用 --key { $key } 重复此命令可重试这次调用。
-callEnded = 调用 { $call }：{ $state }
-recipeList = 列出此 Key 可运行的 Recipe
-recipeGet = 显示 Recipe 的契约
-recipeRun = 在运行结束后关闭的会话中运行一次 Recipe
+callKey = 幂等键 { $Key }；用 --Key { $Key } 重复此命令可重试这次调用。
+callEnded = 调用 { $Call }：{ $State }
+recipeList = 列出此 Key 可运行的 Agent
+recipeGet = 显示 Agent 的契约
+recipeRun = 在运行结束后关闭的会话中运行一次 Agent
 identityLocalOwner = 嵌入式 Host 的本机所有者，拥有全部作用域和资源。
-identityPrincipal = 主体：{ $principal }（{ $name }）
-identityCredential = 凭据：{ $kind } { $key }
-identityScopes = 作用域：{ $scopes }
+identityPrincipal = 主体：{ $Principal }（{ $Name }）
+identityCredential = 凭据：{ $Kind } { $Key }
+identityScopes = 作用域：{ $Scopes }
 listEmpty = 没有条目。
-listNext = 还有更多；用 --after { $after } 继续。
-keyFileError = 没有可用的 Key 文件。请运行 `armillary auth login`，或用 --keyFile 指定。
+listNext = 还有更多；用 --After { $After } 继续。
+keyFileError = 没有可用的 Key 文件。请运行 `armillary Auth Login`，或用 --KeyFile 指定。
 authScopeMissing = 此 Key 缺少该操作所需的作用域。
 authKeyEnded = Key 无效、已过期或已吊销。
 authPasswordInvalid = 账号或密码不正确。
@@ -1489,59 +1490,59 @@ identityTitle = 当前登录
 sessionExpires = 浏览器会话结束于
 principalsTitle = 主体
 keysTitle = Key
-keyRevokeConfirm = 吊销 Key { $key }？使用它的请求和事件流会立即结束。
+keyRevokeConfirm = 吊销 Key { $Key }？使用它的请求和事件流会立即结束。
 controlsTitle = 可调项
 controlsNone = 此模型没有声明可调项。
-controlDefault = 默认：{ $value }
-controlPinned = 由 Recipe 固定
+controlDefault = 默认：{ $Value }
+controlPinned = 由 Agent 固定
 controlInvalid = 此取值不符合该可调项。
-controlRange = 请使用 { $minimum } 到 { $maximum } 之间的值。
+controlRange = 请使用 { $Minimum } 到 { $Maximum } 之间的值。
 modelsTitle = 模型路由
 modelsEmpty = 此 Key 没有可调用的模型。
 modelsChoose = 选择一个模型，查看可调项并调用。
 modelNames = 别名
 modelContext = 上下文 token 数
 callSend = 调用
-callContinue = 接在调用 { $call } 之后继续
+callContinue = 接在调用 { $Call } 之后继续
 callsNotAllowed = 此 Key 可以读取模型，但不能调用。
 callHistory = 调用记录
 callRecent = 最近的调用
 logout = 退出登录
-sessionModelDefault = Recipe 自带的模型
+sessionModelDefault = 默认
 workbenchPrefixKey = 工作台按键（前缀）
 workbenchPrefix = 工作台：请按一个键 · F1 列出全部
 workbenchKeys = 前缀之后：% 左右分屏 · " 上下分屏 · 方向键或 hjkl 切换面板 · HJKL 调整大小 · x 关闭面板 · c 新标签 · & 关闭标签 · n/p 切换标签 · 1–9 选择标签 · z 收起标签 · Z 取回最近收起的标签 · C 新空间 · X 关闭空间 · N/P 切换空间 · t 会话动态 · g 网关用量 · s 当前会话 · a 会话动态侧栏（↑/↓ 选择，Enter 跳转）
 workbenchLayoutError = 保存的工作台布局无法读取，已打开空工作台。
 workbenchLoading = 读取中…
-workbenchSettled = 已收起：{ $count }
+workbenchSettled = 已收起：{ $Count }
 workbenchStopped = 观察已停止
 attentionTitle = 会话动态
 attentionClear = 暂无会话动态。
-attentionKind = { $kind ->
-    [approval] 待审批
-    [decision] 待决定
-    [reconcile] 待核实
-    [interrupted] 已中断
-    [failed] 已失败
-   *[completed] 已完成
+attentionKind = { $Kind ->
+    [Approval] 待审批
+    [Decision] 待决定
+    [Reconcile] 待核实
+    [Interrupted] 已中断
+    [Failed] 已失败
+   *[Completed] 已完成
     }
 agoNow = 刚刚
-agoMinutes = { $amount } 分钟前
-agoHours = { $amount } 小时前
-agoDays = { $amount } 天前
-attentionMore = 显示其余 { $amount } 项
+agoMinutes = { $Amount } 分钟前
+agoHours = { $Amount } 小时前
+agoDays = { $Amount } 天前
+attentionMore = 显示其余 { $Amount } 项
 attentionSeenAll = 全部标为已看
-viewKind = { $kind ->
-    [session] 会话
-    [run] 运行
-    [agentExecution] 子 Agent 执行
-    [job] 任务
-    [gatewayUsage] 网关用量
-   *[attention] 会话动态
+viewKind = { $Kind ->
+    [Session] 会话
+    [Run] 运行
+    [AgentExecution] Subagent 执行
+    [Job] 任务
+    [GatewayUsage] 网关用量
+   *[Attention] 会话动态
     }
 workbenchToolbar = 工作台
-workbenchSpace = 空间 { $name }
-workbenchTab = 标签 { $name }
+workbenchSpace = 空间 { $Name }
+workbenchTab = 标签 { $Name }
 workbenchNewSpace = 新空间
 workbenchNewTab = 新标签
 workbenchCloseSpace = 关闭空间
@@ -1557,8 +1558,8 @@ attentionList = 列出会话动态
 attentionWatch = 实时查看会话动态
 attentionSeen = 把会话标为已看到某个位置
 seenCursor = 已看到的会话事件序号
-attentionSeenThrough = 会话 { $session } 已看到 { $cursor }。
-attentionCursor = 已读取至会话动态序号 { $cursor }。
+attentionSeenThrough = 会话 { $Session } 已看到 { $Cursor }。
+attentionCursor = 已读取至会话动态序号 { $Cursor }。
 
 observeJob = 观察任务
 interactJob = 发送任务交互
@@ -1604,33 +1605,33 @@ worktreeStateReady = 可用
 worktreeStateRemoving = 删除中
 worktreeStateRemoved = 已删除
 worktreeFree = 空闲
-worktreeHeldBy = 会话 { $session } 正在使用
-worktreeChanges = { $files } 个改动文件，{ $commits } 个未合并的提交
+worktreeHeldBy = 会话 { $Session } 正在使用
+worktreeChanges = { $Files } 个改动文件，{ $Commits } 个未合并的提交
 worktreeChangesUnknown = 改动未知
 worktreeNone = 没有工作树
-worktreeRemoved = 已删除工作树 { $name }
-worktreeDiscarded = 已丢弃 { $files } 个改动文件和 { $commits } 个未合并的提交
-sessionWorktree = 工作树 { $name }，分支 { $branch }
+worktreeRemoved = 已删除工作树 { $Name }
+worktreeDiscarded = 已丢弃 { $Files } 个改动文件和 { $Commits } 个未合并的提交
+sessionWorktree = 工作树 { $Name }，分支 { $Branch }
 worktreeNew = 新建工作树
 worktreeNameOptional = 工作树名称（留空则按会话生成）
 worktreeBranch = 分支
 worktreeBaseCommit = 起点提交
 worktreePath = 目录
-worktreeRemoveConfirm = 删除工作树 { $name }，并丢弃 { $files } 个改动文件和 { $commits } 个未合并的提交？
-worktreeRemoveUnknownConfirm = 删除工作树 { $name }？无法确定它的改动，删除时一并丢弃。
+worktreeRemoveConfirm = 删除工作树 { $Name }，并丢弃 { $Files } 个改动文件和 { $Commits } 个未合并的提交？
+worktreeRemoveUnknownConfirm = 删除工作树 { $Name }？无法确定它的改动，删除时一并丢弃。
 worktreeWorkspace = 工作树所属的工作区
 worktreeKeys = ↑/↓：选择 · r：删除 · Esc：返回
 worktreeConfirmKeys = y：删除 · Esc：返回
-worktreeCommands = 工作树：/session create Recipe 工作区 --worktree [名称]；/worktree list [工作区]；/worktree remove ID [--discard]。
+worktreeCommands = 工作树：/session Create Agent 工作区 --Worktree [名称]；/worktree List [工作区]；/worktree Remove ID [--Discard]。
 worktreeRemoveAction = 删除
 helpArguments = 参数
 helpGlobalOptions = 全局选项
-helpGlobalHint = 全局选项见 armillary --help
+helpGlobalHint = 全局选项见 armillary --Help
 helpExamples = 示例
-helpDefault = 默认 { $value }
-helpMore = 详细帮助：{ $command } --help
-hostLocal = 本地 Host · { $config }
-hostRemote = 远程 Host · { $server }
+helpDefault = 默认 { $Value }
+helpMore = 详细帮助：{ $Command } --Help
+hostLocal = 本地 Host · { $Config }
+hostRemote = 远程 Host · { $Server }
 helpAction = 动作
 columnSession = 会话
 columnState = 状态
@@ -1638,7 +1639,7 @@ columnWorkspace = 工作区
 columnWorktree = 工作树
 columnCreated = 创建于
 columnUpdated = 更新于
-columnRecipe = Recipe
+columnRecipe = Agent
 columnRun = 运行
 columnJob = 任务
 columnKind = 类别
@@ -1666,23 +1667,25 @@ columnCall = 调用
 columnItem = 条目
 sectionRuns = 运行
 sectionApprovals = 待审批
-listTotal = 共 { $total } 项
+listTotal = 共 { $Total } 项
 valueNone = —
 stateIdle = 空闲
 stateWorking = 工作中
 columnTools = 工具
 columnModels = 可选模型
 sessionNotFound = 会话不存在，或此 Key 无权查看它。
+instanceAmbiguous = 多个实例使用此名称。请写成「驱动/名称」指定其中一个。
+instanceNotFound = 找不到此 ID 或名称的实例。
 dialogKeys = Esc：返回 · PgUp/PgDn：滚动
 helpKeys = 按键
 helpWorkbench = 工作台
 
 hostTitle = Host 总览
 hostUnnamed = 未命名 Host
-hostActivityCount = { $count ->
+hostActivityCount = { $Count ->
     [0] 暂无动态
     [1] 1 条动态
-   *[other] { $countText } 条动态
+   *[other] { $CountText } 条动态
     }
 hostOrigin = Host 地址
 hostIdentity = Host 标识
@@ -1716,7 +1719,7 @@ historyOrdinal = 位置
 historyRole = 角色
 historyPreview = 摘录
 historyEmpty = 本页没有消息
-historyNext = 更早的消息：--before { $before }
+historyNext = 更早的消息：--Before { $Before }
 historyOlder = 加载更早的消息
 historyFind = 搜索历史
 historyBranch = 从此处创建分支
@@ -1729,36 +1732,36 @@ workspaceLanguageLine = 从零计的行号
 workspaceLanguageCharacter = 从零计的 UTF-16 列号
 jobNotice = 将任务状态送入会话
 jobNoticeAccepted = 任务状态已加入输入队列。
-jobNoticeSource = 任务状态 · { $id }
+jobNoticeSource = 任务状态 · { $Id }
 commandLocation = 观测位置
 saveLocation = 保存星空时钟的观测位置
 locationSaved = 已保存观测位置。
 latitude = 纬度，单位为度，北纬为正
 longitude = 经度，单位为度，东经为正
-skyPhase = { $phase ->
-    [new] 朔
-    [waxingCrescent] 蛾眉月
-    [firstQuarter] 上弦
-    [waxingGibbous] 盈凸月
-    [full] 望
-    [waningGibbous] 亏凸月
-    [lastQuarter] 下弦
-   *[waningCrescent] 残月
+skyPhase = { $Phase ->
+    [New] 朔
+    [WaxingCrescent] 蛾眉月
+    [FirstQuarter] 上弦
+    [WaxingGibbous] 盈凸月
+    [Full] 望
+    [WaningGibbous] 亏凸月
+    [LastQuarter] 下弦
+   *[WaningCrescent] 残月
     }
-skyCardinal = { $point ->
-    [north] 北
-    [east] 东
-    [south] 南
-   *[west] 西
+skyCardinal = { $Point ->
+    [North] 北
+    [East] 东
+    [South] 南
+   *[West] 西
     }
-skyLatitude = { $side ->
-    [north] 北纬
-   *[south] 南纬
-    } { $degrees }°
-skyLongitude = { $side ->
-    [east] 东经
-   *[west] 西经
-    } { $degrees }°
+skyLatitude = { $Side ->
+    [North] 北纬
+   *[South] 南纬
+    } { $Degrees }°
+skyLongitude = { $Side ->
+    [East] 东经
+   *[West] 西经
+    } { $Degrees }°
 commandStage = 星空时钟的景物
 listStage = 列出星空时钟的景物及其启用状态
 showStage = 显示景物的图样
@@ -1767,120 +1770,120 @@ disableStage = 停用一种景物
 configureStage = 配置星空舞台的景物上限和空景概率
 stageMaxObjects = 每幅画面的景物上限（0–2）
 stageEmptyPercent = 普通时段的空景概率（0–100）
-stageLimits = 每幅至多 { $maximum } 个景物。普通时段的空景抽签概率为 { $empty }%。
+stageLimits = 每幅至多 { $Maximum } 个景物。普通时段的空景抽签概率为 { $Empty }%。
 stageElement = 景物名称
-stageElementName = { $element ->
-    [tree] 大树
-    [owl] 猫头鹰
-    [rabbit] 兔子
-    [stargazer] 观星者
-    [wizard] 魔法师
-    [cloud] 云
-    [island] 浮空岛
-    [ufo] UFO
-    [dragon] 巨龙
-    [rainbow] 彩虹
-    [christmasTree] 圣诞树
-    [santa] 圣诞老人与驯鹿
-    [pumpkinLantern] 南瓜灯
-    [blackCat] 黑猫
-    [bats] 蝙蝠
-    [ghost] 幽灵
-    [skeleton] 骷髅
-    [vampire] 吸血鬼
-    [witch] 骑扫把的女巫
-    [lighthouse] 灯塔
-    [windmill] 风车
-    [whale] 星空鲸
-    [hotAirBalloon] 热气球
-    [meteorShower] 流星雨
-    [cat] 猫
-    [dog] 狗
-    [fireworks] 新年烟花
-    [easterRabbit] 复活节兔子
-    [clown] 小丑
-   *[other] { $element }
+stageElementName = { $Element ->
+    [Tree] 大树
+    [Owl] 猫头鹰
+    [Rabbit] 兔子
+    [Stargazer] 观星者
+    [Wizard] 魔法师
+    [Cloud] 云
+    [Island] 浮空岛
+    [Ufo] UFO
+    [Dragon] 巨龙
+    [Rainbow] 彩虹
+    [ChristmasTree] 圣诞树
+    [Santa] 圣诞老人与驯鹿
+    [PumpkinLantern] 南瓜灯
+    [BlackCat] 黑猫
+    [Bats] 蝙蝠
+    [Ghost] 幽灵
+    [Skeleton] 骷髅
+    [Vampire] 吸血鬼
+    [Witch] 骑扫把的女巫
+    [Lighthouse] 灯塔
+    [Windmill] 风车
+    [Whale] 星空鲸
+    [HotAirBalloon] 热气球
+    [MeteorShower] 流星雨
+    [Cat] 猫
+    [Dog] 狗
+    [Fireworks] 新年烟花
+    [EasterRabbit] 复活节兔子
+    [Clown] 小丑
+   *[other] { $Element }
     }
 columnStageElement = 景物
 columnStagePlace = 位置
-stagePlace = { $place ->
-    [horizon] 地平线
-   *[sky] 天空
+stagePlace = { $Place ->
+    [Horizon] 地平线
+   *[Sky] 天空
     }
 columnStageMotion = 动态
-stageMotion = { $motion ->
-    [moving] 活动
-   *[still] 静止
+stageMotion = { $Motion ->
+    [Moving] 活动
+   *[Still] 静止
     }
 columnStageTime = 出现时段
-stageTime = { $time ->
-    [day] 白昼
-    [dark] 晨昏与夜晚
-    [night] 夜晚
-    [christmas] 圣诞节（12 月 24 日至 25 日）
-    [halloween] 万圣节（10 月 31 日）
-    [walpurgis] 瓦尔普吉斯之夜
-    [newYear] 跨年夜
-    [easter] 西历复活节
-    [aprilFools] 愚人节（4 月 1 日）
-    [lowSun] 白昼低阳时段（太阳高度 6°–30°）
-   *[always] 全天
+stageTime = { $Time ->
+    [Day] 白昼
+    [Dark] 晨昏与夜晚
+    [Night] 夜晚
+    [Christmas] 圣诞节（12 月 24 日至 25 日）
+    [Halloween] 万圣节（10 月 31 日）
+    [Walpurgis] 瓦尔普吉斯之夜
+    [NewYear] 跨年夜
+    [Easter] 西历复活节
+    [AprilFools] 愚人节（4 月 1 日）
+    [LowSun] 白昼低阳时段（太阳高度 6°–30°）
+   *[Always] 全天
     }
 columnStageChance = 候选概率（白昼／晨昏／夜晚）
-stageChance = { $day }%／{ $twilight }%／{ $night }%
+stageChance = { $Day }%／{ $Twilight }%／{ $Night }%
 columnStageGroup = 组别
-stageGroup = { $group ->
-    [performer] 演出者
-    [wonder] 空中奇景
-   *[single] 单独
+stageGroup = { $Group ->
+    [Performer] 演出者
+    [Wonder] 空中奇景
+   *[Single] 单独
     }
-stageState = { $state ->
-    [enabled] 已启用
-   *[disabled] 已停用
+stageState = { $State ->
+    [Enabled] 已启用
+   *[Disabled] 已停用
     }
-stageNow = 观测地当前时段：{ $hours ->
-    [day] 白昼
-    [twilight] 晨昏
-   *[night] 夜晚
-    }；当日节日：{ $festival }。
-stageFestivalName = { $festival ->
-    [christmas] 圣诞节
-    [halloween] 万圣节
-    [walpurgis] 瓦尔普吉斯之夜
-    [newYear] 跨年夜
-    [easter] 复活节
-    [aprilFools] 愚人节
-   *[none] 无
+stageNow = 观测地当前时段：{ $Hours ->
+    [Day] 白昼
+    [Twilight] 晨昏
+   *[Night] 夜晚
+    }；当日节日：{ $Festival }。
+stageFestivalName = { $Festival ->
+    [Christmas] 圣诞节
+    [Halloween] 万圣节
+    [Walpurgis] 瓦尔普吉斯之夜
+    [NewYear] 跨年夜
+    [Easter] 复活节
+    [AprilFools] 愚人节
+   *[None] 无
     }
-stageWitchChance = 骑扫把的女巫在万圣节的出现概率为 { $halloween }%，在瓦尔普吉斯之夜为 { $walpurgis }%。
-stageCasting = 景物每 { $minutes } 分钟抽签一次。候选概率在空景抽签和数量限制之前计算。
-stageUsage = 使用 armillary stage show [名称] 查看图样，使用 armillary stage configure 查看或修改舞台配置。
-stageEnabled = 已启用景物「{ $element }」。
-stageDisabled = 已停用景物「{ $element }」。
-stageKeptByHost = 舞台设置保存在 Host，当前为第 { $version } 版，对连接此 Host 的全部客户端生效。
+stageWitchChance = 骑扫把的女巫在万圣节的出现概率为 { $Halloween }%，在瓦尔普吉斯之夜为 { $Walpurgis }%。
+stageCasting = 景物每 { $Minutes } 分钟抽签一次。候选概率在空景抽签和数量限制之前计算。
+stageUsage = 使用 armillary Stage Show [名称] 查看图样，使用 armillary Stage Configure 查看或修改舞台配置。
+stageEnabled = 已启用景物「{ $Element }」。
+stageDisabled = 已停用景物「{ $Element }」。
+stageKeptByHost = 舞台设置保存在 Host，当前为第 { $Version } 版，对连接此 Host 的全部客户端生效。
 stageKeptByClient = 舞台设置保存在本客户端的设置文件。
 stageTitle = 星空舞台
 stageSettingsHeading = 舞台设置
 stageFigures = 景物
 stagePending = 正在读取舞台设置。
-stageVersion = 当前为第 { $version } 版设置。
+stageVersion = 当前为第 { $Version } 版设置。
 stageUnsaved = 页面上有尚未保存的改动。
-stageSaved = 舞台设置已保存为第 { $version } 版。
-stageConflict = 舞台设置已在别处修改。页面现显示 Host 上的第 { $version } 版设置，本页未保存的改动已放弃。
+stageSaved = 舞台设置已保存为第 { $Version } 版。
+stageConflict = 舞台设置已在别处修改。页面现显示 Host 上的第 { $Version } 版设置，本页未保存的改动已放弃。
 stageReadOnly = 当前 Key 的权限为读取配置，本页的开关和上限仅供查看。
-stageUnknownNames = 设置中包含本页面未收录的景物名称：{ $names }。保存时这些名称保持原样。
+stageUnknownNames = 设置中包含本页面未收录的景物名称：{ $Names }。保存时这些名称保持原样。
 stageDiscard = 放弃改动
 stageSkyChoice = 预览的天空
-stageHours = { $hours ->
-    [day] 白昼
-    [twilight] 晨昏
-   *[night] 夜晚
+stageHours = { $Hours ->
+    [Day] 白昼
+    [Twilight] 晨昏
+   *[Night] 夜晚
     }
-stageEnableFigure = 启用景物「{ $element }」
+stageEnableFigure = 启用景物「{ $Element }」
 
 groupConversation = 对话
 groupSessionWork = 会话内工作
-groupModels = 模型与 Recipe
+groupModels = 模型与 Agent
 groupConfiguration = 配置与网关
 groupMemoryResearch = 记忆与调研
 groupAccess = 访问管理
@@ -1903,8 +1906,8 @@ composerAdd = 添加
 archiveSession = 归档会话
 restoreSession = 移回会话列表
 deleteSession = 永久删除
-confirmDeleteSession = 永久删除“{ $name }”及其会话记录？
-confirmCloseDeleteSession = 结束“{ $name }”中的工作并永久删除此会话及其记录？
+confirmDeleteSession = 永久删除“{ $Name }”及其会话记录？
+confirmCloseDeleteSession = 结束“{ $Name }”中的工作并永久删除此会话及其记录？
 recipeFieldAssistantText = 助手文本
 recipeFieldContext = 上下文
 recipeFieldDenseCandidates = 向量候选数
@@ -1923,7 +1926,7 @@ memoryFieldDimensions = 向量维数
 recipeFieldLexicalCandidates = 词项候选数
 recipeFieldLexicalWeight = 词项权重
 recipeFieldMaxActiveExecutions = 同时执行上限
-recipeFieldMaxAgents = Agent 上限
+recipeFieldMaxAgents = Subagent 上限
 recipeFieldMaxBytes = 字节上限
 recipeFieldMaxDepth = 嵌套深度上限
 recipeFieldMaxEvidenceBytes = 证据字节上限
@@ -1984,34 +1987,34 @@ workflowExecutionGraph = 实际运行图
 workflowEvidenceMissing = 缺少运行记录
 workflowInvocation = 流程调用路径
 workflowOverlap = 记录时段重叠的尝试
-publishTarget = 将发布为 { $target }
-revisionConflict = { $target } 已在别处保存了新的设置，此处的修改尚未保存。
-configIdFixed = 已保存配置的 ID 固定为 { $id }；使用新的 ID 需新建配置。
-configRestoreId = 改回 { $id }
+publishTarget = 将发布为 { $Target }
+revisionConflict = { $Target } 已在别处保存了新的设置，此处的修改尚未保存。
+configIdFixed = 已保存配置的 ID 固定为 { $Id }；使用新的 ID 需新建配置。
+configRestoreId = 改回 { $Id }
 rebaseDraft = 在最新设置上保留此处的修改
-configNewerSaved = 已保存第 { $revision } 版；当前编辑基于第 { $expected } 版。
-configUseNewest = 改用第 { $revision } 版
+configNewerSaved = 已保存第 { $Revision } 版；当前编辑基于第 { $Expected } 版。
+configUseNewest = 改用第 { $Revision } 版
 triggerSchedule = 触发方式
 triggerExpires = 设置到期时间
 triggerExpiresAt = 到期时间（本地时间）
 gatewayHealthProbeTime = 最近探测
 gatewayHealthProbeResult = 最近探测成功
 accessGrantAll = 全部
-configItemRemove = 移除第 { $number } 项
-configItem = 第 { $number } 项
+configItemRemove = 移除第 { $Number } 项
+configItem = 第 { $Number } 项
 dismiss = 关闭
 operationCompleted = 操作已完成。
 workflowPanelNode = 节点
 workflowPanelCheck = 检查
 workflowPanelTrial = 试运行
 workflowNoDependencies = 此节点没有前置依赖，工作流开始时即可执行。
-workflowDependencyRemove = 移除对 { $node } 的依赖
+workflowDependencyRemove = 移除对 { $Node } 的依赖
 researchOverview = 服务概况
 researchProviderList = 搜索提供方
 researchSessionTools = 会话搜索工具
 researchToolsOn = 已启用
 researchToolsOff = 未启用
-configGroupAgents = Agent 与模型
+configGroupAgents = Agent
 configGroupOrchestration = 编排与能力
 configGroupMemory = 记忆
 modelDriverTitle = 驱动与参数目录
@@ -2020,7 +2023,7 @@ modelCatalogDiffers = 与草稿不一致
 codeEdit = 编辑
 codeDone = 完成
 configOptionalMore = 可选设置
-configRemoveField = 移除{ $name }
+configRemoveField = 移除{ $Name }
 fieldAllowedDomains = 允许的域名
 fieldBlockedDomains = 屏蔽的域名
 fieldAllowedPorts = 允许的端口
@@ -2029,7 +2032,7 @@ fieldMaxResults = 最多结果数
 fieldTimeoutMs = 超时（毫秒）
 fieldProvider = 搜索提供方
 fieldProviderModel = 上游模型名
-fieldDelegates = 可委派的 Agent
+fieldDelegates = 可委派的 Subagent
 fieldSkillAliases = Skill 别名
 fieldControls = 可调参数
 fieldDefault = 默认值
@@ -2050,9 +2053,9 @@ fieldBinding = 模型绑定
 fieldSchema = 结构
 fieldIdleTimeout = 空闲超时（秒）
 recipeFieldCompact = 上下文压缩 Prompt
-mcpDiscoveryTitle = { $server } 的远端工具
+mcpDiscoveryTitle = { $Server } 的远端工具
 
-recipeFamilies = Agent Recipe
+recipeFamilies = Recipe
 recipeFamilyRoot = 默认
 recipeBranchOverrides = 分支覆盖项
 recipeLegacyBranches = 旧修订分支归属
@@ -2085,57 +2088,54 @@ sourceMemoryPublished = 当前索引
 sourceMemoryChunks = 分块
 sourceMemoryRebuildPlan = 重建参数（JSON）
 configVersions = 历史
-historyVersion = 第 { $revision } 版
+historyVersion = 第 { $Revision } 版
 historyCurrent = 当前
 historyView = 查看
 historyHide = 收起
 historyRestore = 回退到此版本
 historyClose = 关闭历史
-historyRestored = 已回退到第 { $revision } 版，保存后生效。
-historyReverted = 已回退到第 { $revision } 版。
+historyRestored = 已回退到第 { $Revision } 版，保存后生效。
+historyReverted = 已回退到第 { $Revision } 版。
 historyUnsaved = 未保存的修改
 configUnsaved = 未保存
-recipeNewBranchTitle = 在 { $family } 下新建分支
+recipeNewBranchTitle = 在 { $Family } 下新建分支
 recipeBranchName = 分支名
 recipeBranchCreate = 创建
-recipeBranchHint = 新分支先与 { $family } 的 ROOT 完全相同，之后只记录改动的设置。
+recipeBranchHint = 新分支先与 { $Family } 的 ROOT 完全相同，之后只记录改动的设置。
 recipeBranchNameInvalid = 分支名不能包含 @、/ 或空白，不能是 ROOT，最长 128 个字符。
 recipeBranchNameTaken = 此 Recipe 已有同名分支。
 recipeBranchDelete = 删除分支
-recipeBranchDeleteConfirm = 删除分支 { $name }？
-recipeBranchDeleteEdited = 删除分支 { $name }，并保存配方族 { $family } 中尚未保存的修改？
+recipeBranchDeleteConfirm = 删除分支 { $Name }？
+recipeBranchDeleteEdited = 删除分支 { $Name }，并保存 Recipe { $Family } 中尚未保存的修改？
 recipeRename = 重命名
-recipeRenameFamilyTitle = 重命名 Recipe { $family }
-recipeRenameBranchTitle = 重命名 { $family } 的分支 { $branch }
+recipeRenameFamilyTitle = 重命名 Recipe { $Family }
+recipeRenameBranchTitle = 重命名 { $Family } 的分支 { $Branch }
 recipeRenameName = 新名称
-recipeRenameFamilyHint = 各分支随之改名：{ $family }@分支 改为 新名称@分支。Key 权限与触发器中的 Recipe 名同时更新。
-recipeRenameBranchHint = Key 权限与触发器中的 Recipe 名同时更新。
+recipeRenameFamilyHint = 各分支随之改名：{ $Family }@分支 改为 新名称@分支。Key 权限与触发器中的 Agent 名同时更新。
+recipeRenameBranchHint = Key 权限与触发器中的 Agent 名同时更新。
 recipeRenameUnsaved = 当前 Recipe 有未保存的修改。请先保存，或在历史中回退，再重命名。
 recipeRenameConfirm = 重命名
-recipeRenamed = 已重命名为 { $name }。
+recipeRenamed = 已重命名为 { $Name }。
 configDelete = 删除
-configDeleteConfirm = 删除{ $kind } { $name }？
-recipeFamilyDeleteConfirm = 删除 Agent Recipe { $name } 及其全部成员：{ $members }？
-instanceDeleteConfirm = 删除后端实例 { $name } 及其实例策略与价目？
-configDeleted = 已删除 { $name }。
-configInUse = { $name } 仍被以下配置引用：{ $references }。
+configDeleteConfirm = 删除{ $Kind } { $Name }？
+recipeFamilyDeleteConfirm = 删除 Recipe { $Name } 及其全部 Agent：{ $Members }？
+instanceDeleteConfirm = 删除后端实例 { $Name } 及其实例策略与价目？
+configDeleted = 已删除 { $Name }。
+configInUse = { $Name } 仍被以下配置引用：{ $References }。
 listSeparator = 、
 instanceNew = 新建后端实例
 instanceDriver = 驱动
-instanceLabel = 标识
-instanceIdIs = 实例 ID 为 { $id }。
-instanceLabelInvalid = 标识以字母或数字开头，只含字母、数字、点、下划线和连字符，至多 64 个字符。
-instanceTaken = 实例 { $id } 已存在。
+instanceLabel = 名称
+instanceLabelInvalid = 名称首尾不留空格，至多 64 个字符。
+instanceTaken = 已有名为 { $Name } 的 { $Driver } 实例。
 instanceCreate = 创建
 recipeNameTaken = 已有 Recipe 使用这个名称。
 recipeNewFamily = 新建 Recipe
 recipeFamilyName = Recipe 名
-recipeOverrides = 此分支改写了 { $count } 项设置
+recipeOverrides = 此分支改写了 { $Count } 项设置
 recipeOverridesNone = 此分支未改写任何设置，与 ROOT 相同。
 recipeInherit = 重置为继承值
 recipeOverridden = 覆盖
-referenceStale = { $name } 已有更新，此处仍使用保存时的设置。
-referenceUpdate = 改用最新
 apiKey = API Key
 apiKeySet = 已设置
 apiKeyMissing = 未设置
@@ -2143,17 +2143,17 @@ apiKeyEnter = 设置
 apiKeyChange = 更换
 apiKeyPrompt = 粘贴 API Key
 apiKeyCancel = 取消
-apiKeyFile = API Key 由服务器配置文件提供（{ $name }）。
+apiKeyFile = API Key 由服务器配置文件提供（{ $Name }）。
 apiKeySaved = API Key 已保存。
 apiKeyNeedsId = 填写配置 ID 后可设置 API Key。
 
-attachStaged = 已附加 { $name }，随下一条消息发送。
-attachList = 下一条消息的附件：{ $names }
+attachStaged = 已附加 { $Name }，随下一条消息发送。
+attachList = 下一条消息的附件：{ $Names }
 attachNone = 下一条消息没有附件。
 attachCleared = 已移除下一条消息的全部附件。
 attachFile = 附加文件
 attachRemove = 移除附件
-attachUploading = 正在上传 { $name }
+attachUploading = 正在上传 { $Name }
 nativeToolWebSearch = 网页搜索
 nativeToolWebFetch = 读取网页
 nativeToolCodeExecution = 代码执行
@@ -2163,6 +2163,7 @@ providerTools = 服务商工具
 providerToolUnsupported = 最近一次探测报告此模型不支持该工具
 bindingToolUnsupported = 最近一次探测报告此模型不支持绑定声明的某项服务商工具。请在「服务商工具」中取消勾选该工具后再发布。
 bindingMediaUnsupported = 最近一次探测报告此模型不接受绑定声明的某类输入。请去掉该输入类型后再发布。
+compactionSummaryWindow = 此摘要路由中有模型的上下文窗口小于摘要长度与摘要提示词之和。请改用窗口更大的模型，或调低摘要长度。
 nativeToolFailed = 失败
 nativeToolSources = 来源
 projectOpen = 在当前文件夹打开会话
@@ -2191,9 +2192,9 @@ clientCheckError = 检查未全部通过。
 updateCommand = 更新客户端
 updateCheck = 只查看服务端提供的版本
 updateAutomatic = 自动更新
-updateCurrent = 客户端与服务端一致：{ $release }
-updateAvailable = 服务端提供新的客户端 { $release }，运行 armillary update 安装。
-updateInstalled = 客户端已更新到 { $release }，重新打开后使用新版本。
+updateCurrent = 客户端与服务端一致：{ $Release }
+updateAvailable = 服务端提供新的客户端 { $Release }，运行 armillary Update 安装。
+updateInstalled = 客户端已更新到 { $Release }，重新打开后使用新版本。
 updateAutomaticOn = 已开启自动更新。
 updateAutomaticOff = 已关闭自动更新。
 updateAbsentError = 服务端未提供适用于本系统的客户端。
@@ -2205,10 +2206,10 @@ keyIssue = 签发 Key
 keyName = 名称
 keyExpiry = 到期
 keyExpiryNever = 永不到期
-keyExpiryDays = { $count } 天后
+keyExpiryDays = { $Count } 天后
 keyAccessSame = 与主体相同
 keyAccessCustom = 自定义
-keyIssued = 已签发 Key：{ $name }
+keyIssued = 已签发 Key：{ $Name }
 keyShownOnce = 请立即复制，关闭后无法再次查看。
 keyCopy = 复制
 keyCopied = 已复制
@@ -2216,9 +2217,9 @@ keySignIn = 登录命令
 keyCurrent = 当前登录
 keyLastUsed = 最近使用
 keyUnused = 从未使用
-keysEnded = 已失效的 Key（{ $count }）
-keyRevokeCurrent = 吊销 Key { $key }？它是当前登录使用的 Key，吊销后会退出登录。
-keyRevoked = 已吊销 Key：{ $name }
+keysEnded = 已失效的 Key（{ $Count }）
+keyRevokeCurrent = 吊销 Key { $Key }？它是当前登录使用的 Key，吊销后会退出登录。
+keyRevoked = 已吊销 Key：{ $Name }
 keyStateActive = 有效
 keyStateRevoked = 已吊销
 principalEdit = 编辑权限
@@ -2239,11 +2240,11 @@ identityUnsetError = 未设置企业身份。请先运行 mcp setup。
 projectServe = 通过 MCP 提供项目工具
 projectServeChanges = 同时提供改动文件和运行命令的工具
 copyReply = 复制回复
-copySent = 已发送到剪贴板，并保存到 { $path }
-copySaved = 已保存到 { $path }
+copySent = 已发送到剪贴板，并保存到 { $Path }
+copySaved = 已保存到 { $Path }
 exportSession = 导出对话
 exportFile = 要创建的文件
-exportSaved = 已导出到 { $path }
+exportSaved = 已导出到 { $Path }
 tuiVim = Vim 键位
 tuiVimOn = Vim 键位已开启
 tuiVimOff = Vim 键位已关闭
@@ -2252,7 +2253,7 @@ tuiInputColor = 输入框颜色
 tuiStatusLine = 状态行命令
 tuiStatusLineNone = 未设置状态行命令
 tuiKeybindings = 快捷键文件
-tuiKeysFile = 快捷键文件：{ $path }。界面启动时读取。
+tuiKeysFile = 快捷键文件：{ $Path }。界面启动时读取。
 statisticsCommand = 活动统计
 statisticsPeriod = 统计的天数
 statisticsCalls = 模型调用
@@ -2264,20 +2265,20 @@ statisticsBusiest = 最忙的一天
 statisticsModel = 模型
 reviewCommand = 年度回顾
 reviewYear = 年份
-reviewTitle = { $year } 年的星空
+reviewTitle = { $Year } 年的星空
 reviewEmpty = 本年没有模型调用记录。
-reviewCalls = 共 { $calls } 次模型调用，新建 { $sessions } 个会话。
-reviewTokens = 读取 { $input } 个 Token，写出 { $output } 个。
-reviewDays = { $days } 天有活动，最长连续 { $streak } 天。
-reviewBusiest = 最忙的一天是 { $date }，共 { $calls } 次调用。
-reviewHour = 调用最多的时段始于 { $hour }（UTC）。
-reviewModel = 应答最多的模型是 { $model }，共 { $calls } 次。
+reviewCalls = 共 { $Calls } 次模型调用，新建 { $Sessions } 个会话。
+reviewTokens = 读取 { $Input } 个 Token，写出 { $Output } 个。
+reviewDays = { $Days } 天有活动，最长连续 { $Streak } 天。
+reviewBusiest = 最忙的一天是 { $Date }，共 { $Calls } 次调用。
+reviewHour = 调用最多的时段始于 { $Hour }（UTC）。
+reviewModel = 应答最多的模型是 { $Model }，共 { $Calls } 次。
 statusCommand = 状态
 statusSession = 会话
 statusRun = 运行
 forkSession = 复制当前对话到后台会话
-forkCreated = 后台会话 { $id }
-forkPromptError = 已创建后台会话 { $id }。首条任务提交失败（{ $code }）。
+forkCreated = 后台会话 { $Id }
+forkPromptError = 已创建后台会话 { $Id }。首条任务提交失败（{ $Code }）。
 permissionRuleTitle = 权限规则
 permissionRuleListCommand = 列出权限规则
 permissionRuleAllow = 添加权限规则：符合规则的审批请求自动批准
@@ -2288,20 +2289,20 @@ permissionRuleCommand = Exec 的程序与参数，以空格分隔
 permissionRuleMore = 参数之后可以带任意参数
 permissionRuleReadOnly = 只读命令
 permissionRulePath = 工作区内的路径，可用 *、? 与 **
-permissionRuleTool = { $tool } 的全部调用
+permissionRuleTool = { $Tool } 的全部调用
 permissionRuleCovers = 自动批准的内容
 permissionRuleScope = 适用范围
-permissionRuleSession = 仅会话 { $session }
-permissionRuleGrantedBy = { $who } 添加于 { $time }
+permissionRuleSession = 仅会话 { $Session }
+permissionRuleGrantedBy = { $Who } 添加于 { $Time }
 permissionRuleEmpty = 尚无权限规则。处理审批时选择「始终允许」，即可添加规则。
 permissionRulePending = 正在读取权限规则。
-permissionRuleTerminalHelp = /permissions 列出权限规则，/permissions remove ID 删除一条规则
+permissionRuleTerminalHelp = /permissions 列出权限规则，/permissions Remove ID 删除一条规则
 permissionRuleError = 权限规则无效、不存在，或当前 Host 不支持权限规则。
-approvalRemember = 同时对本会话（session）或此工作区（workspace）添加建议的权限规则
+approvalRemember = 同时对本会话（Session）或此工作区（Workspace）添加建议的权限规则
 approvalRememberSession = 本会话始终允许
 approvalRememberWorkspace = 此工作区始终允许
 approvalSuggestedRules = 可设为始终允许
-approvalRememberHint = 加上 --remember session 或 --remember workspace，以后自动批准：{ $rules }
+approvalRememberHint = 加上 --Remember Session 或 --Remember Workspace，以后自动批准：{ $Rules }
 runUnresolved = 本轮有操作结果未知，会话已停止等待。按 F6 处理。
 runResolve = 处理结果未知的操作
 runResolveNote = 以下操作已经发出，结果未知。确认实际情况后选择一项，会话即可继续。
@@ -2310,15 +2311,15 @@ runResolveUnknown = 无法确认，继续会话
 runResolveApplied = 已执行
 runResolveNotApplied = 未执行
 runResolveNone = 当前会话没有结果未知的操作。
-runResolveHelp = /resolve unknown、/resolve applied 或 /resolve notApplied，其后可附说明
+runResolveHelp = /resolve Unknown、/resolve Applied 或 /resolve NotApplied，其后可附说明
 tuiApprovalRuleKeys = a：批准一次 · s：本会话始终允许 · w：此工作区始终允许 · d：拒绝 · Esc：返回
 tuiResolveKeys = u：无法确认，继续会话 · a：已执行 · n：未执行 · Esc：返回
 permissionRuleDelete = 删除
 projectSsh = 通过 SSH 在另一台计算机的文件夹中打开会话
 projectSshHost = SSH 主机
 projectSshDirectory = 那台计算机上的目录
-projectSshConnecting = 正在连接 { $host }
-projectSshCopying = 正在向 { $host } 传送客户端
+projectSshConnecting = 正在连接 { $Host }
+projectSshCopying = 正在向 { $Host } 传送客户端
 projectSshSystemError = 目标计算机不是 64 位 Linux 系统。
 projectEditorInstalled = 扩展已安装。请在编辑器中打开此文件夹。
 projectEditorInstallError = 编辑器扩展未能安装。
@@ -2347,17 +2348,21 @@ sessionLeave = 让会话回到工作区
 sessionMoveOption = 工作树名称，不写时回到工作区
 sessionBusyError = 会话还有未完成的工作，结束后才能更换工作树。
 promptUnlabelled = 未标注
-promptLanguageTag = 语言标签
 promptAddLanguage = 添加语言
-promptAssignLanguage = 将当前正文标记为此语言
+promptAssignLanguage = 标注语言
+promptLanguage = 语言
+promptRemoveLanguage = 移除「{ $Name }」
+promptAddVariable = 添加变量
+promptVariableName = 变量名
+promptDeclareVariable = 声明正文中的变量 { $Name }
 promptSelectLanguage = 选择提示词语言
 promptLanguageMissing = 该修订未收录此语言的正文。
 sessionTasks = 显示会话所在工作区的任务备忘录
 taskMemoTitle = 任务备忘录
 taskMemoEmpty = 本工作区尚无任务备忘录。
-taskMemoRevision = 第 { $revision } 版
+taskMemoRevision = 第 { $Revision } 版
 taskMemoQuotes = 原话
-taskMemoQuoteTruncated = 消息 { $message } 较长，此处为开头部分。
+taskMemoQuoteTruncated = 消息 { $Message } 较长，此处为开头部分。
 taskMemoSummary = 摘要
 taskMemoPlan = 规划
 taskMemoTasks = 任务
@@ -2365,16 +2370,16 @@ taskStatePending = 待办
 taskStateInProgress = 进行中
 taskStateDone = 已完成
 taskStateDropped = 已取消
-changesCount = 修改了 { $count } 个文件
+changesCount = 修改了 { $Count } 个文件
 changesTitle = 文件改动
-approvalFollowing = 另有 { $count } 项待批准
+approvalFollowing = 另有 { $Count } 项待批准
 approvalAlways = 始终允许…
 commandDirectory = 目录
-folderAllow = 允许会话在 { $path } 中读写文件和运行命令？
+folderAllow = 允许会话在 { $Path } 中读写文件和运行命令？
 computerNoun = 电脑
 computerConnect = 让会话在这台电脑的文件夹中工作
-computerConnected = 已连接 { $server }
-computerConnecting = 正在连接 { $server }
+computerConnected = 已连接 { $Server }
+computerConnecting = 正在连接 { $Server }
 computerStartup = 登录系统时自动连接
 computerStartupState = 开或关
 computerStartupOn = 登录系统时自动连接已开启
@@ -2382,7 +2387,7 @@ computerStartupOff = 登录系统时自动连接已关闭
 computerList = 列出电脑和其中的文件夹
 computerForget = 移除一台电脑
 computerReference = 电脑的名称或 ID
-computerForgotten = 已移除 { $name }
+computerForgotten = 已移除 { $Name }
 computerOnline = 在线
 computerOffline = 电脑离线
 computerOfflineWork = 电脑离线，文件与命令暂不可用
@@ -2422,4 +2427,4 @@ deskRunning = 请在运行结束后撤回改动
 toolBrowser = 打开网页
 toolEditor = 读取编辑器诊断
 toolNotification = 发送桌面通知
-deskOpened = 已在 { $editor } 中打开
+deskOpened = 已在 { $Editor } 中打开

@@ -4,159 +4,159 @@ use ArmillaryProtocol::{LimitMemoryRequestBytes, ValidateDocument};
 
 #[derive(Clone, Debug)]
 pub struct SourceMemoryCommand {
-    pub operation: MemoryOperation,
-    pub input: Value,
+    pub Operation: MemoryOperation,
+    pub Input: Value,
 }
 impl SourceMemoryCommand {
-    pub(super) async fn remote(self, client: &Transport::Client) -> Result<Value> {
-        let operation = self.operation;
-        ValidateDocument(operation.request(), &self.input)
-            .map_err(|error| Failure::new("request.invalid", error))?;
-        if serde_json::to_vec(&self.input)
-            .map_err(|error| Failure::new("request.invalid", error.to_string()))?
+    pub(super) async fn Remote(self, Client: &Transport::Client) -> Result<Value> {
+        let Operation = self.Operation;
+        ValidateDocument(Operation.Request(), &self.Input)
+            .map_err(|Error| Failure::New("Request.Invalid", Error))?;
+        if serde_json::to_vec(&self.Input)
+            .map_err(|Error| Failure::New("Request.Invalid", Error.to_string()))?
             .len() as u64
             > LimitMemoryRequestBytes
         {
-            return Err(Failure::new(
-                "request.tooLarge",
+            return Err(Failure::New(
+                "Request.TooLarge",
                 "Memory request exceeds 16 MiB",
             ));
         }
-        let meta = client.discover().await?;
-        if !Feature::SourceBackedMemory.providedBy(&meta)
-            || (operation.federates() && !Feature::SourceMemoryFederation.providedBy(&meta))
+        let Meta = Client.Discover().await?;
+        if !Feature::SourceBackedMemory.ProvidedBy(&Meta)
+            || (Operation.Federates() && !Feature::SourceMemoryFederation.ProvidedBy(&Meta))
         {
-            return Err(Failure::unsupported(
-                "memory.unsupported",
+            return Err(Failure::Unsupported(
+                "Memory.Unsupported",
                 "Host does not support source-backed memory",
             ));
         }
-        let value = client
-            .json(&operation.endpoint()?, Some(self.input.clone()), None, None)
+        let Value = Client
+            .Json(&Operation.Endpoint()?, Some(self.Input.clone()), None, None)
             .await?;
-        ValidateDocument(operation.response(), &value)
-            .map_err(|error| Failure::new("protocol.invalid", error))?;
-        validateIdentity(operation, &self.input, &value, &meta.serverInstanceId)?;
-        Ok(value)
+        ValidateDocument(Operation.Response(), &Value)
+            .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+        ValidateIdentity(Operation, &self.Input, &Value, &Meta.ServerInstanceId)?;
+        Ok(Value)
     }
     #[cfg(feature = "embedded")]
-    pub(super) async fn embedded(self, host: &ArmillaryHost::Host) -> ArmillaryHost::Result<Value> {
-        host.memoryOperation(OWNER, self.operation.name(), self.input)
+    pub(super) async fn Embedded(self, Host: &ArmillaryHost::Host) -> ArmillaryHost::Result<Value> {
+        Host.MemoryOperation(LocalOwner, self.Operation.Name(), self.Input)
             .await
     }
 }
 
-fn validateIdentity(
-    operation: MemoryOperation,
-    input: &Value,
-    value: &Value,
-    authority: &str,
+fn ValidateIdentity(
+    Operation: MemoryOperation,
+    Input: &Value,
+    Value: &Value,
+    Authority: &str,
 ) -> Result<()> {
-    fn walk(value: &Value, authority: &str) -> bool {
-        match value {
-            Value::Object(object) => {
-                if let Some(space) = object.get("space")
-                    && space.get("authority").is_some()
-                    && space["authority"] != authority
+    fn Walk(Value: &Value, Authority: &str) -> bool {
+        match Value {
+            Value::Object(Object) => {
+                if let Some(Space) = Object.get("Space")
+                    && Space.get("Authority").is_some()
+                    && Space["Authority"] != Authority
                 {
                     return false;
                 }
-                object.values().all(|value| walk(value, authority))
+                Object.values().all(|Value| Walk(Value, Authority))
             }
-            Value::Array(items) => items.iter().all(|value| walk(value, authority)),
+            Value::Array(Items) => Items.iter().all(|Value| Walk(Value, Authority)),
             _ => true,
         }
     }
-    let agrees = match operation {
+    let Agrees = match Operation {
         MemoryOperation::SourcesImport | MemoryOperation::SourcesDelete => {
-            value["source"]["sourceId"] == input["source"]["sourceId"]
+            Value["Source"]["SourceId"] == Input["Source"]["SourceId"]
         }
         MemoryOperation::SourcesRead => {
-            value.get("document").is_none()
-                || value["document"]["version"]["source"] == input["source"]
+            Value.get("Document").is_none()
+                || Value["Document"]["Version"]["Source"] == Input["Source"]
         }
         MemoryOperation::CitationsRead => {
-            value.get("evidence").is_none()
-                || value["evidence"]["citation"] == input["read"]["citation"]
+            Value.get("Evidence").is_none()
+                || Value["Evidence"]["Citation"] == Input["Read"]["Citation"]
         }
-        MemoryOperation::QueriesStatus => value["id"] == input["queryId"],
-        MemoryOperation::QueriesPage => value["receipt"]["id"] == input["page"]["queryId"],
+        MemoryOperation::QueriesStatus => Value["Id"] == Input["QueryId"],
+        MemoryOperation::QueriesPage => Value["Receipt"]["Id"] == Input["Page"]["QueryId"],
         MemoryOperation::QueriesRetry
         | MemoryOperation::QueriesCancel
         | MemoryOperation::CapturesRetry
         | MemoryOperation::CapturesCancel
         | MemoryOperation::IndexesRetry
-        | MemoryOperation::IndexesCancel => value["id"] == input["lease"]["id"],
+        | MemoryOperation::IndexesCancel => Value["Id"] == Input["Lease"]["Id"],
         MemoryOperation::Backfill => {
-            value["operationId"] == input["backfill"]["operationId"]
-                && value["sessionId"] == input["backfill"]["sessionId"]
+            Value["OperationId"] == Input["Backfill"]["OperationId"]
+                && Value["SessionId"] == Input["Backfill"]["SessionId"]
         }
         _ => true,
     };
-    fn grantAgrees(value: &Value, input: &Value, authority: &str) -> bool {
-        value["archive"] == input["archive"]
-            && value["workspaceId"] == input["workspaceId"]
-            && match value["definition"]["kind"].as_str() {
-                Some("export") => value["definition"]["sourceSpace"]["authority"] == authority,
-                Some("receive") => {
-                    value["definition"]["destinationSpace"]["authority"] == authority
+    fn GrantAgrees(Value: &Value, Input: &Value, Authority: &str) -> bool {
+        Value["Archive"] == Input["Archive"]
+            && Value["WorkspaceId"] == Input["WorkspaceId"]
+            && match Value["Definition"]["Kind"].as_str() {
+                Some("Export") => Value["Definition"]["SourceSpace"]["Authority"] == Authority,
+                Some("Receive") => {
+                    Value["Definition"]["DestinationSpace"]["Authority"] == Authority
                 }
                 _ => false,
             }
     }
-    let authorityAgrees = match operation {
-        MemoryOperation::FederationIdentity => value["authority"] == authority,
+    let AuthorityAgrees = match Operation {
+        MemoryOperation::FederationIdentity => Value["Authority"] == Authority,
         MemoryOperation::FederationGrantsCreate => {
-            grantAgrees(value, input, authority) && value["definition"] == input["grant"]
+            GrantAgrees(Value, Input, Authority) && Value["Definition"] == Input["Grant"]
         }
         MemoryOperation::FederationGrantsStatus | MemoryOperation::FederationGrantsRevoke => {
-            grantAgrees(value, input, authority) && value["id"] == input["grantId"]
+            GrantAgrees(Value, Input, Authority) && Value["Id"] == Input["GrantId"]
         }
         MemoryOperation::FederationGrantsList => {
-            value["space"]["authority"] == authority
-                && value["items"].as_array().is_some_and(|items| {
-                    items
+            Value["Space"]["Authority"] == Authority
+                && Value["Items"].as_array().is_some_and(|Items| {
+                    Items
                         .iter()
-                        .all(|grant| grantAgrees(grant, input, authority))
+                        .all(|Grant| GrantAgrees(Grant, Input, Authority))
                 })
         }
         MemoryOperation::FederationExport => {
-            let payload = &value["payload"];
-            value["identity"]["authority"] == authority
-                && payload["sourceSpace"]["authority"] == authority
-                && payload["exportId"] == input["grantId"]
-                && payload["records"].as_array().is_some_and(|items| {
-                    items.iter().all(|record| {
-                        let source = if record["kind"] == "active" {
-                            &record["document"]["version"]["source"]
+            let Payload = &Value["Payload"];
+            Value["Identity"]["Authority"] == Authority
+                && Payload["SourceSpace"]["Authority"] == Authority
+                && Payload["ExportId"] == Input["GrantId"]
+                && Payload["Records"].as_array().is_some_and(|Items| {
+                    Items.iter().all(|Record| {
+                        let Source = if Record["Kind"] == "Active" {
+                            &Record["Document"]["Version"]["Source"]
                         } else {
-                            &record["source"]
+                            &Record["Source"]
                         };
-                        source["space"] == payload["sourceSpace"]
+                        Source["Space"] == Payload["SourceSpace"]
                     })
                 })
         }
         MemoryOperation::FederationReceive => {
-            let payload = &input["packet"]["payload"];
-            value["grantId"] == payload["grantId"]
-                && value["exportId"] == payload["exportId"]
-                && value["sequence"] == payload["sequence"]
-                && value["mode"] == payload["mode"]
-                && payload["destinationSpace"]["authority"] == authority
-                && value["items"].as_array().is_some_and(|items| {
-                    items.iter().all(|item| {
-                        item["origin"]["space"] == payload["sourceSpace"]
-                            && item
-                                .get("source")
-                                .is_none_or(|source| source["space"] == payload["destinationSpace"])
+            let Payload = &Input["Packet"]["Payload"];
+            Value["GrantId"] == Payload["GrantId"]
+                && Value["ExportId"] == Payload["ExportId"]
+                && Value["Sequence"] == Payload["Sequence"]
+                && Value["Mode"] == Payload["Mode"]
+                && Payload["DestinationSpace"]["Authority"] == Authority
+                && Value["Items"].as_array().is_some_and(|Items| {
+                    Items.iter().all(|Item| {
+                        Item["Origin"]["Space"] == Payload["SourceSpace"]
+                            && Item
+                                .get("Source")
+                                .is_none_or(|Source| Source["Space"] == Payload["DestinationSpace"])
                     })
                 })
         }
-        _ => walk(value, authority),
+        _ => Walk(Value, Authority),
     };
-    if !agrees || !authorityAgrees {
-        return Err(Failure::new(
-            "protocol.invalid",
+    if !Agrees || !AuthorityAgrees {
+        return Err(Failure::New(
+            "Protocol.Invalid",
             "Memory response belongs to another source, operation or authority",
         ));
     }
@@ -167,68 +167,68 @@ fn validateIdentity(
 mod Tests {
     use super::*;
     #[test]
-    fn differentAuthoritiesAndCrossQueryPagesAreRejected() {
-        let input = json!({"page":{"queryId":"q"}});
-        let mut value =
-            json!({"receipt":{"id":"q","space":{"authority":"host-a","spaceId":"p"}},"items":[]});
-        assert!(validateIdentity(MemoryOperation::QueriesPage, &input, &value, "host-a").is_ok());
-        assert!(validateIdentity(MemoryOperation::QueriesPage, &input, &value, "host-b").is_err());
-        value["receipt"]["id"] = json!("other");
-        assert!(validateIdentity(MemoryOperation::QueriesPage, &input, &value, "host-a").is_err());
+    fn DifferentAuthoritiesAndCrossQueryPagesAreRejected() {
+        let Input = json!({"Page":{"QueryId":"q"}});
+        let mut Value =
+            json!({"Receipt":{"Id":"q","Space":{"Authority":"host-a","SpaceId":"p"}},"Items":[]});
+        assert!(ValidateIdentity(MemoryOperation::QueriesPage, &Input, &Value, "host-a").is_ok());
+        assert!(ValidateIdentity(MemoryOperation::QueriesPage, &Input, &Value, "host-b").is_err());
+        Value["Receipt"]["Id"] = json!("other");
+        assert!(ValidateIdentity(MemoryOperation::QueriesPage, &Input, &Value, "host-a").is_err());
     }
 
     #[test]
-    fn bilateralReceiptAllowsExplicitForeignOriginButRejectsAnotherTarget() {
-        let input = json!({"packet":{"payload":{"grantId":"g","exportId":"e","sequence":1,"mode":"durable","sourceSpace":{"authority":"local","spaceId":"personal"},"destinationSpace":{"authority":"server","spaceId":"project"}}}});
-        let value = json!({"grantId":"g","exportId":"e","sequence":1,"mode":"durable","items":[{"origin":{"space":input["packet"]["payload"]["sourceSpace"]},"source":{"space":input["packet"]["payload"]["destinationSpace"]}}]});
+    fn BilateralReceiptAllowsExplicitForeignOriginButRejectsAnotherTarget() {
+        let Input = json!({"Packet":{"Payload":{"GrantId":"g","ExportId":"e","Sequence":1,"Mode":"Durable","SourceSpace":{"Authority":"local","SpaceId":"Personal"},"DestinationSpace":{"Authority":"server","SpaceId":"Project"}}}});
+        let Value = json!({"GrantId":"g","ExportId":"e","Sequence":1,"Mode":"Durable","Items":[{"Origin":{"Space":Input["Packet"]["Payload"]["SourceSpace"]},"Source":{"Space":Input["Packet"]["Payload"]["DestinationSpace"]}}]});
         assert!(
-            validateIdentity(MemoryOperation::FederationReceive, &input, &value, "server").is_ok()
+            ValidateIdentity(MemoryOperation::FederationReceive, &Input, &Value, "Server").is_ok()
         );
         assert!(
-            validateIdentity(MemoryOperation::FederationReceive, &input, &value, "other").is_err()
+            ValidateIdentity(MemoryOperation::FederationReceive, &Input, &Value, "Other").is_err()
         );
-        let mut wrong = value.clone();
-        wrong["items"][0]["source"]["space"]["spaceId"] = json!("unapproved");
+        let mut Wrong = Value.clone();
+        Wrong["Items"][0]["Source"]["Space"]["SpaceId"] = json!("unapproved");
         assert!(
-            validateIdentity(MemoryOperation::FederationReceive, &input, &wrong, "server").is_err()
+            ValidateIdentity(MemoryOperation::FederationReceive, &Input, &Wrong, "Server").is_err()
         );
-        wrong = value.clone();
-        wrong["exportId"] = json!("different-export");
+        Wrong = Value.clone();
+        Wrong["ExportId"] = json!("different-export");
         assert!(
-            validateIdentity(MemoryOperation::FederationReceive, &input, &wrong, "server").is_err()
+            ValidateIdentity(MemoryOperation::FederationReceive, &Input, &Wrong, "Server").is_err()
         );
     }
 
     #[cfg(feature = "embedded")]
     #[tokio::test]
-    async fn embeddedPortImportsAndReadsWithoutAServerOrModel() {
-        let dir = tempfile::tempdir().unwrap();
-        let config=serde_json::from_value(json!({"dataDir":dir.path().join("data"),"workspaces":{"w":dir.path()},"readDescription":"Read workspace text."})).unwrap();
-        let host = ArmillaryHost::Host::open(config, ArmillaryHost::HostExtensions::default())
+    async fn EmbeddedPortImportsAndReadsWithoutAServerOrModel() {
+        let Dir = tempfile::tempdir().unwrap();
+        let Config=serde_json::from_value(json!({"DataDir":Dir.path().join("data"),"Workspaces":{"w":Dir.path()},"readDescription":"Read workspace text."})).unwrap();
+        let Host = ArmillaryHost::Host::Open(Config, ArmillaryHost::HostExtensions::default())
             .await
             .unwrap();
-        host.publishConfig(super::OWNER, "memoryArchives",0,json!({"id":"archive","identity":{"authority":host.hostId,"spaceId":"project"},"revision":1,"scope":{"kind":"project","key":"p"},"workspaceIds":["w"],"maxSourceBytes":4096,"maxTotalBytes":65536,"maxVersions":100})).await.unwrap();
-        let port = ClientPort::Embedded(host);
-        let base = json!({"archive":{"id":"archive","revision":1},"workspaceId":"w"});
-        let mut input = base.clone();
-        input["source"] = json!({"operationId":"import","sourceId":"note","expectedRevision":0,"actor":"user","provenance":{"kind":"document","recordId":"note"},"mediaType":"text/plain","content":"端口 7315"});
-        let version = port
-            .request(Command::SourceMemory(SourceMemoryCommand {
-                operation: MemoryOperation::SourcesImport,
-                input,
+        Host.PublishConfig(super::LocalOwner, "MemoryArchives",0,json!({"Id":"archive","Identity":{"Authority":Host.HostId,"SpaceId":"Project"},"Revision":1,"Scope":{"Kind":"Project","Key":"p"},"WorkspaceIds":["w"],"MaxSourceBytes":4096,"MaxTotalBytes":65536,"MaxVersions":100})).await.unwrap();
+        let Port = ClientPort::Embedded(Host);
+        let Base = json!({"Archive":{"Id":"archive","Revision":1},"WorkspaceId":"w"});
+        let mut Input = Base.clone();
+        Input["Source"] = json!({"OperationId":"Import","SourceId":"note","ExpectedRevision":0,"Actor":"User","Provenance":{"Kind":"Document","RecordId":"note"},"MediaType":"text/plain","Content":"端口 7315"});
+        let Version = Port
+            .Request(Command::SourceMemory(SourceMemoryCommand {
+                Operation: MemoryOperation::SourcesImport,
+                Input,
             }))
             .await
             .unwrap();
-        let mut read = base;
-        read["source"] = version["source"].clone();
-        let document = port
-            .request(Command::SourceMemory(SourceMemoryCommand {
-                operation: MemoryOperation::SourcesRead,
-                input: read,
+        let mut Read = Base;
+        Read["Source"] = Version["Source"].clone();
+        let Document = Port
+            .Request(Command::SourceMemory(SourceMemoryCommand {
+                Operation: MemoryOperation::SourcesRead,
+                Input: Read,
             }))
             .await
             .unwrap();
-        assert_eq!(document["document"]["content"], "端口 7315");
-        port.shutdown().await;
+        assert_eq!(Document["Document"]["Content"], "端口 7315");
+        Port.Shutdown().await;
     }
 }

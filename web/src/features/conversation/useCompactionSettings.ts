@@ -11,7 +11,7 @@ export function useCompactionSettings(api: Api, report: (error: unknown) => void
   useEffect(() => {
     let alive = true;
     void api
-      .request(route('compactionSettings'))
+      .request(route('CompactionSettings'))
       .then((value) => {
         validate('CompactionSettings', value);
         if (alive) setSettings(value as CompactionSettings);
@@ -26,16 +26,16 @@ export function useCompactionSettings(api: Api, report: (error: unknown) => void
   async function save(change: Partial<CompactionSettingsUpdate>) {
     if (!settings) return;
     const update: CompactionSettingsUpdate = {
-      expectedVersion: settings.version,
-      models: settings.models,
-      idleCompaction: settings.idleCompaction,
-      ...(settings.autoCompactWindow !== undefined ? { autoCompactWindow: settings.autoCompactWindow } : {}),
+      ExpectedVersion: settings.Version,
+      Models: settings.Models,
+      IdleCompaction: settings.IdleCompaction,
+      ...(settings.AutoCompactWindow !== undefined ? { AutoCompactWindow: settings.AutoCompactWindow } : {}),
       ...change,
     };
-    if ('autoCompactWindow' in change && change.autoCompactWindow === undefined) delete update.autoCompactWindow;
+    if ('AutoCompactWindow' in change && change.AutoCompactWindow === undefined) delete update.AutoCompactWindow;
     setBusy(true);
     try {
-      const value = await api.request(route('publishCompactionSettings'), update);
+      const value = await api.request(route('PublishCompactionSettings'), update);
       validate('CompactionSettings', value);
       setSettings(value as CompactionSettings);
       saved();

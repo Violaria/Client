@@ -22,8 +22,8 @@ export const kinds: readonly Kind[] = [...gatewayCatalogKinds, ...GatewayConfigu
 export type Kind = CatalogKind | GatewayKind;
 export type Configuration = GatewayCatalogItem | GatewayConfiguration;
 export interface Page {
-  items: Configuration[];
-  nextId?: string;
+  Items: Configuration[];
+  NextId?: string;
 }
 /** The sub-path of a row of the Protocol gateway operation table. */
 export type Operation = (typeof GatewayOperations)[number][0];
@@ -43,187 +43,187 @@ export function initialConfiguration(kind: Kind): unknown {
   return initial({ $ref: `#/$defs/${gatewayConfigTypes[kind]}` }, { $defs: configDefinitions });
 }
 /** The group of gateway operations that serves a kind. The kind itself is the wire value in both groups. */
-export function namespace(kind: Kind): 'catalog' | 'configurations' {
-  return servedByCatalog(kind) ? 'catalog' : 'configurations';
+export function namespace(kind: Kind): 'Catalog' | 'Configurations' {
+  return servedByCatalog(kind) ? 'Catalog' : 'Configurations';
 }
 /** The Host tests an instance at most once in this many milliseconds. */
 export const TEST_GAP = 10_500;
 /** Asks the Host to test an instance; a test that comes too soon is made when it is due. */
-export async function testInstance(api: Api, instance: { id: string; revision: number }): Promise<unknown> {
+export async function testInstance(api: Api, instance: { Id: string; Revision: number }): Promise<unknown> {
   for (let attempt = 0; ; attempt++)
     try {
-      return await send(api, { operation: 'instances/probe', input: { instance } });
+      return await send(api, { operation: 'Instances/Probe', input: { Instance: instance } });
     } catch (error) {
-      if (attempt >= 2 || !(error instanceof Failure) || error.code !== 'gateway.probeInterval') throw error;
+      if (attempt >= 2 || !(error instanceof Failure) || error.code !== 'Gateway.ProbeInterval') throw error;
       await new Promise((resolve) => setTimeout(resolve, TEST_GAP));
     }
 }
 /** Why a test of an instance failed. */
 export function testFault(t: Translate, error: unknown): string {
   if (!(error instanceof Failure)) return t('gatewayTestUnreachable');
-  const status = object(error.params) ? error.params.status : undefined;
+  const status = object(error.params) ? error.params.Status : undefined;
   if (typeof status === 'number')
-    return t(status === 401 || status === 403 ? 'gatewayTestDenied' : 'gatewayTestRefused', { status: String(status) });
-  if (/^(model|capability)\.(unavailable|transport)$/.test(error.code)) return t('gatewayTestUnreachable');
-  if (/^(model|capability)\.(invalidJson|invalidOutput|output)$/.test(error.code)) return t('gatewayTestAnswer');
+    return t(status === 401 || status === 403 ? 'gatewayTestDenied' : 'gatewayTestRefused', { Status: String(status) });
+  if (/^(Model|Capability)\.(Unavailable|Transport)$/.test(error.code)) return t('gatewayTestUnreachable');
+  if (/^(Model|Capability)\.(InvalidJson|InvalidOutput|Output)$/.test(error.code)) return t('gatewayTestAnswer');
   return errorText(t, error, location.origin);
 }
 export function list(kind: Kind, afterId?: string): Command {
   return {
-    operation: `${namespace(kind)}/list`,
-    input: { kind, limit: PAGE_LIMIT, ...(afterId ? { afterId } : {}) },
+    operation: `${namespace(kind)}/List`,
+    input: { Kind: kind, Limit: PAGE_LIMIT, ...(afterId ? { AfterId: afterId } : {}) },
   };
 }
 export function publication(kind: Kind, value: unknown, expectedRevision: number, operationId: string): Command {
   const group = namespace(kind);
   return {
-    operation: `${group}/publish`,
+    operation: `${group}/Publish`,
     input: {
-      expectedRevision,
-      configuration: { kind, value },
-      ...(group === 'configurations' ? { operationId } : {}),
+      ExpectedRevision: expectedRevision,
+      Configuration: { Kind: kind, Value: value },
+      ...(group === 'Configurations' ? { OperationId: operationId } : {}),
     },
   };
 }
 
 type Check = (input: Input, value: Record<string, unknown>) => boolean;
 
-const sameInstance: Check = (input, value) => equal(value.instance, input.instance);
-const published: Check = (input, value) => equal(value, input.configuration);
+const sameInstance: Check = (input, value) => equal(value.Instance, input.Instance);
+const published: Check = (input, value) => equal(value, input.Configuration);
 const readBack: Check = (input, value) =>
-  value.kind === input.kind &&
-  object(value.value) &&
-  object(input.reference) &&
-  value.value.id === input.reference.id &&
-  value.value.revision === input.reference.revision;
+  value.Kind === input.Kind &&
+  object(value.Value) &&
+  object(input.Reference) &&
+  value.Value.Id === input.Reference.Id &&
+  value.Value.Revision === input.Reference.Revision;
 
 /** A page of configurations of `kind`: within the requested limit, ascending by identity after the cursor, and ending in its own cursor. */
 function pageOf(kind: (input: Input) => unknown): Check {
   return (input, value) => {
-    if (!Array.isArray(value.items) || value.items.length > Number(input.limit)) {
+    if (!Array.isArray(value.Items) || value.Items.length > Number(input.Limit)) {
       return false;
     }
-    let previous = String(input.afterId ?? '');
-    for (const item of value.items) {
+    let previous = String(input.AfterId ?? '');
+    for (const item of value.Items) {
       if (
         !object(item) ||
-        item.kind !== kind(input) ||
-        !object(item.value) ||
-        typeof item.value.id !== 'string' ||
-        item.value.id <= previous
+        item.Kind !== kind(input) ||
+        !object(item.Value) ||
+        typeof item.Value.Id !== 'string' ||
+        item.Value.Id <= previous
       ) {
         return false;
       }
-      if (input.instance && !equal(item.value.instance, input.instance)) {
+      if (input.Instance && !equal(item.Value.Instance, input.Instance)) {
         return false;
       }
-      previous = item.value.id;
+      previous = item.Value.Id;
     }
-    return value.nextId === undefined || (value.items.length === Number(input.limit) && value.nextId === previous);
+    return value.NextId === undefined || (value.Items.length === Number(input.Limit) && value.NextId === previous);
   };
 }
-const requestedKind = pageOf((input) => input.kind);
+const requestedKind = pageOf((input) => input.Kind);
 
 /** Whether one usage record is consistent in itself and matches every filter of the query. */
 function usageRecord(input: Input, item: Record<string, unknown>): boolean {
-  if (!object(item.call) || !object(item.attempt)) {
+  if (!object(item.Call) || !object(item.Attempt)) {
     return false;
   }
-  const { call, attempt } = item;
-  const decision = attempt.decision;
+  const { Call: call, Attempt: attempt } = item;
+  const decision = attempt.Decision;
   if (
     !object(decision) ||
-    call.callId !== attempt.callId ||
-    decision.callId !== call.callId ||
-    decision.attemptId !== attempt.attemptId ||
-    decision.consumer !== call.consumer
+    call.CallId !== attempt.CallId ||
+    decision.CallId !== call.CallId ||
+    decision.AttemptId !== attempt.AttemptId ||
+    decision.Consumer !== call.Consumer
   ) {
     return false;
   }
   if (
-    (input.consumer && call.consumer !== input.consumer) ||
-    (input.callId && call.callId !== input.callId) ||
-    (input.state && attempt.state !== input.state)
+    (input.Consumer && call.Consumer !== input.Consumer) ||
+    (input.CallId && call.CallId !== input.CallId) ||
+    (input.State && attempt.State !== input.State)
   ) {
     return false;
   }
-  const createdAt = Number(attempt.createdAtUnixMs);
-  if (createdAt < Number(input.fromUnixMs) || createdAt >= Number(input.untilUnixMs)) {
+  const createdAt = Number(attempt.CreatedAtUnixMs);
+  if (createdAt < Number(input.FromUnixMs) || createdAt >= Number(input.UntilUnixMs)) {
     return false;
   }
-  if (!input.instanceId) {
+  if (!input.InstanceId) {
     return true;
   }
   return (
-    object(decision.target) && object(decision.target.instance) && decision.target.instance.id === input.instanceId
+    object(decision.Target) && object(decision.Target.Instance) && decision.Target.Instance.Id === input.InstanceId
   );
 }
 const usagePage: Check = (input, value) => {
-  if (!Array.isArray(value.items) || value.items.length > Number(input.limit)) {
+  if (!Array.isArray(value.Items) || value.Items.length > Number(input.Limit)) {
     return false;
   }
-  let previous = Number(input.afterSequence ?? 0);
-  for (const item of value.items) {
-    if (!object(item) || typeof item.sequence !== 'number' || item.sequence <= previous || !usageRecord(input, item)) {
+  let previous = Number(input.AfterSequence ?? 0);
+  for (const item of value.Items) {
+    if (!object(item) || typeof item.Sequence !== 'number' || item.Sequence <= previous || !usageRecord(input, item)) {
       return false;
     }
-    previous = item.sequence;
+    previous = item.Sequence;
   }
   return (
-    value.nextSequence === undefined || (value.items.length === Number(input.limit) && value.nextSequence === previous)
+    value.NextSequence === undefined || (value.Items.length === Number(input.Limit) && value.NextSequence === previous)
   );
 };
 
 // Every gateway operation with the check that its response answers the request that was sent.
 const identities: Record<Operation, Check> = {
-  'configurations/list': requestedKind,
-  'configurations/read': readBack,
-  'configurations/publish': published,
-  'catalog/list': requestedKind,
-  'catalog/read': readBack,
-  'catalog/publish': published,
+  'Configurations/List': requestedKind,
+  'Configurations/Read': readBack,
+  'Configurations/Publish': published,
+  'Catalog/List': requestedKind,
+  'Catalog/Read': readBack,
+  'Catalog/Publish': published,
   // A roster lists the model bindings of one instance.
-  'rosters/list': pageOf(() => 'bindings'),
-  'instances/status': sameInstance,
-  'instances/probe': sameInstance,
-  'health/read': sameInstance,
-  'credentials/status': (input, value) => value.secretRef === input.secretRef,
-  'credentials/write': (input, value) =>
-    value.secretRef === input.secretRef &&
-    value.operationId === input.operationId &&
-    value.appliedRevision === Number(input.expectedRevision ?? 0) + 1 &&
-    object(value.status) &&
-    value.status.secretRef === input.secretRef,
-  'usage/query': usagePage,
+  'Rosters/List': pageOf(() => 'Bindings'),
+  'Instances/Status': sameInstance,
+  'Instances/Probe': sameInstance,
+  'Health/Read': sameInstance,
+  'Credentials/Status': (input, value) => value.SecretRef === input.SecretRef,
+  'Credentials/Write': (input, value) =>
+    value.SecretRef === input.SecretRef &&
+    value.OperationId === input.OperationId &&
+    value.AppliedRevision === Number(input.ExpectedRevision ?? 0) + 1 &&
+    object(value.Status) &&
+    value.Status.SecretRef === input.SecretRef,
+  'Usage/Query': usagePage,
 };
 
 export async function send<T>(api: Pick<Api, 'features' | 'request'>, command: Command): Promise<T> {
   const operation = GatewayOperations.find(([path]) => path === command.operation);
   if (!operation) {
-    throw new Failure('gateway.operationNotFound', 'Unknown gateway operation', true);
+    throw new Failure('Gateway.OperationNotFound', 'Unknown gateway operation', true);
   }
   if (
-    !supports(api, 'modelGatewayManagement') ||
-    (command.operation === 'credentials/write' && !supports(api, 'managedModelCredentials'))
+    !supports(api, 'ModelGatewayManagement') ||
+    (command.operation === 'Credentials/Write' && !supports(api, 'ManagedModelCredentials'))
   ) {
-    throw new Failure('gateway.unsupported', 'Host does not support this operation', true);
+    throw new Failure('Gateway.Unsupported', 'Host does not support this operation', true);
   }
-  if (new TextEncoder().encode(JSON.stringify(command.input)).length > ProtocolLimits.requestBytes) {
-    throw new Failure('request.tooLarge', 'Request exceeds its size limit', true);
+  if (new TextEncoder().encode(JSON.stringify(command.input)).length > ProtocolLimits.RequestBytes) {
+    throw new Failure('Request.TooLarge', 'Request exceeds its size limit', true);
   }
   try {
     validate(operation[1], command.input);
   } catch {
-    throw new Failure('request.invalid', 'Invalid gateway request', true);
+    throw new Failure('Request.Invalid', 'Invalid gateway request', true);
   }
   let value: unknown;
   try {
     value = await api.request(tableRoute(operation), command.input);
   } catch (error) {
-    if (command.operation === 'credentials/write') {
+    if (command.operation === 'Credentials/Write') {
       // The fault text of the Host is replaced: it may quote the request, which carries the credential.
       throw new Failure(
-        error instanceof Failure ? error.code : 'connection.failed',
+        error instanceof Failure ? error.code : 'Connection.Failed',
         'Credential write could not be confirmed',
         error instanceof Failure && error.rejected,
       );
@@ -232,7 +232,7 @@ export async function send<T>(api: Pick<Api, 'features' | 'request'>, command: C
   }
   validate(operation[2], value);
   if (!object(value) || !identities[command.operation](command.input, value)) {
-    throw new Failure('protocol.identity', 'Gateway response belongs to another selection');
+    throw new Failure('Protocol.Identity', 'Gateway response belongs to another selection');
   }
   return value as T;
 }
@@ -240,28 +240,28 @@ export class Publisher {
   pending: Command | null = null;
   busy = false;
   async publish(api: Pick<Api, 'features' | 'request'>, command?: Command): Promise<Configuration> {
-    if (this.busy) throw new Failure('gateway.pending', 'A publication is in progress', true);
-    if (command && this.pending) throw new Failure('gateway.pending', 'Resolve the original publication first', true);
+    if (this.busy) throw new Failure('Gateway.Pending', 'A publication is in progress', true);
+    if (command && this.pending) throw new Failure('Gateway.Pending', 'Resolve the original publication first', true);
     const retry = !!this.pending;
     if (command) this.pending = structuredClone(command);
     const pending = this.pending;
-    if (!pending) throw new Failure('gateway.pending', 'No pending publication', true);
+    if (!pending) throw new Failure('Gateway.Pending', 'No pending publication', true);
     this.busy = true;
     try {
       // Native catalog publication is CAS-only. Read back the exact revision before retrying.
-      if (retry && pending.operation === 'catalog/publish') {
-        const config = pending.input.configuration as Configuration;
+      if (retry && pending.operation === 'Catalog/Publish') {
+        const config = pending.input.Configuration as Configuration;
         try {
           const found = await send<Configuration>(api, {
-            operation: 'catalog/read',
-            input: { kind: config.kind, reference: { id: config.value.id, revision: config.value.revision } },
+            operation: 'Catalog/Read',
+            input: { Kind: config.Kind, Reference: { Id: config.Value.Id, Revision: config.Value.Revision } },
           });
           if (!equal(found, config))
-            throw new Failure('config.revisionConflict', 'That revision has different content', true);
+            throw new Failure('Config.RevisionConflict', 'That revision has different content', true);
           this.pending = null;
           return found;
         } catch (error) {
-          if (!(error instanceof Failure) || error.code !== 'config.missing') throw error;
+          if (!(error instanceof Failure) || error.code !== 'Config.Missing') throw error;
         }
       }
       const value = await send<Configuration>(api, pending);
@@ -284,17 +284,22 @@ export class CredentialWriter {
     intent: SecretIntent,
     value: string,
   ): Promise<GatewayCredentialReceipt> {
-    if (this.busy) throw new Failure('gateway.pending', 'Credential write is in progress', true);
+    if (this.busy) throw new Failure('Gateway.Pending', 'Credential write is in progress', true);
     if (this.pending && !equal(this.pending, intent))
-      throw new Failure('gateway.pending', 'Retry the original credential operation', true);
+      throw new Failure('Gateway.Pending', 'Retry the original credential operation', true);
     const retry = !!this.pending;
     // Keep only metadata. Neither credentials nor their digests become a UI draft.
     this.pending = { ...intent };
     this.busy = true;
     try {
       const result = await send<GatewayCredentialReceipt>(api, {
-        operation: 'credentials/write',
-        input: { ...intent, value },
+        operation: 'Credentials/Write',
+        input: {
+          SecretRef: intent.secretRef,
+          ExpectedRevision: intent.expectedRevision,
+          OperationId: intent.operationId,
+          Value: value,
+        },
       });
       this.pending = null;
       return result;

@@ -25,29 +25,29 @@ import { route } from './routes.ts';
 import type { Operation, Route } from './routes.ts';
 
 /** First delay before reconnecting an event stream; each further consecutive failure doubles it. */
-export const RECONNECT_INITIAL_MS = ProtocolLimits.reconnectInitialMilliseconds;
+export const RECONNECT_INITIAL_MS = ProtocolLimits.ReconnectInitialMilliseconds;
 /** Longest delay between reconnection attempts. */
-export const RECONNECT_LIMIT_MS = ProtocolLimits.reconnectLimitMilliseconds;
+export const RECONNECT_LIMIT_MS = ProtocolLimits.ReconnectLimitMilliseconds;
 /**
  * Longest silence accepted on an event stream, from the request to the response and between two frames. The Host
  * sends a keep-alive more often than this, so a stream silent for this long is a lost connection.
  */
-export const STREAM_IDLE_LIMIT_MS = ProtocolLimits.eventIdleMilliseconds;
+export const STREAM_IDLE_LIMIT_MS = ProtocolLimits.EventIdleMilliseconds;
 /** Consecutive snapshot reloads without an accepted event before observation fails. */
 const RESET_LIMIT = 3;
 /** Longest wait for a response before a request counts as unreachable. */
 export const REQUEST_TIMEOUT_MS = 30000;
 /** Codes of an event stream that could not be opened or kept. Observation reconnects after them. */
-const lostStreamCodes: ReadonlySet<string> = new Set(['connection.stream', 'connection.idle']);
+const lostStreamCodes: ReadonlySet<string> = new Set(['Connection.Stream', 'Connection.Idle']);
 /** Codes of an event stream whose cursor the Host can no longer serve. Observation reloads the snapshot after them. */
-const resetCodes: ReadonlySet<string> = new Set(['events.gap', 'events.resetRequired']);
+const resetCodes: ReadonlySet<string> = new Set(['Events.Gap', 'Events.ResetRequired']);
 /** The events that end a model call. */
-const callEnded: ReadonlySet<string> = new Set(['call.completed', 'call.failed', 'call.cancelled', 'call.unknown']);
+const callEnded: ReadonlySet<string> = new Set(['Call.Completed', 'Call.Failed', 'Call.Cancelled', 'Call.Unknown']);
 /** Operations whose request may name a skill explicitly. */
 const skillOperations: ReadonlySet<Operation> = new Set<Operation>([
-  'createRun',
-  'enqueueSessionInput',
-  'createSessionCron',
+  'CreateRun',
+  'EnqueueSessionInput',
+  'CreateSessionCron',
 ]);
 
 export function reconnectDelay(failures: number, initial = RECONNECT_INITIAL_MS): number {
@@ -64,26 +64,26 @@ export function supports(host: { features: readonly string[] }, feature: Feature
 
 /** The failure a non-success response reports. Only a 4xx response proves the command was rejected. */
 export function responseFailure(value: unknown, status: number): Failure {
-  const error = (value as { error?: unknown } | null)?.error;
+  const error = (value as { Error?: unknown } | null)?.Error;
   try {
     validate('ErrorInfo', error);
   } catch {
-    return new Failure('protocol.invalid', 'Invalid structured error');
+    return new Failure('Protocol.Invalid', 'Invalid structured error');
   }
   const info = error as ErrorInfo;
-  return new Failure(info.code, info.message, status >= 400 && status < 500, info.class, info.params);
+  return new Failure(info.Code, info.Message, status >= 400 && status < 500, info.Class, info.Params);
 }
 
 /** Whether a request body names a skill explicitly. */
 function namesSkill(body: unknown): boolean {
-  return typeof body === 'object' && body !== null && 'skill' in body && Boolean(body.skill);
+  return typeof body === 'object' && body !== null && 'Skill' in body && Boolean(body.Skill);
 }
 
 /** Settles as `pending` does, or fails with `connection.idle` when `pending` is still unsettled after the stream idle limit. */
 async function withinIdleLimit<Value>(pending: Promise<Value>): Promise<Value> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const silence = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Failure('connection.idle', 'Event stream went silent')), STREAM_IDLE_LIMIT_MS);
+    timer = setTimeout(() => reject(new Failure('Connection.Idle', 'Event stream went silent')), STREAM_IDLE_LIMIT_MS);
   });
   try {
     return await Promise.race([pending, silence]);
@@ -117,8 +117,8 @@ async function artifactBytes(body: ReadableStream<Uint8Array>, ref: ArtifactRef)
         break;
       }
       size += next.value.length;
-      if (size > Number(ref.size) || size > ProtocolLimits.artifactBytes) {
-        throw new Failure('artifact.limit', 'Artifact exceeds expected size');
+      if (size > Number(ref.Size) || size > ProtocolLimits.ArtifactBytes) {
+        throw new Failure('Artifact.Limit', 'Artifact exceeds expected size');
       }
       chunks.push(new Uint8Array(next.value));
     }
@@ -126,8 +126,8 @@ async function artifactBytes(body: ReadableStream<Uint8Array>, ref: ArtifactRef)
     // The download is over either way; a reader that cannot be cancelled has already released the body.
     await reader.cancel().catch(() => {});
   }
-  if (String(size) !== ref.size) {
-    throw new Failure('artifact.size', 'Artifact size differs');
+  if (String(size) !== ref.Size) {
+    throw new Failure('Artifact.Size', 'Artifact size differs');
   }
   return chunks;
 }
@@ -147,7 +147,7 @@ export interface ReadPolicy {
   signal?: AbortSignal;
 }
 export async function boundedJson(response: Response, limit: number): Promise<unknown> {
-  if (!response.body) throw new Failure('protocol.invalid', 'Missing response body');
+  if (!response.body) throw new Failure('Protocol.Invalid', 'Missing response body');
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let count = 0,
@@ -157,13 +157,13 @@ export async function boundedJson(response: Response, limit: number): Promise<un
       const chunk = await reader.read();
       if (chunk.done) break;
       count += chunk.value.length;
-      if (count > limit) throw new Failure('protocol.invalid', 'Response exceeds its byte limit');
+      if (count > limit) throw new Failure('Protocol.Invalid', 'Response exceeds its byte limit');
       text += decoder.decode(chunk.value, { stream: true });
     }
     return JSON.parse(text + decoder.decode());
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof TypeError) {
-      throw new Failure('protocol.invalid', 'Invalid JSON response');
+      throw new Failure('Protocol.Invalid', 'Invalid JSON response');
     }
     throw error;
   } finally {
@@ -188,34 +188,34 @@ export async function followAttention(
     const disconnect = () => connection.abort();
     signal.addEventListener('abort', disconnect, { once: true });
     try {
-      const target = route('attentionEvents', {}, { after: cursor });
+      const target = route('AttentionEvents', {}, { After: cursor });
       const request = open(target, connection.signal).catch((error: unknown) => {
         if (error instanceof Failure) throw error;
-        throw new Failure('connection.stream', 'Could not open event stream');
+        throw new Failure('Connection.Stream', 'Could not open event stream');
       });
       const response = await withinIdleLimit(request);
       if (!response.ok) {
-        if (response.status >= 500) throw new Failure('connection.stream', 'Event endpoint unavailable');
+        if (response.status >= 500) throw new Failure('Connection.Stream', 'Event endpoint unavailable');
         throw responseFailure(
-          await withinIdleLimit(boundedJson(response, ProtocolLimits.eventFrameBytes)),
+          await withinIdleLimit(boundedJson(response, ProtocolLimits.EventFrameBytes)),
           response.status,
         );
       }
-      if (!response.body) throw new Failure('protocol.invalid', 'Missing response body');
+      if (!response.body) throw new Failure('Protocol.Invalid', 'Missing response body');
       connectionChanged?.(true);
       const reader = response.body.getReader();
       const decoder = new AttentionDecoder();
       try {
         while (!signal.aborted) {
           const chunk = reader.read().catch(() => {
-            throw new Failure('connection.stream', 'Event stream disconnected');
+            throw new Failure('Connection.Stream', 'Event stream disconnected');
           });
           const result = await withinIdleLimit(chunk);
           if (result.done) break;
           failures = 0;
           for (const event of decoder.push(result.value)) {
             onEvent(event);
-            cursor = event.sequence;
+            cursor = event.Sequence;
           }
         }
       } finally {
@@ -255,7 +255,7 @@ export class Api {
     try {
       return await this.send(target, body, extra, read);
     } catch (error) {
-      if (!(error instanceof Failure) || error.code !== 'auth.csrf') {
+      if (!(error instanceof Failure) || error.code !== 'Auth.Csrf') {
         throw error;
       }
       await this.session();
@@ -265,19 +265,19 @@ export class Api {
 
   /** Opens a browser session with `key`, or reads the CSRF token and identity of the open one. */
   private async session(key?: string): Promise<void> {
-    this.signedIn(await this.send(route('browserLogin'), undefined, key ? { Authorization: `Bearer ${key}` } : {}));
+    this.signedIn(await this.send(route('BrowserLogin'), undefined, key ? { Authorization: `Bearer ${key}` } : {}));
   }
 
   private signedIn(result: unknown): void {
     validate('BrowserLogin', result);
     const login = result as BrowserLogin;
-    this.csrf = login.csrfToken;
-    this.identity = login.identity;
+    this.csrf = login.CsrfToken;
+    this.identity = login.Identity;
   }
 
   /** Whether the browser session's effective access holds `scope`. */
   holds(scope: Scope): boolean {
-    return this.identity?.access.scopes.includes(scope) ?? false;
+    return this.identity?.Access.Scopes.includes(scope) ?? false;
   }
 
   /**
@@ -294,33 +294,33 @@ export class Api {
     const disconnect = () => connection.abort();
     signal.addEventListener('abort', disconnect, { once: true });
     try {
-      const request = fetch(route('modelCallEvents', { callId: call }, { after }).path, {
+      const request = fetch(route('ModelCallEvents', { CallId: call }, { After: after }).path, {
         headers: { [ProtocolHeader]: CurrentProtocolVersion },
         credentials: 'same-origin',
         signal: connection.signal,
       }).catch(() => {
-        throw new Failure('connection.stream', 'Could not open event stream');
+        throw new Failure('Connection.Stream', 'Could not open event stream');
       });
       const response = await withinIdleLimit(request);
       if (!response.ok) {
         throw responseFailure(await response.json(), response.status);
       }
       if (!response.body) {
-        throw new Failure('protocol.invalid', 'Missing response body');
+        throw new Failure('Protocol.Invalid', 'Missing response body');
       }
       const reader = response.body.getReader();
       const decoder = new CallDecoder(call);
       while (!signal.aborted) {
         const chunk = reader.read().catch(() => {
-          throw new Failure('connection.stream', 'Event stream disconnected');
+          throw new Failure('Connection.Stream', 'Event stream disconnected');
         });
         const result = await withinIdleLimit(chunk);
         if (result.done) {
-          throw new Failure('connection.stream', 'Call event stream ended before the call');
+          throw new Failure('Connection.Stream', 'Call event stream ended before the call');
         }
         for (const event of decoder.push(result.value)) {
           onEvent(event);
-          if (callEnded.has(event.kind)) {
+          if (callEnded.has(event.Kind)) {
             return;
           }
         }
@@ -333,21 +333,21 @@ export class Api {
 
   /** Ends the browser session. */
   async logout(): Promise<void> {
-    await this.request(route('browserLogout'));
+    await this.request(route('BrowserLogout'));
     this.csrf = '';
     this.identity = null;
   }
 
   private async send(target: Route, body: unknown, extra: Record<string, string>, read?: ReadPolicy): Promise<unknown> {
-    if (skillOperations.has(target.operation) && namesSkill(body) && !supports(this, 'explicitSkillInput')) {
-      throw new Failure('skill.unsupported', 'Host does not support explicit skill inputs', true);
+    if (skillOperations.has(target.operation) && namesSkill(body) && !supports(this, 'ExplicitSkillInput')) {
+      throw new Failure('Skill.Unsupported', 'Host does not support explicit skill inputs', true);
     }
     const headers: Record<string, string> = { [ProtocolHeader]: CurrentProtocolVersion, ...extra };
     if (body !== undefined) {
       headers['Content-Type'] = body instanceof Blob ? 'application/octet-stream' : 'application/json';
     }
     if (target.method !== 'GET' && this.csrf) {
-      headers[ProtocolHeaders.csrfToken] = this.csrf;
+      headers[ProtocolHeaders.CsrfToken] = this.csrf;
     }
     let response: Response;
     try {
@@ -359,7 +359,7 @@ export class Api {
         signal: AbortSignal.any([AbortSignal.timeout(REQUEST_TIMEOUT_MS), ...(read?.signal ? [read.signal] : [])]),
       });
     } catch {
-      throw new Failure('connection.failed', 'Could not reach server');
+      throw new Failure('Connection.Failed', 'Could not reach server');
     }
     // A command that answers with no content succeeded or failed by its status alone.
     if (response.status === 204) {
@@ -369,7 +369,7 @@ export class Api {
     try {
       value = read ? await boundedJson(response, read.bytes) : await response.json();
     } catch {
-      throw new Failure('protocol.invalid', 'Invalid JSON response');
+      throw new Failure('Protocol.Invalid', 'Invalid JSON response');
     }
     if (!response.ok) {
       throw responseFailure(value, response.status);
@@ -378,27 +378,27 @@ export class Api {
   }
 
   async importMedia(session: string, file: File): Promise<ArtifactRef> {
-    if (file.size === 0 || file.size > ProtocolLimits.mediaAttachmentBytes) {
-      throw new Failure('attachment.limit', 'Media attachment exceeds its byte limit');
+    if (file.size === 0 || file.size > ProtocolLimits.MediaAttachmentBytes) {
+      throw new Failure('Attachment.Limit', 'Media attachment exceeds its byte limit');
     }
-    const response = await this.request(route('importSessionAttachment', { sessionId: session }), file);
+    const response = await this.request(route('ImportSessionAttachment', { SessionId: session }), file);
     validate('ArtifactRef', response);
     const reference = response as ArtifactRef;
-    if (!ownedBySession(reference, session) || BigInt(reference.size) !== BigInt(file.size)) {
-      throw new Failure('artifact.identity', 'Media attachment receipt differs');
+    if (!ownedBySession(reference, session) || BigInt(reference.Size) !== BigInt(file.size)) {
+      throw new Failure('Artifact.Identity', 'Media attachment receipt differs');
     }
     return reference;
   }
 
   async artifact(session: string, ref: ArtifactRef): Promise<Blob> {
     validate('ArtifactRef', ref);
-    if (!ownedBySession(ref, session) || BigInt(ref.size) > BigInt(ProtocolLimits.artifactBytes)) {
-      throw new Failure('artifact.identity', 'Artifact owner or size differs');
+    if (!ownedBySession(ref, session) || BigInt(ref.Size) > BigInt(ProtocolLimits.ArtifactBytes)) {
+      throw new Failure('Artifact.Identity', 'Artifact owner or size differs');
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
-      const response = await fetch(route('getArtifact', { artifactId: ref.id }, { sessionId: session }).path, {
+      const response = await fetch(route('GetArtifact', { ArtifactId: ref.Id }, { SessionId: session }).path, {
         headers: { [ProtocolHeader]: CurrentProtocolVersion },
         credentials: 'same-origin',
         signal: controller.signal,
@@ -407,19 +407,19 @@ export class Api {
         throw responseFailure(await response.json(), response.status);
       }
       if (
-        response.headers.get(ProtocolHeaders.artifactSession) !== session ||
-        response.headers.get(ProtocolHeaders.contentSha256) !== ref.sha256 ||
+        response.headers.get(ProtocolHeaders.ArtifactSession) !== session ||
+        response.headers.get(ProtocolHeaders.ContentSha256) !== ref.Sha256 ||
         !response.body
       ) {
-        throw new Failure('artifact.identity', 'Artifact response differs');
+        throw new Failure('Artifact.Identity', 'Artifact response differs');
       }
-      const blob = new Blob(await artifactBytes(response.body, ref), { type: ref.mediaType });
+      const blob = new Blob(await artifactBytes(response.body, ref), { type: ref.MediaType });
       // HTTP LAN deployments may lack SubtleCrypto; the Host always verifies stored bytes.
       if (globalThis.crypto?.subtle) {
         const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
         const hash = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
-        if (hash !== ref.sha256) {
-          throw new Failure('artifact.hash', 'Artifact checksum differs');
+        if (hash !== ref.Sha256) {
+          throw new Failure('Artifact.Hash', 'Artifact checksum differs');
         }
       }
       return blob;
@@ -427,7 +427,7 @@ export class Api {
       if (error instanceof Failure) {
         throw error;
       }
-      throw new Failure('connection.failed', 'Artifact download interrupted');
+      throw new Failure('Connection.Failed', 'Artifact download interrupted');
     } finally {
       clearTimeout(timer);
     }
@@ -440,20 +440,22 @@ export class Api {
 
   /** Opens a browser session with an account and password; `remember` keeps it for 30 days instead of 12 hours. */
   async passwordLogin(account: string, password: string, remember: boolean): Promise<void> {
-    this.signedIn(await this.send(route('passwordLogin'), { account, password, remember }, {}));
+    this.signedIn(
+      await this.send(route('PasswordLogin'), { Account: account, Password: password, Remember: remember }, {}),
+    );
     await this.discover();
   }
 
   private async discover(): Promise<void> {
-    const meta = await this.request(route('discover'));
+    const meta = await this.request(route('Discover'));
     validate('ProtocolMeta', meta);
     const value = meta as ProtocolMeta;
-    if (!value.supportedProtocols.includes(CurrentProtocolVersion)) {
-      throw new Failure('protocol.unsupportedVersion', 'Unsupported server protocol');
+    if (!value.SupportedProtocols.includes(CurrentProtocolVersion)) {
+      throw new Failure('Protocol.UnsupportedVersion', 'Unsupported server protocol');
     }
-    this.hostId = value.serverInstanceId;
-    this.displayName = value.displayName;
-    this.features = value.features;
+    this.hostId = value.ServerInstanceId;
+    this.displayName = value.DisplayName;
+    this.features = value.Features;
   }
 
   /**
@@ -498,17 +500,17 @@ export class Api {
         if (resetCodes.has(error.code) && onReset) {
           resets++;
           if (resets > RESET_LIMIT) {
-            throw new Failure('connection.stream', 'Repeated event resets');
+            throw new Failure('Connection.Stream', 'Repeated event resets');
           }
           const snapshot = validateSnapshot(
-            await this.request(route('sessionSnapshot', { sessionId: session })),
+            await this.request(route('SessionSnapshot', { SessionId: session })),
             session,
           );
           if (signal.aborted) {
             return;
           }
           onReset(snapshot);
-          projection.cursor = BigInt(snapshot.cursor);
+          projection.cursor = BigInt(snapshot.Cursor);
           continue;
         }
         // Only a lost stream is retried; every other failure ends observation.
@@ -559,23 +561,23 @@ export class Api {
     const disconnect = () => connection.abort();
     signal.addEventListener('abort', disconnect, { once: true });
     try {
-      const target = route('sessionEvents', { sessionId: session }, { after: String(projection.cursor) });
+      const target = route('SessionEvents', { SessionId: session }, { After: String(projection.cursor) });
       const request = fetch(target.path, {
         headers: { [ProtocolHeader]: CurrentProtocolVersion },
         credentials: 'same-origin',
         signal: connection.signal,
       }).catch(() => {
-        throw new Failure('connection.stream', 'Could not open event stream');
+        throw new Failure('Connection.Stream', 'Could not open event stream');
       });
       const response = await withinIdleLimit(request);
       if (!response.ok) {
         if (response.status >= 500) {
-          throw new Failure('connection.stream', 'Event endpoint unavailable');
+          throw new Failure('Connection.Stream', 'Event endpoint unavailable');
         }
         throw responseFailure(await response.json(), response.status);
       }
       if (!response.body) {
-        throw new Failure('protocol.invalid', 'Missing response body');
+        throw new Failure('Protocol.Invalid', 'Missing response body');
       }
       await this.apply(response.body, observation);
     } finally {
@@ -592,7 +594,7 @@ export class Api {
     try {
       while (!signal.aborted) {
         const chunk = reader.read().catch(() => {
-          throw new Failure('connection.stream', 'Event stream disconnected');
+          throw new Failure('Connection.Stream', 'Event stream disconnected');
         });
         const result = await withinIdleLimit(chunk);
         if (result.done) {

@@ -3,25 +3,25 @@ import type { SkillDefinition, SkillInvocation, RunRequest, RunView } from '@arm
 import { Failure } from '../../protocol.ts';
 import type { Snapshot } from '../../protocol.ts';
 /** The part of a Session snapshot that pins its skills; null while the snapshot of a Session is still loading. */
-type SkillSource = Pick<Snapshot, 'configSnapshot'> | null;
+type SkillSource = Pick<Snapshot, 'ConfigSnapshot'> | null;
 /** The skills a Session pins. A Session whose snapshot is still loading offers none. */
 export function skillCatalog(snapshot: SkillSource): Record<string, SkillDefinition> {
   if (!snapshot) {
     return {};
   }
-  return snapshot.configSnapshot.skillDefinitions ?? {};
+  return snapshot.ConfigSnapshot.SkillDefinitions ?? {};
 }
-export function skillInput(input: string, snapshot: SkillSource): { input: string; skill?: SkillInvocation } {
+export function skillInput(input: string, snapshot: SkillSource): { Input: string; Skill?: SkillInvocation } {
   const start = input.length - input.trimStart().length,
     tail = input.slice(start);
-  if (tail.startsWith('//')) return { input: input.slice(0, start) + tail.slice(1) };
-  if (!tail.startsWith('/')) return { input };
+  if (tail.startsWith('//')) return { Input: input.slice(0, start) + tail.slice(1) };
+  if (!tail.startsWith('/')) return { Input: input };
   const skill = ParseSkillCommand(input),
     catalog = skillCatalog(snapshot),
-    definition = skill && Object.hasOwn(catalog, skill.skill) ? catalog[skill.skill] : undefined;
-  if (!skill || !definition || definition.userInvocable === false)
-    throw new Failure('skill.command', 'Unavailable skill command; use // for literal text');
-  return { input, skill };
+    definition = skill && Object.hasOwn(catalog, skill.Skill) ? catalog[skill.Skill] : undefined;
+  if (!skill || !definition || definition.UserInvocable === false)
+    throw new Failure('Skill.Command', 'Unavailable skill command; use // for literal text');
+  return { Input: input, Skill: skill };
 }
 export function inputDraft(input: string, skill?: SkillInvocation): string {
   const start = input.length - input.trimStart().length;
@@ -32,40 +32,40 @@ export function bashScript(input: string): string | undefined {
   return /^!\s/u.test(tail) ? tail.slice(1).trimStart() : undefined;
 }
 export function runInput(input: string, snapshot: SkillSource, prior?: RunView): RunRequest {
-  if (prior?.state === 'interrupted' && prior.compaction)
-    return { input: '/compact', compaction: structuredClone(prior.compaction), attemptOf: prior.id };
+  if (prior?.State === 'Interrupted' && prior.Compaction)
+    return { Input: '/compact', Compaction: structuredClone(prior.Compaction), AttemptOf: prior.Id };
   const command = /^\/compact(?:\s|$)/u.exec(input.trim());
   if (command) {
     const instructions = input.trim().slice(8).trim();
     return {
-      input: '/compact',
-      compaction: instructions ? { instructions } : {},
-      ...(prior?.state === 'interrupted' ? { attemptOf: prior.id } : {}),
+      Input: '/compact',
+      Compaction: instructions ? { Instructions: instructions } : {},
+      ...(prior?.State === 'Interrupted' ? { AttemptOf: prior.Id } : {}),
     };
   }
   const script = bashScript(input);
   if (script !== undefined) {
-    if (!script.trim()) throw new Failure('request.invalid', 'Bash mode requires a script');
-    if (!snapshot?.configSnapshot.workflowDefinitions?.bash)
-      throw new Failure('workflow.input', 'This Session has no pinned bash workflow');
+    if (!script.trim()) throw new Failure('Request.Invalid', 'Bash mode requires a script');
+    if (!snapshot?.ConfigSnapshot.WorkflowDefinitions?.bash)
+      throw new Failure('Workflow.Input', 'This Session has no pinned bash workflow');
     return {
-      input,
-      workflow: { workflow: 'bash', input: { script } },
-      ...(prior?.state === 'interrupted' ? { attemptOf: prior.id } : {}),
+      Input: input,
+      Workflow: { Workflow: 'bash', Input: { script } },
+      ...(prior?.State === 'Interrupted' ? { AttemptOf: prior.Id } : {}),
     };
   }
   const request = skillInput(input, snapshot);
   return {
     ...request,
-    ...(prior?.state === 'interrupted'
+    ...(prior?.State === 'Interrupted'
       ? {
-          attemptOf: prior.id,
-          ...(prior.workflow ? { workflow: prior.workflow } : {}),
-          ...(prior.controls ? { controls: structuredClone(prior.controls) } : {}),
+          AttemptOf: prior.Id,
+          ...(prior.Workflow ? { Workflow: prior.Workflow } : {}),
+          ...(prior.Controls ? { Controls: structuredClone(prior.Controls) } : {}),
         }
       : {}),
   };
 }
 export function sameSkill(a?: SkillInvocation, b?: SkillInvocation): boolean {
-  return a?.skill === b?.skill && a?.args === b?.args;
+  return a?.Skill === b?.Skill && a?.Args === b?.Args;
 }

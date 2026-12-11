@@ -12,19 +12,19 @@ function definition(value: unknown): WorkflowDefinition | undefined {
 }
 
 export function executionGraph(job: JobView) {
-  const prepared = job.preview.job.prepared;
+  const prepared = job.Preview.Job.Prepared;
   const groups = new Map<string, WorkflowDefinition>();
   const steps = new Map<string, WorkflowStepRun[]>();
-  for (const step of job.workflowSteps ?? []) {
-    const path = step.stepPath ?? step.nodeId;
+  for (const step of job.WorkflowSteps ?? []) {
+    const path = step.StepPath ?? step.NodeId;
     const rows = steps.get(path) ?? [];
     rows.push(step);
     steps.set(path, rows);
   }
   if (!object(prepared)) return { groups, steps };
-  const root = definition(prepared.definition);
-  const composition = prepared.composition;
-  const bindings = object(composition) && object(composition.definitions) ? composition.definitions : {};
+  const root = definition(prepared.Definition);
+  const composition = prepared.Composition;
+  const bindings = object(composition) && object(composition.Definitions) ? composition.Definitions : {};
   if (root) groups.set('', root);
   // Only recorded child invocations have a place on the actual execution graph.
   for (const path of steps.keys()) {
@@ -32,35 +32,35 @@ export function executionGraph(job: JobView) {
     let flow = root,
       index = 0;
     while (flow && index < parts.length - 1) {
-      const parent = flow.nodes.find((n) => n.id === parts[index]);
-      if (!parent || !object(parent.config) || typeof parent.config.workflow !== 'string') break;
+      const parent = flow.Nodes.find((n) => n.Id === parts[index]);
+      if (!parent || !object(parent.Config) || typeof parent.Config.Workflow !== 'string') break;
       index++;
-      if (parent.kind === 'foreach' && /^\d+$/.test(parts[index] ?? '')) index++;
-      else if (parent.kind === 'loop' && parts[index] === 'iterations' && /^\d+$/.test(parts[index + 1] ?? ''))
+      if (parent.Kind === 'Foreach' && /^\d+$/.test(parts[index] ?? '')) index++;
+      else if (parent.Kind === 'Loop' && parts[index] === 'Iterations' && /^\d+$/.test(parts[index + 1] ?? ''))
         index += 2;
-      else if (parent.kind !== 'subflow') break;
+      else if (parent.Kind !== 'Subflow') break;
       const prefix = parts.slice(0, index).join('/');
-      flow = groups.get(prefix) ?? definition(bindings[parent.config.workflow]);
+      flow = groups.get(prefix) ?? definition(bindings[parent.Config.Workflow]);
       if (flow && index < parts.length) groups.set(prefix, flow);
     }
   }
-  for (const rows of steps.values()) rows.sort((a, b) => a.attempt - b.attempt);
+  for (const rows of steps.values()) rows.sort((a, b) => a.Attempt - b.Attempt);
   return { groups, steps };
 }
 
 /** Compare recorded attempt intervals. A wait or skipped step is not evidence of parallel work. */
 export function overlapping(step: WorkflowStepRun, rows: WorkflowStepRun[]) {
   function interval(row: WorkflowStepRun) {
-    if (['skipped', 'waiting'].includes(row.state)) return;
-    const start = Date.parse(row.startedAt),
-      end = row.state === 'running' ? Infinity : Date.parse(row.updatedAt);
+    if (['Skipped', 'Waiting'].includes(row.State)) return;
+    const start = Date.parse(row.StartedAt),
+      end = row.State === 'Running' ? Infinity : Date.parse(row.UpdatedAt);
     if (Number.isFinite(start) && end > start) return [start, end] as const;
   }
   const span = interval(step);
   if (!span) return [];
-  const path = step.stepPath ?? step.nodeId;
+  const path = step.StepPath ?? step.NodeId;
   return rows.filter((other) => {
-    const otherPath = other.stepPath ?? other.nodeId;
+    const otherPath = other.StepPath ?? other.NodeId;
     if (path === otherPath || path.startsWith(otherPath + '/') || otherPath.startsWith(path + '/')) return false;
     const period = interval(other);
     return period && Math.max(span[0], period[0]) < Math.min(span[1], period[1]);

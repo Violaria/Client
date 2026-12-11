@@ -6,8 +6,8 @@ import type { Catalog } from './schema.ts';
 /** A binding that already uses one of an instance's models. */
 export interface Bound {
   kind: Kind;
-  id: string;
-  revision: number;
+  Id: string;
+  Revision: number;
   model: string;
   tags: string[];
   /** The driver the binding names when it is not the instance driver. */
@@ -37,23 +37,23 @@ export interface Roster {
 
 type Key = Parameters<Translate>[0];
 const tagNames: Record<string, Key> = {
-  chat: 'modelTagChat',
-  tools: 'modelTagTools',
-  reasoning: 'modelTagReasoning',
-  'text.embedding': 'modelTagEmbedding',
-  'text.rerank': 'modelTagRerank',
-  'text.retrieve': 'modelTagRetrieve',
-  'vision.ocr': 'modelTagOcr',
-  'vision.describe': 'modelTagDescribe',
-  'audio.transcribe': 'modelTagTranscribe',
-  'audio.synthesize': 'modelTagSynthesize',
-  'audio.convertVoice': 'modelTagConvertVoice',
-  'image.render': 'modelTagRender',
-  'image.generate': 'modelTagGenerate',
-  'video.generate': 'modelTagVideo',
-  imageInput: 'modelTagImageInput',
-  documentInput: 'modelTagDocumentInput',
-  audioInput: 'modelTagAudioInput',
+  Chat: 'modelTagChat',
+  Tools: 'modelTagTools',
+  Reasoning: 'modelTagReasoning',
+  'Text.Embedding': 'modelTagEmbedding',
+  'Text.Rerank': 'modelTagRerank',
+  'Text.Retrieve': 'modelTagRetrieve',
+  'Vision.Ocr': 'modelTagOcr',
+  'Vision.Describe': 'modelTagDescribe',
+  'Audio.Transcribe': 'modelTagTranscribe',
+  'Audio.Synthesize': 'modelTagSynthesize',
+  'Audio.ConvertVoice': 'modelTagConvertVoice',
+  'Image.Render': 'modelTagRender',
+  'Image.Generate': 'modelTagGenerate',
+  'Video.Generate': 'modelTagVideo',
+  ImageInput: 'modelTagImageInput',
+  DocumentInput: 'modelTagDocumentInput',
+  AudioInput: 'modelTagAudioInput',
 };
 
 /** The readable name of a tag; a tag the console does not know keeps its ID. */
@@ -63,32 +63,32 @@ export function tagName(t: Translate, tag: string): string {
 }
 
 /** A model driver binds models for conversations; any other driver serves one capability per binding. */
-export const servesModels = (driver: DriverManifest) => !!driver.modelRecipes;
+export const servesModels = (driver: DriverManifest) => !!driver.ModelRecipes;
 
 // Names that mark a model for embedding, ranking, speech, images or moderation rather than conversation.
 const special =
   /embed|rerank|whisper|asr|tts|speech|realtime|audio|transcri|dall-?e|image|omni|veo|sora|video|moderation|ocr|vision-only/i;
 // The capability a special model name points to.
 const named: [RegExp, string][] = [
-  [/ocr/i, 'vision.ocr'],
-  [/rerank/i, 'text.rerank'],
-  [/embed/i, 'text.embedding'],
-  [/asr|whisper|transcri/i, 'audio.transcribe'],
-  [/tts|speech|realtime/i, 'audio.synthesize'],
-  [/image|dall-?e/i, 'image.generate'],
-  [/omni|veo|sora|video/i, 'video.generate'],
+  [/ocr/i, 'Vision.Ocr'],
+  [/rerank/i, 'Text.Rerank'],
+  [/embed/i, 'Text.Embedding'],
+  [/asr|whisper|transcri/i, 'Audio.Transcribe'],
+  [/tts|speech|realtime/i, 'Audio.Synthesize'],
+  [/image|dall-?e/i, 'Image.Generate'],
+  [/omni|veo|sora|video/i, 'Video.Generate'],
 ];
 
 /** A tag served by a capability binding: no model driver of the family declares it. */
 const capabilityTag = (roster: Roster, tag: string) =>
-  !roster.family.some((driver) => servesModels(driver) && driver.capabilities.includes(tag));
+  !roster.family.some((driver) => servesModels(driver) && driver.Capabilities.includes(tag));
 
 /** The tags a model on this instance can take: its driver's, then each capability another driver of its family serves. */
 export function rosterTags(roster: Roster): string[] {
-  const own = roster.driver?.capabilities ?? [];
+  const own = roster.driver?.Capabilities ?? [];
   const others = roster.family
     .filter((driver) => driver !== roster.driver && !servesModels(driver))
-    .flatMap((driver) => driver.capabilities);
+    .flatMap((driver) => driver.Capabilities);
   return [...new Set([...own, ...others])];
 }
 
@@ -101,12 +101,12 @@ export function suggestedTags(roster: Roster, model: string, reported?: unknown)
   const driver = roster.driver!;
   if (roster.modelDetails) {
     const supported = rosterTags(roster);
-    return (roster.modelDetails[model]?.capabilities ?? []).filter((tag) => supported.includes(tag));
+    return (roster.modelDetails[model]?.Capabilities ?? []).filter((tag) => supported.includes(tag));
   }
-  if (!servesModels(driver)) return [...driver.capabilities];
+  if (!servesModels(driver)) return [...driver.Capabilities];
   const media =
-    reported && typeof reported === 'object' && 'media' in reported ? (reported.media as Record<string, unknown>) : {};
-  if (!special.test(model)) return driver.capabilities.filter((tag) => media[tag] !== false);
+    reported && typeof reported === 'object' && 'Media' in reported ? (reported.Media as Record<string, unknown>) : {};
+  if (!special.test(model)) return driver.Capabilities.filter((tag) => media[tag] !== false);
   const tag = named.find(([pattern]) => pattern.test(model))?.[1];
   return tag && rosterTags(roster).includes(tag) ? [tag] : [];
 }
@@ -123,7 +123,7 @@ export function driversFor(roster: Roster, tags: string[]): DriverManifest[] {
   if (!tags.length) return [];
   const models = !capabilityTag(roster, tags[0]!);
   return roster.family.filter(
-    (driver) => servesModels(driver) === models && tags.every((tag) => driver.capabilities.includes(tag)),
+    (driver) => servesModels(driver) === models && tags.every((tag) => driver.Capabilities.includes(tag)),
   );
 }
 
@@ -175,52 +175,52 @@ export const naturalOrder = (a: string, b: string) =>
 /** The binding a connected model is published as; it names its driver when that is not the instance driver. */
 export function bindingFor(
   roster: Roster,
-  instance: { id: string; revision: number },
+  instance: { Id: string; Revision: number },
   model: string,
   name: string,
   tags: string[],
   driver: DriverManifest = roster.driver!,
 ): { kind: Kind; body: Data } | { missing: string } {
-  const own = driver.id === roster.driver?.id ? {} : { driver: driver.id };
+  const own = driver.Id === roster.driver?.Id ? {} : { Driver: driver.Id };
   if (servesModels(driver))
     return {
-      kind: 'bindings',
+      kind: 'Bindings',
       body: {
-        id: name,
-        revision: 1,
-        instance,
+        Id: name,
+        Revision: 1,
+        Instance: instance,
         ...own,
-        providerModel: model,
-        capabilities: tags,
-        contextTokens: roster.modelDetails?.[model]?.contextTokens ?? 131072,
-        maxOutputTokens: Math.min(
+        ProviderModel: model,
+        Capabilities: tags,
+        ContextTokens: roster.modelDetails?.[model]?.ContextTokens ?? 131072,
+        MaxOutputTokens: Math.min(
           8192,
-          roster.modelDetails?.[model]?.contextTokens ?? 131072,
-          roster.modelDetails?.[model]?.maxOutputTokens ?? 8192,
+          roster.modelDetails?.[model]?.ContextTokens ?? 131072,
+          roster.modelDetails?.[model]?.MaxOutputTokens ?? 8192,
         ),
-        parameters: {},
-        recipe: { version: '1', profile: 'agent' },
+        Parameters: {},
+        Recipe: { Version: '1', Profile: 'Agent' },
       },
     };
   const capability = tags[0]!;
-  const definition = roster.definitions.find((item) => item.id === capability);
+  const definition = roster.definitions.find((item) => item.Id === capability);
   if (!definition) return { missing: capability };
   return {
-    kind: 'capabilityBindings',
+    kind: 'CapabilityBindings',
     body: {
-      id: name,
-      revision: 1,
-      capability: { id: capability, revision: Number(definition.revision) },
-      instance,
+      Id: name,
+      Revision: 1,
+      Capability: { Id: capability },
+      Instance: instance,
       ...own,
-      model,
-      parameters: {},
+      Model: model,
+      Parameters: {},
       // Generated media arrive as base64 in the response; a video takes minutes.
-      ...(capability === 'video.generate'
-        ? { maxOutputBytes: 2 ** 24, timeoutSeconds: 900 }
-        : ['image.generate', 'audio.synthesize'].includes(capability)
-          ? { maxOutputBytes: 2 ** 24, timeoutSeconds: 300 }
-          : { maxOutputBytes: 2 ** 20, timeoutSeconds: 120 }),
+      ...(capability === 'Video.Generate'
+        ? { MaxOutputBytes: 2 ** 24, TimeoutSeconds: 900 }
+        : ['Image.Generate', 'Audio.Synthesize'].includes(capability)
+          ? { MaxOutputBytes: 2 ** 24, TimeoutSeconds: 300 }
+          : { MaxOutputBytes: 2 ** 20, TimeoutSeconds: 120 }),
     },
   };
 }

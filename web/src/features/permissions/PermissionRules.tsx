@@ -15,7 +15,7 @@ export function PermissionRules({ api, t, report }: { api: Api; t: Translate; re
       try {
         await change?.();
         const value = await permissionRules(api);
-        if (current.current === api) setItems(value.items);
+        if (current.current === api) setItems(value.Items);
       } catch (error) {
         if (current.current === api) report(error);
       } finally {
@@ -29,7 +29,7 @@ export function PermissionRules({ api, t, report }: { api: Api; t: Translate; re
     setItems([]);
     void load();
   }, [api, load]);
-  const workspaces = [...new Set(items.map((item) => item.workspaceId))];
+  const workspaces = [...new Set(items.map((item) => item.WorkspaceId))];
   return (
     <main className="mcp">
       <section className="config-editor">
@@ -50,28 +50,28 @@ export function PermissionRules({ api, t, report }: { api: Api; t: Translate; re
               <h2>{workspace}</h2>
               <ul className="rule-list">
                 {items
-                  .filter((item) => item.workspaceId === workspace)
+                  .filter((item) => item.WorkspaceId === workspace)
                   .map((item) => (
-                    <li key={item.id}>
+                    <li key={item.Id}>
                       <div>
-                        <code>{ruleLabel(item.rule, t)}</code>
+                        <code>{ruleLabel(item.Rule, t)}</code>
                         <small>
-                          {item.sessionId && (
+                          {item.SessionId && (
                             <span className="tag">
-                              {t('permissionRuleSession', { session: item.sessionId.slice(0, 8) })}
+                              {t('permissionRuleSession', { Session: item.SessionId.slice(0, 8) })}
                             </span>
                           )}
                           {t('permissionRuleGrantedBy', {
-                            who: item.createdBy,
-                            time: formatDate(item.createdAtUnixMs),
+                            Who: item.CreatedBy,
+                            Time: formatDate(item.CreatedAtUnixMs),
                           })}
                         </small>
                       </div>
-                      {api.holds('approvals:write') && (
+                      {api.holds('Approvals:Write') && (
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => void load(() => removePermissionRule(api, item.id))}
+                          onClick={() => void load(() => removePermissionRule(api, item.Id))}
                         >
                           {t('permissionRuleDelete')}
                         </button>

@@ -1,250 +1,249 @@
 use ArmillaryCli::Workbench::{
-    View, Workbench,
-    Model::priority,
-    Notification::{Notices, decide},
+    Model::Priority,
+    Notification::{Decide, Notices},
     Split::NavDirection,
-    Store,
+    Store, View, Workbench,
 };
 use ArmillaryProtocol::{AttentionEvent, AttentionItem};
 use ratatui::layout::{Direction, Rect};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
-fn session(id: &str) -> View {
-    View::Session { session: id.into() }
+fn Session(Id: &str) -> View {
+    View::Session { Session: Id.into() }
 }
-fn item(kind: &str, subject: Value) -> AttentionItem {
-    serde_json::from_value(json!({"id":format!("{kind}:{}", subject["sessionId"]),"sequence":"1","kind":kind,"subject":subject,"reason":"run.completed","sessionSequence":"4","createdAt":"2026-11-13T00:00:00Z"})).unwrap()
+fn Item(Kind: &str, Subject: Value) -> AttentionItem {
+    serde_json::from_value(json!({"Id":format!("{Kind}:{}", Subject["SessionId"]),"Sequence":"1","Kind":Kind,"Subject":Subject,"Reason":"Run.Completed","SessionSequence":"4","CreatedAt":"2026-11-13T00:00:00Z"})).unwrap()
 }
 
 #[test]
-fn theProtocolNotificationCasesHoldForTheTerminal() {
-    let cases: Value = serde_json::from_str(include_str!(
+fn TheProtocolNotificationCasesHoldForTheTerminal() {
+    let Cases: Value = serde_json::from_str(include_str!(
         "../../vendor/armillaryProtocolRust/attentionNotifications.json"
     ))
     .unwrap();
-    for case in cases["cases"].as_array().unwrap() {
-        let event: AttentionEvent = serde_json::from_value(case["event"].clone()).unwrap();
-        let decision = decide(&event, case["viewing"].as_str());
+    for Case in Cases["Cases"].as_array().unwrap() {
+        let Event: AttentionEvent = serde_json::from_value(Case["Event"].clone()).unwrap();
+        let Decision = Decide(&Event, Case["Viewing"].as_str());
         assert_eq!(
-            json!({"notify":decision.notify,"markSeen":decision.markSeen}),
-            case["expected"],
+            json!({"Notify":Decision.Notify,"MarkSeen":Decision.MarkSeen}),
+            Case["Expected"],
             "{}",
-            case["name"]
+            Case["Name"]
         );
     }
 }
 
 #[test]
-fn closingPanesTabsAndSpacesOnlyClosesViews() {
-    let mut workbench = Workbench::new(session("a"));
-    workbench.split(Direction::Horizontal, session("b"));
-    assert_eq!(workbench.focusedView(), Some(&session("b")));
-    let area = Rect::new(0, 0, 120, 40);
-    workbench.focusToward(NavDirection::Left, area);
-    assert_eq!(workbench.focusedView(), Some(&session("a")));
-    workbench.closePane();
-    assert_eq!(workbench.focusedView(), Some(&session("b")));
-    assert_eq!(workbench.activeTab().unwrap().views.len(), 1);
+fn ClosingPanesTabsAndSpacesOnlyClosesViews() {
+    let mut Workbench = Workbench::New(Session("A"));
+    Workbench.Split(Direction::Horizontal, Session("B"));
+    assert_eq!(Workbench.FocusedView(), Some(&Session("B")));
+    let Area = Rect::new(0, 0, 120, 40);
+    Workbench.FocusToward(NavDirection::Left, Area);
+    assert_eq!(Workbench.FocusedView(), Some(&Session("A")));
+    Workbench.ClosePane();
+    assert_eq!(Workbench.FocusedView(), Some(&Session("B")));
+    assert_eq!(Workbench.ActiveTab().unwrap().Views.len(), 1);
     // The last pane closes its tab and space; a fresh space shows attention.
-    workbench.closePane();
-    assert_eq!(workbench.spaces.len(), 1);
-    assert_eq!(workbench.focusedView(), Some(&View::Attention));
+    Workbench.ClosePane();
+    assert_eq!(Workbench.Spaces.len(), 1);
+    assert_eq!(Workbench.FocusedView(), Some(&View::Attention));
 }
 
 #[test]
-fn aSettledTabReturnsWhenItsSessionNeedsThePerson() {
-    let mut workbench = Workbench::new(session("a"));
-    let second = workbench.addTab(session("b")).unwrap();
-    let first = workbench.spaces[0].tabs[0].id.clone();
-    assert!(workbench.settle(&second, 1));
+fn ASettledTabReturnsWhenItsSessionNeedsThePerson() {
+    let mut Workbench = Workbench::New(Session("A"));
+    let Second = Workbench.AddTab(Session("B")).unwrap();
+    let First = Workbench.Spaces[0].Tabs[0].Id.clone();
+    assert!(Workbench.Settle(&Second, 1));
     // The shown tab hands over to the next listed one.
-    assert_eq!(workbench.activeTab().unwrap().id, first);
-    assert_eq!(workbench.listedTabs().len(), 1);
-    let completed = item(
-        "completed",
-        json!({"kind":"run","sessionId":"b","runId":"r"}),
+    assert_eq!(Workbench.ActiveTab().unwrap().Id, First);
+    assert_eq!(Workbench.ListedTabs().len(), 1);
+    let Completed = Item(
+        "Completed",
+        json!({"Kind":"Run","SessionId":"b","RunId":"r"}),
     );
-    assert!(!workbench.recall(std::slice::from_ref(&completed)));
-    let approval = item(
-        "approval",
-        json!({"kind":"approval","sessionId":"b","approvalId":"p","runId":"r"}),
+    assert!(!Workbench.Recall(std::slice::from_ref(&Completed)));
+    let Approval = Item(
+        "Approval",
+        json!({"Kind":"Approval","SessionId":"b","ApprovalId":"p","RunId":"r"}),
     );
-    assert!(workbench.recall(&[completed.clone(), approval.clone()]));
-    assert_eq!(workbench.listedTabs().len(), 2);
-    let tab = workbench.spaces[0].tab(&second).unwrap();
+    assert!(Workbench.Recall(&[Completed.clone(), Approval.clone()]));
+    assert_eq!(Workbench.ListedTabs().len(), 2);
+    let Tab = Workbench.Spaces[0].Tab(&Second).unwrap();
     assert_eq!(
-        Workbench::rollup(tab, &[completed, approval]).map(|kind| priority(&kind)),
+        Workbench::Rollup(Tab, &[Completed, Approval]).map(|Kind| Priority(&Kind)),
         Some(3)
     );
 }
 
 #[test]
-fn jumpingFocusesThePaneShowingTheSubjectElseOpensOne() {
-    let mut workbench = Workbench::new(session("a"));
-    workbench.addTab(View::Run {
-        session: "b".into(),
-        run: "r".into(),
+fn JumpingFocusesThePaneShowingTheSubjectElseOpensOne() {
+    let mut Workbench = Workbench::New(Session("A"));
+    Workbench.AddTab(View::Run {
+        Session: "B".into(),
+        Run: "R".into(),
     });
-    workbench.addTab(View::Attention);
-    let approval = item(
-        "approval",
-        json!({"kind":"approval","sessionId":"b","approvalId":"p","runId":"r"}),
+    Workbench.AddTab(View::Attention);
+    let Approval = Item(
+        "Approval",
+        json!({"Kind":"Approval","SessionId":"b","ApprovalId":"p","RunId":"r"}),
     );
-    workbench.jump(&approval.subject);
+    Workbench.Jump(&Approval.Subject);
     assert_eq!(
-        workbench.focusedView(),
+        Workbench.FocusedView(),
         Some(&View::Run {
-            session: "b".into(),
-            run: "r".into()
+            Session: "B".into(),
+            Run: "R".into()
         })
     );
     // Nothing shows the job: the selected tab gains a pane for it.
-    let job = item("failed", json!({"kind":"job","sessionId":"c","jobId":"j"}));
-    let panes = workbench.activeTab().unwrap().views.len();
-    workbench.jump(&job.subject);
-    assert_eq!(workbench.activeTab().unwrap().views.len(), panes + 1);
+    let Job = Item("Failed", json!({"Kind":"Job","SessionId":"c","JobId":"j"}));
+    let Panes = Workbench.ActiveTab().unwrap().Views.len();
+    Workbench.Jump(&Job.Subject);
+    assert_eq!(Workbench.ActiveTab().unwrap().Views.len(), Panes + 1);
     assert_eq!(
-        workbench.focusedView(),
+        Workbench.FocusedView(),
         Some(&View::Job {
-            session: "c".into(),
-            job: "j".into()
+            Session: "C".into(),
+            Job: "J".into()
         })
     );
 }
 
 #[test]
-fn aSavedWorkbenchReturnsAsItWasAndAnUnusableOneIsAFault() {
-    let mut workbench = Workbench::new(session("a"));
-    workbench.split(Direction::Vertical, View::GatewayUsage);
-    let tab = workbench.addTab(session("b")).unwrap();
-    workbench.settle(&tab, 7);
-    let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("workbench.json");
-    Store::save(&path, &workbench).unwrap();
+fn ASavedWorkbenchReturnsAsItWasAndAnUnusableOneIsAFault() {
+    let mut Workbench = Workbench::New(Session("A"));
+    Workbench.Split(Direction::Vertical, View::GatewayUsage);
+    let Tab = Workbench.AddTab(Session("B")).unwrap();
+    Workbench.Settle(&Tab, 7);
+    let Directory = tempfile::tempdir().unwrap();
+    let Path = Directory.path().join("workbench.json");
+    Store::Save(&Path, &Workbench).unwrap();
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(
-            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            std::fs::metadata(&Path).unwrap().permissions().mode() & 0o777,
             0o600
         );
     }
-    let restored = Store::load(&path).unwrap().unwrap();
+    let Restored = Store::Load(&Path).unwrap().unwrap();
     assert_eq!(
-        Store::encode(&restored).unwrap(),
-        Store::encode(&workbench).unwrap()
+        Store::Encode(&Restored).unwrap(),
+        Store::Encode(&Workbench).unwrap()
     );
-    assert_eq!(restored.focusedView(), workbench.focusedView());
+    assert_eq!(Restored.FocusedView(), Workbench.FocusedView());
     // A new pane of the restored layout takes an id no pane holds.
-    let mut restored = restored;
-    restored.selectTab(&restored.spaces[0].tabs[0].id.clone());
-    let pane = restored
-        .split(Direction::Horizontal, View::Attention)
+    let mut Restored = Restored;
+    Restored.SelectTab(&Restored.Spaces[0].Tabs[0].Id.clone());
+    let Pane = Restored
+        .Split(Direction::Horizontal, View::Attention)
         .unwrap();
-    assert_eq!(restored.activeTab().unwrap().views.len(), 3);
-    assert!(pane.raw() > 2);
+    assert_eq!(Restored.ActiveTab().unwrap().Views.len(), 3);
+    assert!(Pane.Raw() > 2);
 
     assert!(
-        Store::load(&directory.path().join("absent.json"))
+        Store::Load(&Directory.path().join("absent.json"))
             .unwrap()
             .is_none()
     );
-    std::fs::write(&path, b"{\"version\":1,\"spaces\":[]").unwrap();
-    assert_eq!(Store::load(&path).err().unwrap().code, "terminal.layout");
-    let mut broken: Value = serde_json::from_slice(&Store::encode(&workbench).unwrap()).unwrap();
-    broken["spaces"][0]["tabs"][0]["views"] = json!({});
-    std::fs::write(&path, serde_json::to_vec(&broken).unwrap()).unwrap();
-    assert_eq!(Store::load(&path).err().unwrap().code, "terminal.layout");
+    std::fs::write(&Path, b"{\"Version\":1,\"Spaces\":[]").unwrap();
+    assert_eq!(Store::Load(&Path).err().unwrap().Code, "Terminal.Layout");
+    let mut Broken: Value = serde_json::from_slice(&Store::Encode(&Workbench).unwrap()).unwrap();
+    Broken["Spaces"][0]["Tabs"][0]["Views"] = json!({});
+    std::fs::write(&Path, serde_json::to_vec(&Broken).unwrap()).unwrap();
+    assert_eq!(Store::Load(&Path).err().unwrap().Code, "Terminal.Layout");
 }
 
 #[test]
-fn noticesShowOneAtATimeAndGiveWayWhenTheirItemGoes() {
-    let start = Instant::now();
-    let mut notices = Notices::default();
-    let approval = item(
-        "approval",
-        json!({"kind":"approval","sessionId":"a","approvalId":"p","runId":"r"}),
+fn NoticesShowOneAtATimeAndGiveWayWhenTheirItemGoes() {
+    let Start = Instant::now();
+    let mut Notices = Notices::default();
+    let Approval = Item(
+        "Approval",
+        json!({"Kind":"Approval","SessionId":"a","ApprovalId":"p","RunId":"r"}),
     );
-    let completed = item(
-        "completed",
-        json!({"kind":"run","sessionId":"b","runId":"r"}),
+    let Completed = Item(
+        "Completed",
+        json!({"Kind":"Run","SessionId":"b","RunId":"r"}),
     );
-    notices.push(approval.clone(), start);
-    notices.push(completed.clone(), start);
-    assert_eq!(notices.visible().unwrap().id, approval.id);
-    assert_eq!(notices.waiting(), 1);
+    Notices.Push(Approval.clone(), Start);
+    Notices.Push(Completed.clone(), Start);
+    assert_eq!(Notices.Visible().unwrap().Id, Approval.Id);
+    assert_eq!(Notices.Waiting(), 1);
     // A notice of what needs the person stays eight seconds.
-    notices.tick(start + Duration::from_secs(7));
-    assert_eq!(notices.visible().unwrap().id, approval.id);
-    notices.tick(start + Duration::from_secs(8));
-    assert_eq!(notices.visible().unwrap().id, completed.id);
-    notices.retire(&completed.id, start + Duration::from_secs(9));
-    assert!(notices.visible().is_none());
-    for index in 0..12 {
-        let mut queued = completed.clone();
-        queued.id = format!("q{index}");
-        notices.push(queued, start);
+    Notices.Tick(Start + Duration::from_secs(7));
+    assert_eq!(Notices.Visible().unwrap().Id, Approval.Id);
+    Notices.Tick(Start + Duration::from_secs(8));
+    assert_eq!(Notices.Visible().unwrap().Id, Completed.Id);
+    Notices.Retire(&Completed.Id, Start + Duration::from_secs(9));
+    assert!(Notices.Visible().is_none());
+    for Index in 0..12 {
+        let mut Queued = Completed.clone();
+        Queued.Id = format!("q{Index}");
+        Notices.Push(Queued, Start);
     }
-    assert_eq!(notices.waiting(), 8);
+    assert_eq!(Notices.Waiting(), 8);
 }
 
 /// Runs one shared workbench case: its steps from its start view.
-fn play(case: &Value) -> Workbench {
-    let view = |value: &Value| -> View { serde_json::from_value(value.clone()).unwrap() };
-    let text = |step: &Value, key: &str| step[key].as_str().unwrap().to_owned();
-    let mut workbench = Workbench::new(view(&case["start"]));
-    for step in case["steps"].as_array().unwrap() {
-        match step["op"].as_str().unwrap() {
-            "split" => {
-                let direction = match step["direction"].as_str().unwrap() {
-                    "horizontal" => Direction::Horizontal,
+fn Play(Case: &Value) -> Workbench {
+    let View = |Value: &Value| -> View { serde_json::from_value(Value.clone()).unwrap() };
+    let Text = |Step: &Value, Key: &str| Step[Key].as_str().unwrap().to_owned();
+    let mut Workbench = Workbench::New(View(&Case["Start"]));
+    for Step in Case["Steps"].as_array().unwrap() {
+        match Step["Op"].as_str().unwrap() {
+            "Split" => {
+                let Direction = match Step["Direction"].as_str().unwrap() {
+                    "Horizontal" => Direction::Horizontal,
                     _ => Direction::Vertical,
                 };
-                workbench.split(direction, view(&step["view"]));
+                Workbench.Split(Direction, View(&Step["View"]));
             }
-            "show" => workbench.show(view(&step["view"])),
-            "reveal" => workbench.reveal(view(&step["view"])),
-            "closePane" => workbench.closePane(),
-            "addTab" => {
-                workbench.addTab(view(&step["view"]));
+            "Show" => Workbench.Show(View(&Step["View"])),
+            "Reveal" => Workbench.Reveal(View(&Step["View"])),
+            "ClosePane" => Workbench.ClosePane(),
+            "AddTab" => {
+                Workbench.AddTab(View(&Step["View"]));
             }
-            "addSpace" => {
-                workbench.addSpace(view(&step["view"]));
+            "AddSpace" => {
+                Workbench.AddSpace(View(&Step["View"]));
             }
-            "cycleTab" => workbench.cycleTab(step["offset"].as_i64().unwrap() as isize),
-            "cycleSpace" => workbench.cycleSpace(step["offset"].as_i64().unwrap() as isize),
-            "closeTab" => workbench.closeTab(&text(step, "tab")),
-            "closeSpace" => workbench.closeSpace(&text(step, "space")),
-            "selectTab" => {
-                workbench.selectTab(&text(step, "tab"));
+            "CycleTab" => Workbench.CycleTab(Step["Offset"].as_i64().unwrap() as isize),
+            "CycleSpace" => Workbench.CycleSpace(Step["Offset"].as_i64().unwrap() as isize),
+            "CloseTab" => Workbench.CloseTab(&Text(Step, "Tab")),
+            "CloseSpace" => Workbench.CloseSpace(&Text(Step, "Space")),
+            "SelectTab" => {
+                Workbench.SelectTab(&Text(Step, "Tab"));
             }
-            "settle" => {
-                workbench.settle(&text(step, "tab"), step["now"].as_u64().unwrap());
+            "Settle" => {
+                Workbench.Settle(&Text(Step, "Tab"), Step["Now"].as_u64().unwrap());
             }
-            "recall" => {
-                let items: Vec<AttentionItem> =
-                    serde_json::from_value(step["items"].clone()).unwrap();
-                workbench.recall(&items);
+            "Recall" => {
+                let Items: Vec<AttentionItem> =
+                    serde_json::from_value(Step["Items"].clone()).unwrap();
+                Workbench.Recall(&Items);
             }
-            "jump" => workbench.jump(&serde_json::from_value(step["subject"].clone()).unwrap()),
-            other => panic!("unknown step {other}"),
+            "Jump" => Workbench.Jump(&serde_json::from_value(Step["Subject"].clone()).unwrap()),
+            Other => panic!("unknown step {Other}"),
         }
     }
-    workbench
+    Workbench
 }
 /// What both clients must agree on after a case: the saved layout, the focused view and the listed tabs.
-fn outcome(workbench: &Workbench) -> Value {
+fn Outcome(Workbench: &Workbench) -> Value {
     json!({
-        "saved": serde_json::from_slice::<Value>(&Store::encode(workbench).unwrap()).unwrap(),
-        "focused": workbench.focusedView(),
-        "listed": workbench.listedTabs().iter().map(|tab| tab.id.clone()).collect::<Vec<_>>(),
+        "saved": serde_json::from_slice::<Value>(&Store::Encode(Workbench).unwrap()).unwrap(),
+        "focused": Workbench.FocusedView(),
+        "listed": Workbench.ListedTabs().iter().map(|Tab| Tab.Id.clone()).collect::<Vec<_>>(),
     })
 }
 #[test]
-fn theSharedWorkbenchCasesHold() {
-    let cases: Value = serde_json::from_str(include_str!("../../fixtures/workbench.json")).unwrap();
-    for case in cases["cases"].as_array().unwrap() {
-        assert_eq!(outcome(&play(case)), case["expected"], "{}", case["name"]);
+fn TheSharedWorkbenchCasesHold() {
+    let Cases: Value = serde_json::from_str(include_str!("../../fixtures/workbench.json")).unwrap();
+    for Case in Cases["Cases"].as_array().unwrap() {
+        assert_eq!(Outcome(&Play(Case)), Case["Expected"], "{}", Case["Name"]);
     }
 }

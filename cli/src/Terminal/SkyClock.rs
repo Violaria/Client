@@ -19,180 +19,180 @@ use ratatui::{
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The smallest area that shows a picture, and the largest picture.
-const COLUMNS_LEAST: u16 = 40;
-pub(super) const ROWS_LEAST: u16 = 8;
-const COLUMNS_MOST: u16 = 200;
-const SKY_ROWS_MOST: u16 = 30;
+const ColumnsLeast: u16 = 40;
+pub(super) const RowsLeast: u16 = 8;
+const ColumnsMost: u16 = 200;
+const SkyRowsMost: u16 = 30;
 /// Rows of sky for each column of width.
-const ROWS_BY_COLUMNS: f64 = 0.15;
+const RowsByColumns: f64 = 0.15;
 /// The line under the sky: the horizon.
-const LINES_UNDER: u16 = 1;
+const LinesUnder: u16 = 1;
 /// Pictures kept at once: one for each pane size in sight.
-const KEPT_MOST: usize = 8;
+const KeptMost: usize = 8;
 /// Seconds between pictures where the light is not fine: the sky moves a
 /// quarter of a degree in a minute, less than a dot.
-const COARSE_STEP: i64 = 60;
+const CoarseStep: i64 = 60;
 
 /// The pictures of the current second, by the size they were drawn for.
 #[derive(Default)]
 pub struct Kept {
-    second: i64,
-    pictures: Vec<((usize, usize), Picture)>,
+    Second: i64,
+    Pictures: Vec<((usize, usize), Picture)>,
 }
 /// The system clock in seconds since the Unix epoch; a clock set before the
 /// epoch reads as negative.
-pub fn systemClock() -> Moment {
+pub fn SystemClock() -> Moment {
     match SystemTime::now().duration_since(UNIX_EPOCH) {
-        Ok(since) => since.as_secs_f64(),
-        Err(before) => -before.duration().as_secs_f64(),
+        Ok(Since) => Since.as_secs_f64(),
+        Err(Before) => -Before.duration().as_secs_f64(),
     }
 }
 /// Set in the low-light palette only. Stage inks keep their palette entries,
 /// whereas the air itself uses quieter shades to keep the warm edge narrow.
-fn lowLightTone(glyph: char, fore: Colour, ground: Colour, staged: bool) -> (Color, Color) {
-    let stageColour =
-        |colour| StageRendering::accentEntry(colour).unwrap_or_else(|| Scene::lowSkyEntry(colour));
-    let ink = if staged {
-        stageColour(fore)
-    } else if matches!(glyph, ' ' | '▀' | '▄') {
-        Scene::lowSkyEntry(fore)
+fn LowLightTone(Glyph: char, Fore: Colour, Ground: Colour, Staged: bool) -> (Color, Color) {
+    let StageColour =
+        |Colour| StageRendering::AccentEntry(Colour).unwrap_or_else(|| Scene::LowSkyEntry(Colour));
+    let Ink = if Staged {
+        StageColour(Fore)
+    } else if matches!(Glyph, ' ' | '▀' | '▄') {
+        Scene::LowSkyEntry(Fore)
     } else {
-        match StageRendering::entry(fore) {
+        match StageRendering::Entry(Fore) {
             221 => 223,
             179 => 180,
             230 => 230,
             255 => 254,
-            _ => Scene::lowSkyEntry(fore),
+            _ => Scene::LowSkyEntry(Fore),
         }
     };
-    let ground = if staged {
-        stageColour(ground)
+    let Ground = if Staged {
+        StageColour(Ground)
     } else {
-        Scene::lowSkyEntry(ground)
+        Scene::LowSkyEntry(Ground)
     };
     (
-        Color::Indexed(if glyph == '▁' { 249 } else { ink }),
-        Color::Indexed(ground),
+        Color::Indexed(if Glyph == '▁' { 249 } else { Ink }),
+        Color::Indexed(Ground),
     )
 }
 
 /// Where the picture goes in an area: at its top, as wide as the area allows,
 /// as high as its width asks for. None when the area is too small.
-fn place(area: Rect) -> Option<Rect> {
-    if area.width < COLUMNS_LEAST || area.height < ROWS_LEAST {
+fn Place(Area: Rect) -> Option<Rect> {
+    if Area.width < ColumnsLeast || Area.height < RowsLeast {
         return None;
     }
-    let width = area.width.min(COLUMNS_MOST);
-    let sky = ((f64::from(width) * ROWS_BY_COLUMNS).round() as u16)
-        .min(SKY_ROWS_MOST)
-        .min(area.height - LINES_UNDER);
-    let height = sky + LINES_UNDER;
+    let Width = Area.width.min(ColumnsMost);
+    let Sky = ((f64::from(Width) * RowsByColumns).round() as u16)
+        .min(SkyRowsMost)
+        .min(Area.height - LinesUnder);
+    let Height = Sky + LinesUnder;
     Some(Rect {
-        x: area.x + (area.width - width) / 2,
-        y: area.y,
-        width,
-        height,
+        x: Area.x + (Area.width - Width) / 2,
+        y: Area.y,
+        width: Width,
+        height: Height,
     })
 }
 /// Paints the kept picture of the sky with its stars twinkling, and the
 /// stage of this moment in front of it.
-fn paint(
-    buffer: &mut Buffer,
-    place: Rect,
-    picture: &Picture,
-    moment: Moment,
-    depth: Depth,
-    lowSun: bool,
-    stage: Option<&Stage>,
+fn Paint(
+    Buffer: &mut Buffer,
+    Place: Rect,
+    Picture: &Picture,
+    Moment: Moment,
+    Depth: Depth,
+    LowSun: bool,
+    Stage: Option<&Stage>,
 ) {
-    let fine = depth == Depth::Full;
-    let rows = picture.len();
-    for (row, line) in picture.iter().enumerate() {
-        for (column, cell) in line.iter().enumerate() {
-            if let Some(target) = buffer.cell_mut((place.x + column as u16, place.y + row as u16)) {
-                let originalFore = Scene::twinkle(cell, column, row, rows, moment, fine);
-                let (glyph, fore, ground) = match stage {
-                    Some(stage) => {
-                        stage.over(column, row, cell.glyph, originalFore, cell.ground, fine)
+    let Fine = Depth == Depth::Full;
+    let Rows = Picture.len();
+    for (Row, Line) in Picture.iter().enumerate() {
+        for (Column, Cell) in Line.iter().enumerate() {
+            if let Some(Target) = Buffer.cell_mut((Place.x + Column as u16, Place.y + Row as u16)) {
+                let OriginalFore = Scene::Twinkle(Cell, Column, Row, Rows, Moment, Fine);
+                let (Glyph, Fore, Ground) = match Stage {
+                    Some(Stage) => {
+                        Stage.Over(Column, Row, Cell.Glyph, OriginalFore, Cell.Ground, Fine)
                     }
-                    None => (cell.glyph, originalFore, cell.ground),
+                    None => (Cell.Glyph, OriginalFore, Cell.Ground),
                 };
-                let (ink, paper) = match depth {
+                let (Ink, Paper) = match Depth {
                     Depth::Full => {
-                        let rgb = |[r, g, b]: Colour| Color::Rgb(r, g, b);
-                        (rgb(fore), rgb(ground))
+                        let Rgb = |[R, G, B]: Colour| Color::Rgb(R, G, B);
+                        (Rgb(Fore), Rgb(Ground))
                     }
-                    Depth::Indexed if lowSun => {
-                        let untouched = (cell.glyph, originalFore, cell.ground);
-                        lowLightTone(glyph, fore, ground, (glyph, fore, ground) != untouched)
+                    Depth::Indexed if LowSun => {
+                        let Untouched = (Cell.Glyph, OriginalFore, Cell.Ground);
+                        LowLightTone(Glyph, Fore, Ground, (Glyph, Fore, Ground) != Untouched)
                     }
                     Depth::Indexed => (
-                        Color::Indexed(StageRendering::entry(fore)),
-                        Color::Indexed(StageRendering::entry(ground)),
+                        Color::Indexed(StageRendering::Entry(Fore)),
+                        Color::Indexed(StageRendering::Entry(Ground)),
                     ),
                 };
-                target.set_char(glyph);
-                target.set_style(Style::default().fg(ink).bg(paper));
+                Target.set_char(Glyph);
+                Target.set_style(Style::default().fg(Ink).bg(Paper));
             }
         }
     }
 }
 /// Draws the sky clock at the top of `area` and returns the rows it took: none
 /// when the area is too small for it.
-pub(super) fn draw(frame: &mut Frame, app: &mut App, area: Rect) -> u16 {
-    let Some(place) = place(area) else {
+pub(super) fn Draw(Frame: &mut Frame, App: &mut App, Area: Rect) -> u16 {
+    let Some(Place) = Place(Area) else {
         return 0;
     };
-    let depth = app.depth;
-    let fine = depth == Depth::Full;
-    let moment = (app.clock)();
-    let now = moment.floor() as i64;
-    let second = if fine {
-        now
+    let Depth = App.Depth;
+    let Fine = Depth == Depth::Full;
+    let Moment = (App.Clock)();
+    let Now = Moment.floor() as i64;
+    let Second = if Fine {
+        Now
     } else {
-        now.div_euclid(COARSE_STEP) * COARSE_STEP
+        Now.div_euclid(CoarseStep) * CoarseStep
     };
-    if app.sky.second != second {
-        app.sky.pictures.clear();
-        app.sky.second = second;
+    if App.Sky.Second != Second {
+        App.Sky.Pictures.clear();
+        App.Sky.Second = Second;
     }
-    let size = (place.width as usize, (place.height - LINES_UNDER) as usize);
-    if !app.sky.pictures.iter().any(|(kept, _)| *kept == size) {
-        if app.sky.pictures.len() == KEPT_MOST {
-            app.sky.pictures.remove(0);
+    let Size = (Place.width as usize, (Place.height - LinesUnder) as usize);
+    if !App.Sky.Pictures.iter().any(|(Kept, _)| *Kept == Size) {
+        if App.Sky.Pictures.len() == KeptMost {
+            App.Sky.Pictures.remove(0);
         }
-        let picture = Scene::picture(size.0, size.1, second as f64, &app.location, fine);
-        app.sky.pictures.push((size, picture));
+        let Picture = Scene::Picture(Size.0, Size.1, Second as f64, &App.Location, Fine);
+        App.Sky.Pictures.push((Size, Picture));
     }
-    let (_, picture) = app
-        .sky
-        .pictures
+    let (_, Picture) = App
+        .Sky
+        .Pictures
         .iter()
-        .find(|(kept, _)| *kept == size)
+        .find(|(Kept, _)| *Kept == Size)
         .expect("The picture of this size was just kept");
-    let stage = app.stageSeed.map(|seed| {
-        let altitude = Scene::sunAltitude(moment, &app.location);
-        let time = StageRendering::Time::at(moment, altitude, app.location.longitude);
-        Stage::at(
-            size.0,
-            size.1,
-            moment,
-            seed,
-            time,
-            &app.stageWithout,
-            app.stageLimits,
+    let Stage = App.StageSeed.map(|Seed| {
+        let Altitude = Scene::SunAltitude(Moment, &App.Location);
+        let Time = StageRendering::Time::At(Moment, Altitude, App.Location.Longitude);
+        Stage::At(
+            Size.0,
+            Size.1,
+            Moment,
+            Seed,
+            Time,
+            &App.StageWithout,
+            App.StageLimits,
         )
     });
-    paint(
-        frame.buffer_mut(),
-        place,
-        picture,
-        moment,
-        depth,
-        !fine && Scene::lowSun(Scene::sunAltitude(second as f64, &app.location)),
-        stage.as_ref(),
+    Paint(
+        Frame.buffer_mut(),
+        Place,
+        Picture,
+        Moment,
+        Depth,
+        !Fine && Scene::LowSun(Scene::SunAltitude(Second as f64, &App.Location)),
+        Stage.as_ref(),
     );
-    place.height
+    Place.height
 }
 
 #[cfg(test)]

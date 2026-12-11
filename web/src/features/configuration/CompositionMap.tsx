@@ -1,4 +1,4 @@
-import { instanceName } from './instanceName.ts';
+import { instanceName, instanceText, newestInstances } from './instanceName.ts';
 import { nativeToolKey } from '../conversation/nativeTools.ts';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { GatewayHealthView, GatewayUsagePage } from '@armillary/protocol';
@@ -40,14 +40,14 @@ const kindKeys = {
   providerTools: 'mapProviderTools',
 } as const satisfies Record<ArmKind, string>;
 const groupKeys = {
-  files: 'mapToolsFiles',
-  execution: 'mapToolsExecution',
-  capabilities: 'mapToolsCapabilities',
-  memory: 'mapToolsMemory',
-  agents: 'mapToolsAgents',
-  schedule: 'mapToolsSchedule',
-  web: 'mapToolsWeb',
-  other: 'mapToolsOther',
+  Files: 'mapToolsFiles',
+  Execution: 'mapToolsExecution',
+  Capabilities: 'mapToolsCapabilities',
+  Memory: 'mapToolsMemory',
+  Agents: 'mapToolsAgents',
+  Schedule: 'mapToolsSchedule',
+  Web: 'mapToolsWeb',
+  Other: 'mapToolsOther',
 } as const satisfies Record<ToolGroup, string>;
 const windowKeys = { day: 'mapWindowDay', week: 'mapWindowWeek', month: 'mapWindowMonth' } as const;
 
@@ -57,7 +57,7 @@ type Health = 'reachable' | 'unreachable' | 'untested';
 function useCalls(api: Api, span: Span) {
   const [calls, setCalls] = useState<{ counts: Calls; partial: boolean } | null>(null);
   useEffect(() => {
-    if (!supports(api, 'modelGatewayManagement')) return;
+    if (!supports(api, 'ModelGatewayManagement')) return;
     let live = true;
     void (async () => {
       const until = Date.now(),
@@ -71,17 +71,17 @@ function useCalls(api: Api, span: Span) {
           break;
         }
         const result = await send<GatewayUsagePage>(api, {
-          operation: 'usage/query',
+          operation: 'Usage/Query',
           input: {
-            fromUnixMs: until - WINDOWS[span],
-            untilUnixMs: until,
-            limit: 200,
-            ...(after ? { afterSequence: after } : {}),
+            FromUnixMs: until - WINDOWS[span],
+            UntilUnixMs: until,
+            Limit: 200,
+            ...(after ? { AfterSequence: after } : {}),
           },
         });
-        countCalls(result.items, counts, seen);
-        if (!result.nextSequence) break;
-        after = result.nextSequence;
+        countCalls(result.Items, counts, seen);
+        if (!result.NextSequence) break;
+        after = result.NextSequence;
       }
       if (live) setCalls({ counts, partial });
     })().catch(() => live && setCalls(null));
@@ -97,19 +97,19 @@ function useHealth(api: Api, instances: InstanceNode[]) {
   const [health, setHealth] = useState<Record<string, Health>>({});
   const key = instances.map((n) => `${n.id}:${n.revision}`).join(',');
   useEffect(() => {
-    if (!supports(api, 'modelGatewayManagement')) return;
+    if (!supports(api, 'ModelGatewayManagement')) return;
     let live = true;
     void Promise.all(
       instances
         .filter((n) => n.revision > 0)
         .map((n) =>
           send<GatewayHealthView>(api, {
-            operation: 'health/read',
-            input: { instance: { id: n.id, revision: n.revision } },
+            operation: 'Health/Read',
+            input: { Instance: { Id: n.id, Revision: n.revision } },
           })
             .then((view): [string, Health] => [
               n.id,
-              view.lastProbeOk === undefined ? 'untested' : view.lastProbeOk ? 'reachable' : 'unreachable',
+              view.LastProbeOk === undefined ? 'untested' : view.LastProbeOk ? 'reachable' : 'unreachable',
             ])
             .catch((): [string, Health] => [n.id, 'untested']),
         ),
@@ -186,6 +186,7 @@ export function CompositionMap({
     [focus, setFocus] = useState<string | null>(null);
   const map = useMemo(() => compose(recipe, configs), [recipe, configs]);
   const instances = map.shelves.flatMap((s) => s.instances);
+  const savedInstances = (configs.Instances ?? []) as Data[];
   // The primary model's own instance stands above it; the shelves below hold the instances the other parts reach.
   const upstream = instances.find((n) => n.id === map.body.instance);
   const lowerShelves = map.shelves
@@ -203,7 +204,7 @@ export function CompositionMap({
   const health = useHealth(api, instances);
   const count = (target?: Target) => (target && calls ? (calls.counts.get(targetKey(target)) ?? 0) : 0);
   const callText = (target?: Target) =>
-    target && calls ? t(calls.partial ? 'mapCallsAtLeast' : 'mapCalls', { count: count(target) }) : undefined;
+    target && calls ? t(calls.partial ? 'mapCallsAtLeast' : 'mapCalls', { Count: count(target) }) : undefined;
 
   // Positions: arms on one row, or two staggered rows when crowded.
   const n = map.arms.length;
@@ -230,7 +231,7 @@ export function CompositionMap({
   const TOP_Y = 40;
   const TOP_CHIP = 180;
   // The upstream row: the primary model's instance in the middle, the routes a Session may switch to beside it.
-  const upstreamRow = [...(upstream ? ['upstream'] : []), ...map.body.alternatives.map((a) => `route:${a.route}`)];
+  const upstreamRow = [...(upstream ? ['Upstream'] : []), ...map.body.alternatives.map((a) => `route:${a.route}`)];
   const middle = Math.floor((upstreamRow.length - 1) / 2);
   const topOrder = upstreamRow.map((_, i) => (i === 0 ? middle : i <= middle ? i - 1 : i));
   const topStep = Math.min(TOP_CHIP + 20, (W - 40) / Math.max(upstreamRow.length, 1));
@@ -292,10 +293,12 @@ export function CompositionMap({
   // A binding's own driver replaces its instance's driver in the line.
   const instanceLine = (id?: string, driver?: string) => {
     const node = instances.find((x) => x.id === id);
-    return node ? `${node.name} · ${driver ?? node.driver}` : id;
+    return node ? `${node.name} · ${driver ?? node.driver}` : id === undefined ? id : instanceText(id, savedInstances);
   };
-  // Instances off the shelves (a switchable route's) show their label after `@`.
-  const nameOf = (id: string) => instances.find((x) => x.id === id)?.name ?? instanceName({ id }).label;
+  // Instances off the shelves (a switchable route's) show their saved name.
+  const nameOf = (id: string) =>
+    instances.find((x) => x.id === id)?.name ??
+    instanceName(newestInstances(savedInstances).get(id) ?? { Id: id }).label;
   const providerToolText = (name: string) => {
     const key = nativeToolKey(name);
     return key ? t(key) : name;
@@ -554,14 +557,14 @@ export function CompositionMap({
               ? {
                   role: 'button',
                   tabIndex: 0,
-                  onClick: () => select({ kind: 'bindings', id: map.body.binding! }),
-                  onKeyDown: press({ kind: 'bindings', id: map.body.binding }),
+                  onClick: () => select({ kind: 'Bindings', id: map.body.binding! }),
+                  onKeyDown: press({ kind: 'Bindings', id: map.body.binding }),
                 }
               : {})}
           >
             <rect width={BODY.width} height={BODY.height} rx={BODY.height / 2} fill="url(#map-body)" />
             <text className="kind" x={BODY.width / 2} y={26} textAnchor="middle">
-              {map.body.route ? t('mapPrimaryRoute', { route: map.body.route }) : t('mapPrimary')}
+              {map.body.route ? t('mapPrimaryRoute', { Route: map.body.route }) : t('mapPrimary')}
             </text>
             <text className="model" x={BODY.width / 2} y={50} textAnchor="middle">
               {fit(map.body.model ?? map.body.binding ?? t('mapMissing'), BODY.width - 60)}
@@ -577,7 +580,7 @@ export function CompositionMap({
           </g>
           {[
             ...lower.map((node) => ({ node, at: placed.get(node.id)!, width: chip, key: node.id })),
-            ...(upstream ? [{ node: upstream, at: topAt(0), width: topChip, key: 'upstream' }] : []),
+            ...(upstream ? [{ node: upstream, at: topAt(0), width: topChip, key: 'Upstream' }] : []),
           ].map(({ node, at: [x, y], width: chip, key }) => {
             const state = health[node.id] ?? 'untested';
             return (

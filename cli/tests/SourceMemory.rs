@@ -9,110 +9,110 @@ use serde_json::Value;
 use serde_json::json;
 
 #[test]
-fn memoryHelpAndContextObservationCoverThreeLanguagesAndExactSources() {
-    let context = json!({"sessionId":"s","runId":"run","queryMessageId":"user","queryDigest":"0".repeat(64),"queryTruncated":false,"recalls":[],"contributions":[{"grantId":"g","exportId":"e","evidenceDigest":"1".repeat(64),"acceptedSequence":1,"sources":[{"space":{"authority":"local","spaceId":"personal"},"sourceId":"note","revision":1,"epoch":1,"digest":"2".repeat(64)}],"disconnect":"omit"}]});
-    for language in ["en", "zh-Hans", "la"] {
-        let locale = Locale::new(language);
-        let mut command = SourceMemory::cli(&locale);
-        let help = command.render_long_help().to_string();
-        assert!(help.contains(&locale.t(Message::SourceMemoryTitle)));
-        assert!(help.contains("relay") && help.contains("search") && help.contains("rebuild"));
-        let text = SourceMemory::context(&context, &locale).unwrap().unwrap();
-        assert!(text.contains("run") && text.contains("g"));
-        assert!(text.contains(&locale.t(Message::SourceMemoryContribution {
-            grant: "g",
-            sources: "1",
-            policy: "omit"
+fn MemoryHelpAndContextObservationCoverThreeLanguagesAndExactSources() {
+    let Context = json!({"SessionId":"s","RunId":"Run","QueryMessageId":"User","QueryDigest":"0".repeat(64),"QueryTruncated":false,"Recalls":[],"Contributions":[{"GrantId":"g","ExportId":"e","EvidenceDigest":"1".repeat(64),"AcceptedSequence":1,"Sources":[{"Space":{"Authority":"local","SpaceId":"Personal"},"SourceId":"note","Revision":1,"Epoch":1,"Digest":"2".repeat(64)}],"Disconnect":"Omit"}]});
+    for Language in ["en", "zh-Hans", "la"] {
+        let Locale = Locale::New(Language);
+        let mut Command = SourceMemory::Cli(&Locale);
+        let Help = Command.render_long_help().to_string();
+        assert!(Help.contains(&Locale.T(Message::SourceMemoryTitle)));
+        assert!(Help.contains("Relay") && Help.contains("Search") && Help.contains("Rebuild"));
+        let Text = SourceMemory::Context(&Context, &Locale).unwrap().unwrap();
+        assert!(Text.contains("Run") && Text.contains("G"));
+        assert!(Text.contains(&Locale.T(Message::SourceMemoryContribution {
+            Grant: "G",
+            Sources: "1",
+            Policy: "Omit"
         })));
     }
 }
 #[cfg(feature = "embedded")]
 #[tokio::test]
-async fn cliImportRebuildSearchReadAndDeleteUseEmbeddedArchiveWorkers() {
-    let dir = tempfile::tempdir().unwrap();
-    let host = ArmillaryHost::Host::open(
+async fn CliImportRebuildSearchReadAndDeleteUseEmbeddedArchiveWorkers() {
+    let Dir = tempfile::tempdir().unwrap();
+    let Host = ArmillaryHost::Host::Open(
         serde_json::from_value(
-            json!({"dataDir":dir.path().join("data"),"workspaces":{"w":dir.path()}}),
+            json!({"DataDir":Dir.path().join("data"),"Workspaces":{"w":Dir.path()}}),
         )
         .unwrap(),
         ArmillaryHost::HostExtensions::default(),
     )
     .await
     .unwrap();
-    host.publishConfig(&ArmillaryHost::Caller::LocalOwner,"memoryArchives",0,json!({"id":"archive","revision":1,"identity":{"authority":host.hostId,"spaceId":"personal"},"scope":{"kind":"personal","key":"owner"},"workspaceIds":["w"],"maxSourceBytes":4096,"maxTotalBytes":65536,"maxVersions":100})).await.unwrap();
-    let port = ClientPort::Embedded(host);
-    let original = "观测原文：port 41871; numerus Saturni 63925.";
-    std::fs::write(dir.path().join("note.txt"), original).unwrap();
-    std::fs::write(dir.path().join("build.json"),json!({"operationId":"rebuild-once","chunking":{"maxBytes":256,"overlapBytes":32,"maxChunks":64}}).to_string()).unwrap();
-    async fn execute(port: &ClientPort, operation: &str, extra: &[&str]) -> Value {
-        let locale = Locale::new("en");
-        let args = [
+    Host.PublishConfig(&ArmillaryHost::Caller::LocalOwner,"MemoryArchives",0,json!({"Id":"archive","Revision":1,"Identity":{"Authority":Host.HostId,"SpaceId":"Personal"},"Scope":{"Kind":"Personal","Key":"owner"},"WorkspaceIds":["w"],"MaxSourceBytes":4096,"MaxTotalBytes":65536,"MaxVersions":100})).await.unwrap();
+    let Port = ClientPort::Embedded(Host);
+    let Original = "观测原文：port 41871; numerus Saturni 63925.";
+    std::fs::write(Dir.path().join("note.txt"), Original).unwrap();
+    std::fs::write(Dir.path().join("build.json"),json!({"OperationId":"rebuild-once","Chunking":{"MaxBytes":256,"OverlapBytes":32,"MaxChunks":64}}).to_string()).unwrap();
+    async fn Execute(Port: &ClientPort, Operation: &str, Extra: &[&str]) -> Value {
+        let Locale = Locale::New("en");
+        let Args = [
             vec![
-                "memory",
-                operation,
+                "Memory",
+                Operation,
                 "--archive",
-                "archive",
+                "Archive",
                 "--workspace",
-                "w",
+                "W",
             ],
-            extra.to_vec(),
+            Extra.to_vec(),
         ]
         .concat();
-        let matches = SourceMemory::cli(&locale)
-            .try_get_matches_from(args)
+        let Matches = SourceMemory::Cli(&Locale)
+            .try_get_matches_from(Args)
             .unwrap();
-        match SourceMemory::execute(port, &matches, "fixture")
+        match SourceMemory::Execute(Port, &Matches, "Fixture")
             .await
             .unwrap()
         {
-            Output::Data(value) => value,
+            Output::Data(Value) => Value,
             Output::Run { .. } => panic!("unexpected Run"),
         }
     }
-    let path = dir.path().join("note.txt").to_string_lossy().into_owned();
-    let source = execute(
-        &port,
-        "import",
-        &["--file", &path, "--source", "note", "--key", "import-once"],
+    let Path = Dir.path().join("note.txt").to_string_lossy().into_owned();
+    let Source = Execute(
+        &Port,
+        "Import",
+        &["--file", &Path, "--source", "Note", "--key", "import-once"],
     )
     .await;
     assert_eq!(
-        source,
-        execute(
-            &port,
-            "import",
-            &["--file", &path, "--source", "note", "--key", "import-once"]
+        Source,
+        Execute(
+            &Port,
+            "Import",
+            &["--file", &Path, "--source", "Note", "--key", "import-once"]
         )
         .await
     );
-    let buildPath = dir.path().join("build.json").to_string_lossy().into_owned();
+    let BuildPath = Dir.path().join("build.json").to_string_lossy().into_owned();
     assert_eq!(
-        execute(&port, "rebuild", &["--file", &buildPath]).await["state"],
-        "ready"
+        Execute(&Port, "Rebuild", &["--file", &BuildPath]).await["State"],
+        "Ready"
     );
-    let page = execute(
-        &port,
-        "search",
+    let Page = Execute(
+        &Port,
+        "Search",
         &["--query", "41871", "--key", "recall-once"],
     )
     .await;
     assert!(
-        page["items"]
+        Page["Items"]
             .as_array()
             .unwrap()
             .iter()
-            .any(|item| item["content"].as_str().unwrap().contains("41871"))
+            .any(|Item| Item["Content"].as_str().unwrap().contains("41871"))
     );
     assert_eq!(
-        execute(&port, "read", &["--source", "note"]).await["document"]["content"],
-        original
+        Execute(&Port, "Read", &["--source", "Note"]).await["Document"]["Content"],
+        Original
     );
-    execute(
-        &port,
-        "delete",
+    Execute(
+        &Port,
+        "Delete",
         &[
             "--source",
-            "note",
+            "Note",
             "--expected",
             "1",
             "--key",
@@ -121,19 +121,19 @@ async fn cliImportRebuildSearchReadAndDeleteUseEmbeddedArchiveWorkers() {
     )
     .await;
     assert!(
-        execute(&port, "read", &["--source", "note"])
+        Execute(&Port, "Read", &["--source", "Note"])
             .await
-            .get("document")
+            .get("Document")
             .is_none()
     );
-    let status = execute(&port, "status", &[]).await;
-    assert!(status["indexes"]["items"].is_array());
+    let Status = Execute(&Port, "Status", &[]).await;
+    assert!(Status["Indexes"]["Items"].is_array());
     assert!(
-        port.request(Command::Config(ConfigCommand::List("memorySpaces".into())))
+        Port.Request(Command::Config(ConfigCommand::List("MemorySpaces".into())))
             .await
             .unwrap()
             .as_array()
             .is_some()
     );
-    port.shutdown().await;
+    Port.Shutdown().await;
 }

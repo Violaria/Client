@@ -12,224 +12,224 @@ use std::{
     io::{self, IsTerminal, Write},
     ops::ControlFlow,
 };
-pub(super) fn terminal(state: &str) -> bool {
+pub(super) fn Terminal(State: &str) -> bool {
     [
-        "completed",
-        "cancelled",
-        "failed",
-        "interrupted",
-        "reconcileRequired",
+        "Completed",
+        "Cancelled",
+        "Failed",
+        "Interrupted",
+        "ReconcileRequired",
     ]
-    .contains(&state)
+    .contains(&State)
 }
-pub(super) async fn watch(
-    client: &ClientPort,
-    locale: &Locale,
-    session: &str,
-    after: u64,
-    run: Option<&str>,
-    jsonMode: bool,
+pub(super) async fn Watch(
+    Client: &ClientPort,
+    Locale: &Locale,
+    Session: &str,
+    After: u64,
+    Run: Option<&str>,
+    JsonMode: bool,
 ) -> Result<()> {
-    watchMode(client, locale, session, after, run, jsonMode, false).await
+    WatchMode(Client, Locale, Session, After, Run, JsonMode, false).await
 }
-pub(super) async fn watchCrons(
-    client: &ClientPort,
-    locale: &Locale,
-    session: &str,
-    jsonMode: bool,
+pub(super) async fn WatchCrons(
+    Client: &ClientPort,
+    Locale: &Locale,
+    Session: &str,
+    JsonMode: bool,
 ) -> Result<()> {
-    if !jsonMode {
-        crate::Output::notice(locale.t(M::CronForeground));
+    if !JsonMode {
+        crate::Output::Notice(Locale.T(M::CronForeground));
     }
-    watchMode(client, locale, session, 0, None, jsonMode, true).await
+    WatchMode(Client, Locale, Session, 0, None, JsonMode, true).await
 }
-async fn watchMode(
-    client: &ClientPort,
-    locale: &Locale,
-    session: &str,
-    after: u64,
-    run: Option<&str>,
-    jsonMode: bool,
-    cronMode: bool,
+async fn WatchMode(
+    Client: &ClientPort,
+    Locale: &Locale,
+    Session: &str,
+    After: u64,
+    Run: Option<&str>,
+    JsonMode: bool,
+    CronMode: bool,
 ) -> Result<()> {
-    let mut observer = Observer::new(client.clone(), session, after);
-    let mut watch = Watch {
-        client,
-        locale,
-        session,
-        run,
-        jsonMode,
-        cronMode,
-        recovering: false,
-        tools: ToolSource::new(client),
+    let mut Observer = Observer::New(Client.clone(), Session, After);
+    let mut Watch = Watch {
+        Client,
+        Locale,
+        Session,
+        Run,
+        JsonMode,
+        CronMode,
+        Recovering: false,
+        Tools: ToolSource::New(Client),
     };
     loop {
-        let mut settled = false;
-        match observer.next().await? {
+        let mut Settled = false;
+        match Observer.Next().await? {
             Update::Reconnecting => {
-                if !jsonMode {
-                    crate::Output::notice(locale.t(M::Reconnect));
+                if !JsonMode {
+                    crate::Output::Notice(Locale.T(M::Reconnect));
                 }
             }
-            Update::Event(event) => {
+            Update::Event(Event) => {
                 // Drain model text through its terminal event before consulting a Store
                 // that may already be ahead of this observation stream.
-                settled = settlesWatch(&event);
-                if watch.handleEvent(&event).await?.is_break() {
+                Settled = SettlesWatch(&Event);
+                if Watch.HandleEvent(&Event).await?.is_break() {
                     return Ok(());
                 }
             }
-            Update::Snapshot(snapshot) => {
-                settled = true;
-                if watch.handleSnapshot(&snapshot).await?.is_break() {
+            Update::Snapshot(Snapshot) => {
+                Settled = true;
+                if Watch.HandleSnapshot(&Snapshot).await?.is_break() {
                     return Ok(());
                 }
             }
         }
-        if watch.cronMode && settled && !crate::Crons::foregroundWork(client, session).await? {
+        if Watch.CronMode && Settled && !crate::Crons::ForegroundWork(Client, Session).await? {
             return Ok(());
         }
     }
 }
 
 /// Whether an event may have ended the foreground work a cron watch waits on.
-fn settlesWatch(event: &Event) -> bool {
-    event.r#type == "run.state" && event.payload["state"].as_str().is_some_and(terminal)
-        || event.r#type == "extension.cron.state"
+fn SettlesWatch(Event: &Event) -> bool {
+    Event.Type == "Run.State" && Event.Payload["State"].as_str().is_some_and(Terminal)
+        || Event.Type == "Extension.Cron.State"
             && matches!(
-                event.payload["state"].as_str(),
-                Some("expired" | "deleted" | "stopped" | "blocked")
+                Event.Payload["State"].as_str(),
+                Some("Expired" | "Deleted" | "Stopped" | "Blocked")
             )
-        || event.r#type == "extension.agent.state"
-        || event.r#type == "extension.input.blocked"
-        || event.r#type == "session.state"
+        || Event.Type == "Extension.Agent.State"
+        || Event.Type == "Extension.Input.Blocked"
+        || Event.Type == "Session.State"
 }
 
 /// One foreground watch. Each step returns `Break` when the watch is over.
 struct Watch<'a> {
-    client: &'a ClientPort,
-    locale: &'a Locale,
-    session: &'a str,
-    run: Option<&'a str>,
-    jsonMode: bool,
+    Client: &'a ClientPort,
+    Locale: &'a Locale,
+    Session: &'a str,
+    Run: Option<&'a str>,
+    JsonMode: bool,
     /// Keeps the watch open for cron work after the watched Run completes.
-    cronMode: bool,
+    CronMode: bool,
     /// Set by a snapshot: committed messages replace model text deltas until
     /// the next assistant message.
-    recovering: bool,
-    tools: ToolSource<'a>,
+    Recovering: bool,
+    Tools: ToolSource<'a>,
 }
 impl Watch<'_> {
-    async fn handleEvent(&mut self, event: &Event) -> Result<ControlFlow<()>> {
-        if self.jsonMode {
-            crate::Output::line(
-                serde_json::to_string(event)
-                    .map_err(|error| Failure::new("protocol.json", error.to_string()))?,
+    async fn HandleEvent(&mut self, Event: &Event) -> Result<ControlFlow<()>> {
+        if self.JsonMode {
+            crate::Output::Line(
+                serde_json::to_string(Event)
+                    .map_err(|Error| Failure::New("Protocol.Json", Error.to_string()))?,
             );
         } else {
-            self.renderEvent(event).await?;
+            self.RenderEvent(Event).await?;
         }
-        if event.r#type == "extension.agent.approval.requested" {
-            ValidateDocument("AgentApprovalView", &event.payload)
-                .map_err(|error| Failure::new("protocol.invalid", error))?;
-            let approval = serde_json::from_value(event.payload.clone())
-                .map_err(|error| Failure::new("protocol.invalid", error.to_string()))?;
-            crate::Agents::handleApproval(
-                self.client,
-                self.locale,
-                self.session,
-                &approval,
-                self.jsonMode,
+        if Event.Type == "Extension.Agent.Approval.Requested" {
+            ValidateDocument("AgentApprovalView", &Event.Payload)
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+            let Approval = serde_json::from_value(Event.Payload.clone())
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
+            crate::Agents::HandleApproval(
+                self.Client,
+                self.Locale,
+                self.Session,
+                &Approval,
+                self.JsonMode,
             )
             .await?;
         }
-        if self.client.isLocal() && event.r#type == "approval.requested" {
-            self.decideLocalApproval(event).await?;
+        if self.Client.IsLocal() && Event.Type == "Approval.Requested" {
+            self.DecideLocalApproval(Event).await?;
         }
-        if event.r#type == "run.state" && event.runId.as_deref() == self.run {
-            return self.settleRunState(event).await;
+        if Event.Type == "Run.State" && Event.RunId.as_deref() == self.Run {
+            return self.SettleRunState(Event).await;
         }
         Ok(ControlFlow::Continue(()))
     }
 
     /// Text-mode rendering of one event.
-    async fn renderEvent(&mut self, event: &Event) -> Result<()> {
-        let locale = self.locale;
-        if event.r#type == "message.committed"
-            && (self.recovering || event.payload.get("source").is_some())
+    async fn RenderEvent(&mut self, Event: &Event) -> Result<()> {
+        let Locale = self.Locale;
+        if Event.Type == "Message.Committed"
+            && (self.Recovering || Event.Payload.get("Source").is_some())
         {
-            printMessage(&event.payload, locale, &self.tools).await?;
-            if event.payload["role"] == "assistant" {
-                self.recovering = false;
+            PrintMessage(&Event.Payload, Locale, &self.Tools).await?;
+            if Event.Payload["Role"] == "Assistant" {
+                self.Recovering = false;
             }
-        } else if event.r#type == "model.text" && !self.recovering {
-            crate::Output::text(crate::Wire::text(&event.payload, "text")?);
+        } else if Event.Type == "Model.Text" && !self.Recovering {
+            crate::Output::Text(crate::Wire::Text(&Event.Payload, "Text")?);
             io::stdout()
                 .flush()
-                .map_err(|_| Failure::new("file.stdout", "Could not write terminal output"))?;
-        } else if event.r#type == "extension.sourceMemory.loaded" {
-            ValidateDocument("SourceMemoryContext", &event.payload)
-                .map_err(|error| Failure::new("protocol.invalid", error))?;
-            if event.payload["sessionId"] != event.sessionId
-                || event.payload["runId"].as_str() != event.runId.as_deref()
-                || event.payload.get("execution").is_some()
+                .map_err(|_| Failure::New("File.Stdout", "Could not write terminal output"))?;
+        } else if Event.Type == "Extension.SourceMemory.Loaded" {
+            ValidateDocument("SourceMemoryContext", &Event.Payload)
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+            if Event.Payload["SessionId"] != Event.SessionId
+                || Event.Payload["RunId"].as_str() != Event.RunId.as_deref()
+                || Event.Payload.get("Execution").is_some()
             {
-                return Err(Failure::new(
-                    "protocol.identity",
+                return Err(Failure::New(
+                    "Protocol.Identity",
                     "Source selection belongs to another Session or Run",
                 ));
             }
-            if let Some(text) = crate::SourceMemory::context(&event.payload, locale)? {
-                crate::Output::aside(&text);
+            if let Some(Text) = crate::SourceMemory::Context(&Event.Payload, Locale)? {
+                crate::Output::Aside(&Text);
             }
-        } else if event.r#type == "extension.memory.loaded" {
-            ValidateDocument("MemoryContext", &event.payload)
-                .map_err(|error| Failure::new("protocol.invalid", error))?;
-            if event.payload["sessionId"].as_str() != Some(event.sessionId.as_str())
-                || event.payload["runId"].as_str() != event.runId.as_deref()
+        } else if Event.Type == "Extension.Memory.Loaded" {
+            ValidateDocument("MemoryContext", &Event.Payload)
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+            if Event.Payload["SessionId"].as_str() != Some(Event.SessionId.as_str())
+                || Event.Payload["RunId"].as_str() != Event.RunId.as_deref()
             {
-                return Err(Failure::new(
-                    "protocol.identity",
+                return Err(Failure::New(
+                    "Protocol.Identity",
                     "Memory context belongs to another Session or Run",
                 ));
             }
-            if let Some(memory) = crate::Context::memory(&event.payload, locale)? {
-                crate::Output::aside(&memory);
+            if let Some(Memory) = crate::Context::Memory(&Event.Payload, Locale)? {
+                crate::Output::Aside(&Memory);
             }
-        } else if event.r#type == "extension.compaction.committed" {
-            if let Some(summary) = crate::Context::compaction(&event.payload, locale)? {
-                crate::Output::aside(&summary);
+        } else if Event.Type == "Extension.Compaction.Committed" {
+            if let Some(Summary) = crate::Context::Compaction(&Event.Payload, Locale)? {
+                crate::Output::Aside(&Summary);
             }
-        } else if event.r#type == "extension.agent.compaction" {
-            let agent = event.payload["agentId"].as_str().ok_or_else(|| {
-                Failure::new("protocol.invalid", "Agent compaction names no Agent")
+        } else if Event.Type == "Extension.Agent.Compaction" {
+            let Agent = Event.Payload["AgentId"].as_str().ok_or_else(|| {
+                Failure::New("Protocol.Invalid", "Agent compaction names no Agent")
             })?;
-            crate::Output::aside(format_args!(
+            crate::Output::Aside(format_args!(
                 "\n{}\n{}",
-                locale.t(M::AgentCompacted { agent }),
-                crate::Context::compactionDetail(&event.payload["compaction"], locale)?
+                Locale.T(M::AgentCompacted { Agent }),
+                crate::Context::CompactionDetail(&Event.Payload["Compaction"], Locale)?
             ));
-        } else if event.r#type == "extension.compaction.automatic" {
-            if let Some(status) = crate::Context::automatic(&event.payload, locale)? {
-                crate::Output::aside(&status);
+        } else if Event.Type == "Extension.Compaction.Automatic" {
+            if let Some(Status) = crate::Context::Automatic(&Event.Payload, Locale)? {
+                crate::Output::Aside(&Status);
             }
-        } else if event.r#type == "extension.context.measured" {
-            if let Some(measurement) = crate::Context::format(&event.payload, locale)? {
-                crate::Output::aside(format_args!("\n{measurement}"));
+        } else if Event.Type == "Extension.Context.Measured" {
+            if let Some(Measurement) = crate::Context::Format(&Event.Payload, Locale)? {
+                crate::Output::Aside(format_args!("\n{Measurement}"));
             }
-        } else if event.r#type == "tool.intent" || event.r#type == "tool.result" {
-            let tools = self.tools.catalog().await?;
-            if let Some(progress) =
-                crate::Research::progress(&event.r#type, &event.payload, locale, tools)?
+        } else if Event.Type == "Tool.Intent" || Event.Type == "Tool.Result" {
+            let Tools = self.Tools.Catalog().await?;
+            if let Some(Progress) =
+                crate::Research::Progress(&Event.Type, &Event.Payload, Locale, Tools)?
             {
-                crate::Output::aside(format_args!("\n{progress}"));
-            } else if event.r#type == "tool.result"
-                && let Some(receipt) = crate::Effects::receipt(&event.payload["receipt"], locale)?
+                crate::Output::Aside(format_args!("\n{Progress}"));
+            } else if Event.Type == "Tool.Result"
+                && let Some(Receipt) = crate::Effects::Receipt(&Event.Payload["Receipt"], Locale)?
             {
-                crate::Output::aside(format_args!("\n{receipt}"));
+                crate::Output::Aside(format_args!("\n{Receipt}"));
             }
-        } else if event.r#type == "approval.requested" {
-            self.announceApproval(event).await?;
+        } else if Event.Type == "Approval.Requested" {
+            self.AnnounceApproval(Event).await?;
         }
         Ok(())
     }
@@ -237,191 +237,191 @@ impl Watch<'_> {
     /// Text-mode description of a pending approval: its scope, its preview
     /// and the tool call it gates. A remote Host is answered with a separate
     /// command, which is printed here.
-    async fn announceApproval(&self, event: &Event) -> Result<()> {
-        let locale = self.locale;
-        let approval = crate::Wire::text(&event.payload, "id")?;
-        crate::Output::notice("");
-        crate::Output::showNotice(&crate::Views::approvalPending(locale, approval));
-        crate::Output::notice(crate::Effects::workflowScope(&event.payload, locale)?);
-        if let Some(notice) = crate::Hooks::notice(&event.payload, locale)? {
-            crate::Output::notice(notice);
+    async fn AnnounceApproval(&self, Event: &Event) -> Result<()> {
+        let Locale = self.Locale;
+        let Approval = crate::Wire::Text(&Event.Payload, "Id")?;
+        crate::Output::Notice("");
+        crate::Output::ShowNotice(&crate::Views::ApprovalPending(Locale, Approval));
+        crate::Output::Notice(crate::Effects::WorkflowScope(&Event.Payload, Locale)?);
+        if let Some(Notice) = crate::Hooks::Notice(&Event.Payload, Locale)? {
+            crate::Output::Notice(Notice);
         }
-        let suggestions = crate::PermissionRules::suggestions(&event.payload, locale)?;
-        if !self.client.isLocal() && !suggestions.is_empty() {
-            crate::Output::notice(locale.t(M::ApprovalRememberHint {
-                rules: &suggestions.join(" · "),
+        let Suggestions = crate::PermissionRules::Suggestions(&Event.Payload, Locale)?;
+        if !self.Client.IsLocal() && !Suggestions.is_empty() {
+            crate::Output::Notice(Locale.T(M::ApprovalRememberHint {
+                Rules: &Suggestions.join(" · "),
             }));
         }
-        if let Some(preview) = crate::Effects::preview(&event.payload["preview"], locale)? {
-            crate::Output::notice(&preview);
-            if !self.client.isLocal() {
-                crate::Output::notice(format_args!(
-                    "armillary approval decide {approval} approve --digest {}",
-                    crate::Wire::text(&event.payload["preview"], "digest")?
+        if let Some(Preview) = crate::Effects::Preview(&Event.Payload["Preview"], Locale)? {
+            crate::Output::Notice(&Preview);
+            if !self.Client.IsLocal() {
+                crate::Output::Notice(format_args!(
+                    "armillary approval decide {Approval} approve --digest {}",
+                    crate::Wire::Text(&Event.Payload["Preview"], "Digest")?
                 ));
             }
         }
-        if !self.client.isLocal() && event.payload.get("preview").is_none() {
-            crate::Output::notice(locale.t(M::ApprovalInstruction { approval }));
+        if !self.Client.IsLocal() && Event.Payload.get("Preview").is_none() {
+            crate::Output::Notice(Locale.T(M::ApprovalInstruction { Approval }));
         }
-        let name = crate::Wire::text(&event.payload["call"], "name")?;
-        let label = self.tools.catalog().await?.label(name, locale);
-        crate::Output::notice(format_args!(
+        let Name = crate::Wire::Text(&Event.Payload["Call"], "Name")?;
+        let Label = self.Tools.Catalog().await?.Label(Name, Locale);
+        crate::Output::Notice(format_args!(
             "{} · {}\n{}",
-            label,
-            locale.t(M::ToolArguments),
-            serde_json::to_string_pretty(&event.payload["call"]["arguments"])
-                .map_err(|error| Failure::new("protocol.json", error.to_string()))?
+            Label,
+            Locale.T(M::ToolArguments),
+            serde_json::to_string_pretty(&Event.Payload["Call"]["Arguments"])
+                .map_err(|Error| Failure::New("Protocol.Json", Error.to_string()))?
         ));
         Ok(())
     }
 
     /// Asks the terminal user to decide an approval of the embedded Host.
-    async fn decideLocalApproval(&self, event: &Event) -> Result<()> {
-        let Shown = ArmillaryClient::PresentedApproval::Approval::FromView(&event.payload)?;
-        if self.jsonMode || !io::stdin().is_terminal() {
-            return Err(Failure::new(
-                "approval.localInteractiveRequired",
+    async fn DecideLocalApproval(&self, Event: &Event) -> Result<()> {
+        let Shown = ArmillaryClient::PresentedApproval::Approval::FromView(&Event.Payload)?;
+        if self.JsonMode || !io::stdin().is_terminal() {
+            return Err(Failure::New(
+                "Approval.LocalInteractiveRequired",
                 "Local approval requires an interactive terminal",
             ));
         }
-        crate::Output::notice(self.locale.t(M::LocalApproval));
-        let input = approvalInput().await?;
-        let decision = if input.trim().eq_ignore_ascii_case("y") {
-            "approve"
+        crate::Output::Notice(self.Locale.T(M::LocalApproval));
+        let Input = ApprovalInput().await?;
+        let Decision = if Input.trim().eq_ignore_ascii_case("y") {
+            "Approve"
         } else {
-            "deny"
+            "Deny"
         };
-        self.client
-            .request(Shown.Decide(decision, None, None))
+        self.Client
+            .Request(Shown.Decide(Decision, None, None))
             .await?;
         Ok(())
     }
 
     /// Applies a state event of the watched Run: a terminal state ends the
     /// watch unless cron work keeps the foreground.
-    async fn settleRunState(&mut self, event: &Event) -> Result<ControlFlow<()>> {
-        let state = crate::Wire::text(&event.payload, "state")?;
-        if terminal(state) {
-            if !self.jsonMode {
-                crate::Output::notice("");
-                crate::Output::showNotice(&crate::Views::runEnded(
-                    self.locale,
-                    crate::Wire::text(&event.payload, "runId")?,
-                    state,
+    async fn SettleRunState(&mut self, Event: &Event) -> Result<ControlFlow<()>> {
+        let State = crate::Wire::Text(&Event.Payload, "State")?;
+        if Terminal(State) {
+            if !self.JsonMode {
+                crate::Output::Notice("");
+                crate::Output::ShowNotice(&crate::Views::RunEnded(
+                    self.Locale,
+                    crate::Wire::Text(&Event.Payload, "RunId")?,
+                    State,
                 ));
             }
-            if state != "completed" {
-                return Err(Failure::new("run.incomplete", state));
+            if State != "Completed" {
+                return Err(Failure::New("Run.Incomplete", State));
             }
-            if !crate::Crons::foregroundWork(self.client, self.session).await? {
+            if !crate::Crons::ForegroundWork(self.Client, self.Session).await? {
                 return Ok(ControlFlow::Break(()));
             }
-            self.cronMode = true;
-            if !self.jsonMode {
-                crate::Output::notice(self.locale.t(M::CronForeground));
+            self.CronMode = true;
+            if !self.JsonMode {
+                crate::Output::Notice(self.Locale.T(M::CronForeground));
             }
         }
         Ok(ControlFlow::Continue(()))
     }
 
-    async fn handleSnapshot(&mut self, snapshot: &Value) -> Result<ControlFlow<()>> {
-        if self.jsonMode {
-            crate::Output::line(serde_json::json!({"type":"client.snapshot","snapshot":snapshot}));
+    async fn HandleSnapshot(&mut self, Snapshot: &Value) -> Result<ControlFlow<()>> {
+        if self.JsonMode {
+            crate::Output::Line(serde_json::json!({"Type":"Client.Snapshot","Snapshot":Snapshot}));
         } else {
-            self.renderSnapshot(snapshot).await?;
-            self.recovering = true;
+            self.RenderSnapshot(Snapshot).await?;
+            self.Recovering = true;
         }
-        if let Some(run) = self.run
-            && let Some(view) = snapshot["runs"]
+        if let Some(Run) = self.Run
+            && let Some(View) = Snapshot["Runs"]
                 .as_array()
-                .and_then(|runs| runs.iter().find(|candidate| candidate["id"] == run))
-            && let Some(state) = view["state"].as_str()
-            && terminal(state)
+                .and_then(|Runs| Runs.iter().find(|Candidate| Candidate["Id"] == Run))
+            && let Some(State) = View["State"].as_str()
+            && Terminal(State)
         {
-            if state != "completed" {
-                return Err(Failure::new("run.incomplete", state));
+            if State != "Completed" {
+                return Err(Failure::New("Run.Incomplete", State));
             }
-            if !crate::Crons::foregroundWork(self.client, self.session).await? {
+            if !crate::Crons::ForegroundWork(self.Client, self.Session).await? {
                 return Ok(ControlFlow::Break(()));
             }
-            if !self.cronMode && !self.jsonMode {
-                crate::Output::notice(self.locale.t(M::CronForeground));
+            if !self.CronMode && !self.JsonMode {
+                crate::Output::Notice(self.Locale.T(M::CronForeground));
             }
-            self.cronMode = true;
+            self.CronMode = true;
         }
         Ok(ControlFlow::Continue(()))
     }
 
     /// Text-mode rendering of a resynchronization snapshot.
-    async fn renderSnapshot(&self, snapshot: &Value) -> Result<()> {
-        let locale = self.locale;
-        crate::Output::notice(format_args!("\n{}", locale.t(M::Resynchronized)));
-        if let Some(text) = crate::SourceMemory::context(&snapshot["sourceMemoryContext"], locale)?
+    async fn RenderSnapshot(&self, Snapshot: &Value) -> Result<()> {
+        let Locale = self.Locale;
+        crate::Output::Notice(format_args!("\n{}", Locale.T(M::Resynchronized)));
+        if let Some(Text) = crate::SourceMemory::Context(&Snapshot["SourceMemoryContext"], Locale)?
         {
-            crate::Output::aside(&text);
+            crate::Output::Aside(&Text);
         }
-        if let Some(memory) = crate::Context::memory(&snapshot["memoryContext"], locale)? {
-            crate::Output::aside(&memory);
+        if let Some(Memory) = crate::Context::Memory(&Snapshot["MemoryContext"], Locale)? {
+            crate::Output::Aside(&Memory);
         }
-        if let Some(status) = crate::Context::automatic(&snapshot["automaticCompaction"], locale)? {
-            crate::Output::aside(&status);
+        if let Some(Status) = crate::Context::Automatic(&Snapshot["AutomaticCompaction"], Locale)? {
+            crate::Output::Aside(&Status);
         }
-        if let Some(summary) = crate::Context::compaction(&snapshot["compaction"], locale)? {
-            crate::Output::aside(&summary);
+        if let Some(Summary) = crate::Context::Compaction(&Snapshot["Compaction"], Locale)? {
+            crate::Output::Aside(&Summary);
         }
-        if let Some(measurement) = crate::Context::format(&snapshot["contextMeasurement"], locale)?
+        if let Some(Measurement) = crate::Context::Format(&Snapshot["ContextMeasurement"], Locale)?
         {
-            crate::Output::aside(&measurement);
+            crate::Output::Aside(&Measurement);
         }
-        for message in snapshot["messages"].as_array().into_iter().flatten() {
-            printMessage(message, locale, &self.tools).await?;
+        for Message in Snapshot["Messages"].as_array().into_iter().flatten() {
+            PrintMessage(Message, Locale, &self.Tools).await?;
         }
         Ok(())
     }
 }
 
-async fn printMessage(message: &Value, locale: &Locale, tools: &ToolSource<'_>) -> Result<()> {
-    for block in message["blocks"].as_array().into_iter().flatten() {
-        let Some(result) = block.get("toolResult") else {
+async fn PrintMessage(Message: &Value, Locale: &Locale, Tools: &ToolSource<'_>) -> Result<()> {
+    for Block in Message["Blocks"].as_array().into_iter().flatten() {
+        let Some(Result) = Block.get("ToolResult") else {
             continue;
         };
-        if let Some(progress) =
-            crate::Research::progress("tool.result", result, locale, tools.catalog().await?)?
+        if let Some(Progress) =
+            crate::Research::Progress("Tool.Result", Result, Locale, Tools.Catalog().await?)?
         {
-            crate::Output::notice(&progress);
-        } else if let Some(receipt) = crate::Effects::receipt(&result["receipt"], locale)? {
-            crate::Output::line(&receipt);
+            crate::Output::Notice(&Progress);
+        } else if let Some(Receipt) = crate::Effects::Receipt(&Result["Receipt"], Locale)? {
+            crate::Output::Line(&Receipt);
         }
     }
-    if let Some(label) = crate::Inputs::sourceLabel(&message["source"]) {
-        crate::Output::line(locale.t(label));
+    if let Some(Label) = crate::Inputs::SourceLabel(&Message["Source"]) {
+        crate::Output::Line(Locale.T(Label));
     }
-    if message["role"] == "assistant" || message.get("source").is_some() {
-        for block in message["blocks"].as_array().into_iter().flatten() {
-            if block["kind"] == "text"
-                && let Some(text) = block["text"].as_str()
+    if Message["Role"] == "Assistant" || Message.get("Source").is_some() {
+        for Block in Message["Blocks"].as_array().into_iter().flatten() {
+            if Block["Kind"] == "Text"
+                && let Some(Text) = Block["Text"].as_str()
             {
-                crate::Output::line(text);
+                crate::Output::Line(Text);
             }
         }
     }
     Ok(())
 }
 
-pub(crate) async fn approvalInput() -> Result<String> {
+pub(crate) async fn ApprovalInput() -> Result<String> {
     // Blocking stdin on Tokio's pool keeps Runtime shutdown waiting after Ctrl-C.
     // This detached reader belongs to the foreground process and is never joined.
-    let (sender, receiver) = tokio::sync::oneshot::channel();
+    let (Sender, Receiver) = tokio::sync::oneshot::channel();
     std::thread::spawn(move || {
-        let mut input = String::new();
-        let result = io::stdin().read_line(&mut input).map(|_| input);
+        let mut Input = String::new();
+        let Result = io::stdin().read_line(&mut Input).map(|_| Input);
         // The receiver is gone when the command was interrupted while waiting;
         // nobody is left to take the line.
-        let _ = sender.send(result);
+        let _ = Sender.send(Result);
     });
-    receiver
+    Receiver
         .await
-        .map_err(|_| Failure::new("file.stdin", "Approval reader stopped"))?
-        .map_err(|_| Failure::new("file.stdin", "Could not read approval"))
+        .map_err(|_| Failure::New("File.Stdin", "Approval reader stopped"))?
+        .map_err(|_| Failure::New("File.Stdin", "Could not read approval"))
 }

@@ -4,11 +4,11 @@ mod Display;
 mod Mutations;
 use crate::{
     Ports::{ClientPort, Command, HostCommand, SessionCommand},
-    Transport::{Failure, Result, validateSnapshot},
+    Transport::{Failure, Result, ValidateSnapshot},
 };
 use ArmillaryProtocol::ValidateDocument;
-pub use Commands::{Action, cli, parse, terminalAction};
-pub use Display::{format, progress};
+pub use Commands::{Action, Cli, Parse, TerminalAction};
+pub use Display::{Format, Progress};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -23,136 +23,136 @@ pub enum ViewKind {
 }
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct View {
-    pub kind: ViewKind,
-    pub value: Value,
+    pub Kind: ViewKind,
+    pub Value: Value,
 }
-fn checked(schema: &str, value: &Value) -> Result<()> {
-    ValidateDocument(schema, value).map_err(|error| Failure::new("protocol.invalid", error))
+fn Checked(Schema: &str, Value: &Value) -> Result<()> {
+    ValidateDocument(Schema, Value).map_err(|Error| Failure::New("Protocol.Invalid", Error))
 }
-pub fn evidence(bytes: &[u8], session: &str) -> Result<Value> {
-    if bytes.len() as u64 > ArmillaryProtocol::LimitArtifactBytes {
-        return Err(Failure::new(
-            "artifact.limit",
+pub fn Evidence(Bytes: &[u8], Session: &str) -> Result<Value> {
+    if Bytes.len() as u64 > ArmillaryProtocol::LimitArtifactBytes {
+        return Err(Failure::New(
+            "Artifact.Limit",
             "Evidence exceeds inspection limit",
         ));
     }
-    let value: Value = serde_json::from_slice(bytes)
-        .map_err(|error| Failure::new("research.evidenceInvalid", error.to_string()))?;
-    checked(
-        if value.get("originalUrl").is_some() {
+    let Value: Value = serde_json::from_slice(Bytes)
+        .map_err(|Error| Failure::New("Research.EvidenceInvalid", Error.to_string()))?;
+    Checked(
+        if Value.get("OriginalUrl").is_some() {
             "ResearchPageEvidence"
         } else {
             "ResearchSearchEvidence"
         },
-        &value,
+        &Value,
     )?;
-    if value["sessionId"] != session {
-        return Err(Failure::new(
-            "research.evidenceInvalid",
+    if Value["SessionId"] != Session {
+        return Err(Failure::New(
+            "Research.EvidenceInvalid",
             "Evidence belongs to another Session",
         ));
     }
-    for key in ["raw", "textArtifact", "native"] {
-        if let Some(reference) = value.get(key)
-            && reference["owner"] != serde_json::json!({"kind": "session", "id": session})
+    for Key in ["Raw", "TextArtifact", "Native"] {
+        if let Some(Reference) = Value.get(Key)
+            && Reference["Owner"] != serde_json::json!({"Kind": "Session", "Id": Session})
         {
-            return Err(Failure::new(
-                "research.evidenceInvalid",
+            return Err(Failure::New(
+                "Research.EvidenceInvalid",
                 "Evidence references another Session",
             ));
         }
     }
-    Ok(value)
+    Ok(Value)
 }
-pub async fn execute(client: &ClientPort, action: Action, scope: &str) -> Result<View> {
-    executeIn(
-        client,
-        action,
-        scope,
-        &crate::App::Submission::stateDirectory()?.join("research"),
+pub async fn Execute(Client: &ClientPort, Action: Action, Scope: &str) -> Result<View> {
+    ExecuteIn(
+        Client,
+        Action,
+        Scope,
+        &crate::App::Submission::StateDirectory()?.join("research"),
     )
     .await
 }
-pub async fn executeIn(
-    client: &ClientPort,
-    action: Action,
-    scope: &str,
-    directory: &Path,
+pub async fn ExecuteIn(
+    Client: &ClientPort,
+    Action: Action,
+    Scope: &str,
+    Directory: &Path,
 ) -> Result<View> {
-    let (kind, value) = match action {
+    let (Kind, Value) = match Action {
         Action::Providers => (
             ViewKind::Providers,
-            client
-                .request(Command::Host(HostCommand::ResearchCapabilities))
+            Client
+                .Request(Command::Host(HostCommand::ResearchCapabilities))
                 .await?,
         ),
-        Action::Session(session) => {
-            let value = client
-                .request(Command::Session(SessionCommand::Snapshot(session.clone())))
+        Action::Session(Session) => {
+            let Value = Client
+                .Request(Command::Session(SessionCommand::Snapshot(Session.clone())))
                 .await?;
-            validateSnapshot(&value, &session)?;
-            let snapshot = &value["configSnapshot"];
-            if let Some(research) = snapshot.get("research") {
-                checked("ResearchSnapshot", research)?;
+            ValidateSnapshot(&Value, &Session)?;
+            let Snapshot = &Value["ConfigSnapshot"];
+            if let Some(Research) = Snapshot.get("Research") {
+                Checked("ResearchSnapshot", Research)?;
             }
             (
                 ViewKind::Session,
-                json!({"sessionId":session,"recipe":value["session"]["recipe"],"binding":snapshot["recipe"]["research"],"resolved":snapshot["research"]}),
+                json!({"SessionId":Session,"Recipe":Value["Session"]["Recipe"],"Binding":Snapshot["Recipe"]["Research"],"Resolved":Snapshot["Research"]}),
             )
         }
-        Action::Inspect { session, id } => (
+        Action::Inspect { Session, Id } => (
             ViewKind::Evidence,
-            evidence(&client.artifact(&session, &id).await?, &session)?,
+            Evidence(&Client.Artifact(&Session, &Id).await?, &Session)?,
         ),
-        Action::CollectRequest(file) => (
+        Action::CollectRequest(File) => (
             ViewKind::Collection,
-            Mutations::collectRequest(client, &file).await?,
+            Mutations::CollectRequest(Client, &File).await?,
         ),
         Action::RetryPublish => (
             ViewKind::Configuration,
-            crate::App::Configuration::publishIn(client, scope, directory, None).await?,
+            crate::App::Configuration::PublishIn(Client, Scope, Directory, None).await?,
         ),
-        Action::PublishConfig { kind, file } => (
+        Action::PublishConfig { Kind, File } => (
             ViewKind::Configuration,
-            crate::App::Configuration::publishIn(client, scope, directory, Some((&kind, &file)))
+            crate::App::Configuration::PublishIn(Client, Scope, Directory, Some((&Kind, &File)))
                 .await?,
         ),
-        Action::ReadConfig { kind, id, revision } => (
+        Action::ReadConfig { Kind, Id, Revision } => (
             ViewKind::Configuration,
-            crate::App::Configuration::get(client, &kind, &id, revision).await?,
+            crate::App::Configuration::Get(Client, &Kind, &Id, Revision).await?,
         ),
         Action::PendingPublish => (
             ViewKind::Pending,
-            crate::App::Configuration::pendingIn(scope, directory)?,
+            crate::App::Configuration::PendingIn(Scope, Directory)?,
         ),
         Action::Collect {
-            session,
-            evidence,
-            archive,
-            revision,
+            Session,
+            Evidence,
+            Archive,
+            Revision,
         } => {
-            return Mutations::collect(
-                client,
-                scope,
-                directory,
-                &session,
+            return Mutations::Collect(
+                Client,
+                Scope,
+                Directory,
+                &Session,
                 Some(Mutations::Collection {
-                    evidenceArtifactId: evidence,
-                    archive: ArmillaryProtocol::VersionRef {
-                        id: archive,
-                        revision,
+                    EvidenceArtifactId: Evidence,
+                    Archive: ArmillaryProtocol::VersionRef {
+                        Id: Archive,
+                        Revision,
                     },
                 }),
             )
             .await;
         }
-        Action::Retry(session) => {
-            return Mutations::collect(client, scope, directory, &session, None).await;
+        Action::Retry(Session) => {
+            return Mutations::Collect(Client, Scope, Directory, &Session, None).await;
         }
-        Action::Pending(session) => (
+        Action::Pending(Session) => (
             ViewKind::Pending,
-            Mutations::pendingCollection(scope, directory, &session)?,
+            Mutations::PendingCollection(Scope, Directory, &Session)?,
         ),
     };
-    Ok(View { kind, value })
+    Ok(View { Kind, Value })
 }

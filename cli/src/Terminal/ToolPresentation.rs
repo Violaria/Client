@@ -1,505 +1,516 @@
 //! Tool work in a conversation: one row for each call with how it ended. The
 //! arguments and the result follow when the person shows the details.
-use super::Style::shown;
+use super::Style::Shown;
 use crate::{
     Locale,
     Messages::Message as M,
-    Present::{Role, Row, Text, span},
+    Present::{Role, Row, Span, Text},
     Tools::ToolCatalog,
     Transport::Result,
-    Wire::optionalText,
+    Wire::OptionalText,
 };
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
 /// Tool work is indented under the message that holds it.
-const INDENT: &str = "  ";
+const IndentText: &str = "  ";
 /// The rows of one result the details show.
-const DETAIL_ROWS: usize = 40;
+const DetailRows: usize = 40;
 /// The characters of the text that says what a call works on.
-const SUBJECT: usize = 100;
+const SubjectCharacters: usize = 100;
 /// The characters of a passage the details show.
-const PASSAGE: usize = 240;
+const PassageCharacters: usize = 240;
 /// Arguments that say what a call works on, in the order a row prefers them.
-const SUBJECTS: [&str; 11] = [
-    "path",
+const Subjects: [&str; 11] = [
+    "Path",
     "file_path",
-    "filePath",
-    "command",
-    "pattern",
-    "query",
-    "url",
-    "prompt",
-    "question",
-    "name",
-    "id",
+    "FilePath",
+    "Command",
+    "Pattern",
+    "Query",
+    "Url",
+    "Prompt",
+    "Question",
+    "Name",
+    "Id",
 ];
 
 pub(super) struct ToolWork<'a> {
-    locale: &'a Locale,
-    tools: &'a ToolCatalog,
-    details: bool,
+    Locale: &'a Locale,
+    Tools: &'a ToolCatalog,
+    Details: bool,
     /// The calls no person approved.
-    automatic: HashSet<&'a str>,
-    results: HashMap<&'a str, &'a Value>,
-    calls: HashSet<&'a str>,
+    Automatic: HashSet<&'a str>,
+    Results: HashMap<&'a str, &'a Value>,
+    Calls: HashSet<&'a str>,
 }
 impl<'a> ToolWork<'a> {
     /// Pairs the calls of a snapshot with their results.
-    pub(super) fn of(
-        snapshot: &'a Value,
-        locale: &'a Locale,
-        tools: &'a ToolCatalog,
-        details: bool,
+    pub(super) fn Of(
+        Snapshot: &'a Value,
+        Locale: &'a Locale,
+        Tools: &'a ToolCatalog,
+        Details: bool,
     ) -> Self {
-        let mut work = Self {
-            locale,
-            tools,
-            details,
-            automatic: array(&snapshot["approvals"])
-                .filter(|approval| {
+        let mut Work = Self {
+            Locale,
+            Tools,
+            Details,
+            Automatic: Array(&Snapshot["Approvals"])
+                .filter(|Approval| {
                     matches!(
-                        approval["decider"]["kind"].as_str(),
-                        Some("approvalMode" | "permissionRule" | "autoMode")
+                        Approval["Decider"]["Kind"].as_str(),
+                        Some("ApprovalMode" | "PermissionRule" | "AutoMode")
                     )
                 })
-                .filter_map(|approval| approval["call"]["id"].as_str())
+                .filter_map(|Approval| Approval["Call"]["Id"].as_str())
                 .collect(),
-            results: HashMap::new(),
-            calls: HashSet::new(),
+            Results: HashMap::new(),
+            Calls: HashSet::new(),
         };
-        for block in array(&snapshot["messages"]).flat_map(|message| array(&message["blocks"])) {
-            if let Some(id) = block["toolCall"]["id"].as_str() {
-                work.calls.insert(id);
+        for Block in Array(&Snapshot["Messages"]).flat_map(|Message| Array(&Message["Blocks"])) {
+            if let Some(Id) = Block["ToolCall"]["Id"].as_str() {
+                Work.Calls.insert(Id);
             }
-            if let Some(id) = block["toolResult"]["callId"].as_str() {
-                work.results.insert(id, &block["toolResult"]);
+            if let Some(Id) = Block["ToolResult"]["CallId"].as_str() {
+                Work.Results.insert(Id, &Block["ToolResult"]);
             }
         }
-        work
+        Work
     }
     /// The rows of a call, with those of its result once there is one.
-    pub(super) fn call(&self, text: &mut Text, call: &Value) -> Result<()> {
-        let id = optionalText(call, "id");
-        let result = self.results.get(id).copied();
-        let mut row = self.head(crate::Wire::text(call, "name")?, result);
-        if let Some(subject) = subject(&call["arguments"]) {
-            row.push(shown(format!(" {subject}"), Role::Dim));
+    pub(super) fn Call(&self, Text: &mut Text, Call: &Value) -> Result<()> {
+        let Id = OptionalText(Call, "Id");
+        let Result = self.Results.get(Id).copied();
+        let mut Row = self.Head(crate::Wire::Text(Call, "Name")?, Result);
+        if let Some(Subject) = Subject(&Call["Arguments"]) {
+            Row.push(Shown(format!(" {Subject}"), Role::Dim));
         }
-        if let Some(result) = result {
-            row.extend(outcome(result, self.locale));
+        if let Some(Result) = Result {
+            Row.extend(Outcome(Result, self.Locale));
         }
-        if self.automatic.contains(id) {
-            row.push(shown(
-                format!(" · {}", self.locale.t(M::ApprovalAutomatic)),
+        if self.Automatic.contains(Id) {
+            Row.push(Shown(
+                format!(" · {}", self.Locale.T(M::ApprovalAutomatic)),
                 Role::Dim,
             ));
         }
-        text.row(row);
-        if self.details && result.is_none_or(|result| result["receipt"].is_null()) {
-            record(text, &call["arguments"]);
+        Text.Row(Row);
+        if self.Details && Result.is_none_or(|Result| Result["Receipt"].is_null()) {
+            Record(Text, &Call["Arguments"]);
         }
-        match result {
-            Some(result) => self.ended(text, result),
+        match Result {
+            Some(Result) => self.Ended(Text, Result),
             None => Ok(()),
         }
     }
     /// The rows of a result whose call the conversation does not hold.
-    pub(super) fn result(&self, text: &mut Text, result: &Value) -> Result<()> {
-        if self.calls.contains(optionalText(result, "callId")) {
+    pub(super) fn Result(&self, Text: &mut Text, Result: &Value) -> Result<()> {
+        if self.Calls.contains(OptionalText(Result, "CallId")) {
             return Ok(());
         }
-        let mut row = self.head(crate::Wire::text(result, "name")?, Some(result));
-        row.extend(outcome(result, self.locale));
-        text.row(row);
-        self.ended(text, result)
+        let mut Row = self.Head(crate::Wire::Text(Result, "Name")?, Some(Result));
+        Row.extend(Outcome(Result, self.Locale));
+        Text.Row(Row);
+        self.Ended(Text, Result)
     }
-    fn head(&self, name: &str, result: Option<&Value>) -> Row {
-        let mark = match result {
-            None => span(format!("{INDENT}→ "), Role::Accent),
-            Some(result) if failed(result) => span(format!("{INDENT}✗ "), Role::Bad),
-            Some(_) => span(format!("{INDENT}✓ "), Role::Good),
+    fn Head(&self, Name: &str, Result: Option<&Value>) -> Row {
+        let Mark = match Result {
+            None => Span(format!("{IndentText}→ "), Role::Accent),
+            Some(Result) if Failed(Result) => Span(format!("{IndentText}✗ "), Role::Bad),
+            Some(_) => Span(format!("{IndentText}✓ "), Role::Good),
         };
         vec![
-            mark,
-            shown(self.tools.label(name, self.locale), Role::Plain),
+            Mark,
+            Shown(self.Tools.Label(Name, self.Locale), Role::Plain),
         ]
     }
     /// What a result adds under the row of its call: why it failed, and its
     /// content in the details.
-    fn ended(&self, text: &mut Text, result: &Value) -> Result<()> {
-        if self.details {
-            self.content(text, result)?;
-        } else if failed(result)
-            && let Some(reason) = reason(result)
+    fn Ended(&self, Text: &mut Text, Result: &Value) -> Result<()> {
+        if self.Details {
+            self.Content(Text, Result)?;
+        } else if Failed(Result)
+            && let Some(Reason) = Reason(Result)
         {
-            text.row(vec![shown(format!("{INDENT}{INDENT}{reason}"), Role::Dim)]);
+            Text.Row(vec![Shown(
+                format!("{IndentText}{IndentText}{Reason}"),
+                Role::Dim,
+            )]);
         }
-        if self.details {
-            array(&result["artifacts"])
-                .filter(|value| isRecord(value))
-                .for_each(|value| artifact(text, value));
+        if self.Details {
+            Array(&Result["Artifacts"])
+                .filter(|Value| IsRecord(Value))
+                .for_each(|Value| Artifact(Text, Value));
         }
         Ok(())
     }
-    fn content(&self, text: &mut Text, result: &Value) -> Result<()> {
-        let receipt = &result["receipt"];
-        if receipt["kind"] == "command" {
-            for stream in ["stdout", "stderr"] {
-                lines(text, optionalText(&receipt["command"], stream).trim_end());
+    fn Content(&self, Text: &mut Text, Result: &Value) -> Result<()> {
+        let Receipt = &Result["Receipt"];
+        if Receipt["Kind"] == "Command" {
+            for Stream in ["Stdout", "Stderr"] {
+                Lines(Text, OptionalText(&Receipt["Command"], Stream).trim_end());
             }
             return Ok(());
         }
-        if let Some(diff) = diff(result) {
-            lines(text, diff.trim_end());
+        if let Some(Diff) = Diff(Result) {
+            Lines(Text, Diff.trim_end());
             return Ok(());
         }
-        let shown = match crate::Research::progress("tool.result", result, self.locale, self.tools)?
+        let Shown = match crate::Research::Progress("Tool.Result", Result, self.Locale, self.Tools)?
         {
-            Some(progress) => Some(progress),
-            None => crate::Effects::receipt(receipt, self.locale)?,
+            Some(Progress) => Some(Progress),
+            None => crate::Effects::Receipt(Receipt, self.Locale)?,
         };
-        if let Some(passages) = passages(result) {
-            self.passages(text, passages);
+        if let Some(Passages) = Passages(Result) {
+            self.Passages(Text, Passages);
             return Ok(());
         }
-        match (shown, &result["content"]) {
-            (Some(body), _) => lines(text, &body),
-            (None, Value::String(body)) => lines(text, body),
+        match (Shown, &Result["Content"]) {
+            (Some(Body), _) => Lines(Text, &Body),
+            (None, Value::String(Body)) => Lines(Text, Body),
             (None, Value::Null) => {}
-            (None, content) => record(text, content),
+            (None, Content) => Record(Text, Content),
         }
         Ok(())
     }
     /// Each passage under its document.
-    fn passages(&self, text: &mut Text, passages: &[Value]) {
-        for passage in passages {
-            let place = |name: &str| passage[name].as_str().filter(|value| !value.is_empty());
-            let title = place("title").or(place("location")).unwrap_or("—");
-            let mut head = vec![shown(format!("{INDENT}{INDENT}{title}"), Role::Plain)];
-            let source = place("url")
-                .or(place("location"))
-                .filter(|source| *source != title);
-            if let Some(source) = source {
-                head.push(shown(format!(" · {source}"), Role::Dim));
+    fn Passages(&self, Text: &mut Text, Passages: &[Value]) {
+        for Passage in Passages {
+            let Place = |Name: &str| Passage[Name].as_str().filter(|Value| !Value.is_empty());
+            let Title = Place("Title").or(Place("Location")).unwrap_or("—");
+            let mut Head = vec![Shown(
+                format!("{IndentText}{IndentText}{Title}"),
+                Role::Plain,
+            )];
+            let Source = Place("Url")
+                .or(Place("Location"))
+                .filter(|Source| *Source != Title);
+            if let Some(Source) = Source {
+                Head.push(Shown(format!(" · {Source}"), Role::Dim));
             }
-            if let Some(score) = passage["score"].as_f64() {
-                head.push(shown(format!(" · {score:.2}"), Role::Dim));
+            if let Some(Score) = Passage["Score"].as_f64() {
+                Head.push(Shown(format!(" · {Score:.2}"), Role::Dim));
             }
-            text.row(head);
-            let words = optionalText(passage, "text")
+            Text.Row(Head);
+            let Words = OptionalText(Passage, "Text")
                 .split_whitespace()
                 .collect::<Vec<_>>()
                 .join(" ");
             // Wrapped lines of a passage keep its indent.
-            let indent = || vec![shown(format!("{INDENT}{INDENT}{INDENT}"), Role::Dim)];
-            text.prefixed(
-                indent(),
-                indent(),
-                vec![shown(clipped(&words, PASSAGE), Role::Dim)],
+            let Indent = || {
+                vec![Shown(
+                    format!("{IndentText}{IndentText}{IndentText}"),
+                    Role::Dim,
+                )]
+            };
+            Text.Prefixed(
+                Indent(),
+                Indent(),
+                vec![Shown(Clipped(&Words, PassageCharacters), Role::Dim)],
             );
         }
     }
 }
 /// The passages a search of a knowledge base found.
-fn passages(result: &Value) -> Option<&Vec<Value>> {
-    let content = &result["content"];
-    content["base"].as_str()?;
-    content["passages"].as_array()
+fn Passages(Result: &Value) -> Option<&Vec<Value>> {
+    let Content = &Result["Content"];
+    Content["Base"].as_str()?;
+    Content["Passages"].as_array()
 }
-fn array(value: &Value) -> impl Iterator<Item = &Value> {
-    value.as_array().into_iter().flatten()
+fn Array(Value: &Value) -> impl Iterator<Item = &Value> {
+    Value.as_array().into_iter().flatten()
 }
 /// The record a call keeps beside what it made.
-fn isRecord(artifact: &Value) -> bool {
-    artifact["mediaType"] == "application/json"
+fn IsRecord(Artifact: &Value) -> bool {
+    Artifact["MediaType"] == "application/json"
 }
 /// The pictures and files of one turn. They stand under its last words.
 pub(super) struct Made<'a> {
-    web: Option<&'a str>,
-    session: &'a str,
-    artifacts: Vec<&'a Value>,
+    Web: Option<&'a str>,
+    Session: &'a str,
+    Artifacts: Vec<&'a Value>,
 }
 impl<'a> Made<'a> {
     /// What the Session of a snapshot makes, linked to the console at `web`.
-    pub(super) fn of(snapshot: &'a Value, web: Option<&'a str>) -> Self {
+    pub(super) fn Of(Snapshot: &'a Value, Web: Option<&'a str>) -> Self {
         Self {
-            web,
-            session: optionalText(&snapshot["session"], "id"),
-            artifacts: Vec::new(),
+            Web,
+            Session: OptionalText(&Snapshot["Session"], "Id"),
+            Artifacts: Vec::new(),
         }
     }
     /// Adds what a message made.
-    pub(super) fn add(&mut self, message: &'a Value) {
-        for block in array(&message["blocks"]) {
-            let results = array(&block["toolResult"]["artifacts"]);
-            for value in results.chain(block.get("artifact").filter(|value| value.is_object())) {
-                if !isRecord(value)
+    pub(super) fn Add(&mut self, Message: &'a Value) {
+        for Block in Array(&Message["Blocks"]) {
+            let Results = Array(&Block["ToolResult"]["Artifacts"]);
+            for Value in Results.chain(Block.get("Artifact").filter(|Value| Value.is_object())) {
+                if !IsRecord(Value)
                     && self
-                        .artifacts
+                        .Artifacts
                         .iter()
-                        .all(|known| known["id"] != value["id"])
+                        .all(|Known| Known["Id"] != Value["Id"])
                 {
-                    self.artifacts.push(value);
+                    self.Artifacts.push(Value);
                 }
             }
         }
     }
     /// Shows them, and begins the next turn.
-    pub(super) fn show(&mut self, text: &mut Text) {
-        if !self.artifacts.is_empty() && text.rows.last().is_some_and(|row| !row.is_empty()) {
-            text.blank();
+    pub(super) fn Show(&mut self, Text: &mut Text) {
+        if !self.Artifacts.is_empty() && Text.Rows.last().is_some_and(|Row| !Row.is_empty()) {
+            Text.Blank();
         }
-        for value in self.artifacts.drain(..) {
-            artifact(text, value);
-            if let Some(web) = self.web
-                && optionalText(value, "mediaType").starts_with("image/")
+        for Value in self.Artifacts.drain(..) {
+            Artifact(Text, Value);
+            if let Some(Web) = self.Web
+                && OptionalText(Value, "MediaType").starts_with("image/")
             {
-                let address = format!(
-                    "{INDENT}{}/?session={}&artifact={}",
-                    web.trim_end_matches('/'),
-                    self.session,
-                    optionalText(value, "id")
+                let Address = format!(
+                    "{IndentText}{}/?session={}&artifact={}",
+                    Web.trim_end_matches('/'),
+                    self.Session,
+                    OptionalText(Value, "Id")
                 );
-                text.row(vec![shown(address, Role::Accent)]);
+                Text.Row(vec![Shown(Address, Role::Accent)]);
             }
         }
     }
 }
 /// The row of something a tool made, with the identifier that saves it.
-pub(super) fn artifact(text: &mut Text, artifact: &Value) {
-    let kind = optionalText(artifact, "mediaType");
-    let kind = kind.rsplit_once('/').map_or(kind, |(_, kind)| kind);
-    let mut description = format!("{INDENT}{}", kind.to_uppercase());
-    let metadata = &artifact["metadata"];
-    let size = if metadata["format"]["width"].is_null() {
-        metadata
+pub(super) fn Artifact(Text: &mut Text, Artifact: &Value) {
+    let Kind = OptionalText(Artifact, "MediaType");
+    let Kind = Kind.rsplit_once('/').map_or(Kind, |(_, Kind)| Kind);
+    let mut Description = format!("{IndentText}{}", Kind.to_uppercase());
+    let Metadata = &Artifact["Metadata"];
+    let Size = if Metadata["Format"]["Width"].is_null() {
+        Metadata
     } else {
-        &metadata["format"]
+        &Metadata["Format"]
     };
-    if let (Some(width), Some(height)) = (size["width"].as_u64(), size["height"].as_u64()) {
-        description.push_str(&format!(" · {width}×{height}"));
+    if let (Some(Width), Some(Height)) = (Size["Width"].as_u64(), Size["Height"].as_u64()) {
+        Description.push_str(&format!(" · {Width}×{Height}"));
     }
-    description.push_str(&format!(" · {}", optionalText(artifact, "id")));
-    text.row(vec![shown(description, Role::Dim)]);
+    Description.push_str(&format!(" · {}", OptionalText(Artifact, "Id")));
+    Text.Row(vec![Shown(Description, Role::Dim)]);
 }
 /// The row of a file a person attached to a message: its type, dimensions or
 /// length, size and the identifier that saves it.
-pub(super) fn attachment(text: &mut Text, artifact: &Value, locale: &Locale) {
-    let kind = optionalText(artifact, "mediaType");
-    let kind = kind.rsplit_once('/').map_or(kind, |(_, kind)| kind);
-    let metadata = &artifact["metadata"];
-    let mut parts = vec![kind.to_uppercase()];
-    if let (Some(width), Some(height)) = (metadata["width"].as_u64(), metadata["height"].as_u64()) {
-        parts.push(format!("{width}×{height}"));
+pub(super) fn Attachment(Text: &mut Text, Artifact: &Value, Locale: &Locale) {
+    let Kind = OptionalText(Artifact, "MediaType");
+    let Kind = Kind.rsplit_once('/').map_or(Kind, |(_, Kind)| Kind);
+    let Metadata = &Artifact["Metadata"];
+    let mut Parts = vec![Kind.to_uppercase()];
+    if let (Some(Width), Some(Height)) = (Metadata["Width"].as_u64(), Metadata["Height"].as_u64()) {
+        Parts.push(format!("{Width}×{Height}"));
     }
-    if let Some(duration) = metadata["durationMs"].as_u64() {
-        let seconds = (duration + 500) / 1000;
-        parts.push(format!("{}:{:02}", seconds / 60, seconds % 60));
+    if let Some(Duration) = Metadata["DurationMs"].as_u64() {
+        let Seconds = (Duration + 500) / 1000;
+        Parts.push(format!("{}:{:02}", Seconds / 60, Seconds % 60));
     }
-    if let Ok(bytes) = optionalText(artifact, "size").parse::<u64>() {
-        parts.push(byteSize(bytes));
+    if let Ok(Bytes) = OptionalText(Artifact, "Size").parse::<u64>() {
+        Parts.push(ByteSize(Bytes));
     }
-    parts.push(optionalText(artifact, "id").to_owned());
-    text.row(vec![shown(
+    Parts.push(OptionalText(Artifact, "Id").to_owned());
+    Text.Row(vec![Shown(
         format!(
-            "{INDENT}{} {}",
-            locale.t(M::MessageAttachment),
-            parts.join(" · ")
+            "{IndentText}{} {}",
+            Locale.T(M::MessageAttachment),
+            Parts.join(" · ")
         ),
         Role::Dim,
     )]);
 }
-fn byteSize(bytes: u64) -> String {
-    match bytes {
-        0..1024 => format!("{bytes} B"),
-        1024..1_048_576 => format!("{} KB", (bytes + 512) / 1024),
-        _ => format!("{:.1} MB", bytes as f64 / 1_048_576.0),
+fn ByteSize(Bytes: u64) -> String {
+    match Bytes {
+        0..1024 => format!("{Bytes} B"),
+        1024..1_048_576 => format!("{} KB", (Bytes + 512) / 1024),
+        _ => format!("{:.1} MB", Bytes as f64 / 1_048_576.0),
     }
 }
 /// The name a provider tool is shown under.
-fn nativeToolLabel(tool: &str, locale: &Locale) -> String {
-    locale.t(match tool {
+fn NativeToolLabel(Tool: &str, Locale: &Locale) -> String {
+    Locale.T(match Tool {
         "web_search" | "googleSearch" | "deepseek_web_search" => M::NativeToolWebSearch,
         "web_fetch" | "urlContext" | "deepseek_read_url" => M::NativeToolWebFetch,
         "file_search" => M::NativeToolFileSearch,
-        "code_execution" | "codeExecution" | "code_interpreter" => M::NativeToolCodeExecution,
-        other => return other.to_owned(),
+        "code_execution" | "CodeExecution" | "code_interpreter" => M::NativeToolCodeExecution,
+        Other => return Other.to_owned(),
     })
 }
 /// The rows of a call the provider ran: the tool and its input. The details
 /// add the sources and the first rows of its output.
-pub(super) fn native(text: &mut Text, activity: &Value, locale: &Locale, details: bool) {
-    let mut head = vec![
-        span(format!("{INDENT}◆ "), Role::Accent),
-        shown(
-            nativeToolLabel(optionalText(activity, "tool"), locale),
+pub(super) fn Native(Text: &mut Text, Activity: &Value, Locale: &Locale, Details: bool) {
+    let mut Head = vec![
+        Span(format!("{IndentText}◆ "), Role::Accent),
+        Shown(
+            NativeToolLabel(OptionalText(Activity, "Tool"), Locale),
             Role::Plain,
         ),
     ];
-    if let Some(input) = optionalText(activity, "input").lines().next() {
-        head.push(shown(format!(" {}", short(input)), Role::Dim));
+    if let Some(Input) = OptionalText(Activity, "Input").lines().next() {
+        Head.push(Shown(format!(" {}", Short(Input)), Role::Dim));
     }
-    let sources: Vec<&Value> = array(&activity["sources"]).collect();
-    if !sources.is_empty() {
-        head.push(shown(
-            format!(" · {} {}", locale.t(M::NativeToolSources), sources.len()),
+    let Sources: Vec<&Value> = Array(&Activity["Sources"]).collect();
+    if !Sources.is_empty() {
+        Head.push(Shown(
+            format!(" · {} {}", Locale.T(M::NativeToolSources), Sources.len()),
             Role::Dim,
         ));
     }
-    if activity["status"] == "failed" {
-        head.push(shown(
-            format!(" · {}", locale.t(M::NativeToolFailed)),
+    if Activity["Status"] == "Failed" {
+        Head.push(Shown(
+            format!(" · {}", Locale.T(M::NativeToolFailed)),
             Role::Bad,
         ));
     }
-    text.row(head);
-    if !details {
+    Text.Row(Head);
+    if !Details {
         return;
     }
-    let mut body: Vec<String> = sources
+    let mut Body: Vec<String> = Sources
         .iter()
-        .map(|source| {
-            let title = optionalText(source, "title");
-            let url = optionalText(source, "url");
-            if title.is_empty() {
-                url.to_owned()
+        .map(|Source| {
+            let Title = OptionalText(Source, "Title");
+            let Url = OptionalText(Source, "Url");
+            if Title.is_empty() {
+                Url.to_owned()
             } else {
-                format!("{title} · {url}")
+                format!("{Title} · {Url}")
             }
         })
         .collect();
-    body.extend(optionalText(activity, "output").lines().map(String::from));
-    lines(text, &body.join("\n"));
+    Body.extend(OptionalText(Activity, "Output").lines().map(String::from));
+    Lines(Text, &Body.join("\n"));
 }
-fn lines(text: &mut Text, body: &str) {
-    if body.is_empty() {
+fn Lines(Text: &mut Text, Body: &str) {
+    if Body.is_empty() {
         return;
     }
-    let rows: Vec<&str> = body.split('\n').collect();
-    for line in rows.iter().take(DETAIL_ROWS) {
-        text.row(vec![shown(
-            format!("{INDENT}{INDENT}{}", line.trim_end_matches('\r')),
+    let Rows: Vec<&str> = Body.split('\n').collect();
+    for Line in Rows.iter().take(DetailRows) {
+        Text.Row(vec![Shown(
+            format!("{IndentText}{IndentText}{}", Line.trim_end_matches('\r')),
             Role::Dim,
         )]);
     }
-    rest(text, rows.len());
+    Rest(Text, Rows.len());
 }
-fn record(text: &mut Text, value: &Value) {
-    let rows = crate::Present::record(value).rows;
-    let total = rows.len();
-    for row in rows.into_iter().take(DETAIL_ROWS) {
-        let mut indented = vec![shown(format!("{INDENT}{INDENT}"), Role::Dim)];
-        indented.extend(row.into_iter().map(|mut span| {
-            span.role = Role::Dim;
-            span
+fn Record(Text: &mut Text, Value: &Value) {
+    let Rows = crate::Present::Record(Value).Rows;
+    let Total = Rows.len();
+    for Row in Rows.into_iter().take(DetailRows) {
+        let mut Indented = vec![Shown(format!("{IndentText}{IndentText}"), Role::Dim)];
+        Indented.extend(Row.into_iter().map(|mut Span| {
+            Span.Role = Role::Dim;
+            Span
         }));
-        text.row(indented);
+        Text.Row(Indented);
     }
-    rest(text, total);
+    Rest(Text, Total);
 }
 /// How many rows the details leave out.
-fn rest(text: &mut Text, total: usize) {
-    if total > DETAIL_ROWS {
-        text.row(vec![shown(
-            format!("{INDENT}{INDENT}… +{}", total - DETAIL_ROWS),
+fn Rest(Text: &mut Text, Total: usize) {
+    if Total > DetailRows {
+        Text.Row(vec![Shown(
+            format!("{IndentText}{IndentText}… +{}", Total - DetailRows),
             Role::Dim,
         )]);
     }
 }
-fn exitCode(result: &Value) -> Option<i64> {
-    result["receipt"]["command"]["exitCode"].as_i64()
+fn ExitCode(Result: &Value) -> Option<i64> {
+    Result["Receipt"]["Command"]["ExitCode"].as_i64()
 }
-fn failed(result: &Value) -> bool {
-    result["isError"] == true || exitCode(result).is_some_and(|code| code != 0)
+fn Failed(Result: &Value) -> bool {
+    Result["IsError"] == true || ExitCode(Result).is_some_and(|Code| Code != 0)
 }
-fn diff(result: &Value) -> Option<&str> {
-    result["receipt"]["fileChange"]["preview"]["fileChange"]["diff"].as_str()
+fn Diff(Result: &Value) -> Option<&str> {
+    Result["Receipt"]["FileChange"]["Preview"]["FileChange"]["Diff"].as_str()
 }
 /// How a call ended, in the words that fit on its row.
-fn outcome(result: &Value, locale: &Locale) -> Option<crate::Present::Span> {
-    let text = if let Some(diff) = diff(result) {
-        let changed = |sign: &str, heading: &str| {
-            diff.lines()
-                .filter(|line| line.starts_with(sign) && !line.starts_with(heading))
+fn Outcome(Result: &Value, Locale: &Locale) -> Option<crate::Present::Span> {
+    let Text = if let Some(Diff) = Diff(Result) {
+        let Changed = |Sign: &str, Heading: &str| {
+            Diff.lines()
+                .filter(|Line| Line.starts_with(Sign) && !Line.starts_with(Heading))
                 .count()
         };
-        format!("+{} -{}", changed("+", "+++ "), changed("-", "--- "))
-    } else if let Some(passages) = passages(result) {
-        locale.t(M::KnowledgeFound {
-            base: optionalText(&result["content"], "base"),
-            count: passages.len() as u64,
+        format!("+{} -{}", Changed("+", "+++ "), Changed("-", "--- "))
+    } else if let Some(Passages) = Passages(Result) {
+        Locale.T(M::KnowledgeFound {
+            Base: OptionalText(&Result["Content"], "Base"),
+            Count: Passages.len() as u64,
         })
     } else {
-        let code = exitCode(result).filter(|code| *code != 0)?;
-        format!("{} {code}", locale.t(M::CommandExit))
+        let Code = ExitCode(Result).filter(|Code| *Code != 0)?;
+        format!("{} {Code}", Locale.T(M::CommandExit))
     };
-    Some(shown(format!(" · {text}"), Role::Dim))
+    Some(Shown(format!(" · {Text}"), Role::Dim))
 }
 /// One line saying why a call failed.
-fn reason(result: &Value) -> Option<String> {
-    let content = &result["content"];
-    let error = &content["error"];
+fn Reason(Result: &Value) -> Option<String> {
+    let Content = &Result["Content"];
+    let Error = &Content["Error"];
     [
-        error["message"].as_str(),
-        error["code"].as_str(),
-        result["receipt"]["command"]["stderr"].as_str(),
-        content["content"][0]["text"].as_str(),
-        content["text"].as_str(),
-        content.as_str(),
+        Error["Message"].as_str(),
+        Error["Code"].as_str(),
+        Result["Receipt"]["Command"]["Stderr"].as_str(),
+        Content["Content"][0]["Text"].as_str(),
+        Content["Text"].as_str(),
+        Content.as_str(),
     ]
     .into_iter()
     .flatten()
-    .find_map(|text| text.lines().find(|line| !line.trim().is_empty()))
-    .map(short)
+    .find_map(|Text| Text.lines().find(|Line| !Line.trim().is_empty()))
+    .map(Short)
 }
-fn short(text: &str) -> String {
-    clipped(
-        &text.split_whitespace().collect::<Vec<_>>().join(" "),
-        SUBJECT,
+fn Short(Text: &str) -> String {
+    Clipped(
+        &Text.split_whitespace().collect::<Vec<_>>().join(" "),
+        SubjectCharacters,
     )
 }
-fn clipped(text: &str, characters: usize) -> String {
-    match text.char_indices().nth(characters) {
-        Some((end, _)) => format!("{}…", &text[..end]),
-        None => text.into(),
+fn Clipped(Text: &str, Characters: usize) -> String {
+    match Text.char_indices().nth(Characters) {
+        Some((End, _)) => format!("{}…", &Text[..End]),
+        None => Text.into(),
     }
 }
 /// One line naming what a call works on, such as the file it reads or the
 /// command it runs.
-fn subject(arguments: &Value) -> Option<String> {
-    let fields = arguments.as_object()?;
-    let filled = |name: &str| {
-        fields
-            .get(name)
+fn Subject(Arguments: &Value) -> Option<String> {
+    let Fields = Arguments.as_object()?;
+    let Filled = |Name: &str| {
+        Fields
+            .get(Name)
             .and_then(Value::as_str)
-            .filter(|text| !text.trim().is_empty())
+            .filter(|Text| !Text.trim().is_empty())
     };
-    if let (Some(program), Some(list)) = (filled("program"), fields.get("arguments")) {
-        let words: Vec<&str> = array(list).filter_map(Value::as_str).collect();
-        return Some(short(&match words.as_slice() {
+    if let (Some(Program), Some(List)) = (Filled("Program"), Fields.get("Arguments")) {
+        let Words: Vec<&str> = Array(List).filter_map(Value::as_str).collect();
+        return Some(Short(&match Words.as_slice() {
             // A shell given a script: the script is what runs.
-            ["-c" | "-lc", script, ..] => (*script).to_owned(),
-            _ => format!("{program} {}", words.join(" ")),
+            ["-c" | "-lc", Script, ..] => (*Script).to_owned(),
+            _ => format!("{Program} {}", Words.join(" ")),
         }));
     }
-    if let Some(text) = SUBJECTS.iter().find_map(|name| filled(name)) {
-        return Some(short(text));
+    if let Some(Text) = Subjects.iter().find_map(|Name| Filled(Name)) {
+        return Some(Short(Text));
     }
     // A call of a capability, a Job or an Agent names it and wraps its input.
-    let named = ["binding", "agent", "kind"]
+    let Named = ["Binding", "Agent", "Kind"]
         .iter()
-        .find_map(|name| filled(name));
-    let inner = fields.get("input").and_then(subject);
-    match (named, inner) {
-        (Some(named), Some(inner)) => Some(format!("{named} · {inner}")),
-        (None, Some(inner)) => Some(inner),
-        (Some(named), None) => Some(short(named)),
-        (None, None) => fields
+        .find_map(|Name| Filled(Name));
+    let Inner = Fields.get("Input").and_then(Subject);
+    match (Named, Inner) {
+        (Some(Named), Some(Inner)) => Some(format!("{Named} · {Inner}")),
+        (None, Some(Inner)) => Some(Inner),
+        (Some(Named), None) => Some(Short(Named)),
+        (None, None) => Fields
             .values()
             .filter_map(Value::as_str)
-            .find(|text| !text.trim().is_empty())
-            .map(short),
+            .find(|Text| !Text.trim().is_empty())
+            .map(Short),
     }
 }
 
@@ -507,47 +518,47 @@ fn subject(arguments: &Value) -> Option<String> {
 mod Tests {
     use super::*;
     use serde_json::json;
-    fn drawn(details: bool) -> String {
-        let locale = Locale::new("en");
-        let tools = ToolCatalog::default();
-        let diff = "--- a/notes.txt\n+++ b/notes.txt\n@@ -1,2 +1,2 @@\n-old\n+new\n+more\n";
-        let blocks = [
-            json!({"toolCall":{"id":"1","name":"Write","arguments":{"content":"new","path":"notes.txt"}}}),
-            json!({"toolResult":{"callId":"1","name":"Write","isError":false,"content":{"sha256":"d1ge57"},"receipt":{"kind":"fileChange","fileChange":{"preview":{"fileChange":{"diff":diff}}}}}}),
-            json!({"toolCall":{"id":"2","name":"Exec","arguments":{"program":"bash","arguments":["-c","cat missing"]}}}),
-            json!({"toolResult":{"callId":"2","name":"Exec","isError":false,"content":{},"receipt":{"kind":"command","command":{"exitCode":1,"stdout":"","stderr":"cat: missing: No such file\n"}}}}),
-            json!({"toolCall":{"id":"3","name":"CallCapability","arguments":{"binding":"draw","input":{"prompt":"A brass sphere"}}}}),
-            json!({"toolResult":{"callId":"3","name":"CallCapability","isError":false,"content":{"model":"m"},"artifacts":[
-                {"id":"record","mediaType":"application/json"},
-                {"id":"picture","mediaType":"image/png","metadata":{"format":{"width":1024,"height":768}}}]}}),
-            json!({"toolCall":{"id":"4","name":"Read","arguments":{"path":"next.txt"}}}),
+    fn Drawn(Details: bool) -> String {
+        let Locale = Locale::New("en");
+        let Tools = ToolCatalog::default();
+        let Diff = "--- a/notes.txt\n+++ b/notes.txt\n@@ -1,2 +1,2 @@\n-old\n+new\n+more\n";
+        let Blocks = [
+            json!({"ToolCall":{"Id":"1","Name":"Write","Arguments":{"Content":"new","Path":"notes.txt"}}}),
+            json!({"ToolResult":{"CallId":"1","Name":"Write","IsError":false,"Content":{"Sha256":"d1ge57"},"Receipt":{"Kind":"FileChange","FileChange":{"Preview":{"FileChange":{"Diff":Diff}}}}}}),
+            json!({"ToolCall":{"Id":"2","Name":"Exec","Arguments":{"Program":"bash","Arguments":["-c","cat missing"]}}}),
+            json!({"ToolResult":{"CallId":"2","Name":"Exec","IsError":false,"Content":{},"Receipt":{"Kind":"Command","Command":{"ExitCode":1,"Stdout":"","Stderr":"cat: missing: No such file\n"}}}}),
+            json!({"ToolCall":{"Id":"3","Name":"CallCapability","Arguments":{"Binding":"draw","Input":{"Prompt":"A brass sphere"}}}}),
+            json!({"ToolResult":{"CallId":"3","Name":"CallCapability","IsError":false,"Content":{"Model":"m"},"Artifacts":[
+                {"Id":"record","MediaType":"application/json"},
+                {"Id":"picture","MediaType":"image/png","Metadata":{"Format":{"Width":1024,"Height":768}}}]}}),
+            json!({"ToolCall":{"Id":"4","Name":"Read","Arguments":{"Path":"next.txt"}}}),
         ];
-        let snapshot = json!({"session":{"id":"s"},"messages":[{"blocks":blocks}]});
-        let work = ToolWork::of(&snapshot, &locale, &tools, details);
-        let mut text = Text::default();
-        let mut made = Made::of(&snapshot, Some("https://host.test"));
-        made.add(&snapshot["messages"][0]);
-        for block in &blocks {
-            if block.get("toolCall").is_some() {
-                work.call(&mut text, &block["toolCall"]).unwrap();
+        let Snapshot = json!({"Session":{"Id":"s"},"Messages":[{"Blocks":Blocks}]});
+        let Work = ToolWork::Of(&Snapshot, &Locale, &Tools, Details);
+        let mut Text = Text::default();
+        let mut Made = Made::Of(&Snapshot, Some("https://host.test"));
+        Made.Add(&Snapshot["Messages"][0]);
+        for Block in &Blocks {
+            if Block.get("ToolCall").is_some() {
+                Work.Call(&mut Text, &Block["ToolCall"]).unwrap();
             } else {
-                work.result(&mut text, &block["toolResult"]).unwrap();
+                Work.Result(&mut Text, &Block["ToolResult"]).unwrap();
             }
         }
-        made.show(&mut text);
-        let rows = text.rows.iter();
-        rows.map(|row| {
-            row.iter()
-                .map(|span| span.text.as_str())
+        Made.Show(&mut Text);
+        let Rows = Text.Rows.iter();
+        Rows.map(|Row| {
+            Row.iter()
+                .map(|Span| Span.Text.as_str())
                 .collect::<String>()
         })
         .collect::<Vec<_>>()
         .join("\n")
     }
     #[test]
-    fn aCallIsOneRowWithHowItEnded() {
+    fn ACallIsOneRowWithHowItEnded() {
         assert_eq!(
-            drawn(false),
+            Drawn(false),
             [
                 "  ✓ Write notes.txt · +2 -1",
                 "  ✗ Exec cat missing · Exit code 1",
@@ -562,37 +573,37 @@ mod Tests {
         );
     }
     #[test]
-    fn theDetailsAddWhatWasChangedAndWritten() {
-        let text = drawn(true);
-        assert!(text.contains("\n    +more\n") && text.contains("\n    cat: missing"));
-        assert!(text.contains("JSON · record"));
-        assert!(!text.contains("d1ge57"));
+    fn TheDetailsAddWhatWasChangedAndWritten() {
+        let Text = Drawn(true);
+        assert!(Text.contains("\n    +more\n") && Text.contains("\n    cat: missing"));
+        assert!(Text.contains("JSON · record"));
+        assert!(!Text.contains("D1ge57"));
     }
     #[test]
-    fn aWrappedPassageKeepsItsIndent() {
-        let locale = Locale::new("en");
-        let tools = ToolCatalog::default();
-        let words = "word ".repeat(20);
-        let call =
-            json!({"id":"1","name":"KnowledgeSearch","arguments":{"base":"notes","query":"q"}});
-        let result = json!({"callId":"1","name":"KnowledgeSearch","isError":false,"content":{"base":"notes","passages":[
-            {"title":"Notes","location":"a.md","score":0.5,"text":words}]}});
-        let snapshot = json!({"session":{"id":"s"},"messages":[]});
-        let work = ToolWork::of(&snapshot, &locale, &tools, true);
-        let mut text = Text::default();
-        work.call(&mut text, &call).unwrap();
-        work.result(&mut text, &result).unwrap();
-        let rows: Vec<String> = text
-            .reflow(30)
+    fn AWrappedPassageKeepsItsIndent() {
+        let Locale = Locale::New("en");
+        let Tools = ToolCatalog::default();
+        let Words = "word ".repeat(20);
+        let Call =
+            json!({"Id":"1","Name":"KnowledgeSearch","Arguments":{"Base":"notes","Query":"q"}});
+        let Result = json!({"CallId":"1","Name":"KnowledgeSearch","IsError":false,"Content":{"Base":"notes","Passages":[
+            {"Title":"Notes","Location":"a.md","Score":0.5,"Text":Words}]}});
+        let Snapshot = json!({"Session":{"Id":"s"},"Messages":[]});
+        let Work = ToolWork::Of(&Snapshot, &Locale, &Tools, true);
+        let mut Text = Text::default();
+        Work.Call(&mut Text, &Call).unwrap();
+        Work.Result(&mut Text, &Result).unwrap();
+        let Rows: Vec<String> = Text
+            .Reflow(30)
             .iter()
-            .map(|row| row.iter().map(|span| span.text.as_str()).collect())
+            .map(|Row| Row.iter().map(|Span| Span.Text.as_str()).collect())
             .collect();
-        let passage = rows.iter().position(|row| row.contains("word")).unwrap();
-        assert!(rows.len() > passage + 1);
-        for row in &rows[passage..] {
+        let Passage = Rows.iter().position(|Row| Row.contains("Word")).unwrap();
+        assert!(Rows.len() > Passage + 1);
+        for Row in &Rows[Passage..] {
             assert!(
-                row.starts_with(&format!("{INDENT}{INDENT}{INDENT}word")),
-                "{row:?}"
+                Row.starts_with(&format!("{IndentText}{IndentText}{IndentText}word")),
+                "{Row:?}"
             );
         }
     }

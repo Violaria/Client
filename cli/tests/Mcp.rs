@@ -3,93 +3,93 @@ use ArmillaryCli::Ports::{ClientPort, Command, HostCommand};
 use ArmillaryCli::{Locale, Mcp, Messages::Message};
 use serde_json::json;
 #[test]
-fn mcpControlsPreviewsAndReceiptsHaveThreeLanguagePresentations() {
-    let fixtures: serde_json::Value = serde_json::from_str(include_str!(
+fn McpControlsPreviewsAndReceiptsHaveThreeLanguagePresentations() {
+    let Fixtures: serde_json::Value = serde_json::from_str(include_str!(
         "../../vendor/armillaryProtocolRust/fixtures.json"
     ))
     .unwrap();
-    let preview = fixtures
+    let Preview = Fixtures
         .as_array()
         .unwrap()
         .iter()
-        .find(|fixture| fixture["name"] == "MCP pinned effect preview")
-        .unwrap()["value"]
+        .find(|Fixture| Fixture["Name"] == "MCP pinned effect preview")
+        .unwrap()["Value"]
         .clone();
-    let receipt = fixtures
+    let Receipt = Fixtures
         .as_array()
         .unwrap()
         .iter()
-        .find(|fixture| fixture["name"] == "MCP confirmed effect receipt")
-        .unwrap()["value"]
+        .find(|Fixture| Fixture["Name"] == "MCP confirmed effect receipt")
+        .unwrap()["Value"]
         .clone();
-    for language in ["en", "zh-Hans", "la"] {
-        let locale = Locale::new(language);
-        let mut command = Mcp::cli(&locale);
-        let help = command.render_long_help().to_string();
-        assert!(help.contains(&locale.t(Message::McpHelp)));
+    for Language in ["en", "zh-Hans", "la"] {
+        let Locale = Locale::New(Language);
+        let mut Command = Mcp::Cli(&Locale);
+        let Help = Command.render_long_help().to_string();
+        assert!(Help.contains(&Locale.T(Message::McpHelp)));
         assert!(
-            command
-                .try_get_matches_from(["mcp", "probe", "configured"])
+            Command
+                .try_get_matches_from(["Mcp", "Probe", "Configured"])
                 .is_ok()
         );
         assert!(
-            Mcp::format(&json!({"items":[]}), &locale)
+            Mcp::Format(&json!({"Items":[]}), &Locale)
                 .unwrap()
-                .contains(&locale.t(Message::McpEmpty))
+                .contains(&Locale.T(Message::McpEmpty))
         );
         assert!(
-            ArmillaryCli::Effects::preview(&preview, &locale)
+            ArmillaryCli::Effects::Preview(&Preview, &Locale)
                 .unwrap()
                 .unwrap()
-                .contains(&locale.t(Message::McpPreview))
+                .contains(&Locale.T(Message::McpPreview))
         );
         assert!(
-            ArmillaryCli::Effects::receipt(&receipt, &locale)
+            ArmillaryCli::Effects::Receipt(&Receipt, &Locale)
                 .unwrap()
                 .unwrap()
-                .contains(&locale.t(Message::McpReceipt))
+                .contains(&Locale.T(Message::McpReceipt))
         );
     }
 }
 #[cfg(feature = "embedded")]
 #[tokio::test]
-async fn embeddedPortExposesSharedMcpObservationAndProbeErrors() {
-    let root = tempfile::tempdir().unwrap();
-    let host=ArmillaryHost::Host::open(serde_json::from_value(json!({"dataDir":root.path().join("data"),"workspaces":{"work":root.path()},"mcpServers":[{"id":"offline","protocolVersion":"2025-11-25","transport":{"kind":"streamableHttp","endpoint":"http://127.0.0.1:1/mcp"},"workspaces":["work"],"timeoutSeconds":1,"maxConnections":1,"tools":[]}]})).unwrap(), ArmillaryHost::HostExtensions::default()).await.unwrap();
-    let port = ClientPort::Embedded(host.clone());
+async fn EmbeddedPortExposesSharedMcpObservationAndProbeErrors() {
+    let Root = tempfile::tempdir().unwrap();
+    let Host=ArmillaryHost::Host::Open(serde_json::from_value(json!({"DataDir":Root.path().join("data"),"Workspaces":{"work":Root.path()},"McpServers":[{"Id":"offline","ProtocolVersion":"2025-11-25","Transport":{"Kind":"StreamableHttp","Endpoint":"http://127.0.0.1:1/mcp"},"Workspaces":["work"],"TimeoutSeconds":1,"MaxConnections":1,"Tools":[]}]})).unwrap(), ArmillaryHost::HostExtensions::default()).await.unwrap();
+    let Port = ClientPort::Embedded(Host.clone());
     assert!(
-        port.discover()
+        Port.Discover()
             .await
             .unwrap()
-            .features
-            .contains(&"mcpTools".into())
+            .Features
+            .contains(&"McpTools".into())
     );
-    let list = port
-        .request(Command::Host(HostCommand::McpConnections))
+    let List = Port
+        .Request(Command::Host(HostCommand::McpConnections))
         .await
         .unwrap();
-    Mcp::validate(&list).unwrap();
-    assert_eq!(list["items"][0]["id"], "offline");
-    assert!(list["items"][0].get("endpoint").is_none());
+    Mcp::Validate(&List).unwrap();
+    assert_eq!(List["Items"][0]["Id"], "Offline");
+    assert!(List["Items"][0].get("Endpoint").is_none());
     assert_eq!(
-        port.request(Command::Host(HostCommand::ProbeMcp("unknown".into())))
+        Port.Request(Command::Host(HostCommand::ProbeMcp("Unknown".into())))
             .await
             .unwrap_err()
-            .code,
-        "mcp.unknown"
+            .Code,
+        "Mcp.Unknown"
     );
     assert_eq!(
-        port.request(Command::Host(HostCommand::ProbeMcp("offline".into())))
+        Port.Request(Command::Host(HostCommand::ProbeMcp("Offline".into())))
             .await
             .unwrap_err()
-            .code,
-        "mcp.transport"
+            .Code,
+        "Mcp.Transport"
     );
     assert!(
-        host.sessions(&ArmillaryHost::Caller::LocalOwner)
+        Host.Sessions(&ArmillaryHost::Caller::LocalOwner)
             .await
             .unwrap()
             .is_empty()
     );
-    port.shutdown().await;
+    Port.Shutdown().await;
 }

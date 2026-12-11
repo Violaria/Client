@@ -1,156 +1,157 @@
 use super::*;
-use crate::Candidates::{CandidateMutation, CandidateSubmission, TerminalAction, directory};
+use crate::Candidates::{CandidateMutation, CandidateSubmission, Directory, TerminalAction};
 use crate::Ports::CandidateCommand;
 
 impl App {
-    pub(super) fn candidatePending(&self, session: &str) -> Result<bool> {
+    pub(super) fn CandidatePending(&self, Session: &str) -> Result<bool> {
         Ok(
-            CandidateSubmission::open(&directory()?, &self.scope, session)?
-                .pending()?
+            CandidateSubmission::Open(&Directory()?, &self.Scope, Session)?
+                .Pending()?
                 .is_some(),
         )
     }
-    pub(super) fn refreshCandidates(&mut self) {
-        if self.busy() || !matches!(self.dialog, Dialog::Candidates) {
+    pub(super) fn RefreshCandidates(&mut self) {
+        if self.Busy() || !matches!(self.Dialog, Dialog::Candidates) {
             return;
         }
-        if let (Some(session), Some(query)) = (self.session.clone(), self.candidateQuery.clone()) {
-            match self.candidatePending(&session) {
+        if let (Some(Session), Some(Query)) = (self.Session.clone(), self.CandidateQuery.clone()) {
+            match self.CandidatePending(&Session) {
                 Ok(false) => {}
                 // The view of a pending mutation stays until its submission settles.
                 Ok(true) => return,
-                Err(error) => {
-                    self.report(error);
+                Err(Error) => {
+                    self.Report(Error);
                     return;
                 }
             }
-            self.spawn(
-                Request::Candidate(CandidateRequest::Listed(session, self.candidateEpoch)),
-                Command::Candidate(query),
+            self.Spawn(
+                Request::Candidate(CandidateRequest::Listed(Session, self.CandidateEpoch)),
+                Command::Candidate(Query),
             );
         }
     }
-    pub(super) fn mutateCandidate(&mut self, mutation: Option<CandidateMutation>) -> Result<()> {
-        let session = self
-            .session
+    pub(super) fn MutateCandidate(&mut self, Mutation: Option<CandidateMutation>) -> Result<()> {
+        let Session = self
+            .Session
             .clone()
-            .ok_or_else(|| Failure::new("argument.session", "Select a Session"))?;
-        self.persist()?;
-        let submission = CandidateSubmission::open(&directory()?, &self.scope, &session)?;
-        let original = mutation.as_ref().map(|_| self.editor.buffer.text.clone());
-        let pending = if let Some(mutation) = mutation {
-            submission.prepare(mutation, None)?
+            .ok_or_else(|| Failure::New("Argument.Session", "Select a Session"))?;
+        self.Persist()?;
+        let Submission = CandidateSubmission::Open(&Directory()?, &self.Scope, &Session)?;
+        let Original = Mutation.as_ref().map(|_| self.Editor.Buffer.Text.clone());
+        let Pending = if let Some(Mutation) = Mutation {
+            Submission.Prepare(Mutation, None)?
         } else {
-            submission
-                .pending()?
-                .ok_or_else(|| Failure::new("submission.empty", "No pending candidate operation"))?
+            Submission
+                .Pending()?
+                .ok_or_else(|| Failure::New("Submission.Empty", "No pending candidate operation"))?
         };
-        let attempt = match &pending.request {
-            CandidateMutation::Choose { attempt, .. } => attempt.clone(),
-            CandidateMutation::Recover { request, .. } => request.attemptId.clone(),
+        let Attempt = match &Pending.Request {
+            CandidateMutation::Choose { Attempt, .. } => Attempt.clone(),
+            CandidateMutation::Recover { Request, .. } => Request.AttemptId.clone(),
         };
-        self.candidateEpoch = self.candidateEpoch.wrapping_add(1);
-        let epoch = self.candidateEpoch;
-        self.candidateQuery = Some(CandidateCommand::Get {
-            session: session.clone(),
-            attempt,
+        self.CandidateEpoch = self.CandidateEpoch.wrapping_add(1);
+        let Epoch = self.CandidateEpoch;
+        self.CandidateQuery = Some(CandidateCommand::Get {
+            Session: Session.clone(),
+            Attempt,
         });
-        self.candidateView =
-            Some(json!({"mutation":pending.request,"key":pending.key,"attempts":pending.attempts}));
-        self.dialog = Dialog::Candidates;
-        self.dialogScroll = 0;
-        self.pending = true;
-        let client = self.client.clone();
-        self.jobs.spawn(async move {
+        self.CandidateView =
+            Some(json!({"Mutation":Pending.Request,"Key":Pending.Key,"Attempts":Pending.Attempts}));
+        self.Dialog = Dialog::Candidates;
+        self.DialogScroll = 0;
+        self.Pending = true;
+        let Client = self.Client.clone();
+        self.Jobs.spawn(async move {
             Reply {
-                request: Request::Candidate(CandidateRequest::Changed(session, original, epoch)),
-                result: submission.submit(&client, &pending).await,
+                Request: Request::Candidate(CandidateRequest::Changed(Session, Original, Epoch)),
+                Result: Submission.Submit(&Client, &Pending).await,
             }
         });
         Ok(())
     }
-    pub(super) fn candidateReply(
+    pub(super) fn CandidateReply(
         &mut self,
-        request: CandidateRequest,
-        result: Result<Value>,
+        Request: CandidateRequest,
+        Result: Result<Value>,
     ) -> Result<()> {
-        let (session, epoch, changed, original) = match request {
-            CandidateRequest::Listed(session, epoch) => (session, epoch, false, None),
-            CandidateRequest::Changed(session, original, epoch) => (session, epoch, true, original),
+        let (Session, Epoch, Changed, Original) = match Request {
+            CandidateRequest::Listed(Session, Epoch) => (Session, Epoch, false, None),
+            CandidateRequest::Changed(Session, Original, Epoch) => (Session, Epoch, true, Original),
         };
-        if self.session.as_deref() != Some(&session) {
+        if self.Session.as_deref() != Some(&Session) {
             return Ok(());
         }
-        if changed {
-            self.pending = self.candidatePending(&session)?
-                || self.agentPending(&session)?
-                || self.cronPending(&session)?
-                || self.inputPending(&session)?
-                || Submission::open(&stateDirectory()?, &self.scope, &session)?
-                    .pending()?
+        if Changed {
+            self.Pending = self.CandidatePending(&Session)?
+                || self.AgentPending(&Session)?
+                || self.CronPending(&Session)?
+                || self.InputPending(&Session)?
+                || Submission::Open(&StateDirectory()?, &self.Scope, &Session)?
+                    .Pending()?
                     .is_some();
-            if result.is_ok() {
-                if original.as_deref() == Some(self.editor.buffer.text.as_str()) {
-                    self.editor.replace(String::new());
-                    self.persist()?;
+            if Result.is_ok() {
+                if Original.as_deref() == Some(self.Editor.Buffer.Text.as_str()) {
+                    self.Editor.Replace(String::new());
+                    self.Persist()?;
                 }
-                self.spawn(
-                    Request::Snapshot(session.clone()),
-                    Command::Session(SessionCommand::Snapshot(session)),
+                self.Spawn(
+                    Request::Snapshot(Session.clone()),
+                    Command::Session(SessionCommand::Snapshot(Session)),
                 );
             }
         }
-        if epoch != self.candidateEpoch {
+        if Epoch != self.CandidateEpoch {
             return Ok(());
         }
-        let value = result?;
-        if matches!(self.dialog, Dialog::Candidates) {
-            if !changed || value.get("attemptId").is_some() {
-                self.candidateView = Some(value);
+        let Value = Result?;
+        if matches!(self.Dialog, Dialog::Candidates) {
+            if !Changed || Value.get("AttemptId").is_some() {
+                self.CandidateView = Some(Value);
             }
-            self.notice = self.locale.t(M::CandidateHelp);
+            self.Notice = self.Locale.T(M::CandidateHelp);
         }
         Ok(())
     }
-    pub(super) fn candidateTextCommand(&mut self, text: &str) -> Result<bool> {
-        let Some(action) = crate::Candidates::terminalAction(text, self.session.as_deref())? else {
+    pub(super) fn CandidateTextCommand(&mut self, Text: &str) -> Result<bool> {
+        let Some(Action) = crate::Candidates::ParseTerminalAction(Text, self.Session.as_deref())?
+        else {
             return Ok(false);
         };
-        match action {
-            TerminalAction::Mutate(mutation) => self.mutateCandidate(Some(mutation))?,
-            TerminalAction::Retry => self.mutateCandidate(None)?,
-            TerminalAction::Query(query) => {
-                let session = self.resetCandidatePanel();
-                self.candidateQuery = Some(query.clone());
-                self.spawn(
-                    Request::Candidate(CandidateRequest::Listed(session, self.candidateEpoch)),
-                    Command::Candidate(query),
+        match Action {
+            TerminalAction::Mutate(Mutation) => self.MutateCandidate(Some(Mutation))?,
+            TerminalAction::Retry => self.MutateCandidate(None)?,
+            TerminalAction::Query(Query) => {
+                let Session = self.ResetCandidatePanel();
+                self.CandidateQuery = Some(Query.clone());
+                self.Spawn(
+                    Request::Candidate(CandidateRequest::Listed(Session, self.CandidateEpoch)),
+                    Command::Candidate(Query),
                 );
-                self.consumeCommand(text)?;
+                self.ConsumeCommand(Text)?;
             }
             TerminalAction::Pending => {
-                let session = self.resetCandidatePanel();
-                let submission = CandidateSubmission::open(&directory()?, &self.scope, &session)?;
-                let pending = submission.pending()?.ok_or_else(|| {
-                    Failure::new("submission.empty", "No pending candidate operation")
+                let Session = self.ResetCandidatePanel();
+                let Submission = CandidateSubmission::Open(&Directory()?, &self.Scope, &Session)?;
+                let Pending = Submission.Pending()?.ok_or_else(|| {
+                    Failure::New("Submission.Empty", "No pending candidate operation")
                 })?;
-                self.candidateView = Some(
-                    json!({"mutation":pending.request,"key":pending.key,"attempts":pending.attempts}),
+                self.CandidateView = Some(
+                    json!({"Mutation":Pending.Request,"Key":Pending.Key,"Attempts":Pending.Attempts}),
                 );
-                self.consumeCommand(text)?;
+                self.ConsumeCommand(Text)?;
             }
         }
         Ok(true)
     }
     // Opens an empty candidate panel under a new epoch and returns the Session that
-    // `terminalAction` required before it produced the action.
-    fn resetCandidatePanel(&mut self) -> String {
-        self.candidateEpoch = self.candidateEpoch.wrapping_add(1);
-        self.dialog = Dialog::Candidates;
-        self.dialogScroll = 0;
-        self.candidateView = None;
-        self.candidateQuery = None;
-        self.session.clone().expect("Validated Session")
+    // `TerminalAction` required before it produced the action.
+    fn ResetCandidatePanel(&mut self) -> String {
+        self.CandidateEpoch = self.CandidateEpoch.wrapping_add(1);
+        self.Dialog = Dialog::Candidates;
+        self.DialogScroll = 0;
+        self.CandidateView = None;
+        self.CandidateQuery = None;
+        self.Session.clone().expect("Validated Session")
     }
 }
 
@@ -158,52 +159,52 @@ impl App {
 mod Tests {
     use super::*;
     #[tokio::test]
-    async fn staleCandidatePagesDoNotReplaceANewQueryOrSessionOrEditor() {
-        let root = tempfile::tempdir().unwrap();
-        let token = root.path().join("token");
-        crate::Durable::ReplaceFile(&token, b"fixture").unwrap();
-        let client = ClientPort::remote("http://127.0.0.1:1", &token)
+    async fn StaleCandidatePagesDoNotReplaceANewQueryOrSessionOrEditor() {
+        let Root = tempfile::tempdir().unwrap();
+        let Token = Root.path().join("token");
+        crate::Durable::ReplaceFile(&Token, b"Fixture").unwrap();
+        let Client = ClientPort::ConnectRemote("http://127.0.0.1:1", &Token)
             .await
             .unwrap();
-        let mut app = App::newIn(
-            client,
+        let mut App = App::NewIn(
+            Client,
             "en",
-            "fixture",
-            "fixture",
-            Keys::load(None).unwrap(),
-            root.path().join("drafts"),
+            "Fixture",
+            "Fixture",
+            Keys::Load(None).unwrap(),
+            Root.path().join("drafts"),
             None,
         )
         .unwrap();
-        app.session = Some("s".into());
-        app.dialog = Dialog::Candidates;
-        app.candidateEpoch = 2;
-        app.editor.insert("unsent user draft");
-        let before = app.editor.buffer.clone();
-        app.reply(Reply {
-            request: Request::Candidate(CandidateRequest::Listed("s".into(), 1)),
-            result: Ok(json!({"items":["old page"]})),
+        App.Session = Some("s".into());
+        App.Dialog = Dialog::Candidates;
+        App.CandidateEpoch = 2;
+        App.Editor.Insert("unsent user draft");
+        let Before = App.Editor.Buffer.clone();
+        App.Reply(Reply {
+            Request: Request::Candidate(CandidateRequest::Listed("s".into(), 1)),
+            Result: Ok(json!({"Items":["old page"]})),
         })
         .unwrap();
-        app.reply(Reply {
-            request: Request::Candidate(CandidateRequest::Listed("other".into(), 2)),
-            result: Ok(json!({"items":["foreign page"]})),
+        App.Reply(Reply {
+            Request: Request::Candidate(CandidateRequest::Listed("Other".into(), 2)),
+            Result: Ok(json!({"Items":["foreign page"]})),
         })
         .unwrap();
-        assert!(app.candidateView.is_none());
-        app.reply(Reply {
-            request: Request::Candidate(CandidateRequest::Listed("s".into(), 2)),
-            result: Ok(json!({"items":[]})),
+        assert!(App.CandidateView.is_none());
+        App.Reply(Reply {
+            Request: Request::Candidate(CandidateRequest::Listed("s".into(), 2)),
+            Result: Ok(json!({"Items":[]})),
         })
         .unwrap();
-        assert_eq!(app.candidateView, Some(json!({"items":[]})));
-        assert_eq!(app.editor.buffer, before);
-        app.dialog = Dialog::None;
-        app.reply(Reply {
-            request: Request::Candidate(CandidateRequest::Listed("s".into(), 2)),
-            result: Ok(json!({"items":["closed panel"]})),
+        assert_eq!(App.CandidateView, Some(json!({"Items":[]})));
+        assert_eq!(App.Editor.Buffer, Before);
+        App.Dialog = Dialog::None;
+        App.Reply(Reply {
+            Request: Request::Candidate(CandidateRequest::Listed("s".into(), 2)),
+            Result: Ok(json!({"Items":["closed panel"]})),
         })
         .unwrap();
-        assert_eq!(app.candidateView, Some(json!({"items":[]})));
+        assert_eq!(App.CandidateView, Some(json!({"Items":[]})));
     }
 }

@@ -1,213 +1,213 @@
 //! A response that lacks a field its schema requires is a protocol fault in
 //! every presentation; none of them shows an empty value in its place.
 use ArmillaryCli::{
-    Locale, Activity, Agents, Candidates, Composition, Context, Crons, Effects, Inputs, Mcp,
+    Activity, Agents, Candidates, Composition, Context, Crons, Effects, Inputs, Locale, Mcp,
     Skills, SourceMemory, Transport::Failure,
 };
 use serde_json::{Value, json};
 
 type Present = fn(&Value, &Locale) -> Result<String, Failure>;
 
-fn digest(character: &str) -> String {
-    character.repeat(64)
+fn Digest(Character: &str) -> String {
+    Character.repeat(64)
 }
-fn filePreview() -> Value {
-    json!({"kind":"fileChange","digest":digest("a"),"fileChange":{"path":"a.txt","operation":"write","beforeVersion":digest("b"),"beforeSha256":digest("b"),"afterSha256":digest("c"),"beforeSize":"0","afterSize":"1","diff":"+a"}})
+fn FilePreview() -> Value {
+    json!({"Kind":"FileChange","Digest":Digest("a"),"FileChange":{"Path":"a.txt","Operation":"write","BeforeVersion":Digest("b"),"BeforeSha256":Digest("b"),"AfterSha256":Digest("c"),"BeforeSize":"0","AfterSize":"1","Diff":"+a"}})
 }
-fn jobSummary() -> Value {
-    json!({"id":"job","sessionId":"s","runId":"r","callId":"c","kind":"exec","state":"running","createdAt":"now","updatedAt":"now","outputCursor":"0","outputTruncated":false,"cancelRequested":false})
+fn JobSummary() -> Value {
+    json!({"Id":"Job","SessionId":"s","RunId":"r","CallId":"c","Kind":"exec","State":"Running","CreatedAt":"now","UpdatedAt":"now","OutputCursor":"0","OutputTruncated":false,"CancelRequested":false})
 }
-fn waitingJob() -> Value {
-    json!({"id":"job","sessionId":"s","runId":"r","callId":"c","kind":"exec","state":"queued","createdAt":"now","updatedAt":"now","outputCursor":"0","outputTruncated":false,"cancelRequested":false,"admission":{"waitingFor":"workspace","since":"2026-12-04T10:05:30.120Z","holder":"job","holderJobId":"earlier"}})
+fn WaitingJob() -> Value {
+    json!({"Id":"Job","SessionId":"s","RunId":"r","CallId":"c","Kind":"exec","State":"Queued","CreatedAt":"now","UpdatedAt":"now","OutputCursor":"0","OutputTruncated":false,"CancelRequested":false,"Admission":{"WaitingFor":"Workspace","Since":"2026-12-04T10:05:30.120Z","Holder":"Job","HolderJobId":"earlier"}})
 }
-fn jobView() -> Value {
-    json!({"summary":jobSummary(),"preview":{"kind":"job","digest":digest("a"),"job":{"kind":"exec","executorDigest":"e","sideEffect":"none","input":{},"prepared":{},"timeoutSeconds":1,"outputLimitBytes":1}},"workflowSteps":[{"nodeId":"node","attempt":1,"state":"completed","input":{},"startedAt":"now","updatedAt":"now"}],"workflowWaits":[{"stepPath":"gate","kind":"signal","state":"waiting","deadlineUnixMs":1000}],"workflowIterations":[{"loopPath":"loop","iteration":0,"state":"completed","inputDigest":digest("a"),"updatedAt":"now"}]})
+fn JobView() -> Value {
+    json!({"Summary":JobSummary(),"Preview":{"Kind":"Job","Digest":Digest("a"),"Job":{"Kind":"exec","ExecutorDigest":"e","SideEffect":"None","Input":{},"Prepared":{},"TimeoutSeconds":1,"OutputLimitBytes":1}},"WorkflowSteps":[{"NodeId":"node","Attempt":1,"State":"Completed","Input":{},"StartedAt":"now","UpdatedAt":"now"}],"WorkflowWaits":[{"StepPath":"gate","Kind":"Signal","State":"Waiting","DeadlineUnixMs":1000}],"WorkflowIterations":[{"LoopPath":"Loop","Iteration":0,"State":"Completed","InputDigest":Digest("a"),"UpdatedAt":"now"}]})
 }
-fn approval() -> Value {
-    json!({"id":"approval","sessionId":"s","runId":"r","call":{"id":"call","name":"Write","arguments":{}},"status":"pending","preview":filePreview(),"workflow":{"jobId":"job","stepPath":"batch/0/agent","attempt":1}})
+fn Approval() -> Value {
+    json!({"Id":"Approval","SessionId":"s","RunId":"r","Call":{"Id":"Call","Name":"Write","Arguments":{}},"Status":"Pending","Preview":FilePreview(),"Workflow":{"JobId":"Job","StepPath":"batch/0/agent","Attempt":1}})
 }
-fn activityPage() -> Value {
-    json!({"items":[{"sequence":"1","id":"call","stepPath":"batch/0/agent","attempt":1,"kind":"tool","state":"waitingApproval","request":{},"startedAt":"now","updatedAt":"now","preview":filePreview(),"approval":approval()}],"nextCursor":"1","complete":true})
+fn ActivityPage() -> Value {
+    json!({"Items":[{"Sequence":"1","Id":"Call","StepPath":"batch/0/agent","Attempt":1,"Kind":"Tool","State":"WaitingApproval","Request":{},"StartedAt":"now","UpdatedAt":"now","Preview":FilePreview(),"Approval":Approval()}],"NextCursor":"1","Complete":true})
 }
-fn input() -> Value {
-    json!({"id":"input","sessionId":"s","request":{"input":"hello","priority":"next"},"state":"pending","createdAt":"now"})
+fn Input() -> Value {
+    json!({"Id":"Input","SessionId":"s","Request":{"Input":"hello","Priority":"Next"},"State":"Pending","CreatedAt":"now"})
 }
-fn cron() -> Value {
-    json!({"id":"cron","sessionId":"s","request":{"cron":"0 9 * * *","prompt":"report","timezone":"UTC"},"state":"scheduled","recurring":true,"durable":true,"fold":"first","expiresAtUnixMs":0,"createdAtUnixMs":0,"timezoneDatabaseVersion":"2026a"})
+fn Cron() -> Value {
+    json!({"Id":"Cron","SessionId":"s","Request":{"Cron":"0 9 * * *","Prompt":"report","Timezone":"UTC"},"State":"Scheduled","Recurring":true,"Durable":true,"Fold":"First","ExpiresAtUnixMs":0,"CreatedAtUnixMs":0,"TimezoneDatabaseVersion":"2026a"})
 }
-fn agent() -> Value {
-    json!({"identity":{"id":"agent","sessionId":"s","alias":"helper","definition":{"id":"helper","revision":1},"depth":1,"context":{},"createdAt":"now"},"execution":{"id":"execution","agentId":"agent","sessionId":"s","origin":{"kind":"user"},"state":"running","mode":"foreground","budget":{"maxOutputTokens":100,"maxTurns":4},"usage":{"turns":1,"ownTokens":1,"delegatedTokens":2,"reservedTokens":3},"createdAt":"now","deadlineAt":"later","updatedAt":"now"}})
+fn Agent() -> Value {
+    json!({"Identity":{"Id":"Agent","SessionId":"s","Alias":"helper","Definition":{"Id":"helper","Revision":1},"Depth":1,"Context":{},"CreatedAt":"now"},"Execution":{"Id":"Execution","AgentId":"Agent","SessionId":"s","Origin":{"Kind":"User"},"State":"Running","Mode":"Foreground","Budget":{"MaxOutputTokens":100,"MaxTurns":4},"Usage":{"Turns":1,"OwnTokens":1,"DelegatedTokens":2,"ReservedTokens":3},"CreatedAt":"now","DeadlineAt":"Later","UpdatedAt":"now"}})
 }
-fn selection() -> Value {
-    json!({"selection":{"sequence":1,"attemptId":"attempt","resultId":"result","resultDigest":digest("a"),"owner":{"kind":"run","sessionId":"s","runId":"r"},"policy":{"kind":"manual"}},"candidates":[{"id":"choice","index":0,"blocks":[]}],"outputTokens":1})
+fn Selection() -> Value {
+    json!({"Selection":{"Sequence":1,"AttemptId":"attempt","ResultId":"result","ResultDigest":Digest("a"),"Owner":{"Kind":"Run","SessionId":"s","RunId":"r"},"Policy":{"Kind":"Manual"}},"Candidates":[{"Id":"choice","Index":0,"Blocks":[]}],"OutputTokens":1})
 }
-fn generation() -> Value {
-    json!({"items":[{"id":"generation","space":{"authority":"local","spaceId":"notes"},"configurationDigest":digest("a"),"state":"ready","watermark":1,"sourceCount":2,"preparedSources":2,"chunkCount":3,"writtenChunks":3,"attempt":1,"leaseEpoch":1}]})
+fn Generation() -> Value {
+    json!({"Items":[{"Id":"generation","Space":{"Authority":"local","SpaceId":"notes"},"ConfigurationDigest":Digest("a"),"State":"Ready","Watermark":1,"SourceCount":2,"PreparedSources":2,"ChunkCount":3,"WrittenChunks":3,"Attempt":1,"LeaseEpoch":1}]})
 }
-fn sourceVersion() -> Value {
-    json!({"source":{"space":{"authority":"local","spaceId":"notes"},"sourceId":"note","revision":1},"state":"active","actor":"user","provenance":{},"mediaType":"text/plain","bytes":12})
+fn SourceVersion() -> Value {
+    json!({"Source":{"Space":{"Authority":"local","SpaceId":"notes"},"SourceId":"note","Revision":1},"State":"Active","Actor":"User","Provenance":{},"MediaType":"text/plain","Bytes":12})
 }
-fn skillSnapshot() -> Value {
-    json!({"configSnapshot":{"skillDefinitions":{"review":{"id":"review","revision":1,"description":"Review a change","content":"Review"}}}})
+fn SkillSnapshot() -> Value {
+    json!({"ConfigSnapshot":{"SkillDefinitions":{"review":{"Id":"Review","Revision":1,"Description":"Review a change","Content":"Review"}}}})
 }
-fn capabilities() -> Value {
-    json!({"sessionId":"s","bindings":{"search":{"binding":{"id":"binding","revision":1,"capability":{"id":"webSearch","revision":1},"instance":{"id":"instance","revision":1},"parameters":{},"timeoutSeconds":30,"maxOutputBytes":1024},"capability":{"id":"webSearch","version":"1","inputSchema":{},"outputSchema":{},"parametersSchema":{},"streaming":false,"sideEffect":"none","revision":1},"instance":{"id":"instance","revision":1,"driver":"braveWeb","endpoint":"https://search.invalid","resourceGroup":"default","maxConcurrency":1,"parameters":{}},"driverDigest":digest("d")}}})
+fn Capabilities() -> Value {
+    json!({"SessionId":"s","Bindings":{"Search":{"Binding":{"Id":"Binding","Revision":1,"Capability":{"Id":"WebSearch","Revision":1},"Instance":{"Id":"Instance","Revision":1},"Parameters":{},"TimeoutSeconds":30,"MaxOutputBytes":1024},"Capability":{"Id":"WebSearch","Version":"1","InputSchema":{},"OutputSchema":{},"ParametersSchema":{},"Streaming":false,"SideEffect":"None","Revision":1},"Instance":{"Id":"Instance","Revision":1,"Driver":"braveWeb","Endpoint":"https://search.invalid","ResourceGroup":"default","MaxConcurrency":1,"Parameters":{}},"DriverDigest":Digest("d")}}})
 }
 /// Each presentation with a value it accepts and the required fields whose
 /// absence it must refuse.
-fn cases() -> Vec<(&'static str, Present, Value, Vec<&'static str>)> {
+fn Cases() -> Vec<(&'static str, Present, Value, Vec<&'static str>)> {
     vec![
         (
             "Effects::preview",
-            |value, locale| Effects::preview(value, locale).map(Option::unwrap_or_default),
-            filePreview(),
-            vec!["/digest", "/fileChange/path", "/fileChange/diff"],
+            |Value, Locale| Effects::Preview(Value, Locale).map(Option::unwrap_or_default),
+            FilePreview(),
+            vec!["/Digest", "/FileChange/Path", "/FileChange/Diff"],
         ),
         (
             "Effects::receipt",
-            |value, locale| Effects::receipt(value, locale).map(Option::unwrap_or_default),
-            json!({"kind":"fileChange","fileChange":{"preview":filePreview(),"afterVersion":digest("c"),"outcome":"applied"}}),
-            vec!["/fileChange/afterVersion", "/fileChange/preview"],
+            |Value, Locale| Effects::Receipt(Value, Locale).map(Option::unwrap_or_default),
+            json!({"Kind":"FileChange","FileChange":{"Preview":FilePreview(),"AfterVersion":Digest("c"),"Outcome":"Applied"}}),
+            vec!["/FileChange/AfterVersion", "/FileChange/Preview"],
         ),
         (
             "Effects::job",
-            Effects::job,
-            jobView(),
+            Effects::Job,
+            JobView(),
             vec![
-                "/summary/id",
-                "/summary/state",
-                "/summary/outputCursor",
-                "/workflowSteps/0/nodeId",
-                "/workflowSteps/0/state",
-                "/workflowWaits/0/stepPath",
-                "/workflowIterations/0/state",
+                "/Summary/Id",
+                "/Summary/State",
+                "/Summary/OutputCursor",
+                "/WorkflowSteps/0/NodeId",
+                "/WorkflowSteps/0/State",
+                "/WorkflowWaits/0/StepPath",
+                "/WorkflowIterations/0/State",
             ],
         ),
         (
             "Effects::jobLine",
-            Effects::jobLine,
-            jobSummary(),
-            vec!["/id", "/kind", "/state"],
+            Effects::JobLine,
+            JobSummary(),
+            vec!["/Id", "/Kind", "/State"],
         ),
         (
             "effects::jobLine admission",
-            Effects::jobLine,
-            waitingJob(),
+            Effects::JobLine,
+            WaitingJob(),
             vec![
-                "/admission/waitingFor",
-                "/admission/since",
-                "/admission/holderJobId",
+                "/Admission/WaitingFor",
+                "/Admission/Since",
+                "/Admission/HolderJobId",
             ],
         ),
         (
             "Effects::jobOutput",
-            Effects::jobOutput,
-            json!({"jobId":"job","nextCursor":"1","entries":[{"sequence":"1","stream":"stdout","text":"a"}],"hasMore":false,"complete":true,"truncated":false}),
-            vec!["/entries/0/stream", "/entries/0/text", "/complete"],
+            Effects::JobOutput,
+            json!({"JobId":"Job","NextCursor":"1","Entries":[{"Sequence":"1","Stream":"Stdout","Text":"a"}],"HasMore":false,"Complete":true,"Truncated":false}),
+            vec!["/Entries/0/Stream", "/Entries/0/Text", "/Complete"],
         ),
         (
             "Effects::workflowScope",
-            Effects::workflowScope,
-            approval(),
-            vec!["/workflow/jobId", "/workflow/stepPath", "/workflow/attempt"],
+            Effects::WorkflowScope,
+            Approval(),
+            vec!["/Workflow/JobId", "/Workflow/StepPath", "/Workflow/Attempt"],
         ),
         (
             "Activity::render",
-            Activity::render,
-            activityPage(),
+            Activity::Render,
+            ActivityPage(),
             vec![
-                "/items",
-                "/nextCursor",
-                "/items/0/sequence",
-                "/items/0/stepPath",
-                "/items/0/state",
-                "/items/0/approval/status",
+                "/Items",
+                "/NextCursor",
+                "/Items/0/Sequence",
+                "/Items/0/StepPath",
+                "/Items/0/State",
+                "/Items/0/Approval/Status",
             ],
         ),
         (
             "Inputs::format",
-            Inputs::format,
-            json!({"pending":[input()],"recent":[]}),
+            Inputs::Format,
+            json!({"Pending":[Input()],"Recent":[]}),
             vec![
-                "/pending/0/id",
-                "/pending/0/state",
-                "/pending/0/request/input",
-                "/pending/0/request/priority",
+                "/Pending/0/Id",
+                "/Pending/0/State",
+                "/Pending/0/Request/Input",
+                "/Pending/0/Request/Priority",
             ],
         ),
         (
             "Crons::format",
-            Crons::format,
-            json!({"items":[cron()],"recent":[]}),
+            Crons::Format,
+            json!({"Items":[Cron()],"Recent":[]}),
             vec![
-                "/items/0/id",
-                "/items/0/state",
-                "/items/0/request/cron",
-                "/items/0/request/timezone",
-                "/items/0/request/prompt",
+                "/Items/0/Id",
+                "/Items/0/State",
+                "/Items/0/Request/Cron",
+                "/Items/0/Request/Timezone",
+                "/Items/0/Request/Prompt",
             ],
         ),
         (
             "crons::format fires",
-            Crons::format,
-            json!({"items":[{"id":"fire","sessionId":"s","taskId":"cron","nominalUnixMs":0,"acceptedAtUnixMs":0,"inputId":"input","cursor":"1"}]}),
-            vec!["/items/0/id", "/items/0/inputId"],
+            Crons::Format,
+            json!({"Items":[{"Id":"fire","SessionId":"s","TaskId":"Cron","NominalUnixMs":0,"AcceptedAtUnixMs":0,"InputId":"Input","Cursor":"1"}]}),
+            vec!["/Items/0/Id", "/Items/0/InputId"],
         ),
         (
             "Agents::format",
-            Agents::format,
-            json!({"items":[agent()]}),
+            Agents::Format,
+            json!({"Items":[Agent()]}),
             vec![
-                "/items/0/identity/alias",
-                "/items/0/identity/id",
-                "/items/0/execution/id",
-                "/items/0/execution/state",
-                "/items/0/execution/deadlineAt",
-                "/items/0/execution/usage/ownTokens",
+                "/Items/0/Identity/Alias",
+                "/Items/0/Identity/Id",
+                "/Items/0/Execution/Id",
+                "/Items/0/Execution/State",
+                "/Items/0/Execution/DeadlineAt",
+                "/Items/0/Execution/Usage/OwnTokens",
             ],
         ),
         (
             "Candidates::terminalFormat",
-            Candidates::terminalFormat,
-            selection(),
+            Candidates::TerminalFormat,
+            Selection(),
             vec![
-                "/selection/attemptId",
-                "/selection/resultDigest",
-                "/candidates/0/id",
+                "/Selection/AttemptId",
+                "/Selection/ResultDigest",
+                "/Candidates/0/Id",
             ],
         ),
         (
             "Composition::format",
-            Composition::format,
-            capabilities(),
+            Composition::Format,
+            Capabilities(),
             vec![
-                "/bindings/search/binding/id",
-                "/bindings/search/instance/driver",
-                "/bindings/search/capability",
+                "/Bindings/Search/Binding/Id",
+                "/Bindings/Search/Instance/Driver",
+                "/Bindings/Search/Capability",
             ],
         ),
         (
             "Mcp::format",
-            Mcp::format,
-            json!({"serverId":"server","protocolVersion":"2025-06-18","tools":[{"name":"tool","digest":digest("a"),"descriptor":{}}]}),
-            vec!["/protocolVersion", "/tools/0/name", "/tools/0/digest"],
+            Mcp::Format,
+            json!({"ServerId":"server","ProtocolVersion":"2025-06-18","Tools":[{"Name":"Tool","Digest":Digest("a"),"Descriptor":{}}]}),
+            vec!["/ProtocolVersion", "/Tools/0/Name", "/Tools/0/Digest"],
         ),
         (
             "sourceMemory::format generation",
-            SourceMemory::format,
-            generation(),
-            vec!["/items/0/state"],
+            SourceMemory::Format,
+            Generation(),
+            vec!["/Items/0/State"],
         ),
         (
             "sourceMemory::format version",
-            SourceMemory::format,
-            sourceVersion(),
-            vec!["/source/sourceId", "/state"],
+            SourceMemory::Format,
+            SourceVersion(),
+            vec!["/Source/SourceId", "/State"],
         ),
         (
             "Skills::format",
-            |value, locale| Skills::format(Some(value), locale),
-            skillSnapshot(),
+            |Value, Locale| Skills::Format(Some(Value), Locale),
+            SkillSnapshot(),
             vec![
                 "/configSnapshot/skillDefinitions/review/id",
                 "/configSnapshot/skillDefinitions/review/description",
@@ -216,188 +216,188 @@ fn cases() -> Vec<(&'static str, Present, Value, Vec<&'static str>)> {
     ]
 }
 /// `value` without the member `pointer` names.
-fn without(value: &Value, pointer: &str) -> Value {
-    let (parent, member) = pointer.rsplit_once('/').unwrap();
-    let mut changed = value.clone();
-    let removed = match changed.pointer_mut(parent).unwrap() {
-        Value::Object(object) => object.remove(member).is_some(),
+fn Without(Value: &Value, Pointer: &str) -> Value {
+    let (Parent, Member) = Pointer.rsplit_once('/').unwrap();
+    let mut Changed = Value.clone();
+    let Removed = match Changed.pointer_mut(Parent).unwrap() {
+        Value::Object(Object) => Object.remove(Member).is_some(),
         _ => false,
     };
-    assert!(removed, "{pointer} is not a member of the fixture");
-    changed
+    assert!(Removed, "{Pointer} is not a member of the fixture");
+    Changed
 }
 #[test]
-fn presentationsRefuseResponsesWithoutTheirRequiredFields() {
-    for language in ["en", "zh-Hans", "la"] {
-        let locale = Locale::new(language);
-        for (name, present, value, required) in cases() {
-            let shown = present(&value, &locale);
-            assert!(shown.is_ok(), "{name}: {:?}", shown.err());
-            for pointer in required {
-                let fault = present(&without(&value, pointer), &locale)
+fn PresentationsRefuseResponsesWithoutTheirRequiredFields() {
+    for Language in ["en", "zh-Hans", "la"] {
+        let Locale = Locale::New(Language);
+        for (Name, Present, Value, Required) in Cases() {
+            let Shown = Present(&Value, &Locale);
+            assert!(Shown.is_ok(), "{Name}: {:?}", Shown.err());
+            for Pointer in Required {
+                let Fault = Present(&Without(&Value, Pointer), &Locale)
                     .err()
-                    .unwrap_or_else(|| panic!("{name} accepted a value without {pointer}"));
-                assert_eq!(fault.code, "protocol.invalid", "{name} {pointer}");
+                    .unwrap_or_else(|| panic!("{Name} accepted a value without {Pointer}"));
+                assert_eq!(Fault.Code, "Protocol.Invalid", "{Name} {Pointer}");
             }
         }
     }
 }
 #[test]
-fn optionalFieldsAreShownAsAbsentRatherThanRefused() {
-    let locale = Locale::new("en");
-    for (present, value, optional) in [
-        (Effects::job as Present, jobView(), "/workflowWaits"),
-        (Effects::workflowScope, approval(), "/workflow"),
-        (Activity::render, activityPage(), "/items/0/approval"),
-        (Activity::render, activityPage(), "/items/0/preview"),
+fn OptionalFieldsAreShownAsAbsentRatherThanRefused() {
+    let Locale = Locale::New("en");
+    for (Present, Value, Optional) in [
+        (Effects::Job as Present, JobView(), "/WorkflowWaits"),
+        (Effects::WorkflowScope, Approval(), "/Workflow"),
+        (Activity::Render, ActivityPage(), "/Items/0/Approval"),
+        (Activity::Render, ActivityPage(), "/Items/0/Preview"),
         (
-            Agents::format,
-            json!({"items":[agent()]}),
-            "/items/0/execution",
+            Agents::Format,
+            json!({"Items":[Agent()]}),
+            "/Items/0/Execution",
         ),
     ] {
-        present(&without(&value, optional), &locale).unwrap();
+        Present(&Without(&Value, Optional), &Locale).unwrap();
     }
-    assert_eq!(Effects::preview(&Value::Null, &locale).unwrap(), None);
-    assert_eq!(Effects::receipt(&Value::Null, &locale).unwrap(), None);
+    assert_eq!(Effects::Preview(&Value::Null, &Locale).unwrap(), None);
+    assert_eq!(Effects::Receipt(&Value::Null, &Locale).unwrap(), None);
 }
 #[test]
-fn eventPayloadsAndSnapshotMembersOfAnotherShapeAreFaultsAndAbsentOnesAreNothing() {
-    let locale = Locale::new("en");
-    let malformed = json!({"sessionId":"s"});
-    for decode in [
-        Context::format,
-        Context::compaction,
-        Context::automatic,
-        Context::memory,
-        SourceMemory::context,
+fn EventPayloadsAndSnapshotMembersOfAnotherShapeAreFaultsAndAbsentOnesAreNothing() {
+    let Locale = Locale::New("en");
+    let Malformed = json!({"SessionId":"s"});
+    for Decode in [
+        Context::Format,
+        Context::Compaction,
+        Context::Automatic,
+        Context::Memory,
+        SourceMemory::Context,
     ] {
-        assert_eq!(decode(&Value::Null, &locale).unwrap(), None);
+        assert_eq!(Decode(&Value::Null, &Locale).unwrap(), None);
         assert_eq!(
-            decode(&malformed, &locale).unwrap_err().code,
-            "protocol.invalid"
+            Decode(&Malformed, &Locale).unwrap_err().Code,
+            "Protocol.Invalid"
         );
     }
 }
 #[test]
-fn aQueuedJobShowsWhyItWaitsAndOnlyNamesAJobOfItsOwnSession() {
-    for language in ["en", "zh-Hans", "la"] {
-        let locale = Locale::new(language);
-        let line = Effects::jobLine(&waitingJob(), &locale).unwrap();
+fn AQueuedJobShowsWhyItWaitsAndOnlyNamesAJobOfItsOwnSession() {
+    for Language in ["en", "zh-Hans", "la"] {
+        let Locale = Locale::New(Language);
+        let Line = Effects::JobLine(&WaitingJob(), &Locale).unwrap();
         assert!(
-            line.contains("earlier") && line.contains("2026-12-04 10:05 UTC"),
-            "{line}"
+            Line.contains("Earlier") && Line.contains("2026-12-04 10:05 UTC"),
+            "{Line}"
         );
-        let mut other = waitingJob();
-        other["admission"] = json!({"waitingFor":"workspace","since":"2026-12-04T10:05:30Z","holder":"otherSession"});
-        let line = Effects::jobLine(&other, &locale).unwrap();
+        let mut Other = WaitingJob();
+        Other["Admission"] = json!({"WaitingFor":"Workspace","Since":"2026-12-04T10:05:30Z","Holder":"OtherSession"});
+        let Line = Effects::JobLine(&Other, &Locale).unwrap();
         assert!(
-            !line.contains("earlier") && line.contains("2026-12-04 10:05 UTC"),
-            "{line}"
+            !Line.contains("Earlier") && Line.contains("2026-12-04 10:05 UTC"),
+            "{Line}"
         );
-        let detail = Effects::job(
-            &json!({"summary":waitingJob(),"preview":jobView()["preview"]}),
-            &locale,
+        let Detail = Effects::Job(
+            &json!({"Summary":WaitingJob(),"Preview":JobView()["Preview"]}),
+            &Locale,
         )
         .unwrap();
-        assert!(detail.contains("earlier"), "{detail}");
+        assert!(Detail.contains("Earlier"), "{Detail}");
         assert!(
-            !Effects::jobLine(&jobSummary(), &locale)
+            !Effects::JobLine(&JobSummary(), &Locale)
                 .unwrap()
                 .contains("UTC")
         );
-        let mut malformed = waitingJob();
-        malformed["admission"]["since"] = json!("yesterday");
+        let mut Malformed = WaitingJob();
+        Malformed["Admission"]["Since"] = json!("yesterday");
         assert_eq!(
-            Effects::jobLine(&malformed, &locale).unwrap_err().code,
-            "protocol.invalid"
+            Effects::JobLine(&Malformed, &Locale).unwrap_err().Code,
+            "Protocol.Invalid"
         );
     }
 }
 
 #[test]
-fn aWorktreeLineShowsItsBranchHolderAndWhatRemovalWouldDiscard() {
+fn AWorktreeLineShowsItsBranchHolderAndWhatRemovalWouldDiscard() {
     use ArmillaryProtocol::{WorktreeChanges, WorktreeState, WorktreeView};
-    let view = WorktreeView {
-        id: "w1".into(),
-        workspaceId: "work".into(),
-        name: "feature".into(),
-        branch: "armillary/feature".into(),
-        baseCommit: "a".repeat(40),
-        path: "/data/worktrees/work/feature".into(),
-        state: WorktreeState::Ready,
-        createdAt: "2026-12-05T10:00:00Z".into(),
-        updatedAt: "2026-12-05T10:00:00Z".into(),
-        sessionId: Some("s1".into()),
-        changes: Some(WorktreeChanges {
-            files: 3,
-            commits: 2,
+    let View = WorktreeView {
+        Id: "W1".into(),
+        WorkspaceId: "Work".into(),
+        Name: "Feature".into(),
+        Branch: "armillary/feature".into(),
+        BaseCommit: "A".repeat(40),
+        Path: "/data/worktrees/work/feature".into(),
+        State: WorktreeState::Ready,
+        CreatedAt: "2026-12-05T10:00:00Z".into(),
+        UpdatedAt: "2026-12-05T10:00:00Z".into(),
+        SessionId: Some("S1".into()),
+        Changes: Some(WorktreeChanges {
+            Files: 3,
+            Commits: 2,
         }),
-        error: None,
+        Error: None,
     };
-    for language in ["en", "zh-Hans", "la"] {
-        let locale = Locale::new(language);
-        let line = ArmillaryCli::Worktrees::line(&locale, &view);
-        for part in ["w1", "feature", "armillary/feature", "s1", "3", "2"] {
-            assert!(line.contains(part), "{line}");
+    for Language in ["en", "zh-Hans", "la"] {
+        let Locale = Locale::New(Language);
+        let Line = ArmillaryCli::Worktrees::Line(&Locale, &View);
+        for Part in ["W1", "Feature", "armillary/feature", "S1", "3", "2"] {
+            assert!(Line.contains(Part), "{Line}");
         }
-        let unknown = WorktreeView {
-            sessionId: None,
-            changes: None,
-            ..view.clone()
+        let Unknown = WorktreeView {
+            SessionId: None,
+            Changes: None,
+            ..View.clone()
         };
-        assert_ne!(ArmillaryCli::Worktrees::line(&locale, &unknown), line);
+        assert_ne!(ArmillaryCli::Worktrees::Line(&Locale, &Unknown), Line);
         // A removed worktree shows no holder or changes.
-        let removed = WorktreeView {
-            state: WorktreeState::Removed,
-            ..view.clone()
+        let Removed = WorktreeView {
+            State: WorktreeState::Removed,
+            ..View.clone()
         };
-        assert!(!ArmillaryCli::Worktrees::line(&locale, &removed).contains("s1"));
+        assert!(!ArmillaryCli::Worktrees::Line(&Locale, &Removed).contains("S1"));
     }
 }
 
 #[test]
-fn sharedResourceListsStayAlignedAndKeepEvidenceAndDraftDocuments() {
+fn SharedResourceListsStayAlignedAndKeepEvidenceAndDraftDocuments() {
     use ArmillaryCli::{Present, Views::Resources};
-    for language in ["en", "zh-Hans", "la"] {
-        let locale = Locale::new(language);
-        let research = ArmillaryCli::Research::View {
-            kind: ArmillaryCli::Research::ViewKind::Providers,
-            value: json!({"providers":[{"id":"searxng","parametersSchema":{"type":"object"}}],"egressRefs":["fixture"],"sessionToolsAvailable":true}),
+    for Language in ["en", "zh-Hans", "la"] {
+        let Locale = Locale::New(Language);
+        let Research = ArmillaryCli::Research::View {
+            Kind: ArmillaryCli::Research::ViewKind::Providers,
+            Value: json!({"Providers":[{"Id":"searxng","ParametersSchema":{"type":"object"}}],"EgressRefs":["Fixture"],"SessionToolsAvailable":true}),
         };
-        let fixture = skillSnapshot();
-        let tables = [
-            Resources::agents(&json!({"items":[agent()]}), &locale, Some(56)),
-            Resources::crons(&json!({"items":[cron()]}), &locale, Some(56)),
-            Resources::candidates(&selection(), &locale, Some(56)),
-            Resources::composition(&capabilities(), &locale, Some(56)),
-            Resources::research(&research, &locale, Some(56)),
-            Resources::mcp(
-                &json!({"serverId":"server","protocolVersion":"2025-06-18","tools":[{"name":"tool","digest":digest("a"),"descriptor":{"description":"read-only tool"}}]}),
-                &locale,
+        let Fixture = SkillSnapshot();
+        let Tables = [
+            Resources::Agents(&json!({"Items":[Agent()]}), &Locale, Some(56)),
+            Resources::Crons(&json!({"Items":[Cron()]}), &Locale, Some(56)),
+            Resources::Candidates(&Selection(), &Locale, Some(56)),
+            Resources::Composition(&Capabilities(), &Locale, Some(56)),
+            Resources::Research(&Research, &Locale, Some(56)),
+            Resources::Mcp(
+                &json!({"ServerId":"server","ProtocolVersion":"2025-06-18","Tools":[{"Name":"Tool","Digest":Digest("a"),"Descriptor":{"Description":"read-only tool"}}]}),
+                &Locale,
                 Some(56),
             ),
-            Resources::skills(Some(&fixture), &locale, Some(56)),
-            Resources::sourceMemory(&json!({"items":[sourceVersion()]}), &locale, Some(56)),
-            ArmillaryCli::Gateway::document(
-                &json!({"items":[{"call":{"callId":"call-1"},"attempt":{"attemptId":"attempt-1","state":"settled","decision":{"target":{"model":"gateway-model"}}}}]}),
-                &locale,
+            Resources::Skills(Some(&Fixture), &Locale, Some(56)),
+            Resources::SourceMemory(&json!({"Items":[SourceVersion()]}), &Locale, Some(56)),
+            ArmillaryCli::Gateway::Document(
+                &json!({"Items":[{"Call":{"CallId":"call-1"},"Attempt":{"AttemptId":"attempt-1","State":"Settled","Decision":{"Target":{"Model":"gateway-model"}}}}]}),
+                &Locale,
                 Some(56),
             ),
         ];
-        for table in tables {
-            let table = table.unwrap();
+        for Table in Tables {
+            let Table = Table.unwrap();
             assert!(
-                (1..=56).contains(&table.tableWidth()),
+                (1..=56).contains(&Table.TableWidth()),
                 "{}",
-                table.unstyled()
+                Table.Unstyled()
             );
-            assert!(table.reflow(56).iter().all(|row| Present::width(row) <= 56));
+            assert!(Table.Reflow(56).iter().all(|Row| Present::Width(Row) <= 56));
         }
-        let configuration = json!({"kind":"bindings","configuration":{"id":"example","nativeFields":{"off":false,"unicode":"星"}}});
-        let shown = Resources::draft(&configuration, &locale, Some(20))
+        let Configuration = json!({"Kind":"Bindings","Configuration":{"Id":"example","nativeFields":{"off":false,"unicode":"星"}}});
+        let Shown = Resources::Draft(&Configuration, &Locale, Some(20))
             .unwrap()
-            .unstyled();
-        assert!(shown.contains(r#""off": false"#) && shown.contains(r#""unicode": "星""#));
+            .Unstyled();
+        assert!(Shown.contains(r#""off": false"#) && Shown.contains(r#""unicode": "星""#));
     }
 }

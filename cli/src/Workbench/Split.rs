@@ -19,45 +19,45 @@ use ratatui::{
 pub struct PaneId(u32);
 
 impl PaneId {
-    pub fn raw(self) -> u32 {
+    pub fn Raw(self) -> u32 {
         self.0
     }
 
     /// Reconstruct from a saved u32 (persistence only).
-    pub fn fromRaw(id: u32) -> Self {
-        Self(id)
+    pub fn FromRaw(Id: u32) -> Self {
+        Self(Id)
     }
 }
 
 /// Snapshot of a pane's position and focus state after layout.
 #[derive(Clone)]
 pub struct PaneInfo {
-    pub id: PaneId,
+    pub Id: PaneId,
     /// Outer rect (including borders if present).
-    pub rect: Rect,
+    pub Rect: Rect,
     /// Inner rect (content area, excluding borders). Used for selection.
-    pub innerRect: Rect,
+    pub InnerRect: Rect,
     /// Visible scrollbar lane, when scrollback is present. `inner_rect` may still
     /// exclude a stable hidden gutter when this is `None`.
-    pub scrollbarRect: Option<Rect>,
+    pub ScrollbarRect: Option<Rect>,
     /// Borders drawn around this pane after UI chrome is applied.
-    pub borders: Borders,
-    pub isFocused: bool,
+    pub Borders: Borders,
+    pub IsFocused: bool,
 }
 
 /// Info about a split boundary, used for mouse drag resize.
 #[derive(Clone)]
 pub struct SplitBorder {
     /// Position of the divider line (x for horizontal split, y for vertical).
-    pub pos: u16,
+    pub Pos: u16,
     /// Direction of the split that created this border.
-    pub direction: Direction,
+    pub Direction: Direction,
     /// Ratio assigned to the first child of this split.
-    pub ratio: f32,
+    pub Ratio: f32,
     /// Total area of the split node.
-    pub area: Rect,
+    pub Area: Rect,
     /// Path from root to this split node (false=first, true=second).
-    pub path: Vec<bool>,
+    pub Path: Vec<bool>,
 }
 
 /// Cardinal direction for pane navigation.
@@ -74,190 +74,190 @@ pub enum NavDirection {
 pub enum Node {
     Pane(PaneId),
     Split {
-        direction: Direction,
-        ratio: f32,
-        first: Box<Node>,
-        second: Box<Node>,
+        Direction: Direction,
+        Ratio: f32,
+        First: Box<Node>,
+        Second: Box<Node>,
     },
 }
 
 /// BSP tiling layout. Tracks a tree of splits and a focused pane.
 #[derive(Debug, Clone)]
 pub struct TileLayout {
-    root: Node,
-    focus: PaneId,
+    Root: Node,
+    Focus: PaneId,
     /// Pane focused before `focus`, used by `close_focused`. Only a real focus
     /// move writes it; tree edits go through the target-taking primitives
     /// (`split_pane`, `close_pane`, unfocused `insert_pane_near`) so internal
     /// focus excursions never corrupt it.
-    prevFocus: Option<PaneId>,
+    PrevFocus: Option<PaneId>,
     /// The id the next new pane takes; above every id in the tree.
-    next: u32,
+    Next: u32,
 }
 
 impl TileLayout {
     /// Create a new layout with a single pane.
     /// Returns (layout, root_pane_id) so the caller can create the pane.
-    pub fn new() -> (Self, PaneId) {
-        let rootId = PaneId(1);
+    pub fn New() -> (Self, PaneId) {
+        let RootId = PaneId(1);
         (
             Self {
-                root: Node::Pane(rootId),
-                focus: rootId,
-                prevFocus: None,
-                next: 2,
+                Root: Node::Pane(RootId),
+                Focus: RootId,
+                PrevFocus: None,
+                Next: 2,
             },
-            rootId,
+            RootId,
         )
     }
 
     /// A pane id no pane of this layout holds.
-    fn allocate(&mut self) -> PaneId {
-        let id = PaneId(self.next);
-        self.next += 1;
-        id
+    fn Allocate(&mut self) -> PaneId {
+        let Id = PaneId(self.Next);
+        self.Next += 1;
+        Id
     }
 
     /// Move focus, recording the pane being left. No-op when focus is unchanged.
-    fn setFocus(&mut self, id: PaneId) {
-        if id != self.focus {
-            self.prevFocus = Some(self.focus);
-            self.focus = id;
+    fn SetFocus(&mut self, Id: PaneId) {
+        if Id != self.Focus {
+            self.PrevFocus = Some(self.Focus);
+            self.Focus = Id;
         }
     }
 
-    pub fn focused(&self) -> PaneId {
-        self.focus
+    pub fn Focused(&self) -> PaneId {
+        self.Focus
     }
 
-    pub fn paneCount(&self) -> usize {
-        countPanes(&self.root)
+    pub fn PaneCount(&self) -> usize {
+        CountPanes(&self.Root)
     }
 
     /// Compute rects for all panes given the available area.
-    pub fn panes(&self, area: Rect) -> Vec<PaneInfo> {
-        let mut result = Vec::new();
-        collectPanes(&self.root, area, self.focus, &mut result);
-        result
+    pub fn Panes(&self, Area: Rect) -> Vec<PaneInfo> {
+        let mut Result = Vec::new();
+        CollectPanes(&self.Root, Area, self.Focus, &mut Result);
+        Result
     }
 
     /// Compute pane rects as they will be after splitting `target`, without
     /// changing the layout. Returns the rects and the new pane's index; the
     /// new pane's entry carries `target`'s id.
-    pub fn panesAfterSplit(
+    pub fn PanesAfterSplit(
         &self,
-        area: Rect,
-        target: PaneId,
-        direction: Direction,
-        ratio: f32,
+        Area: Rect,
+        Target: PaneId,
+        Direction: Direction,
+        Ratio: f32,
     ) -> Option<(Vec<PaneInfo>, usize)> {
-        let mut panes = self.panes(area);
-        let index = panes.iter().position(|info| info.id == target)?;
-        let (first, second) = splitRect(panes[index].rect, direction, validSplitRatio(ratio));
-        panes[index].rect = first;
-        panes[index].innerRect = first;
-        let mut newPane = panes[index].clone();
-        newPane.rect = second;
-        newPane.innerRect = second;
-        newPane.isFocused = false;
-        panes.insert(index + 1, newPane);
-        Some((panes, index + 1))
+        let mut Panes = self.Panes(Area);
+        let Index = Panes.iter().position(|Info| Info.Id == Target)?;
+        let (First, Second) = SplitRect(Panes[Index].Rect, Direction, ValidSplitRatio(Ratio));
+        Panes[Index].Rect = First;
+        Panes[Index].InnerRect = First;
+        let mut NewPane = Panes[Index].clone();
+        NewPane.Rect = Second;
+        NewPane.InnerRect = Second;
+        NewPane.IsFocused = false;
+        Panes.insert(Index + 1, NewPane);
+        Some((Panes, Index + 1))
     }
 
     /// Collect all split boundaries for mouse drag resize.
-    pub fn splits(&self, area: Rect) -> Vec<SplitBorder> {
-        let mut result = Vec::new();
-        collectSplits(&self.root, area, &mut Vec::new(), &mut result);
-        result
+    pub fn Splits(&self, Area: Rect) -> Vec<SplitBorder> {
+        let mut Result = Vec::new();
+        CollectSplits(&self.Root, Area, &mut Vec::new(), &mut Result);
+        Result
     }
 
     /// Split the focused pane. Returns the new pane's id. Production splits
     /// flow through `Tab` so a failed runtime spawn can roll back; this remains
     /// as the user-split shape for tests.
     #[cfg(test)]
-    pub fn splitFocused(&mut self, direction: Direction) -> PaneId {
-        self.splitFocusedWithRatio(direction, 0.5)
+    pub fn SplitFocused(&mut self, Direction: Direction) -> PaneId {
+        self.SplitFocusedWithRatio(Direction, 0.5)
     }
 
     /// Split the focused pane with a custom first-child ratio.
     #[cfg(test)]
-    pub fn splitFocusedWithRatio(&mut self, direction: Direction, ratio: f32) -> PaneId {
-        let newId = self
-            .splitPane(self.focus, direction, ratio)
+    pub fn SplitFocusedWithRatio(&mut self, Direction: Direction, Ratio: f32) -> PaneId {
+        let NewId = self
+            .SplitPane(self.Focus, Direction, Ratio)
             .expect("focused pane is in the layout");
-        self.setFocus(newId);
-        newId
+        self.SetFocus(NewId);
+        NewId
     }
 
     /// Split `target` without moving focus. Returns the new pane's id, or None
     /// when `target` is not in the layout.
-    pub fn splitPane(
+    pub fn SplitPane(
         &mut self,
-        target: PaneId,
-        direction: Direction,
-        ratio: f32,
+        Target: PaneId,
+        Direction: Direction,
+        Ratio: f32,
     ) -> Option<PaneId> {
-        let newId = self.allocate();
-        let node = findPaneMut(&mut self.root, target)?;
-        *node = splitNode(target, direction, newId, validSplitRatio(ratio));
-        Some(newId)
+        let NewId = self.Allocate();
+        let Node = FindPaneMut(&mut self.Root, Target)?;
+        *Node = SplitNode(Target, Direction, NewId, ValidSplitRatio(Ratio));
+        Some(NewId)
     }
 
     /// Insert an existing pane id next to a target pane without allocating a new
     /// pane or spawning a terminal runtime. When `focus` is false, focus and its
     /// history are left untouched.
-    pub fn insertPaneNear(
+    pub fn InsertPaneNear(
         &mut self,
-        target: PaneId,
-        moved: PaneId,
-        direction: Direction,
-        ratio: f32,
-        focus: bool,
+        Target: PaneId,
+        Moved: PaneId,
+        Direction: Direction,
+        Ratio: f32,
+        Focus: bool,
     ) -> bool {
-        if target == moved {
+        if Target == Moved {
             return false;
         }
-        let ids = self.paneIds();
-        if ids.contains(&moved) {
+        let Ids = self.PaneIds();
+        if Ids.contains(&Moved) {
             return false;
         }
-        let Some(node) = findPaneMut(&mut self.root, target) else {
+        let Some(Node) = FindPaneMut(&mut self.Root, Target) else {
             return false;
         };
-        *node = splitNode(target, direction, moved, validSplitRatio(ratio));
-        if focus {
-            self.setFocus(moved);
+        *Node = SplitNode(Target, Direction, Moved, ValidSplitRatio(Ratio));
+        if Focus {
+            self.SetFocus(Moved);
         }
         true
     }
 
     /// Close the focused pane, returning focus to the pane it came from when
     /// that pane is still open. Returns false if it's the last pane.
-    pub fn closeFocused(&mut self) -> bool {
-        if self.paneCount() <= 1 {
+    pub fn CloseFocused(&mut self) -> bool {
+        if self.PaneCount() <= 1 {
             return false;
         }
-        let target = self.focus;
-        let ids = self.paneIds();
-        let pos = ids
+        let Target = self.Focus;
+        let Ids = self.PaneIds();
+        let Pos = Ids
             .iter()
-            .position(|id| *id == target)
+            .position(|Id| *Id == Target)
             .expect("focused pane is in the layout");
-        let ordered = if pos + 1 < ids.len() {
-            ids[pos + 1]
+        let Ordered = if Pos + 1 < Ids.len() {
+            Ids[Pos + 1]
         } else {
-            ids[pos - 1]
+            Ids[Pos - 1]
         };
-        let newFocus = match self.prevFocus {
-            Some(prev) if prev != target && ids.contains(&prev) => prev,
-            _ => ordered,
+        let NewFocus = match self.PrevFocus {
+            Some(Prev) if Prev != Target && Ids.contains(&Prev) => Prev,
+            _ => Ordered,
         };
-        let placeholder = PaneId::fromRaw(0);
-        let old = std::mem::replace(&mut self.root, Node::Pane(placeholder));
-        if let Some(newRoot) = removePane(old, target) {
-            self.root = newRoot;
-            self.focus = newFocus;
-            self.prevFocus = None;
+        let Placeholder = PaneId::FromRaw(0);
+        let Old = std::mem::replace(&mut self.Root, Node::Pane(Placeholder));
+        if let Some(NewRoot) = RemovePane(Old, Target) {
+            self.Root = NewRoot;
+            self.Focus = NewFocus;
+            self.PrevFocus = None;
             true
         } else {
             false
@@ -266,122 +266,122 @@ impl TileLayout {
 
     /// Close any pane. Focus and its history are left alone unless the closed
     /// pane is the focused one.
-    pub fn closePane(&mut self, id: PaneId) -> bool {
-        if self.focus == id {
-            return self.closeFocused();
+    pub fn ClosePane(&mut self, Id: PaneId) -> bool {
+        if self.Focus == Id {
+            return self.CloseFocused();
         }
-        if self.paneCount() <= 1 || !self.paneIds().contains(&id) {
+        if self.PaneCount() <= 1 || !self.PaneIds().contains(&Id) {
             return false;
         }
-        let placeholder = PaneId::fromRaw(0);
-        let old = std::mem::replace(&mut self.root, Node::Pane(placeholder));
-        let Some(newRoot) = removePane(old, id) else {
+        let Placeholder = PaneId::FromRaw(0);
+        let Old = std::mem::replace(&mut self.Root, Node::Pane(Placeholder));
+        let Some(NewRoot) = RemovePane(Old, Id) else {
             return false;
         };
-        self.root = newRoot;
-        if self.prevFocus == Some(id) {
-            self.prevFocus = None;
+        self.Root = NewRoot;
+        if self.PrevFocus == Some(Id) {
+            self.PrevFocus = None;
         }
         true
     }
 
-    pub fn focusPane(&mut self, id: PaneId) {
-        if self.paneIds().contains(&id) {
-            self.setFocus(id);
+    pub fn FocusPane(&mut self, Id: PaneId) {
+        if self.PaneIds().contains(&Id) {
+            self.SetFocus(Id);
         }
     }
 
     /// Swap two pane ids in the layout tree while preserving split shape and
     /// ratios. Returns true only when both panes exist and are different.
-    pub fn swapPanes(&mut self, first: PaneId, second: PaneId) -> bool {
-        if first == second {
+    pub fn SwapPanes(&mut self, First: PaneId, Second: PaneId) -> bool {
+        if First == Second {
             return false;
         }
-        let ids = self.paneIds();
-        if !ids.contains(&first) || !ids.contains(&second) {
+        let Ids = self.PaneIds();
+        if !Ids.contains(&First) || !Ids.contains(&Second) {
             return false;
         }
-        swapPaneIds(&mut self.root, first, second);
+        SwapPaneIds(&mut self.Root, First, Second);
         true
     }
 
     /// Set the ratio of a split node at the given path.
-    pub fn setRatioAt(&mut self, path: &[bool], ratio: f32) -> bool {
-        setRatioAt(&mut self.root, path, ratio.clamp(0.1, 0.9))
+    pub fn SetRatioAt(&mut self, Path: &[bool], Ratio: f32) -> bool {
+        SetRatioAt(&mut self.Root, Path, Ratio.clamp(0.1, 0.9))
     }
 
     /// Adjust the nearest split in the given direction for the focused pane.
     /// `delta` is positive to grow, negative to shrink.
-    pub fn resizeFocused(&mut self, nav: NavDirection, delta: f32, area: Rect) {
-        let panes = self.panes(area);
-        let Some(focused) = panes.iter().find(|p| p.isFocused) else {
+    pub fn ResizeFocused(&mut self, Nav: NavDirection, Delta: f32, Area: Rect) {
+        let Panes = self.Panes(Area);
+        let Some(Focused) = Panes.iter().find(|P| P.IsFocused) else {
             return;
         };
-        let focusedRect = focused.rect;
-        let splits = self.splits(area);
+        let FocusedRect = Focused.Rect;
+        let Splits = self.Splits(Area);
 
-        let targetDir = match nav {
+        let TargetDir = match Nav {
             NavDirection::Left | NavDirection::Right => Direction::Horizontal,
             NavDirection::Up | NavDirection::Down => Direction::Vertical,
         };
-        let grows = matches!(nav, NavDirection::Right | NavDirection::Down);
+        let Grows = matches!(Nav, NavDirection::Right | NavDirection::Down);
 
-        let best = nearestResizeSplit(&splits, targetDir, focusedRect, nav).or_else(|| {
-            nearestResizeSplit(&splits, targetDir, focusedRect, oppositeDirection(nav))
+        let Best = NearestResizeSplit(&Splits, TargetDir, FocusedRect, Nav).or_else(|| {
+            NearestResizeSplit(&Splits, TargetDir, FocusedRect, OppositeDirection(Nav))
         });
 
-        if let Some(split) = best {
-            let path = split.path.clone();
-            let currentRatio =
-                getRatioAt(&self.root, &path).expect("a split border names a split of the tree");
-            let adj = if grows { delta } else { -delta };
-            self.setRatioAt(&path, currentRatio + adj);
+        if let Some(Split) = Best {
+            let Path = Split.Path.clone();
+            let CurrentRatio =
+                GetRatioAt(&self.Root, &Path).expect("a split border names a split of the tree");
+            let Adj = if Grows { Delta } else { -Delta };
+            self.SetRatioAt(&Path, CurrentRatio + Adj);
         }
     }
 
-    pub fn resizePane(
+    pub fn ResizePane(
         &mut self,
-        paneId: PaneId,
-        nav: NavDirection,
-        delta: f32,
-        area: Rect,
+        Wanted: PaneId,
+        Nav: NavDirection,
+        Delta: f32,
+        Area: Rect,
     ) -> bool {
-        if !self.paneIds().contains(&paneId) {
+        if !self.PaneIds().contains(&Wanted) {
             return false;
         }
-        let before = splitRatios(&self.root);
-        let previousFocus = self.focus;
-        self.focus = paneId;
-        self.resizeFocused(nav, delta, area);
-        self.focus = previousFocus;
-        splitRatios(&self.root) != before
+        let Before = SplitRatios(&self.Root);
+        let PreviousFocus = self.Focus;
+        self.Focus = Wanted;
+        self.ResizeFocused(Nav, Delta, Area);
+        self.Focus = PreviousFocus;
+        SplitRatios(&self.Root) != Before
     }
 
-    pub fn paneIds(&self) -> Vec<PaneId> {
-        let mut ids = Vec::new();
-        collectIds(&self.root, &mut ids);
-        ids
+    pub fn PaneIds(&self) -> Vec<PaneId> {
+        let mut Ids = Vec::new();
+        CollectIds(&self.Root, &mut Ids);
+        Ids
     }
 
     /// Access the tree root for serialization.
-    pub fn root(&self) -> &Node {
-        &self.root
+    pub fn Root(&self) -> &Node {
+        &self.Root
     }
 
     /// Reconstruct a layout from a saved tree.
-    pub fn fromSaved(root: Node, focus: PaneId) -> Self {
-        let mut ids = Vec::new();
-        collectIds(&root, &mut ids);
-        let next = ids
+    pub fn FromSaved(Root: Node, Focus: PaneId) -> Self {
+        let mut Ids = Vec::new();
+        CollectIds(&Root, &mut Ids);
+        let Next = Ids
             .iter()
-            .map(|id| id.0)
+            .map(|Id| Id.0)
             .max()
-            .map_or(1, |highest| highest + 1);
+            .map_or(1, |Highest| Highest + 1);
         Self {
-            root,
-            focus,
-            prevFocus: None,
-            next,
+            Root,
+            Focus,
+            PrevFocus: None,
+            Next,
         }
     }
 }
@@ -389,98 +389,98 @@ impl TileLayout {
 // --- Directional pane navigation ---
 
 /// Find the nearest pane in the given direction from `focused`.
-pub fn findInDirection(
-    focused: &PaneInfo,
-    direction: NavDirection,
-    panes: &[PaneInfo],
+pub fn FindInDirection(
+    Focused: &PaneInfo,
+    Direction: NavDirection,
+    Panes: &[PaneInfo],
 ) -> Option<PaneId> {
-    let fr = focused.rect;
+    let Fr = Focused.Rect;
 
-    panes
+    Panes
         .iter()
         .enumerate()
-        .filter(|(_, p)| p.id != focused.id)
-        .filter(|(_, p)| {
-            let r = p.rect;
-            match direction {
+        .filter(|(_, P)| P.Id != Focused.Id)
+        .filter(|(_, P)| {
+            let R = P.Rect;
+            match Direction {
                 NavDirection::Left => {
-                    r.x + r.width <= fr.x && rangesOverlap(r.y, r.height, fr.y, fr.height)
+                    R.x + R.width <= Fr.x && RangesOverlap(R.y, R.height, Fr.y, Fr.height)
                 }
                 NavDirection::Right => {
-                    r.x >= fr.x + fr.width && rangesOverlap(r.y, r.height, fr.y, fr.height)
+                    R.x >= Fr.x + Fr.width && RangesOverlap(R.y, R.height, Fr.y, Fr.height)
                 }
                 NavDirection::Up => {
-                    r.y + r.height <= fr.y && rangesOverlap(r.x, r.width, fr.x, fr.width)
+                    R.y + R.height <= Fr.y && RangesOverlap(R.x, R.width, Fr.x, Fr.width)
                 }
                 NavDirection::Down => {
-                    r.y >= fr.y + fr.height && rangesOverlap(r.x, r.width, fr.x, fr.width)
+                    R.y >= Fr.y + Fr.height && RangesOverlap(R.x, R.width, Fr.x, Fr.width)
                 }
             }
         })
-        .min_by_key(|(index, p)| {
-            let r = p.rect;
-            let edgeDistance = match direction {
-                NavDirection::Left => fr.x.saturating_sub(r.x + r.width),
-                NavDirection::Right => r.x.saturating_sub(fr.x + fr.width),
-                NavDirection::Up => fr.y.saturating_sub(r.y + r.height),
-                NavDirection::Down => r.y.saturating_sub(fr.y + fr.height),
+        .min_by_key(|(Index, P)| {
+            let R = P.Rect;
+            let EdgeDistance = match Direction {
+                NavDirection::Left => Fr.x.saturating_sub(R.x + R.width),
+                NavDirection::Right => R.x.saturating_sub(Fr.x + Fr.width),
+                NavDirection::Up => Fr.y.saturating_sub(R.y + R.height),
+                NavDirection::Down => R.y.saturating_sub(Fr.y + Fr.height),
             };
-            let overlap = match direction {
+            let Overlap = match Direction {
                 NavDirection::Left | NavDirection::Right => {
-                    rangeOverlapAmount(r.y, r.height, fr.y, fr.height)
+                    RangeOverlapAmount(R.y, R.height, Fr.y, Fr.height)
                 }
                 NavDirection::Up | NavDirection::Down => {
-                    rangeOverlapAmount(r.x, r.width, fr.x, fr.width)
+                    RangeOverlapAmount(R.x, R.width, Fr.x, Fr.width)
                 }
             };
-            let centerDistance = match direction {
+            let CenterDistance = match Direction {
                 NavDirection::Left | NavDirection::Right => {
-                    rangeCenterDistance(r.y, r.height, fr.y, fr.height)
+                    RangeCenterDistance(R.y, R.height, Fr.y, Fr.height)
                 }
                 NavDirection::Up | NavDirection::Down => {
-                    rangeCenterDistance(r.x, r.width, fr.x, fr.width)
+                    RangeCenterDistance(R.x, R.width, Fr.x, Fr.width)
                 }
             };
-            (edgeDistance, Reverse(overlap), centerDistance, *index)
+            (EdgeDistance, Reverse(Overlap), CenterDistance, *Index)
         })
-        .map(|(_, p)| p.id)
+        .map(|(_, P)| P.Id)
 }
 
-fn rangesOverlap(aStart: u16, aLen: u16, bStart: u16, bLen: u16) -> bool {
-    aStart < bStart + bLen && aStart + aLen > bStart
+fn RangesOverlap(AStart: u16, ALen: u16, BStart: u16, BLen: u16) -> bool {
+    AStart < BStart + BLen && AStart + ALen > BStart
 }
 
-fn splitOnRequestedEdge(split: &SplitBorder, focused: Rect, nav: NavDirection) -> bool {
-    splitEdgeDistance(split, focused, nav) <= 1
+fn SplitOnRequestedEdge(Split: &SplitBorder, Focused: Rect, Nav: NavDirection) -> bool {
+    SplitEdgeDistance(Split, Focused, Nav) <= 1
 }
 
-fn splitAreaOverlapsFocusedPane(split: &SplitBorder, focused: Rect, nav: NavDirection) -> bool {
-    match nav {
+fn SplitAreaOverlapsFocusedPane(Split: &SplitBorder, Focused: Rect, Nav: NavDirection) -> bool {
+    match Nav {
         NavDirection::Left | NavDirection::Right => {
-            rangesOverlap(split.area.y, split.area.height, focused.y, focused.height)
+            RangesOverlap(Split.Area.y, Split.Area.height, Focused.y, Focused.height)
         }
         NavDirection::Up | NavDirection::Down => {
-            rangesOverlap(split.area.x, split.area.width, focused.x, focused.width)
+            RangesOverlap(Split.Area.x, Split.Area.width, Focused.x, Focused.width)
         }
     }
 }
 
-fn nearestResizeSplit(
-    splits: &[SplitBorder],
-    targetDir: Direction,
-    focused: Rect,
-    nav: NavDirection,
+fn NearestResizeSplit(
+    Splits: &[SplitBorder],
+    TargetDir: Direction,
+    Focused: Rect,
+    Nav: NavDirection,
 ) -> Option<&SplitBorder> {
-    splits
+    Splits
         .iter()
-        .filter(|s| s.direction == targetDir)
-        .filter(|s| splitAreaOverlapsFocusedPane(s, focused, nav))
-        .filter(|s| splitOnRequestedEdge(s, focused, nav))
-        .min_by_key(|s| splitEdgeDistance(s, focused, nav))
+        .filter(|S| S.Direction == TargetDir)
+        .filter(|S| SplitAreaOverlapsFocusedPane(S, Focused, Nav))
+        .filter(|S| SplitOnRequestedEdge(S, Focused, Nav))
+        .min_by_key(|S| SplitEdgeDistance(S, Focused, Nav))
 }
 
-fn oppositeDirection(nav: NavDirection) -> NavDirection {
-    match nav {
+fn OppositeDirection(Nav: NavDirection) -> NavDirection {
+    match Nav {
         NavDirection::Left => NavDirection::Right,
         NavDirection::Right => NavDirection::Left,
         NavDirection::Up => NavDirection::Down,
@@ -488,254 +488,254 @@ fn oppositeDirection(nav: NavDirection) -> NavDirection {
     }
 }
 
-fn splitEdgeDistance(split: &SplitBorder, focused: Rect, nav: NavDirection) -> u32 {
-    match nav {
-        NavDirection::Left => (split.pos as i32 - focused.x as i32).unsigned_abs(),
+fn SplitEdgeDistance(Split: &SplitBorder, Focused: Rect, Nav: NavDirection) -> u32 {
+    match Nav {
+        NavDirection::Left => (Split.Pos as i32 - Focused.x as i32).unsigned_abs(),
         NavDirection::Right => {
-            (split.pos as i32 - (focused.x + focused.width) as i32).unsigned_abs()
+            (Split.Pos as i32 - (Focused.x + Focused.width) as i32).unsigned_abs()
         }
-        NavDirection::Up => (split.pos as i32 - focused.y as i32).unsigned_abs(),
+        NavDirection::Up => (Split.Pos as i32 - Focused.y as i32).unsigned_abs(),
         NavDirection::Down => {
-            (split.pos as i32 - (focused.y + focused.height) as i32).unsigned_abs()
+            (Split.Pos as i32 - (Focused.y + Focused.height) as i32).unsigned_abs()
         }
     }
 }
 
-fn rangeOverlapAmount(aStart: u16, aLen: u16, bStart: u16, bLen: u16) -> u16 {
-    let aEnd = aStart.saturating_add(aLen);
-    let bEnd = bStart.saturating_add(bLen);
-    aEnd.min(bEnd).saturating_sub(aStart.max(bStart))
+fn RangeOverlapAmount(AStart: u16, ALen: u16, BStart: u16, BLen: u16) -> u16 {
+    let AEnd = AStart.saturating_add(ALen);
+    let BEnd = BStart.saturating_add(BLen);
+    AEnd.min(BEnd).saturating_sub(AStart.max(BStart))
 }
 
-fn rangeCenterDistance(aStart: u16, aLen: u16, bStart: u16, bLen: u16) -> u16 {
-    let aCenter = aStart.saturating_mul(2).saturating_add(aLen);
-    let bCenter = bStart.saturating_mul(2).saturating_add(bLen);
-    aCenter.abs_diff(bCenter)
+fn RangeCenterDistance(AStart: u16, ALen: u16, BStart: u16, BLen: u16) -> u16 {
+    let ACenter = AStart.saturating_mul(2).saturating_add(ALen);
+    let BCenter = BStart.saturating_mul(2).saturating_add(BLen);
+    ACenter.abs_diff(BCenter)
 }
 
 // --- Tree operations ---
 
-fn countPanes(node: &Node) -> usize {
-    match node {
+fn CountPanes(Node: &Node) -> usize {
+    match Node {
         Node::Pane(_) => 1,
-        Node::Split { first, second, .. } => countPanes(first) + countPanes(second),
+        Node::Split { First, Second, .. } => CountPanes(First) + CountPanes(Second),
     }
 }
 
-fn collectPanes(node: &Node, area: Rect, focus: PaneId, result: &mut Vec<PaneInfo>) {
-    match node {
-        Node::Pane(id) => {
-            result.push(PaneInfo {
-                id: *id,
-                rect: area,
+fn CollectPanes(Node: &Node, Area: Rect, Focus: PaneId, Result: &mut Vec<PaneInfo>) {
+    match Node {
+        Node::Pane(Id) => {
+            Result.push(PaneInfo {
+                Id: *Id,
+                Rect: Area,
                 // inner_rect is set during render when we know if borders are shown
-                innerRect: area,
-                scrollbarRect: None,
-                borders: Borders::NONE,
-                isFocused: *id == focus,
+                InnerRect: Area,
+                ScrollbarRect: None,
+                Borders: Borders::NONE,
+                IsFocused: *Id == Focus,
             });
         }
         Node::Split {
-            direction,
-            ratio,
-            first,
-            second,
+            Direction,
+            Ratio,
+            First,
+            Second,
         } => {
-            let (a, b) = splitRect(area, *direction, *ratio);
-            collectPanes(first, a, focus, result);
-            collectPanes(second, b, focus, result);
+            let (A, B) = SplitRect(Area, *Direction, *Ratio);
+            CollectPanes(First, A, Focus, Result);
+            CollectPanes(Second, B, Focus, Result);
         }
     }
 }
 
-fn collectSplits(node: &Node, area: Rect, path: &mut Vec<bool>, result: &mut Vec<SplitBorder>) {
+fn CollectSplits(Node: &Node, Area: Rect, Path: &mut Vec<bool>, Result: &mut Vec<SplitBorder>) {
     if let Node::Split {
-        direction,
-        ratio,
-        first,
-        second,
-    } = node
+        Direction,
+        Ratio,
+        First,
+        Second,
+    } = Node
     {
-        let (a, b) = splitRect(area, *direction, *ratio);
-        let pos = match direction {
-            Direction::Horizontal => a.x + a.width,
-            Direction::Vertical => a.y + a.height,
+        let (A, B) = SplitRect(Area, *Direction, *Ratio);
+        let Pos = match Direction {
+            Direction::Horizontal => A.x + A.width,
+            Direction::Vertical => A.y + A.height,
         };
-        result.push(SplitBorder {
-            pos,
-            direction: *direction,
-            ratio: *ratio,
-            area,
-            path: path.clone(),
+        Result.push(SplitBorder {
+            Pos,
+            Direction: *Direction,
+            Ratio: *Ratio,
+            Area,
+            Path: Path.clone(),
         });
-        path.push(false);
-        collectSplits(first, a, path, result);
-        path.pop();
-        path.push(true);
-        collectSplits(second, b, path, result);
-        path.pop();
+        Path.push(false);
+        CollectSplits(First, A, Path, Result);
+        Path.pop();
+        Path.push(true);
+        CollectSplits(Second, B, Path, Result);
+        Path.pop();
     }
 }
 
-fn collectIds(node: &Node, ids: &mut Vec<PaneId>) {
-    match node {
-        Node::Pane(id) => ids.push(*id),
-        Node::Split { first, second, .. } => {
-            collectIds(first, ids);
-            collectIds(second, ids);
+fn CollectIds(Node: &Node, Ids: &mut Vec<PaneId>) {
+    match Node {
+        Node::Pane(Id) => Ids.push(*Id),
+        Node::Split { First, Second, .. } => {
+            CollectIds(First, Ids);
+            CollectIds(Second, Ids);
         }
     }
 }
 
-fn splitRatios(node: &Node) -> Vec<(Vec<bool>, f32)> {
-    fn collect(node: &Node, path: &mut Vec<bool>, out: &mut Vec<(Vec<bool>, f32)>) {
-        match node {
+fn SplitRatios(Node: &Node) -> Vec<(Vec<bool>, f32)> {
+    fn Collect(Node: &Node, Path: &mut Vec<bool>, Out: &mut Vec<(Vec<bool>, f32)>) {
+        match Node {
             Node::Pane(_) => {}
             Node::Split {
-                ratio,
-                first,
-                second,
+                Ratio,
+                First,
+                Second,
                 ..
             } => {
-                out.push((path.clone(), *ratio));
-                path.push(false);
-                collect(first, path, out);
-                path.pop();
-                path.push(true);
-                collect(second, path, out);
-                path.pop();
+                Out.push((Path.clone(), *Ratio));
+                Path.push(false);
+                Collect(First, Path, Out);
+                Path.pop();
+                Path.push(true);
+                Collect(Second, Path, Out);
+                Path.pop();
             }
         }
     }
 
-    let mut out = Vec::new();
-    collect(node, &mut Vec::new(), &mut out);
-    out
+    let mut Out = Vec::new();
+    Collect(Node, &mut Vec::new(), &mut Out);
+    Out
 }
 
-fn swapPaneIds(node: &mut Node, first: PaneId, second: PaneId) {
-    match node {
-        Node::Pane(id) if *id == first => *id = second,
-        Node::Pane(id) if *id == second => *id = first,
+fn SwapPaneIds(Node: &mut Node, First: PaneId, Second: PaneId) {
+    match Node {
+        Node::Pane(Id) if *Id == First => *Id = Second,
+        Node::Pane(Id) if *Id == Second => *Id = First,
         Node::Pane(_) => {}
         Node::Split {
-            first: firstChild,
-            second: secondChild,
+            First: FirstChild,
+            Second: SecondChild,
             ..
         } => {
-            swapPaneIds(firstChild, first, second);
-            swapPaneIds(secondChild, first, second);
+            SwapPaneIds(FirstChild, First, Second);
+            SwapPaneIds(SecondChild, First, Second);
         }
     }
 }
 
-fn findPaneMut(node: &mut Node, target: PaneId) -> Option<&mut Node> {
-    match node {
-        Node::Pane(id) if *id == target => Some(node),
+fn FindPaneMut(Node: &mut Node, Target: PaneId) -> Option<&mut Node> {
+    match Node {
+        Node::Pane(Id) if *Id == Target => Some(Node),
         Node::Pane(_) => None,
-        Node::Split { first, second, .. } => {
-            findPaneMut(first, target).or_else(|| findPaneMut(second, target))
+        Node::Split { First, Second, .. } => {
+            FindPaneMut(First, Target).or_else(|| FindPaneMut(Second, Target))
         }
     }
 }
 
-fn splitNode(target: PaneId, direction: Direction, newId: PaneId, splitRatio: f32) -> Node {
+fn SplitNode(Target: PaneId, Direction: Direction, NewId: PaneId, SplitRatio: f32) -> Node {
     Node::Split {
-        direction,
-        ratio: splitRatio,
-        first: Box::new(Node::Pane(target)),
-        second: Box::new(Node::Pane(newId)),
+        Direction,
+        Ratio: SplitRatio,
+        First: Box::new(Node::Pane(Target)),
+        Second: Box::new(Node::Pane(NewId)),
     }
 }
 
-pub(crate) fn validSplitRatio(ratio: f32) -> f32 {
-    if ratio.is_finite() {
-        ratio.clamp(0.1, 0.9)
+pub(crate) fn ValidSplitRatio(Ratio: f32) -> f32 {
+    if Ratio.is_finite() {
+        Ratio.clamp(0.1, 0.9)
     } else {
         0.5
     }
 }
 
-fn removePane(node: Node, target: PaneId) -> Option<Node> {
-    match node {
-        Node::Pane(id) if id == target => None,
-        Node::Pane(_) => Some(node),
+fn RemovePane(Node: Node, Target: PaneId) -> Option<Node> {
+    match Node {
+        Node::Pane(Id) if Id == Target => None,
+        Node::Pane(_) => Some(Node),
         Node::Split {
-            direction,
-            ratio,
-            first,
-            second,
-        } => match (removePane(*first, target), removePane(*second, target)) {
-            (None, Some(s)) => Some(s),
-            (Some(f), None) => Some(f),
-            (Some(f), Some(s)) => Some(Node::Split {
-                direction,
-                ratio,
-                first: Box::new(f),
-                second: Box::new(s),
+            Direction,
+            Ratio,
+            First,
+            Second,
+        } => match (RemovePane(*First, Target), RemovePane(*Second, Target)) {
+            (None, Some(S)) => Some(S),
+            (Some(F), None) => Some(F),
+            (Some(F), Some(S)) => Some(Node::Split {
+                Direction,
+                Ratio,
+                First: Box::new(F),
+                Second: Box::new(S),
             }),
             (None, None) => None,
         },
     }
 }
 
-fn setRatioAt(node: &mut Node, path: &[bool], newRatio: f32) -> bool {
+fn SetRatioAt(Node: &mut Node, Path: &[bool], NewRatio: f32) -> bool {
     if let Node::Split {
-        ratio,
-        first,
-        second,
+        Ratio,
+        First,
+        Second,
         ..
-    } = node
+    } = Node
     {
-        if path.is_empty() {
-            *ratio = newRatio;
+        if Path.is_empty() {
+            *Ratio = NewRatio;
             true
-        } else if path[0] {
-            setRatioAt(second, &path[1..], newRatio)
+        } else if Path[0] {
+            SetRatioAt(Second, &Path[1..], NewRatio)
         } else {
-            setRatioAt(first, &path[1..], newRatio)
+            SetRatioAt(First, &Path[1..], NewRatio)
         }
     } else {
         false
     }
 }
 
-fn getRatioAt(node: &Node, path: &[bool]) -> Option<f32> {
+fn GetRatioAt(Node: &Node, Path: &[bool]) -> Option<f32> {
     if let Node::Split {
-        ratio,
-        first,
-        second,
+        Ratio,
+        First,
+        Second,
         ..
-    } = node
+    } = Node
     {
-        if path.is_empty() {
-            Some(*ratio)
-        } else if path[0] {
-            getRatioAt(second, &path[1..])
+        if Path.is_empty() {
+            Some(*Ratio)
+        } else if Path[0] {
+            GetRatioAt(Second, &Path[1..])
         } else {
-            getRatioAt(first, &path[1..])
+            GetRatioAt(First, &Path[1..])
         }
     } else {
         None
     }
 }
 
-fn splitRect(area: Rect, direction: Direction, ratio: f32) -> (Rect, Rect) {
-    match direction {
+fn SplitRect(Area: Rect, Direction: Direction, Ratio: f32) -> (Rect, Rect) {
+    match Direction {
         Direction::Horizontal => {
-            let firstW = ((area.width as f32) * ratio).round() as u16;
-            let secondW = area.width.saturating_sub(firstW);
+            let FirstW = ((Area.width as f32) * Ratio).round() as u16;
+            let SecondW = Area.width.saturating_sub(FirstW);
             (
-                Rect::new(area.x, area.y, firstW, area.height),
-                Rect::new(area.x + firstW, area.y, secondW, area.height),
+                Rect::new(Area.x, Area.y, FirstW, Area.height),
+                Rect::new(Area.x + FirstW, Area.y, SecondW, Area.height),
             )
         }
         Direction::Vertical => {
-            let firstH = ((area.height as f32) * ratio).round() as u16;
-            let secondH = area.height.saturating_sub(firstH);
+            let FirstH = ((Area.height as f32) * Ratio).round() as u16;
+            let SecondH = Area.height.saturating_sub(FirstH);
             (
-                Rect::new(area.x, area.y, area.width, firstH),
-                Rect::new(area.x, area.y + firstH, area.width, secondH),
+                Rect::new(Area.x, Area.y, Area.width, FirstH),
+                Rect::new(Area.x, Area.y + FirstH, Area.width, SecondH),
             )
         }
     }
@@ -746,22 +746,22 @@ mod Tests {
     use super::*;
 
     #[test]
-    fn splitPathsPreservePreorderGeometryAndResizeTargets() {
-        let ids = [1, 2, 3, 4].map(PaneId::fromRaw);
-        let mut layout = TileLayout::fromSaved(
+    fn SplitPathsPreservePreorderGeometryAndResizeTargets() {
+        let Ids = [1, 2, 3, 4].map(PaneId::FromRaw);
+        let mut Layout = TileLayout::FromSaved(
             Node::Split {
-                direction: Direction::Horizontal,
-                ratio: 0.5,
-                first: Box::new(splitNode(ids[0], Direction::Vertical, ids[1], 0.5)),
-                second: Box::new(splitNode(ids[2], Direction::Vertical, ids[3], 0.25)),
+                Direction: Direction::Horizontal,
+                Ratio: 0.5,
+                First: Box::new(SplitNode(Ids[0], Direction::Vertical, Ids[1], 0.5)),
+                Second: Box::new(SplitNode(Ids[2], Direction::Vertical, Ids[3], 0.25)),
             },
-            ids[0],
+            Ids[0],
         );
-        let area = Rect::new(3, 7, 120, 80);
-        let splits = layout.splits(area);
-        assert_eq!(splits.len(), 3);
-        for (split, (path, direction, pos, rect)) in splits.iter().zip([
-            (vec![], Direction::Horizontal, 63, area),
+        let Area = Rect::new(3, 7, 120, 80);
+        let Splits = Layout.Splits(Area);
+        assert_eq!(Splits.len(), 3);
+        for (Split, (Path, Direction, Pos, Rect)) in Splits.iter().zip([
+            (vec![], Direction::Horizontal, 63, Area),
             (
                 vec![false],
                 Direction::Vertical,
@@ -776,50 +776,50 @@ mod Tests {
             ),
         ]) {
             assert_eq!(
-                (split.path.clone(), split.direction, split.pos, split.area),
-                (path, direction, pos, rect)
+                (Split.Path.clone(), Split.Direction, Split.Pos, Split.Area),
+                (Path, Direction, Pos, Rect)
             );
         }
-        assert!(layout.setRatioAt(&splits[2].path, 0.5));
-        let resized = layout.splits(area);
-        assert_eq!(resized[1].pos, splits[1].pos);
-        assert_eq!(resized[2].pos, 47);
+        assert!(Layout.SetRatioAt(&Splits[2].Path, 0.5));
+        let Resized = Layout.Splits(Area);
+        assert_eq!(Resized[1].Pos, Splits[1].Pos);
+        assert_eq!(Resized[2].Pos, 47);
     }
 
     #[test]
-    fn rejectedSplitsAndInsertionsPreserveLayoutAndFocusHistory() {
-        let (mut layout, root) = TileLayout::new();
-        let second = layout.splitFocused(Direction::Horizontal);
-        let absent = PaneId::fromRaw(900);
-        let before = paneRects(&layout);
-        let splits = splitSnapshot(&layout);
-        assert!(layout.splitPane(absent, Direction::Vertical, 0.5).is_none());
-        for (target, moved) in [(absent, PaneId::fromRaw(901)), (root, second), (root, root)] {
-            assert!(!layout.insertPaneNear(target, moved, Direction::Vertical, 0.3, true));
+    fn RejectedSplitsAndInsertionsPreserveLayoutAndFocusHistory() {
+        let (mut Layout, Root) = TileLayout::New();
+        let Second = Layout.SplitFocused(Direction::Horizontal);
+        let Absent = PaneId::FromRaw(900);
+        let Before = PaneRects(&Layout);
+        let Splits = SplitSnapshot(&Layout);
+        assert!(Layout.SplitPane(Absent, Direction::Vertical, 0.5).is_none());
+        for (Target, Moved) in [(Absent, PaneId::FromRaw(901)), (Root, Second), (Root, Root)] {
+            assert!(!Layout.InsertPaneNear(Target, Moved, Direction::Vertical, 0.3, true));
         }
-        assert_eq!(paneRects(&layout), before);
-        assert_eq!(splitSnapshot(&layout), splits);
-        assert_eq!(layout.focused(), second);
-        assert_eq!(layout.prevFocus, Some(root));
-        assert!(layout.closeFocused());
-        assert_eq!(layout.focused(), root);
+        assert_eq!(PaneRects(&Layout), Before);
+        assert_eq!(SplitSnapshot(&Layout), Splits);
+        assert_eq!(Layout.Focused(), Second);
+        assert_eq!(Layout.PrevFocus, Some(Root));
+        assert!(Layout.CloseFocused());
+        assert_eq!(Layout.Focused(), Root);
     }
 
     #[test]
-    fn splittingADeepLeafPreservesOtherBranchesAndFocus() {
-        let (mut layout, root) = TileLayout::new();
-        let right = layout.splitPane(root, Direction::Horizontal, 0.6).unwrap();
-        let bottomLeft = layout.splitPane(root, Direction::Vertical, 0.4).unwrap();
-        let rightRect = paneRect(&layout, right);
-        let focus = layout.focused();
-        let new = layout
-            .splitPane(bottomLeft, Direction::Horizontal, f32::NAN)
+    fn SplittingADeepLeafPreservesOtherBranchesAndFocus() {
+        let (mut Layout, Root) = TileLayout::New();
+        let Right = Layout.SplitPane(Root, Direction::Horizontal, 0.6).unwrap();
+        let BottomLeft = Layout.SplitPane(Root, Direction::Vertical, 0.4).unwrap();
+        let RightRect = PaneRect(&Layout, Right);
+        let Focus = Layout.Focused();
+        let New = Layout
+            .SplitPane(BottomLeft, Direction::Horizontal, f32::NAN)
             .unwrap();
-        assert_eq!(layout.paneIds(), [root, bottomLeft, new, right]);
-        assert_eq!(paneRect(&layout, right), rightRect);
-        assert_eq!(layout.focused(), focus);
+        assert_eq!(Layout.PaneIds(), [Root, BottomLeft, New, Right]);
+        assert_eq!(PaneRect(&Layout, Right), RightRect);
+        assert_eq!(Layout.Focused(), Focus);
         assert_eq!(
-            splitSnapshot(&layout),
+            SplitSnapshot(&Layout),
             [
                 (Direction::Horizontal, 0.6),
                 (Direction::Vertical, 0.4),
@@ -829,484 +829,484 @@ mod Tests {
     }
 
     #[test]
-    fn panesAfterSplitPredictsTheRealSplitGeometry() {
-        let area = Rect::new(3, 1, 121, 37);
-        let (mut layout, root) = TileLayout::new();
-        let right = layout.splitPane(root, Direction::Horizontal, 0.6).unwrap();
-        let bottomLeft = layout.splitPane(root, Direction::Vertical, 0.4).unwrap();
-        for (target, direction, ratio) in [
-            (bottomLeft, Direction::Horizontal, 0.5),
-            (right, Direction::Vertical, 0.3),
-            (root, Direction::Horizontal, f32::NAN),
+    fn PanesAfterSplitPredictsTheRealSplitGeometry() {
+        let Area = Rect::new(3, 1, 121, 37);
+        let (mut Layout, Root) = TileLayout::New();
+        let Right = Layout.SplitPane(Root, Direction::Horizontal, 0.6).unwrap();
+        let BottomLeft = Layout.SplitPane(Root, Direction::Vertical, 0.4).unwrap();
+        for (Target, Direction, Ratio) in [
+            (BottomLeft, Direction::Horizontal, 0.5),
+            (Right, Direction::Vertical, 0.3),
+            (Root, Direction::Horizontal, f32::NAN),
         ] {
-            let (predicted, newIndex) = layout
-                .panesAfterSplit(area, target, direction, ratio)
+            let (Predicted, NewIndex) = Layout
+                .PanesAfterSplit(Area, Target, Direction, Ratio)
                 .unwrap();
-            let newId = layout.splitPane(target, direction, ratio).unwrap();
-            let actual: Vec<_> = layout
-                .panes(area)
+            let NewId = Layout.SplitPane(Target, Direction, Ratio).unwrap();
+            let Actual: Vec<_> = Layout
+                .Panes(Area)
                 .into_iter()
-                .map(|info| info.rect)
+                .map(|Info| Info.Rect)
                 .collect();
             assert_eq!(
-                predicted.iter().map(|info| info.rect).collect::<Vec<_>>(),
-                actual
+                Predicted.iter().map(|Info| Info.Rect).collect::<Vec<_>>(),
+                Actual
             );
-            assert_eq!(layout.paneIds()[newIndex], newId);
+            assert_eq!(Layout.PaneIds()[NewIndex], NewId);
         }
         assert!(
-            layout
-                .panesAfterSplit(area, PaneId::fromRaw(902), Direction::Vertical, 0.5)
+            Layout
+                .PanesAfterSplit(Area, PaneId::FromRaw(902), Direction::Vertical, 0.5)
                 .is_none()
         );
     }
 
-    fn pane(id: u32) -> PaneId {
-        PaneId::fromRaw(id)
+    fn Pane(Id: u32) -> PaneId {
+        PaneId::FromRaw(Id)
     }
 
-    fn sampleLayout() -> TileLayout {
-        TileLayout::fromSaved(
+    fn SampleLayout() -> TileLayout {
+        TileLayout::FromSaved(
             Node::Split {
-                direction: Direction::Horizontal,
-                ratio: 0.3,
-                first: Box::new(Node::Pane(pane(1))),
-                second: Box::new(Node::Split {
-                    direction: Direction::Vertical,
-                    ratio: 0.6,
-                    first: Box::new(Node::Pane(pane(2))),
-                    second: Box::new(Node::Split {
-                        direction: Direction::Horizontal,
-                        ratio: 0.4,
-                        first: Box::new(Node::Pane(pane(3))),
-                        second: Box::new(Node::Pane(pane(4))),
+                Direction: Direction::Horizontal,
+                Ratio: 0.3,
+                First: Box::new(Node::Pane(Pane(1))),
+                Second: Box::new(Node::Split {
+                    Direction: Direction::Vertical,
+                    Ratio: 0.6,
+                    First: Box::new(Node::Pane(Pane(2))),
+                    Second: Box::new(Node::Split {
+                        Direction: Direction::Horizontal,
+                        Ratio: 0.4,
+                        First: Box::new(Node::Pane(Pane(3))),
+                        Second: Box::new(Node::Pane(Pane(4))),
                     }),
                 }),
             },
-            pane(2),
+            Pane(2),
         )
     }
 
-    fn paneRects(layout: &TileLayout) -> Vec<(PaneId, Rect)> {
-        layout
-            .panes(Rect::new(0, 0, 100, 40))
+    fn PaneRects(Layout: &TileLayout) -> Vec<(PaneId, Rect)> {
+        Layout
+            .Panes(Rect::new(0, 0, 100, 40))
             .into_iter()
-            .map(|info| (info.id, info.rect))
+            .map(|Info| (Info.Id, Info.Rect))
             .collect()
     }
 
-    fn paneRect(layout: &TileLayout, paneId: PaneId) -> Rect {
-        paneRects(layout)
+    fn PaneRect(Layout: &TileLayout, Wanted: PaneId) -> Rect {
+        PaneRects(Layout)
             .into_iter()
-            .find_map(|(id, rect)| (id == paneId).then_some(rect))
+            .find_map(|(Id, Rect)| (Id == Wanted).then_some(Rect))
             .expect("pane should exist")
     }
 
-    fn splitSnapshot(layout: &TileLayout) -> Vec<(Direction, f32)> {
-        fn collect(node: &Node, out: &mut Vec<(Direction, f32)>) {
-            match node {
+    fn SplitSnapshot(Layout: &TileLayout) -> Vec<(Direction, f32)> {
+        fn Collect(Node: &Node, Out: &mut Vec<(Direction, f32)>) {
+            match Node {
                 Node::Pane(_) => {}
                 Node::Split {
-                    direction,
-                    ratio,
-                    first,
-                    second,
+                    Direction,
+                    Ratio,
+                    First,
+                    Second,
                 } => {
-                    out.push((*direction, *ratio));
-                    collect(first, out);
-                    collect(second, out);
+                    Out.push((*Direction, *Ratio));
+                    Collect(First, Out);
+                    Collect(Second, Out);
                 }
             }
         }
 
-        let mut out = Vec::new();
-        collect(layout.root(), &mut out);
-        out
+        let mut Out = Vec::new();
+        Collect(Layout.Root(), &mut Out);
+        Out
     }
 
     #[test]
-    fn swapPanesExchangesLeafIdsWithoutChangingCells() {
-        let mut layout = sampleLayout();
-        let beforeRects = paneRects(&layout);
-        let beforeSplits = splitSnapshot(&layout);
+    fn SwapPanesExchangesLeafIdsWithoutChangingCells() {
+        let mut Layout = SampleLayout();
+        let BeforeRects = PaneRects(&Layout);
+        let BeforeSplits = SplitSnapshot(&Layout);
 
-        assert!(layout.swapPanes(pane(2), pane(4)));
+        assert!(Layout.SwapPanes(Pane(2), Pane(4)));
 
-        assert_eq!(layout.paneCount(), 4);
-        assert_eq!(splitSnapshot(&layout), beforeSplits);
-        assert_eq!(layout.focused(), pane(2));
+        assert_eq!(Layout.PaneCount(), 4);
+        assert_eq!(SplitSnapshot(&Layout), BeforeSplits);
+        assert_eq!(Layout.Focused(), Pane(2));
 
-        let afterRects = paneRects(&layout);
-        assert_eq!(afterRects[0], beforeRects[0]);
-        assert_eq!(afterRects[1], (pane(4), beforeRects[1].1));
-        assert_eq!(afterRects[2], beforeRects[2]);
-        assert_eq!(afterRects[3], (pane(2), beforeRects[3].1));
+        let AfterRects = PaneRects(&Layout);
+        assert_eq!(AfterRects[0], BeforeRects[0]);
+        assert_eq!(AfterRects[1], (Pane(4), BeforeRects[1].1));
+        assert_eq!(AfterRects[2], BeforeRects[2]);
+        assert_eq!(AfterRects[3], (Pane(2), BeforeRects[3].1));
     }
 
     #[test]
-    fn swapPanesIsNoopForSameOrMissingPane() {
-        let mut layout = sampleLayout();
-        let beforeRects = paneRects(&layout);
-        let beforeSplits = splitSnapshot(&layout);
-        let beforeFocus = layout.focused();
+    fn SwapPanesIsNoopForSameOrMissingPane() {
+        let mut Layout = SampleLayout();
+        let BeforeRects = PaneRects(&Layout);
+        let BeforeSplits = SplitSnapshot(&Layout);
+        let BeforeFocus = Layout.Focused();
 
-        assert!(!layout.swapPanes(pane(2), pane(2)));
-        assert!(!layout.swapPanes(pane(2), pane(99)));
-        assert!(!layout.swapPanes(pane(99), pane(2)));
+        assert!(!Layout.SwapPanes(Pane(2), Pane(2)));
+        assert!(!Layout.SwapPanes(Pane(2), Pane(99)));
+        assert!(!Layout.SwapPanes(Pane(99), Pane(2)));
 
-        assert_eq!(paneRects(&layout), beforeRects);
-        assert_eq!(splitSnapshot(&layout), beforeSplits);
-        assert_eq!(layout.focused(), beforeFocus);
+        assert_eq!(PaneRects(&Layout), BeforeRects);
+        assert_eq!(SplitSnapshot(&Layout), BeforeSplits);
+        assert_eq!(Layout.Focused(), BeforeFocus);
     }
 
     #[test]
-    fn insertExistingPaneNearTargetPreservesExistingIdsAndFocusesMovedPane() {
-        let (mut layout, root) = TileLayout::new();
-        let moved = pane(99);
+    fn InsertExistingPaneNearTargetPreservesExistingIdsAndFocusesMovedPane() {
+        let (mut Layout, Root) = TileLayout::New();
+        let Moved = Pane(99);
 
-        assert!(layout.insertPaneNear(root, moved, Direction::Horizontal, 0.25, true));
+        assert!(Layout.InsertPaneNear(Root, Moved, Direction::Horizontal, 0.25, true));
 
-        assert_eq!(layout.paneCount(), 2);
-        assert_eq!(layout.paneIds(), vec![root, moved]);
-        assert_eq!(layout.focused(), moved);
-        let splits = splitSnapshot(&layout);
-        assert_eq!(splits, vec![(Direction::Horizontal, 0.25)]);
-        assert_eq!(paneRect(&layout, root), Rect::new(0, 0, 25, 40));
-        assert_eq!(paneRect(&layout, moved), Rect::new(25, 0, 75, 40));
+        assert_eq!(Layout.PaneCount(), 2);
+        assert_eq!(Layout.PaneIds(), vec![Root, Moved]);
+        assert_eq!(Layout.Focused(), Moved);
+        let Splits = SplitSnapshot(&Layout);
+        assert_eq!(Splits, vec![(Direction::Horizontal, 0.25)]);
+        assert_eq!(PaneRect(&Layout, Root), Rect::new(0, 0, 25, 40));
+        assert_eq!(PaneRect(&Layout, Moved), Rect::new(25, 0, 75, 40));
     }
 
     #[test]
-    fn splitFocusedWithRatioSetsNewSplitRatio() {
-        let (mut layout, root) = TileLayout::new();
-        layout.focusPane(root);
+    fn SplitFocusedWithRatioSetsNewSplitRatio() {
+        let (mut Layout, Root) = TileLayout::New();
+        Layout.FocusPane(Root);
 
-        layout.splitFocusedWithRatio(Direction::Horizontal, 0.333);
+        Layout.SplitFocusedWithRatio(Direction::Horizontal, 0.333);
 
-        let splits = splitSnapshot(&layout);
-        assert_eq!(splits.len(), 1);
-        assert_eq!(splits[0].0, Direction::Horizontal);
-        assert!((splits[0].1 - 0.333).abs() < f32::EPSILON);
+        let Splits = SplitSnapshot(&Layout);
+        assert_eq!(Splits.len(), 1);
+        assert_eq!(Splits[0].0, Direction::Horizontal);
+        assert!((Splits[0].1 - 0.333).abs() < f32::EPSILON);
     }
 
     #[test]
-    fn resizePanePreservesFocusAndReportsChange() {
-        let mut layout = sampleLayout();
-        let originalFocus = layout.focused();
+    fn ResizePanePreservesFocusAndReportsChange() {
+        let mut Layout = SampleLayout();
+        let OriginalFocus = Layout.Focused();
 
-        assert!(layout.resizePane(pane(1), NavDirection::Right, 0.05, Rect::new(0, 0, 100, 40),));
+        assert!(Layout.ResizePane(Pane(1), NavDirection::Right, 0.05, Rect::new(0, 0, 100, 40),));
 
-        assert_eq!(layout.focused(), originalFocus);
-        let split = splitSnapshot(&layout)[0];
-        assert_eq!(split.0, Direction::Horizontal);
-        assert!((split.1 - 0.35).abs() < f32::EPSILON);
+        assert_eq!(Layout.Focused(), OriginalFocus);
+        let Split = SplitSnapshot(&Layout)[0];
+        assert_eq!(Split.0, Direction::Horizontal);
+        assert!((Split.1 - 0.35).abs() < f32::EPSILON);
     }
 
     #[test]
-    fn resizeSecondChildTowardSplitDecreasesRatio() {
-        let (mut layout, root) = TileLayout::new();
-        let right = layout.splitFocused(Direction::Horizontal);
-        layout.focusPane(root);
+    fn ResizeSecondChildTowardSplitDecreasesRatio() {
+        let (mut Layout, Root) = TileLayout::New();
+        let Right = Layout.SplitFocused(Direction::Horizontal);
+        Layout.FocusPane(Root);
 
-        assert!(layout.resizePane(right, NavDirection::Left, 0.05, Rect::new(0, 0, 100, 40),));
+        assert!(Layout.ResizePane(Right, NavDirection::Left, 0.05, Rect::new(0, 0, 100, 40),));
 
-        let split = splitSnapshot(&layout)[0];
-        assert_eq!(split.0, Direction::Horizontal);
-        assert!((split.1 - 0.45).abs() < f32::EPSILON);
-        assert_eq!(layout.focused(), root);
+        let Split = SplitSnapshot(&Layout)[0];
+        assert_eq!(Split.0, Direction::Horizontal);
+        assert!((Split.1 - 0.45).abs() < f32::EPSILON);
+        assert_eq!(Layout.Focused(), Root);
     }
 
     #[test]
-    fn resizeOuterEdgesShrinkFocusedPane() {
-        let (mut horizontal, left) = TileLayout::new();
-        horizontal.splitFocused(Direction::Horizontal);
+    fn ResizeOuterEdgesShrinkFocusedPane() {
+        let (mut Horizontal, Left) = TileLayout::New();
+        Horizontal.SplitFocused(Direction::Horizontal);
 
-        assert!(horizontal.resizePane(left, NavDirection::Left, 0.05, Rect::new(0, 0, 100, 40),));
-        let split = splitSnapshot(&horizontal)[0];
-        assert_eq!(split.0, Direction::Horizontal);
-        assert!((split.1 - 0.45).abs() < f32::EPSILON);
+        assert!(Horizontal.ResizePane(Left, NavDirection::Left, 0.05, Rect::new(0, 0, 100, 40),));
+        let Split = SplitSnapshot(&Horizontal)[0];
+        assert_eq!(Split.0, Direction::Horizontal);
+        assert!((Split.1 - 0.45).abs() < f32::EPSILON);
 
-        let (mut horizontal, _left) = TileLayout::new();
-        let right = horizontal.splitFocused(Direction::Horizontal);
+        let (mut Horizontal, _Left) = TileLayout::New();
+        let Right = Horizontal.SplitFocused(Direction::Horizontal);
 
-        assert!(horizontal.resizePane(right, NavDirection::Right, 0.05, Rect::new(0, 0, 100, 40),));
-        let split = splitSnapshot(&horizontal)[0];
-        assert_eq!(split.0, Direction::Horizontal);
-        assert!((split.1 - 0.55).abs() < f32::EPSILON);
+        assert!(Horizontal.ResizePane(Right, NavDirection::Right, 0.05, Rect::new(0, 0, 100, 40),));
+        let Split = SplitSnapshot(&Horizontal)[0];
+        assert_eq!(Split.0, Direction::Horizontal);
+        assert!((Split.1 - 0.55).abs() < f32::EPSILON);
 
-        let (mut vertical, top) = TileLayout::new();
-        vertical.splitFocused(Direction::Vertical);
+        let (mut Vertical, Top) = TileLayout::New();
+        Vertical.SplitFocused(Direction::Vertical);
 
-        assert!(vertical.resizePane(top, NavDirection::Up, 0.05, Rect::new(0, 0, 100, 40),));
-        let split = splitSnapshot(&vertical)[0];
-        assert_eq!(split.0, Direction::Vertical);
-        assert!((split.1 - 0.45).abs() < f32::EPSILON);
+        assert!(Vertical.ResizePane(Top, NavDirection::Up, 0.05, Rect::new(0, 0, 100, 40),));
+        let Split = SplitSnapshot(&Vertical)[0];
+        assert_eq!(Split.0, Direction::Vertical);
+        assert!((Split.1 - 0.45).abs() < f32::EPSILON);
 
-        let (mut vertical, _top) = TileLayout::new();
-        let bottom = vertical.splitFocused(Direction::Vertical);
+        let (mut Vertical, _Top) = TileLayout::New();
+        let Bottom = Vertical.SplitFocused(Direction::Vertical);
 
-        assert!(vertical.resizePane(bottom, NavDirection::Down, 0.05, Rect::new(0, 0, 100, 40),));
-        let split = splitSnapshot(&vertical)[0];
-        assert_eq!(split.0, Direction::Vertical);
-        assert!((split.1 - 0.55).abs() < f32::EPSILON);
+        assert!(Vertical.ResizePane(Bottom, NavDirection::Down, 0.05, Rect::new(0, 0, 100, 40),));
+        let Split = SplitSnapshot(&Vertical)[0];
+        assert_eq!(Split.0, Direction::Vertical);
+        assert!((Split.1 - 0.55).abs() < f32::EPSILON);
     }
 
     #[test]
-    fn resizeOuterEdgeFallsBackToHorizontalAncestorSplit() {
-        let mut layout = TileLayout::fromSaved(
+    fn ResizeOuterEdgeFallsBackToHorizontalAncestorSplit() {
+        let mut Layout = TileLayout::FromSaved(
             Node::Split {
-                direction: Direction::Horizontal,
-                ratio: 0.6,
-                first: Box::new(Node::Split {
-                    direction: Direction::Vertical,
-                    ratio: 0.5,
-                    first: Box::new(Node::Pane(pane(1))),
-                    second: Box::new(Node::Pane(pane(2))),
+                Direction: Direction::Horizontal,
+                Ratio: 0.6,
+                First: Box::new(Node::Split {
+                    Direction: Direction::Vertical,
+                    Ratio: 0.5,
+                    First: Box::new(Node::Pane(Pane(1))),
+                    Second: Box::new(Node::Pane(Pane(2))),
                 }),
-                second: Box::new(Node::Pane(pane(3))),
+                Second: Box::new(Node::Pane(Pane(3))),
             },
-            pane(1),
+            Pane(1),
         );
-        let before = paneRect(&layout, pane(1));
+        let Before = PaneRect(&Layout, Pane(1));
 
-        assert!(layout.resizePane(pane(1), NavDirection::Left, 0.05, Rect::new(0, 0, 100, 40),));
+        assert!(Layout.ResizePane(Pane(1), NavDirection::Left, 0.05, Rect::new(0, 0, 100, 40),));
 
-        let after = paneRect(&layout, pane(1));
-        assert_eq!(after.height, before.height);
-        assert!(after.width < before.width);
-        let splits = splitSnapshot(&layout);
-        assert_eq!(splits[0].0, Direction::Horizontal);
-        assert!((splits[0].1 - 0.55).abs() < f32::EPSILON);
-        assert_eq!(splits[1], (Direction::Vertical, 0.5));
+        let After = PaneRect(&Layout, Pane(1));
+        assert_eq!(After.height, Before.height);
+        assert!(After.width < Before.width);
+        let Splits = SplitSnapshot(&Layout);
+        assert_eq!(Splits[0].0, Direction::Horizontal);
+        assert!((Splits[0].1 - 0.55).abs() < f32::EPSILON);
+        assert_eq!(Splits[1], (Direction::Vertical, 0.5));
     }
 
     #[test]
-    fn resizeOuterEdgeFallsBackToVerticalAncestorSplit() {
-        let mut layout = TileLayout::fromSaved(
+    fn ResizeOuterEdgeFallsBackToVerticalAncestorSplit() {
+        let mut Layout = TileLayout::FromSaved(
             Node::Split {
-                direction: Direction::Vertical,
-                ratio: 0.6,
-                first: Box::new(Node::Split {
-                    direction: Direction::Horizontal,
-                    ratio: 0.5,
-                    first: Box::new(Node::Pane(pane(1))),
-                    second: Box::new(Node::Pane(pane(2))),
+                Direction: Direction::Vertical,
+                Ratio: 0.6,
+                First: Box::new(Node::Split {
+                    Direction: Direction::Horizontal,
+                    Ratio: 0.5,
+                    First: Box::new(Node::Pane(Pane(1))),
+                    Second: Box::new(Node::Pane(Pane(2))),
                 }),
-                second: Box::new(Node::Pane(pane(3))),
+                Second: Box::new(Node::Pane(Pane(3))),
             },
-            pane(1),
+            Pane(1),
         );
-        let before = paneRect(&layout, pane(1));
+        let Before = PaneRect(&Layout, Pane(1));
 
-        assert!(layout.resizePane(pane(1), NavDirection::Up, 0.05, Rect::new(0, 0, 100, 40),));
+        assert!(Layout.ResizePane(Pane(1), NavDirection::Up, 0.05, Rect::new(0, 0, 100, 40),));
 
-        let after = paneRect(&layout, pane(1));
-        assert_eq!(after.width, before.width);
-        assert!(after.height < before.height);
-        let splits = splitSnapshot(&layout);
-        assert_eq!(splits[0].0, Direction::Vertical);
-        assert!((splits[0].1 - 0.55).abs() < f32::EPSILON);
-        assert_eq!(splits[1], (Direction::Horizontal, 0.5));
+        let After = PaneRect(&Layout, Pane(1));
+        assert_eq!(After.width, Before.width);
+        assert!(After.height < Before.height);
+        let Splits = SplitSnapshot(&Layout);
+        assert_eq!(Splits[0].0, Direction::Vertical);
+        assert!((Splits[0].1 - 0.55).abs() < f32::EPSILON);
+        assert_eq!(Splits[1], (Direction::Horizontal, 0.5));
     }
 
     #[test]
-    fn resizeUsesSplitInSameBranchWhenBordersShareCoordinate() {
-        let mut layout = TileLayout::fromSaved(
+    fn ResizeUsesSplitInSameBranchWhenBordersShareCoordinate() {
+        let mut Layout = TileLayout::FromSaved(
             Node::Split {
-                direction: Direction::Vertical,
-                ratio: 0.5,
-                first: Box::new(Node::Split {
-                    direction: Direction::Horizontal,
-                    ratio: 0.5,
-                    first: Box::new(Node::Pane(pane(1))),
-                    second: Box::new(Node::Pane(pane(2))),
+                Direction: Direction::Vertical,
+                Ratio: 0.5,
+                First: Box::new(Node::Split {
+                    Direction: Direction::Horizontal,
+                    Ratio: 0.5,
+                    First: Box::new(Node::Pane(Pane(1))),
+                    Second: Box::new(Node::Pane(Pane(2))),
                 }),
-                second: Box::new(Node::Split {
-                    direction: Direction::Horizontal,
-                    ratio: 0.5,
-                    first: Box::new(Node::Pane(pane(3))),
-                    second: Box::new(Node::Pane(pane(4))),
+                Second: Box::new(Node::Split {
+                    Direction: Direction::Horizontal,
+                    Ratio: 0.5,
+                    First: Box::new(Node::Pane(Pane(3))),
+                    Second: Box::new(Node::Pane(Pane(4))),
                 }),
             },
-            pane(3),
+            Pane(3),
         );
 
-        assert!(layout.resizePane(pane(3), NavDirection::Right, 0.05, Rect::new(0, 0, 100, 40),));
+        assert!(Layout.ResizePane(Pane(3), NavDirection::Right, 0.05, Rect::new(0, 0, 100, 40),));
 
-        let splits = splitSnapshot(&layout);
-        assert_eq!(splits[0], (Direction::Vertical, 0.5));
-        assert_eq!(splits[1], (Direction::Horizontal, 0.5));
-        assert_eq!(splits[2].0, Direction::Horizontal);
-        assert!((splits[2].1 - 0.55).abs() < f32::EPSILON);
+        let Splits = SplitSnapshot(&Layout);
+        assert_eq!(Splits[0], (Direction::Vertical, 0.5));
+        assert_eq!(Splits[1], (Direction::Horizontal, 0.5));
+        assert_eq!(Splits[2].0, Direction::Horizontal);
+        assert!((Splits[2].1 - 0.55).abs() < f32::EPSILON);
     }
 
     #[test]
-    fn findInDirectionTiebreaksByLargerOverlapBeforeLayoutOrder() {
-        let focused = PaneInfo {
-            id: pane(1),
-            rect: Rect::new(10, 10, 10, 10),
-            innerRect: Rect::new(10, 10, 10, 10),
-            scrollbarRect: None,
-            borders: Borders::NONE,
-            isFocused: true,
+    fn FindInDirectionTiebreaksByLargerOverlapBeforeLayoutOrder() {
+        let Focused = PaneInfo {
+            Id: Pane(1),
+            Rect: Rect::new(10, 10, 10, 10),
+            InnerRect: Rect::new(10, 10, 10, 10),
+            ScrollbarRect: None,
+            Borders: Borders::NONE,
+            IsFocused: true,
         };
-        let smallOverlapFirst = PaneInfo {
-            id: pane(2),
-            rect: Rect::new(0, 10, 10, 2),
-            innerRect: Rect::new(0, 10, 10, 2),
-            scrollbarRect: None,
-            borders: Borders::NONE,
-            isFocused: false,
+        let SmallOverlapFirst = PaneInfo {
+            Id: Pane(2),
+            Rect: Rect::new(0, 10, 10, 2),
+            InnerRect: Rect::new(0, 10, 10, 2),
+            ScrollbarRect: None,
+            Borders: Borders::NONE,
+            IsFocused: false,
         };
-        let largerOverlapSecond = PaneInfo {
-            id: pane(3),
-            rect: Rect::new(0, 10, 10, 8),
-            innerRect: Rect::new(0, 10, 10, 8),
-            scrollbarRect: None,
-            borders: Borders::NONE,
-            isFocused: false,
+        let LargerOverlapSecond = PaneInfo {
+            Id: Pane(3),
+            Rect: Rect::new(0, 10, 10, 8),
+            InnerRect: Rect::new(0, 10, 10, 8),
+            ScrollbarRect: None,
+            Borders: Borders::NONE,
+            IsFocused: false,
         };
-        let panes = vec![focused.clone(), smallOverlapFirst, largerOverlapSecond];
+        let Panes = vec![Focused.clone(), SmallOverlapFirst, LargerOverlapSecond];
 
         assert_eq!(
-            findInDirection(&focused, NavDirection::Left, &panes),
-            Some(pane(3))
+            FindInDirection(&Focused, NavDirection::Left, &Panes),
+            Some(Pane(3))
         );
     }
 
     #[test]
-    fn closeFocusedReturnsToThePaneFocusCameFrom() {
-        let mut layout = sampleLayout();
-        layout.focusPane(pane(4));
+    fn CloseFocusedReturnsToThePaneFocusCameFrom() {
+        let mut Layout = SampleLayout();
+        Layout.FocusPane(Pane(4));
 
-        assert!(layout.closeFocused());
+        assert!(Layout.CloseFocused());
 
-        assert_eq!(layout.focused(), pane(2));
+        assert_eq!(Layout.Focused(), Pane(2));
     }
 
     #[test]
-    fn closeFocusedReturnsToThePaneThatOpenedASplit() {
+    fn CloseFocusedReturnsToThePaneThatOpenedASplit() {
         // Allocated ids only: sample_layout() uses from_raw and shares the id
         // space with the allocator.
-        let (mut layout, first) = TileLayout::new();
-        let second = layout.splitFocused(Direction::Horizontal);
-        let third = layout.splitFocused(Direction::Vertical);
-        assert_eq!(layout.paneIds().len(), 3);
+        let (mut Layout, First) = TileLayout::New();
+        let Second = Layout.SplitFocused(Direction::Horizontal);
+        let Third = Layout.SplitFocused(Direction::Vertical);
+        assert_eq!(Layout.PaneIds().len(), 3);
 
-        layout.focusPane(first);
-        let opened = layout.splitFocused(Direction::Horizontal);
-        assert_eq!(layout.focused(), opened);
+        Layout.FocusPane(First);
+        let Opened = Layout.SplitFocused(Direction::Horizontal);
+        assert_eq!(Layout.Focused(), Opened);
 
-        assert!(layout.closeFocused());
+        assert!(Layout.CloseFocused());
 
-        assert_eq!(layout.focused(), first);
-        assert!(layout.paneIds().contains(&second));
-        assert!(layout.paneIds().contains(&third));
+        assert_eq!(Layout.Focused(), First);
+        assert!(Layout.PaneIds().contains(&Second));
+        assert!(Layout.PaneIds().contains(&Third));
     }
 
     #[test]
-    fn closingABackgroundPaneKeepsTheFocusedPaneHistory() {
-        let mut layout = sampleLayout();
-        layout.focusPane(pane(4));
+    fn ClosingABackgroundPaneKeepsTheFocusedPaneHistory() {
+        let mut Layout = SampleLayout();
+        Layout.FocusPane(Pane(4));
 
-        assert!(layout.closePane(pane(1)));
-        assert_eq!(layout.focused(), pane(4));
+        assert!(Layout.ClosePane(Pane(1)));
+        assert_eq!(Layout.Focused(), Pane(4));
 
-        assert!(layout.closeFocused());
-        assert_eq!(layout.focused(), pane(2));
+        assert!(Layout.CloseFocused());
+        assert_eq!(Layout.Focused(), Pane(2));
     }
 
     #[test]
-    fn closingTheRememberedPaneDropsTheFocusHistory() {
-        let mut layout = sampleLayout();
-        layout.focusPane(pane(4));
+    fn ClosingTheRememberedPaneDropsTheFocusHistory() {
+        let mut Layout = SampleLayout();
+        Layout.FocusPane(Pane(4));
 
-        assert!(layout.closePane(pane(2)));
+        assert!(Layout.ClosePane(Pane(2)));
 
-        assert!(layout.closeFocused());
-        assert_eq!(layout.focused(), pane(3));
+        assert!(Layout.CloseFocused());
+        assert_eq!(Layout.Focused(), Pane(3));
     }
 
     #[test]
-    fn closeFocusedUsesTreeOrderWithoutFocusHistory() {
-        let mut layout = sampleLayout();
+    fn CloseFocusedUsesTreeOrderWithoutFocusHistory() {
+        let mut Layout = SampleLayout();
 
-        assert!(layout.closeFocused());
+        assert!(Layout.CloseFocused());
 
-        assert_eq!(layout.focused(), pane(3));
+        assert_eq!(Layout.Focused(), Pane(3));
     }
 
     #[test]
-    fn closeFocusedDoesNotReuseHistoryAfterItIsConsumed() {
-        let mut layout = sampleLayout();
-        layout.focusPane(pane(4));
+    fn CloseFocusedDoesNotReuseHistoryAfterItIsConsumed() {
+        let mut Layout = SampleLayout();
+        Layout.FocusPane(Pane(4));
 
-        assert!(layout.closeFocused());
-        assert_eq!(layout.focused(), pane(2));
+        assert!(Layout.CloseFocused());
+        assert_eq!(Layout.Focused(), Pane(2));
 
-        assert!(layout.closeFocused());
-        assert_eq!(layout.focused(), pane(3));
+        assert!(Layout.CloseFocused());
+        assert_eq!(Layout.Focused(), Pane(3));
     }
 
     #[test]
-    fn resizeDoesNotDisturbTheCloseFocusTarget() {
-        let mut layout = sampleLayout();
-        layout.focusPane(pane(4));
-        layout.resizePane(pane(1), NavDirection::Right, 0.05, Rect::new(0, 0, 100, 40));
+    fn ResizeDoesNotDisturbTheCloseFocusTarget() {
+        let mut Layout = SampleLayout();
+        Layout.FocusPane(Pane(4));
+        Layout.ResizePane(Pane(1), NavDirection::Right, 0.05, Rect::new(0, 0, 100, 40));
 
-        assert!(layout.closeFocused());
+        assert!(Layout.CloseFocused());
 
-        assert_eq!(layout.focused(), pane(2));
+        assert_eq!(Layout.Focused(), Pane(2));
     }
 
     #[test]
-    fn splitPaneLeavesFocusAndHistoryUntouched() {
-        let mut layout = sampleLayout();
-        layout.focusPane(pane(4));
+    fn SplitPaneLeavesFocusAndHistoryUntouched() {
+        let mut Layout = SampleLayout();
+        Layout.FocusPane(Pane(4));
 
-        let newId = layout
-            .splitPane(pane(1), Direction::Horizontal, 0.5)
+        let NewId = Layout
+            .SplitPane(Pane(1), Direction::Horizontal, 0.5)
             .expect("target exists");
 
-        assert!(layout.paneIds().contains(&newId));
-        assert_eq!(layout.focused(), pane(4));
-        assert!(layout.closeFocused());
-        assert_eq!(layout.focused(), pane(2));
+        assert!(Layout.PaneIds().contains(&NewId));
+        assert_eq!(Layout.Focused(), Pane(4));
+        assert!(Layout.CloseFocused());
+        assert_eq!(Layout.Focused(), Pane(2));
     }
 
     #[test]
-    fn splitPaneMissingTargetChangesNothing() {
-        let mut layout = sampleLayout();
-        let ids = layout.paneIds();
+    fn SplitPaneMissingTargetChangesNothing() {
+        let mut Layout = SampleLayout();
+        let Ids = Layout.PaneIds();
 
-        assert_eq!(layout.splitPane(pane(99), Direction::Horizontal, 0.5), None);
+        assert_eq!(Layout.SplitPane(Pane(99), Direction::Horizontal, 0.5), None);
 
-        assert_eq!(layout.paneIds(), ids);
+        assert_eq!(Layout.PaneIds(), Ids);
     }
 
     #[test]
-    fn insertPaneNearUnfocusedKeepsFocusAndHistory() {
-        let mut layout = sampleLayout();
-        layout.focusPane(pane(4));
+    fn InsertPaneNearUnfocusedKeepsFocusAndHistory() {
+        let mut Layout = SampleLayout();
+        Layout.FocusPane(Pane(4));
 
-        assert!(layout.insertPaneNear(pane(1), pane(9), Direction::Horizontal, 0.5, false));
+        assert!(Layout.InsertPaneNear(Pane(1), Pane(9), Direction::Horizontal, 0.5, false));
 
-        assert_eq!(layout.focused(), pane(4));
-        assert!(layout.closeFocused());
-        assert_eq!(layout.focused(), pane(2));
+        assert_eq!(Layout.Focused(), Pane(4));
+        assert!(Layout.CloseFocused());
+        assert_eq!(Layout.Focused(), Pane(2));
     }
 
     #[test]
-    fn failedSplitRollbackPreservesFocusHistory() {
-        let mut layout = sampleLayout();
-        layout.focusPane(pane(4));
+    fn FailedSplitRollbackPreservesFocusHistory() {
+        let mut Layout = SampleLayout();
+        Layout.FocusPane(Pane(4));
 
-        let newId = layout
-            .splitPane(layout.focused(), Direction::Horizontal, 0.5)
+        let NewId = Layout
+            .SplitPane(Layout.Focused(), Direction::Horizontal, 0.5)
             .expect("target exists");
-        assert!(layout.closePane(newId));
+        assert!(Layout.ClosePane(NewId));
 
-        assert_eq!(layout.focused(), pane(4));
-        assert!(layout.closeFocused());
-        assert_eq!(layout.focused(), pane(2));
+        assert_eq!(Layout.Focused(), Pane(4));
+        assert!(Layout.CloseFocused());
+        assert_eq!(Layout.Focused(), Pane(2));
     }
 }

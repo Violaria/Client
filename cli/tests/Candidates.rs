@@ -1,8 +1,8 @@
 use ArmillaryCli::{
-    Locale,
     Candidates::{
-        CandidateMutation, CandidateSubmission, TerminalAction, terminalAction, terminalFormat,
+        CandidateMutation, CandidateSubmission, ParseTerminalAction, TerminalAction, TerminalFormat,
     },
+    Locale,
     Messages::Message as M,
     Ports::ClientPort,
 };
@@ -10,291 +10,291 @@ use ArmillaryProtocol::{ModelCandidateDecision, RunCandidateRecoveryRequest};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-async fn request(socket: &mut tokio::net::TcpStream) -> (String, Value) {
-    let mut bytes = vec![];
+async fn Request(Socket: &mut tokio::net::TcpStream) -> (String, Value) {
+    let mut Bytes = vec![];
     loop {
-        let mut buffer = [0; 4096];
-        let count = socket.read(&mut buffer).await.unwrap();
-        assert!(count > 0);
-        bytes.extend_from_slice(&buffer[..count]);
-        if let Some(end) = bytes.windows(4).position(|window| window == b"\r\n\r\n") {
-            let headers = String::from_utf8_lossy(&bytes[..end]).into_owned();
-            let size = headers
+        let mut Buffer = [0; 4096];
+        let Count = Socket.read(&mut Buffer).await.unwrap();
+        assert!(Count > 0);
+        Bytes.extend_from_slice(&Buffer[..Count]);
+        if let Some(End) = Bytes.windows(4).position(|Window| Window == b"\r\n\r\n") {
+            let Headers = String::from_utf8_lossy(&Bytes[..End]).into_owned();
+            let Size = Headers
                 .lines()
-                .find_map(|line| {
-                    line.to_lowercase()
+                .find_map(|Line| {
+                    Line.to_lowercase()
                         .strip_prefix("content-length: ")
-                        .map(|value| value.parse::<usize>().unwrap())
+                        .map(|Value| Value.parse::<usize>().unwrap())
                 })
                 .unwrap_or(0);
-            if bytes.len() >= end + 4 + size {
+            if Bytes.len() >= End + 4 + Size {
                 return (
-                    headers,
-                    serde_json::from_slice(&bytes[end + 4..end + 4 + size]).unwrap(),
+                    Headers,
+                    serde_json::from_slice(&Bytes[End + 4..End + 4 + Size]).unwrap(),
                 );
             }
         }
     }
 }
-async fn respond(socket: &mut tokio::net::TcpStream, status: &str, value: Value) {
-    let body = value.to_string();
-    socket.write_all(format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).as_bytes()).await.unwrap();
+async fn Respond(Socket: &mut tokio::net::TcpStream, Status: &str, Value: Value) {
+    let Body = Value.to_string();
+    Socket.write_all(format!("HTTP/1.1 {Status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{Body}",Body.len()).as_bytes()).await.unwrap();
 }
 
 #[tokio::test]
-async fn lostCandidateReceiptsKeepOriginalDecisionAndRecoveryAcrossRestart() {
-    for recover in [false, true] {
-        let dir = tempfile::tempdir().unwrap();
-        let token = dir.path().join("token");
-        ArmillaryCli::Durable::ReplaceFile(&token, b"fixture").unwrap();
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let client = ClientPort::remote(
-            &format!("http://{}", listener.local_addr().unwrap()),
-            &token,
+async fn LostCandidateReceiptsKeepOriginalDecisionAndRecoveryAcrossRestart() {
+    for Recover in [false, true] {
+        let Dir = tempfile::tempdir().unwrap();
+        let Token = Dir.path().join("token");
+        ArmillaryCli::Durable::ReplaceFile(&Token, b"Fixture").unwrap();
+        let Listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let Client = ClientPort::ConnectRemote(
+            &format!("http://{}", Listener.local_addr().unwrap()),
+            &Token,
         )
         .await
         .unwrap();
-        let digest = "a".repeat(64);
-        let mutation = if recover {
+        let Digest = "A".repeat(64);
+        let Mutation = if Recover {
             CandidateMutation::Recover {
-                run: "run".into(),
-                request: RunCandidateRecoveryRequest {
-                    attemptId: "sampling:a:1".into(),
-                    resultDigest: digest.clone(),
+                Run: "Run".into(),
+                Request: RunCandidateRecoveryRequest {
+                    AttemptId: "sampling:a:1".into(),
+                    ResultDigest: Digest.clone(),
                 },
             }
         } else {
             CandidateMutation::Choose {
-                attempt: "sampling:a:1".into(),
-                decision: ModelCandidateDecision {
-                    resultDigest: digest.clone(),
-                    candidateId: "choice-1".into(),
+                Attempt: "sampling:a:1".into(),
+                Decision: ModelCandidateDecision {
+                    ResultDigest: Digest.clone(),
+                    CandidateId: "choice-1".into(),
                 },
             }
         };
-        let server = tokio::spawn(async move {
-            let mut calls = vec![];
-            for round in 0..4 {
-                let (mut socket, _) = listener.accept().await.unwrap();
-                let (headers, body) = request(&mut socket).await;
-                assert!(headers.starts_with(if recover {
-                    "POST /api/v2/sessions/s/runs/run/recoverCandidates "
+        let Server = tokio::spawn(async move {
+            let mut Calls = vec![];
+            for Round in 0..4 {
+                let (mut Socket, _) = Listener.accept().await.unwrap();
+                let (Headers, Body) = Request(&mut Socket).await;
+                assert!(Headers.starts_with(if Recover {
+                    "POST /Api/V3/Sessions/S/Runs/Run/RecoverCandidates "
                 } else {
-                    "POST /api/v2/sessions/s/modelSelections/sampling%3Aa%3A1/choose "
+                    "POST /Api/V3/Sessions/S/ModelSelections/Sampling%3Aa%3A1/choose "
                 }));
-                let key = headers.lines().find_map(|line| {
-                    line.to_lowercase()
+                let Key = Headers.lines().find_map(|Line| {
+                    Line.to_lowercase()
                         .strip_prefix("idempotency-key: ")
                         .map(str::to_owned)
                 });
-                if recover {
-                    assert!(key.is_some());
+                if Recover {
+                    assert!(Key.is_some());
                 }
-                calls.push((key, body));
-                if round == 0 {
+                Calls.push((Key, Body));
+                if Round == 0 {
                     continue;
                 } // Server accepted; response was lost.
-                if round == 2 {
-                    respond(&mut socket,"409 Conflict",json!({"error":{"code":"candidate.conflict","class":"conflict","message":"rejected after unknown acceptance","params":{},"requestId":"request","retryable":false}})).await;
+                if Round == 2 {
+                    Respond(&mut Socket,"409 Conflict",json!({"Error":{"Code":"Candidate.Conflict","Class":"Conflict","Message":"rejected after unknown acceptance","Params":{},"RequestId":"Request","Retryable":false}})).await;
                     continue;
                 }
-                let owner = if round == 1 { "foreign" } else { "s" };
-                let value = if recover {
-                    json!({"id":"run","sessionId":owner,"state":"running","createdAt":"2026-11-10T00:00:00Z"})
+                let Owner = if Round == 1 { "Foreign" } else { "s" };
+                let Value = if Recover {
+                    json!({"Id":"Run","SessionId":Owner,"State":"Running","CreatedAt":"2026-11-10T00:00:00Z"})
                 } else {
-                    json!({"sequence":1,"attemptId":"sampling:a:1","resultId":"r","resultDigest":digest,"owner":{"kind":"run","sessionId":owner,"runId":"run"},"policy":{"kind":"manual"},"candidateId":"choice-1"})
+                    json!({"Sequence":1,"AttemptId":"sampling:a:1","ResultId":"r","ResultDigest":Digest,"Owner":{"Kind":"Run","SessionId":Owner,"RunId":"Run"},"Policy":{"Kind":"Manual"},"CandidateId":"choice-1"})
                 };
-                respond(&mut socket, "200 OK", value).await;
+                Respond(&mut Socket, "200 OK", Value).await;
             }
-            assert!(calls.iter().all(|call| call == &calls[0]));
+            assert!(Calls.iter().all(|Call| Call == &Calls[0]));
         });
-        let original;
+        let Original;
         {
-            let submission = CandidateSubmission::open(dir.path(), "host", "s").unwrap();
-            original = submission.prepare(mutation.clone(), None).unwrap();
-            assert!(submission.submit(&client, &original).await.is_err());
+            let Submission = CandidateSubmission::Open(Dir.path(), "Host", "s").unwrap();
+            Original = Submission.Prepare(Mutation.clone(), None).unwrap();
+            assert!(Submission.Submit(&Client, &Original).await.is_err());
         }
-        let submission = CandidateSubmission::open(dir.path(), "host", "s").unwrap();
-        assert_eq!(submission.pending().unwrap().unwrap().key, original.key);
-        let mut changed = mutation.clone();
-        match &mut changed {
-            CandidateMutation::Choose { decision, .. } => decision.candidateId = "different".into(),
-            CandidateMutation::Recover { run, .. } => *run = "different".into(),
+        let Submission = CandidateSubmission::Open(Dir.path(), "Host", "s").unwrap();
+        assert_eq!(Submission.Pending().unwrap().unwrap().Key, Original.Key);
+        let mut Changed = Mutation.clone();
+        match &mut Changed {
+            CandidateMutation::Choose { Decision, .. } => Decision.CandidateId = "Different".into(),
+            CandidateMutation::Recover { Run, .. } => *Run = "Different".into(),
         }
         assert_eq!(
-            submission.prepare(changed, None).unwrap_err().code,
-            "submission.pending"
+            Submission.Prepare(Changed, None).unwrap_err().Code,
+            "Submission.Pending"
         );
         assert_eq!(
-            submission
-                .submit(&client, &original)
+            Submission
+                .Submit(&Client, &Original)
                 .await
                 .unwrap_err()
-                .code,
-            "protocol.identity"
+                .Code,
+            "Protocol.Identity"
         );
-        assert!(submission.submit(&client, &original).await.is_err());
-        assert_eq!(submission.pending().unwrap().unwrap().attempts, 3);
-        submission.submit(&client, &original).await.unwrap();
-        assert!(submission.pending().unwrap().is_none());
-        server.await.unwrap();
+        assert!(Submission.Submit(&Client, &Original).await.is_err());
+        assert_eq!(Submission.Pending().unwrap().unwrap().Attempts, 3);
+        Submission.Submit(&Client, &Original).await.unwrap();
+        assert!(Submission.Pending().unwrap().is_none());
+        Server.await.unwrap();
     }
 }
 
 #[test]
-fn candidateCommandsAndInertPreviewHaveThreeLanguagePresentations() {
-    let digest = "a".repeat(64);
+fn CandidateCommandsAndInertPreviewHaveThreeLanguagePresentations() {
+    let Digest = "A".repeat(64);
     assert!(matches!(
-        terminalAction("/candidate list 32", Some("s")).unwrap(),
+        ParseTerminalAction("/candidate list 32", Some("s")).unwrap(),
         Some(TerminalAction::Query(_))
     ));
-    assert!(terminalAction("/candidate list 9007199254740992", Some("s")).is_err());
-    assert!(terminalAction("/candidate list", None).is_err());
+    assert!(ParseTerminalAction("/candidate list 9007199254740992", Some("s")).is_err());
+    assert!(ParseTerminalAction("/candidate list", None).is_err());
     assert!(
-        terminalAction("//candidate choose literal", Some("s"))
+        ParseTerminalAction("//candidate choose literal", Some("s"))
             .unwrap()
             .is_none()
     );
     assert!(
-        terminalAction(
-            &format!("/candidate choose a {digest} choice-1 extra"),
+        ParseTerminalAction(
+            &format!("/candidate choose a {Digest} choice-1 extra"),
             Some("s")
         )
         .is_err()
     );
-    for attempt in ["..", "sampling:..:1", "Sampling::1", "a/b"] {
+    for Attempt in ["..", "sampling:..:1", "Sampling::1", "a/b"] {
         assert!(
-            terminalAction(
-                &format!("/candidate choose {attempt} {digest} choice-1"),
+            ParseTerminalAction(
+                &format!("/candidate choose {Attempt} {Digest} choice-1"),
                 Some("s")
             )
             .is_err()
         );
     }
-    let detail = json!({"selection":{"attemptId":"a","resultDigest":digest,"owner":{"kind":"run","sessionId":"s","runId":"r"},"policy":{"kind":"manual"}},"candidates":[{"id":"choice-1","blocks":[{"kind":"toolCall","toolCall":{"id":"preview-call","name":"Exec","arguments":{"command":"do not execute\u{1b}[2J"}}}]}]});
-    for language in ["en", "zh-Hans", "la"] {
-        let locale = Locale::new(language);
-        let text = terminalFormat(&detail, &locale).unwrap();
-        assert!(text.contains(&locale.t(M::CandidateTerminalHelp)));
-        assert!(text.contains(&locale.t(M::CandidatePolicyManual)));
-        assert!(text.contains("do not execute\\u001b[2J"));
-        assert!(!text.contains('\u{1b}'));
-        assert!(text.contains("choice-1") && text.contains(&digest));
+    let Detail = json!({"Selection":{"AttemptId":"a","ResultDigest":Digest,"Owner":{"Kind":"Run","SessionId":"s","RunId":"r"},"Policy":{"Kind":"Manual"}},"Candidates":[{"Id":"choice-1","Blocks":[{"Kind":"ToolCall","ToolCall":{"Id":"preview-call","Name":"Exec","Arguments":{"Command":"do not execute\u{1b}[2J"}}}]}]});
+    for Language in ["en", "zh-Hans", "la"] {
+        let Locale = Locale::New(Language);
+        let Text = TerminalFormat(&Detail, &Locale).unwrap();
+        assert!(Text.contains(&Locale.T(M::CandidateTerminalHelp)));
+        assert!(Text.contains(&Locale.T(M::CandidatePolicyManual)));
+        assert!(Text.contains("do not execute\\u001b[2J"));
+        assert!(!Text.contains('\u{1b}'));
+        assert!(Text.contains("choice-1") && Text.contains(&Digest));
     }
 }
 
 #[cfg(feature = "embedded")]
 #[tokio::test]
-async fn persistentLocalPortRecoversCandidatesAndRunsOnlyTheChosenToolBranch() {
+async fn PersistentLocalPortRecoversCandidatesAndRunsOnlyTheChosenToolBranch() {
     use ArmillaryCli::Ports::{CandidateCommand, Command, SessionCommand};
     use ArmillaryHost::{Host, HostConfig};
     use std::time::Duration;
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("selected.txt"), "selected local evidence").unwrap();
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let endpoint = format!("http://{}", listener.local_addr().unwrap());
-    let server = tokio::spawn(async move {
-        for round in 0..2 {
-            let (mut socket, _) = listener.accept().await.unwrap();
-            let (_, body) = request(&mut socket).await;
-            assert_eq!(body["n"], 2);
-            let messages = body["messages"].as_array().unwrap();
-            if round == 1 {
-                let tools: Vec<_> = messages
+    let Dir = tempfile::tempdir().unwrap();
+    std::fs::write(Dir.path().join("selected.txt"), "selected local evidence").unwrap();
+    let Listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let Endpoint = format!("http://{}", Listener.local_addr().unwrap());
+    let Server = tokio::spawn(async move {
+        for Round in 0..2 {
+            let (mut Socket, _) = Listener.accept().await.unwrap();
+            let (_, Body) = Request(&mut Socket).await;
+            assert_eq!(Body["n"], 2);
+            let Messages = Body["Messages"].as_array().unwrap();
+            if Round == 1 {
+                let Tools: Vec<_> = Messages
                     .iter()
-                    .filter(|message| message["role"] == "tool")
+                    .filter(|Message| Message["Role"] == "Tool")
                     .collect();
-                assert_eq!(tools.len(), 1);
-                assert!(tools[0].to_string().contains("selected local evidence"));
+                assert_eq!(Tools.len(), 1);
+                assert!(Tools[0].to_string().contains("selected local evidence"));
                 assert!(
-                    !messages
+                    !Messages
                         .iter()
-                        .any(|message| message.to_string().contains("unselected.txt"))
+                        .any(|Message| Message.to_string().contains("unselected.txt"))
                 );
             }
-            let choices:Vec<_>=(0..2).map(|index|{
-                let message=if round==0 {
-                    json!({"role":"assistant","content":"","tool_calls":[{"id":format!("read-{index}"),"type":"function","function":{"name":"Read","arguments":json!({"path":if index==1{"selected.txt"}else{"unselected.txt"}}).to_string()}}]})
-                } else {json!({"role":"assistant","content":format!("finished branch {index}")})};
-                json!({"index":index,"message":message,"finish_reason":if round==0{"tool_calls"}else{"stop"}})
+            let Choices:Vec<_>=(0..2).map(|Index|{
+                let Message=if Round==0 {
+                    json!({"role":"assistant","content":"","tool_calls":[{"id":format!("read-{Index}"),"type":"function","function":{"name":"Read","arguments":json!({"Path":if Index==1{"selected.txt"}else{"unselected.txt"}}).to_string()}}]})
+                } else {json!({"Role":"Assistant","Content":format!("finished branch {Index}")})};
+                json!({"index":Index,"message":Message,"finish_reason":if Round==0{"tool_calls"}else{"Stop"}})
             }).collect();
-            respond(&mut socket,"200 OK",json!({"model":"fixture","choices":choices,"usage":{"prompt_tokens":64,"completion_tokens":8}})).await;
+            Respond(&mut Socket,"200 OK",json!({"model":"fixture","choices":Choices,"usage":{"prompt_tokens":64,"completion_tokens":8}})).await;
         }
     });
-    let config:HostConfig=serde_json::from_value(json!({"dataDir":dir.path().join("data"),"workspaces":{"w":dir.path()},"readDescription":"Read file."})).unwrap();
-    let host = Host::open(config.clone(), ArmillaryHost::HostExtensions::default())
+    let Config:HostConfig=serde_json::from_value(json!({"DataDir":Dir.path().join("data"),"Workspaces":{"w":Dir.path()},"readDescription":"Read file."})).unwrap();
+    let Host = Host::Open(Config.clone(), ArmillaryHost::HostExtensions::default())
         .await
         .unwrap();
-    for (kind, body) in [
+    for (Kind, Body) in [
         (
-            "instances",
-            json!({"id":"local","revision":1,"driver":"vLLM","endpoint":endpoint,"resourceGroup":"gpu","maxConcurrency":1,"parameters":{"contextMeter":"utf8Estimate"}}),
+            "Instances",
+            json!({"Id":"local","Revision":1,"Driver":"vLLM","Endpoint":Endpoint,"ResourceGroup":"gpu","MaxConcurrency":1,"Parameters":{"contextMeter":"Utf8Estimate"}}),
         ),
         (
-            "bindings",
-            json!({"id":"brain","revision":1,"instance":{"id":"local","revision":1},"providerModel":"fixture","contextTokens":32768,"maxOutputTokens":128,"capabilities":["chat","tools"],"parameters":{"n":2,"stream":false},"recipe":{"version":"1","profile":"candidates","candidateSelection":{"kind":"manual"}}}),
+            "Bindings",
+            json!({"Id":"brain","Revision":1,"Instance":{"Id":"local","Revision":1},"ProviderModel":"Fixture","ContextTokens":32768,"MaxOutputTokens":128,"Capabilities":["Chat","Tools"],"Parameters":{"n":2,"Stream":false},"Recipe":{"Version":"1","Profile":"Candidates","CandidateSelection":{"Kind":"Manual"}}}),
         ),
         (
-            "recipes",
-            json!({"id":"r","revision":1,"modelRoute":{"id":"chat","revision":1},"prompts":{"system":{"mode":"none"}},"permissions":{"allowedTools":["Read"],"requireApproval":[]},"budget":{"maxTurns":2,"maxOutputTokens":256,"timeoutSeconds":30}}),
+            "Recipes",
+            json!({"Id":"r","Revision":1,"ModelRoute":{"Id":"Chat","Revision":1},"Prompts":{"System":{"Mode":"None"}},"Permissions":{"AllowedTools":["Read"],"RequireApproval":[]},"Budget":{"MaxTurns":2,"MaxOutputTokens":256,"TimeoutSeconds":30}}),
         ),
     ] {
-        if kind == "recipes" {
-            for (kind, value) in [
+        if Kind == "Recipes" {
+            for (Kind, Value) in [
                 (
-                    "instancePolicies",
-                    json!({"id":"local","revision":1,"instance":{"id":"local","revision":1},"enabled":true}),
+                    "InstancePolicies",
+                    json!({"Id":"local","Revision":1,"Instance":{"Id":"local","Revision":1},"Enabled":true}),
                 ),
                 (
-                    "policies",
-                    json!({"id":"local","revision":1,"retry":{"maxAttempts":1,"allowFallback":false},"maxQueueMs":1000,"maxQueued":16}),
+                    "Policies",
+                    json!({"Id":"local","Revision":1,"Retry":{"MaxAttempts":1,"AllowFallback":false},"MaxQueueMs":1000,"MaxQueued":16}),
                 ),
                 (
-                    "routes",
-                    json!({"id":"chat","revision":1,"enabled":true,"aliases":[],"strategy":"priority","policy":{"id":"local","revision":1},"requirements":{"capabilities":["chat"],"profiles":["candidates"],"continuationFormats":[]},"candidates":[{"id":"brain","target":{"kind":"model","reference":{"id":"brain","revision":1}},"priority":0,"weight":1}]}),
+                    "Routes",
+                    json!({"Id":"Chat","Revision":1,"Enabled":true,"Aliases":[],"Strategy":"Priority","Policy":{"Id":"local","Revision":1},"Requirements":{"Capabilities":["Chat"],"Profiles":["Candidates"],"ContinuationFormats":[]},"Candidates":[{"Id":"brain","Target":{"Kind":"Model","Reference":{"Id":"brain","Revision":1}},"Priority":0,"Weight":1}]}),
                 ),
             ] {
-                host.gatewayOperation(&ArmillaryHost::Caller::LocalOwner,"configurations/publish",json!({"operationId":kind,"expectedRevision":0,"configuration":{"kind":kind,"value":value}})).await.unwrap();
+                Host.GatewayOperation(&ArmillaryHost::Caller::LocalOwner,"configurations/publish",json!({"OperationId":Kind,"ExpectedRevision":0,"Configuration":{"Kind":Kind,"Value":Value}})).await.unwrap();
             }
         }
-        host.publishConfig(&ArmillaryHost::Caller::LocalOwner, kind, 0, body)
+        Host.PublishConfig(&ArmillaryHost::Caller::LocalOwner, Kind, 0, Body)
             .await
             .unwrap();
     }
-    let port = ClientPort::Embedded(host.clone());
-    let session = port
-        .request(Command::Session(SessionCommand::Create(
-            serde_json::from_value(json!({"recipe":{"id":"r","revision":1},"workspaceId":"w"}))
+    let Port = ClientPort::Embedded(Host.clone());
+    let Session = Port
+        .Request(Command::Session(SessionCommand::Create(
+            serde_json::from_value(json!({"Recipe":{"Id":"r","Revision":1},"WorkspaceId":"w"}))
                 .unwrap(),
         )))
         .await
-        .unwrap()["id"]
+        .unwrap()["Id"]
         .as_str()
         .unwrap()
         .to_owned();
-    let run = port
-        .request(Command::Session(SessionCommand::Start {
-            session: session.clone(),
-            key: "initial".into(),
-            request: serde_json::from_value(json!({"input":"Read selected source"})).unwrap(),
+    let Run = Port
+        .Request(Command::Session(SessionCommand::Start {
+            Session: Session.clone(),
+            Key: "Initial".into(),
+            Request: serde_json::from_value(json!({"Input":"Read selected source"})).unwrap(),
         }))
         .await
-        .unwrap()["id"]
+        .unwrap()["Id"]
         .as_str()
         .unwrap()
         .to_owned();
-    async fn page(port: &ClientPort, session: &str, after: u64) -> Value {
+    async fn Page(Port: &ClientPort, Session: &str, After: u64) -> Value {
         tokio::time::timeout(Duration::from_secs(15), async {
             loop {
-                let page = port
-                    .request(Command::Candidate(CandidateCommand::List {
-                        session: session.into(),
-                        after,
+                let Page = Port
+                    .Request(Command::Candidate(CandidateCommand::List {
+                        Session: Session.into(),
+                        After,
                     }))
                     .await
                     .unwrap();
-                if !page["items"].as_array().unwrap().is_empty() {
-                    return page["items"][0].clone();
+                if !Page["Items"].as_array().unwrap().is_empty() {
+                    return Page["Items"][0].clone();
                 }
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
@@ -302,94 +302,94 @@ async fn persistentLocalPortRecoversCandidatesAndRunsOnlyTheChosenToolBranch() {
         .await
         .unwrap()
     }
-    let first = page(&port, &session, 0).await;
-    port.shutdown().await;
-    drop(port);
-    drop(host);
-    let host = Host::open(config, ArmillaryHost::HostExtensions::default())
+    let First = Page(&Port, &Session, 0).await;
+    Port.Shutdown().await;
+    drop(Port);
+    drop(Host);
+    let Host = Host::Open(Config, ArmillaryHost::HostExtensions::default())
         .await
         .unwrap();
-    let port = ClientPort::Embedded(host.clone());
-    let state =
-        CandidateSubmission::open(&dir.path().join("intent"), "local-fixture", &session).unwrap();
-    let recovery = state
-        .prepare(
+    let Port = ClientPort::Embedded(Host.clone());
+    let State =
+        CandidateSubmission::Open(&Dir.path().join("intent"), "local-fixture", &Session).unwrap();
+    let Recovery = State
+        .Prepare(
             CandidateMutation::Recover {
-                run: run.clone(),
-                request: RunCandidateRecoveryRequest {
-                    attemptId: first["attemptId"].as_str().unwrap().into(),
-                    resultDigest: first["resultDigest"].as_str().unwrap().into(),
+                Run: Run.clone(),
+                Request: RunCandidateRecoveryRequest {
+                    AttemptId: First["AttemptId"].as_str().unwrap().into(),
+                    ResultDigest: First["ResultDigest"].as_str().unwrap().into(),
                 },
             },
             None,
         )
         .unwrap();
-    state.submit(&port, &recovery).await.unwrap();
-    let firstSequence = first["sequence"].as_u64().unwrap();
-    for (round, selection) in [(0, first), (1, Value::Null)] {
-        let selection = if round == 0 {
-            selection
+    State.Submit(&Port, &Recovery).await.unwrap();
+    let FirstSequence = First["Sequence"].as_u64().unwrap();
+    for (Round, Selection) in [(0, First), (1, Value::Null)] {
+        let Selection = if Round == 0 {
+            Selection
         } else {
-            page(&port, &session, firstSequence).await
+            Page(&Port, &Session, FirstSequence).await
         };
-        let attempt = selection["attemptId"].as_str().unwrap().to_owned();
-        let detail = port
-            .request(Command::Candidate(CandidateCommand::Get {
-                session: session.clone(),
-                attempt: attempt.clone(),
+        let Attempt = Selection["AttemptId"].as_str().unwrap().to_owned();
+        let Detail = Port
+            .Request(Command::Candidate(CandidateCommand::Get {
+                Session: Session.clone(),
+                Attempt: Attempt.clone(),
             }))
             .await
             .unwrap();
-        let selected = detail["candidates"]
+        let Selected = Detail["Candidates"]
             .as_array()
             .unwrap()
             .iter()
-            .find(|candidate| candidate["index"] == 1)
-            .unwrap()["id"]
+            .find(|Candidate| Candidate["Index"] == 1)
+            .unwrap()["Id"]
             .as_str()
             .unwrap()
             .to_owned();
-        let pending = state
-            .prepare(
+        let Pending = State
+            .Prepare(
                 CandidateMutation::Choose {
-                    attempt,
-                    decision: ModelCandidateDecision {
-                        resultDigest: selection["resultDigest"].as_str().unwrap().into(),
-                        candidateId: selected,
+                    Attempt,
+                    Decision: ModelCandidateDecision {
+                        ResultDigest: Selection["ResultDigest"].as_str().unwrap().into(),
+                        CandidateId: Selected,
                     },
                 },
                 None,
             )
             .unwrap();
-        state.submit(&port, &pending).await.unwrap();
+        State.Submit(&Port, &Pending).await.unwrap();
     }
     tokio::time::timeout(Duration::from_secs(15), async {
         loop {
-            let snapshot = port
-                .request(Command::Session(SessionCommand::Snapshot(session.clone())))
+            let Snapshot = Port
+                .Request(Command::Session(SessionCommand::Snapshot(Session.clone())))
                 .await
                 .unwrap();
-            let current = snapshot["runs"]
+            let Current = Snapshot["Runs"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .find(|item| item["id"] == run)
+                .find(|Item| Item["Id"] == Run)
                 .unwrap();
             assert!(
                 !matches!(
-                    current["state"].as_str(),
-                    Some("failed" | "cancelled" | "interrupted")
+                    Current["State"].as_str(),
+                    Some("Failed" | "Cancelled" | "Interrupted")
                 ),
-                "{current}"
+                "{Current}"
             );
-            if current["state"] == "completed" {
+            if Current["State"] == "Completed" {
                 assert!(
-                    snapshot["messages"]
+                    Snapshot["Messages"]
                         .to_string()
                         .contains("finished branch 1")
                 );
                 assert!(
-                    !snapshot["messages"]
+                    !Snapshot["Messages"]
                         .to_string()
                         .contains("finished branch 0")
                 );
@@ -400,7 +400,7 @@ async fn persistentLocalPortRecoversCandidatesAndRunsOnlyTheChosenToolBranch() {
     })
     .await
     .unwrap();
-    assert!(state.pending().unwrap().is_none());
-    server.await.unwrap();
-    port.shutdown().await;
+    assert!(State.Pending().unwrap().is_none());
+    Server.await.unwrap();
+    Port.Shutdown().await;
 }

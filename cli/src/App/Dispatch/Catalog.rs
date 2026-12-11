@@ -1,100 +1,100 @@
 //! Configuration revisions and the Host's read-only catalogs.
-use super::{Invocation, valid};
+use super::{Invocation, Valid};
 use crate::{
     App::{Commands::CatalogOperation, Configuration},
     Ports::{Command, HostCommand, SessionCommand},
-    Transport::{Result, segment},
+    Transport::{Result, Segment},
 };
 use serde_json::Value;
 
-pub(super) async fn execute(
-    invocation: &Invocation<'_>,
-    operation: CatalogOperation,
+pub(super) async fn Execute(
+    Invocation: &Invocation<'_>,
+    Operation: CatalogOperation,
 ) -> Result<Option<Value>> {
-    let client = invocation.client;
-    Ok(Some(match operation {
+    let Client = Invocation.Client;
+    Ok(Some(match Operation {
         CatalogOperation::ConfigList => {
-            let history = invocation.arguments.get_flag("history");
-            let revisions = Configuration::list(client, &kind(invocation)?, history).await?;
-            if !invocation.jsonMode {
-                crate::Output::show(&crate::Views::configurations(
-                    invocation.locale,
-                    &revisions,
-                    history,
-                    crate::Output::columns(),
+            let History = Invocation.Arguments.get_flag("History");
+            let Revisions = Configuration::List(Client, &Kind(Invocation)?, History).await?;
+            if !Invocation.JsonMode {
+                crate::Output::Show(&crate::Views::Configurations(
+                    Invocation.Locale,
+                    &Revisions,
+                    History,
+                    crate::Output::Columns(),
                 )?);
                 return Ok(None);
             }
-            revisions
+            Revisions
         }
         CatalogOperation::ConfigGet => {
-            let revision = invocation
-                .optional("revision")
-                .map(|_| invocation.number("revision", 1))
+            let Revision = Invocation
+                .Optional("Revision")
+                .map(|_| Invocation.Number("Revision", 1))
                 .transpose()?;
-            Configuration::get(client, &kind(invocation)?, invocation.text("id")?, revision).await?
+            Configuration::Get(Client, &Kind(Invocation)?, Invocation.Text("Id")?, Revision).await?
         }
         CatalogOperation::ConfigPublish => {
-            Configuration::publish(
-                client,
-                invocation.submissionScope,
-                Some((&kind(invocation)?, invocation.text("file")?)),
+            Configuration::Publish(
+                Client,
+                Invocation.SubmissionScope,
+                Some((&Kind(Invocation)?, Invocation.Text("File")?)),
             )
             .await?
         }
-        CatalogOperation::ConfigPublication if invocation.command.verb == "pending" => {
-            Configuration::pending(invocation.submissionScope)?
+        CatalogOperation::ConfigPublication if Invocation.Command.Verb == "Pending" => {
+            Configuration::Pending(Invocation.SubmissionScope)?
         }
         CatalogOperation::ConfigPublication => {
-            Configuration::publish(client, invocation.submissionScope, None).await?
+            Configuration::Publish(Client, Invocation.SubmissionScope, None).await?
         }
         CatalogOperation::DriverList => {
-            let drivers = client.request(Command::Host(HostCommand::Drivers)).await?;
-            valid("DriverCatalog", &drivers)?;
-            drivers
+            let Drivers = Client.Request(Command::Host(HostCommand::Drivers)).await?;
+            Valid("DriverCatalog", &Drivers)?;
+            Drivers
         }
-        CatalogOperation::SkillList => return skills(invocation).await,
-        CatalogOperation::CapabilityList => return capabilities(invocation).await,
+        CatalogOperation::SkillList => return Skills(Invocation).await,
+        CatalogOperation::CapabilityList => return Capabilities(Invocation).await,
     }))
 }
-fn kind(invocation: &Invocation<'_>) -> Result<String> {
-    let kind = invocation.text("kind")?;
-    segment(kind)?;
-    Ok(kind.into())
+fn Kind(Invocation: &Invocation<'_>) -> Result<String> {
+    let Kind = Invocation.Text("Kind")?;
+    Segment(Kind)?;
+    Ok(Kind.into())
 }
-async fn skills(invocation: &Invocation<'_>) -> Result<Option<Value>> {
-    let snapshot = invocation
-        .client
-        .request(Command::Session(SessionCommand::Snapshot(
-            invocation.text("session")?.into(),
+async fn Skills(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
+    let Snapshot = Invocation
+        .Client
+        .Request(Command::Session(SessionCommand::Snapshot(
+            Invocation.Text("Session")?.into(),
         )))
         .await?;
-    if invocation.jsonMode {
-        return Ok(Some(snapshot["configSnapshot"]["skillDefinitions"].clone()));
+    if Invocation.JsonMode {
+        return Ok(Some(Snapshot["ConfigSnapshot"]["SkillDefinitions"].clone()));
     }
-    crate::Output::show(&crate::Views::Resources::skills(
-        Some(&snapshot),
-        invocation.locale,
-        crate::Output::columns(),
+    crate::Output::Show(&crate::Views::Resources::Skills(
+        Some(&Snapshot),
+        Invocation.Locale,
+        crate::Output::Columns(),
     )?);
     Ok(None)
 }
-async fn capabilities(invocation: &Invocation<'_>) -> Result<Option<Value>> {
-    let session = invocation.text("session")?;
-    let composition = invocation
-        .client
-        .request(Command::Session(SessionCommand::Capabilities(
-            session.into(),
+async fn Capabilities(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
+    let Session = Invocation.Text("Session")?;
+    let Composition = Invocation
+        .Client
+        .Request(Command::Session(SessionCommand::Capabilities(
+            Session.into(),
         )))
         .await?;
-    crate::Composition::validate(&composition, session)?;
-    if invocation.jsonMode {
-        return Ok(Some(composition));
+    crate::Composition::Validate(&Composition, Session)?;
+    if Invocation.JsonMode {
+        return Ok(Some(Composition));
     }
-    crate::Output::show(&crate::Views::Resources::composition(
-        &composition,
-        invocation.locale,
-        crate::Output::columns(),
+    crate::Output::Show(&crate::Views::Resources::Composition(
+        &Composition,
+        Invocation.Locale,
+        crate::Output::Columns(),
     )?);
     Ok(None)
 }

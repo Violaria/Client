@@ -1,213 +1,213 @@
 use super::*;
 use crate::{
-    App::Submission::{InputSubmission, inputDirectory},
+    App::Submission::{InputDirectory, InputSubmission},
     Ports::InputCommand,
 };
 use ArmillaryProtocol::{InputPriority, SessionInputRequest};
 
 impl App {
-    pub fn inputIds(&self) -> Vec<String> {
-        let mut ids = self.draft.InputWithdrawals.clone();
-        for item in self
-            .inputList
+    pub fn InputIds(&self) -> Vec<String> {
+        let mut Ids = self.Draft.InputWithdrawals.clone();
+        for Item in self
+            .InputList
             .as_ref()
-            .and_then(|list| list["pending"].as_array())
+            .and_then(|List| List["Pending"].as_array())
             .into_iter()
             .flatten()
         {
-            if item.get("source").is_none()
-                && let Some(id) = item["id"].as_str()
-                && !ids.iter().any(|known| known == id)
+            if Item.get("Source").is_none()
+                && let Some(Id) = Item["Id"].as_str()
+                && !Ids.iter().any(|Known| Known == Id)
             {
-                ids.push(id.into());
+                Ids.push(Id.into());
             }
         }
-        ids
+        Ids
     }
-    pub fn inputDocument(&self) -> Result<String> {
-        let ids = self.inputIds();
+    pub fn InputDocument(&self) -> Result<String> {
+        let Ids = self.InputIds();
         // An empty queue has nothing selected.
-        let selected = ids
-            .get(self.inputSelected)
+        let Selected = Ids
+            .get(self.InputSelected)
             .map(String::as_str)
             .unwrap_or_default();
-        let list = match &self.inputList {
-            Some(list) => crate::Inputs::format(list, &self.locale)?,
-            None => self.locale.t(M::Loading),
+        let List = match &self.InputList {
+            Some(List) => crate::Inputs::Format(List, &self.Locale)?,
+            None => self.Locale.T(M::Loading),
         };
-        Ok(format!("{}: {selected}\n{list}", self.locale.t(M::InputId)))
+        Ok(format!("{}: {Selected}\n{List}", self.Locale.T(M::InputId)))
     }
 
-    pub(super) fn inputPending(&self, session: &str) -> Result<bool> {
+    pub(super) fn InputPending(&self, Session: &str) -> Result<bool> {
         Ok(
-            InputSubmission::open(&inputDirectory()?, &self.scope, session)?
-                .pending()?
+            InputSubmission::Open(&InputDirectory()?, &self.Scope, Session)?
+                .Pending()?
                 .is_some(),
         )
     }
-    pub(super) fn openInputs(&mut self) {
-        self.dialog = Dialog::Inputs;
-        self.dialogScroll = 0;
-        self.inputSelected = 0;
-        self.inputList = None;
-        self.refreshInputs();
+    pub(super) fn OpenInputs(&mut self) {
+        self.Dialog = Dialog::Inputs;
+        self.DialogScroll = 0;
+        self.InputSelected = 0;
+        self.InputList = None;
+        self.RefreshInputs();
     }
-    pub(super) fn refreshInputs(&mut self) {
-        if !self.jobs.is_empty() || !matches!(self.dialog, Dialog::Inputs) {
+    pub(super) fn RefreshInputs(&mut self) {
+        if !self.Jobs.is_empty() || !matches!(self.Dialog, Dialog::Inputs) {
             return;
         }
-        if let Some(session) = self.session.clone() {
-            self.spawn(
-                Request::Input(InputRequest::Listed(session.clone())),
-                Command::Input(InputCommand::List { session }),
+        if let Some(Session) = self.Session.clone() {
+            self.Spawn(
+                Request::Input(InputRequest::Listed(Session.clone())),
+                Command::Input(InputCommand::List { Session }),
             );
         }
     }
-    pub(super) fn queueInput(
+    pub(super) fn QueueInput(
         &mut self,
-        priority: InputPriority,
-        input: Option<String>,
+        Priority: InputPriority,
+        Input: Option<String>,
     ) -> Result<()> {
-        let session = self
-            .session
+        let Session = self
+            .Session
             .clone()
-            .ok_or_else(|| Failure::new("argument.session", "Select a Session"))?;
-        self.persist()?;
-        let submission = InputSubmission::open(&inputDirectory()?, &self.scope, &session)?;
-        let original = self.editor.buffer.text.clone();
-        let pending = if let Some(input) = input {
-            if crate::App::Submission::bashScript(&input).is_some() {
-                return Err(Failure::new(
-                    "session.busy",
+            .ok_or_else(|| Failure::New("Argument.Session", "Select a Session"))?;
+        self.Persist()?;
+        let Submission = InputSubmission::Open(&InputDirectory()?, &self.Scope, &Session)?;
+        let Original = self.Editor.Buffer.Text.clone();
+        let Pending = if let Some(Input) = Input {
+            if crate::App::Submission::BashScript(&Input).is_some() {
+                return Err(Failure::New(
+                    "Session.Busy",
                     "Submit Bash mode when the Session is idle",
                 ));
             }
-            let (input, skill) = crate::Skills::input(input, self.snapshot())?;
-            let attachments = self.takeAttachments(&session);
-            submission.prepare(
+            let (Input, Skill) = crate::Skills::Input(Input, self.Snapshot())?;
+            let Attachments = self.TakeAttachments(&Session);
+            Submission.Prepare(
                 SessionInputRequest {
-                    compactionWindow: None,
-                    whenOnline: None,
-                    input,
-                    priority,
-                    skill,
-                    attachments,
+                    CompactionWindow: None,
+                    WhenOnline: None,
+                    Input,
+                    Priority,
+                    Skill,
+                    Attachments,
                 },
                 None,
             )?
         } else {
-            submission
-                .pending()?
-                .ok_or_else(|| Failure::new("submission.empty", "No queued submission"))?
+            Submission
+                .Pending()?
+                .ok_or_else(|| Failure::New("Submission.Empty", "No queued submission"))?
         };
-        let mut words = original.split_whitespace();
-        let typedCommand =
-            words.next() == Some("/input") && matches!(words.next(), Some("send" | "retry"));
-        let clearIf = if typedCommand {
-            original
+        let mut Words = Original.split_whitespace();
+        let TypedCommand =
+            Words.next() == Some("/input") && matches!(Words.next(), Some("Send" | "Retry"));
+        let ClearIf = if TypedCommand {
+            Original
         } else {
-            crate::Skills::draft(&pending.request.input, pending.request.skill.as_ref())
+            crate::Skills::Draft(&Pending.Request.Input, Pending.Request.Skill.as_ref())
         };
-        self.pending = true;
-        let client = self.client.clone();
-        self.jobs.spawn(async move {
+        self.Pending = true;
+        let Client = self.Client.clone();
+        self.Jobs.spawn(async move {
             Reply {
-                request: Request::Input(InputRequest::Sent(session, clearIf)),
-                result: submission.submit(&client, &pending).await,
+                Request: Request::Input(InputRequest::Sent(Session, ClearIf)),
+                Result: Submission.Submit(&Client, &Pending).await,
             }
         });
         Ok(())
     }
-    pub(super) fn withdrawInput(&mut self, id: String) -> Result<()> {
-        let session = self
-            .session
+    pub(super) fn WithdrawInput(&mut self, Id: String) -> Result<()> {
+        let Session = self
+            .Session
             .clone()
-            .ok_or_else(|| Failure::new("argument.session", "Select a Session"))?;
-        self.persist()?;
-        if !self.draft.InputWithdrawals.contains(&id) {
-            let mut draft = self.draft.clone();
-            draft.InputWithdrawals.push(id.clone());
-            self.store.save(&draft)?;
-            self.draft = draft;
+            .ok_or_else(|| Failure::New("Argument.Session", "Select a Session"))?;
+        self.Persist()?;
+        if !self.Draft.InputWithdrawals.contains(&Id) {
+            let mut Draft = self.Draft.clone();
+            Draft.InputWithdrawals.push(Id.clone());
+            self.Store.Save(&Draft)?;
+            self.Draft = Draft;
         }
-        self.spawn(
-            Request::Input(InputRequest::Withdrawn(session.clone(), id.clone())),
-            Command::Input(InputCommand::Withdraw { session, id }),
+        self.Spawn(
+            Request::Input(InputRequest::Withdrawn(Session.clone(), Id.clone())),
+            Command::Input(InputCommand::Withdraw { Session, Id }),
         );
         Ok(())
     }
-    pub(super) fn inputReply(&mut self, request: InputRequest, value: Value) -> Result<()> {
-        match request {
-            InputRequest::Listed(session) => {
-                if self.session.as_deref() == Some(&session) {
-                    crate::Inputs::validateResponse("SessionInputList", &value, &session, None)?;
-                    self.inputList = Some(value);
+    pub(super) fn InputReply(&mut self, Request: InputRequest, Value: Value) -> Result<()> {
+        match Request {
+            InputRequest::Listed(Session) => {
+                if self.Session.as_deref() == Some(&Session) {
+                    crate::Inputs::ValidateResponse("SessionInputList", &Value, &Session, None)?;
+                    self.InputList = Some(Value);
                 }
             }
-            InputRequest::Sent(session, original) => {
-                crate::Inputs::validateResponse("SessionInput", &value, &session, None)?;
-                if self.session.as_deref() == Some(&session) {
-                    if self.editor.buffer.text == original {
-                        self.editor.replace(String::new());
-                        self.persist()?;
+            InputRequest::Sent(Session, Original) => {
+                crate::Inputs::ValidateResponse("SessionInput", &Value, &Session, None)?;
+                if self.Session.as_deref() == Some(&Session) {
+                    if self.Editor.Buffer.Text == Original {
+                        self.Editor.Replace(String::new());
+                        self.Persist()?;
                     }
-                    self.notice = self.locale.t(M::InputAccepted {
-                        id: crate::Wire::text(&value, "id")?,
+                    self.Notice = self.Locale.T(M::InputAccepted {
+                        Id: crate::Wire::Text(&Value, "Id")?,
                     });
                 }
             }
-            InputRequest::JobNotice(session, job) => {
-                crate::Inputs::validateResponse("SessionInput", &value, &session, None)?;
-                if value["source"]["kind"] != "jobNotice" || value["source"]["taskId"] != job {
-                    return Err(Failure::new(
-                        "protocol.identity",
+            InputRequest::JobNotice(Session, Job) => {
+                crate::Inputs::ValidateResponse("SessionInput", &Value, &Session, None)?;
+                if Value["Source"]["Kind"] != "JobNotice" || Value["Source"]["TaskId"] != Job {
+                    return Err(Failure::New(
+                        "Protocol.Identity",
                         "Unexpected Job notification",
                     ));
                 }
-                if self.session.as_deref() == Some(&session) {
-                    self.notice = self.locale.t(M::JobNoticeAccepted);
+                if self.Session.as_deref() == Some(&Session) {
+                    self.Notice = self.Locale.T(M::JobNoticeAccepted);
                 }
             }
-            InputRequest::Withdrawn(session, id) => {
-                crate::Inputs::validateResponse("SessionInput", &value, &session, Some(&id))?;
-                if value["state"] != "withdrawn" || value.get("source").is_some() {
-                    return Err(Failure::new(
-                        "protocol.invalid",
+            InputRequest::Withdrawn(Session, Id) => {
+                crate::Inputs::ValidateResponse("SessionInput", &Value, &Session, Some(&Id))?;
+                if Value["State"] != "Withdrawn" || Value.get("Source").is_some() {
+                    return Err(Failure::New(
+                        "Protocol.Invalid",
                         "Withdrawal was not confirmed",
                     ));
                 }
-                if self.session.as_deref() == Some(&session)
-                    && !self.draft.RestoredInputs.contains(&id)
+                if self.Session.as_deref() == Some(&Session)
+                    && !self.Draft.RestoredInputs.contains(&Id)
                 {
-                    let request: SessionInputRequest =
-                        serde_json::from_value(value["request"].clone())
-                            .map_err(|error| Failure::new("protocol.invalid", error.to_string()))?;
-                    let text = crate::Skills::draft(&request.input, request.skill.as_ref());
-                    let combined = if self.editor.buffer.text.is_empty() {
-                        text.to_owned()
+                    let Request: SessionInputRequest =
+                        serde_json::from_value(Value["Request"].clone())
+                            .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
+                    let Text = crate::Skills::Draft(&Request.Input, Request.Skill.as_ref());
+                    let Combined = if self.Editor.Buffer.Text.is_empty() {
+                        Text.to_owned()
                     } else {
-                        format!("{text}\n{}", self.editor.buffer.text)
+                        format!("{Text}\n{}", self.Editor.Buffer.Text)
                     };
-                    if combined.len() > super::super::Editor::MAX_INPUT {
-                        return Err(Failure::new(
-                            "terminal.limit",
+                    if Combined.len() > super::super::Editor::MaxInput {
+                        return Err(Failure::New(
+                            "Terminal.Limit",
                             "Draft too large; retrieve withdrawn input by ID",
                         ));
                     }
                     // One atomic local record: restoration and deduplication survive a crash together.
-                    let mut draft = self.draft.clone();
-                    draft.Text = combined.clone();
-                    draft.RestoredInputs.push(id.clone());
-                    draft.InputWithdrawals.retain(|pending| pending != &id);
-                    self.store.save(&draft)?;
-                    self.draft = draft;
-                    self.editor.replace(combined);
-                    self.dialog = Dialog::None;
-                } else if self.session.as_deref() == Some(&session) {
-                    let mut draft = self.draft.clone();
-                    draft.InputWithdrawals.retain(|pending| pending != &id);
-                    self.store.save(&draft)?;
-                    self.draft = draft;
+                    let mut Draft = self.Draft.clone();
+                    Draft.Text = Combined.clone();
+                    Draft.RestoredInputs.push(Id.clone());
+                    Draft.InputWithdrawals.retain(|Pending| Pending != &Id);
+                    self.Store.Save(&Draft)?;
+                    self.Draft = Draft;
+                    self.Editor.Replace(Combined);
+                    self.Dialog = Dialog::None;
+                } else if self.Session.as_deref() == Some(&Session) {
+                    let mut Draft = self.Draft.clone();
+                    Draft.InputWithdrawals.retain(|Pending| Pending != &Id);
+                    self.Store.Save(&Draft)?;
+                    self.Draft = Draft;
                 }
             }
         }

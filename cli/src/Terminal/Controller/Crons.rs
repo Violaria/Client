@@ -1,119 +1,119 @@
 use super::*;
 use crate::{
-    App::Submission::{CronSubmission, cronDirectory},
+    App::Submission::{CronDirectory, CronSubmission},
     Ports::CronCommand,
 };
 impl App {
-    pub(super) fn cronPending(&self, session: &str) -> Result<bool> {
+    pub(super) fn CronPending(&self, Session: &str) -> Result<bool> {
         Ok(
-            CronSubmission::open(&cronDirectory()?, &self.scope, session)?
-                .pending()?
+            CronSubmission::Open(&CronDirectory()?, &self.Scope, Session)?
+                .Pending()?
                 .is_some(),
         )
     }
-    pub(super) fn openCrons(&mut self) {
-        self.dialog = Dialog::Crons;
-        self.dialogScroll = 0;
-        self.cronView = None;
-        self.refreshCrons();
+    pub(super) fn OpenCrons(&mut self) {
+        self.Dialog = Dialog::Crons;
+        self.DialogScroll = 0;
+        self.CronView = None;
+        self.RefreshCrons();
     }
-    pub(super) fn refreshCrons(&mut self) {
-        if !self.jobs.is_empty() || !matches!(self.dialog, Dialog::Crons) || self.cronHistory {
+    pub(super) fn RefreshCrons(&mut self) {
+        if !self.Jobs.is_empty() || !matches!(self.Dialog, Dialog::Crons) || self.CronHistory {
             return;
         }
-        if let Some(session) = self.session.clone() {
-            self.spawn(
-                Request::Crons(session.clone()),
-                Command::Cron(CronCommand::List { session }),
+        if let Some(Session) = self.Session.clone() {
+            self.Spawn(
+                Request::Crons(Session.clone()),
+                Command::Cron(CronCommand::List { Session }),
             );
         }
     }
-    pub(super) fn createCron(
+    pub(super) fn CreateCron(
         &mut self,
-        request: Option<ArmillaryProtocol::SessionCronRequest>,
+        Request: Option<ArmillaryProtocol::SessionCronRequest>,
     ) -> Result<()> {
-        let session = self
-            .session
+        let Session = self
+            .Session
             .clone()
-            .ok_or_else(|| Failure::new("argument.session", "Select a Session"))?;
-        self.persist()?;
-        let submission = CronSubmission::open(&cronDirectory()?, &self.scope, &session)?;
-        let pending = if let Some(request) = request {
-            submission.prepare(request, None)?
+            .ok_or_else(|| Failure::New("Argument.Session", "Select a Session"))?;
+        self.Persist()?;
+        let Submission = CronSubmission::Open(&CronDirectory()?, &self.Scope, &Session)?;
+        let Pending = if let Some(Request) = Request {
+            Submission.Prepare(Request, None)?
         } else {
-            submission
-                .pending()?
-                .ok_or_else(|| Failure::new("submission.empty", "No pending Cron submission"))?
+            Submission
+                .Pending()?
+                .ok_or_else(|| Failure::New("Submission.Empty", "No pending Cron submission"))?
         };
-        let original = self.editor.buffer.text.clone();
-        self.pending = true;
-        let client = self.client.clone();
-        self.jobs.spawn(async move {
+        let Original = self.Editor.Buffer.Text.clone();
+        self.Pending = true;
+        let Client = self.Client.clone();
+        self.Jobs.spawn(async move {
             Reply {
-                request: Request::CronCreated(session, original),
-                result: submission.submit(&client, &pending).await,
+                Request: Request::CronCreated(Session, Original),
+                Result: Submission.Submit(&Client, &Pending).await,
             }
         });
         Ok(())
     }
-    pub(super) fn cronCommand(
+    pub(super) fn CronCommand(
         &mut self,
-        verb: &str,
-        id: &str,
-        argument: Option<&str>,
+        Verb: &str,
+        Id: &str,
+        Argument: Option<&str>,
     ) -> Result<()> {
-        let session = self
-            .session
+        let Session = self
+            .Session
             .clone()
-            .ok_or_else(|| Failure::new("argument.session", "Select a Session"))?;
-        let operation = match verb {
-            "delete" => CronCommand::Delete {
-                session: session.clone(),
-                id: id.into(),
+            .ok_or_else(|| Failure::New("Argument.Session", "Select a Session"))?;
+        let Operation = match Verb {
+            "Delete" => CronCommand::Delete {
+                Session: Session.clone(),
+                Id: Id.into(),
             },
-            "decide" => CronCommand::Decide {
-                session: session.clone(),
-                id: id.into(),
-                action: argument
-                    .ok_or_else(|| Failure::new("argument.missing", "action"))?
+            "Decide" => CronCommand::Decide {
+                Session: Session.clone(),
+                Id: Id.into(),
+                Action: Argument
+                    .ok_or_else(|| Failure::New("Argument.Missing", "Action"))?
                     .into(),
             },
-            "get" => CronCommand::Get {
-                session: session.clone(),
-                id: id.into(),
+            "Get" => CronCommand::Get {
+                Session: Session.clone(),
+                Id: Id.into(),
             },
             _ => CronCommand::Fires {
-                session: session.clone(),
-                id: id.into(),
-                before: argument
+                Session: Session.clone(),
+                Id: Id.into(),
+                Before: Argument
                     .map(str::parse)
                     .transpose()
-                    .map_err(|_| Failure::new("argument.cursor", "Invalid cursor"))?,
+                    .map_err(|_| Failure::New("Argument.Cursor", "Invalid cursor"))?,
             },
         };
-        self.dialog = Dialog::Crons;
-        self.dialogScroll = 0;
-        self.cronHistory = true;
-        self.spawn(Request::Crons(session), Command::Cron(operation));
+        self.Dialog = Dialog::Crons;
+        self.DialogScroll = 0;
+        self.CronHistory = true;
+        self.Spawn(Request::Crons(Session), Command::Cron(Operation));
         Ok(())
     }
-    pub(super) fn cronReply(&mut self, request: Request, value: Value) -> Result<()> {
-        match request {
-            Request::Crons(session) if self.session.as_deref() == Some(&session) => {
-                self.cronView = Some(value);
+    pub(super) fn CronReply(&mut self, Request: Request, Value: Value) -> Result<()> {
+        match Request {
+            Request::Crons(Session) if self.Session.as_deref() == Some(&Session) => {
+                self.CronView = Some(Value);
             }
-            Request::CronCreated(session, original)
-                if self.session.as_deref() == Some(&session) =>
+            Request::CronCreated(Session, Original)
+                if self.Session.as_deref() == Some(&Session) =>
             {
-                if self.editor.buffer.text == original {
-                    self.editor.replace(String::new());
-                    self.persist()?;
+                if self.Editor.Buffer.Text == Original {
+                    self.Editor.Replace(String::new());
+                    self.Persist()?;
                 }
-                self.notice = self.locale.t(M::CronAccepted {
-                    id: crate::Wire::text(&value, "id")?,
+                self.Notice = self.Locale.T(M::CronAccepted {
+                    Id: crate::Wire::Text(&Value, "Id")?,
                 });
-                self.cronHistory = false;
-                self.openCrons();
+                self.CronHistory = false;
+                self.OpenCrons();
             }
             _ => (),
         }

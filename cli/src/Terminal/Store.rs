@@ -1,4 +1,4 @@
-use super::Editor::MAX_INPUT;
+use super::Editor::MaxInput;
 use crate::Transport::{Failure, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -10,171 +10,180 @@ use std::{
 #[serde(deny_unknown_fields)]
 pub struct Draft {
     #[serde(alias = "text")]
+    #[serde(rename = "Text")]
     pub Text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[serde(alias = "transfer")]
+    #[serde(rename = "Transfer")]
     pub Transfer: Option<String>,
     #[serde(alias = "history")]
+    #[serde(rename = "History")]
     pub History: Vec<String>,
     #[serde(default)]
     #[serde(alias = "restoredInputs")]
+    #[serde(rename = "RestoredInputs")]
     pub RestoredInputs: Vec<String>,
     #[serde(default)]
     #[serde(alias = "inputWithdrawals")]
+    #[serde(rename = "InputWithdrawals")]
     pub InputWithdrawals: Vec<String>,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Record {
     #[serde(alias = "schemaVersion")]
+    #[serde(rename = "SchemaVersion")]
     SchemaVersion: u32,
     #[serde(alias = "scope")]
+    #[serde(rename = "Scope")]
     Scope: String,
     #[serde(alias = "session")]
+    #[serde(rename = "Session")]
     Session: String,
     #[serde(alias = "draft")]
+    #[serde(rename = "Draft")]
     Draft: Draft,
 }
 pub struct DraftStore {
-    path: PathBuf,
-    scope: String,
-    session: String,
-    _lock: File,
+    Path: PathBuf,
+    Scope: String,
+    Session: String,
+    _Lock: File,
 }
-fn failure(error: impl std::fmt::Display) -> Failure {
-    Failure::new("terminal.storage", error.to_string())
+fn Failure(Error: impl std::fmt::Display) -> Failure {
+    Failure::New("Terminal.Storage", Error.to_string())
 }
 impl DraftStore {
     /// Occupied slots belong to other windows. Reuse the earliest unattended draft.
-    pub fn lobby(directory: &Path, scope: &str) -> Result<(Self, Draft)> {
-        let mut empty = None;
-        for index in 0.. {
-            let slot = if index == 0 {
-                "lobby".to_owned()
+    pub fn Lobby(Directory: &Path, Scope: &str) -> Result<(Self, Draft)> {
+        let mut Empty = None;
+        for Index in 0.. {
+            let Slot = if Index == 0 {
+                "Lobby".to_owned()
             } else {
-                format!("lobby-{index}")
+                format!("lobby-{Index}")
             };
-            let name = Self::name(scope, &slot);
-            if index > 0
-                && !directory.join(format!("{name}.lock")).exists()
-                && let Some(first) = empty.take()
+            let Name = Self::Name(Scope, &Slot);
+            if Index > 0
+                && !Directory.join(format!("{Name}.lock")).exists()
+                && let Some(First) = Empty.take()
             {
-                return Ok(first);
+                return Ok(First);
             }
-            match Self::open(directory, scope, &slot) {
-                Ok(pair) if !pair.1.Text.is_empty() => return Ok(pair),
-                Ok(pair) => {
-                    empty.get_or_insert(pair);
+            match Self::Open(Directory, Scope, &Slot) {
+                Ok(Pair) if !Pair.1.Text.is_empty() => return Ok(Pair),
+                Ok(Pair) => {
+                    Empty.get_or_insert(Pair);
                 }
-                Err(error) if error.code == "terminal.draftBusy" => continue,
-                Err(error) => return Err(error),
+                Err(Error) if Error.Code == "Terminal.DraftBusy" => continue,
+                Err(Error) => return Err(Error),
             }
         }
         unreachable!()
     }
-    fn name(scope: &str, session: &str) -> String {
-        format!("{:x}", Sha256::digest(format!("{scope}\0{session}")))
+    fn Name(Scope: &str, Session: &str) -> String {
+        format!("{:x}", Sha256::digest(format!("{Scope}\0{Session}")))
     }
     /// Save the destination before clearing the source. The receipt makes a retry after a crash idempotent.
-    pub fn transfer(
+    pub fn Transfer(
         &self,
-        source: &mut Draft,
-        target: &Self,
-        destination: &mut Draft,
+        Source: &mut Draft,
+        Target: &Self,
+        Destination: &mut Draft,
     ) -> Result<()> {
-        if source.Text.is_empty() {
+        if Source.Text.is_empty() {
             return Ok(());
         }
-        let receipt = source
+        let Receipt = Source
             .Transfer
             .get_or_insert_with(|| uuid::Uuid::new_v4().to_string())
             .clone();
-        self.save(source)?;
-        if destination.Transfer.as_deref() != Some(&receipt) {
-            let joined = if destination.Text.is_empty() {
-                source.Text.clone()
+        self.Save(Source)?;
+        if Destination.Transfer.as_deref() != Some(&Receipt) {
+            let Joined = if Destination.Text.is_empty() {
+                Source.Text.clone()
             } else {
-                format!("{}\n{}", destination.Text, source.Text)
+                format!("{}\n{}", Destination.Text, Source.Text)
             };
-            if joined.len() > MAX_INPUT {
-                return Err(Failure::new(
-                    "terminal.limit",
+            if Joined.len() > MaxInput {
+                return Err(Failure::New(
+                    "Terminal.Limit",
                     "Combined draft exceeds limit",
                 ));
             }
-            destination.Text = joined;
-            destination.Transfer = Some(receipt);
-            target.save(destination)?;
+            Destination.Text = Joined;
+            Destination.Transfer = Some(Receipt);
+            Target.Save(Destination)?;
         }
-        let mut cleared = source.clone();
-        cleared.Text.clear();
-        cleared.Transfer = None;
-        self.save(&cleared)?;
-        *source = cleared;
+        let mut Cleared = Source.clone();
+        Cleared.Text.clear();
+        Cleared.Transfer = None;
+        self.Save(&Cleared)?;
+        *Source = Cleared;
         Ok(())
     }
-    pub fn open(directory: &Path, scope: &str, session: &str) -> Result<(Self, Draft)> {
-        fs::create_dir_all(directory).map_err(failure)?;
+    pub fn Open(Directory: &Path, Scope: &str, Session: &str) -> Result<(Self, Draft)> {
+        fs::create_dir_all(Directory).map_err(Failure)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(directory, fs::Permissions::from_mode(0o700)).map_err(failure)?;
+            fs::set_permissions(Directory, fs::Permissions::from_mode(0o700)).map_err(Failure)?;
         }
-        let name = Self::name(scope, session);
-        let mut options = OpenOptions::new();
-        options.read(true).write(true).create(true).truncate(false);
+        let Name = Self::Name(Scope, Session);
+        let mut Options = OpenOptions::new();
+        Options.read(true).write(true).create(true).truncate(false);
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
+            Options.mode(0o600);
         }
-        let lock = options
-            .open(directory.join(format!("{name}.lock")))
-            .map_err(failure)?;
-        lock.try_lock().map_err(|error| match error {
+        let Lock = Options
+            .open(Directory.join(format!("{Name}.lock")))
+            .map_err(Failure)?;
+        Lock.try_lock().map_err(|Error| match Error {
             std::fs::TryLockError::WouldBlock => {
-                Failure::new("terminal.draftBusy", "Draft already open")
+                Failure::New("Terminal.DraftBusy", "Draft already open")
             }
-            std::fs::TryLockError::Error(source) => failure(source),
+            std::fs::TryLockError::Error(Source) => Failure(Source),
         })?;
-        let store = Self {
-            path: directory.join(format!("{name}.json")),
-            scope: scope.into(),
-            session: session.into(),
-            _lock: lock,
+        let Store = Self {
+            Path: Directory.join(format!("{Name}.json")),
+            Scope: Scope.into(),
+            Session: Session.into(),
+            _Lock: Lock,
         };
-        let draft = match fs::read(&store.path) {
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Draft::default(),
-            Err(error) => return Err(failure(error)),
-            Ok(bytes) => {
-                let record: Record = serde_json::from_slice(&bytes).map_err(failure)?;
-                if record.SchemaVersion != 1
-                    || record.Scope != scope
-                    || record.Session != session
-                    || record.Draft.Text.len() > MAX_INPUT
-                    || record.Draft.History.len() > 100
-                    || record
+        let Draft = match fs::read(&Store.Path) {
+            Err(Error) if Error.kind() == std::io::ErrorKind::NotFound => Draft::default(),
+            Err(Error) => return Err(Failure(Error)),
+            Ok(Bytes) => {
+                let Record: Record = serde_json::from_slice(&Bytes).map_err(Failure)?;
+                if Record.SchemaVersion != 1
+                    || Record.Scope != Scope
+                    || Record.Session != Session
+                    || Record.Draft.Text.len() > MaxInput
+                    || Record.Draft.History.len() > 100
+                    || Record
                         .Draft
                         .History
                         .iter()
-                        .any(|entry| entry.len() > MAX_INPUT)
+                        .any(|Entry| Entry.len() > MaxInput)
                 {
-                    return Err(failure("Invalid terminal state"));
+                    return Err(Failure("Invalid terminal state"));
                 }
-                record.Draft
+                Record.Draft
             }
         };
-        Ok((store, draft))
+        Ok((Store, Draft))
     }
-    pub fn save(&self, draft: &Draft) -> Result<()> {
-        let record = Record {
+    pub fn Save(&self, Draft: &Draft) -> Result<()> {
+        let Record = Record {
             SchemaVersion: 1,
-            Scope: self.scope.clone(),
-            Session: self.session.clone(),
-            Draft: draft.clone(),
+            Scope: self.Scope.clone(),
+            Session: self.Session.clone(),
+            Draft: Draft.clone(),
         };
-        crate::Durable::ReplaceFile(&self.path, &serde_json::to_vec(&record).map_err(failure)?)
-            .map_err(failure)
+        crate::Durable::ReplaceFile(&self.Path, &serde_json::to_vec(&Record).map_err(Failure)?)
+            .map_err(Failure)
     }
 }
 
@@ -183,7 +192,7 @@ impl Drop for DraftStore {
         // Release explicitly: a concurrently forked child may briefly retain
         // the open file description until exec, even with CLOEXEC enabled. An
         // unlock that fails leaves the lock to the close that follows.
-        let _ = self._lock.unlock();
+        let _ = self._Lock.unlock();
     }
 }
 
@@ -195,22 +204,22 @@ mod Tests {
     #[test]
     fn RecoversDraftTransferFromLegacyRecord() {
         let Directory = tempfile::tempdir().unwrap();
-        let (Store, _) = DraftStore::open(Directory.path(), "HostA", "SessionB").unwrap();
-        let Path = Store.path.clone();
+        let (Store, _) = DraftStore::Open(Directory.path(), "HostA", "SessionB").unwrap();
+        let Path = Store.Path.clone();
         drop(Store);
-        let Legacy = json!({"schemaVersion":1, "scope":"HostA", "session":"SessionB",
-            "draft":{"text":"未发送", "transfer":"Receipt-X", "history":["old"]}});
+        let Legacy = json!({"SchemaVersion":1, "Scope":"HostA", "Session":"SessionB",
+            "Draft":{"Text":"未发送", "transfer":"Receipt-X", "History":["old"]}});
         fs::write(&Path, Legacy.to_string()).unwrap();
-        let (Store, Draft) = DraftStore::open(Directory.path(), "HostA", "SessionB").unwrap();
+        let (Store, Draft) = DraftStore::Open(Directory.path(), "HostA", "SessionB").unwrap();
         assert_eq!(Draft.Transfer.as_deref(), Some("Receipt-X"));
-        Store.save(&Draft).unwrap();
+        Store.Save(&Draft).unwrap();
         drop(Store);
         let mut Saved: Value = serde_json::from_slice(&fs::read(&Path).unwrap()).unwrap();
         assert_eq!(Saved["Draft"]["Text"], "未发送");
         assert_eq!(Saved["Draft"]["Transfer"], "Receipt-X");
         assert_eq!(Saved["Draft"]["History"], json!(["old"]));
-        Saved["session"] = json!("SessionB");
+        Saved["Session"] = json!("SessionB");
         fs::write(&Path, Saved.to_string()).unwrap();
-        assert!(DraftStore::open(Directory.path(), "HostA", "SessionB").is_err());
+        assert!(DraftStore::Open(Directory.path(), "HostA", "SessionB").is_err());
     }
 }

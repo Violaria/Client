@@ -2,105 +2,105 @@ use crate::{
     Locale,
     Messages::Message as M,
     Transport::{Failure, Result},
-    Wire::{pretty, text},
+    Wire::{Pretty, Text},
 };
-use serde_json::Value;
 /// A workflow step path as it is sent in the `stepPath` query parameter:
 /// identifiers separated by slashes.
-pub use ArmillaryClient::ResponseIdentity::ValidateStepPath as stepPath;
-pub fn validate(page: &Value, path: &str, after: u64) -> Result<()> {
-    ArmillaryProtocol::ValidateDocument("WorkflowActivityPage", page)
-        .map_err(|error| Failure::new("protocol.invalid", error))?;
-    let mut previous = after;
-    for item in page["items"].as_array().expect("Validated page") {
-        let sequence = item["sequence"]
+pub use ArmillaryClient::ResponseIdentity::ValidateStepPath as StepPath;
+use serde_json::Value;
+pub fn Validate(Page: &Value, Path: &str, After: u64) -> Result<()> {
+    ArmillaryProtocol::ValidateDocument("WorkflowActivityPage", Page)
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    let mut Previous = After;
+    for Item in Page["Items"].as_array().expect("Validated page") {
+        let Sequence = Item["Sequence"]
             .as_str()
-            .and_then(|text| text.parse::<u64>().ok())
-            .ok_or_else(|| Failure::new("protocol.invalid", "Invalid activity sequence"))?;
-        if item["stepPath"] != path || sequence <= previous {
-            return Err(Failure::new(
-                "protocol.identity",
+            .and_then(|Text| Text.parse::<u64>().ok())
+            .ok_or_else(|| Failure::New("Protocol.Invalid", "Invalid activity sequence"))?;
+        if Item["StepPath"] != Path || Sequence <= Previous {
+            return Err(Failure::New(
+                "Protocol.Identity",
                 "Activity path or order differs",
             ));
         }
-        if item["kind"] == "tool" && item.get("result").is_some() {
-            ArmillaryProtocol::ValidateDocument("ToolResult", &item["result"])
-                .map_err(|error| Failure::new("protocol.invalid", error))?;
+        if Item["Kind"] == "Tool" && Item.get("Result").is_some() {
+            ArmillaryProtocol::ValidateDocument("ToolResult", &Item["Result"])
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
         }
-        if let Some(approval) = item.get("approval")
-            && (approval["workflow"]["stepPath"] != path
-                || approval["workflow"]["attempt"] != item["attempt"]
-                || approval["call"]["id"] != item["id"])
+        if let Some(Approval) = Item.get("Approval")
+            && (Approval["Workflow"]["StepPath"] != Path
+                || Approval["Workflow"]["Attempt"] != Item["Attempt"]
+                || Approval["Call"]["Id"] != Item["Id"])
         {
-            return Err(Failure::new(
-                "protocol.identity",
+            return Err(Failure::New(
+                "Protocol.Identity",
                 "Approval differs from its activity",
             ));
         }
-        previous = sequence;
+        Previous = Sequence;
     }
-    if page["nextCursor"]
+    if Page["NextCursor"]
         .as_str()
-        .and_then(|text| text.parse::<u64>().ok())
-        != Some(previous)
+        .and_then(|Text| Text.parse::<u64>().ok())
+        != Some(Previous)
     {
-        return Err(Failure::new("protocol.invalid", "Activity cursor differs"));
+        return Err(Failure::New("Protocol.Invalid", "Activity cursor differs"));
     }
     Ok(())
 }
 /// The text of a `WorkflowActivityPage`.
-pub fn render(page: &Value, locale: &Locale) -> Result<String> {
-    let mut lines = locale.t(M::WorkflowActivity);
-    for item in crate::Wire::items(page, "items")? {
-        lines.push_str(&format!(
+pub fn Render(Page: &Value, Locale: &Locale) -> Result<String> {
+    let mut Lines = Locale.T(M::WorkflowActivity);
+    for Item in crate::Wire::Items(Page, "Items")? {
+        Lines.push_str(&format!(
             "\n\n{} · {} · {} · {}\n{}: {}\n{}: {}",
-            text(item, "sequence")?,
-            text(item, "stepPath")?,
-            locale.t(if item["kind"] == "model" {
+            Text(Item, "Sequence")?,
+            Text(Item, "StepPath")?,
+            Locale.T(if Item["Kind"] == "Model" {
                 M::ActivityModel
             } else {
                 M::ActivityTool
             }),
-            locale.state(text(item, "state")?),
-            locale.t(M::WorkflowInput),
-            pretty(&item["request"]),
-            locale.t(M::WorkflowOutput),
-            pretty(&item["result"])
+            Locale.State(Text(Item, "State")?),
+            Locale.T(M::WorkflowInput),
+            Pretty(&Item["Request"]),
+            Locale.T(M::WorkflowOutput),
+            Pretty(&Item["Result"])
         ));
-        if let Some(preview) = crate::Effects::preview(&item["preview"], locale)? {
-            lines.push_str(&format!("\n{preview}"));
+        if let Some(Preview) = crate::Effects::Preview(&Item["Preview"], Locale)? {
+            Lines.push_str(&format!("\n{Preview}"));
         }
-        if let Some(approval) = item.get("approval") {
-            if let Some(notice) = crate::Hooks::notice(approval, locale)? {
-                lines.push_str(&format!("\n{notice}"));
+        if let Some(Approval) = Item.get("Approval") {
+            if let Some(Notice) = crate::Hooks::Notice(Approval, Locale)? {
+                Lines.push_str(&format!("\n{Notice}"));
             }
-            lines.push_str(&format!(
+            Lines.push_str(&format!(
                 "\n{} · {}",
-                crate::Effects::workflowScope(approval, locale)?,
-                locale.state(text(approval, "status")?)
+                crate::Effects::WorkflowScope(Approval, Locale)?,
+                Locale.State(Text(Approval, "Status")?)
             ));
         }
-        if item["reconciliationRequired"] == true {
-            lines.push_str(&format!("\n{}", locale.t(M::WorkflowReconcileHint)));
+        if Item["ReconciliationRequired"] == true {
+            Lines.push_str(&format!("\n{}", Locale.T(M::WorkflowReconcileHint)));
         }
-        if let Some(note) = item["reconciliationNote"].as_str() {
-            lines.push_str(&format!("\n{}: {note}", locale.t(M::JobReconcileNote)));
+        if let Some(Note) = Item["ReconciliationNote"].as_str() {
+            Lines.push_str(&format!("\n{}: {Note}", Locale.T(M::JobReconcileNote)));
         }
-        if let Some(reserved) = item["reservedTokens"].as_u64() {
-            lines.push_str(&format!(
-                "\n{}: {reserved} · {}: {}",
-                locale.t(M::ActivityReserved),
-                locale.t(M::ActivityUsed),
-                item["outputTokens"]
+        if let Some(Reserved) = Item["ReservedTokens"].as_u64() {
+            Lines.push_str(&format!(
+                "\n{}: {Reserved} · {}: {}",
+                Locale.T(M::ActivityReserved),
+                Locale.T(M::ActivityUsed),
+                Item["OutputTokens"]
             ));
         }
     }
-    lines.push_str(&format!(
+    Lines.push_str(&format!(
         "\n{}: {}",
-        locale.t(M::JobOutputCursor),
-        text(page, "nextCursor")?
+        Locale.T(M::JobOutputCursor),
+        Text(Page, "NextCursor")?
     ));
-    Ok(lines)
+    Ok(Lines)
 }
 
 #[cfg(test)]
@@ -108,17 +108,17 @@ mod Tests {
     use super::*;
     use serde_json::json;
     #[test]
-    fn validatesScopedPagesAndLosslessCursors() {
-        assert_eq!(stepPath("batch/0/agent").unwrap(), "batch/0/agent");
-        for path in ["", "../agent", "batch//agent", "agent&after=9"] {
-            assert!(stepPath(path).is_err());
+    fn ValidatesScopedPagesAndLosslessCursors() {
+        assert_eq!(StepPath("batch/0/agent").unwrap(), "batch/0/agent");
+        for Path in ["", "../agent", "batch//agent", "agent&after=9"] {
+            assert!(StepPath(Path).is_err());
         }
-        let page = json!({"items":[{"sequence":"9007199254740993","id":"call","stepPath":"batch/0/agent","attempt":1,"kind":"model","state":"completed","request":{},"startedAt":"now","updatedAt":"now"}],"nextCursor":"9007199254740993","complete":true});
-        validate(&page, "batch/0/agent", 9007199254740992).unwrap();
-        assert!(validate(&page, "batch/1/agent", 0).is_err());
-        assert!(validate(&page, "batch/0/agent", 9007199254740993).is_err());
-        let mut invalid = page;
-        invalid["nextCursor"] = json!("9007199254740994");
-        assert!(validate(&invalid, "batch/0/agent", 0).is_err());
+        let Page = json!({"Items":[{"Sequence":"9007199254740993","Id":"Call","StepPath":"batch/0/agent","Attempt":1,"Kind":"Model","State":"Completed","Request":{},"StartedAt":"now","UpdatedAt":"now"}],"NextCursor":"9007199254740993","Complete":true});
+        Validate(&Page, "batch/0/agent", 9007199254740992).unwrap();
+        assert!(Validate(&Page, "batch/1/agent", 0).is_err());
+        assert!(Validate(&Page, "batch/0/agent", 9007199254740993).is_err());
+        let mut Invalid = Page;
+        Invalid["NextCursor"] = json!("9007199254740994");
+        assert!(Validate(&Invalid, "batch/0/agent", 0).is_err());
     }
 }

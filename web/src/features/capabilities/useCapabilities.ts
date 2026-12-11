@@ -10,12 +10,12 @@ export function useCapabilities(api: Api, session: string, report: (error: unkno
     if (!open) return;
     let alive = true;
     void api
-      .request(route('sessionCapabilities', { sessionId: session }))
+      .request(route('SessionCapabilities', { SessionId: session }))
       .then((value) => {
         if (!alive) return;
         validate('SessionCapabilities', value);
         const result = value as SessionCapabilities;
-        if (result.sessionId !== session) throw new Failure('protocol.identity', 'Capability Session differs');
+        if (result.SessionId !== session) throw new Failure('Protocol.Identity', 'Capability Session differs');
         setData(result);
       })
       .catch((error) => {

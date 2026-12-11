@@ -53,40 +53,40 @@ function UserCompaction({
     <section className="settings-group">
       <h3>{t('settingsUserCompaction')}</h3>
       <WindowRow
-        label={t('settingsModelWindow', { model })}
-        value={settings.models[model]}
+        label={t('settingsModelWindow', { Model: model })}
+        value={settings.Models[model]}
         busy={busy}
         t={t}
-        save={(tokens) => void save({ models: { ...settings.models, [model]: tokens } })}
+        save={(tokens) => void save({ Models: { ...settings.Models, [model]: tokens } })}
         reset={() => {
-          const models = { ...settings.models };
+          const models = { ...settings.Models };
           delete models[model];
-          void save({ models });
+          void save({ Models: models });
         }}
       />
       <WindowRow
         label={t('settingsGlobalWindow')}
-        value={settings.autoCompactWindow}
+        value={settings.AutoCompactWindow}
         busy={busy}
         t={t}
-        save={(tokens) => void save({ autoCompactWindow: tokens })}
-        reset={() => void save({ autoCompactWindow: undefined })}
+        save={(tokens) => void save({ AutoCompactWindow: tokens })}
+        reset={() => void save({ AutoCompactWindow: undefined })}
       />
       <label className="settings-row">
         <span>{t('settingsIdleCompaction')}</span>
         <input
           type="checkbox"
-          checked={settings.idleCompaction}
+          checked={settings.IdleCompaction}
           disabled={busy}
-          onChange={(event) => void save({ idleCompaction: event.target.checked })}
+          onChange={(event) => void save({ IdleCompaction: event.target.checked })}
         />
       </label>
       {reading && (
         <p className="settings-reading">
           {t('contextCompaction', {
-            window: tokenLabel(reading.windowTokens),
-            source: t(compactionSources[reading.source]),
-            trigger: tokenLabel(reading.triggerTokens),
+            Window: tokenLabel(reading.WindowTokens),
+            Source: t(compactionSources[reading.Source]),
+            Trigger: tokenLabel(reading.TriggerTokens),
           })}
         </p>
       )}
@@ -113,7 +113,7 @@ function WindowRow({
   function submit() {
     const tokens = parseWindow(draft);
     if (tokens === undefined) {
-      toast(t('autocompactInvalid', { value: draft }), 'bad');
+      toast(t('autocompactInvalid', { Value: draft }), 'bad');
       return;
     }
     setDraft('');

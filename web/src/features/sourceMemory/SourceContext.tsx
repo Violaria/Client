@@ -8,49 +8,49 @@ export function SourceContext(props: SourceContextProps) {
   return (
     <details className="context-measurement">
       <summary>{t('sourceMemoryTitle')}</summary>
-      <p>{t('sourceMemoryFrozen', { run: context.runId })}</p>
-      {context.recalls.map((r) => (
-        <section key={r.memory}>
+      <p>{t('sourceMemoryFrozen', { Run: context.RunId })}</p>
+      {context.Recalls.map((r) => (
+        <section key={r.Memory}>
           <strong>
-            {r.memory} · {stateText(t, r.state)}
+            {r.Memory} · {stateText(t, r.State)}
           </strong>
-          {r.reason && <code>{r.reason}</code>}
+          {r.Reason && <code>{r.Reason}</code>}
           <p>
             {t('sourceMemoryWatermarks', {
-              source: String(r.sourceWatermark ?? 0),
-              index: String(r.indexWatermark ?? 0),
+              Source: String(r.SourceWatermark ?? 0),
+              Index: String(r.IndexWatermark ?? 0),
             })}
           </p>
-          {r.stages.map((s) => (
-            <p key={s.name}>
-              {t('sourceMemoryStage', { stage: s.name, state: stateText(t, s.state), reason: s.reason ?? '' })} ·{' '}
-              {s.candidateCount}
+          {r.Stages.map((s) => (
+            <p key={s.Name}>
+              {t('sourceMemoryStage', { Stage: s.Name, State: stateText(t, s.State), Reason: s.Reason ?? '' })} ·{' '}
+              {s.CandidateCount}
             </p>
           ))}
-          <p>{t('sourceMemoryWithheld', { withheld: String(r.withheld ?? 0), truncated: String(r.truncated) })}</p>
-          {r.selections.map((s) => (
-            <div key={`${sourceKey(s.citation.source)}:${s.citation.range.start}`}>
+          <p>{t('sourceMemoryWithheld', { Withheld: String(r.Withheld ?? 0), Truncated: String(r.Truncated) })}</p>
+          {r.Selections.map((s) => (
+            <div key={`${sourceKey(s.Citation.Source)}:${s.Citation.Range.Start}`}>
               <code>
-                {sourceKey(s.citation.source)} · {s.citation.range.start}–{s.citation.range.end}
+                {sourceKey(s.Citation.Source)} · {s.Citation.Range.Start}–{s.Citation.Range.End}
               </code>
-              <button onClick={() => void read({ archive: r.archive, workspaceId: workspace }, s.citation)}>
+              <button onClick={() => void read({ Archive: r.Archive, WorkspaceId: workspace }, s.Citation)}>
                 {t('sourceMemoryRead')}
               </button>
             </div>
           ))}
         </section>
       ))}
-      {context.contributions?.map((c) => (
-        <p key={c.grantId}>
-          {t('sourceMemoryContribution', { grant: c.grantId, sources: String(c.sources.length), policy: c.disconnect })}
-          <code>{c.evidenceDigest}</code>
+      {context.Contributions?.map((c) => (
+        <p key={c.GrantId}>
+          {t('sourceMemoryContribution', { Grant: c.GrantId, Sources: String(c.Sources.length), Policy: c.Disconnect })}
+          <code>{c.EvidenceDigest}</code>
         </p>
       ))}
-      {!!context.contributions?.length && <p>{t('sourceMemoryTransient')}</p>}
+      {!!context.Contributions?.length && <p>{t('sourceMemoryTransient')}</p>}
       {original && (
         <aside>
           <strong>{t('sourceMemoryOriginal')}</strong>
-          {original.evidence ? <pre>{original.evidence.content}</pre> : <p>{t('stateUnavailable')}</p>}
+          {original.Evidence ? <pre>{original.Evidence.Content}</pre> : <p>{t('stateUnavailable')}</p>}
           <button onClick={() => setOriginal(null)}>{t('dismiss')}</button>
         </aside>
       )}

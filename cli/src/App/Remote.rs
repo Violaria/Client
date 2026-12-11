@@ -1,8 +1,8 @@
 //! The terminal interface in a folder of another computer, over SSH. The other computer needs no key: the
 //! client there reaches the Host through this one, which adds the key to its requests.
 use crate::{
-    Locale,
     App::Update,
+    Locale,
     Messages::Message as M,
     Transport::{self, Failure, Result},
 };
@@ -15,121 +15,121 @@ use tokio::{
 };
 
 /// The package of the computers this can open a conversation on.
-const PLATFORM: &str = "linuxX64";
-const SYSTEM: &str = "Linux x86_64";
+const Platform: &str = "LinuxX64";
+const System: &str = "Linux x86_64";
 /// Where a client is kept on the other computer.
-const PLACE: &str = ".cache/armillary/clients";
+const Place: &str = ".cache/armillary/clients";
 
-fn fault(error: impl std::fmt::Display) -> Failure {
-    Failure::new("project.ssh", error.to_string())
+fn Fault(Error: impl std::fmt::Display) -> Failure {
+    Failure::New("Project.Ssh", Error.to_string())
 }
 /// A word of a shell command.
-fn quoted(word: &str) -> String {
-    format!("'{}'", word.replace('\'', r"'\''"))
+fn Quoted(Word: &str) -> String {
+    format!("'{}'", Word.replace('\'', r"'\''"))
 }
 /// A directory as the other shell finds it: under the home directory when it begins with `~`.
-fn directory(path: &str) -> String {
-    match path.strip_prefix('~') {
+fn Directory(Path: &str) -> String {
+    match Path.strip_prefix('~') {
         Some("") => "\"$HOME\"".into(),
-        Some(rest) if rest.starts_with('/') => format!("\"$HOME\"{}", quoted(rest)),
-        _ => quoted(path),
+        Some(Rest) if Rest.starts_with('/') => format!("\"$HOME\"{}", Quoted(Rest)),
+        _ => Quoted(Path),
     }
 }
-fn ssh(host: &str) -> Command {
-    let mut command = Command::new("ssh");
-    command
+fn Ssh(Host: &str) -> Command {
+    let mut Command = Command::new("ssh");
+    Command
         .arg("-o")
         .arg("ConnectTimeout=15")
         .arg("--")
-        .arg(host);
-    command
+        .arg(Host);
+    Command
 }
 /// Runs a command on the other computer with `input` on its standard input.
-async fn run(host: &str, script: &str, input: &Path) -> Result<String> {
-    let output = ssh(host)
-        .arg(script)
-        .stdin(std::fs::File::open(input).map_err(fault)?)
+async fn Run(Host: &str, Script: &str, Input: &Path) -> Result<String> {
+    let Output = Ssh(Host)
+        .arg(Script)
+        .stdin(std::fs::File::open(Input).map_err(Fault)?)
         .stderr(Stdio::inherit())
         .output()
         .await
-        .map_err(fault)?;
-    if !output.status.success() {
-        return Err(fault(format!("ssh {host}: {}", output.status)));
+        .map_err(Fault)?;
+    if !Output.status.success() {
+        return Err(Fault(format!("ssh {Host}: {}", Output.status)));
     }
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    Ok(String::from_utf8_lossy(&Output.stdout).into_owned())
 }
 
 pub(super) struct Opening<'a> {
-    pub host: &'a str,
-    pub directory: &'a str,
+    pub Host: &'a str,
+    pub Directory: &'a str,
 }
-pub(super) async fn open(
-    opening: Opening<'_>,
-    locale: &Locale,
-    server: &str,
-    keyFile: &Path,
+pub(super) async fn Open(
+    Opening: Opening<'_>,
+    Locale: &Locale,
+    Server: &str,
+    KeyFile: &Path,
 ) -> Result<()> {
-    let host = opening.host;
-    if host.is_empty() || host.starts_with('-') {
-        return Err(fault("Expected the name of a computer"));
+    let Host = Opening.Host;
+    if Host.is_empty() || Host.starts_with('-') {
+        return Err(Fault("Expected the name of a computer"));
     }
-    let token = format!(
+    let Token = format!(
         "{0}{1}",
         uuid::Uuid::new_v4().simple(),
         uuid::Uuid::new_v4().simple()
     );
-    let staging = tempfile::tempdir().map_err(fault)?;
-    let carried = staging.path().join("token");
-    tokio::fs::write(&carried, &token).await.map_err(fault)?;
-    crate::Output::notice(locale.t(M::ProjectSshConnecting { host }));
-    let offered = Update::offered(server, PLATFORM).await?;
-    let program = format!("{PLACE}/{:.16}/armillary", offered.program());
-    let tokenFile = format!(".cache/armillary/ssh-{:.8}", uuid::Uuid::new_v4().simple());
-    let probe = format!(
-        "umask 077; mkdir -p {PLACE} && cat > {tokenFile} && uname -sm && if test -x {program}; then echo ready; fi"
+    let Staging = tempfile::tempdir().map_err(Fault)?;
+    let Carried = Staging.path().join("token");
+    tokio::fs::write(&Carried, &Token).await.map_err(Fault)?;
+    crate::Output::Notice(Locale.T(M::ProjectSshConnecting { Host }));
+    let Offered = Update::FetchOffered(Server, Platform).await?;
+    let Program = format!("{Place}/{:.16}/armillary", Offered.Program());
+    let TokenFile = format!(".cache/armillary/ssh-{:.8}", uuid::Uuid::new_v4().simple());
+    let Probe = format!(
+        "umask 077; mkdir -p {Place} && cat > {TokenFile} && uname -sm && if test -x {Program}; then echo ready; fi"
     );
-    let told = run(host, &probe, &carried).await?;
-    let mut lines = told.lines().rev();
-    let mut line = lines.next();
-    let ready = line == Some("ready");
-    if ready {
-        line = lines.next();
+    let Told = Run(Host, &Probe, &Carried).await?;
+    let mut Lines = Told.lines().rev();
+    let mut Line = Lines.next();
+    let Ready = Line == Some("ready");
+    if Ready {
+        Line = Lines.next();
     }
-    if line != Some(SYSTEM) {
-        return Err(Failure::new("project.sshSystem", told.trim().to_owned()));
+    if Line != Some(System) {
+        return Err(Failure::New("Project.SshSystem", Told.trim().to_owned()));
     }
-    if !ready {
-        crate::Output::notice(locale.t(M::ProjectSshCopying { host }));
-        let package = offered.fetch(server, staging.path()).await?;
+    if !Ready {
+        crate::Output::Notice(Locale.T(M::ProjectSshCopying { Host }));
+        let Package = Offered.Fetch(Server, Staging.path()).await?;
         // A program that is being copied is not yet one to run.
-        let script = format!(
-            "umask 077; d=$(dirname {program}) && mkdir -p \"$d\" && cat > \"$d/.new\" && chmod 700 \"$d/.new\" && mv \"$d/.new\" {program}"
+        let Script = format!(
+            "umask 077; d=$(dirname {Program}) && mkdir -p \"$d\" && cat > \"$d/.new\" && chmod 700 \"$d/.new\" && mv \"$d/.new\" {Program}"
         );
-        run(host, &script, package.path()).await?;
+        Run(Host, &Script, Package.path()).await?;
     }
-    let forward = Arc::new(Forward {
-        base: Transport::address(server)?,
-        key: Transport::readKey(keyFile).await?.trim().to_owned(),
-        token,
-        client: Transport::streaming(server)?,
+    let Forward = Arc::new(Forward {
+        Base: Transport::Address(Server)?,
+        Key: Transport::ReadKey(KeyFile).await?.trim().to_owned(),
+        Token,
+        Client: Transport::Streaming(Server)?,
     });
-    let listener = TcpListener::bind(("127.0.0.1", 0)).await.map_err(fault)?;
-    let here = listener.local_addr().map_err(fault)?.port();
+    let Listener = TcpListener::bind(("127.0.0.1", 0)).await.map_err(Fault)?;
+    let Here = Listener.local_addr().map_err(Fault)?.port();
     // High ports are seldom taken; ssh reports one that is.
-    let there = 20000 + (uuid::Uuid::new_v4().as_u128() % 40000) as u16;
-    let words = [
-        "--lang".to_owned(),
-        locale.language.to_owned(),
-        "--server".into(),
-        format!("http://127.0.0.1:{there}"),
+    let There = 20000 + (uuid::Uuid::new_v4().as_u128() % 40000) as u16;
+    let Words = [
+        "--Lang".to_owned(),
+        Locale.Language.to_owned(),
+        "--Server".into(),
+        format!("http://127.0.0.1:{There}"),
     ];
-    let words: Vec<_> = words.iter().map(|word| quoted(word)).collect();
-    let script = format!(
-        "cd && k=\"$PWD/{tokenFile}\" && p=\"$PWD/{program}\" && trap 'rm -f \"$k\"' EXIT && cd {} && ARMILLARY_KEY_FILE=\"$k\" \"$p\" {}",
-        directory(opening.directory),
-        words.join(" ")
+    let Words: Vec<_> = Words.iter().map(|Word| Quoted(Word)).collect();
+    let Script = format!(
+        "cd && k=\"$PWD/{TokenFile}\" && p=\"$PWD/{Program}\" && trap 'rm -f \"$k\"' EXIT && cd {} && ARMILLARY_KEY_FILE=\"$k\" \"$p\" {}",
+        Directory(Opening.Directory),
+        Words.join(" ")
     );
-    let mut child = Command::new("ssh")
+    let mut Child = Command::new("ssh")
         .args([
             "-t",
             "-o",
@@ -138,102 +138,102 @@ pub(super) async fn open(
             "ExitOnForwardFailure=yes",
         ])
         .arg("-R")
-        .arg(format!("127.0.0.1:{there}:127.0.0.1:{here}"))
+        .arg(format!("127.0.0.1:{There}:127.0.0.1:{Here}"))
         .arg("--")
-        .arg(host)
-        .arg(format!("sh -c {}", quoted(&script)))
+        .arg(Host)
+        .arg(format!("sh -c {}", Quoted(&Script)))
         .kill_on_drop(true)
         .spawn()
-        .map_err(fault)?;
-    let status = loop {
+        .map_err(Fault)?;
+    let Status = loop {
         tokio::select! {
-            accepted = listener.accept() => {
-                if let Ok((stream, _)) = accepted {
-                    tokio::spawn(serve(stream, forward.clone()));
+            Accepted = Listener.accept() => {
+                if let Ok((Stream, _)) = Accepted {
+                    tokio::spawn(Serve(Stream, Forward.clone()));
                 }
             }
-            status = child.wait() => break status.map_err(fault)?,
+            Status = Child.wait() => break Status.map_err(Fault)?,
             // Ctrl+C belongs to the conversation on the other computer.
             _ = tokio::signal::ctrl_c() => {}
         }
     };
-    if status.code() == Some(255) {
-        return Err(fault(format!("ssh {host}: {status}")));
+    if Status.code() == Some(255) {
+        return Err(Fault(format!("ssh {Host}: {Status}")));
     }
     Ok(())
 }
 
 /// Passes requests that carry the token of this connection on to the Host, with the key.
 struct Forward {
-    base: reqwest::Url,
-    key: String,
-    token: String,
-    client: reqwest::Client,
+    Base: reqwest::Url,
+    Key: String,
+    Token: String,
+    Client: reqwest::Client,
 }
-fn refusal(status: StatusCode) -> Response<reqwest::Body> {
-    let mut response = Response::new(reqwest::Body::default());
-    *response.status_mut() = status;
-    response
+fn Refusal(Status: StatusCode) -> Response<reqwest::Body> {
+    let mut Response = Response::new(reqwest::Body::default());
+    *Response.status_mut() = Status;
+    Response
 }
 impl Forward {
-    async fn pass(&self, request: Request<Incoming>) -> Response<reqwest::Body> {
-        let carried = request
+    async fn Pass(&self, Request: Request<Incoming>) -> Response<reqwest::Body> {
+        let Carried = Request
             .headers()
             .get(header::AUTHORIZATION)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.strip_prefix("Bearer "));
-        if carried != Some(&self.token) {
-            return refusal(StatusCode::UNAUTHORIZED);
+            .and_then(|Value| Value.to_str().ok())
+            .and_then(|Value| Value.strip_prefix("Bearer "));
+        if Carried != Some(&self.Token) {
+            return Refusal(StatusCode::UNAUTHORIZED);
         }
-        let path = match request.uri().path_and_query() {
-            Some(path) => path.as_str(),
+        let Path = match Request.uri().path_and_query() {
+            Some(Path) => Path.as_str(),
             None => "/",
         };
-        let Ok(url) = self.base.join(path) else {
-            return refusal(StatusCode::BAD_REQUEST);
+        let Ok(Url) = self.Base.join(Path) else {
+            return Refusal(StatusCode::BAD_REQUEST);
         };
-        if url.origin() != self.base.origin() {
-            return refusal(StatusCode::BAD_REQUEST);
+        if Url.origin() != self.Base.origin() {
+            return Refusal(StatusCode::BAD_REQUEST);
         }
-        let method = request.method().clone();
-        let mut headers = request.headers().clone();
-        for name in [
+        let Method = Request.method().clone();
+        let mut Headers = Request.headers().clone();
+        for Name in [
             header::HOST,
             header::AUTHORIZATION,
             header::CONNECTION,
             header::TRANSFER_ENCODING,
         ] {
-            headers.remove(name);
+            Headers.remove(Name);
         }
-        let sent = self
-            .client
-            .request(method, url)
-            .headers(headers)
-            .bearer_auth(&self.key)
-            .body(reqwest::Body::wrap(request.into_body()))
+        let Sent = self
+            .Client
+            .request(Method, Url)
+            .headers(Headers)
+            .bearer_auth(&self.Key)
+            .body(reqwest::Body::wrap(Request.into_body()))
             .send()
             .await;
-        let Ok(mut answer) = sent else {
-            return refusal(StatusCode::BAD_GATEWAY);
+        let Ok(mut Answer) = Sent else {
+            return Refusal(StatusCode::BAD_GATEWAY);
         };
-        let mut headers = std::mem::take(answer.headers_mut());
-        headers.remove(header::CONNECTION);
-        headers.remove(header::TRANSFER_ENCODING);
-        let status = answer.status();
-        let mut response = Response::new(reqwest::Body::from(answer));
-        *response.status_mut() = status;
-        *response.headers_mut() = headers;
-        response
+        let mut Headers = std::mem::take(Answer.headers_mut());
+        Headers.remove(header::CONNECTION);
+        Headers.remove(header::TRANSFER_ENCODING);
+        let Status = Answer.status();
+        let mut Response = Response::new(reqwest::Body::from(Answer));
+        *Response.status_mut() = Status;
+        *Response.headers_mut() = Headers;
+        Response
     }
 }
-async fn serve(stream: TcpStream, forward: Arc<Forward>) {
-    let service = service_fn(move |request| {
-        let forward = forward.clone();
-        async move { Ok::<_, Infallible>(forward.pass(request).await) }
+async fn Serve(Stream: TcpStream, Forward: Arc<Forward>) {
+    let Service = service_fn(move |Request| {
+        let Forward = Forward.clone();
+        async move { Ok::<_, Infallible>(Forward.Pass(Request).await) }
     });
     // A connection the other side drops ends its request and no other.
     hyper::server::conn::http1::Builder::new()
-        .serve_connection(TokioIo::new(stream), service)
+        .serve_connection(TokioIo::new(Stream), Service)
         .await
         .ok();
 }

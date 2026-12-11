@@ -14,22 +14,22 @@ export interface Decision {
 /** The Protocol notification rule. `viewing` is the Session the person views. */
 export function decide(event: AttentionEvent, viewing: string | null): Decision {
   const quiet = { notify: false, markSeen: null };
-  const item = event.kind === 'attention.upserted' ? event.item : undefined;
+  const item = event.Kind === 'Attention.Upserted' ? event.Item : undefined;
   if (!item) return quiet;
-  if (needsPerson(item.kind)) return { notify: true, markSeen: null };
+  if (needsPerson(item.Kind)) return { notify: true, markSeen: null };
   // A sub-agent's outcome rolls up into its parent execution.
-  if (item.subject.kind === 'agentExecution') return quiet;
-  if (viewing === null || item.subject.sessionId !== viewing) return { notify: true, markSeen: null };
+  if (item.Subject.Kind === 'AgentExecution') return quiet;
+  if (viewing === null || item.Subject.SessionId !== viewing) return { notify: true, markSeen: null };
   return {
     notify: false,
-    markSeen: item.kind === 'completed' || item.kind === 'failed' ? (item.sessionSequence ?? null) : null,
+    markSeen: item.Kind === 'Completed' || item.Kind === 'Failed' ? (item.SessionSequence ?? null) : null,
   };
 }
 
 const MAX_QUEUED = 8;
 /** How long a notice of a kind stays, in milliseconds: what needs the person longer than an outcome. */
 function duration(item: AttentionItem): number {
-  return needsPerson(item.kind) ? 8000 : 5000;
+  return needsPerson(item.Kind) ? 8000 : 5000;
 }
 /** The notice shown and those waiting their turn. Times are milliseconds on one clock. */
 export class Notices {
@@ -46,8 +46,8 @@ export class Notices {
   }
   /** Drops a notice whose item went away, shown or waiting. */
   retire(itemId: string, now: number): void {
-    this.queued = this.queued.filter((item) => item.id !== itemId);
-    if (this.shown?.item.id === itemId) {
+    this.queued = this.queued.filter((item) => item.Id !== itemId);
+    if (this.shown?.item.Id === itemId) {
       this.shown = null;
       this.promote(now);
     }

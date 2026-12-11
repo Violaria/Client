@@ -46,10 +46,10 @@ function useFeed(source: AttentionSource, enabled: boolean): Feed {
             signal,
             (event) => {
               setFeed((old) => {
-                const rest = old.items.filter((item) => item.id !== event.itemId);
+                const rest = old.items.filter((item) => item.Id !== event.ItemId);
                 return {
                   ...old,
-                  items: event.kind === 'attention.upserted' && event.item ? [...rest, event.item] : rest,
+                  items: event.Kind === 'Attention.Upserted' && event.Item ? [...rest, event.Item] : rest,
                 };
               });
             },
@@ -133,7 +133,7 @@ function FeedView({
           {read ? t(feed.state) : t('hostReadUnavailable')}
         </span>
         {read && feed.state === 'connected' && (
-          <span>{t('hostActivityCount', { count: sessions, countText: String(sessions) })}</span>
+          <span>{t('hostActivityCount', { Count: sessions, CountText: String(sessions) })}</span>
         )}
       </div>
       {feed.error && <p role="alert">{errorText(t, feed.error, origin)}</p>}
@@ -142,8 +142,8 @@ function FeedView({
           items={items}
           api={api}
           t={t}
-          open={open && (({ subject }) => subject.sessionId && open(subject.sessionId))}
-          href={open ? undefined : ({ subject }) => subject.sessionId && sessionUrl(origin, subject.sessionId)}
+          open={open && (({ Subject: subject }) => subject.SessionId && open(subject.SessionId))}
+          href={open ? undefined : ({ Subject: subject }) => subject.SessionId && sessionUrl(origin, subject.SessionId)}
         />
       )}
     </section>
@@ -157,7 +157,7 @@ function HealthView({ api, t, report }: { api: Api; t: Translate; report: Report
   const [current, setCurrent] = useState<Map<string, Data>>();
   const [next, setNext] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const gateway = api.holds('gateway:read') && supports(api, 'modelGatewayManagement');
+  const gateway = api.holds('Gateway:Read') && supports(api, 'ModelGatewayManagement');
   const generation = useRef(0);
   async function load(after?: string) {
     const current = ++generation.current;
@@ -172,8 +172,8 @@ function HealthView({ api, t, report }: { api: Api; t: Translate; report: Report
       );
     if (gateway && !after)
       tasks.push(
-        newestConfigs(api, 'instances').then((items) => {
-          if (valid()) setCurrent(new Map(items.map((item) => [String(item.id), item])));
+        newestConfigs(api, 'Instances').then((items) => {
+          if (valid()) setCurrent(new Map(items.map((item) => [String(item.Id), item])));
         }),
       );
     if (gateway)
@@ -196,9 +196,9 @@ function HealthView({ api, t, report }: { api: Api; t: Translate; report: Report
     };
   }, [api, gateway]);
   const status = (ok: boolean) => t(ok ? 'hostReady' : 'stateUnavailable');
-  const shown = (current ? instances.filter((item) => current.has(item.instance.id)) : instances).toSorted((a, b) => {
-    const x = instanceName(current?.get(a.instance.id) ?? { id: a.instance.id });
-    const y = instanceName(current?.get(b.instance.id) ?? { id: b.instance.id });
+  const shown = (current ? instances.filter((item) => current.has(item.Instance.Id)) : instances).toSorted((a, b) => {
+    const x = instanceName(current?.get(a.Instance.Id) ?? { Id: a.Instance.Id });
+    const y = instanceName(current?.get(b.Instance.Id) ?? { Id: b.Instance.Id });
     return x.label.localeCompare(y.label) || (x.badge ?? '').localeCompare(y.badge ?? '');
   });
   return (
@@ -213,9 +213,9 @@ function HealthView({ api, t, report }: { api: Api; t: Translate; report: Report
         <dl className="health-indicators">
           {(
             [
-              ['hostService', host.alive],
-              ['hostStorage', host.storageReady],
-              ['hostWeb', host.webAvailable],
+              ['hostService', host.Alive],
+              ['hostStorage', host.StorageReady],
+              ['hostWeb', host.WebAvailable],
             ] as const
           ).map(([key, ready]) => (
             <div key={key}>
@@ -244,10 +244,10 @@ function HealthView({ api, t, report }: { api: Api; t: Translate; report: Report
           </dd>
         </dl>
       </details>
-      {host?.resourceGroups && (
+      {host?.ResourceGroups && (
         <>
           <h3>{t('hostResourceGroups')}</h3>
-          {host.resourceGroups.length ? (
+          {host.ResourceGroups.length ? (
             <table>
               <thead>
                 <tr>
@@ -258,17 +258,17 @@ function HealthView({ api, t, report }: { api: Api; t: Translate; report: Report
                 </tr>
               </thead>
               <tbody>
-                {host.resourceGroups.map((group) => (
-                  <tr key={group.name}>
-                    <th scope="row">{group.name}</th>
-                    <td>{group.capacity}</td>
+                {host.ResourceGroups.map((group) => (
+                  <tr key={group.Name}>
+                    <th scope="row">{group.Name}</th>
+                    <td>{group.Capacity}</td>
                     <td className="resource-reading">
-                      <span>{group.available}</span>
-                      {group.capacity > 0 && (
-                        <meter aria-hidden="true" min={0} max={group.capacity} value={group.available} />
+                      <span>{group.Available}</span>
+                      {group.Capacity > 0 && (
+                        <meter aria-hidden="true" min={0} max={group.Capacity} value={group.Available} />
                       )}
                     </td>
-                    <td>{group.queued}</td>
+                    <td>{group.Queued}</td>
                   </tr>
                 ))}
               </tbody>
@@ -293,14 +293,14 @@ function HealthView({ api, t, report }: { api: Api; t: Translate; report: Report
               </thead>
               <tbody>
                 {shown.map((instance) => {
-                  const name = instanceName(current?.get(instance.instance.id) ?? { id: instance.instance.id });
+                  const name = instanceName(current?.get(instance.Instance.Id) ?? { Id: instance.Instance.Id });
                   return (
-                    <tr key={instance.instance.id}>
+                    <tr key={instance.Instance.Id}>
                       <th scope="row">
                         {name.label}
                         {name.badge && <span className="tag">{name.badge}</span>}
                       </th>
-                      <td>{word(t, instance.health)}</td>
+                      <td>{word(t, instance.Health)}</td>
                     </tr>
                   );
                 })}
@@ -351,7 +351,7 @@ export function Hosts({
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const key = new FormData(form).get('key');
+    const key = new FormData(form).get('Key');
     form.reset();
     if (handshake.current || typeof key !== 'string' || peers.length >= PEER_LIMIT) return;
     const controller = new AbortController();
@@ -362,12 +362,12 @@ export function Hosts({
     try {
       const address = loginOrigin(origin);
       if (address === location.origin || peers.some((peer) => peer.origin === address)) {
-        throw new Failure('request.invalid', 'This origin is already in the dashboard');
+        throw new Failure('Request.Invalid', 'This origin is already in the dashboard');
       }
       const peer = new Peer(address, key);
       await peer.identify(signal);
       if (peer.hostId === api.hostId || peers.some((other) => other.hostId === peer.hostId)) {
-        throw new Failure('protocol.identity', 'This Host is already in the dashboard');
+        throw new Failure('Protocol.Identity', 'This Host is already in the dashboard');
       }
       if (signal.aborted) return;
       setPeers((old) => [...old, peer]);
@@ -375,7 +375,7 @@ export function Hosts({
       dialog.current?.close();
     } catch (error) {
       if (!signal.aborted)
-        setFailure(error instanceof Failure ? error : new Failure('connection.failed', 'Could not reach peer'));
+        setFailure(error instanceof Failure ? error : new Failure('Connection.Failed', 'Could not reach peer'));
     } finally {
       if (!signal.aborted) {
         handshake.current = null;
@@ -407,7 +407,7 @@ export function Hosts({
             host={api}
             api={api}
             t={t}
-            read={visible && supports(api, 'attentionView') && api.holds('sessions:read')}
+            read={visible && supports(api, 'AttentionView') && api.holds('Sessions:Read')}
             open={open}
           />
           {peers.map((peer) => (

@@ -4,31 +4,31 @@ import type { Snapshot } from '../../protocol.ts';
 import type { Translate } from '../../l10n.ts';
 export function CompactionView({ value, t }: { value: ContextCompaction; t: Translate }) {
   return (
-    <aside className="compaction" aria-label={t(compactionOrigin(value.trigger))}>
-      <strong>{t(compactionOrigin(value.trigger))}</strong>
+    <aside className="compaction" aria-label={t(compactionOrigin(value.Trigger))}>
+      <strong>{t(compactionOrigin(value.Trigger))}</strong>
       <p>
         {t('compactDetail', {
-          before: String(value.before.inputTokens),
-          after: String(value.after.inputTokens),
-          retained: String(value.retainedMessages),
+          Before: String(value.Before.InputTokens),
+          After: String(value.After.InputTokens),
+          Retained: String(value.RetainedMessages),
         })}
       </p>
-      {value.chunking && (
+      {value.Chunking && (
         <p className="chunked-detail">
           {t('chunkedDetail', {
-            count: value.chunking.steps.length,
-            bytes: String(value.chunking.sourceBytes),
-            tokens: String(value.summaryOutputTokens),
+            Count: value.Chunking.Steps.length,
+            Bytes: String(value.Chunking.SourceBytes),
+            Tokens: String(value.SummaryOutputTokens),
           })}
         </p>
       )}
-      {value.summaryBinding && <p>{t('compactSummaryModel', { model: value.summaryBinding.id })}</p>}
+      {value.SummaryBinding && <p>{t('compactSummaryModel', { Model: value.SummaryBinding.Id })}</p>}
       <p>{t('compactHistory')}</p>
       <details>
         <summary>{t('details')}</summary>
-        <pre>{value.summary}</pre>
+        <pre>{value.Summary}</pre>
         <code>
-          {value.id} · {value.prompt.id}@{value.prompt.revision}
+          {value.Id} · {value.Prompt.Id}@{value.Prompt.Revision}
         </code>
       </details>
     </aside>
@@ -46,7 +46,7 @@ export function CompactionControls({
   submit: (instructions: string) => Promise<void>;
 }) {
   const [instructions, setInstructions] = useState('');
-  if (!snapshot.configSnapshot.recipe.compaction) return null;
+  if (!snapshot.ConfigSnapshot.Recipe.Compaction) return null;
   return (
     <details className="compaction-controls">
       <summary>{t('compact')}</summary>
@@ -55,7 +55,7 @@ export function CompactionControls({
         {t('compactInstructions')}
         <textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={4096} />
       </label>
-      {snapshot.runs.at(-1)?.state === 'interrupted' && snapshot.runs.at(-1)?.compaction && <p>{t('compactRetry')}</p>}
+      {snapshot.Runs.at(-1)?.State === 'Interrupted' && snapshot.Runs.at(-1)?.Compaction && <p>{t('compactRetry')}</p>}
       <button type="button" disabled={disabled} onClick={() => void submit(instructions)}>
         {t('compact')}
       </button>
@@ -64,24 +64,24 @@ export function CompactionControls({
 }
 
 export function AutomaticCompactionView({ value, t }: { value: AutomaticCompactionState; t: Translate }) {
-  const a = value.lastAttempt;
+  const a = value.LastAttempt;
   const states = {
-    started: 'automaticCompactStarted',
-    committed: 'automaticCompactCommitted',
-    failed: 'automaticCompactFailed',
-    interrupted: 'automaticCompactInterrupted',
+    Started: 'automaticCompactStarted',
+    Committed: 'automaticCompactCommitted',
+    Failed: 'automaticCompactFailed',
+    Interrupted: 'automaticCompactInterrupted',
   } as const;
   return (
     <aside className="automatic-compaction" aria-label={t('automaticCompact')}>
       <strong>{t('automaticCompact')}</strong>
-      <p>{t(states[a.state])}</p>
+      <p>{t(states[a.State])}</p>
       <p>
         {t('automaticCompactDetail', {
-          input: String(a.inputTokens),
-          threshold: String(a.thresholdTokens),
-          reserved: String(a.reservedOutputTokens),
-          charged: String(a.chargedOutputTokens),
-          failures: String(value.consecutiveFailures),
+          Input: String(a.InputTokens),
+          Threshold: String(a.ThresholdTokens),
+          Reserved: String(a.ReservedOutputTokens),
+          Charged: String(a.ChargedOutputTokens),
+          Failures: String(value.ConsecutiveFailures),
         })}
       </p>
       <p>{t('automaticCompactReset')}</p>
@@ -90,7 +90,7 @@ export function AutomaticCompactionView({ value, t }: { value: AutomaticCompacti
 }
 
 function compactionOrigin(trigger: string | undefined) {
-  if (trigger === 'automatic') return 'automaticCompactOrigin';
-  if (trigger === 'idle') return 'idleCompactOrigin';
+  if (trigger === 'Automatic') return 'automaticCompactOrigin';
+  if (trigger === 'Idle') return 'idleCompactOrigin';
   return 'compactDone';
 }

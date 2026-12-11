@@ -24,7 +24,7 @@ export function History({
   close: () => void;
   t: Translate;
 }) {
-  const ordered = versions.toSorted((a, b) => Number(b.revision) - Number(a.revision));
+  const ordered = versions.toSorted((a, b) => Number(b.Revision) - Number(a.Revision));
   const [open, setOpen] = useState<number | null>(null);
   return (
     <aside className="config-history" aria-label={t('configVersions')}>
@@ -43,11 +43,11 @@ export function History({
           </li>
         )}
         {ordered.map((version, i) => {
-          const revision = Number(version.revision);
+          const revision = Number(version.Revision);
           return (
             <li key={revision} data-revision={revision}>
               <div className="history-row">
-                <span>{t('historyVersion', { revision: String(revision) })}</span>
+                <span>{t('historyVersion', { Revision: String(revision) })}</span>
                 {i === 0 && <span className="tag good">{t('historyCurrent')}</span>}
                 <span className="history-actions">
                   <button type="button" className="quiet" onClick={() => setOpen(open === revision ? null : revision)}>
@@ -70,7 +70,7 @@ export function History({
                 ) : (
                   <pre className="history-body">
                     {JSON.stringify(
-                      Object.fromEntries(Object.entries(version).filter(([key]) => key !== 'revision')),
+                      Object.fromEntries(Object.entries(version).filter(([key]) => key !== 'Revision')),
                       null,
                       2,
                     )}

@@ -16,12 +16,12 @@ import { route, contract } from '../../routes.ts';
 import type { Route } from '../../routes.ts';
 import { equal } from '../configuration/editor.ts';
 export type Mutation =
-  | { operation: 'start'; request: AgentStartRequest }
-  | { operation: 'continue'; agent: string; request: AgentContinueRequest }
-  | { operation: 'send'; agent: string; request: AgentMessageRequest }
+  | { operation: 'start'; Request: AgentStartRequest }
+  | { operation: 'continue'; agent: string; Request: AgentContinueRequest }
+  | { operation: 'send'; agent: string; Request: AgentMessageRequest }
   | { operation: 'stop'; agent: string }
   | { operation: 'recover'; agent: string; execution: string }
-  | { operation: 'reconcile'; agent: string; execution: string; request: AgentReconcileRequest };
+  | { operation: 'reconcile'; agent: string; execution: string; Request: AgentReconcileRequest };
 export interface Pending {
   schemaVersion: 1;
   scope: string;
@@ -32,39 +32,39 @@ export interface Pending {
 }
 // Agent mutation to the operation that performs it.
 const operations = {
-  start: 'startAgent',
-  continue: 'continueAgent',
-  send: 'sendAgentMessage',
-  stop: 'stopAgent',
-  recover: 'recoverAgent',
-  reconcile: 'reconcileAgent',
+  start: 'StartAgent',
+  continue: 'ContinueAgent',
+  send: 'SendAgentMessage',
+  stop: 'StopAgent',
+  recover: 'RecoverAgent',
+  reconcile: 'ReconcileAgent',
 } as const;
 export function mutation(value: unknown): Mutation {
-  if (!value || typeof value !== 'object') throw new Failure('agent.invalid', 'Invalid Agent operation');
+  if (!value || typeof value !== 'object') throw new Failure('Agent.Invalid', 'Invalid Agent operation');
   const v = value as Mutation;
   const allowed =
     v.operation === 'start'
-      ? ['operation', 'request']
+      ? ['Operation', 'request']
       : v.operation === 'recover'
-        ? ['operation', 'agent', 'execution']
+        ? ['Operation', 'Agent', 'Execution']
         : v.operation === 'stop'
-          ? ['operation', 'agent']
+          ? ['Operation', 'Agent']
           : v.operation === 'reconcile'
-            ? ['operation', 'agent', 'execution', 'request']
-            : ['operation', 'agent', 'request'];
+            ? ['Operation', 'Agent', 'Execution', 'request']
+            : ['Operation', 'Agent', 'request'];
   if (Object.keys(v).some((k) => !allowed.includes(k)))
-    throw new Failure('agent.invalid', 'Unknown Agent operation field');
-  if (!['start', 'continue', 'send', 'stop', 'recover', 'reconcile'].includes(v.operation))
-    throw new Failure('agent.invalid', 'Unknown Agent operation');
+    throw new Failure('Agent.Invalid', 'Unknown Agent operation field');
+  if (!['start', 'Continue', 'send', 'stop', 'recover', 'Reconcile'].includes(v.operation))
+    throw new Failure('Agent.Invalid', 'Unknown Agent operation');
   if (v.operation !== 'start' && (typeof v.agent !== 'string' || !v.agent || v.agent.length > 128))
-    throw new Failure('agent.invalid', 'Invalid Agent identity');
+    throw new Failure('Agent.Invalid', 'Invalid Agent identity');
   if (
     (v.operation === 'recover' || v.operation === 'reconcile') &&
     (typeof v.execution !== 'string' || !v.execution || v.execution.length > 128)
   )
-    throw new Failure('agent.invalid', 'Invalid execution identity');
+    throw new Failure('Agent.Invalid', 'Invalid execution identity');
   const request = contract(operations[v.operation]).request;
-  if (request) validate(request, (v as { request: unknown }).request);
+  if (request) validate(request, (v as { Request: unknown }).Request);
   return v;
 }
 /** The request that performs a mutation in a Session. The target names the receipt type in `response`. */
@@ -72,31 +72,31 @@ export function mutationRoute(session: string, change: Mutation): { target: Rout
   mutation(change);
   switch (change.operation) {
     case 'start':
-      return { target: route(operations[change.operation], { sessionId: session }), body: change.request };
+      return { target: route(operations[change.operation], { SessionId: session }), body: change.Request };
     case 'continue':
     case 'send':
       return {
-        target: route(operations[change.operation], { sessionId: session, agentId: change.agent }),
-        body: change.request,
+        target: route(operations[change.operation], { SessionId: session, AgentId: change.agent }),
+        body: change.Request,
       };
     case 'stop':
-      return { target: route(operations[change.operation], { sessionId: session, agentId: change.agent }) };
+      return { target: route(operations[change.operation], { SessionId: session, AgentId: change.agent }) };
     case 'recover':
       return {
         target: route(operations[change.operation], {
-          sessionId: session,
-          agentId: change.agent,
-          executionId: change.execution,
+          SessionId: session,
+          AgentId: change.agent,
+          ExecutionId: change.execution,
         }),
       };
     case 'reconcile':
       return {
         target: route(operations[change.operation], {
-          sessionId: session,
-          agentId: change.agent,
-          executionId: change.execution,
+          SessionId: session,
+          AgentId: change.agent,
+          ExecutionId: change.execution,
         }),
-        body: change.request,
+        body: change.Request,
       };
   }
 }
@@ -104,31 +104,31 @@ export function mutationRoute(session: string, change: Mutation): { target: Rout
 // implementation also works on offline HTTP LAN origins without SubtleCrypto.
 export function requestDigest(m: Mutation): string {
   if (m.operation !== 'start' && m.operation !== 'continue')
-    throw new Failure('agent.invalid', 'Only acceptance has a request digest');
+    throw new Failure('Agent.Invalid', 'Only acceptance has a request digest');
   return sha256(JSON.stringify(canonical(m)));
 }
 export function receipt(m: Mutation, value: unknown, session: string): void {
   validate(contract(operations[m.operation]).response!, value);
   if (m.operation === 'start' || m.operation === 'continue') {
     const v = value as AgentAcceptance;
-    if (v.requestDigest !== requestDigest(m) || (m.operation === 'continue' && v.agentId !== m.agent))
-      throw new Failure('protocol.identity', 'Agent acceptance differs from original intent');
+    if (v.RequestDigest !== requestDigest(m) || (m.operation === 'continue' && v.AgentId !== m.agent))
+      throw new Failure('Protocol.Identity', 'Agent acceptance differs from original intent');
   } else if (m.operation === 'stop') {
     const v = value as AgentView;
     if (
-      v.identity.sessionId !== session ||
-      v.identity.id !== m.agent ||
-      (v.execution && (v.execution.sessionId !== session || v.execution.agentId !== m.agent))
+      v.Identity.SessionId !== session ||
+      v.Identity.Id !== m.agent ||
+      (v.Execution && (v.Execution.SessionId !== session || v.Execution.AgentId !== m.agent))
     )
-      throw new Failure('protocol.identity', 'Agent stop response belongs to another owner');
+      throw new Failure('Protocol.Identity', 'Agent stop response belongs to another owner');
   } else {
     const v = value as AgentInboxMessage | AgentExecution;
     if (
-      v.sessionId !== session ||
-      v.agentId !== m.agent ||
-      (m.operation === 'send' ? (v as AgentInboxMessage).input !== m.request.input : v.id !== m.execution)
+      v.SessionId !== session ||
+      v.AgentId !== m.agent ||
+      (m.operation === 'send' ? (v as AgentInboxMessage).Input !== m.Request.Input : v.Id !== m.execution)
     )
-      throw new Failure('protocol.identity', 'Agent response belongs to another request');
+      throw new Failure('Protocol.Identity', 'Agent response belongs to another request');
   }
 }
 export class AgentState {
@@ -140,22 +140,22 @@ export class AgentState {
     this.scope = scope;
     this.tab = tab;
   }
-  key(session: string, kind = 'pending') {
-    return `armillary.v1.agent-${kind}.${JSON.stringify([this.scope, session])}`;
+  key(session: string, kind = 'Pending') {
+    return `Armillary.agent-${kind}.${JSON.stringify([this.scope, session])}`;
   }
   private read(key: string): unknown {
     try {
       const raw = this.storage.getItem(key);
       return raw === null ? null : JSON.parse(raw);
     } catch {
-      throw new Failure('submission.storage', 'Agent state is unreadable');
+      throw new Failure('Submission.Storage', 'Agent state is unreadable');
     }
   }
   private write(key: string, value: unknown) {
     try {
       this.storage.setItem(key, JSON.stringify(value));
     } catch {
-      throw new Failure('submission.storage', 'Agent state could not be saved');
+      throw new Failure('Submission.Storage', 'Agent state could not be saved');
     }
   }
   pending(session: string): Pending | null {
@@ -172,7 +172,7 @@ export class AgentState {
       !Number.isSafeInteger(p.attempts) ||
       p.attempts < 0
     )
-      throw new Failure('submission.storage', 'Invalid Agent intent');
+      throw new Failure('Submission.Storage', 'Invalid Agent intent');
     mutation(p.request);
     return p;
   }
@@ -183,7 +183,7 @@ export class AgentState {
     try {
       this.storage.removeItem(this.key(session));
     } catch {
-      throw new Failure('submission.storage', 'Agent receipt could not be saved');
+      throw new Failure('Submission.Storage', 'Agent receipt could not be saved');
     }
   }
   draft(session: string): unknown {
@@ -206,9 +206,9 @@ export class AgentSubmissions {
     return this.exclusive(this.state.key(session, 'lock'), async () => {
       let p = this.state.pending(session);
       if (p && body && !equal(p.request, body))
-        throw new Failure('submission.pending', 'Retry the original Agent operation');
+        throw new Failure('Submission.Pending', 'Retry the original Agent operation');
       if (!p) {
-        if (!body) throw new Failure('submission.empty', 'No Agent submission');
+        if (!body) throw new Failure('Submission.Empty', 'No Agent submission');
         mutation(body);
         const bytes = crypto.getRandomValues(new Uint8Array(16));
         p = {
@@ -221,7 +221,7 @@ export class AgentSubmissions {
         };
       }
       p.attempts++;
-      if (!Number.isSafeInteger(p.attempts)) throw new Failure('submission.storage', 'Attempt limit');
+      if (!Number.isSafeInteger(p.attempts)) throw new Failure('Submission.Storage', 'Attempt limit');
       this.state.save(p);
       let value: unknown;
       try {

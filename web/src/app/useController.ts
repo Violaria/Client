@@ -33,9 +33,9 @@ import { activeTab, tabFromLocation } from './Navigation.tsx';
 import { committed, extended, held, streamedText, type Streams } from '../features/conversation/streaming.ts';
 import { coalesced } from './coalesce.ts';
 import { eventEffect, modelDelta, sessionLost, loginRefused } from './events.ts';
-export const terminal = new Set(['completed', 'cancelled', 'failed', 'interrupted', 'reconcileRequired']);
+export const terminal = new Set(['Completed', 'Cancelled', 'Failed', 'Interrupted', 'ReconcileRequired']);
 // Session lifecycle command to the operation that performs it.
-const lifecycleOperations = { pause: 'pauseSession', resume: 'resumeSession', close: 'closeSession' } as const;
+const lifecycleOperations = { pause: 'PauseSession', resume: 'ResumeSession', close: 'CloseSession' } as const;
 /** The browser storage key of the chosen interface language. */
 const LANGUAGE_KEY = 'armillary.language';
 export type Tab =
@@ -68,7 +68,7 @@ function useLanguage(report: Report) {
       const fault =
         error instanceof Failure
           ? error
-          : new Failure('submission.storage', 'Client preferences storage is unavailable');
+          : new Failure('Submission.Storage', 'Client preferences storage is unavailable');
       return { language: normalize(navigator.language), fault };
     }
   });
@@ -84,7 +84,7 @@ function useLanguage(report: Report) {
     try {
       localStorage.setItem(LANGUAGE_KEY, language);
     } catch {
-      report(new Failure('submission.storage', 'Client preferences storage is unavailable'));
+      report(new Failure('Submission.Storage', 'Client preferences storage is unavailable'));
     }
   }, [language, report]);
   return { language, setLanguage, t };
@@ -98,24 +98,24 @@ function useClientState(api: Api) {
   async function initialize() {
     // Idempotency keys belong to a principal: pending submissions are kept per Host and principal, so signing in
     // again with another key of the same principal retries them under their original keys.
-    const principal = api.identity?.principal.id ?? '';
+    const principal = api.identity?.Principal.Id ?? '';
     const clientState = new ClientState(localStorage, `${api.hostId}/${principal}`, await browserTabId());
     state.current = clientState;
     submissions.current = new Submissions(clientState, browserExclusive, (session, p) => {
-      if (p.request.compaction && !supports(api, 'contextCompaction'))
-        return Promise.reject(new Failure('compaction.unsupported', 'Host does not support context compaction', true));
-      return api.request(route('createRun', { sessionId: session }), p.request, {
-        [ProtocolHeaders.idempotencyKey]: p.key,
+      if (p.request.Compaction && !supports(api, 'ContextCompaction'))
+        return Promise.reject(new Failure('Compaction.Unsupported', 'Host does not support context compaction', true));
+      return api.request(route('CreateRun', { SessionId: session }), p.request, {
+        [ProtocolHeaders.IdempotencyKey]: p.key,
       });
     });
     inputSubmissions.current = new InputSubmissions(clientState, browserExclusive, (session, p) =>
-      api.request(route('enqueueSessionInput', { sessionId: session }), p.request, {
-        [ProtocolHeaders.idempotencyKey]: p.key,
+      api.request(route('EnqueueSessionInput', { SessionId: session }), p.Request, {
+        [ProtocolHeaders.IdempotencyKey]: p.Key,
       }),
     );
     // Provider tool labels in the transcript follow the drivers' manifests; without them a call shows its tool's name.
-    void api.request(route('listDrivers')).then(
-      (drivers) => learnProviderTools((drivers as DriverCatalog).items),
+    void api.request(route('ListDrivers')).then(
+      (drivers) => learnProviderTools((drivers as DriverCatalog).Items),
       () => undefined,
     );
   }
@@ -143,51 +143,51 @@ function useHostLists(api: Api) {
   /** The worktree a new Session takes: null for none, empty for a name derived from the Session. */
   const [worktree, setWorktree] = useState<string | null>(null);
   /** The approval mode a new Session starts in. */
-  const [approvalMode, setApprovalMode] = useState<ApprovalMode>('ask');
+  const [approvalMode, setApprovalMode] = useState<ApprovalMode>('Ask');
   /** Whether a new Session is anonymous: unlisted, without memory writes, deleted when closed. */
   const [anonymous, setAnonymous] = useState(false);
   const [modelContractOf, setModelContract] = useState<ModelContract | null>(null);
   const [controlFields, setControlFields] = useState<Record<string, string>>({});
   const refresh = useCallback(async () => {
     const [ss, ws, rs, rc, archived, places] = await Promise.all([
-      api.holds('sessions:read') ? api.request(route('listSessions')) : [],
-      api.holds('sessions:read') ? api.request(route('listWorkspaces')) : { workspaces: [] },
-      api.holds('configuration:read') ? api.request(route('listConfig', { kind: 'recipes' satisfies Kind })) : [],
-      api.holds('recipes:read') ? recipeCatalog(api) : { items: [] },
-      api.holds('sessions:read') && supports(api, 'sessionArchive')
-        ? api.request(route('listSessions', {}, { archived: 'true' }))
+      api.holds('Sessions:Read') ? api.request(route('ListSessions')) : [],
+      api.holds('Sessions:Read') ? api.request(route('ListWorkspaces')) : { workspaces: [] },
+      api.holds('Configuration:Read') ? api.request(route('ListConfig', { Kind: 'Recipes' satisfies Kind })) : [],
+      api.holds('Recipes:Read') ? recipeCatalog(api) : { Items: [] },
+      api.holds('Sessions:Read') && supports(api, 'SessionArchive')
+        ? api.request(route('ListSessions', {}, { Archived: 'true' }))
         : [],
       computers(api),
     ]);
     if (!Array.isArray(ss) || !Array.isArray(rs) || !Array.isArray(archived))
-      throw new Failure('protocol.invalid', 'Invalid session or recipe list');
+      throw new Failure('Protocol.Invalid', 'Invalid session or recipe list');
     [...ss, ...archived].forEach((s) => validate('SessionView', s));
     setArchivedSessions(archived as SessionView[]);
     rs.forEach((r) => validate('AgentRecipe', r));
     setSessions(ss as SessionView[]);
     setListsReady(true);
     setRecipes(rs as AgentRecipe[]);
-    setCatalog(rc.items);
-    const ids = (ws as { workspaces: string[] }).workspaces;
+    setCatalog(rc.Items);
+    const ids = (ws as { Workspaces: string[] }).Workspaces;
     if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string'))
-      throw new Failure('protocol.invalid', 'Invalid workspace list');
+      throw new Failure('Protocol.Invalid', 'Invalid workspace list');
     setWorkspaces(ids);
-    const within = places.flatMap((computer) => computer.folders);
+    const within = places.flatMap((computer) => computer.Folders);
     setFolders(within);
     setWorkspace((old) =>
-      ids.includes(old) || within.some((folder) => folder.id === old) ? old : (ids[0] ?? within[0]?.id ?? ''),
+      ids.includes(old) || within.some((folder) => folder.Id === old) ? old : (ids[0] ?? within[0]?.Id ?? ''),
     );
-    setRecipe((old) => (rc.items.some((entry) => entry.recipe.id === old) ? old : (rc.items[0]?.recipe.id ?? '')));
+    setRecipe((old) => (rc.Items.some((entry) => entry.Recipe.Id === old) ? old : (rc.Items[0]?.Recipe.Id ?? '')));
   }, [api]);
-  const chosenRecipe = catalog.find((entry) => entry.recipe.id === recipe);
+  const chosenRecipe = catalog.find((entry) => entry.Recipe.Id === recipe);
   // A model the recipe does not offer is no choice; the recipe's own model applies.
   useEffect(() => {
-    if (sessionModel && !chosenRecipe?.selectableModels.includes(sessionModel)) setSessionModel('');
+    if (sessionModel && !chosenRecipe?.SelectableModels.includes(sessionModel)) setSessionModel('');
   }, [chosenRecipe, sessionModel]);
   useEffect(() => {
     setControlFields({});
     setModelContract(null);
-    if (!sessionModel || !api.holds('models:read')) return;
+    if (!sessionModel || !api.holds('Models:Read')) return;
     let current = true;
     modelContract(api, sessionModel)
       .then((contract) => current && setModelContract(contract))
@@ -197,7 +197,7 @@ function useHostLists(api: Api) {
     };
   }, [api, sessionModel]);
   const knownSessions = useMemo(
-    () => (listsReady ? new Set([...sessions, ...archivedSessions].map((s) => s.id)) : null),
+    () => (listsReady ? new Set([...sessions, ...archivedSessions].map((s) => s.Id)) : null),
     [listsReady, sessions, archivedSessions],
   );
   return {
@@ -231,7 +231,7 @@ function useHostLists(api: Api) {
 /** The client state of a signed-in page. A Session is only shown after sign-in, so its absence is a fault. */
 function signedIn(state: RefObject<ClientState | null>): ClientState {
   if (!state.current) {
-    throw new Failure('submission.storage', 'Client state unavailable');
+    throw new Failure('Submission.Storage', 'Client state unavailable');
   }
   return state.current;
 }
@@ -287,13 +287,13 @@ function useSessionStream(
   const [jobRevision, setJobRevision] = useState(0);
   const loadSnapshot = useCallback(
     async (session: string) => {
-      const next = validateSnapshot(await api.request(route('sessionSnapshot', { sessionId: session })), session);
+      const next = validateSnapshot(await api.request(route('SessionSnapshot', { SessionId: session })), session);
       if (selectedRef.current !== session) return next;
-      if (current.current?.session.id === session && BigInt(current.current.cursor) > BigInt(next.cursor)) return next;
+      if (current.current?.Session.Id === session && BigInt(current.current.Cursor) > BigInt(next.Cursor)) return next;
       current.current = next;
       setSnapshot(next);
       setStreams((old) =>
-        held(old, next.cursor, (id) => next.runs.some((run) => run.id === id && terminal.has(run.state))),
+        held(old, next.Cursor, (id) => next.Runs.some((run) => run.Id === id && terminal.has(run.State))),
       );
       return next;
     },
@@ -331,13 +331,13 @@ function useSessionStream(
           reloadLists = coalesced(refresh, report);
         return api.observe(
           selected,
-          initial.cursor,
+          initial.Cursor,
           controller.signal,
           (event) => {
             if (selectedRef.current !== selected) return;
-            const cursor = current.current?.cursor;
-            if (event.type === 'message.committed' && event.runId)
-              setStreams((previous) => committed(previous, event.runId!, event.sequence, cursor));
+            const cursor = current.current?.Cursor;
+            if (event.Type === 'Message.Committed' && event.RunId)
+              setStreams((previous) => committed(previous, event.RunId!, event.Sequence, cursor));
             const effect = eventEffect(event, cursor);
             if (effect === 'none') return;
             setRecovering(false);
@@ -364,7 +364,7 @@ function useSessionStream(
       .catch((e) => {
         if (controller.signal.aborted) return;
         // Closing an anonymous Session deletes it; its stream ends without a fault.
-        if (e instanceof Failure && e.code === 'session.notFound' && current.current?.session.anonymous) return;
+        if (e instanceof Failure && e.code === 'Session.NotFound' && current.current?.Session.Anonymous) return;
         report(e);
       });
     return () => {
@@ -386,16 +386,16 @@ function useInputQueue(
 ) {
   const inputLoad = useRef(0);
   const [inputQueue, setInputQueue] = useState<SessionInputList | null>(null);
-  const [inputPriority, setInputPriority] = useState<InputPriority>('next');
+  const [inputPriority, setInputPriority] = useState<InputPriority>('Next');
   const loadInputs = useCallback(
     async (session: string) => {
-      if (!supports(api, 'sessionInputQueue')) return;
+      if (!supports(api, 'SessionInputQueue')) return;
       const epoch = ++inputLoad.current;
-      const value = await api.request(route('listSessionInputs', { sessionId: session }));
+      const value = await api.request(route('ListSessionInputs', { SessionId: session }));
       validate('SessionInputList', value);
       const list = value as SessionInputList;
-      if ([...list.pending, ...list.recent].some((i) => i.sessionId !== session))
-        throw new Failure('protocol.identity', 'Input queue belongs to another Session');
+      if ([...list.Pending, ...list.Recent].some((i) => i.SessionId !== session))
+        throw new Failure('Protocol.Identity', 'Input queue belongs to another Session');
       if (selectedRef.current === session && epoch === inputLoad.current) setInputQueue(list);
     },
     [api],
@@ -416,7 +416,7 @@ interface Submitting extends Client, Stored {
   selected: string;
   selectedRef: RefObject<string>;
   snapshot: Snapshot | null;
-  active: Snapshot['runs'][number] | undefined;
+  active: Snapshot['Runs'][number] | undefined;
   inputPriority: InputPriority;
   loadSnapshot: (session: string) => Promise<Snapshot>;
   loadInputs: (session: string) => Promise<void>;
@@ -435,7 +435,7 @@ function useAttachments(api: Api, action: Action) {
   async function stage(session: string, files: readonly File[]) {
     const ids: string[] = [];
     for (const file of files) {
-      const { id, mediaType } = await api.importMedia(session, file);
+      const { Id: id, MediaType: mediaType } = await api.importMedia(session, file);
       const preview = mediaType.startsWith('image/') ? URL.createObjectURL(file) : undefined;
       setAttachments((previous) => ({
         ...previous,
@@ -477,17 +477,18 @@ function runCommands(context: Submitting) {
     const session = selected;
     const input = draft;
     await action(async () => {
-      if (!submissions.current || !state.current) throw new Failure('submission.storage', 'Client state unavailable');
-      const last = snapshot?.runs.at(-1);
+      if (!submissions.current || !state.current) throw new Failure('Submission.Storage', 'Client state unavailable');
+      const last = snapshot?.Runs.at(-1);
       try {
         let request: RunRequest | undefined;
         if (!retry) {
           request = runInput(input, snapshot, last);
           const attachments = attachmentsOf(session);
-          if (attachments.length && !request.workflow && !request.compaction) request = { ...request, attachments };
+          if (attachments.length && !request.Workflow && !request.Compaction)
+            request = { ...request, Attachments: attachments };
         }
         await submissions.current.send(session, request);
-        if (request?.attachments) clearAttachments(session);
+        if (request?.Attachments) clearAttachments(session);
         if (selectedRef.current === session) setDraft(state.current.draft(session));
         await loadSnapshot(session);
       } finally {
@@ -496,7 +497,7 @@ function runCommands(context: Submitting) {
     });
   }
   async function sendWorkflow(session: string, request: RunRequest) {
-    if (!submissions.current || !state.current) throw new Failure('submission.storage', 'Client state unavailable');
+    if (!submissions.current || !state.current) throw new Failure('Submission.Storage', 'Client state unavailable');
     try {
       const result = await submissions.current.send(session, request);
       if (selectedRef.current === session) await loadSnapshot(session);
@@ -506,9 +507,9 @@ function runCommands(context: Submitting) {
     }
   }
   async function sendContribution(session: string, key: string, input: string) {
-    if (!submissions.current || !state.current) throw new Failure('submission.storage', 'Client state unavailable');
+    if (!submissions.current || !state.current) throw new Failure('Submission.Storage', 'Client state unavailable');
     try {
-      const result = await submissions.current.send(session, { input }, key);
+      const result = await submissions.current.send(session, { Input: input }, key);
       setSelected(session);
       setTab('sessions');
       await refresh();
@@ -522,9 +523,9 @@ function runCommands(context: Submitting) {
     if (!selected || active) return;
     const session = selected;
     await action(async () => {
-      if (!submissions.current || !state.current) throw new Failure('submission.storage', 'Client state unavailable');
+      if (!submissions.current || !state.current) throw new Failure('Submission.Storage', 'Client state unavailable');
       try {
-        await submissions.current.send(session, runInput('/compact ' + instructions, snapshot, snapshot?.runs.at(-1)));
+        await submissions.current.send(session, runInput('/compact ' + instructions, snapshot, snapshot?.Runs.at(-1)));
         await loadSnapshot(session);
       } finally {
         if (selectedRef.current === session) setPending(state.current.pending(session));
@@ -544,10 +545,10 @@ function inputCommands(context: Submitting) {
       input = draft;
     await action(async () => {
       if (!inputSubmissions.current || !state.current)
-        throw new Failure('submission.storage', 'Input state unavailable');
+        throw new Failure('Submission.Storage', 'Input state unavailable');
       try {
         if (!retry && bashScript(input) !== undefined)
-          throw new Failure('session.busy', 'Submit Bash mode when the Session is idle');
+          throw new Failure('Session.Busy', 'Submit Bash mode when the Session is idle');
         const attachments = retry ? [] : attachmentsOf(session);
         await inputSubmissions.current.send(
           session,
@@ -555,9 +556,9 @@ function inputCommands(context: Submitting) {
             ? undefined
             : {
                 ...skillInput(input, snapshot),
-                priority: whenOnline ? 'next' : inputPriority,
-                ...(whenOnline ? { whenOnline } : {}),
-                ...(attachments.length ? { attachments } : {}),
+                Priority: whenOnline ? 'Next' : inputPriority,
+                ...(whenOnline ? { WhenOnline: whenOnline } : {}),
+                ...(attachments.length ? { Attachments: attachments } : {}),
               },
         );
         if (attachments.length) clearAttachments(session);
@@ -571,25 +572,25 @@ function inputCommands(context: Submitting) {
   async function withdrawInput(id: string) {
     const session = selected;
     await action(async () => {
-      if (!state.current) throw new Failure('submission.storage', 'Input state unavailable');
+      if (!state.current) throw new Failure('Submission.Storage', 'Input state unavailable');
       const store = state.current;
       await browserExclusive(store.key('input-withdraw-lock', session + ':' + id), async () => {
         store.saveWithdrawal(session, id);
         if (selectedRef.current === session) setInputWithdrawals(store.withdrawals(session));
         try {
           const receipt = withdrawnHuman(
-            await api.request(route('withdrawSessionInput', { sessionId: session, inputId: id })),
+            await api.request(route('WithdrawSessionInput', { SessionId: session, InputId: id })),
             session,
             id,
           );
-          if (receipt.state !== 'withdrawn' || receipt.source)
-            throw new Failure('protocol.invalid', 'Withdrawal was not confirmed');
-          store.restoreInput(session, id, inputDraft(receipt.request.input, receipt.request.skill));
+          if (receipt.State !== 'Withdrawn' || receipt.Source)
+            throw new Failure('Protocol.Invalid', 'Withdrawal was not confirmed');
+          store.restoreInput(session, id, inputDraft(receipt.Request.Input, receipt.Request.Skill));
           store.clearWithdrawal(session, id);
         } catch (error) {
           if (
             error instanceof Failure &&
-            ['input.consumedConflict', 'input.notFound', 'input.notEditable'].includes(error.code)
+            ['Input.ConsumedConflict', 'Input.NotFound', 'Input.NotEditable'].includes(error.code)
           )
             store.clearWithdrawal(session, id);
           throw error;
@@ -646,7 +647,7 @@ export function useController(api: Api) {
   }, []);
   const report = useCallback((value: unknown) => {
     if (sessionLost(value)) setAuthenticated(false);
-    setError(value instanceof Failure ? value : new Failure('connection.failed', String(value)));
+    setError(value instanceof Failure ? value : new Failure('Connection.Failed', String(value)));
   }, []);
   const { language, setLanguage, t } = useLanguage(report);
   const client = useClientState(api);
@@ -667,7 +668,7 @@ export function useController(api: Api) {
         if (!loginRefused(e)) report(e);
       });
   }, [refresh, report]);
-  const sessionReadable = authenticated && api.holds('sessions:read');
+  const sessionReadable = authenticated && api.holds('Sessions:Read');
   const stream = useSessionStream(api, sessionReadable, selected, stored, refresh, report);
   const { snapshot, selectedRef, partial, recovering, jobRevision, loadSnapshot } = stream;
   // An anonymous Session is closed, and with that deleted, once the console
@@ -676,9 +677,9 @@ export function useController(api: Api) {
   // The open anonymous Session is unlisted; panes keep showing it as a known Session.
   const [anonymousShown, setAnonymousShown] = useState('');
   useEffect(() => {
-    if (snapshot?.session.anonymous && snapshot.session.state === 'active') {
-      anonymousOpen.current = snapshot.session.id;
-      setAnonymousShown(snapshot.session.id);
+    if (snapshot?.Session.Anonymous && snapshot.Session.State === 'Active') {
+      anonymousOpen.current = snapshot.Session.Id;
+      setAnonymousShown(snapshot.Session.Id);
     }
   }, [snapshot]);
   useEffect(() => {
@@ -686,7 +687,7 @@ export function useController(api: Api) {
     if (open && open !== selected) {
       anonymousOpen.current = '';
       setAnonymousShown('');
-      api.request(route('closeSession', { sessionId: open })).catch(report);
+      api.request(route('CloseSession', { SessionId: open })).catch(report);
     }
   }, [api, selected, report]);
   const knownSessions = useMemo(
@@ -694,7 +695,7 @@ export function useController(api: Api) {
       lists.knownSessions && anonymousShown ? new Set([...lists.knownSessions, anonymousShown]) : lists.knownSessions,
     [lists.knownSessions, anonymousShown],
   );
-  const queue = useInputQueue(api, sessionReadable, selected, snapshot?.cursor, selectedRef, report);
+  const queue = useInputQueue(api, sessionReadable, selected, snapshot?.Cursor, selectedRef, report);
   const { inputQueue, inputPriority, setInputPriority, loadInputs } = queue;
   async function action(fn: () => Promise<void>) {
     setBusy(true);
@@ -734,26 +735,26 @@ export function useController(api: Api) {
   /** Creates a Session as chosen and sends it the first message, with its files. */
   async function begin(text: string, files: readonly File[]) {
     await action(async () => {
-      if (!client.submissions.current) throw new Failure('submission.storage', 'Client state unavailable');
+      if (!client.submissions.current) throw new Failure('Submission.Storage', 'Client state unavailable');
       const choice = lists.chosenRecipe;
       if (!choice) return;
       const contract = lists.sessionModelContract;
-      const controls = contract ? controlValues(contract.controls, lists.controlFields) : {};
+      const controls = contract ? controlValues(contract.Controls, lists.controlFields) : {};
       if (!controls) return;
-      const value = await api.request(route('createSession'), {
-        recipe: supports(api, 'namedRecipeBranches') ? { id: choice.recipe.id } : choice.recipe,
-        workspaceId: workspace,
-        ...(lists.sessionModel ? { model: lists.sessionModel } : {}),
-        ...(Object.keys(controls).length ? { controls } : {}),
-        ...(lists.worktree === null || lists.folders.some((folder) => folder.id === workspace)
+      const value = await api.request(route('CreateSession'), {
+        Recipe: supports(api, 'NamedRecipeBranches') ? { Id: choice.Recipe.Id } : choice.Recipe,
+        WorkspaceId: workspace,
+        ...(lists.sessionModel ? { Model: lists.sessionModel } : {}),
+        ...(Object.keys(controls).length ? { Controls: controls } : {}),
+        ...(lists.worktree === null || lists.folders.some((folder) => folder.Id === workspace)
           ? {}
-          : { worktree: lists.worktree ? { name: lists.worktree } : {} }),
-        ...(lists.approvalMode === 'ask' ? {} : { approvalMode: lists.approvalMode }),
-        ...(lists.anonymous ? { anonymous: true } : {}),
+          : { Worktree: lists.worktree ? { Name: lists.worktree } : {} }),
+        ...(lists.approvalMode === 'Ask' ? {} : { ApprovalMode: lists.approvalMode }),
+        ...(lists.anonymous ? { Anonymous: true } : {}),
       });
       validate('SessionView', value);
-      const session = (value as SessionView).id;
-      if ((value as SessionView).anonymous) {
+      const session = (value as SessionView).Id;
+      if ((value as SessionView).Anonymous) {
         anonymousOpen.current = session;
         setAnonymousShown(session);
       }
@@ -764,7 +765,7 @@ export function useController(api: Api) {
         const attachments = await staged.stage(session, files);
         await client.submissions.current.send(session, {
           ...runInput(text, null, undefined),
-          ...(attachments.length ? { attachments } : {}),
+          ...(attachments.length ? { Attachments: attachments } : {}),
         });
         staged.clearAttachments(session);
       } finally {
@@ -782,7 +783,7 @@ export function useController(api: Api) {
       report(error);
     }
   };
-  const active = snapshot?.runs.find((r) => !terminal.has(r.state));
+  const active = snapshot?.Runs.find((r) => !terminal.has(r.State));
   const staged = useAttachments(api, action);
   const submitting: Submitting = {
     attachmentsOf: staged.attachmentsOf,
@@ -813,9 +814,9 @@ export function useController(api: Api) {
   async function lifecycle(command: keyof typeof lifecycleOperations) {
     if (command === 'close' && !confirm(t('confirmClose'))) return;
     await action(async () => {
-      const view = (await api.request(route(lifecycleOperations[command], { sessionId: selected }))) as SessionView;
+      const view = (await api.request(route(lifecycleOperations[command], { SessionId: selected }))) as SessionView;
       // A closed anonymous Session is already deleted.
-      if (view.anonymous && view.state === 'closed') {
+      if (view.Anonymous && view.State === 'Closed') {
         anonymousOpen.current = '';
         setAnonymousShown('');
         setSelected('');
@@ -823,16 +824,16 @@ export function useController(api: Api) {
       await refresh();
     });
   }
-  async function fileSession(operation: 'archiveSession' | 'restoreSession' | 'deleteSession', session: SessionView) {
-    const sessionId = session.id;
+  async function fileSession(operation: 'ArchiveSession' | 'RestoreSession' | 'DeleteSession', session: SessionView) {
+    const sessionId = session.Id;
     await action(async () => {
-      if (operation === 'deleteSession' && session.state !== 'closed') {
+      if (operation === 'DeleteSession' && session.State !== 'Closed') {
         let view = session;
-        if (view.state !== 'closing') {
-          view = (await api.request(route('closeSession', { sessionId }))) as SessionView;
+        if (view.State !== 'Closing') {
+          view = (await api.request(route('CloseSession', { SessionId: sessionId }))) as SessionView;
         }
         // Closing deletes an anonymous Session.
-        if (session.anonymous) {
+        if (session.Anonymous) {
           anonymousOpen.current = '';
           setAnonymousShown('');
           if (selectedRef.current === sessionId) setSelected('');
@@ -840,14 +841,14 @@ export function useController(api: Api) {
           return;
         }
         const deadline = Date.now() + 15000;
-        while (view.state === 'closing' && Date.now() < deadline) {
+        while (view.State === 'Closing' && Date.now() < deadline) {
           await new Promise((resolve) => setTimeout(resolve, 300));
-          view = (await loadSnapshot(sessionId)).session;
+          view = (await loadSnapshot(sessionId)).Session;
         }
       }
-      await api.request(route(operation, { sessionId }));
+      await api.request(route(operation, { SessionId: sessionId }));
       if (selectedRef.current === sessionId) {
-        if (operation === 'deleteSession') setSelected('');
+        if (operation === 'DeleteSession') setSelected('');
         else await loadSnapshot(sessionId);
       }
       await refresh();
@@ -855,16 +856,16 @@ export function useController(api: Api) {
   }
   const cancel = (run: string) =>
     action(async () => {
-      await api.request(route('cancelRun', { runId: run }));
+      await api.request(route('CancelRun', { RunId: run }));
     });
   const decide = (id: string, decision: string, previewDigest?: string, remember?: RuleScope, answers?: string[]) =>
     action(async () => {
       const session = selected;
-      await api.request(route('decideApproval', { approvalId: id }), {
-        decision,
-        ...(previewDigest ? { previewDigest } : {}),
-        ...(remember ? { remember } : {}),
-        ...(answers ? { answers } : {}),
+      await api.request(route('DecideApproval', { ApprovalId: id }), {
+        Decision: decision,
+        ...(previewDigest ? { PreviewDigest: previewDigest } : {}),
+        ...(remember ? { Remember: remember } : {}),
+        ...(answers ? { Answers: answers } : {}),
       });
       await loadSnapshot(session);
     });

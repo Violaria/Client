@@ -5,32 +5,32 @@ use crate::{
 };
 use clap::{ArgMatches, Command as Cli};
 use serde_json::Value;
-pub fn cli(locale: &Locale) -> Cli {
-    crate::App::Arguments::noun(locale, "mcp")
+pub fn Cli(Locale: &Locale) -> Cli {
+    crate::App::Arguments::Noun(Locale, "Mcp")
 }
-pub fn validate(value: &Value) -> Result<()> {
+pub fn Validate(Value: &Value) -> Result<()> {
     ArmillaryProtocol::ValidateDocument(
-        if value.get("serverId").is_some() {
+        if Value.get("ServerId").is_some() {
             "McpDiscovery"
         } else {
             "McpConnectionList"
         },
-        value,
+        Value,
     )
-    .map_err(|_| Failure::new("protocol.invalid", "Invalid MCP response"))
+    .map_err(|_| Failure::New("Protocol.Invalid", "Invalid MCP response"))
 }
-pub async fn execute(client: &ClientPort, args: &ArgMatches) -> Result<Value> {
-    let command = match args.subcommand() {
-        Some(("list", _)) => Command::Host(HostCommand::McpConnections),
-        Some(("probe", args)) => Command::Host(HostCommand::ProbeMcp(
-            args.get_one::<String>("id").expect("required ID").clone(),
+pub async fn Execute(Client: &ClientPort, Args: &ArgMatches) -> Result<Value> {
+    let Command = match Args.subcommand() {
+        Some(("List", _)) => Command::Host(HostCommand::McpConnections),
+        Some(("Probe", Args)) => Command::Host(HostCommand::ProbeMcp(
+            Args.get_one::<String>("Id").expect("required ID").clone(),
         )),
-        _ => return Err(Failure::new("argument.command", "Unknown MCP operation")),
+        _ => return Err(Failure::New("Argument.Command", "Unknown MCP operation")),
     };
-    let value = client.request(command).await?;
-    validate(&value)?;
-    Ok(value)
+    let Value = Client.Request(Command).await?;
+    Validate(&Value)?;
+    Ok(Value)
 }
-pub fn format(value: &Value, locale: &Locale) -> Result<String> {
-    Ok(crate::Views::Resources::mcp(value, locale, None)?.unstyled())
+pub fn Format(Value: &Value, Locale: &Locale) -> Result<String> {
+    Ok(crate::Views::Resources::Mcp(Value, Locale, None)?.Unstyled())
 }

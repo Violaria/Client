@@ -23,15 +23,15 @@ export function Inputs({
 }) {
   return (
     <section className="input-queue" aria-label={t('inputs')}>
-      <details open={!!pending || !!list?.pending.length || !!list?.blockedReason}>
+      <details open={!!pending || !!list?.Pending.length || !!list?.BlockedReason}>
         <summary>
           {t('inputs')}
-          {list ? ` · ${list.pending.length}` : ''}
+          {list ? ` · ${list.Pending.length}` : ''}
         </summary>
         {pending && (
           <aside role="status">
             <p>{t('inputPending')}</p>
-            <pre>{pending.request.input}</pre>
+            <pre>{pending.Request.Input}</pre>
             <button disabled={busy} onClick={retry}>
               {t('inputRetry')}
             </button>
@@ -45,42 +45,42 @@ export function Inputs({
             </button>
           </p>
         ))}
-        {list?.blockedReason && <p role="status">{t('inputHold', { code: list.blockedReason })}</p>}
-        {list?.pending.length === 0 && <p>{t('inputEmpty')}</p>}
-        {list?.pending.map((item) => (
-          <article key={item.id} data-input-id={item.id}>
-            <code>{item.id}</code>
+        {list?.BlockedReason && <p role="status">{t('inputHold', { Code: list.BlockedReason })}</p>}
+        {list?.Pending.length === 0 && <p>{t('inputEmpty')}</p>}
+        {list?.Pending.map((item) => (
+          <article key={item.Id} data-input-id={item.Id}>
+            <code>{item.Id}</code>
             <span>
               {' '}
               ·{' '}
               {t(
-                item.request.priority === 'now'
+                item.Request.Priority === 'Now'
                   ? 'inputNow'
-                  : item.request.priority === 'next'
+                  : item.Request.Priority === 'Next'
                     ? 'inputNext'
                     : 'inputLater',
               )}
-              {item.request.whenOnline && ` · ${t('inputWhenOnline')}`}
+              {item.Request.WhenOnline && ` · ${t('inputWhenOnline')}`}
             </span>
-            {item.source && <p>{sourceLabel(item.source, t)}</p>}
-            <pre>{item.request.input}</pre>
-            {!item.source && (
-              <button disabled={busy} onClick={() => withdraw(item.id)}>
+            {item.Source && <p>{sourceLabel(item.Source, t)}</p>}
+            <pre>{item.Request.Input}</pre>
+            {!item.Source && (
+              <button disabled={busy} onClick={() => withdraw(item.Id)}>
                 {t('inputRestore')}
               </button>
             )}
           </article>
         ))}
-        {!!list?.recent.length && (
+        {!!list?.Recent.length && (
           <details>
             <summary>{t('details')}</summary>
-            {list.recent.map((item) => (
-              <p key={item.id}>
-                <code>{item.id}</code> · {stateText(t, item.state)}
-                {item.runId && (
+            {list.Recent.map((item) => (
+              <p key={item.Id}>
+                <code>{item.Id}</code> · {stateText(t, item.State)}
+                {item.RunId && (
                   <>
                     {' '}
-                    · {t('runId')}: <code>{item.runId}</code>
+                    · {t('runId')}: <code>{item.RunId}</code>
                   </>
                 )}
               </p>

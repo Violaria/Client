@@ -9,14 +9,14 @@ export function useSessionMedia(api: Api, session: string, report: (error: unkno
   const [busy, setBusy] = useState(false);
 
   async function load(before?: string) {
-    const query = before ? { before } : undefined;
-    const response = await api.request(route('listSessionMedia', { sessionId: session }, query));
+    const query = before ? { Before: before } : undefined;
+    const response = await api.request(route('ListSessionMedia', { SessionId: session }, query));
     validate('MediaArtifactPage', response);
     const next = response as MediaArtifactPage;
-    const items = next.items.filter((ref) => ownedBySession(ref, session));
+    const items = next.Items.filter((ref) => ownedBySession(ref, session));
     setPage((previous) => ({
       ...next,
-      items: before && previous ? [...previous.items, ...items] : items,
+      Items: before && previous ? [...previous.Items, ...items] : items,
     }));
   }
 

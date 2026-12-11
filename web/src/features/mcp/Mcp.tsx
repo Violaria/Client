@@ -20,7 +20,7 @@ export function Mcp({ api, t, report }: { api: Api; t: Translate; report: (error
         if (mounted.current) setResult(value);
       }
       const value = await connections(api);
-      if (mounted.current) setItems(value.items);
+      if (mounted.current) setItems(value.Items);
     } catch (error) {
       if (mounted.current) report(error);
     } finally {
@@ -39,7 +39,7 @@ export function Mcp({ api, t, report }: { api: Api; t: Translate; report: (error
   useEffect(() => {
     if (result && !dialog.current?.open) dialog.current?.showModal();
   }, [result]);
-  const tone = (state: string) => (state === 'connected' ? 'good' : state === 'unavailable' ? 'bad' : '');
+  const tone = (state: string) => (state === 'Connected' ? 'good' : state === 'Unavailable' ? 'bad' : '');
   return (
     <main className="mcp">
       <section className="config-editor">
@@ -56,17 +56,17 @@ export function Mcp({ api, t, report }: { api: Api; t: Translate; report: (error
         {!busy && !items.length && <p className="muted">{t('mcpEmpty')}</p>}
         <div className="mcp-grid" aria-busy={busy}>
           {items.map((item) => (
-            <article className="mcp-card" key={item.id}>
+            <article className="mcp-card" key={item.Id}>
               <header>
                 <span className="mcp-mark" aria-hidden="true">
-                  {item.id.charAt(0).toUpperCase()}
+                  {item.Id.charAt(0).toUpperCase()}
                 </span>
-                <h2>{item.id}</h2>
-                <span className={`tag ${tone(item.state)}`}>
+                <h2>{item.Id}</h2>
+                <span className={`tag ${tone(item.State)}`}>
                   {t(
-                    item.state === 'connected'
+                    item.State === 'Connected'
                       ? 'mcpConnected'
-                      : item.state === 'unavailable'
+                      : item.State === 'Unavailable'
                         ? 'mcpUnavailable'
                         : 'mcpIdle',
                   )}
@@ -75,32 +75,32 @@ export function Mcp({ api, t, report }: { api: Api; t: Translate; report: (error
               <dl className="mcp-facts">
                 <div>
                   <dt>{t('mcpTransport')}</dt>
-                  <dd>{item.transport}</dd>
+                  <dd>{item.Transport}</dd>
                 </div>
                 <div>
                   <dt>{t('mcpRevision')}</dt>
-                  <dd>{item.protocolVersion}</dd>
+                  <dd>{item.ProtocolVersion}</dd>
                 </div>
                 <div>
                   <dt>{t('commandTimeout')}</dt>
-                  <dd>{item.timeoutSeconds}</dd>
+                  <dd>{item.TimeoutSeconds}</dd>
                 </div>
                 <div>
                   <dt>{t('mcpCapacity')}</dt>
                   <dd>
-                    {item.activeConnections} / {item.maxConnections}
+                    {item.ActiveConnections} / {item.MaxConnections}
                   </dd>
                 </div>
                 <div>
                   <dt>{t('workspace')}</dt>
-                  <dd>{item.workspaces.join(', ')}</dd>
+                  <dd>{item.Workspaces.join(', ')}</dd>
                 </div>
               </dl>
               <div className="mcp-local-tools">
                 <h3>{t('mcpTools')}</h3>
-                {item.tools.length ? (
+                {item.Tools.length ? (
                   <ul className="chips">
-                    {item.tools.map((tool) => (
+                    {item.Tools.map((tool) => (
                       <li key={tool} className="chip">
                         <code>{tool}</code>
                       </li>
@@ -111,7 +111,7 @@ export function Mcp({ api, t, report }: { api: Api; t: Translate; report: (error
                 )}
               </div>
               <footer>
-                <button type="button" disabled={busy} onClick={() => void load(item.id)}>
+                <button type="button" disabled={busy} onClick={() => void load(item.Id)}>
                   {t('mcpProbe')}
                 </button>
               </footer>
@@ -124,10 +124,10 @@ export function Mcp({ api, t, report }: { api: Api; t: Translate; report: (error
           <>
             <header>
               <div>
-                <h2>{t('mcpDiscoveryTitle', { server: result.serverId })}</h2>
+                <h2>{t('mcpDiscoveryTitle', { Server: result.ServerId })}</h2>
                 <small>
-                  {result.serverInfo ? `${result.serverInfo.name} · ${result.serverInfo.version} · ` : ''}MCP{' '}
-                  {result.protocolVersion}
+                  {result.ServerInfo ? `${result.ServerInfo.Name} · ${result.ServerInfo.Version} · ` : ''}MCP{' '}
+                  {result.ProtocolVersion}
                 </small>
               </div>
               <button
@@ -143,32 +143,32 @@ export function Mcp({ api, t, report }: { api: Api; t: Translate; report: (error
               </button>
             </header>
             <ul className="mcp-remote">
-              {result.tools.map((tool) => {
-                const descriptor = tool.descriptor as {
-                  description?: string;
-                  inputSchema?: unknown;
-                  outputSchema?: unknown;
+              {result.Tools.map((tool) => {
+                const descriptor = tool.Descriptor as {
+                  Description?: string;
+                  InputSchema?: unknown;
+                  OutputSchema?: unknown;
                 };
                 return (
-                  <li key={tool.name}>
+                  <li key={tool.Name}>
                     <div className="mcp-remote-head">
-                      <code>{tool.name}</code>
-                      {descriptor.description && <p>{descriptor.description}</p>}
+                      <code>{tool.Name}</code>
+                      {descriptor.Description && <p>{descriptor.Description}</p>}
                     </div>
                     <details>
                       <summary>{t('mcpDescriptor')}</summary>
                       <div className="schema-pair">
                         <div>
                           <span>{t('fieldInputSchema')}</span>
-                          <pre>{JSON.stringify(descriptor.inputSchema ?? {}, null, 2)}</pre>
+                          <pre>{JSON.stringify(descriptor.InputSchema ?? {}, null, 2)}</pre>
                         </div>
                         <div>
                           <span>{t('fieldOutputSchema')}</span>
-                          <pre>{JSON.stringify(descriptor.outputSchema ?? {}, null, 2)}</pre>
+                          <pre>{JSON.stringify(descriptor.OutputSchema ?? {}, null, 2)}</pre>
                         </div>
                       </div>
-                      <small className="digest" title={tool.digest}>
-                        {tool.digest}
+                      <small className="digest" title={tool.Digest}>
+                        {tool.Digest}
                       </small>
                     </details>
                   </li>

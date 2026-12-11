@@ -7,56 +7,56 @@ use crate::Transport::{Failure, Result};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-fn invalid(field: &str, expected: &str) -> Failure {
-    Failure::new(
-        "protocol.invalid",
-        format!("Field {field} must be {expected}"),
+fn Invalid(Field: &str, Expected: &str) -> Failure {
+    Failure::New(
+        "Protocol.Invalid",
+        format!("Field {Field} must be {Expected}"),
     )
 }
 /// Decodes a wire value into its Protocol type.
-pub fn decode<T: DeserializeOwned>(value: &Value) -> Result<T> {
-    T::deserialize(value).map_err(|error| Failure::new("protocol.invalid", error.to_string()))
+pub fn Decode<T: DeserializeOwned>(Value: &Value) -> Result<T> {
+    T::deserialize(Value).map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))
 }
 /// The text of a field the schema requires.
-pub fn text<'a>(value: &'a Value, field: &str) -> Result<&'a str> {
-    value[field]
+pub fn Text<'a>(Value: &'a Value, Field: &str) -> Result<&'a str> {
+    Value[Field]
         .as_str()
-        .ok_or_else(|| invalid(field, "a string"))
+        .ok_or_else(|| Invalid(Field, "a string"))
 }
 /// The number of a field the schema requires.
-pub fn number(value: &Value, field: &str) -> Result<u64> {
-    value[field]
+pub fn Number(Value: &Value, Field: &str) -> Result<u64> {
+    Value[Field]
         .as_u64()
-        .ok_or_else(|| invalid(field, "a nonnegative integer"))
+        .ok_or_else(|| Invalid(Field, "a nonnegative integer"))
 }
 /// The position a required decimal-string field names.
-pub fn decimal(value: &Value, field: &str) -> Result<u64> {
-    text(value, field)?
+pub fn Decimal(Value: &Value, Field: &str) -> Result<u64> {
+    Text(Value, Field)?
         .parse()
-        .map_err(|_| invalid(field, "a decimal string"))
+        .map_err(|_| Invalid(Field, "a decimal string"))
 }
 /// The items of a field the schema requires to be an array.
-pub fn items<'a>(value: &'a Value, field: &str) -> Result<&'a [Value]> {
-    value[field]
+pub fn Items<'a>(Value: &'a Value, Field: &str) -> Result<&'a [Value]> {
+    Value[Field]
         .as_array()
         .map(Vec::as_slice)
-        .ok_or_else(|| invalid(field, "an array"))
+        .ok_or_else(|| Invalid(Field, "an array"))
 }
 /// The wire name of a Protocol enumeration value, as state texts are keyed.
-pub fn name(value: &impl serde::Serialize) -> Result<String> {
-    match serde_json::to_value(value) {
-        Ok(Value::String(name)) => Ok(name),
-        _ => Err(Failure::new("protocol.invalid", "Value has no wire name")),
+pub fn Name(Value: &impl serde::Serialize) -> Result<String> {
+    match serde_json::to_value(Value) {
+        Ok(Value::String(Name)) => Ok(Name),
+        _ => Err(Failure::New("Protocol.Invalid", "Value has no wire name")),
     }
 }
 /// The text of a field the schema leaves optional, as it is shown: empty when
 /// the object does not carry it.
-pub fn optionalText<'a>(value: &'a Value, field: &str) -> &'a str {
-    value[field].as_str().unwrap_or_default()
+pub fn OptionalText<'a>(Value: &'a Value, Field: &str) -> &'a str {
+    Value[Field].as_str().unwrap_or_default()
 }
 /// Indented JSON of a wire value.
-pub fn pretty(value: &Value) -> String {
-    format!("{value:#}")
+pub fn Pretty(Value: &Value) -> String {
+    format!("{Value:#}")
 }
 
 #[cfg(test)]
@@ -64,37 +64,37 @@ mod Tests {
     use super::*;
     use serde_json::json;
     #[test]
-    fn requiredFieldsThatAreAbsentOrMistypedAreProtocolFaults() {
-        let value = json!({"id":"a","count":3,"cursor":"12","items":[1],"wrong":7,"word":"x"});
-        assert_eq!(text(&value, "id").unwrap(), "a");
-        assert_eq!(number(&value, "count").unwrap(), 3);
-        assert_eq!(decimal(&value, "cursor").unwrap(), 12);
-        assert_eq!(items(&value, "items").unwrap().len(), 1);
-        for fault in [
-            text(&value, "absent").err(),
-            text(&value, "wrong").err(),
-            number(&value, "absent").err(),
-            number(&value, "id").err(),
-            decimal(&value, "absent").err(),
-            decimal(&value, "word").err(),
-            items(&value, "absent").map(|_| "").err(),
-            decode::<ArmillaryProtocol::SessionView>(&value).err(),
+    fn RequiredFieldsThatAreAbsentOrMistypedAreProtocolFaults() {
+        let Value = json!({"Id":"a","Count":3,"Cursor":"12","Items":[1],"wrong":7,"word":"x"});
+        assert_eq!(Text(&Value, "Id").unwrap(), "A");
+        assert_eq!(Number(&Value, "Count").unwrap(), 3);
+        assert_eq!(Decimal(&Value, "Cursor").unwrap(), 12);
+        assert_eq!(Items(&Value, "Items").unwrap().len(), 1);
+        for Fault in [
+            Text(&Value, "Absent").err(),
+            Text(&Value, "Wrong").err(),
+            Number(&Value, "Absent").err(),
+            Number(&Value, "Id").err(),
+            Decimal(&Value, "Absent").err(),
+            Decimal(&Value, "Word").err(),
+            Items(&Value, "Absent").map(|_| "").err(),
+            Decode::<ArmillaryProtocol::SessionView>(&Value).err(),
         ] {
-            assert_eq!(fault.unwrap().code, "protocol.invalid");
+            assert_eq!(Fault.unwrap().Code, "Protocol.Invalid");
         }
-        assert_eq!(optionalText(&value, "absent"), "");
+        assert_eq!(OptionalText(&Value, "Absent"), "");
         assert_eq!(
-            name(&ArmillaryProtocol::RunState::AwaitingPermission).unwrap(),
-            "awaitingPermission"
+            Name(&ArmillaryProtocol::RunState::AwaitingPermission).unwrap(),
+            "AwaitingPermission"
         );
-        assert_eq!(name(&7).unwrap_err().code, "protocol.invalid");
+        assert_eq!(Name(&7).unwrap_err().Code, "Protocol.Invalid");
     }
     #[test]
-    fn prettyIsIndentedJson() {
-        let value = json!({"a":[1,{"b":null}]});
+    fn PrettyIsIndentedJson() {
+        let Value = json!({"a":[1,{"b":null}]});
         assert_eq!(
-            pretty(&value),
-            serde_json::to_string_pretty(&value).unwrap()
+            Pretty(&Value),
+            serde_json::to_string_pretty(&Value).unwrap()
         );
     }
 }

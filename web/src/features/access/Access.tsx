@@ -20,7 +20,7 @@ import {
 } from './client.ts';
 
 type Grants = Record<(typeof resources)[number], string>;
-const noGrants: Grants = { models: '', recipes: '', workspaces: '' };
+const noGrants: Grants = { Models: '', Recipes: '', Workspaces: '' };
 
 /** Scope checkboxes and grant fields of one access. */
 function AccessFields({
@@ -55,7 +55,7 @@ function AccessFields({
       </fieldset>
       {resources.map((resource) => (
         <label key={resource}>
-          {t(resource === 'models' ? 'accessModels' : resource === 'recipes' ? 'accessRecipes' : 'accessWorkspaces')}
+          {t(resource === 'Models' ? 'accessModels' : resource === 'Recipes' ? 'accessRecipes' : 'accessWorkspaces')}
           <input
             value={grants[resource]}
             onChange={(event) => setGrants({ ...grants, [resource]: event.target.value })}
@@ -67,19 +67,19 @@ function AccessFields({
 }
 function accessOf(chosen: Scope[], grants: Grants): PrincipalAccess {
   return {
-    scopes: scopes.filter((scope) => chosen.includes(scope)),
-    grants: {
-      models: grantOf(grants.models),
-      recipes: grantOf(grants.recipes),
-      workspaces: grantOf(grants.workspaces),
+    Scopes: scopes.filter((scope) => chosen.includes(scope)),
+    Grants: {
+      Models: grantOf(grants.Models),
+      Recipes: grantOf(grants.Recipes),
+      Workspaces: grantOf(grants.Workspaces),
     },
   };
 }
 function grantsOf(access: PrincipalAccess): Grants {
   return {
-    models: grantText(access.grants.models),
-    recipes: grantText(access.grants.recipes),
-    workspaces: grantText(access.grants.workspaces),
+    Models: grantText(access.Grants.Models),
+    Recipes: grantText(access.Grants.Recipes),
+    Workspaces: grantText(access.Grants.Workspaces),
   };
 }
 
@@ -89,10 +89,10 @@ function AccessView({ t, access }: { t: Translate; access: PrincipalAccess }) {
     <>
       <details className="access-scope-list">
         <summary>
-          {t('accessScopes')} <strong>{access.scopes.length}</strong>
+          {t('accessScopes')} <strong>{access.Scopes.length}</strong>
         </summary>
         <ul>
-          {access.scopes.map((scope) => (
+          {access.Scopes.map((scope) => (
             <li key={scope}>
               <code>{scope}</code>
             </li>
@@ -102,9 +102,9 @@ function AccessView({ t, access }: { t: Translate; access: PrincipalAccess }) {
       <dl>
         {resources.map((resource) => (
           <div key={resource}>
-            <dt>{t(resource === 'models' ? 'modelsTitle' : resource === 'recipes' ? 'recipe' : 'workspace')}</dt>
+            <dt>{t(resource === 'Models' ? 'modelsTitle' : resource === 'Recipes' ? 'recipe' : 'workspace')}</dt>
             <dd>
-              {access.grants[resource].kind === 'all' ? t('accessGrantAll') : grantText(access.grants[resource]) || '—'}
+              {access.Grants[resource].Kind === 'All' ? t('accessGrantAll') : grantText(access.Grants[resource]) || '—'}
             </dd>
           </div>
         ))}
@@ -173,20 +173,20 @@ function IssueKey({
   t: Translate;
   busy: boolean;
   principal: PrincipalView;
-  issue: (key: { name: string; access: PrincipalAccess; expiresAt?: string }) => Promise<KeyIssued | undefined>;
+  issue: (key: { Name: string; Access: PrincipalAccess; ExpiresAt?: string }) => Promise<KeyIssued | undefined>;
   close: () => void;
 }) {
   const [issued, setIssued] = useState<KeyIssued | null>(null);
   const [name, setName] = useState('');
   const [days, setDays] = useState('');
   const [custom, setCustom] = useState(false);
-  const [chosen, setChosen] = useState<Scope[]>(principal.access.scopes);
-  const [grants, setGrants] = useState<Grants>(grantsOf(principal.access));
+  const [chosen, setChosen] = useState<Scope[]>(principal.Access.Scopes);
+  const [grants, setGrants] = useState<Grants>(grantsOf(principal.Access));
   if (issued)
     return (
-      <Modal key="issued" title={t('keyIssued', { name: issued.key.name })} close={close}>
+      <Modal key="issued" title={t('keyIssued', { Name: issued.Key.Name })} close={close}>
         <p>{t('keyShownOnce')}</p>
-        <Copied t={t} label="Key" text={issued.secret} />
+        <Copied t={t} label="Key" text={issued.Secret} />
         <Copied t={t} label={t('keySignIn')} text={`armillary --server ${location.origin} auth login`} />
         <div className="actions">
           <button type="button" className="primary" onClick={close}>
@@ -196,14 +196,14 @@ function IssueKey({
       </Modal>
     );
   return (
-    <Modal title={`${t('keyIssue')} · ${principal.id}`} close={close}>
+    <Modal title={`${t('keyIssue')} · ${principal.Id}`} close={close}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           void issue({
-            name: name.trim(),
-            access: custom ? accessOf(chosen, grants) : principal.access,
-            ...(days && { expiresAt: new Date(Date.now() + Number(days) * 86_400_000).toISOString() }),
+            Name: name.trim(),
+            Access: custom ? accessOf(chosen, grants) : principal.Access,
+            ...(days && { ExpiresAt: new Date(Date.now() + Number(days) * 86_400_000).toISOString() }),
           }).then((result) => result && setIssued(result));
         }}
       >
@@ -217,7 +217,7 @@ function IssueKey({
             <option value="">{t('keyExpiryNever')}</option>
             {lifetimes.map((count) => (
               <option key={count} value={count}>
-                {t('keyExpiryDays', { count })}
+                {t('keyExpiryDays', { Count: count })}
               </option>
             ))}
           </Select>
@@ -250,11 +250,11 @@ function PrincipalForm({
   save: (id: string, name: string, access: PrincipalAccess) => void;
   close: () => void;
 }) {
-  const [id, setId] = useState(principal?.id ?? '');
-  const [name, setName] = useState(principal?.name ?? '');
-  const [chosen, setChosen] = useState<Scope[]>(principal?.access.scopes ?? []);
-  const [grants, setGrants] = useState<Grants>(principal ? grantsOf(principal.access) : noGrants);
-  const title = principal ? `${t('principalEdit')} · ${principal.id}` : t('principalCreate');
+  const [id, setId] = useState(principal?.Id ?? '');
+  const [name, setName] = useState(principal?.Name ?? '');
+  const [chosen, setChosen] = useState<Scope[]>(principal?.Access.Scopes ?? []);
+  const [grants, setGrants] = useState<Grants>(principal ? grantsOf(principal.Access) : noGrants);
+  const title = principal ? `${t('principalEdit')} · ${principal.Id}` : t('principalCreate');
   return (
     <Modal title={title} close={close}>
       <form
@@ -309,21 +309,21 @@ function KeyTable({
         </thead>
         <tbody>
           {keys.map((key) => (
-            <tr key={key.keyId}>
+            <tr key={key.KeyId}>
               <td>
-                {key.name}
-                {key.keyId === current && <small>{t('keyCurrent')}</small>}
+                {key.Name}
+                {key.KeyId === current && <small>{t('keyCurrent')}</small>}
               </td>
               <td>
-                <code>{key.keyId}</code>
+                <code>{key.KeyId}</code>
               </td>
               <td>
-                {key.status === 'expired'
-                  ? stateText(t, key.status)
-                  : t(key.status === 'revoked' ? 'keyStateRevoked' : 'keyStateActive')}
+                {key.Status === 'Expired'
+                  ? stateText(t, key.Status)
+                  : t(key.Status === 'Revoked' ? 'keyStateRevoked' : 'keyStateActive')}
               </td>
-              <td>{key.expiresAt ? formatDate(key.expiresAt) : t('keyExpiryNever')}</td>
-              <td>{key.lastUsedAt ? formatDate(key.lastUsedAt) : t('keyUnused')}</td>
+              <td>{key.ExpiresAt ? formatDate(key.ExpiresAt) : t('keyExpiryNever')}</td>
+              <td>{key.LastUsedAt ? formatDate(key.LastUsedAt) : t('keyUnused')}</td>
               {revoke && (
                 <td>
                   <button type="button" className="danger" onClick={() => revoke(key)}>
@@ -342,16 +342,16 @@ function KeyTable({
 /** The caller's identity and, for a caller that may read them, the principals and their keys. */
 export function Access({ api, t, report }: { api: Api; t: Translate; report: (error: unknown) => void }) {
   const identity = api.identity;
-  const canRead = api.holds('principals:read');
-  const canWrite = api.holds('principals:write');
+  const canRead = api.holds('Principals:Read');
+  const canWrite = api.holds('Principals:Write');
   const [list, setList] = useState<PrincipalView[]>([]);
   const [chosen, setChosen] = useState<PrincipalView | null>(null);
   const [keyList, setKeyList] = useState<KeyView[]>([]);
   const [dialog, setDialog] = useState<'issue' | 'create' | 'edit' | null>(null);
   const [busy, setBusy] = useState(false);
   const mounted = useRef(true);
-  const credential = identity?.credential;
-  const currentKey = credential && credential.kind !== 'localOwner' ? credential.keyId : undefined;
+  const credential = identity?.Credential;
+  const currentKey = credential && credential.Kind !== 'LocalOwner' ? credential.KeyId : undefined;
   const close = () => setDialog(null);
 
   async function act<T>(work: () => Promise<T>): Promise<T | undefined> {
@@ -369,35 +369,35 @@ export function Access({ api, t, report }: { api: Api; t: Translate; report: (er
     const items: KeyView[] = [];
     let after: string | undefined;
     do {
-      const page = await keys(api, principal.id, after);
-      items.push(...page.items);
-      after = page.next;
+      const page = await keys(api, principal.Id, after);
+      items.push(...page.Items);
+      after = page.Next;
     } while (after);
     if (!mounted.current) return;
     setChosen(principal);
     setKeyList(items);
   }
   /** Reads the principals again and shows `id`, or the caller's own. */
-  async function load(id = chosen?.id ?? identity?.principal.id) {
+  async function load(id = chosen?.Id ?? identity?.Principal.Id) {
     if (!canRead) return;
     const items: PrincipalView[] = [];
     let after: string | undefined;
     do {
       const page = await principals(api, after);
-      items.push(...page.items);
-      after = page.next;
+      items.push(...page.Items);
+      after = page.Next;
     } while (after);
     if (!mounted.current) return;
     setList(items);
-    const shown = items.find((principal) => principal.id === id) ?? items[0];
+    const shown = items.find((principal) => principal.Id === id) ?? items[0];
     if (shown) await open(shown);
   }
   function revoke(principal: PrincipalView, key: KeyView) {
-    const question = key.keyId === currentKey ? 'keyRevokeCurrent' : 'keyRevokeConfirm';
-    if (!confirm(t(question, { key: key.name }))) return;
+    const question = key.KeyId === currentKey ? 'keyRevokeCurrent' : 'keyRevokeConfirm';
+    if (!confirm(t(question, { Key: key.Name }))) return;
     void act(async () => {
-      await revokeKey(api, principal.id, key.keyId);
-      toast(t('keyRevoked', { name: key.name }));
+      await revokeKey(api, principal.Id, key.KeyId);
+      toast(t('keyRevoked', { Name: key.Name }));
       await open(principal);
     });
   }
@@ -409,15 +409,15 @@ export function Access({ api, t, report }: { api: Api; t: Translate; report: (er
     };
   }, [api]);
 
-  const live = keyList.filter((key) => key.status === 'active');
-  const ended = keyList.filter((key) => key.status !== 'active');
+  const live = keyList.filter((key) => key.Status === 'Active');
+  const ended = keyList.filter((key) => key.Status !== 'Active');
   return (
     <main className="access">
       <h1>{t('accessTitle')}</h1>
       {!canRead && identity && (
         <section>
-          <h2>{identity.principal.name}</h2>
-          <AccessView t={t} access={identity.access} />
+          <h2>{identity.Principal.Name}</h2>
+          <AccessView t={t} access={identity.Access} />
         </section>
       )}
       {canRead && (
@@ -426,14 +426,14 @@ export function Access({ api, t, report }: { api: Api; t: Translate; report: (er
             <h2>{t('principalsTitle')}</h2>
             <ul className="index-list">
               {list.map((principal) => (
-                <li key={principal.id}>
+                <li key={principal.Id}>
                   <button
-                    aria-current={chosen?.id === principal.id || undefined}
+                    aria-current={chosen?.Id === principal.Id || undefined}
                     disabled={busy}
                     onClick={() => void act(() => open(principal))}
                   >
-                    {principal.id}
-                    {principal.status !== 'active' && <small>{stateText(t, principal.status)}</small>}
+                    {principal.Id}
+                    {principal.Status !== 'Active' && <small>{stateText(t, principal.Status)}</small>}
                   </button>
                 </li>
               ))}
@@ -452,7 +452,7 @@ export function Access({ api, t, report }: { api: Api; t: Translate; report: (er
                   {canWrite && (
                     <button
                       className="primary"
-                      disabled={busy || chosen.status !== 'active'}
+                      disabled={busy || chosen.Status !== 'Active'}
                       onClick={() => setDialog('issue')}
                     >
                       {t('keyIssue')}
@@ -471,14 +471,14 @@ export function Access({ api, t, report }: { api: Api; t: Translate; report: (er
                 )}
                 {!!ended.length && (
                   <details>
-                    <summary>{t('keysEnded', { count: ended.length })}</summary>
+                    <summary>{t('keysEnded', { Count: ended.length })}</summary>
                     <KeyTable t={t} keys={ended} />
                   </details>
                 )}
               </section>
               <section>
                 <div className="section-head">
-                  <h2>{chosen.name}</h2>
+                  <h2>{chosen.Name}</h2>
                   {canWrite && (
                     <div className="access-actions">
                       <button type="button" disabled={busy} onClick={() => setDialog('edit')}>
@@ -486,20 +486,20 @@ export function Access({ api, t, report }: { api: Api; t: Translate; report: (er
                       </button>
                       <button
                         type="button"
-                        disabled={busy || chosen.id === identity?.principal.id}
+                        disabled={busy || chosen.Id === identity?.Principal.Id}
                         onClick={() =>
                           void act(async () => {
-                            await setEnabled(api, chosen.id, chosen.status !== 'active');
+                            await setEnabled(api, chosen.Id, chosen.Status !== 'Active');
                             await load();
                           })
                         }
                       >
-                        {t(chosen.status === 'active' ? 'principalDisable' : 'principalEnable')}
+                        {t(chosen.Status === 'Active' ? 'principalDisable' : 'principalEnable')}
                       </button>
                     </div>
                   )}
                 </div>
-                <AccessView t={t} access={chosen.access} />
+                <AccessView t={t} access={chosen.Access} />
               </section>
             </div>
           )}
@@ -513,7 +513,7 @@ export function Access({ api, t, report }: { api: Api; t: Translate; report: (er
           close={close}
           issue={(key) =>
             act(async () => {
-              const issued = await issueKey(api, chosen.id, key);
+              const issued = await issueKey(api, chosen.Id, key);
               // The key is shown even if the list cannot be read again.
               open(chosen).catch(report);
               return issued;

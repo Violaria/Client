@@ -3,130 +3,132 @@ use ArmillaryProtocol::*;
 #[derive(Clone, Debug)]
 pub enum CronCommand {
     List {
-        session: String,
+        Session: String,
     },
     Get {
-        session: String,
-        id: String,
+        Session: String,
+        Id: String,
     },
     Create {
-        session: String,
-        key: String,
-        request: SessionCronRequest,
+        Session: String,
+        Key: String,
+        Request: SessionCronRequest,
     },
     Delete {
-        session: String,
-        id: String,
+        Session: String,
+        Id: String,
     },
     Decide {
-        session: String,
-        id: String,
-        action: String,
+        Session: String,
+        Id: String,
+        Action: String,
     },
     Fires {
-        session: String,
-        id: String,
-        before: Option<u64>,
+        Session: String,
+        Id: String,
+        Before: Option<u64>,
     },
 }
 impl CronCommand {
-    pub(super) async fn remote(self, client: &Transport::Client) -> Result<Value> {
-        let cron = |operation: Operation, session: &str, id: &str| {
-            operation.endpoint(&[
-                ("sessionId", Identifier(session)),
-                ("cronId", Identifier(id)),
+    pub(super) async fn Remote(self, Client: &Transport::Client) -> Result<Value> {
+        let Cron = |Operation: Operation, Session: &str, Id: &str| {
+            Operation.Endpoint(&[
+                ("SessionId", Identifier(Session)),
+                ("CronId", Identifier(Id)),
             ])
         };
-        let (session, id, endpoint, body, key, schema) = match self {
-            Self::List { session } => {
-                let endpoint =
-                    Operation::ListSessionCrons.endpoint(&[("sessionId", Identifier(&session))])?;
-                (session, None, endpoint, None, None, "SessionCronList")
+        let (Session, Id, Endpoint, Body, Key, Schema) = match self {
+            Self::List { Session } => {
+                let Endpoint =
+                    Operation::ListSessionCrons.Endpoint(&[("SessionId", Identifier(&Session))])?;
+                (Session, None, Endpoint, None, None, "SessionCronList")
             }
-            Self::Get { session, id } => {
-                let endpoint = cron(Operation::GetSessionCron, &session, &id)?;
-                (session, Some(id), endpoint, None, None, "SessionCronView")
+            Self::Get { Session, Id } => {
+                let Endpoint = Cron(Operation::GetSessionCron, &Session, &Id)?;
+                (Session, Some(Id), Endpoint, None, None, "SessionCronView")
             }
             Self::Create {
-                session,
-                key,
-                request,
+                Session,
+                Key,
+                Request,
             } => {
-                let endpoint = Operation::CreateSessionCron
-                    .endpoint(&[("sessionId", Identifier(&session))])?;
+                let Endpoint = Operation::CreateSessionCron
+                    .Endpoint(&[("SessionId", Identifier(&Session))])?;
                 (
-                    session,
+                    Session,
                     None,
-                    endpoint,
-                    Some(json!(request)),
-                    Some(key),
+                    Endpoint,
+                    Some(json!(Request)),
+                    Some(Key),
                     "SessionCronView",
                 )
             }
-            Self::Delete { session, id } => {
-                let endpoint = cron(Operation::DeleteSessionCron, &session, &id)?;
-                (session, Some(id), endpoint, None, None, "SessionCronView")
+            Self::Delete { Session, Id } => {
+                let Endpoint = Cron(Operation::DeleteSessionCron, &Session, &Id)?;
+                (Session, Some(Id), Endpoint, None, None, "SessionCronView")
             }
             Self::Decide {
-                session,
-                id,
-                action,
+                Session,
+                Id,
+                Action,
             } => {
-                let endpoint = cron(Operation::DecideSessionCron, &session, &id)?;
+                let Endpoint = Cron(Operation::DecideSessionCron, &Session, &Id)?;
                 (
-                    session,
-                    Some(id),
-                    endpoint,
-                    Some(json!({"action":action})),
+                    Session,
+                    Some(Id),
+                    Endpoint,
+                    Some(json!({"Action":Action})),
                     None,
                     "SessionCronView",
                 )
             }
             Self::Fires {
-                session,
-                id,
-                before,
+                Session,
+                Id,
+                Before,
             } => {
-                let endpoint = cron(Operation::SessionCronHistory, &session, &id)?
-                    .withOptional("before", before);
+                let Endpoint = Cron(Operation::SessionCronHistory, &Session, &Id)?
+                    .WithOptional("Before", Before);
                 (
-                    session,
-                    Some(id),
-                    endpoint,
+                    Session,
+                    Some(Id),
+                    Endpoint,
                     None,
                     None,
                     "SessionCronFirePage",
                 )
             }
         };
-        let value = client.json(&endpoint, body, key.as_deref(), None).await?;
-        crate::ResponseIdentity::ValidateCronResponse(schema, &value, &session, id.as_deref())?;
-        Ok(value)
+        let Value = Client.Json(&Endpoint, Body, Key.as_deref(), None).await?;
+        crate::ResponseIdentity::ValidateCronResponse(Schema, &Value, &Session, Id.as_deref())?;
+        Ok(Value)
     }
     #[cfg(feature = "embedded")]
-    pub(super) async fn embedded(self, host: &ArmillaryHost::Host) -> ArmillaryHost::Result<Value> {
+    pub(super) async fn Embedded(self, Host: &ArmillaryHost::Host) -> ArmillaryHost::Result<Value> {
         Ok(match self {
-            Self::List { session } => json!(host.crons(OWNER, &session).await?),
-            Self::Get { session, id } => json!(host.cron(OWNER, &session, &id).await?),
+            Self::List { Session } => json!(Host.Crons(LocalOwner, &Session).await?),
+            Self::Get { Session, Id } => json!(Host.Cron(LocalOwner, &Session, &Id).await?),
             Self::Create {
-                session,
-                key,
-                request,
-            } => json!(host.createCron(OWNER, &session, &key, request).await?),
-            Self::Delete { session, id } => json!(host.deleteCron(OWNER, &session, &id).await?),
+                Session,
+                Key,
+                Request,
+            } => json!(Host.CreateCron(LocalOwner, &Session, &Key, Request).await?),
+            Self::Delete { Session, Id } => {
+                json!(Host.DeleteCron(LocalOwner, &Session, &Id).await?)
+            }
             Self::Decide {
-                session,
-                id,
-                action,
+                Session,
+                Id,
+                Action,
             } => json!(
-                host.decideCron(OWNER, &session, &id, SessionCronDecision { action })
+                Host.DecideCron(LocalOwner, &Session, &Id, SessionCronDecision { Action })
                     .await?
             ),
             Self::Fires {
-                session,
-                id,
-                before,
-            } => json!(host.cronFires(OWNER, &session, &id, before).await?),
+                Session,
+                Id,
+                Before,
+            } => json!(Host.CronFires(LocalOwner, &Session, &Id, Before).await?),
         })
     }
 }

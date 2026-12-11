@@ -50,67 +50,67 @@ export function ResearchEvidence({
       {evidence && (
         <>
           <p>
-            {t('researchRetrievedAt')}: {formatDate(evidence.value.retrievedAt)}
+            {t('researchRetrievedAt')}: {formatDate(evidence.value.RetrievedAt)}
           </p>
-          {evidence.value.truncated && <p>{t('researchTruncated')}</p>}
+          {evidence.value.Truncated && <p>{t('researchTruncated')}</p>}
           {evidence.kind === 'search' ? (
             <>
               <p>
-                {evidence.value.provider} · {evidence.value.instance.id}@{evidence.value.instance.revision}
+                {evidence.value.Provider} · {evidence.value.Instance.Id}@{evidence.value.Instance.Revision}
               </p>
               <ol>
-                {evidence.value.results.map((hit, i) => (
+                {evidence.value.Results.map((hit, i) => (
                   <li key={i}>
-                    <strong>{hit.title}</strong>
+                    <strong>{hit.Title}</strong>
                     <p>
-                      <Link url={hit.url} />
+                      <Link url={hit.Url} />
                     </p>
-                    <pre>{hit.snippet}</pre>
+                    <pre>{hit.Snippet}</pre>
                   </li>
                 ))}
               </ol>
-              {evidence.value.partialErrors.length > 0 && (
+              {evidence.value.PartialErrors.length > 0 && (
                 <details open>
                   <summary>{t('researchPartialErrors')}</summary>
-                  <pre>{JSON.stringify(evidence.value.partialErrors, null, 2)}</pre>
+                  <pre>{JSON.stringify(evidence.value.PartialErrors, null, 2)}</pre>
                 </details>
               )}
-              <Artifacts api={api} session={session} items={[evidence.value.native]} t={t} report={report} />
+              <Artifacts api={api} session={session} items={[evidence.value.Native]} t={t} report={report} />
             </>
           ) : (
             <>
               <p>
-                {t('researchOriginalUrl')}: <Link url={evidence.value.originalUrl} />
+                {t('researchOriginalUrl')}: <Link url={evidence.value.OriginalUrl} />
               </p>
               <p>
-                {t('researchFinalUrl')}: <Link url={evidence.value.finalUrl} />
+                {t('researchFinalUrl')}: <Link url={evidence.value.FinalUrl} />
               </p>
               <p>
-                HTTP {evidence.value.status} · {evidence.value.mediaType} · {evidence.value.parser}
+                HTTP {evidence.value.Status} · {evidence.value.MediaType} · {evidence.value.Parser}
               </p>
-              {evidence.value.unsupportedReason && <p>{evidence.value.unsupportedReason}</p>}
+              {evidence.value.UnsupportedReason && <p>{evidence.value.UnsupportedReason}</p>}
               <p>
-                {t('researchTextRange')}: {evidence.value.text.start}–{evidence.value.text.end}
+                {t('researchTextRange')}: {evidence.value.Text.Start}–{evidence.value.Text.End}
               </p>
-              <pre>{evidence.value.text.text}</pre>
+              <pre>{evidence.value.Text.Text}</pre>
               <Artifacts
                 api={api}
                 session={session}
-                items={[evidence.value.raw, ...(evidence.value.textArtifact ? [evidence.value.textArtifact] : [])]}
+                items={[evidence.value.Raw, ...(evidence.value.TextArtifact ? [evidence.value.TextArtifact] : [])]}
                 t={t}
                 report={report}
               />
-              {supports(api, 'researchCollection') &&
-                evidence.value.status >= 200 &&
-                evidence.value.status < 300 &&
-                !evidence.value.unsupportedReason &&
-                evidence.value.textArtifact &&
-                evidence.value.text.text && (
+              {supports(api, 'ResearchCollection') &&
+                evidence.value.Status >= 200 &&
+                evidence.value.Status < 300 &&
+                !evidence.value.UnsupportedReason &&
+                evidence.value.TextArtifact &&
+                evidence.value.Text.Text && (
                   <Collect
-                    key={`${api.hostId}:${session}:${receipt.evidence.id}`}
+                    key={`${api.hostId}:${session}:${receipt.Evidence.Id}`}
                     api={api}
                     session={session}
-                    evidence={receipt.evidence.id}
+                    evidence={receipt.Evidence.Id}
                     t={t}
                     report={report}
                   />
@@ -160,7 +160,7 @@ function Collect({
     try {
       const values = await archives(api);
       setItems(values);
-      if (values[0]) setSelected(`${values[0].id}@${values[0].revision}`);
+      if (values[0]) setSelected(`${values[0].Id}@${values[0].Revision}`);
     } catch (error) {
       report(error);
     } finally {
@@ -170,9 +170,9 @@ function Collect({
   async function submit() {
     setBusy(true);
     try {
-      const archive = items?.find((v) => `${v.id}@${v.revision}` === selected);
+      const archive = items?.find((v) => `${v.Id}@${v.Revision}` === selected);
       await state.collection!.send(
-        saved ? undefined : archive ? { id: archive.id, revision: archive.revision } : undefined,
+        saved ? undefined : archive ? { Id: archive.Id, Revision: archive.Revision } : undefined,
       );
     } catch (error) {
       report(error);
@@ -187,7 +187,7 @@ function Collect({
       <p>
         {t('researchCollected')}:{' '}
         <code>
-          {saved.receipt.source.sourceId}@{saved.receipt.source.revision}
+          {saved.receipt.Source.SourceId}@{saved.receipt.Source.Revision}
         </code>
       </p>
     );
@@ -196,7 +196,7 @@ function Collect({
       {saved ? (
         <>
           <p>
-            {t('researchCollectPending')} · {saved.input.archive.id}@{saved.input.archive.revision}
+            {t('researchCollectPending')} · {saved.input.Archive.Id}@{saved.input.Archive.Revision}
           </p>
           <button disabled={busy} onClick={() => void submit()}>
             {t('retrySubmission')}
@@ -208,8 +208,8 @@ function Collect({
             {t('sourceMemoryArchives')}
             <Select disabled={busy} value={selected} onChange={(e) => setSelected(e.target.value)}>
               {items.map((v) => (
-                <option key={`${v.id}@${v.revision}`} value={`${v.id}@${v.revision}`}>
-                  {v.id}@{v.revision} · {v.workspaceIds.join(', ')}
+                <option key={`${v.Id}@${v.Revision}`} value={`${v.Id}@${v.Revision}`}>
+                  {v.Id}@{v.Revision} · {v.WorkspaceIds.join(', ')}
                 </option>
               ))}
             </Select>

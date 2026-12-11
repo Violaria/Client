@@ -33,7 +33,7 @@ function mark(kind: AttentionKind): string {
   return ['', '✓', '▲', '●'][priority(kind)]!;
 }
 function title(t: Translate, view: View): string {
-  const kind = t('viewKind', { kind: view.kind });
+  const kind = t('viewKind', { Kind: view.kind.charAt(0).toUpperCase() + view.kind.slice(1) });
   switch (view.kind) {
     case 'session':
       return `${kind} · ${view.session.slice(0, 8)}`;
@@ -74,7 +74,7 @@ function AttentionList({
       api={api}
       t={t}
       open={jump}
-      drag={(event, item) => dragView(event, viewOf(item.subject))}
+      drag={(event, item) => dragView(event, viewOf(item.Subject))}
       seen={seen}
     />
   );
@@ -85,7 +85,7 @@ function SessionFeed({ api, t, report, view }: Shared & { view: View }) {
   const session = viewSession(view);
   const { snapshot, partial, jobRevision, decide } = useSessionFeed(api, session, report);
   if (!session || !snapshot) return <p>{t('loading')}</p>;
-  const tools = snapshot.configSnapshot.toolDefinitions;
+  const tools = snapshot.ConfigSnapshot.ToolDefinitions;
   if (view.kind === 'job')
     return (
       <Jobs
@@ -104,26 +104,26 @@ function SessionFeed({ api, t, report, view }: Shared & { view: View }) {
       <Agents
         api={api}
         session={session}
-        revision={snapshot.cursor}
-        snapshot={snapshot.configSnapshot}
+        revision={snapshot.Cursor}
+        snapshot={snapshot.ConfigSnapshot}
         t={t}
         report={report}
-        closed={['closed', 'closing'].includes(snapshot.session.state)}
+        closed={['Closed', 'Closing'].includes(snapshot.Session.State)}
       />
     );
   const run = view.kind === 'run' ? view.run : undefined;
-  const lastRun = run === undefined ? snapshot.runs.at(-1) : snapshot.runs.find((entry) => entry.id === run);
+  const lastRun = run === undefined ? snapshot.Runs.at(-1) : snapshot.Runs.find((entry) => entry.Id === run);
   return (
     <TranscriptPanel
       decisions={
         <DecisionBank
-          approvals={snapshot.approvals}
+          approvals={snapshot.Approvals}
           tools={tools}
           t={t}
           decide={decide}
           remember={grants(api)}
           resolution={
-            lastRun?.state === 'reconcileRequired' && supports(api, 'runResolution') ? (
+            lastRun?.State === 'ReconcileRequired' && supports(api, 'RunResolution') ? (
               <RunResolutionView api={api} run={lastRun} tools={tools} t={t} report={report} />
             ) : undefined
           }
@@ -131,11 +131,11 @@ function SessionFeed({ api, t, report, view }: Shared & { view: View }) {
         />
       }
     >
-      {snapshot.messages.length === 0 && <p className="muted">{t('emptyMessages')}</p>}
+      {snapshot.Messages.length === 0 && <p className="muted">{t('emptyMessages')}</p>}
       <MessageList
-        messages={snapshot.messages}
-        approvals={snapshot.approvals}
-        speaker={snapshot.session.recipe.id}
+        messages={snapshot.Messages}
+        approvals={snapshot.Approvals}
+        speaker={snapshot.Session.Recipe.Id}
         tools={tools}
         t={t}
         api={api}
@@ -146,12 +146,12 @@ function SessionFeed({ api, t, report, view }: Shared & { view: View }) {
           .filter(([id]) => run === undefined || id === run)
           .map(([id, value]) => (
             <article className="message assistant" key={id}>
-              <h3>{snapshot.session.recipe.id}</h3>
+              <h3>{snapshot.Session.Recipe.Id}</h3>
               <Markdown text={value.text} />
             </article>
           ))}
       </MessageList>
-      {lastRun && lastRun.state !== 'completed' && <RunStatus run={lastRun} t={t} />}
+      {lastRun && lastRun.State !== 'Completed' && <RunStatus run={lastRun} t={t} />}
     </TranscriptPanel>
   );
 }
@@ -207,7 +207,7 @@ function Pane({ pane, ...layout }: Layout & { pane: number }) {
     view.kind === 'attention' ? (
       <AttentionList items={items} api={api} t={t} jump={jump} seen={seen} chart />
     ) : view.kind === 'gatewayUsage' ? (
-      supports(api, 'modelGatewayManagement') && api.holds('gateway:read') ? (
+      supports(api, 'ModelGatewayManagement') && api.holds('Gateway:Read') ? (
         <Usage api={api} t={t} report={report} />
       ) : (
         <p className="muted">{t('authScopeMissing')}</p>
@@ -359,7 +359,7 @@ export function WorkbenchView({
   useEffect(() => listed(attention.items), [listed, attention.items]);
   // The Session list marks what completed; beside a conversation stands what needs the person or went wrong.
   const urgent = attention.items.filter(
-    (item) => priority(item.kind) > 1 && (item.subject.sessionId === undefined || item.subject.sessionId !== selected),
+    (item) => priority(item.Kind) > 1 && (item.Subject.SessionId === undefined || item.Subject.SessionId !== selected),
   );
   // A stored pane becomes active only after the user selects a Session or follows a direct link.
   const fromPane = useRef<string | null>(null);
@@ -388,7 +388,7 @@ export function WorkbenchView({
     focusedView && selected && sameView(focusedView, sessionView)
       ? tab.focus
       : [...tab.views].sort(([left], [right]) => left - right).find(([, view]) => sameView(view, sessionView))?.[0];
-  const jump = (item: AttentionItem) => changePane((edit) => edit.jump(item.subject));
+  const jump = (item: AttentionItem) => changePane((edit) => edit.jump(item.Subject));
   useEffect(() => {
     if (arranging && !selected) selectFocusedPane();
   }, [arranging]);
@@ -432,7 +432,7 @@ export function WorkbenchView({
               className={entry.id === space.id ? 'chosen' : ''}
               onClick={() => changePane((edit) => (edit.active = entry.id))}
             >
-              ◆ {t('workbenchSpace', { name: entry.name })}
+              ◆ {t('workbenchSpace', { Name: entry.name })}
             </button>
           ))}
           <button
@@ -451,7 +451,7 @@ export function WorkbenchView({
                 className={entry.id === tab.id ? 'chosen' : ''}
                 onClick={() => changePane((edit) => edit.selectTab(entry.id))}
               >
-                {t('workbenchTab', { name: entry.name })}
+                {t('workbenchTab', { Name: entry.name })}
                 {kind && <span className={`priority-${priority(kind)}`}> {mark(kind)}</span>}
               </button>
             );
@@ -474,10 +474,10 @@ export function WorkbenchView({
                 value=""
                 onChange={(event) => changePane((edit) => edit.selectTab(event.target.value))}
               >
-                <option value="">{t('workbenchSettled', { count: settled.length })}</option>
+                <option value="">{t('workbenchSettled', { Count: settled.length })}</option>
                 {settled.map((entry) => (
                   <option key={entry.id} value={entry.id}>
-                    {t('workbenchTab', { name: entry.name })}
+                    {t('workbenchTab', { Name: entry.name })}
                   </option>
                 ))}
               </Select>
@@ -512,11 +512,11 @@ export function WorkbenchView({
           </aside>
         )}
       </div>
-      {attention.notice && attention.notice.subject.sessionId !== selected && (
-        <aside className={`notice priority-${priority(attention.notice.kind)}`} role="status">
+      {attention.notice && attention.notice.Subject.SessionId !== selected && (
+        <aside className={`notice priority-${priority(attention.notice.Kind)}`} role="status">
           <button className="link" onClick={() => jump(attention.notice!)}>
-            {mark(attention.notice.kind)} {t('attentionKind', { kind: attention.notice.kind })}
-            {attention.notice.subject.sessionId && <code>{attention.notice.subject.sessionId.slice(0, 8)}</code>}
+            {mark(attention.notice.Kind)} {t('attentionKind', { Kind: attention.notice.Kind })}
+            {attention.notice.Subject.SessionId && <code>{attention.notice.Subject.SessionId.slice(0, 8)}</code>}
           </button>
           {attention.waiting > 0 && <small>+{attention.waiting}</small>}
           <button aria-label={t('dismiss')} onClick={attention.dismiss}>
