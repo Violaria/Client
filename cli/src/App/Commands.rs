@@ -171,6 +171,9 @@ pub enum ClientOperation {
 pub enum DeviceOperation {
     Join,
     Revoke,
+    AddProgram,
+    RemoveProgram,
+    Programs,
     Connect,
     Background,
     Startup,
@@ -1152,6 +1155,7 @@ pub const Commands: &[CommandSpec] = &[
             Flag("More", || M::PermissionRuleMore),
             Flag("ReadOnly", || M::PermissionRuleReadOnly),
             Option("Path", || M::PermissionRulePath),
+            Option("Device", || M::PermissionRuleDevice),
         ],
         Operation::Module(Module::Permission),
     ),
@@ -2224,6 +2228,30 @@ pub const Commands: &[CommandSpec] = &[
         || M::DeviceRevoke,
         &[Positional("Device", || M::DeviceReference).Required()],
         Operation::Device(DeviceOperation::Revoke),
+    ),
+    Command(
+        "Device",
+        "AddProgram",
+        || M::DeviceAddProgram,
+        &[
+            Positional("Name", || M::DeviceProgramName).Required(),
+            Positional("Path", || M::DeviceProgramPath).Required(),
+        ],
+        Operation::Device(DeviceOperation::AddProgram),
+    ),
+    Command(
+        "Device",
+        "RemoveProgram",
+        || M::DeviceRemoveProgram,
+        &[Positional("Name", || M::DeviceProgramName).Required()],
+        Operation::Device(DeviceOperation::RemoveProgram),
+    ),
+    Command(
+        "Device",
+        "Programs",
+        || M::DevicePrograms,
+        &[],
+        Operation::Device(DeviceOperation::Programs),
     ),
     Command(
         "Client",

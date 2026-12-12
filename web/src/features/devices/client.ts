@@ -1,4 +1,4 @@
-import type { DeviceView } from '@armillary/protocol';
+import type { DeviceProgramGrant, DeviceView } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { validate } from '../../protocol.ts';
 import { route } from '../../routes.ts';
@@ -13,6 +13,13 @@ export async function renameDevice(api: Api, id: string, name: string): Promise<
 /** Revokes the credential of device `id`; answers the device as the Host now holds it. */
 export async function revokeDevice(api: Api, id: string): Promise<DeviceView> {
   const value = await api.request(route('RevokeDevice', { DeviceId: id }));
+  validate('DeviceView', value);
+  return value as DeviceView;
+}
+
+/** Names the programs of device `id` that Sessions may run; answers the device as the Host now holds it. */
+export async function setDevicePrograms(api: Api, id: string, allowed: DeviceProgramGrant[]): Promise<DeviceView> {
+  const value = await api.request(route('SetDevicePrograms', { DeviceId: id }), { Allowed: allowed });
   validate('DeviceView', value);
   return value as DeviceView;
 }

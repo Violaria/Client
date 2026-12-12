@@ -169,6 +169,7 @@ type FaultText = for<'a> fn(&'a str) -> Message<'a>;
 const CodeText: &[(&str, FaultText)] = &[
     ("Argument.LocalDetach", |_| Message::LocalDetachError),
     ("Session.NotFound", |_| Message::SessionNotFound),
+    ("Execution.NotFound", |_| Message::DeviceProgramMissingError),
     ("Instance.Ambiguous", |_| Message::InstanceAmbiguous),
     ("Instance.NotFound", |_| Message::InstanceNotFound),
     ("Argument.InsecureServer", |_| Message::InsecureServerError),

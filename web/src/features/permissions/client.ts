@@ -34,6 +34,10 @@ export function quoted(word: string): string {
 }
 /** What a rule covers, in words. */
 export function ruleLabel(rule: PermissionRule, t: Translate): string {
+  const covered = covers(rule, t);
+  return rule.Device ? t('permissionRuleOnDevice', { Rule: covered, Device: rule.Device }) : covered;
+}
+function covers(rule: PermissionRule, t: Translate): string {
   if (rule.ReadOnly) return t('permissionRuleReadOnly');
   if (rule.Program)
     return [rule.Program, ...(rule.Arguments ?? []).map(quoted), ...(rule.More || !rule.Arguments ? ['…'] : [])].join(

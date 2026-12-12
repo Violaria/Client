@@ -21,9 +21,13 @@ function walk(path) {
 
 writeFileSync(
   resolve(root, 'THIRD-PARTY-NOTICES.md'),
-  [readFileSync('cli/THIRD_PARTY.md', 'utf8'), '## Stellar catalogue', readFileSync('assets/sky/LICENSE', 'utf8')].join(
-    '\n\n',
-  ),
+  [
+    readFileSync('cli/THIRD_PARTY.md', 'utf8'),
+    '## Stellar catalogue',
+    readFileSync('assets/sky/LICENSE', 'utf8'),
+    '## Alcarin Tengwar font',
+    readFileSync('web/src/fonts/AlcarinTengwar-OFL.txt', 'utf8'),
+  ].join('\n\n'),
 );
 walk(root);
 const provenance = JSON.parse(readFileSync('vendor/armillaryProtocolTypescript/provenance.json', 'utf8'));

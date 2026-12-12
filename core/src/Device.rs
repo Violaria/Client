@@ -5,10 +5,11 @@ use crate::{
     Registry::{Operation, PathValue::Identifier},
     Transport::{Client, Failure, FrameDecoder, ReadKey, Result},
 };
-use ArmillaryProject::FolderWorkspace::{self, Entry, Folder, Ledger};
+use ArmillaryProject::FolderWorkspace::{self, Entry, Folder, Ledger, Remote};
 use ArmillaryProtocol::{
-    DeviceCall, DeviceCallKind, DeviceJoin, DeviceJoined, DeviceLease, DeviceList, DevicePlatform,
-    DeviceReply, DeviceView, LimitEventIdleMilliseconds, ValidateDocument,
+    DeviceCall, DeviceCallKind, DeviceCapabilities, DeviceJoin, DeviceJoined, DeviceLease,
+    DeviceList, DevicePlatform, DeviceProgram, DeviceReply, DeviceView, LimitEventIdleMilliseconds,
+    ValidateDocument,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -59,6 +60,10 @@ struct DeviceProfile {
     #[serde(default, alias = "folders")]
     #[serde(rename = "Folders")]
     Folders: Vec<String>,
+    /// The programs remote commands may run, once the operator allows them
+    /// on the Host.
+    #[serde(default, rename = "Programs")]
+    Programs: Vec<DeviceProgram>,
 }
 /// Serialize first registration and allowlist updates across CLI and desktop processes.
 fn WithProfile<T>(
@@ -87,6 +92,7 @@ fn WithProfile<T>(
                 Id: uuid::Uuid::new_v4().to_string(),
                 Hosts: BTreeMap::new(),
                 Folders: Vec::new(),
+                Programs: Vec::new(),
             },
             true,
         ),
@@ -121,6 +127,62 @@ pub fn Allow(Path: &str) -> Result<()> {
         }
         ((), Changed)
     })
+}
+/// The programs registered for remote commands.
+pub fn Programs() -> Result<Vec<DeviceProgram>> {
+    ProgramsIn(&StateHome()?)
+}
+fn ProgramsIn(State: &Path) -> Result<Vec<DeviceProgram>> {
+    WithProfile(State, |Record| (Record.Programs.clone(), false))
+}
+/// Registers the program at `path` under `name` with the SHA-256 of its
+/// file; a program of the same name is replaced. The Host lists it, and
+/// Sessions run it once the operator allows it there.
+pub fn Register(Name: &str, Path: &str) -> Result<DeviceProgram> {
+    let Located = std::fs::canonicalize(Path)
+        .map_err(|Error| Failure::New("Execution.NotFound", format!("{Path}: {Error}")))?;
+    if !Located.is_file() {
+        return Err(Failure::New(
+            "Execution.NotFound",
+            format!("{Path} is not a file"),
+        ));
+    }
+    let Shown = Located.to_string_lossy();
+    let Program = DeviceProgram {
+        Name: Name.into(),
+        Path: Shown.strip_prefix(r"\\?\").unwrap_or(&Shown).to_owned(),
+        Sha256: Remote::ProgramDigest(&Located).map_err(Fault)?,
+        Interpreter: crate::DeviceCapabilities::Interprets(&Located),
+    };
+    ValidateDocument("DeviceProgram", &json!(Program))
+        .map_err(|Error| Failure::New("Request.Invalid", Error))?;
+    WithProfile(&StateHome()?, |Record| {
+        Record.Programs.retain(|Kept| Kept.Name != Program.Name);
+        Record.Programs.push(Program.clone());
+        Record.Programs.sort_by(|A, B| A.Name.cmp(&B.Name));
+        ((), true)
+    })?;
+    Ok(Program)
+}
+/// Removes a registered program; whether there was one.
+pub fn Unregister(Name: &str) -> Result<bool> {
+    WithProfile(&StateHome()?, |Record| {
+        let Before = Record.Programs.len();
+        Record.Programs.retain(|Kept| Kept.Name != Name);
+        let Removed = Record.Programs.len() != Before;
+        (Removed, Removed)
+    })
+}
+/// What this device reports about itself.
+async fn Capabilities(State: PathBuf) -> Result<DeviceCapabilities> {
+    tokio::task::spawn_blocking(move || {
+        Ok(crate::DeviceCapabilities::Report(
+            Platform,
+            ProgramsIn(&State)?,
+        ))
+    })
+    .await
+    .map_err(Fault)?
 }
 /// The path of the directory this process was started in, unless that is the
 /// home directory, the root of a file system or inside the Windows directory.
@@ -181,6 +243,7 @@ pub async fn Join(Operator: &Client, New: bool) -> Result<DeviceView> {
         Name: Name(),
         Platform: Platform,
         Rejoin,
+        Capabilities: Capabilities(State.clone()).await.ok(),
     };
     let Value = Operator
         .Json(
@@ -222,18 +285,31 @@ pub async fn Member(Operator: &Client) -> Result<(String, Client)> {
     };
     Ok((Id, Speaker))
 }
-/// Renews the leases of this device.
-async fn Renew(Device: &Client, Id: &str) -> Result<DeviceView> {
+/// Renews the leases of this device. The report of what it has goes with
+/// it when it differs from `sent`, else its digest.
+async fn Renew(Device: &Client, Id: &str, Sent: &Mutex<Option<String>>) -> Result<DeviceView> {
+    let Report = Capabilities(StateHome()?).await.ok();
+    let Digest = Report.as_ref().map(crate::DeviceCapabilities::ReportDigest);
+    let Changed =
+        Digest.is_some() && *Sent.lock().unwrap_or_else(PoisonError::into_inner) != Digest;
+    let Lease = DeviceLease {
+        Platform,
+        Capabilities: Report.filter(|_| Changed),
+        CapabilitiesDigest: Digest.clone(),
+    };
     let Value = Device
         .Json(
             &Operation::RenewDeviceLease.Endpoint(&[("DeviceId", Identifier(Id))])?,
-            Some(json!(DeviceLease { Platform })),
+            Some(json!(Lease)),
             None,
             None,
         )
         .await?;
     ValidateDocument("DeviceView", &Value)
         .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    if Changed {
+        *Sent.lock().unwrap_or_else(PoisonError::into_inner) = Digest;
+    }
     crate::Wire::Decode(&Value)
 }
 /// The folder at `path` as the Host knows it.
@@ -454,7 +530,9 @@ impl Worker {
         let (Id, Device) = Member(&self.Operator).await?;
         *self.Member.lock().unwrap_or_else(PoisonError::into_inner) =
             Some((Id.clone(), Device.clone()));
-        Renew(&Device, &Id).await?;
+        // Each connection reports what this device has once in full.
+        let Sent = Arc::new(Mutex::new(None));
+        Renew(&Device, &Id, &Sent).await?;
         let mut Stream = Device.DeviceCalls(&Id, &Name()).await?;
         Excluded.send_replace(None);
         Online.send_replace(true);
@@ -478,10 +556,10 @@ impl Worker {
                     }
                 }
                 _ = Beat.tick() => {
-                    let (Device, Id) = (Device.clone(), Id.clone());
+                    let (Device, Id, Sent) = (Device.clone(), Id.clone(), Sent.clone());
                     tokio::spawn(async move {
                         // A Host that did not hear this ends the stream.
-                        let _ = Renew(&Device, &Id).await;
+                        let _ = Renew(&Device, &Id, &Sent).await;
                     });
                 }
             }
@@ -493,6 +571,20 @@ impl Worker {
             if let Some(Cancel) = Running.get(&Call.Id) {
                 Cancel.notify_one();
             }
+            return;
+        }
+        if Call.Kind == DeviceCallKind::Observe {
+            let Job = Call.Call.as_ref().map(|Asked| Asked.Id.clone());
+            let Reply = DeviceReply {
+                Context: None,
+                Preview: None,
+                Result: None,
+                Fault: None,
+                Running: Some(Job.is_some_and(|Job| Running.contains_key(&Job))),
+            };
+            drop(Running);
+            let Worker = self.clone();
+            tokio::spawn(async move { Worker.Answer(&Call.Id, &Reply).await });
             return;
         }
         // A call that is sent again while it runs is answered once.
@@ -514,6 +606,13 @@ impl Worker {
         let Refuse = |Code: &str, Message: String| {
             FolderWorkspace::Reply(Err(FolderWorkspace::Fault(Code, Message)))
         };
+        if Request
+            .Call
+            .as_ref()
+            .is_some_and(|Call| Call.Name == Remote::Kind)
+        {
+            return self.Remote(Request, Cancel).await;
+        }
         let Some(Path) = Request.Path else {
             return Refuse("Request.Invalid", "The call names no folder".into());
         };
@@ -538,6 +637,7 @@ impl Worker {
                     Preview: None,
                     Result: None,
                     Fault: None,
+                    Running: None,
                 },
                 Ok(Err(Error)) => Refuse("Workspace.Missing", Error.to_string()),
                 Err(Error) => Refuse("Tool.Join", Error.to_string()),
@@ -557,6 +657,7 @@ impl Worker {
                     Preview: Some(Preview),
                     Result: None,
                     Fault: None,
+                    Running: None,
                 },
                 Ok(Err(Fault)) => FolderWorkspace::Reply(Err(Fault)),
                 Err(Error) => Refuse("Tool.Join", Error.to_string()),
@@ -591,6 +692,87 @@ impl Worker {
             return FolderWorkspace::Reply(Err(Fault));
         }
         Reply
+    }
+    /// A remote command: its preview, or its run, once per Job.
+    async fn Remote(&self, Request: DeviceCall, Cancel: Arc<Notify>) -> DeviceReply {
+        let Refuse = |Code: &str, Message: String| {
+            FolderWorkspace::Reply(Err(FolderWorkspace::Fault(Code, Message)))
+        };
+        let Some(Call) = Request.Call else {
+            return Refuse("Request.Invalid", "The call names no tool".into());
+        };
+        if let Some(Path) = &Request.Path {
+            match AllowedInProfile(&self.State, Path) {
+                Ok(true) => {}
+                Ok(false) => {
+                    return Refuse(
+                        "Workspace.Folder",
+                        format!("The operator of this device has not allowed Sessions in {Path}"),
+                    );
+                }
+                Err(Error) => return Refuse(&Error.Code, Error.Details),
+            }
+        }
+        let Programs = match ProgramsIn(&self.State) {
+            Ok(Programs) => Programs,
+            Err(Error) => return Refuse(&Error.Code, Error.Details),
+        };
+        match Request.Kind {
+            DeviceCallKind::Prepare => {
+                let Place = Request.Path.clone().unwrap_or_else(|| "Job".into());
+                let Prepared =
+                    tokio::task::spawn_blocking(move || Remote::Prepare(&Programs, &Place, &Call))
+                        .await;
+                match Prepared {
+                    Ok(Ok(Preview)) => DeviceReply {
+                        Context: None,
+                        Preview: Some(Preview),
+                        Result: None,
+                        Fault: None,
+                        Running: None,
+                    },
+                    Ok(Err(Fault)) => FolderWorkspace::Reply(Err(Fault)),
+                    Err(Error) => Refuse("Tool.Join", Error.to_string()),
+                }
+            }
+            DeviceCallKind::Run => {
+                let Some(Preview) = Request.Preview else {
+                    return Refuse(
+                        "Tool.PreviewRequired",
+                        "A remote command requires its approved preview".into(),
+                    );
+                };
+                // The Job runs once; a repeated call is answered with its outcome.
+                match self.Ledger.Begin(&Request.Id) {
+                    Ok(Entry::Begun) => {}
+                    Ok(Entry::Known(Reply)) => return *Reply,
+                    Err(Error) => return Refuse("File.State", Error.to_string()),
+                }
+                let Root = match &Request.Path {
+                    Some(Path) => PathBuf::from(Path),
+                    None => self.State.join("jobs").join(&Request.Id),
+                };
+                let Reply = match std::fs::create_dir_all(&Root) {
+                    Ok(()) => FolderWorkspace::Reply(
+                        Remote::Run(&Programs, &Root, &Call, &Preview, async move {
+                            Cancel.notified().await
+                        })
+                        .await,
+                    ),
+                    Err(Error) => Refuse("Workspace.Missing", Error.to_string()),
+                };
+                if let Err(Error) = self.Ledger.Finish(&Request.Id, &Reply) {
+                    let mut Fault = FolderWorkspace::Fault("Tool.EffectUnknown", Error.to_string());
+                    Fault.Unknown = Some(true);
+                    return FolderWorkspace::Reply(Err(Fault));
+                }
+                Reply
+            }
+            _ => Refuse(
+                "Request.Invalid",
+                "A remote command is prepared or run".into(),
+            ),
+        }
     }
     async fn Answer(&self, Id: &str, Reply: &DeviceReply) {
         let Member = self

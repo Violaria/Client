@@ -32,6 +32,7 @@ const key = (rule: PermissionRule) =>
     rule.Arguments ?? null,
     rule.More ?? false,
     rule.Path ?? null,
+    rule.Device ?? null,
   ]);
 
 /** Rules many workspaces want, each added by one press. */

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DeviceFolder, DeviceView } from '@armillary/protocol';
+import type { DeviceFolder, DeviceProgramView, DeviceView } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { confirmAction } from '../../app/Confirm.tsx';
 import { EditorActions } from '../../app/EditorActions.tsx';
@@ -10,7 +10,7 @@ import { Failure } from '../../protocol.ts';
 import { devices } from '../folders/folders.ts';
 import { Distance } from '../inspector/parts.tsx';
 
-import { deleteDevice, deleteFolder, renameDevice, revokeDevice } from './client.ts';
+import { deleteDevice, deleteFolder, renameDevice, revokeDevice, setDevicePrograms } from './client.ts';
 import { platformName, renameProblem, shownOrder } from './names.ts';
 
 /** The devices of the signed-in principal with their folders: renaming them, and forgetting devices and folders. */
@@ -92,6 +92,17 @@ export function Devices({
       toast(t('deviceRevoked', { Name: device.Name }));
     });
   }
+  async function allow(device: DeviceView, program: DeviceProgramView, allowed: boolean) {
+    const grants = device.Programs.filter((entry) => (entry.Name === program.Name ? allowed : entry.Allowed)).map(
+      (entry) => ({ Name: entry.Name, Sha256: entry.Sha256 }),
+    );
+    await load(async () => {
+      await setDevicePrograms(api, device.Id, grants);
+      toast(
+        t(allowed ? 'deviceProgramAllowedTo' : 'deviceProgramWithdrawn', { Name: program.Name, Device: device.Name }),
+      );
+    });
+  }
   async function forgetFolder(folder: DeviceFolder) {
     const question = t('folderDeleteConfirm', { Path: folder.Path, Device: folder.Device });
     if (!(await confirmAction(question, t('folderDelete')))) return;
@@ -131,6 +142,7 @@ export function Devices({
               rename={(draft) => void rename(device, draft)}
               forget={() => void forget(device)}
               revoke={() => void revoke(device)}
+              allow={(program, allowed) => void allow(device, program, allowed)}
               forgetFolder={(folder) => void forgetFolder(folder)}
             />
           ))}
@@ -159,6 +171,7 @@ function Card({
   rename,
   forget,
   revoke,
+  allow,
   forgetFolder,
 }: {
   device: DeviceView;
@@ -173,6 +186,7 @@ function Card({
   rename: (draft: string) => void;
   forget: () => void;
   revoke: () => void;
+  allow: (program: DeviceProgramView, allowed: boolean) => void;
   forgetFolder: (folder: DeviceFolder) => void;
 }) {
   const active = device.Membership === 'Active';
@@ -186,6 +200,7 @@ function Card({
           : 'deviceOffline',
   );
   const lease = t('deviceLeaseUntil', { Time: formatDate(device.LeaseExpiresAt) });
+  const capabilities = device.Capabilities;
   return (
     <article className="device-card" data-online={device.Online} data-membership={device.Membership}>
       <header className="device-top">
@@ -250,6 +265,60 @@ function Card({
           />
         )}
       </header>
+      {(capabilities || device.Jobs > 0) && (
+        <ul className="device-specs">
+          {capabilities?.Cpus !== undefined && (
+            <li title={t('deviceCpus', { Count: capabilities.Cpus })}>
+              <Icon name="chip" />
+              {capabilities.Cpus}
+            </li>
+          )}
+          {capabilities?.MemoryBytes !== undefined && (
+            <li title={t('deviceMemory', { Size: gibibytes(capabilities.MemoryBytes) })}>
+              <Icon name="gauge" />
+              {gibibytes(capabilities.MemoryBytes)}
+            </li>
+          )}
+          {capabilities?.Gpus.map((gpu, index) => (
+            <li key={index} title={gpu.Model}>
+              <Icon name="bolt" />
+              {gpu.Model.replace(/^NVIDIA (GeForce )?/, '')}
+              {gpu.MemoryBytes !== undefined && <small>{gibibytes(gpu.MemoryBytes)}</small>}
+            </li>
+          ))}
+          {device.Jobs > 0 && (
+            <li className="device-jobs" title={t('deviceRunningJobs', { Count: device.Jobs })}>
+              <Icon name="run" />
+              {device.Jobs}
+            </li>
+          )}
+        </ul>
+      )}
+      {device.Programs.length > 0 && (
+        <ul className="device-folders device-programs">
+          {device.Programs.map((program) => (
+            <li key={program.Name}>
+              <Icon name="task" />
+              <span className="device-program-name">{program.Name}</span>
+              <code title={`${program.Path}\n${program.Sha256}`}>{program.Path}</code>
+              {program.Interpreter && (
+                <span className="device-program-kind" title={t('deviceProgramInterpreterHint')}>
+                  {t('deviceProgramInterpreter')}
+                </span>
+              )}
+              <input
+                type="checkbox"
+                role="switch"
+                checked={program.Allowed}
+                disabled={!writes}
+                title={t(program.Allowed ? 'deviceProgramAllowed' : 'deviceProgramNotAllowed')}
+                aria-label={`${t('deviceProgramAllow')} ${program.Name}`}
+                onChange={(event) => allow(program, event.target.checked)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
       {device.Folders.length > 0 && (
         <ul className="device-folders">
           {device.Folders.map((folder) => (
@@ -280,6 +349,11 @@ function Card({
       )}
     </article>
   );
+}
+
+/** A size in GiB, as devices state memory. */
+function gibibytes(bytes: number): string {
+  return `${Math.round(bytes / 1_073_741_824)} GiB`;
 }
 
 /** The name in place, as typed: Enter or leaving the field keeps it, Escape keeps the present name. */

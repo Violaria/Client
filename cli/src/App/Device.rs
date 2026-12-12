@@ -47,6 +47,81 @@ pub(super) async fn Execute(
         }));
         return Ok(());
     }
+    if Operation == DeviceOperation::AddProgram {
+        let Name = super::Arguments::Value(Arguments, "Name")?;
+        let Path = super::Arguments::Value(Arguments, "Path")?;
+        let Program = Device::Register(&Name, &Path)?;
+        if JsonMode {
+            Output::Line(json!(Program));
+        } else {
+            Output::Line(Locale.T(M::DeviceProgramRegistered {
+                Name: &Program.Name,
+                Path: &Program.Path,
+            }));
+        }
+        return Ok(());
+    }
+    if Operation == DeviceOperation::RemoveProgram {
+        let Name = super::Arguments::Value(Arguments, "Name")?;
+        if !Device::Unregister(&Name)? {
+            return Err(Failure::New("Execution.NotFound", Name));
+        }
+        Output::Line(Locale.T(M::DeviceProgramRemoved { Name: &Name }));
+        return Ok(());
+    }
+    if Operation == DeviceOperation::Programs {
+        let Programs = Device::Programs()?;
+        // Whether the Host allows each, when it can be asked.
+        let Allowed = match Client::New(Server, KeyFile).await {
+            Ok(Client) => {
+                let Id = Device::Identity(&Client).ok().flatten();
+                Device::ListDevices(&Client)
+                    .await
+                    .ok()
+                    .and_then(|List| {
+                        List.Items
+                            .into_iter()
+                            .find(|View| Some(&View.Id) == Id.as_ref())
+                    })
+                    .map(|View| View.Programs)
+            }
+            Err(_) => None,
+        };
+        if JsonMode {
+            Output::Line(json!({"Programs": Programs, "Host": Allowed}));
+            return Ok(());
+        }
+        let mut Text = Text::default();
+        for Program in &Programs {
+            let State = Allowed.as_ref().map(|Listed| {
+                Listed.iter().any(|Entry| {
+                    Entry.Name == Program.Name && Entry.Sha256 == Program.Sha256 && Entry.Allowed
+                })
+            });
+            let mut Row = vec![
+                Span(&Program.Name, Role::Strong),
+                Plain(format!("  {}", Program.Path)),
+                Dim(format!("  {:.12}", Program.Sha256)),
+            ];
+            if Program.Interpreter {
+                Row.push(Dim(format!("  {}", Locale.T(M::DeviceProgramInterpreter))));
+            }
+            match State {
+                Some(true) => Row.push(Span(
+                    format!("  {}", Locale.T(M::DeviceProgramAllowed)),
+                    Role::Good,
+                )),
+                Some(false) => Row.push(Dim(format!("  {}", Locale.T(M::DeviceProgramNotAllowed)))),
+                None => {}
+            }
+            Text.Row(Row);
+        }
+        if Programs.is_empty() {
+            Text.Row(vec![Dim(Locale.T(M::ListEmpty))]);
+        }
+        Output::Show(&Text);
+        return Ok(());
+    }
     let Client = Client::New(Server, KeyFile).await?;
     match Operation {
         DeviceOperation::Connect if Arguments.get_flag("Background") => {
@@ -96,8 +171,48 @@ pub(super) async fn Execute(
                     Span(Locale.T(State), Role),
                     Dim(format!("  {}", Device.Id)),
                 ]);
+                if let Some(Capabilities) = &Device.Capabilities {
+                    let mut Parts = vec![];
+                    if let Some(Cpus) = Capabilities.Cpus {
+                        Parts.push(Locale.T(M::DeviceCpus { Count: Cpus }));
+                    }
+                    if let Some(Memory) = Capabilities.MemoryBytes {
+                        Parts.push(Locale.T(M::DeviceMemory {
+                            Size: &Gibibytes(Memory),
+                        }));
+                    }
+                    for Gpu in &Capabilities.Gpus {
+                        Parts.push(match Gpu.MemoryBytes {
+                            Some(Memory) => format!("{} {}", Gpu.Model, Gibibytes(Memory)),
+                            None => Gpu.Model.clone(),
+                        });
+                    }
+                    if !Parts.is_empty() {
+                        Text.Row(vec![Dim(format!("  {}", Parts.join(" · ")))]);
+                    }
+                }
                 for Folder in &Device.Folders {
                     Text.Row(vec![Plain(format!("  {}", Folder.Path))]);
+                }
+                let Allowed: Vec<&str> = Device
+                    .Programs
+                    .iter()
+                    .filter(|Program| Program.Allowed)
+                    .map(|Program| Program.Name.as_str())
+                    .collect();
+                if !Allowed.is_empty() {
+                    Text.Row(vec![Dim(format!(
+                        "  {}",
+                        Locale.T(M::DeviceAllowedPrograms {
+                            Programs: &Allowed.join(", ")
+                        })
+                    ))]);
+                }
+                if Device.Jobs > 0 {
+                    Text.Row(vec![Dim(format!(
+                        "  {}",
+                        Locale.T(M::DeviceRunningJobs { Count: Device.Jobs })
+                    ))]);
                 }
             }
             if List.Items.is_empty() {
@@ -122,8 +237,16 @@ pub(super) async fn Execute(
             Output::Line(Locale.T(M::DeviceForgotten { Name: &Found.Name }));
             Ok(())
         }
-        DeviceOperation::Startup | DeviceOperation::Background => Ok(()),
+        DeviceOperation::Startup
+        | DeviceOperation::Background
+        | DeviceOperation::AddProgram
+        | DeviceOperation::RemoveProgram
+        | DeviceOperation::Programs => Ok(()),
     }
+}
+/// A size in GiB, as devices state memory.
+fn Gibibytes(Bytes: u64) -> String {
+    format!("{:.0} GiB", Bytes as f64 / 1_073_741_824.0)
 }
 /// The device a reference names: its ID, its number as `#N`, or its name.
 async fn Named(Client: &Client, Reference: &str) -> Result<DeviceView> {

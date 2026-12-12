@@ -1,3 +1,12 @@
+/* Tengwar, in the private use area of the Free Tengwar mapping, for any text and any language; under the SIL Open Font License. */
+@font-face {
+  font-family: 'Alcarin Tengwar';
+  src: url('./fonts/AlcarinTengwar.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+E000-E07F;
+  size-adjust: 115%;
+}
 :root {
   --control-radius: 8px;
   --panel-radius: 12px;
@@ -34,18 +43,23 @@
   --tint-bad: #ff7b7b1f;
   --tint-accent: #e0bb6324;
   --mono: 'JetBrains Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
-  --title:
-    'Inter', 'Segoe UI Variable Display', 'Segoe UI', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', system-ui,
-    sans-serif;
+  /* The fonts of the script the interface language is written in, after the Latin ones. */
+  --script: 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei';
+  --title: 'Alcarin Tengwar', 'Inter', 'Segoe UI Variable Display', 'Segoe UI', var(--script), system-ui, sans-serif;
 
-  font-family:
-    'Inter', 'Segoe UI Variable Text', 'Segoe UI', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', system-ui,
-    sans-serif;
+  font-family: 'Alcarin Tengwar', 'Inter', 'Segoe UI Variable Text', 'Segoe UI', var(--script), system-ui, sans-serif;
   color: var(--ink);
   background: var(--canvas);
   font-synthesis: none;
   font-weight: 400;
   line-height: 1.55;
+}
+/* Han characters take the forms of the language. */
+:root:lang(zh-Hant) {
+  --script: 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei';
+}
+:root:lang(ja) {
+  --script: 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo';
 }
 * {
   box-sizing: border-box;
@@ -10932,6 +10946,72 @@ dialog.confirm-dialog::backdrop {
 .device-folders .icon-button.danger:hover:not(:disabled) {
   background: var(--tint-bad);
   color: var(--bad);
+}
+.remote-device {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.4rem;
+  color: var(--muted);
+}
+.remote-device .icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--accent-bright);
+}
+.remote-device code {
+  color: var(--faint);
+  font-size: 0.8rem;
+}
+.device-specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.device-specs > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.device-specs .icon {
+  width: 0.85rem;
+  height: 0.85rem;
+  color: var(--faint);
+}
+.device-specs small {
+  color: var(--faint);
+}
+.device-specs > li.device-jobs {
+  background: var(--tint-run);
+  color: var(--run);
+}
+.device-specs > li.device-jobs .icon {
+  color: inherit;
+}
+.device-program-name {
+  flex: none;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.device-program-kind {
+  flex: none;
+  padding: 0.05rem 0.4rem;
+  border-radius: 6px;
+  background: var(--tint-wait);
+  color: var(--wait);
+  font-size: 0.7rem;
+}
+.device-programs input[type='checkbox'] {
+  flex: none;
 }
 .device-card.new {
   justify-items: start;

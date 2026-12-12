@@ -1,5 +1,7 @@
 # Shared terminology
 
+Each interface language adds its column to this table when its catalog is started; see [../README.md](../README.md).
+
 | Meaning | English | 简体中文 | Latina |
 | --- | --- | --- | --- |
 | Client brand | Armillary CLI | Armillary CLI | Armillary CLI |

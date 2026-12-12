@@ -62,10 +62,21 @@ fn Rule(Args: &ArgMatches) -> Result<PermissionRule> {
         More: (More && Program.is_some()).then_some(true),
         Program,
         Path: Text(Args, "Path").map(str::to_owned),
+        Device: Text(Args, "Device").map(str::to_owned),
     })
 }
-/// What a rule covers, in words.
+/// What a rule covers, in words, with the device it applies to.
 pub fn Label(Rule: &PermissionRule, Locale: &Locale) -> String {
+    let Covered = Covers(Rule, Locale);
+    match &Rule.Device {
+        Some(Device) => Locale.T(M::PermissionRuleOnDevice {
+            Rule: &Covered,
+            Device,
+        }),
+        None => Covered,
+    }
+}
+fn Covers(Rule: &PermissionRule, Locale: &Locale) -> String {
     if Rule.ReadOnly == Some(true) {
         return Locale.T(M::PermissionRuleReadOnly);
     }

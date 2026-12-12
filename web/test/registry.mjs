@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { quenyaTengwar } from '../../tools/tengwar.mjs';
 import { join } from 'node:path';
 import {
   ApiPrefix,
@@ -232,12 +233,18 @@ test('the languages are the locale directories, each with its own name and direc
     .map((entry) => entry.name)
     .sort();
   const tags = languages.map(({ tag }) => tag);
-  assert.deepEqual(tags, directories);
+  // A language written in another script by the generator is its folder's tag with that script.
+  const derived = tags.filter((tag) => !directories.includes(tag));
+  assert.deepEqual(
+    tags.filter((tag) => directories.includes(tag)),
+    directories,
+  );
+  for (const tag of derived) assert.ok(directories.includes(tag.split('-')[0]) && /-[A-Z][a-z]{3}$/.test(tag), tag);
   assert.deepEqual(Object.keys(catalogs), tags);
   assert.ok(tags.includes(defaultLanguage));
   for (const { tag, name, dir } of languages) {
     assert.equal(translator(tag)('languageName'), name);
-    assert.equal(dir, ['ar', 'he'].includes(tag.split('-')[0]) ? 'rtl' : 'ltr');
+    assert.equal(dir, ['ar', 'he', 'fa', 'ur', 'yi'].includes(tag.split('-')[0]) ? 'rtl' : 'ltr');
     assert.equal(normalize(tag), tag);
     assert.equal(normalize(tag.toUpperCase()), tag);
     assert.equal(normalize(tag.replaceAll('-', '_')), tag);
@@ -276,4 +283,18 @@ test('a browser language selects the same tag, then the same script, then the sa
   assert.equal(normalize('en-GB'), 'en');
   assert.equal(normalize('lab'), 'en');
   assert.equal(normalize('xx-XX'), 'en');
+});
+
+test('Quenya in the Latin alphabet is written in tengwar of the classical mode', () => {
+  const codes = (text) => [...text].map((letter) => letter.codePointAt(0).toString(16)).join(' ');
+  // Elen: a short carrier with the acute, lambe with the acute, númen.
+  assert.equal(codes(quenyaTengwar('Elen')), 'e02e e046 e022 e046 e010');
+  // Long vowels sit on the long carrier; a doubled consonant takes the bar below.
+  assert.equal(codes(quenyaTengwar('síla lúmenn')), 'e024 e02c e044 e022 e040 20 e022 e02c e04c e011 e046 e010 e051');
+  // Quesse with the acute, númen with two dots below, the a above.
+  assert.equal(codes(quenyaTengwar('Quenya')), 'e003 e046 e010 e043 e040');
+  // R before a vowel is rómen, otherwise óre; a silme carrying a vowel is turned over.
+  assert.equal(codes(quenyaTengwar('aure hrísë')), 'e02b e040 e020 e046 20 e028 e020 e02c e044 e025 e046');
+  // Names, words in capitals, digits and punctuation stay as written.
+  assert.equal(quenyaTengwar('Armillary CLI 3 · JSON'), 'Armillary CLI 3 · JSON');
 });

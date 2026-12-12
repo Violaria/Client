@@ -2,6 +2,7 @@
 pub mod ClientSettings;
 pub mod CompactionWindow;
 pub mod Device;
+pub mod DeviceCapabilities;
 pub mod Durable;
 pub mod EditorBridge;
 pub mod Languages;

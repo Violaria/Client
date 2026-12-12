@@ -4,6 +4,14 @@ import type { Api } from '../../api.ts';
 import { ResearchEvidence } from '../research/Evidence.tsx';
 import { FileChange, FileReceipt } from './FileChange.tsx';
 import { quoted } from '../permissions/client.ts';
+import { Icon } from '../../app/Menu.tsx';
+
+/** What an approved remote command holds: the device that runs it, its folder and the command. */
+type RemotePlan = { Device: { Id: string; Number: number; Name: string }; Folder?: string; Preview: ToolPreview };
+function remotePlan(value: unknown): RemotePlan | undefined {
+  const plan = value as Partial<RemotePlan> | undefined;
+  return plan?.Device && plan.Preview?.Kind === 'Command' ? (plan as RemotePlan) : undefined;
+}
 
 /** The command as one would type it; a script given to a shell stands alone. */
 function commandLine(program: string, words: readonly string[]) {
@@ -70,6 +78,21 @@ export function ToolPreviewView({ preview, t }: { preview: ToolPreview; t: Trans
       </section>
     );
   if (preview.Kind === 'FileChange') return <FileChange preview={preview} t={t} />;
+  if (preview.Kind === 'Job' && preview.Job.Kind === 'RemoteCommand') {
+    const remote = remotePlan(preview.Job.Prepared);
+    if (remote)
+      return (
+        <section className="job-preview remote-command">
+          <p className="remote-device">
+            <Icon name="device" />
+            <strong>#{remote.Device.Number}</strong>
+            <span>{remote.Device.Name}</span>
+            {remote.Folder && <code>{remote.Folder}</code>}
+          </p>
+          <ToolPreviewView preview={remote.Preview} t={t} />
+        </section>
+      );
+  }
   if (preview.Kind === 'Job')
     return (
       <section className="job-preview">
