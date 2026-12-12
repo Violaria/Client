@@ -42,7 +42,7 @@ export function Overview({
   const [instructions, setInstructions] = useState('');
   const compacts = supports(api, 'ContextCompaction') && !!config.Recipe.Compaction && session.State === 'Active';
   const lineage = config.Lineage;
-  const remembers = !!snapshot.MemoryContext || !!snapshot.SourceMemoryContext;
+  const remembers = !!snapshot.SourceMemoryContext;
   const prompts = frozenPrompts(config).length;
   return (
     <div className="inspector-overview">

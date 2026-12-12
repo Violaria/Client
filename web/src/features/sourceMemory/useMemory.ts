@@ -1,17 +1,18 @@
 import { randomId } from '../../id.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
-  MemoryArchiveDefinition,
   MemoryArchiveAccess,
-  MemorySourceList,
-  MemorySourceVersion,
-  MemorySourceReadResult,
-  MemorySourceDocument,
+  MemoryArchiveDefinition,
   MemoryCaptureList,
+  MemoryEntryResult,
   MemoryGenerationList,
-  MemoryQueryView,
   MemoryQueryPage,
+  MemoryQueryView,
+  MemorySourceDocument,
+  MemorySourceList,
+  MemorySourceReadResult,
   MemorySourceRef,
+  MemorySourceVersion,
   SessionView,
 } from '@armillary/protocol';
 import { supports } from '../../api.ts';
@@ -402,6 +403,23 @@ export function useArchive({ client, access, archive, report }: ArchiveProps) {
       return false;
     }
   }
+  /** Writes a memory entry, replacing `replaces` when given; the written entry, or null when it failed. */
+  async function writeEntry(content: string, replaces?: MemorySourceRef) {
+    try {
+      const result = (await mutate('Entries/Write', {
+        OperationId: randomId(),
+        Entry: {
+          Content: content,
+          ...(replaces && { Replaces: { Entry: replaces.SourceId, ExpectedRevision: replaces.Revision } }),
+        },
+      })) as MemoryEntryResult;
+      await inventory();
+      return result.Entry;
+    } catch (error) {
+      report(error);
+      return null;
+    }
+  }
   async function remove(deleteSource: MemorySourceVersion) {
     try {
       await mutate('Sources/Delete', {
@@ -473,6 +491,7 @@ export function useArchive({ client, access, archive, report }: ArchiveProps) {
     retry,
     read,
     importText,
+    writeEntry,
     remove,
     build,
     advancedCall,

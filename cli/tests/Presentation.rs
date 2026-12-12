@@ -269,7 +269,6 @@ fn EventPayloadsAndSnapshotMembersOfAnotherShapeAreFaultsAndAbsentOnesAreNothing
         Context::Format,
         Context::Compaction,
         Context::Automatic,
-        Context::Memory,
         SourceMemory::Context,
     ] {
         assert_eq!(Decode(&Value::Null, &Locale).unwrap(), None);

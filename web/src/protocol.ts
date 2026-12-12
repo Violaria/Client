@@ -13,7 +13,6 @@ import type {
   ContextCompaction,
   AutomaticCompactionState,
   TaskMemo,
-  MemoryContext,
   SessionSnapshot,
   SessionSettings,
   SourceMemoryContext,
@@ -52,7 +51,6 @@ export function validate(name: string, value: unknown): void {
 }
 export interface Snapshot {
   SourceMemoryContext?: SourceMemoryContext;
-  MemoryContext?: MemoryContext;
   Session: SessionView;
   Cursor: string;
   Messages: Message[];
@@ -139,13 +137,6 @@ function validateSnapshotContext(snapshot: Snapshot): void {
     }
   }
   if (snapshot.TaskMemo !== undefined) validate('TaskMemo', snapshot.TaskMemo);
-  const memory = snapshot.MemoryContext;
-  if (memory !== undefined) {
-    validate('MemoryContext', memory);
-    if (memory.SessionId !== owner || !ownsRun(memory.RunId)) {
-      throw new Failure('Protocol.Identity', 'Memory context belongs to another Session or Run');
-    }
-  }
   const source = snapshot.SourceMemoryContext;
   if (source !== undefined) {
     validate('SourceMemoryContext', source);

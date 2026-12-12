@@ -8,6 +8,7 @@ mod Device;
 mod Dispatch;
 mod Help;
 mod Identity;
+mod Shell;
 pub use ArmillaryClient::Observation;
 pub(crate) mod Observe;
 mod Remote;

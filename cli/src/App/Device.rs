@@ -10,10 +10,11 @@ use crate::{
     Present::{Dim, Plain, Role, Span, Text},
     Transport::{Client, Failure, Result},
 };
-use ArmillaryProtocol::{DeviceMembership, DeviceView};
+use ArmillaryProtocol::{DeviceMembership, DeviceView, TransferMode, TransferState};
 use clap::ArgMatches;
 use serde_json::json;
 use std::{io::IsTerminal, path::Path};
+use unicode_width::UnicodeWidthStr;
 
 pub(super) async fn Execute(
     Operation: DeviceOperation,
@@ -34,6 +35,16 @@ pub(super) async fn Execute(
             M::DeviceBackgroundOn
         } else {
             M::DeviceBackgroundOff
+        }));
+        return Ok(());
+    }
+    if Operation == DeviceOperation::ShellAccess {
+        let On = super::Arguments::Value(Arguments, "State")? == "On";
+        Device::SetShellAccess(On)?;
+        Output::Line(Locale.T(if On {
+            M::DeviceShellAccessOn
+        } else {
+            M::DeviceShellAccessOff
         }));
         return Ok(());
     }
@@ -67,6 +78,85 @@ pub(super) async fn Execute(
             return Err(Failure::New("Execution.NotFound", Name));
         }
         Output::Line(Locale.T(M::DeviceProgramRemoved { Name: &Name }));
+        return Ok(());
+    }
+    if Operation == DeviceOperation::TransferPort {
+        if let Some(Given) = Arguments.get_one::<String>("Port") {
+            let Port = Given
+                .trim()
+                .parse::<u16>()
+                .map_err(|_| Failure::New("Request.Invalid", format!("{Given} is not a port")))?;
+            Device::SetTransferPort(Some(Port))?;
+        }
+        let (Port, _) = Device::Reachable()?;
+        if JsonMode {
+            Output::Line(json!({"TransferPort": Port}));
+        } else {
+            Output::Line(match Port {
+                Some(Port) => Locale.T(M::DeviceTransferPortSet {
+                    Port: &Port.to_string(),
+                }),
+                None => Locale.T(M::DeviceTransferPortAny),
+            });
+        }
+        return Ok(());
+    }
+    if Operation == DeviceOperation::AddAddress {
+        let Address = Device::RegisterAddress(super::Arguments::Value(Arguments, "Address")?)?;
+        if JsonMode {
+            Output::Line(json!({"Address": Address}));
+        } else {
+            Output::Line(Locale.T(M::DeviceAddressRegistered { Address: &Address }));
+        }
+        return Ok(());
+    }
+    if Operation == DeviceOperation::RemoveAddress {
+        let Address = super::Arguments::Value(Arguments, "Address")?;
+        if !Device::UnregisterAddress(Address)? {
+            return Err(Failure::New(
+                "Request.Invalid",
+                Locale.T(M::DeviceAddressMissing { Address }),
+            ));
+        }
+        Output::Line(Locale.T(M::DeviceAddressRemoved { Address }));
+        return Ok(());
+    }
+    if Operation == DeviceOperation::Addresses {
+        let (Port, Registered) = Device::Reachable()?;
+        let Interfaces: Vec<String> = ArmillaryClient::DeviceTransfers::Interfaces()
+            .into_iter()
+            .map(|Address| Address.to_string())
+            .collect();
+        if JsonMode {
+            Output::Line(json!({
+                "TransferPort": Port,
+                "Interfaces": Interfaces,
+                "Addresses": Registered,
+            }));
+            return Ok(());
+        }
+        let mut Text = Text::default();
+        Text.Row(vec![Dim(match Port {
+            Some(Port) => Locale.T(M::DeviceTransferPortSet {
+                Port: &Port.to_string(),
+            }),
+            None => Locale.T(M::DeviceTransferPortAny),
+        })]);
+        let Interface = Locale.T(M::DeviceAddressInterface);
+        let Kept = Locale.T(M::DeviceAddressRegisteredKind);
+        for Address in &Interfaces {
+            Text.Row(vec![
+                Plain(format!("  {Address}")),
+                Dim(format!("  {Interface}")),
+            ]);
+        }
+        for Address in &Registered {
+            Text.Row(vec![
+                Span(format!("  {Address}"), Role::Strong),
+                Dim(format!("  {Kept}")),
+            ]);
+        }
+        Output::Show(&Text);
         return Ok(());
     }
     if Operation == DeviceOperation::Programs {
@@ -123,7 +213,22 @@ pub(super) async fn Execute(
         return Ok(());
     }
     let Client = Client::New(Server, KeyFile).await?;
+    let Given = |Key: &str| Arguments.get_one::<String>(Key).map(String::as_str);
     match Operation {
+        DeviceOperation::Shell => {
+            super::Shell::Open(
+                &Client,
+                Locale,
+                Given("Device"),
+                Given("Cwd"),
+                Given("Program"),
+                Given("Attach"),
+            )
+            .await
+        }
+        DeviceOperation::Shells => {
+            super::Shell::List(&Client, Locale, Given("Device"), JsonMode).await
+        }
         DeviceOperation::Connect if Arguments.get_flag("Background") => {
             KeepConnected(Client, Server, KeyFile).await
         }
@@ -172,23 +277,42 @@ pub(super) async fn Execute(
                     Dim(format!("  {}", Device.Id)),
                 ]);
                 if let Some(Capabilities) = &Device.Capabilities {
-                    let mut Parts = vec![];
+                    // Hardware as a table: names in one column, amounts in another.
+                    let mut Specs: Vec<(String, String)> = vec![];
                     if let Some(Cpus) = Capabilities.Cpus {
-                        Parts.push(Locale.T(M::DeviceCpus { Count: Cpus }));
+                        Specs.push((
+                            Locale.T(M::DeviceSpecCpu),
+                            Locale.T(M::DeviceSpecThreads { Count: Cpus }),
+                        ));
                     }
                     if let Some(Memory) = Capabilities.MemoryBytes {
-                        Parts.push(Locale.T(M::DeviceMemory {
-                            Size: &Gibibytes(Memory),
-                        }));
+                        Specs.push((Locale.T(M::DeviceSpecMemory), Gibibytes(Memory)));
                     }
                     for Gpu in &Capabilities.Gpus {
-                        Parts.push(match Gpu.MemoryBytes {
-                            Some(Memory) => format!("{} {}", Gpu.Model, Gibibytes(Memory)),
-                            None => Gpu.Model.clone(),
-                        });
+                        let Model = Gpu.Model.trim_start_matches("NVIDIA ");
+                        Specs.push((
+                            Model.trim_start_matches("GeForce ").to_owned(),
+                            Gpu.MemoryBytes.map(Gibibytes).unwrap_or_default(),
+                        ));
                     }
-                    if !Parts.is_empty() {
-                        Text.Row(vec![Dim(format!("  {}", Parts.join(" · ")))]);
+                    let Names = Specs
+                        .iter()
+                        .map(|(Name, _)| Name.width())
+                        .max()
+                        .unwrap_or(0);
+                    let Amounts = Specs
+                        .iter()
+                        .map(|(_, Amount)| Amount.width())
+                        .max()
+                        .unwrap_or(0);
+                    for (Name, Amount) in &Specs {
+                        Text.Row(vec![
+                            Plain(format!("  {Name}{}", " ".repeat(Names - Name.width()))),
+                            Dim(format!(
+                                "  {}{Amount}",
+                                " ".repeat(Amounts - Amount.width())
+                            )),
+                        ]);
                     }
                 }
                 for Folder in &Device.Folders {
@@ -221,6 +345,60 @@ pub(super) async fn Execute(
             Output::Show(&Text);
             Ok(())
         }
+        DeviceOperation::Transfers => {
+            let List = Device::ListTransfers(&Client).await?;
+            if JsonMode {
+                Output::Line(json!(List));
+                return Ok(());
+            }
+            let mut Text = Text::default();
+            for Transfer in &List.Items {
+                let (State, Role) = match Transfer.State {
+                    TransferState::Running => (M::TransferStateRunning, Role::Warn),
+                    TransferState::Completed => (M::TransferStateCompleted, Role::Good),
+                    TransferState::Failed => (M::TransferStateFailed, Role::Bad),
+                    TransferState::Cancelled => (M::TransferStateCancelled, Role::Dim),
+                    TransferState::Expired => (M::TransferStateExpired, Role::Bad),
+                };
+                let Mode = match (&Transfer.Mode, &Transfer.Endpoint) {
+                    (TransferMode::Direct, Some(Endpoint)) => {
+                        Locale.T(M::TransferDirect { Endpoint })
+                    }
+                    (TransferMode::Direct, None) if Transfer.State == TransferState::Running => {
+                        Locale.T(M::TransferDirectTrying)
+                    }
+                    (TransferMode::Direct, None) => Locale.T(M::TransferDirectPlain),
+                    (TransferMode::Relay, _) => Locale.T(M::TransferRelay),
+                    (TransferMode::Bridge, _) => Locale.T(M::TransferBridge),
+                };
+                Text.Row(vec![
+                    Span(Locale.T(State), Role),
+                    Dim(format!(
+                        "  {}  {}",
+                        Locale.T(M::TransferProgress {
+                            Done: &Size(Transfer.DeliveredBytes),
+                            Total: &Size(Transfer.Bytes),
+                        }),
+                        Mode
+                    )),
+                    Dim(format!("  {}", Transfer.Id)),
+                ]);
+                Text.Row(vec![Plain(format!(
+                    "  #{} {}:{}  →  #{} {}:{}",
+                    Transfer.From.Number,
+                    Transfer.From.Name,
+                    Transfer.From.Path,
+                    Transfer.To.Number,
+                    Transfer.To.Name,
+                    Transfer.To.Path
+                ))]);
+            }
+            if List.Items.is_empty() {
+                Text.Row(vec![Dim(Locale.T(M::ListEmpty))]);
+            }
+            Output::Show(&Text);
+            Ok(())
+        }
         DeviceOperation::Rename => {
             let Name = super::Arguments::Value(Arguments, "Name")?;
             let View = Device::Rename(&Client, &Name).await?;
@@ -241,7 +419,27 @@ pub(super) async fn Execute(
         | DeviceOperation::Background
         | DeviceOperation::AddProgram
         | DeviceOperation::RemoveProgram
-        | DeviceOperation::Programs => Ok(()),
+        | DeviceOperation::Programs
+        | DeviceOperation::TransferPort
+        | DeviceOperation::AddAddress
+        | DeviceOperation::RemoveAddress
+        | DeviceOperation::Addresses
+        | DeviceOperation::ShellAccess => Ok(()),
+    }
+}
+/// A size in the largest binary unit it reaches.
+fn Size(Bytes: u64) -> String {
+    let Units = ["B", "KiB", "MiB", "GiB", "TiB"];
+    let mut Value = Bytes as f64;
+    let mut Unit = 0;
+    while Value >= 1024.0 && Unit + 1 < Units.len() {
+        Value /= 1024.0;
+        Unit += 1;
+    }
+    if Unit == 0 {
+        format!("{Bytes} B")
+    } else {
+        format!("{Value:.1} {}", Units[Unit])
     }
 }
 /// A size in GiB, as devices state memory.

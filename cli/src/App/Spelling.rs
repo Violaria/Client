@@ -15,6 +15,7 @@ const TerminalCommands: &[(&str, &[&str])] = &[
     ("/instructions", &["Append", "Clear", "Replace"]),
     ("/language", &["Set"]),
     ("/mcp", &["List", "Probe"]),
+    ("/messages", &["Hold", "Off", "Wake"]),
     ("/permissions", &["Remove"]),
     (
         "/plugin",

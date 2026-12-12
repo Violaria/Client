@@ -3,19 +3,18 @@ import type { MemorySourceActor, MemorySourceKind, MemorySourceVersion } from '@
 import type { IconName } from '../../app/Menu.tsx';
 
 /** The sources shown: all, what was said, what tools returned, or texts. */
-export const shelves = ['All', 'Messages', 'Tools', 'Documents'] as const;
+export const shelves = ['Entries', 'Documents', 'Records'] as const;
 export type Shelf = (typeof shelves)[number];
 
+/** Memory entries, imported texts, and records collected from Sessions. */
 export function onShelf(shelf: Shelf, kind: MemorySourceKind): boolean {
   switch (shelf) {
-    case 'All':
-      return true;
-    case 'Messages':
-      return kind === 'Message';
-    case 'Tools':
-      return kind === 'ToolResult';
+    case 'Entries':
+      return kind === 'CuratedNote';
     case 'Documents':
-      return kind === 'Document' || kind === 'CuratedNote';
+      return kind === 'Document';
+    case 'Records':
+      return kind === 'Message' || kind === 'ToolResult';
   }
 }
 export function sourceIcon({
@@ -38,7 +37,7 @@ export function sourceIcon({
 }
 /** What a source is called where its text does not say: a text by its own name, else the record it was taken from. */
 export function sourceName({ Source: source, Provenance: provenance }: MemorySourceVersion): string {
-  return provenance.Kind === 'Document' || provenance.Kind === 'CuratedNote' ? source.SourceId : '';
+  return provenance.Kind === 'Document' ? source.SourceId : '';
 }
 
 export interface ToolCall {

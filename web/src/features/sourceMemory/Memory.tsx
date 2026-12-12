@@ -34,10 +34,9 @@ import { useMemory, useArchive } from './useMemory.ts';
 import type { MemoryProps, ArchiveProps } from './useMemory.ts';
 
 const shelfNames = {
-  All: 'gatewayUsageAll',
-  Messages: 'groupConversation',
-  Tools: 'columnTool',
+  Entries: 'memoryEntries',
   Documents: 'mapToolsFiles',
+  Records: 'memoryRecords',
 } as const satisfies Record<Shelf, string>;
 
 /** What the Host remembers: what was said in Sessions, what tools returned, and the texts imported. */
@@ -387,6 +386,7 @@ function Reader({
   openSession,
   back,
   removed,
+  revise,
 }: {
   part: Part;
   source: MemorySourceRef;
@@ -394,6 +394,7 @@ function Reader({
   openSession: ArchiveProps['openSession'];
   back: () => void;
   removed: () => void;
+  revise: (content: string) => void;
 }) {
   const { t, archive } = part;
   const original = useOriginal(part, source);
@@ -401,8 +402,14 @@ function Reader({
   const kind = version?.Provenance.Kind;
   const call = kind === 'ToolResult' && original ? toolCall(original.Content) : undefined;
   const told = kind === 'Message' && original ? notice(original.Content) : undefined;
-  const session = sessions.find(({ Id: id }) => id === version?.Provenance.SessionId);
+  // The source list carries every later collection of the same text.
+  const listed = archive.sources?.items.find((item) => item.Source.SourceId === source.SourceId);
+  const provenances = version ? [version.Provenance, ...(listed?.LaterProvenances ?? [])] : [];
+  const spokenIn = [...new Set(provenances.map((provenance) => provenance.SessionId))]
+    .map((id) => sessions.find(({ Id }) => Id === id))
+    .filter((found) => !!found);
   const name =
+    (kind === 'CuratedNote' && t('memoryEntry')) ||
     call?.name ||
     (told && noticeName(t, told)) ||
     (version &&
@@ -424,6 +431,18 @@ function Reader({
           <Icon name={glance(t, { Kind: kind, Actor: version.Actor }, original.Content).icon} />
         )}
         <h2>{name}</h2>
+        {version && kind === 'CuratedNote' && original && (
+          <button
+            type="button"
+            className="icon-button"
+            disabled={archive.disabled}
+            aria-label={t('memoryEntryEdit')}
+            title={t('memoryEntryEdit')}
+            onClick={() => revise(original.Content)}
+          >
+            <Icon name="write" />
+          </button>
+        )}
         {version && (
           <button
             type="button"
@@ -461,13 +480,16 @@ function Reader({
         )}
         {version && (
           <footer>
-            {session && (
+            {spokenIn.length > 0 && (
               <Group>
-                <OpenRow
-                  icon="text"
-                  title={session.Name || t('recallOpenSession')}
-                  open={() => openSession(session.Id)}
-                />
+                {spokenIn.map((session) => (
+                  <OpenRow
+                    key={session.Id}
+                    icon="text"
+                    title={session.Name || t('recallOpenSession')}
+                    open={() => openSession(session.Id)}
+                  />
+                ))}
               </Group>
             )}
             <Fold label={t('recallDetails')}>
@@ -582,6 +604,49 @@ function Hits({ part, chosen, open }: { part: Part; chosen?: string; open: (sour
   );
 }
 
+/** Writes one memory entry, or a corrected one in place of `replaces`. */
+function EntryEditor({
+  t,
+  archive,
+  initial,
+  replaces,
+  close,
+}: Part & { initial: string; replaces?: MemorySourceRef; close: (written?: MemorySourceRef) => void }) {
+  const [text, setText] = useState(initial);
+  const content = text.trim();
+  const bytes = new TextEncoder().encode(content).length;
+  return (
+    <>
+      <label>
+        {t('memoryEntry')}
+        <textarea
+          value={text}
+          rows={6}
+          autoFocus
+          onChange={(event) => setText(event.target.value)}
+          disabled={archive.disabled}
+        />
+      </label>
+      <p className="muted" data-failed={bytes > 2048 || undefined}>
+        {bytes.toLocaleString()} / 2,048 B
+      </p>
+      <footer>
+        <button type="button" className="quiet" onClick={() => close()}>
+          {t('confirmCancel')}
+        </button>
+        <button
+          type="button"
+          className="primary"
+          disabled={archive.disabled || !content || bytes > 2048 || content === initial.trim()}
+          onClick={() => void archive.writeEntry(content, replaces).then((written) => written && close(written))}
+        >
+          {t('save')}
+        </button>
+      </footer>
+    </>
+  );
+}
+
 /** Imports a text as a source. */
 function Import({ t, archive, close }: Part & { close: () => void }) {
   const { sourceId, setSourceId, text, setText, disabled, importText, file } = archive;
@@ -656,10 +721,12 @@ function Archive({ choices, ...props }: ArchiveProps & { choices: ReactNode }) {
   const archive = useArchive(props);
   const { busy, pending, retry, receipt, mutate, disabled, sources, more, queryState, page } = archive;
   const part: Part = { t, report, archive };
-  const [shelf, setShelf] = useState<Shelf>('All');
+  const [shelf, setShelf] = useState<Shelf>('Entries');
   const [opened, setOpened] = useState<MemorySourceRef>();
   const [dialog, setDialog] = useState<'import' | 'transfer' | 'advanced'>();
+  const [entry, setEntry] = useState<{ initial: string; replaces?: MemorySourceRef }>();
   const close = () => setDialog(undefined);
+  const adds = shelf === 'Entries' ? t('memoryEntryNew') : t('sourceMemoryImport');
   useEffect(() => {
     if (receipt !== null)
       toast(t('operationCompleted'), 'good', {
@@ -686,9 +753,9 @@ function Archive({ choices, ...props }: ArchiveProps & { choices: ReactNode }) {
           type="button"
           className="icon-button"
           disabled={disabled}
-          aria-label={t('sourceMemoryImport')}
-          title={t('sourceMemoryImport')}
-          onClick={() => setDialog('import')}
+          aria-label={adds}
+          title={adds}
+          onClick={() => (shelf === 'Entries' ? setEntry({ initial: '' }) : setDialog('import'))}
         >
           <Icon name="plus" />
         </button>
@@ -755,11 +822,30 @@ function Archive({ choices, ...props }: ArchiveProps & { choices: ReactNode }) {
             openSession={openSession}
             back={() => setOpened(undefined)}
             removed={() => setOpened(undefined)}
+            revise={(content) => setEntry({ initial: content, replaces: opened })}
           />
         ) : (
           <Nothing>{t('recallPick')}</Nothing>
         )}
       </div>
+      <Modal
+        open={!!entry}
+        close={() => setEntry(undefined)}
+        title={entry?.replaces ? t('memoryEntryEdit') : t('memoryEntryNew')}
+        t={t}
+      >
+        {entry && (
+          <EntryEditor
+            {...part}
+            initial={entry.initial}
+            replaces={entry.replaces}
+            close={(written) => {
+              setEntry(undefined);
+              if (written) setOpened(written);
+            }}
+          />
+        )}
+      </Modal>
       <Modal open={dialog === 'import'} close={close} title={t('sourceMemoryImport')} t={t}>
         <Import {...part} close={close} />
       </Modal>

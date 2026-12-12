@@ -1,4 +1,9 @@
-import { approvalModeName, setApprovalMode } from '../features/conversation/approvalMode.ts';
+import {
+  approvalModeName,
+  messageModeName,
+  setApprovalMode,
+  setMessageMode,
+} from '../features/conversation/approvalMode.ts';
 import { FolderBar, useOnline } from '../features/folders/FolderBar.tsx';
 import { Icon, Menu } from './Menu.tsx';
 import { Boundary } from './Boundary.tsx';
@@ -44,7 +49,7 @@ import { useTabs } from '../features/workbench/hooks.ts';
 import { useNarrowDesk } from './SessionIndex.tsx';
 import { SessionLabels } from './SessionLabels.tsx';
 import { conversationTitle } from './sessionTitle.ts';
-import type { ApprovalMode, AttentionItem } from '@armillary/protocol';
+import type { ApprovalMode, AttentionItem, SessionMessageMode } from '@armillary/protocol';
 import { Select } from './Select.tsx';
 import { Inspector, type InspectorHandle } from '../features/inspector/Inspector.tsx';
 import { StateTag } from '../features/inspector/parts.tsx';
@@ -160,6 +165,13 @@ function SessionHeader({
     void app.action(async () => {
       await setApprovalMode(api, session.Id, mode);
     });
+  const messages = session.Messages ?? 'Wake';
+  const setsMessages = supports(api, 'SessionMessages') && api.holds('Sessions:Write') && session.State !== 'Closed';
+  const setMessages = (mode: SessionMessageMode) =>
+    void app.action(async () => {
+      await setMessageMode(api, session.Id, mode);
+      await app.loadSnapshot(session.Id);
+    });
   return (
     <div className="session-header">
       <h1>{name}</h1>
@@ -181,6 +193,19 @@ function SessionHeader({
           </button>
         ) : (
           <span className="approval-mode on">{t(approvalModeName[mode])}</span>
+        ))}
+      {messages !== 'Wake' &&
+        (setsMessages ? (
+          <button
+            className="approval-mode on"
+            title={t('sessionMessagesWakeHint')}
+            disabled={app.busy}
+            onClick={() => setMessages('Wake')}
+          >
+            {t(messageModeName[messages])}
+          </button>
+        ) : (
+          <span className="approval-mode on">{t(messageModeName[messages])}</span>
         ))}
       <Menu
         icon="more"
@@ -205,6 +230,18 @@ function SessionHeader({
               <button title={t('approvalModePlanOn')} disabled={app.busy} onClick={() => setMode('Plan')}>
                 {t('approvalModePlan')}
               </button>
+            )}
+            {setsMessages && (
+              <>
+                <hr />
+                {(['Wake', 'Hold', 'Off'] as const)
+                  .filter((mode) => mode !== messages)
+                  .map((mode) => (
+                    <button key={mode} disabled={app.busy} onClick={() => setMessages(mode)}>
+                      {t(messageModeName[mode])}
+                    </button>
+                  ))}
+              </>
             )}
             {api.holds('Sessions:Write') && session.State !== 'Closed' && (
               <>

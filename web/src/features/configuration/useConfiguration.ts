@@ -9,6 +9,7 @@ import { candidateBase, messageCandidate, trialJob, workflowTrialPreview } from 
 import { Failure, conflicted, validate, validateSnapshot } from '../../protocol.ts';
 import { configTypes } from '../../configSchemas.ts';
 import { capabilities } from '../research/client.ts';
+import { devices as listDevices } from '../folders/folders.ts';
 import { Drafts, Editors, draftKey, revisionIdentity, object, parse, materialize, savedBody } from './editor.ts';
 import type { Kind, Data, Path, Buffer, Draft, Position } from './editor.ts';
 import { base, initialConfig, configurationIssues } from './schema.ts';
@@ -27,7 +28,6 @@ export const kindLabels = {
   RecipeFamilies: 'recipeFamilies',
   Prompts: 'prompt',
   Skills: 'skill',
-  MemorySpaces: 'memorySpaces',
   MemoryArchives: 'sourceMemoryArchives',
   Workflows: 'workflow',
   Capabilities: 'capability',
@@ -89,10 +89,11 @@ export function useConfiguration(
   }, [initialized, report]);
   const load = useCallback(async () => {
     const request = ++sequence.current;
-    const [drivers, nodes, research, ...lists] = await Promise.all([
+    const [drivers, nodes, research, devices, ...lists] = await Promise.all([
       api.request(route('ListDrivers')),
       supports(api, 'WorkflowComposition') ? api.request(route('ListWorkflowNodes')) : { items: [] },
       supports(api, 'ResearchProviders') ? capabilities(api) : null,
+      listDevices(api).catch(() => []),
       ...kinds.map((kind) => {
         const feature = kindFeatures[kind];
         return feature && !supports(api, feature) ? [] : api.request(route('ListConfig', { Kind: kind }));
@@ -124,6 +125,7 @@ export function useConfiguration(
         configs,
         research,
         routes,
+        devices,
       });
   }, [api]);
   useEffect(() => {

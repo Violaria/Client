@@ -64,6 +64,17 @@ struct DeviceProfile {
     /// on the Host.
     #[serde(default, rename = "Programs")]
     Programs: Vec<DeviceProgram>,
+    /// The port on which this device accepts direct transfers; any port
+    /// when absent.
+    #[serde(default, rename = "TransferPort")]
+    TransferPort: Option<u16>,
+    /// Addresses with ports at which other devices reach this one besides
+    /// its interfaces, such as a port its router forwards or FRP maps.
+    #[serde(default, rename = "Addresses")]
+    Addresses: Vec<String>,
+    /// Whether Sessions and the operator may open shells on this device.
+    #[serde(default, rename = "ShellAccess")]
+    ShellAccess: bool,
 }
 /// Serialize first registration and allowlist updates across CLI and desktop processes.
 fn WithProfile<T>(
@@ -93,6 +104,9 @@ fn WithProfile<T>(
                 Hosts: BTreeMap::new(),
                 Folders: Vec::new(),
                 Programs: Vec::new(),
+                TransferPort: None,
+                Addresses: Vec::new(),
+                ShellAccess: false,
             },
             true,
         ),
@@ -173,12 +187,84 @@ pub fn Unregister(Name: &str) -> Result<bool> {
         (Removed, Removed)
     })
 }
+/// How other devices reach this one directly: the port it accepts
+/// transfers on, any when absent, and the addresses its operator registered.
+pub fn Reachable() -> Result<(Option<u16>, Vec<String>)> {
+    WithProfile(&StateHome()?, |Record| {
+        ((Record.TransferPort, Record.Addresses.clone()), false)
+    })
+}
+/// Fixes the port on which this device accepts direct transfers; `None`
+/// lets it take any.
+/// Whether this device allows shells.
+pub fn ShellAccess() -> Result<bool> {
+    WithProfile(&StateHome()?, |Record| (Record.ShellAccess, false))
+}
+/// Allows or forbids shells on this device; the background connection ends
+/// the shells it holds at its next look.
+pub fn SetShellAccess(Allowed: bool) -> Result<()> {
+    WithProfile(&StateHome()?, |Record| {
+        Record.ShellAccess = Allowed;
+        ((), true)
+    })
+}
+pub fn SetTransferPort(Port: Option<u16>) -> Result<()> {
+    WithProfile(&StateHome()?, |Record| {
+        Record.TransferPort = Port.filter(|Port| *Port != 0);
+        ((), true)
+    })
+}
+/// An address with a port, as other devices dial it: `host:port` or
+/// `[v6]:port`.
+fn Dialed(Address: &str) -> Option<String> {
+    let Address = Address.trim();
+    if let Ok(Socket) = Address.parse::<std::net::SocketAddr>() {
+        return Some(Socket.to_string());
+    }
+    let (Host, Port) = Address.rsplit_once(':')?;
+    let Valid = !Host.is_empty()
+        && Host.len() <= 253
+        && Host
+            .chars()
+            .all(|Each| Each.is_ascii_alphanumeric() || Each == '.' || Each == '-')
+        && Port.parse::<u16>().is_ok_and(|Port| Port != 0);
+    Valid.then(|| format!("{}:{Port}", Host.to_ascii_lowercase()))
+}
+/// Registers an address with a port at which other devices reach this one,
+/// such as a port its router forwards or FRP maps.
+pub fn RegisterAddress(Address: &str) -> Result<String> {
+    let Dialed = Dialed(Address).ok_or_else(|| {
+        Failure::New(
+            "Request.Invalid",
+            format!("{Address} is not an address with a port"),
+        )
+    })?;
+    WithProfile(&StateHome()?, |Record| {
+        if !Record.Addresses.contains(&Dialed) {
+            Record.Addresses.push(Dialed.clone());
+        }
+        ((), true)
+    })?;
+    Ok(Dialed)
+}
+/// Removes a registered address; whether there was one.
+pub fn UnregisterAddress(Address: &str) -> Result<bool> {
+    let Dialed = Dialed(Address).unwrap_or_else(|| Address.trim().into());
+    WithProfile(&StateHome()?, |Record| {
+        let Before = Record.Addresses.len();
+        Record.Addresses.retain(|Kept| *Kept != Dialed);
+        let Removed = Record.Addresses.len() != Before;
+        (Removed, Removed)
+    })
+}
 /// What this device reports about itself.
 async fn Capabilities(State: PathBuf) -> Result<DeviceCapabilities> {
     tokio::task::spawn_blocking(move || {
+        let (Programs, Shells) = WithProfile(&State, |Record| {
+            ((Record.Programs.clone(), Record.ShellAccess), false)
+        })?;
         Ok(crate::DeviceCapabilities::Report(
-            Platform,
-            ProgramsIn(&State)?,
+            Platform, Programs, Shells,
         ))
     })
     .await
@@ -201,18 +287,25 @@ pub fn CurrentFolder() -> Result<Option<String>> {
             .is_some_and(|System| Path::new(&Path).starts_with(System.Path()));
     Ok((!Home && !Root && !System).then_some(Path))
 }
+/// The host name of this device, as its first name on a Host.
 fn Name() -> String {
+    let Usable = |Name: String| Some(Name.trim().to_owned()).filter(|Name| !Name.is_empty());
     let Named = if cfg!(windows) {
-        std::env::var("DEVICENAME").ok()
+        std::env::var("COMPUTERNAME").ok().and_then(Usable)
     } else {
         std::fs::read_to_string("/etc/hostname")
             .ok()
-            .or_else(|| std::env::var("HOSTNAME").ok())
+            .and_then(Usable)
+            .or_else(|| std::env::var("HOSTNAME").ok().and_then(Usable))
+            .or_else(|| {
+                std::process::Command::new("hostname")
+                    .output()
+                    .ok()
+                    .filter(|Output| Output.status.success())
+                    .and_then(|Output| Usable(String::from_utf8_lossy(&Output.stdout).into()))
+            })
     };
-    Named
-        .map(|Name| Name.trim().to_owned())
-        .filter(|Name| !Name.is_empty())
-        .unwrap_or_else(|| "Device".into())
+    Named.unwrap_or_else(|| "Device".into())
 }
 const Platform: DevicePlatform = if cfg!(windows) {
     DevicePlatform::Windows
@@ -331,6 +424,15 @@ pub async fn ListDevices(Client: &Client) -> Result<DeviceList> {
         .Json(&Operation::ListDevices.Endpoint(&[])?, None, None, None)
         .await?;
     ValidateDocument("DeviceList", &Value)
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    crate::Wire::Decode(&Value)
+}
+/// The transfers between the devices of the caller's principal.
+pub async fn ListTransfers(Client: &Client) -> Result<ArmillaryProtocol::TransferList> {
+    let Value = Client
+        .Json(&Operation::ListTransfers.Endpoint(&[])?, None, None, None)
+        .await?;
+    ValidateDocument("TransferList", &Value)
         .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
     crate::Wire::Decode(&Value)
 }
@@ -581,10 +683,29 @@ impl Worker {
                 Result: None,
                 Fault: None,
                 Running: Some(Job.is_some_and(|Job| Running.contains_key(&Job))),
+                Transfer: None,
+                Shell: None,
+                Shells: None,
             };
             drop(Running);
             let Worker = self.clone();
             tokio::spawn(async move { Worker.Answer(&Call.Id, &Reply).await });
+            return;
+        }
+        // Shells answer at once, many at a time; a read may wait a little.
+        if Call.Kind == DeviceCallKind::Shell {
+            drop(Running);
+            let Worker = self.clone();
+            tokio::spawn(async move {
+                let State = Worker.State.clone();
+                let Allowed = tokio::task::spawn_blocking(move || {
+                    WithProfile(&State, |Record| (Record.ShellAccess, false)).unwrap_or(false)
+                })
+                .await
+                .unwrap_or(false);
+                let Reply = crate::DeviceShells::Perform(Call.Call, Allowed).await;
+                Worker.Answer(&Call.Id, &Reply).await;
+            });
             return;
         }
         // A call that is sent again while it runs is answered once.
@@ -613,6 +734,13 @@ impl Worker {
         {
             return self.Remote(Request, Cancel).await;
         }
+        if Request
+            .Call
+            .as_ref()
+            .is_some_and(|Call| Call.Name == crate::DeviceTransfers::Kind)
+        {
+            return self.Transfer(Request, Cancel).await;
+        }
         let Some(Path) = Request.Path else {
             return Refuse("Request.Invalid", "The call names no folder".into());
         };
@@ -638,6 +766,9 @@ impl Worker {
                     Result: None,
                     Fault: None,
                     Running: None,
+                    Transfer: None,
+                    Shell: None,
+                    Shells: None,
                 },
                 Ok(Err(Error)) => Refuse("Workspace.Missing", Error.to_string()),
                 Err(Error) => Refuse("Tool.Join", Error.to_string()),
@@ -658,6 +789,9 @@ impl Worker {
                     Result: None,
                     Fault: None,
                     Running: None,
+                    Transfer: None,
+                    Shell: None,
+                    Shells: None,
                 },
                 Ok(Err(Fault)) => FolderWorkspace::Reply(Err(Fault)),
                 Err(Error) => Refuse("Tool.Join", Error.to_string()),
@@ -692,6 +826,75 @@ impl Worker {
             return FolderWorkspace::Reply(Err(Fault));
         }
         Reply
+    }
+    /// This device's end of a transfer: its preview, or its run until done.
+    async fn Transfer(&self, Request: DeviceCall, Cancel: Arc<Notify>) -> DeviceReply {
+        let Refuse = |Code: &str, Message: String| {
+            FolderWorkspace::Reply(Err(FolderWorkspace::Fault(Code, Message)))
+        };
+        let Some(Call) = Request.Call else {
+            return Refuse("Request.Invalid", "The call names no tool".into());
+        };
+        let Places = match WithProfile(&self.State, |Record| {
+            (
+                (
+                    Record.Folders.clone(),
+                    Record.TransferPort,
+                    Record.Addresses.clone(),
+                ),
+                false,
+            )
+        }) {
+            Ok((Folders, Port, Addresses)) => crate::DeviceTransfers::Places {
+                State: self.State.clone(),
+                Folders,
+                Port,
+                Addresses,
+            },
+            Err(Error) => return Refuse(&Error.Code, Error.Details),
+        };
+        match Request.Kind {
+            DeviceCallKind::Prepare => {
+                match tokio::task::spawn_blocking(move || {
+                    crate::DeviceTransfers::Prepare(&Places, &Call)
+                })
+                .await
+                {
+                    Ok(Ok(Side)) => DeviceReply {
+                        Context: None,
+                        Preview: None,
+                        Result: None,
+                        Fault: None,
+                        Running: None,
+                        Transfer: Some(Side),
+                        Shell: None,
+                        Shells: None,
+                    },
+                    Ok(Err(Fault)) => FolderWorkspace::Reply(Err(Fault)),
+                    Err(Error) => Refuse("Tool.Join", Error.to_string()),
+                }
+            }
+            DeviceCallKind::Run => {
+                let Member = self
+                    .Member
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone();
+                let Some((Device, Speaker)) = Member else {
+                    return Refuse("Device.Revoked", "This device has not joined".into());
+                };
+                let (Stop, Stopped) = watch::channel(false);
+                let Watcher = tokio::spawn(async move {
+                    Cancel.notified().await;
+                    let _ = Stop.send(true);
+                });
+                let Outcome =
+                    crate::DeviceTransfers::Run(&Places, &Speaker, &Device, &Call, Stopped).await;
+                Watcher.abort();
+                FolderWorkspace::Reply(Outcome)
+            }
+            _ => Refuse("Request.Invalid", "A transfer is prepared or run".into()),
+        }
     }
     /// A remote command: its preview, or its run, once per Job.
     async fn Remote(&self, Request: DeviceCall, Cancel: Arc<Notify>) -> DeviceReply {
@@ -730,6 +933,9 @@ impl Worker {
                         Result: None,
                         Fault: None,
                         Running: None,
+                        Transfer: None,
+                        Shell: None,
+                        Shells: None,
                     },
                     Ok(Err(Fault)) => FolderWorkspace::Reply(Err(Fault)),
                     Err(Error) => Refuse("Tool.Join", Error.to_string()),

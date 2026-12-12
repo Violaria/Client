@@ -81,19 +81,6 @@ impl SessionState {
                 }
                 Snapshot["SourceMemoryContext"] = Payload;
             }
-            "Extension.Memory.Loaded" => {
-                ValidateDocument("MemoryContext", &Payload)
-                    .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-                if Payload["SessionId"] != Snapshot["Session"]["Id"]
-                    || Event.RunId.as_deref() != Payload["RunId"].as_str()
-                {
-                    return Err(Failure::New(
-                        "Protocol.Identity",
-                        "Memory context belongs to another Session or Run",
-                    ));
-                }
-                Snapshot["MemoryContext"] = Payload;
-            }
             "Extension.Compaction.Committed" => {
                 ValidateDocument("ContextCompaction", &Payload)
                     .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;

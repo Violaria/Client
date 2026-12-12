@@ -21,8 +21,18 @@ export function renameProblem(
 export const platformName = (platform: DevicePlatform): string =>
   platform === 'Macos' ? 'macOS' : platform === 'Windows' ? 'Windows' : 'Linux';
 
-/** The devices in the order the page shows them: connected ones first, each part in the Host's order of names. */
-export const shownOrder = <Item extends Pick<DeviceView, 'Online'>>(devices: readonly Item[]): Item[] => [
-  ...devices.filter((device) => device.Online),
-  ...devices.filter((device) => !device.Online),
-];
+/** A size in the largest binary unit it reaches. */
+export function size(bytes: number): string {
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+  let value = bytes,
+    unit = 0;
+  while (value >= 1024 && unit + 1 < units.length) {
+    value /= 1024;
+    unit += 1;
+  }
+  return unit === 0 ? `${bytes} B` : `${value.toFixed(1)} ${units[unit]}`;
+}
+
+/** The devices in the order the page shows them: by their numbers. */
+export const shownOrder = <Item extends Pick<DeviceView, 'Number'>>(devices: readonly Item[]): Item[] =>
+  [...devices].sort((a, b) => a.Number - b.Number);

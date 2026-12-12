@@ -20,6 +20,9 @@ pub fn Priority(Text: &str) -> Result<InputPriority> {
 pub fn SourceLabel(Source: &Value) -> Option<M<'_>> {
     let Id = Source["TaskId"].as_str()?;
     Some(match Source["Kind"].as_str() {
+        Some("Session") => M::SessionMessageSource {
+            Id: Source["SessionId"].as_str().unwrap_or(Id),
+        },
         Some("JobNotice") => M::JobNoticeSource { Id },
         Some("Hook") => M::HookSource { Id },
         _ => M::CronSource { Id },

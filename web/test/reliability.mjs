@@ -352,7 +352,7 @@ test('a snapshot ahead of the stream hides only events it already contains', asy
     'Tool.Result',
     'Model.Usage',
     'Extension.Input.Queued',
-    'Extension.Memory.Loaded',
+    'Extension.SourceMemory.Loaded',
   ]) {
     assert.equal(at(type), 'none', type);
     assert.equal(at(type, 10), 'snapshot', type);

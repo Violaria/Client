@@ -392,6 +392,7 @@ impl App {
             ["/resolve", Words @ ..] => self.ResolveCommand(Text, Words),
             ["/approve", Words @ ..] => self.ApproveCommand(Words)?,
             ["/plan"] => self.ApproveCommand(&["Plan"])?,
+            ["/messages", Words @ ..] => self.MessagesCommand(Words)?,
             ["/instructions", ..] => self.InstructionsCommand(Text)?,
             ["/autocompact"] => {
                 self.Notice = self.CompactionWindowNotice();

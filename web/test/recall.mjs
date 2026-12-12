@@ -34,9 +34,9 @@ test('the end of a Job or a Subagent is no word of the person', () => {
   for (const text of ['你好', '{"JobId":"j"}', '{']) assert.equal(notice(text), undefined);
 });
 
-test('every kind has a shelf and an icon', () => {
+test('every kind has one shelf and an icon', () => {
   for (const Kind of ['Message', 'ToolResult', 'Document', 'CuratedNote']) {
-    assert.equal(shelves.filter((shelf) => onShelf(shelf, Kind)).length, 2);
+    assert.equal(shelves.filter((shelf) => onShelf(shelf, Kind)).length, 1);
     assert.ok(sourceIcon({ Kind, Actor: 'User' }));
   }
   assert.equal(brief(' a\n  b '), 'a b');

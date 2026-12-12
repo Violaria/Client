@@ -4,6 +4,8 @@ import type { Translate } from '../../l10n.ts';
 import { tokens } from '../models/Gallery.tsx';
 import { at, object, type Data, type Path } from './editor.ts';
 import { Fields, type Context } from './Fields.tsx';
+import { RecipeDevices } from './RecipeDevices.tsx';
+import { RecipePeers } from './RecipePeers.tsx';
 import { RecipeTools } from './RecipeTools.tsx';
 import { resolve, type Schema, type Schemas } from './schema.ts';
 
@@ -33,20 +35,22 @@ const SECTIONS = [
     full: 'recipeSkills',
     fields: ['SkillBindings', 'WorkflowBindings'],
   },
+  { key: 'devices', icon: 'device', label: 'recipeTabDevices', full: 'recipeDevices', fields: ['Devices'] },
+  { key: 'peers', icon: 'session', label: 'recipeTabPeers', full: 'recipePeers', fields: ['Peers'] },
   { key: 'agents', icon: 'agent', label: 'agents', full: 'agents', fields: ['Agents'] },
   {
     key: 'memory',
     icon: 'memory',
     label: 'mapToolsMemory',
     full: 'mapToolsMemory',
-    fields: ['Memory', 'SourceMemory'],
+    fields: ['SourceMemory'],
   },
   { key: 'research', icon: 'search', label: 'recipeTabResearch', full: 'researchTitle', fields: ['Research'] },
   { key: 'limits', icon: 'gauge', label: 'recipeTabLimits', full: 'recipeLimits', fields: ['Budget', 'Compaction'] },
 ] as const satisfies readonly { key: string; icon: IconName; label: string; full: string; fields: readonly string[] }[];
 type Section = (typeof SECTIONS)[number];
 /** The parts whose summary is a number, shown on the tab. */
-const COUNTED = new Set<Section['key']>(['tools', 'capabilities']);
+const COUNTED = new Set<Section['key']>(['tools', 'capabilities', 'devices', 'peers']);
 
 /** The configurations an object of references names, in order. */
 const named = (value: unknown, ...inner: string[]): string[] =>
@@ -81,11 +85,10 @@ function summary(section: Section['key'], recipe: Data): string {
     tools: [String(list(['Permissions', 'AllowedTools']).length)],
     capabilities: [String(named(recipe.CapabilityBindings).length || '')],
     skills: [...named(recipe.SkillBindings), ...named(recipe.WorkflowBindings)],
+    devices: Array.isArray(recipe.Devices) ? [String(recipe.Devices.length)] : [],
+    peers: Array.isArray(recipe.Peers) ? [String(recipe.Peers.length)] : [],
     agents: named(at(recipe, ['Agents', 'Bindings'])),
-    memory: [
-      ...named(at(recipe, ['Memory', 'Bindings']), 'Space'),
-      ...named(at(recipe, ['SourceMemory', 'Bindings']), 'Archive'),
-    ],
+    memory: [...named(at(recipe, ['SourceMemory', 'Bindings']), 'Archive')],
     research: named(at(recipe, ['Research', 'Search'])),
     limits: [
       ...number(['Budget', 'MaxTurns'], (value) => `${value}×`),
@@ -159,6 +162,10 @@ export function RecipeEditor({
           map
         ) : section.key === 'tools' ? (
           <RecipeTools context={context} />
+        ) : section.key === 'devices' ? (
+          <RecipeDevices context={context} />
+        ) : section.key === 'peers' ? (
+          <RecipePeers context={context} />
         ) : (
           <Fields
             context={context}

@@ -9,7 +9,6 @@ export const configTypes = {
   "Prompts": "PromptDefinition",
   "Skills": "SkillDefinition",
   "Agents": "AgentDefinition",
-  "MemorySpaces": "MemorySpaceDefinition",
   "MemoryArchives": "MemoryArchiveDefinition",
   "ResearchScopes": "ResearchScope",
   "SearchInstances": "WebSearchInstance",
@@ -767,9 +766,6 @@ export const configDefinitions: Record<string, unknown> = {
       "Compaction": {
         "$ref": "#/$defs/CompactionPolicy"
       },
-      "Memory": {
-        "$ref": "#/$defs/MemoryPolicy"
-      },
       "Agents": {
         "$ref": "#/$defs/AgentPolicy"
       },
@@ -817,6 +813,25 @@ export const configDefinitions: Record<string, unknown> = {
           ]
         },
         "description": "Primary-model control values fixed by the Recipe; clients cannot set them."
+      },
+      "Devices": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/RecipeDeviceGrant"
+        },
+        "maxItems": 64,
+        "description": "The devices this Recipe's Sessions may see and use, and what they may do with each. Without it the Recipe limits no device."
+      },
+      "Peers": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "maxItems": 64,
+        "uniqueItems": true,
+        "description": "The Recipes (families or branches) whose Sessions this Recipe's Sessions may write to, or `*` for every Recipe. Without it they write to no Session."
       }
     },
     "required": [
@@ -1053,54 +1068,6 @@ export const configDefinitions: Record<string, unknown> = {
     ],
     "additionalProperties": false
   },
-  "MemoryPolicy": {
-    "type": "object",
-    "properties": {
-      "Bindings": {
-        "type": "object",
-        "minProperties": 1,
-        "maxProperties": 4,
-        "propertyNames": {
-          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
-        },
-        "additionalProperties": {
-          "$ref": "#/$defs/MemoryBinding"
-        }
-      },
-      "IndexMaxLines": {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 200
-      },
-      "IndexMaxBytes": {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 25000
-      }
-    },
-    "required": [
-      "Bindings",
-      "IndexMaxLines",
-      "IndexMaxBytes"
-    ],
-    "additionalProperties": false
-  },
-  "MemoryBinding": {
-    "type": "object",
-    "properties": {
-      "Space": {
-        "$ref": "#/$defs/ConfigRef"
-      },
-      "Writable": {
-        "type": "boolean"
-      }
-    },
-    "required": [
-      "Space",
-      "Writable"
-    ],
-    "additionalProperties": false
-  },
   "AgentPolicy": {
     "type": "object",
     "properties": {
@@ -1234,20 +1201,12 @@ export const configDefinitions: Record<string, unknown> = {
   },
   "MemoryCollectionPolicy": {
     "type": "object",
+    "description": "How an archive receives originals: the evidence of memory writes, imports and backfills, each original at most MaxRecordBytes.",
     "properties": {
       "Revision": {
         "type": "integer",
         "minimum": 1,
         "maximum": 9007199254740991
-      },
-      "VisibleMessages": {
-        "type": "boolean"
-      },
-      "ToolResults": {
-        "type": "boolean"
-      },
-      "AssistantText": {
-        "type": "boolean"
       },
       "MaxRecordBytes": {
         "type": "integer",
@@ -1257,9 +1216,6 @@ export const configDefinitions: Record<string, unknown> = {
     },
     "required": [
       "Revision",
-      "VisibleMessages",
-      "ToolResults",
-      "AssistantText",
       "MaxRecordBytes"
     ],
     "additionalProperties": false
@@ -1569,6 +1525,39 @@ export const configDefinitions: Record<string, unknown> = {
     ],
     "additionalProperties": false,
     "description": "Routes a client may choose as the primary model when creating a Session."
+  },
+  "RecipeDeviceGrant": {
+    "type": "object",
+    "properties": {
+      "Device": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "A device ID, or `*` for every device of the principal."
+      },
+      "Abilities": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/DeviceAbility"
+        },
+        "uniqueItems": true,
+        "maxItems": 3
+      }
+    },
+    "required": [
+      "Device",
+      "Abilities"
+    ],
+    "additionalProperties": false
+  },
+  "DeviceAbility": {
+    "type": "string",
+    "enum": [
+      "Commands",
+      "Transfer",
+      "Shell"
+    ],
+    "description": "What a Recipe's Sessions may do with a device beyond seeing it."
   },
   "WorkflowDefinition": {
     "type": "object",
@@ -2497,6 +2486,25 @@ export const configDefinitions: Record<string, unknown> = {
         "minimum": 100000,
         "maximum": 9007199254740991,
         "description": "Compaction window of Sessions run by this agent definition; it replaces the user's settings."
+      },
+      "Devices": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/RecipeDeviceGrant"
+        },
+        "maxItems": 64,
+        "description": "The devices this Recipe's Sessions may see and use, and what they may do with each. Without it the Recipe limits no device."
+      },
+      "Peers": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "maxItems": 64,
+        "uniqueItems": true,
+        "description": "The Recipes (families or branches) whose Sessions this Recipe's Sessions may write to, or `*` for every Recipe. Without it they write to no Session."
       }
     },
     "required": [
@@ -2540,80 +2548,6 @@ export const configDefinitions: Record<string, unknown> = {
       "MaxTokensPerTurn"
     ],
     "additionalProperties": false
-  },
-  "MemorySpaceDefinition": {
-    "type": "object",
-    "properties": {
-      "Id": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 128
-      },
-      "Revision": {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 9007199254740991
-      },
-      "Store": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 128
-      },
-      "Retriever": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 128
-      },
-      "Namespace": {
-        "type": "string",
-        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
-      },
-      "WorkspaceIds": {
-        "type": "array",
-        "minItems": 1,
-        "maxItems": 32,
-        "uniqueItems": true,
-        "items": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        }
-      },
-      "MaxDocumentBytes": {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 131072
-      },
-      "MaxTotalBytes": {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 16777216
-      },
-      "MaxDocuments": {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 1024
-      },
-      "StoreParameters": {
-        "type": "object",
-        "additionalProperties": {}
-      },
-      "RetrievalParameters": {
-        "type": "object",
-        "additionalProperties": {}
-      }
-    },
-    "required": [
-      "Id",
-      "Revision",
-      "Store",
-      "Retriever",
-      "Namespace",
-      "WorkspaceIds",
-      "MaxDocumentBytes",
-      "MaxTotalBytes",
-      "MaxDocuments"
-    ]
   },
   "MemoryArchiveDefinition": {
     "type": "object",
@@ -3084,9 +3018,6 @@ export const configDefinitions: Record<string, unknown> = {
       "Compaction": {
         "$ref": "#/$defs/CompactionPolicy"
       },
-      "Memory": {
-        "$ref": "#/$defs/MemoryPolicy"
-      },
       "Agents": {
         "$ref": "#/$defs/AgentPolicy"
       },
@@ -3134,6 +3065,25 @@ export const configDefinitions: Record<string, unknown> = {
           ]
         },
         "description": "Primary-model control values fixed by the Recipe; clients cannot set them."
+      },
+      "Devices": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/RecipeDeviceGrant"
+        },
+        "maxItems": 64,
+        "description": "The devices this Recipe's Sessions may see and use, and what they may do with each. Without it the Recipe limits no device."
+      },
+      "Peers": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "maxItems": 64,
+        "uniqueItems": true,
+        "description": "The Recipes (families or branches) whose Sessions this Recipe's Sessions may write to, or `*` for every Recipe. Without it they write to no Session."
       }
     },
     "required": [

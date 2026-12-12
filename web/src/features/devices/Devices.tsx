@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DeviceFolder, DeviceProgramView, DeviceView } from '@armillary/protocol';
+import type { DeviceFolder, DeviceProgramView, DeviceView, TransferView } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { confirmAction } from '../../app/Confirm.tsx';
 import { EditorActions } from '../../app/EditorActions.tsx';
@@ -10,8 +10,8 @@ import { Failure } from '../../protocol.ts';
 import { devices } from '../folders/folders.ts';
 import { Distance } from '../inspector/parts.tsx';
 
-import { deleteDevice, deleteFolder, renameDevice, revokeDevice, setDevicePrograms } from './client.ts';
-import { platformName, renameProblem, shownOrder } from './names.ts';
+import { deleteDevice, deleteFolder, listTransfers, renameDevice, revokeDevice, setDevicePrograms } from './client.ts';
+import { platformName, renameProblem, shownOrder, size } from './names.ts';
 
 /** The devices of the signed-in principal with their folders: renaming them, and forgetting devices and folders. */
 export function Devices({
@@ -29,7 +29,8 @@ export function Devices({
   // Undefined until the Host has answered once.
   const [items, setItems] = useState<DeviceView[]>(),
     [busy, setBusy] = useState(false),
-    [renaming, setRenaming] = useState<string>();
+    [renaming, setRenaming] = useState<string>(),
+    [transfers, setTransfers] = useState<TransferView[]>([]);
   const current = useRef(api);
   const load = useCallback(
     /** `explain` gives its own text to a refusal that this page can say more about than the fault's code. */
@@ -39,8 +40,11 @@ export function Devices({
         try {
           await change?.();
         } finally {
-          const list = await devices(api);
-          if (current.current === api) setItems(list);
+          const [list, moved] = await Promise.all([devices(api), listTransfers(api).catch(() => [])]);
+          if (current.current === api) {
+            setItems(list);
+            setTransfers(moved.filter((transfer) => transfer.State === 'Running'));
+          }
           if (change) void changed().catch(() => undefined);
         }
       } catch (error) {
@@ -59,6 +63,21 @@ export function Devices({
     setItems(undefined);
     void load();
   }, [api, load]);
+  // Running transfers are followed closely; new ones are looked for now and then.
+  const moving = transfers.length > 0;
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => {
+        void listTransfers(api)
+          .then((moved) => {
+            if (current.current === api) setTransfers(moved.filter((transfer) => transfer.State === 'Running'));
+          })
+          .catch(() => undefined);
+      },
+      moving ? 2000 : 15000,
+    );
+    return () => window.clearInterval(timer);
+  }, [api, moving]);
   const manages = api.holds('Sessions:Write');
   const writes = manages && !busy;
   async function rename(device: DeviceView, draft: string) {
@@ -132,6 +151,9 @@ export function Devices({
             <Card
               key={device.Id}
               device={device}
+              transfers={transfers.filter(
+                (transfer) => transfer.From.Device === device.Id || transfer.To.Device === device.Id,
+              )}
               others={items}
               t={t}
               manages={manages}
@@ -161,6 +183,7 @@ export function Devices({
 
 function Card({
   device,
+  transfers,
   others,
   t,
   manages,
@@ -175,6 +198,8 @@ function Card({
   forgetFolder,
 }: {
   device: DeviceView;
+  /** The running transfers this device sends or receives. */
+  transfers: TransferView[];
   others: DeviceView[];
   t: Translate;
   /** Whether the principal may change devices; `writes` is also false while a change is under way. */
@@ -268,30 +293,47 @@ function Card({
       {(capabilities || device.Jobs > 0) && (
         <ul className="device-specs">
           {capabilities?.Cpus !== undefined && (
-            <li title={t('deviceCpus', { Count: capabilities.Cpus })}>
+            <li>
               <Icon name="chip" />
-              {capabilities.Cpus}
+              <span>{t('deviceSpecCpu')}</span>
+              <span>{t('deviceSpecThreads', { Count: capabilities.Cpus })}</span>
             </li>
           )}
           {capabilities?.MemoryBytes !== undefined && (
-            <li title={t('deviceMemory', { Size: gibibytes(capabilities.MemoryBytes) })}>
+            <li>
               <Icon name="gauge" />
-              {gibibytes(capabilities.MemoryBytes)}
+              <span>{t('deviceSpecMemory')}</span>
+              <span>{gibibytes(capabilities.MemoryBytes)}</span>
             </li>
           )}
           {capabilities?.Gpus.map((gpu, index) => (
-            <li key={index} title={gpu.Model}>
+            <li key={index}>
               <Icon name="bolt" />
-              {gpu.Model.replace(/^NVIDIA (GeForce )?/, '')}
-              {gpu.MemoryBytes !== undefined && <small>{gibibytes(gpu.MemoryBytes)}</small>}
+              <span title={gpu.Model}>{gpu.Model.replace(/^NVIDIA (GeForce )?/, '')}</span>
+              <span>{gpu.MemoryBytes !== undefined ? gibibytes(gpu.MemoryBytes) : ''}</span>
             </li>
           ))}
-          {device.Jobs > 0 && (
-            <li className="device-jobs" title={t('deviceRunningJobs', { Count: device.Jobs })}>
-              <Icon name="run" />
-              {device.Jobs}
+          {capabilities?.ShellAccess && (
+            <li>
+              <Icon name="task" />
+              <span>{t('deviceSpecShell')}</span>
+              <span>{t('deviceSpecShellAllowed')}</span>
             </li>
           )}
+          {device.Jobs > 0 && (
+            <li className="device-jobs">
+              <Icon name="run" />
+              <span>{t('deviceSpecJobs')}</span>
+              <span>{device.Jobs}</span>
+            </li>
+          )}
+        </ul>
+      )}
+      {transfers.length > 0 && (
+        <ul className="device-moves">
+          {transfers.map((transfer) => (
+            <Move key={transfer.Id} transfer={transfer} sends={transfer.From.Device === device.Id} t={t} />
+          ))}
         </ul>
       )}
       {device.Programs.length > 0 && (
@@ -348,6 +390,40 @@ function Card({
         </ul>
       )}
     </article>
+  );
+}
+
+/** A running transfer on the card of one of its ends: what moves, to or from which device, and how far. */
+function Move({ transfer, sends, t }: { transfer: TransferView; sends: boolean; t: Translate }) {
+  const other = sends ? transfer.To : transfer.From;
+  const name = transfer.From.Path.split(/[\\/]/).pop() || transfer.From.Path;
+  const share = transfer.Bytes > 0 ? transfer.DeliveredBytes / transfer.Bytes : 1;
+  const way =
+    transfer.Mode === 'Relay'
+      ? t('transferRelay')
+      : transfer.Mode === 'Bridge'
+        ? t('transferBridge')
+        : transfer.Endpoint
+          ? t('transferDirect', { Endpoint: transfer.Endpoint })
+          : t(transfer.State === 'Running' ? 'transferDirectTrying' : 'transferDirectPlain');
+  const hint = [
+    `#${transfer.From.Number} ${transfer.From.Name}:${transfer.From.Path}`,
+    `→ #${transfer.To.Number} ${transfer.To.Name}:${transfer.To.Path}`,
+    t('transferProgress', { Done: size(transfer.DeliveredBytes), Total: size(transfer.Bytes) }),
+    way,
+  ].join('\n');
+  return (
+    <li title={hint}>
+      <Icon name={sends ? 'send' : 'import'} />
+      <span className="device-move-name">{name}</span>
+      <span className="device-move-other">
+        {sends ? '→' : '←'} #{other.Number} {other.Name}
+      </span>
+      <span className="transfer-meter">
+        <i style={{ inlineSize: `${Math.round(share * 100)}%` }} />
+      </span>
+      <small>{Math.floor(share * 100)}%</small>
+    </li>
   );
 }
 

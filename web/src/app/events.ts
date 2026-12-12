@@ -21,11 +21,7 @@ export function loginRefused(error: unknown): boolean {
 /** What an observed event asks of the page. */
 export type Effect = 'delta' | 'jobs' | 'state' | 'snapshot' | 'none';
 const snapshotExtensions = ['Extension.Model.', 'Extension.Input.', 'Extension.Compaction.'];
-const snapshotEvents = new Set([
-  'Extension.SourceMemory.Loaded',
-  'Extension.Memory.Loaded',
-  'Extension.Context.Measured',
-]);
+const snapshotEvents = new Set(['Extension.SourceMemory.Loaded', 'Extension.Context.Measured']);
 /**
  * A snapshot holds committed state up to its cursor. Streamed text, job lists and session lists are not part of it,
  * so only an event whose whole effect is "reload the snapshot" may be skipped when the snapshot is already past it.

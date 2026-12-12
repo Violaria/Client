@@ -1,16 +1,59 @@
-import type { EffectReceipt, ToolPreview } from '@armillary/protocol';
+import type { EffectReceipt, ToolPreview, TransferManifest } from '@armillary/protocol';
 import type { Translate } from '../../l10n.ts';
 import type { Api } from '../../api.ts';
 import { ResearchEvidence } from '../research/Evidence.tsx';
 import { FileChange, FileReceipt } from './FileChange.tsx';
 import { quoted } from '../permissions/client.ts';
 import { Icon } from '../../app/Menu.tsx';
+import { size } from '../devices/names.ts';
 
 /** What an approved remote command holds: the device that runs it, its folder and the command. */
 type RemotePlan = { Device: { Id: string; Number: number; Name: string }; Folder?: string; Preview: ToolPreview };
 function remotePlan(value: unknown): RemotePlan | undefined {
   const plan = value as Partial<RemotePlan> | undefined;
   return plan?.Device && plan.Preview?.Kind === 'Command' ? (plan as RemotePlan) : undefined;
+}
+
+/** What an approved transfer holds: its two ends, what it copies and the file it may replace. */
+type TransferEnd = { Device: { Id: string; Number: number; Name: string }; Path: string };
+type TransferPlan = { From: TransferEnd; To: TransferEnd; Manifest: TransferManifest; Replace?: { Sha256: string } };
+function transferPlan(value: unknown): TransferPlan | undefined {
+  const plan = value as Partial<TransferPlan> | undefined;
+  return plan?.From?.Device && plan.To?.Device && plan.Manifest ? (plan as TransferPlan) : undefined;
+}
+/** The files of a transfer shown before the rest are counted. */
+const shownFiles = 20;
+
+function TransferPreview({ plan, t }: { plan: TransferPlan; t: Translate }) {
+  const end = (label: string, side: TransferEnd) => (
+    <>
+      <span className="transfer-role">{label}</span>
+      <strong>#{side.Device.Number}</strong>
+      <span>{side.Device.Name}</span>
+      <code>{side.Path}</code>
+    </>
+  );
+  const files = plan.Manifest.Files;
+  return (
+    <section className="job-preview remote-transfer">
+      <div className="transfer-ends">
+        {end(t('transferFrom'), plan.From)}
+        {end(t('transferTo'), plan.To)}
+      </div>
+      <p>{t('transferFiles', { Count: files.length, Size: size(plan.Manifest.Bytes) })}</p>
+      {plan.Replace && <p className="transfer-replace">{t('transferReplace', { Sha256: plan.Replace.Sha256 })}</p>}
+      <ul className="transfer-files">
+        {files.slice(0, shownFiles).map((file) => (
+          <li key={file.Path}>
+            <span>{file.Path}</span>
+            <span>{size(file.Bytes)}</span>
+            <code title={file.Sha256}>{file.Sha256.slice(0, 16)}</code>
+          </li>
+        ))}
+        {files.length > shownFiles && <li>… {files.length - shownFiles}</li>}
+      </ul>
+    </section>
+  );
 }
 
 /** The command as one would type it; a script given to a shell stands alone. */
@@ -78,6 +121,10 @@ export function ToolPreviewView({ preview, t }: { preview: ToolPreview; t: Trans
       </section>
     );
   if (preview.Kind === 'FileChange') return <FileChange preview={preview} t={t} />;
+  if (preview.Kind === 'Job' && preview.Job.Kind === 'Transfer') {
+    const plan = transferPlan(preview.Job.Prepared);
+    if (plan) return <TransferPreview plan={plan} t={t} />;
+  }
   if (preview.Kind === 'Job' && preview.Job.Kind === 'RemoteCommand') {
     const remote = remotePlan(preview.Job.Prepared);
     if (remote)

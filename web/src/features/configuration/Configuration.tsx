@@ -62,7 +62,7 @@ const kindGroups = [
     kinds: ['Prompts', 'Skills', 'Agents', 'Recipes'],
   },
   { label: 'configGroupOrchestration', kinds: ['Capabilities', 'Workflows'] },
-  { label: 'configGroupMemory', kinds: ['MemorySpaces', 'MemoryArchives'] },
+  { label: 'configGroupMemory', kinds: ['MemoryArchives'] },
 ] as const satisfies readonly { label: string; kinds: readonly Kind[] }[];
 
 // Kinds the Host deletes outright; a recipe family member is deleted with its family.

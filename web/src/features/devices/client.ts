@@ -1,4 +1,4 @@
-import type { DeviceProgramGrant, DeviceView } from '@armillary/protocol';
+import type { DeviceProgramGrant, DeviceView, TransferList, TransferView } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { validate } from '../../protocol.ts';
 import { route } from '../../routes.ts';
@@ -22,6 +22,13 @@ export async function setDevicePrograms(api: Api, id: string, allowed: DevicePro
   const value = await api.request(route('SetDevicePrograms', { DeviceId: id }), { Allowed: allowed });
   validate('DeviceView', value);
   return value as DeviceView;
+}
+
+/** The transfers between the devices of the signed-in principal, newest first. */
+export async function listTransfers(api: Api): Promise<TransferView[]> {
+  const value = await api.request(route('ListTransfers'));
+  validate('TransferList', value);
+  return (value as TransferList).Items;
 }
 
 /** Forgets device `id` with its folders. */

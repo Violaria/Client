@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { platformName, renameProblem, shownOrder } from '../src/features/devices/names.ts';
 
 const devices = [
-  { Id: 'a', Name: 'LILIES', Online: false },
-  { Id: 'b', Name: 'DESKTOP', Online: true },
-  { Id: 'c', Name: 'DESKTOP-2', Online: false },
+  { Id: 'a', Number: 3, Name: 'LILIES', Online: false },
+  { Id: 'b', Number: 1, Name: 'DESKTOP', Online: true },
+  { Id: 'c', Number: 2, Name: 'DESKTOP-2', Online: false },
 ];
 
 test('a device takes a name that no other device of the principal has', () => {
@@ -30,9 +30,9 @@ test('platforms are spelled as their makers spell them', () => {
   assert.equal(platformName('Linux'), 'Linux');
 });
 
-test('connected devices come first, each part in the order the Host gave', () => {
+test('devices are shown in the order of their numbers', () => {
   assert.deepEqual(
     shownOrder(devices).map((device) => device.Id),
-    ['b', 'a', 'c'],
+    ['b', 'c', 'a'],
   );
 });

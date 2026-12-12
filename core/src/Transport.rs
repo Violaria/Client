@@ -284,6 +284,96 @@ impl Client {
         }
         Ok(Artifact)
     }
+    /// Sends bytes to an operation that takes them and answers with JSON.
+    pub async fn PutBytes(&self, Endpoint: &Endpoint, Bytes: Vec<u8>) -> Result<Value> {
+        let Response = self
+            .Request(Endpoint)?
+            .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
+            .body(Bytes)
+            .timeout(Duration::from_secs(300))
+            .send()
+            .await
+            .map_err(|_| {
+                Failure::New("Connection.Failed", "Server request could not be completed")
+            })?;
+        let Status = Response.status();
+        let Value = BoundedJson(Response, ArmillaryProtocol::LimitRequestBytes).await?;
+        if !Status.is_success() {
+            return Err(FromWire(&Value, Status.is_client_error()));
+        }
+        Ok(Value)
+    }
+    /// The connection of an operation, upgraded to `protocol`.
+    pub async fn Upgrade(
+        &self,
+        Endpoint: &Endpoint,
+        Protocol: &'static str,
+    ) -> Result<reqwest::Upgraded> {
+        let Response = self
+            .Request(Endpoint)?
+            .header(reqwest::header::CONNECTION, "upgrade")
+            .header(reqwest::header::UPGRADE, Protocol)
+            .send()
+            .await
+            .map_err(|_| {
+                Failure::New("Connection.Failed", "Server request could not be completed")
+            })?;
+        if Response.status() != reqwest::StatusCode::SWITCHING_PROTOCOLS {
+            let Client = Response.status().is_client_error();
+            let Value = Response
+                .json::<Value>()
+                .await
+                .map_err(|_| Failure::New("Protocol.Invalid", "Server returned invalid JSON"))?;
+            return Err(FromWire(&Value, Client));
+        }
+        Response
+            .upgrade()
+            .await
+            .map_err(|_| Failure::New("Connection.Failed", "The connection could not be upgraded"))
+    }
+    /// The bytes an operation answers with, and the SHA-256 it gives them.
+    pub async fn GetBytes(
+        &self,
+        Endpoint: &Endpoint,
+        Limit: u64,
+    ) -> Result<(Vec<u8>, Option<String>)> {
+        let mut Response = self
+            .Request(Endpoint)?
+            .timeout(Duration::from_secs(300))
+            .send()
+            .await
+            .map_err(|_| {
+                Failure::New("Connection.Failed", "Server request could not be completed")
+            })?;
+        if !Response.status().is_success() {
+            let Client = Response.status().is_client_error();
+            let Value = Response
+                .json::<Value>()
+                .await
+                .map_err(|_| Failure::New("Protocol.Invalid", "Server returned invalid JSON"))?;
+            return Err(FromWire(&Value, Client));
+        }
+        let Hash = Response
+            .headers()
+            .get(HeaderContentSha256)
+            .and_then(|Header| Header.to_str().ok())
+            .map(str::to_owned);
+        let mut Bytes = Vec::new();
+        while let Some(Chunk) = Response
+            .chunk()
+            .await
+            .map_err(|_| Failure::New("Connection.Failed", "The download was interrupted"))?
+        {
+            if (Bytes.len() + Chunk.len()) as u64 > Limit {
+                return Err(Failure::New(
+                    "Protocol.Invalid",
+                    "The answer exceeds its size",
+                ));
+            }
+            Bytes.extend_from_slice(&Chunk);
+        }
+        Ok((Bytes, Hash))
+    }
     pub async fn Artifact(&self, Session: &str, Id: &str) -> Result<Vec<u8>> {
         use sha2::{Digest, Sha256};
         let Endpoint = Operation::GetArtifact
@@ -717,19 +807,6 @@ pub fn ValidateSnapshot(Value: &Value, Session: &str) -> Result<u64> {
                 "Protocol.Identity",
                 "Source context belongs to another Session or Run",
             ));
-        }
-    }
-    if let Some(Memory) = Value.get("MemoryContext") {
-        ValidateDocument("MemoryContext", Memory)
-            .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-        if Memory["SessionId"] != Session
-            || !Value["Runs"]
-                .as_array()
-                .expect("validated")
-                .iter()
-                .any(|Run| Run["Id"] == Memory["RunId"])
-        {
-            return Err(Invalid("Memory context belongs to another Session or Run"));
         }
     }
     if let Some(Checkpoint) = Value.get("Compaction") {

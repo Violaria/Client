@@ -127,6 +127,8 @@ enum Request {
     PermissionRuleRemoved,
     /// A Session's approval mode was set.
     ApprovalMode(String, ArmillaryProtocol::ApprovalMode),
+    /// A Session's choice about messages from other Sessions was set.
+    Messages(String, ArmillaryProtocol::SessionMessageMode),
     Operation,
     Worktrees,
     WorktreeRemoved,
@@ -946,6 +948,14 @@ impl App {
                     .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
                 if self.Session.as_deref() == Some(&Session) {
                     self.ApprovalModeSet(&Mode);
+                }
+            }
+            Request::Messages(Session, Mode) => {
+                ValidateDocument("SessionView", &Result?)
+                    .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+                if self.Session.as_deref() == Some(&Session) {
+                    self.MessagesSet(&Mode);
+                    self.RefreshSnapshot();
                 }
             }
             Request::Attached(Session, Name) => {

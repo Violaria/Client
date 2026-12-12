@@ -1,4 +1,4 @@
-import type { DriverManifest, WorkflowNodeManifest, ResearchCapabilities } from '@armillary/protocol';
+import type { DeviceView, DriverManifest, WorkflowNodeManifest, ResearchCapabilities } from '@armillary/protocol';
 import { configTypes, configDefinitions } from '../../configSchemas.ts';
 import { object, at, referenced } from './editor.ts';
 import { effective, memberBase, members } from './family.ts';
@@ -20,6 +20,8 @@ export interface Catalog {
   drivers: DriverManifest[];
   nodes?: WorkflowNodeManifest[];
   research?: ResearchCapabilities | null;
+  /** The devices a recipe can be given. */
+  devices?: DeviceView[];
 }
 export function base(kind: Kind): Schemas {
   const root = { $defs: configDefinitions };
@@ -97,8 +99,6 @@ export function reference(kind: Kind, path: Path): Referenced | undefined {
     return 'Prompts';
   if (kind === 'Recipes' && path.length === 3 && path[0] === 'Agents' && path[1] === 'Bindings') return 'Agents';
   if (kind === 'Agents' && path.length === 2 && path[0] === 'Prompt' && path[1] === 'Reference') return 'Prompts';
-  if (kind === 'Recipes' && path.length === 4 && path[0] === 'Memory' && path[1] === 'Bindings' && path[3] === 'Space')
-    return 'MemorySpaces';
   if (kind === 'Recipes' && path.length === 2 && path[0] === 'SkillBindings') return 'Skills';
   if (kind === 'Recipes' && path.length === 2 && path[0] === 'ModelBindings') return 'Bindings';
   if (kind === 'Recipes' && path.length === 2 && path[0] === 'Compaction' && path[1] === 'SummaryRoute')

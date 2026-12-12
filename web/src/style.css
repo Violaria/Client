@@ -10812,6 +10812,7 @@ dialog.confirm-dialog::backdrop {
 }
 .device-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.6rem;
   padding: 0.9rem 0.6rem 0.6rem 1rem;
   border: 1px solid var(--line);
@@ -10964,38 +10965,123 @@ dialog.confirm-dialog::backdrop {
   font-size: 0.8rem;
 }
 .device-specs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+  margin: 0;
+  padding: 0 0 0 0.2rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+  list-style: none;
+}
+/* Every row shares the list's columns, so names and amounts line up. */
+.device-specs > li {
+  display: contents;
+}
+.device-specs > li > span:nth-of-type(1) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.device-specs > li > span:nth-of-type(2) {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+.device-specs .icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  color: var(--faint);
+}
+.device-specs > li.device-jobs > * {
+  color: var(--run);
+}
+.transfer-meter {
+  display: block;
+  height: 0.35rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--tint);
+}
+.transfer-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.device-moves {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.device-specs > li {
-  display: inline-flex;
+.device-moves > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) 4.5rem 2.4rem;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  background: var(--tint);
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
+  gap: 0.5rem;
+  min-height: 2.2rem;
+  padding-inline-start: 0.2rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.82rem;
 }
-.device-specs .icon {
-  width: 0.85rem;
-  height: 0.85rem;
-  color: var(--faint);
-}
-.device-specs small {
-  color: var(--faint);
-}
-.device-specs > li.device-jobs {
-  background: var(--tint-run);
+.device-moves .icon {
+  width: 0.95rem;
+  height: 0.95rem;
   color: var(--run);
 }
-.device-specs > li.device-jobs .icon {
-  color: inherit;
+.device-move-name {
+  overflow: hidden;
+  font-family: var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.device-move-other {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.device-moves small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.transfer-ends {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.3rem 0.6rem;
+  margin: 0 0 0.5rem;
+  white-space: nowrap;
+}
+.transfer-ends .transfer-role {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.transfer-ends code {
+  color: var(--faint);
+  font-size: 0.8rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.remote-transfer .transfer-replace {
+  color: var(--wait);
+}
+.remote-transfer .transfer-files {
+  margin: 0.3rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+.remote-transfer .transfer-files li {
+  display: flex;
+  gap: 0.5rem;
+  color: var(--muted);
+}
+.remote-transfer .transfer-files code {
+  color: var(--faint);
 }
 .device-program-name {
   flex: none;
@@ -11052,4 +11138,10 @@ dialog.confirm-dialog::backdrop {
 }
 [dir='rtl'] :is(.session > strong, .activity-name, .side-index-label, .host-instance-name) {
   text-align: right;
+}
+.recipe-devices .tool-mark[aria-pressed='true'] {
+  color: var(--run);
+}
+.recipe-devices .tool-name > .state-dot {
+  margin-inline-end: 0.45rem;
 }

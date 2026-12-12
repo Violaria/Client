@@ -182,20 +182,6 @@ impl Watch<'_> {
             if let Some(Text) = crate::SourceMemory::Context(&Event.Payload, Locale)? {
                 crate::Output::Aside(&Text);
             }
-        } else if Event.Type == "Extension.Memory.Loaded" {
-            ValidateDocument("MemoryContext", &Event.Payload)
-                .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-            if Event.Payload["SessionId"].as_str() != Some(Event.SessionId.as_str())
-                || Event.Payload["RunId"].as_str() != Event.RunId.as_deref()
-            {
-                return Err(Failure::New(
-                    "Protocol.Identity",
-                    "Memory context belongs to another Session or Run",
-                ));
-            }
-            if let Some(Memory) = crate::Context::Memory(&Event.Payload, Locale)? {
-                crate::Output::Aside(&Memory);
-            }
         } else if Event.Type == "Extension.Compaction.Committed" {
             if let Some(Summary) = crate::Context::Compaction(&Event.Payload, Locale)? {
                 crate::Output::Aside(&Summary);
@@ -360,9 +346,6 @@ impl Watch<'_> {
         if let Some(Text) = crate::SourceMemory::Context(&Snapshot["SourceMemoryContext"], Locale)?
         {
             crate::Output::Aside(&Text);
-        }
-        if let Some(Memory) = crate::Context::Memory(&Snapshot["MemoryContext"], Locale)? {
-            crate::Output::Aside(&Memory);
         }
         if let Some(Status) = crate::Context::Automatic(&Snapshot["AutomaticCompaction"], Locale)? {
             crate::Output::Aside(&Status);

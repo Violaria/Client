@@ -11,6 +11,8 @@ pub fn ReplaceFile(Path: &Path, Bytes: &[u8]) -> std::io::Result<()> {
             "State file has no parent directory",
         )
     })?;
+    // The first file of a fresh profile also makes its directory.
+    std::fs::create_dir_all(Parent)?;
     let mut Temp = tempfile::NamedTempFile::new_in(Parent)?;
     Temp.write_all(Bytes)?;
     Temp.as_file().sync_all()?;
