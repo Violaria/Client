@@ -12,7 +12,7 @@ use crate::{
     Present::{self, Dim, Plain, Role, Span, Text},
     Transport::{Failure, Result},
 };
-use ArmillaryProject::{FolderWorkspace::Folder, Project};
+use ArmillaryClientCore::Project::{FolderWorkspace::Folder, Project};
 use serde_json::{Value, json};
 use std::path::Path;
 

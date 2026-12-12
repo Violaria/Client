@@ -1,6 +1,6 @@
-pub(super) use ArmillaryClient::ClientSettings::{LoadSettings, Settings, UpdateSettings};
+pub(super) use ArmillaryClientCore::ClientSettings::{LoadSettings, Settings, UpdateSettings};
 #[cfg(test)]
-use ArmillaryClient::ClientSettings::{ReadSettings, WriteSettings};
+use ArmillaryClientCore::ClientSettings::{ReadSettings, WriteSettings};
 pub(super) trait StageSelection {
     fn StageElementsKeptAway(&self) -> Vec<crate::Sky::StageRendering::Element>;
 }
@@ -13,8 +13,8 @@ impl StageSelection for Settings {
             .collect()
     }
 }
-pub(crate) use ArmillaryClient::Profile::{ConfigHome, StateHome};
-pub(super) use ArmillaryClient::Profile::{KeyPath, RemoveKey, StoreKey};
+pub(super) use ArmillaryClientCore::Profile::KeyPath;
+pub(crate) use ArmillaryClientCore::Profile::{ConfigHome, StateHome};
 pub(super) fn SelectedLanguage(Args: &[String], Settings: &Settings) -> String {
     for (Index, Arg) in Args.iter().enumerate() {
         if Arg == "--Lang" {
@@ -51,8 +51,8 @@ mod Tests {
         let Saved: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&Profile).unwrap()).unwrap();
         assert_eq!(Saved["Language"], "la");
-        assert_eq!(Saved["SelectedSessions"]["MyHost"], "MySession");
-        assert!(Saved.get("SelectedSessions").is_none());
+        assert_eq!(Saved["SelectedSessions"]["myHost"], "mySession");
+        assert!(Saved.get("selectedSessions").is_none());
         std::fs::write(&Profile, br#"{"server":"old","Server":"new"}"#).unwrap();
         assert!(ReadSettings(&Profile).is_err());
     }
@@ -88,13 +88,13 @@ mod Tests {
         let Kept = ReadSettings(&Path).unwrap().StageElementsKeptAway();
         assert_eq!(Kept, [Element::Tree, Element::Ufo]);
         // An element that left the cast is skipped; a name that never was one is refused.
-        std::fs::write(&Path, br#"{"stageWithout":["pianist","owl"]}"#).unwrap();
+        std::fs::write(&Path, br#"{"StageWithout":["Pianist","Owl"]}"#).unwrap();
         let Kept = ReadSettings(&Path).unwrap().StageElementsKeptAway();
         assert_eq!(Kept, [Element::Owl]);
-        std::fs::write(&Path, br#"{"stageWithout":["moon"]}"#).unwrap();
+        std::fs::write(&Path, br#"{"StageWithout":["moon"]}"#).unwrap();
         let Error = ReadSettings(&Path).err().unwrap();
         assert_eq!(Error.Code, "File.SettingsInvalid");
-        assert!(Error.Details.contains("Moon"));
+        assert!(Error.Details.contains("moon"));
     }
     #[test]
     fn StageLimitsDefaultAndRejectAnOutOfRangeSetting() {
@@ -115,8 +115,8 @@ mod Tests {
             Settings.StageLimits
         );
         for Outside in [
-            r#"{"stageLimits":{"maxObjects":3}}"#,
-            r#"{"stageLimits":{"emptyPercent":101}}"#,
+            r#"{"StageLimits":{"MaxObjects":3}}"#,
+            r#"{"StageLimits":{"EmptyPercent":101}}"#,
         ] {
             std::fs::write(&Path, Outside).unwrap();
             let Fault = ReadSettings(&Path).err().unwrap();

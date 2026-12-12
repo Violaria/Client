@@ -20,7 +20,7 @@ test('each frozen alias has its own node and only its own tools and delegation t
   const definition = {
     ...reference,
     Revision: 2,
-    ModelBinding: { Id: snapshot.Binding.Id },
+    ModelRoute: { Id: snapshot.Binding.Id },
     Prompt: { Mode: 'None' },
     Tools: ['Read'],
     Delegates: ['review'],

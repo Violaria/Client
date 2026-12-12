@@ -1,5 +1,5 @@
 //! A second client observes the same Host contract without the terminal crate.
-use ArmillaryClient::SessionProjection::SessionState;
+use ArmillaryClientCore::SessionProjection::SessionState;
 use ArmillaryProtocol::Event;
 use serde_json::{Value, json};
 
@@ -10,7 +10,7 @@ fn Snapshot(Cursor: &str) -> Value {
 }
 fn Delta(Session: &str, Sequence: u64, Text: &str) -> Event {
     serde_json::from_value(
-        json!({"ProtocolVersion":"2.0","SessionId":Session,"RunId":"r",
+        json!({"ProtocolVersion":"3.0","SessionId":Session,"RunId":"r",
         "Sequence":Sequence.to_string(),"EventId":format!("{Session}:{Sequence}"),
         "Type":"Model.Text","Payload":{"Text":Text}}),
     )
@@ -22,7 +22,7 @@ fn HeadlessClientRecoversAGapAndIgnoresReplay() {
     assert_eq!(Cursor, 1);
     assert!(View.ApplyEvent(Delta("s", 2, "First")).unwrap());
     assert!(!View.ApplyEvent(Delta("s", 2, "First")).unwrap());
-    assert_eq!(View.Partial()["R"].0, "First");
+    assert_eq!(View.Partial()["r"].0, "First");
     assert_eq!(
         View.ApplyEvent(Delta("s", 4, "Late")).unwrap_err().Code,
         "Events.Gap"
@@ -37,13 +37,13 @@ fn HeadlessClientRecoversAGapAndIgnoresReplay() {
     View.ReplaceSnapshot(Snapshot("3")).unwrap();
     assert!(View.Partial().is_empty());
     assert!(View.ApplyEvent(Delta("s", 4, "Resumed")).unwrap());
-    assert_eq!(View.Partial()["R"].0, "Resumed");
+    assert_eq!(View.Partial()["r"].0, "Resumed");
     assert_eq!(View.Snapshot()["Session"]["Cursor"], "4");
 }
 
 #[test]
 fn ReplyKeepsThePreviewThatWasShown() {
-    use ArmillaryClient::{
+    use ArmillaryClientCore::{
         Ports::{Command, SessionCommand},
         PresentedApproval::Approval,
     };
@@ -60,15 +60,15 @@ fn ReplyKeepsThePreviewThatWasShown() {
     else {
         panic!("Expected an approval");
     };
-    assert_eq!(Approval, "Original");
-    assert_eq!(PreviewDigest, Some("A".repeat(64)));
+    assert_eq!(Approval, "original");
+    assert_eq!(PreviewDigest, Some("a".repeat(64)));
     assert_eq!(Answers, Some(vec!["person's answer".into()]));
     assert!(Approval::FromView(&json!({"Id":"original", "Preview":{}})).is_err());
 }
 
 #[test]
 fn IndependentViewsRetainEachOthersProfileChanges() {
-    use ArmillaryClient::ClientSettings::{ReadSettings, UpdateSettingsAt};
+    use ArmillaryClientCore::ClientSettings::{ReadSettings, UpdateSettingsAt};
     let Directory = tempfile::tempdir().unwrap();
     let FileName = Directory.path().join("client.json");
     std::fs::write(

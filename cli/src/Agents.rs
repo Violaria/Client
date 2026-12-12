@@ -11,7 +11,7 @@ pub fn Directory() -> Result<std::path::PathBuf> {
     Ok(StateDirectory()?.join("agents"))
 }
 
-pub use ArmillaryClient::ResponseIdentity::ValidateAgentResponse as ValidateResponse;
+pub use ArmillaryClientCore::ResponseIdentity::ValidateAgentResponse as ValidateResponse;
 pub fn Format(Value: &Value, Locale: &Locale) -> Result<String> {
     Ok(crate::Views::Resources::Agents(Value, Locale, None)?.Unstyled())
 }
@@ -65,7 +65,6 @@ pub async fn Execute(
     Session: &str,
     Scope: &str,
     Locale: &Locale,
-    JsonMode: bool,
 ) -> Result<Value> {
     let (Verb, Arguments) = Noun
         .subcommand()
@@ -110,23 +109,6 @@ pub async fn Execute(
             )?
         };
         let Response = Submission.Submit(Client, &Pending).await?;
-        // A local process owns background workers too. Keep this foreground
-        // command alive until its execution settles or the operator interrupts it.
-        if Client.IsLocal()
-            && matches!(
-                Pending.Request,
-                AgentMutation::Start { .. }
-                    | AgentMutation::Continue { .. }
-                    | AgentMutation::Recover { .. }
-            )
-        {
-            let Agent = Response["AgentId"].as_str().expect("receipt");
-            let Execution = Response["ExecutionId"]
-                .as_str()
-                .or_else(|| Response["Id"].as_str())
-                .expect("receipt");
-            return Watch(Client, &Session, Agent, Execution, Locale, JsonMode).await;
-        }
         return Ok(Response);
     }
     let Agent = Get("Agent");
@@ -168,7 +150,7 @@ pub async fn Execute(
             Execution,
             After,
         },
-        "Watch" => return Watch(Client, &Session, &Agent, &Execution, Locale, JsonMode).await,
+        "Watch" => return Watch(Client, &Session, &Agent, &Execution, Locale).await,
         "Decide" => AgentCommand::Approve {
             Session,
             Agent,
@@ -191,7 +173,6 @@ pub async fn Watch(
     Agent: &str,
     Execution: &str,
     Locale: &Locale,
-    JsonMode: bool,
 ) -> Result<Value> {
     let mut Seen = std::collections::HashSet::new();
     loop {
@@ -225,7 +206,7 @@ pub async fn Watch(
                 {
                     let Approval = serde_json::from_value(Item["Approval"].clone())
                         .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
-                    HandleApproval(Client, Locale, Session, &Approval, JsonMode).await?;
+                    HandleApproval(Locale, Session, &Approval).await?;
                 }
             }
             if Page["Complete"] == true {
@@ -245,13 +226,10 @@ pub async fn Watch(
 }
 
 pub async fn HandleApproval(
-    Client: &ClientPort,
     Locale: &Locale,
     Session: &str,
     Approval: &ArmillaryProtocol::AgentApprovalView,
-    JsonMode: bool,
 ) -> Result<()> {
-    use std::io::IsTerminal;
     if Approval.SessionId != Session {
         return Err(Failure::New(
             "Protocol.Identity",
@@ -278,50 +256,17 @@ pub async fn HandleApproval(
         "{} · {}",
         Approval.Call.Name, Approval.Call.Arguments
     ));
-    if !Client.IsLocal() {
-        crate::Output::Notice(format_args!(
-            "armillary agent approve {Session} {} {} {} approve{}",
-            Approval.AgentId,
-            Approval.ExecutionId,
-            Approval.Id,
-            // Only an approval with a preview is decided against its digest.
-            Approval
-                .Preview
-                .as_ref()
-                .map(|Preview| format!(" --digest {}", Preview.Digest()))
-                .unwrap_or_default()
-        ));
-        return Ok(());
-    }
-    if JsonMode || !std::io::stdin().is_terminal() {
-        return Err(Failure::New(
-            "Approval.LocalInteractiveRequired",
-            "Local Agent approval requires an interactive terminal",
-        ));
-    }
-    crate::Output::Notice(Locale.T(M::LocalApproval));
-    let Answer = crate::App::Observe::ApprovalInput().await?;
-    Client
-        .Request(Command::Agent(Box::new(AgentCommand::Approve {
-            Session: Session.into(),
-            Agent: Approval.AgentId.clone(),
-            Execution: Approval.ExecutionId.clone(),
-            Id: Approval.Id.clone(),
-            Request: ArmillaryProtocol::ApprovalDecision {
-                Decision: if Answer.trim().eq_ignore_ascii_case("y") {
-                    "Approve"
-                } else {
-                    "Deny"
-                }
-                .into(),
-                PreviewDigest: Approval
-                    .Preview
-                    .as_ref()
-                    .map(|Preview| Preview.Digest().to_owned()),
-                Remember: None,
-                Answers: None,
-            },
-        })))
-        .await?;
+    crate::Output::Notice(format_args!(
+        "armillary agent approve {Session} {} {} {} approve{}",
+        Approval.AgentId,
+        Approval.ExecutionId,
+        Approval.Id,
+        // Only an approval with a preview is decided against its digest.
+        Approval
+            .Preview
+            .as_ref()
+            .map(|Preview| format!(" --digest {}", Preview.Digest()))
+            .unwrap_or_default()
+    ));
     Ok(())
 }

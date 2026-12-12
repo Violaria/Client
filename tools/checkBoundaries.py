@@ -2,31 +2,77 @@
 from pathlib import Path
 import hashlib
 import json
+import re
 import tomllib
 
 root = Path(__file__).resolve().parents[1]
-for Member in ['cli', 'core']:
+Allowed = {
+    'ArmillaryClientCore',
+    'ArmillaryCli',
+    'ArmillaryClientOrchestration',
+    'ArmillaryProtocol',
+    'ArmillaryKernel',
+}
+Workspace = tomllib.loads((root / 'Cargo.toml').read_text())['workspace']
+Ui = {
+    'ArmillaryCli',
+    'ratatui',
+    'crossterm',
+    'clap',
+    'qmetaobject',
+    'cxx-qt',
+    'qt_core',
+    'qt_widgets',
+    'slint',
+    'iced',
+    'gtk',
+    'gtk4',
+    'egui',
+    'eframe',
+    'winit',
+    'fltk',
+    'tauri',
+    'tui',
+    'termion',
+}
+Shared = {'ArmillaryClientCore', 'ArmillaryClientOrchestration'}
+Libraries = {'ArmillaryClientCore', 'ArmillaryProtocol', 'serde', 'serde_json', 'tokio', 'uuid', 'tempfile'}
+for Member in Workspace['members']:
     Manifest = tomllib.loads((root / Member / 'Cargo.toml').read_text())
-    Forbidden = {'ArmillaryCore', 'ArmillaryStore', 'ArmillaryTools', 'ArmillaryDrivers', 'Armillarium'}
-    if Member == 'core':
-        Forbidden.update({'ArmillaryCli', 'ratatui', 'crossterm', 'clap', 'qmetaobject', 'cxx-qt'})
+    Forbidden = Ui | {'ArmillaryClientOrchestration'} if Member == 'core' else set()
     for Table in [Manifest, *Manifest.get('target', {}).values()]:
         for Kind in ['dependencies', 'build-dependencies', 'dev-dependencies']:
             for Key, Spec in Table.get(Kind, {}).items():
+                Base = root / Member
+                if isinstance(Spec, dict) and Spec.get('workspace'):
+                    Base = root
+                    Spec = Workspace['dependencies'][Key]
                 Name = Spec.get('package', Key) if isinstance(Spec, dict) else Key
-                if Name in Forbidden:
+                if Member == 'orchestration' and Name not in Libraries:
+                    raise SystemExit(f'Forbidden orchestration dependency: {Name}')
+                if Name in Forbidden or (Name.startswith('Armillar') and Name not in Allowed):
                     raise SystemExit(f'Forbidden dependency: {Member} -> {Name}')
-                if Name == 'ArmillaryHost' and Kind == 'dependencies':
-                    if (
-                        Member != 'core'
-                        or not Spec.get('optional')
-                        or 'dep:ArmillaryHost' not in Manifest['features']['embedded']
-                    ):
-                        raise SystemExit('Only the embedded adapter in ArmillaryClient may link the Host')
                 if isinstance(Spec, dict) and 'path' in Spec:
-                    if not (root / Member / Spec['path']).resolve().is_relative_to(root):
+                    if not (Base / Spec['path']).resolve().is_relative_to(root):
                         raise SystemExit(f'External source path: {Name}')
-for directory in ['cli/src', 'core/src', 'web/src']:
+Graph = {}
+for Package in tomllib.loads((root / 'Cargo.lock').read_text())['package']:
+    Name = Package['name']
+    Graph.setdefault(Name, set()).update(Dep.split()[0] for Dep in Package.get('dependencies', []))
+    if Name.startswith('Armillar') and Name not in Allowed:
+        raise SystemExit(f'Forbidden client dependency: {Name}')
+for Library in Shared:
+    Seen = set()
+    Pending = [Library]
+    while Pending:
+        Name = Pending.pop()
+        if Name in Seen:
+            continue
+        Seen.add(Name)
+        if Name in Ui or (Library == 'ArmillaryClientCore' and Name == 'ArmillaryClientOrchestration'):
+            raise SystemExit(f'Forbidden dependency in {Library}: {Name}')
+        Pending.extend(Graph[Name])
+for directory in ['cli/src', 'core/src', 'orchestration/src', 'web/src']:
     for path in (root / directory).rglob('*'):
         if path.is_file() and path.suffix in {'.rs', '.ts', '.tsx', '.js'}:
             text = path.read_text()
@@ -48,17 +94,30 @@ revisions = {
 }
 if len(revisions) != 1:
     raise SystemExit('Rust and JavaScript Protocol revisions disagree')
-runtime = json.loads((root / 'vendor/armillaryRuntime/provenance.json').read_text())
-if runtime['protocolRevision'] not in revisions:
-    raise SystemExit('Runtime and Client Protocol revisions differ')
-for Directory in ['cli/src', 'core/src']:
+kernel = json.loads((root / 'vendor/armillaryKernel/provenance.json').read_text())
+if kernel['protocolRevision'] not in revisions:
+    raise SystemExit('Kernel and Client Protocol revisions differ')
+for Directory in ['cli/src', 'core/src', 'orchestration/src']:
     for PathName in (root / Directory).rglob('*.rs'):
-        if 'Ports' not in PathName.parts and any(
+        if any(
             Name in PathName.read_text()
-            for Name in ['ArmillaryHost::', 'ArmillaryStore::', 'ArmillaryDrivers::', 'ArmillaryCore::']
+            for Name in [
+                'ArmillaryServerCore::',
+                'ArmillaryServerPorts::',
+                'ArmillaryHost::',
+                'ArmillaryStore::',
+                'ArmillaryDrivers::',
+                'ArmillaryCore::',
+            ]
         ):
             raise SystemExit(f'Client bypasses the application port: {PathName}')
-print('Client boundaries and Protocol/Runtime provenance passed.')
+for path in [*(root / 'cli/src').rglob('*.rs'), *(root / 'orchestration/src').rglob('*.rs')]:
+    if path.name.endswith('Tests.rs'):
+        continue
+    product = path.read_text().split('#[cfg(test)]')[0]
+    if re.search(r'\b(?:std::os::|process::(?:\{[^}]*\b)?Command\b|tokio::signal::unix)', product):
+        raise SystemExit(f'Interface or orchestration bypasses the Client Core platform adapter: {path}')
+print('Client boundaries and Protocol/Kernel provenance passed.')
 
 for path in [root / 'web/src/app/App.tsx', *(root / 'web/src/features').rglob('*.tsx')]:
     if '.request(' in path.read_text() or 'fetch(' in path.read_text():

@@ -18,22 +18,22 @@ fn SharedControlsAndUnicodeRenderWithoutExternalControlStrings() {
         let mut Screen = Screen::default();
         let mut Filtered = String::new();
         let mut Cursor = 0;
-        for Data in Fixture["Chunks"].as_array().unwrap() {
+        for Data in Fixture["chunks"].as_array().unwrap() {
             let Bytes = STANDARD.decode(Data.as_str().unwrap()).unwrap();
             Filtered.push_str(&Filter.Push(&Bytes, false));
             Screen
-                .Accept(&Observation(&Bytes, Cursor), "s", "J")
+                .Accept(&Observation(&Bytes, Cursor), "s", "j")
                 .unwrap();
             Cursor += Bytes.len();
         }
-        assert_eq!(Filtered, Fixture["Filtered"], "{}", Fixture["Name"]);
+        assert_eq!(Filtered, Fixture["filtered"], "{}", Fixture["name"]);
         assert_eq!(
             Screen.Screen().contents(),
             Fixture["screen"],
             "{}",
-            Fixture["Name"]
+            Fixture["name"]
         );
-        if Fixture["Name"] == "Color" {
+        if Fixture["name"] == "color" {
             assert_eq!(
                 Screen.Screen().cell(0, 0).unwrap().fgcolor(),
                 vt100::Color::Idx(1)
@@ -48,28 +48,28 @@ fn LongStringsAreDiscardedAndGapsResetTheBoundedScreen() {
     for _ in 0..200 {
         assert!(Filter.Push(&vec![b'A'; 65536], false).is_empty());
     }
-    assert_eq!(Filter.Push(b"\x07safe", false), "Safe");
+    assert_eq!(Filter.Push(b"\x07safe", false), "safe");
     let mut Screen = Screen::default();
     for Index in 0..16 {
         Screen
-            .Accept(&Observation(&vec![b'x'; 65536], Index * 65536), "s", "J")
+            .Accept(&Observation(&vec![b'x'; 65536], Index * 65536), "s", "j")
             .unwrap();
     }
     assert!(!Screen.Incomplete);
     Screen
-        .Accept(&Observation(b"Z", 1048576), "s", "J")
+        .Accept(&Observation(b"Z", 1048576), "s", "j")
         .unwrap();
     assert!(Screen.Incomplete);
     assert_eq!(Screen.Screen().contents(), "Z");
     let mut Gap = Observation(b"Tail", 1048580);
     Gap["Value"]["Gap"] = json!(true);
-    Screen.Accept(&Gap, "s", "J").unwrap();
+    Screen.Accept(&Gap, "s", "j").unwrap();
     assert_eq!(Screen.Screen().contents(), "Tail");
 }
 #[test]
 fn MalformedBytesOwnersAndSequencesCannotChangeTheScreen() {
     let mut Screen = Screen::default();
-    Screen.Accept(&Observation(b"Abc", 0), "s", "J").unwrap();
+    Screen.Accept(&Observation(b"Abc", 0), "s", "j").unwrap();
     for (Key, Value) in [
         ("FirstCursor", json!("2")),
         ("Gap", json!(true)),
@@ -79,18 +79,18 @@ fn MalformedBytesOwnersAndSequencesCannotChangeTheScreen() {
     ] {
         let mut Raw = Observation(b"", 3);
         Raw["Value"][Key] = Value;
-        assert!(Screen.Accept(&Raw, "s", "J").is_err());
+        assert!(Screen.Accept(&Raw, "s", "j").is_err());
         assert_eq!(Screen.Screen().contents(), "Abc");
         assert_eq!(Screen.Cursor(), 3);
     }
-    assert!(Screen.Accept(&Observation(b"", 3), "Other", "J").is_err());
+    assert!(Screen.Accept(&Observation(b"", 3), "Other", "j").is_err());
     let mut Raw = Observation(b"", 3);
     Raw["Value"]["AppliedSequence"] = json!("2");
-    Screen.Accept(&Raw, "s", "J").unwrap();
-    assert!(Screen.Accept(&Observation(b"", 3), "s", "J").is_err());
+    Screen.Accept(&Raw, "s", "j").unwrap();
+    assert!(Screen.Accept(&Observation(b"", 3), "s", "j").is_err());
 }
 fn Mutation() -> Mutation {
-    let (View, _) = TerminalJob::Observation(&Observation(b"", 0), "s", "J").unwrap();
+    let (View, _) = TerminalJob::Observation(&Observation(b"", 0), "s", "j").unwrap();
     Mutation {
         Identity: View.Identity.clone(),
         Request: TerminalJob::Request(&View, TerminalJob::Input("星月", true).unwrap()).unwrap(),
@@ -183,10 +183,10 @@ async fn AllFailedTerminalReceiptsKeepTheOriginalDurableIntent() {
             let (mut Meta, _) = Listener.accept().await.unwrap();
             let (Headers, _) = Request(&mut Meta).await;
             assert!(Headers.starts_with("GET /Api/V3/Meta "));
-            Respond(&mut Meta, "200 OK", json!({"ServerInstanceId":"Host","SupportedProtocols":["2.0"],"Features":["terminalJobs"],"Limits":{}})).await;
+            Respond(&mut Meta, "200 OK", json!({"ServerInstanceId":"Host","SupportedProtocols":["3.0"],"Features":["TerminalJobs"],"Limits":{}})).await;
             let (mut Socket, _) = Listener.accept().await.unwrap();
             let (Headers, Body) = Request(&mut Socket).await;
-            assert!(Headers.starts_with("POST /Api/V3/Sessions/S/Jobs/J/Interactions "));
+            assert!(Headers.starts_with("POST /Api/V3/Sessions/s/Jobs/j/Interactions "));
             assert_eq!(Body, json!(Expected.Request));
             match Round {
                 0 => Respond(&mut Socket, "409 Conflict", json!({"Error":{"Code":"Job.InteractionConflict","Class":"Conflict","Message":"after effect","Params":{},"RequestId":"Request","Retryable":false}})).await,
@@ -226,7 +226,7 @@ fn OversizedTerminalJournalsAreRejectedBeforeDecoding() {
         .map(|Entry| Entry.unwrap().path())
         .find(|Path| {
             Path.extension()
-                .is_some_and(|Extension| Extension == "Json")
+                .is_some_and(|Extension| Extension == "json")
         })
         .unwrap();
     std::fs::write(

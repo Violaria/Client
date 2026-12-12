@@ -709,10 +709,7 @@ export const configDefinitions: Record<string, unknown> = {
       },
       "ModelRoute": {
         "$ref": "#/$defs/ConfigRef",
-        "description": "The route every call of the primary model goes through. A recipe names either modelRoute or modelBinding."
-      },
-      "ModelBinding": {
-        "$ref": "#/$defs/ConfigRef"
+        "description": "The route every call of the primary model goes through."
       },
       "Prompts": {
         "type": "object",
@@ -837,6 +834,7 @@ export const configDefinitions: Record<string, unknown> = {
     "required": [
       "Id",
       "Revision",
+      "ModelRoute",
       "Prompts",
       "Permissions",
       "Budget"
@@ -2433,10 +2431,7 @@ export const configDefinitions: Record<string, unknown> = {
       },
       "ModelRoute": {
         "$ref": "#/$defs/ConfigRef",
-        "description": "The route every call of the agent goes through. A definition names either modelRoute or modelBinding."
-      },
-      "ModelBinding": {
-        "$ref": "#/$defs/ConfigRef"
+        "description": "The route every call of the agent goes through."
       },
       "Prompt": {
         "$ref": "#/$defs/PromptBinding"
@@ -2510,6 +2505,7 @@ export const configDefinitions: Record<string, unknown> = {
     "required": [
       "Id",
       "Revision",
+      "ModelRoute",
       "Prompt",
       "Tools",
       "Delegates",
@@ -2961,10 +2957,7 @@ export const configDefinitions: Record<string, unknown> = {
     "properties": {
       "ModelRoute": {
         "$ref": "#/$defs/ConfigRef",
-        "description": "The route every call of the primary model goes through. A recipe names either modelRoute or modelBinding."
-      },
-      "ModelBinding": {
-        "$ref": "#/$defs/ConfigRef"
+        "description": "The route every call of the primary model goes through."
       },
       "Prompts": {
         "type": "object",
@@ -3087,6 +3080,7 @@ export const configDefinitions: Record<string, unknown> = {
       }
     },
     "required": [
+      "ModelRoute",
       "Prompts",
       "Permissions",
       "Budget"

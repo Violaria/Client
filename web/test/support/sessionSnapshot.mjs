@@ -3,7 +3,7 @@ export const sessionSnapshot = {
   Recipe: {
     Id: 'recipe',
     Revision: 1,
-    ModelBinding: { Id: 'binding' },
+    ModelRoute: { Id: 'binding' },
     Prompts: {},
     Permissions: { AllowedTools: [], RequireApproval: [] },
     Budget: { MaxTurns: 1, MaxOutputTokens: 1, TimeoutSeconds: 1 },

@@ -8,11 +8,8 @@ use crate::{
 };
 use hyper::{Request, Response, StatusCode, body::Incoming, header, service::service_fn};
 use hyper_util::rt::TokioIo;
-use std::{convert::Infallible, path::Path, process::Stdio, sync::Arc};
-use tokio::{
-    net::{TcpListener, TcpStream},
-    process::Command,
-};
+use std::{convert::Infallible, path::Path, sync::Arc};
+use tokio::net::{TcpListener, TcpStream};
 
 /// The systems this can open a conversation on, as `uname -sm` names them,
 /// and the package of each.
@@ -38,30 +35,7 @@ fn Directory(Path: &str) -> String {
         _ => Quoted(Path),
     }
 }
-fn Ssh(Host: &str) -> Command {
-    let mut Command = Command::new("ssh");
-    Command
-        .arg("-o")
-        .arg("ConnectTimeout=15")
-        .arg("--")
-        .arg(Host);
-    Command
-}
-/// Runs a command on the other device with `input` on its standard input.
-async fn Run(Host: &str, Script: &str, Input: &Path) -> Result<String> {
-    let Output = Ssh(Host)
-        .arg(Script)
-        .stdin(std::fs::File::open(Input).map_err(Fault)?)
-        .stderr(Stdio::inherit())
-        .output()
-        .await
-        .map_err(Fault)?;
-    if !Output.status.success() {
-        return Err(Fault(format!("ssh {Host}: {}", Output.status)));
-    }
-    Ok(String::from_utf8_lossy(&Output.stdout).into_owned())
-}
-
+use ArmillaryClientCore::Platform::Processes::{RemoteInput as Run, RemoteTerminal};
 pub(super) struct Opening<'a> {
     pub Host: &'a str,
     pub Directory: &'a str,
@@ -139,22 +113,7 @@ pub(super) async fn Open(
         Words.join(" "),
         BackgroundVariable = super::Device::BackgroundVariable,
     );
-    let mut Child = Command::new("ssh")
-        .args([
-            "-t",
-            "-o",
-            "ConnectTimeout=15",
-            "-o",
-            "ExitOnForwardFailure=yes",
-        ])
-        .arg("-R")
-        .arg(format!("127.0.0.1:{There}:127.0.0.1:{Here}"))
-        .arg("--")
-        .arg(Host)
-        .arg(format!("sh -c {}", Quoted(&Script)))
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(Fault)?;
+    let mut Child = RemoteTerminal(Host, Here, There, &format!("sh -c {}", Quoted(&Script)))?;
     let Status = loop {
         tokio::select! {
             Accepted = Listener.accept() => {

@@ -1,14 +1,14 @@
 //! This device as the place Sessions work in: the folders its operator
 //! allowed, and the connection that runs the calls of a Host in them.
+use crate::Project::FolderWorkspace::{self, Folder, Ledger, Remote};
 use crate::{
     Profile::{ConfigHome, StateHome, StoreKey},
     Registry::{Operation, PathValue::Identifier},
     Transport::{Client, Failure, FrameDecoder, ReadKey, Result},
 };
-use ArmillaryProject::FolderWorkspace::{self, Entry, Folder, Ledger, Remote};
 use ArmillaryProtocol::{
     DeviceCall, DeviceCallKind, DeviceCapabilities, DeviceJoin, DeviceJoined, DeviceLease,
-    DeviceList, DevicePlatform, DeviceProgram, DeviceReply, DeviceView, LimitEventIdleMilliseconds,
+    DeviceList, DeviceProgram, DeviceReply, DeviceView, LimitEventIdleMilliseconds,
     ValidateDocument,
 };
 use serde::{Deserialize, Serialize};
@@ -270,50 +270,8 @@ async fn Capabilities(State: PathBuf) -> Result<DeviceCapabilities> {
     .await
     .map_err(Fault)?
 }
-/// The path of the directory this process was started in, unless that is the
-/// home directory, the root of a file system or inside the Windows directory.
-pub fn CurrentFolder() -> Result<Option<String>> {
-    let Current = std::env::current_dir().map_err(Fault)?;
-    let Path = Folder::Open(&Current).map_err(Fault)?.Path();
-    let Home = ["HOME", "USERPROFILE"].into_iter().any(|Name| {
-        std::env::var_os(Name)
-            .and_then(|Home| Folder::Open(Path::new(&Home)).ok())
-            .is_some_and(|Home| Home.Path() == Path)
-    });
-    let Root = Path::new(&Path).parent().is_none();
-    let System = cfg!(windows)
-        && std::env::var_os("SystemRoot")
-            .and_then(|System| Folder::Open(Path::new(&System)).ok())
-            .is_some_and(|System| Path::new(&Path).starts_with(System.Path()));
-    Ok((!Home && !Root && !System).then_some(Path))
-}
-/// The host name of this device, as its first name on a Host.
-fn Name() -> String {
-    let Usable = |Name: String| Some(Name.trim().to_owned()).filter(|Name| !Name.is_empty());
-    let Named = if cfg!(windows) {
-        std::env::var("COMPUTERNAME").ok().and_then(Usable)
-    } else {
-        std::fs::read_to_string("/etc/hostname")
-            .ok()
-            .and_then(Usable)
-            .or_else(|| std::env::var("HOSTNAME").ok().and_then(Usable))
-            .or_else(|| {
-                std::process::Command::new("hostname")
-                    .output()
-                    .ok()
-                    .filter(|Output| Output.status.success())
-                    .and_then(|Output| Usable(String::from_utf8_lossy(&Output.stdout).into()))
-            })
-    };
-    Named.unwrap_or_else(|| "Device".into())
-}
-const Platform: DevicePlatform = if cfg!(windows) {
-    DevicePlatform::Windows
-} else if cfg!(target_os = "macos") {
-    DevicePlatform::Macos
-} else {
-    DevicePlatform::Linux
-};
+pub use crate::Platform::Machine::CurrentFolder;
+use crate::Platform::Machine::{Name, Platform};
 
 /// Joins this device to the Host of `operator`, with the operator's key. A
 /// device that joined before, or that the Host knew under the ID it gave
@@ -455,7 +413,7 @@ pub async fn Rename(Client: &Client, Name: &str) -> Result<ArmillaryProtocol::De
     let (Id, _) = Member(Client).await?;
     let Value = Client
         .Json(
-            &Operation::RenameDevice.Endpoint(&[("DeviceId", Identifier(&Id))])?,
+            &Operation::UpdateDevice.Endpoint(&[("DeviceId", Identifier(&Id))])?,
             Some(json!({ "Name": Name })),
             None,
             None,
@@ -718,12 +676,24 @@ impl Worker {
         let Worker = self.clone();
         tokio::spawn(async move {
             let Id = Call.Id.clone();
+            let Recorded = Call.Kind == DeviceCallKind::Recall
+                || (Call.Kind == DeviceCallKind::Invoke && Call.Preview.is_some());
             let Reply = Worker.Perform(Call, Cancel).await;
+            if Recorded {
+                // A Recall during execution shares this answer. After execution
+                // the new stream can read the receipt even if delivery is stuck.
+                Worker.Running().remove(&Id);
+            }
             Worker.Answer(&Id, &Reply).await;
-            Worker.Running().remove(&Id);
+            if !Recorded {
+                Worker.Running().remove(&Id);
+            }
         });
     }
     async fn Perform(&self, Request: DeviceCall, Cancel: Arc<Notify>) -> DeviceReply {
+        if Request.Kind == DeviceCallKind::Recall {
+            return self.Ledger.Recall(&Request.Id);
+        }
         let Refuse = |Code: &str, Message: String| {
             FolderWorkspace::Reply(Err(FolderWorkspace::Fault(Code, Message)))
         };
@@ -732,7 +702,7 @@ impl Worker {
             .as_ref()
             .is_some_and(|Call| Call.Name == Remote::Kind)
         {
-            return self.Remote(Request, Cancel).await;
+            return Box::pin(self.Remote(Request, Cancel)).await;
         }
         if Request
             .Call
@@ -805,27 +775,20 @@ impl Worker {
                     .map_err(|Error| FolderWorkspace::Fault("Editor.Unavailable", Error.Details)),
             );
         }
-        let Changes = Request.Preview.is_some();
-        if Changes {
-            match self.Ledger.Begin(&Request.Id) {
-                Ok(Entry::Begun) => {}
-                Ok(Entry::Known(Reply)) => return *Reply,
-                Err(Error) => return Refuse("File.State", Error.to_string()),
-            }
-        }
-        let Reply = Folder
-            .Invoke(
-                Call,
-                Request.Preview,
-                async move { Cancel.notified().await },
+        let Driver = Box::pin(
+            Folder.Invoke(Call.clone(), Request.Preview.clone(), async move {
+                Cancel.notified().await
+            }),
+        );
+        if Request.Preview.is_some() || Call.Name == "PushNotification" {
+            Box::pin(
+                self.Ledger
+                    .Dispatch(&Request.Id, &Call, Request.Preview.as_ref(), Driver),
             )
-            .await;
-        if Changes && let Err(Error) = self.Ledger.Finish(&Request.Id, &Reply) {
-            let mut Fault = FolderWorkspace::Fault("Tool.EffectUnknown", Error.to_string());
-            Fault.Unknown = Some(true);
-            return FolderWorkspace::Reply(Err(Fault));
+            .await
+        } else {
+            Driver.await
         }
-        Reply
     }
     /// This device's end of a transfer: its preview, or its run until done.
     async fn Transfer(&self, Request: DeviceCall, Cancel: Arc<Notify>) -> DeviceReply {
@@ -949,30 +912,23 @@ impl Worker {
                     );
                 };
                 // The Job runs once; a repeated call is answered with its outcome.
-                match self.Ledger.Begin(&Request.Id) {
-                    Ok(Entry::Begun) => {}
-                    Ok(Entry::Known(Reply)) => return *Reply,
-                    Err(Error) => return Refuse("File.State", Error.to_string()),
-                }
-                let Root = match &Request.Path {
-                    Some(Path) => PathBuf::from(Path),
-                    None => self.State.join("jobs").join(&Request.Id),
-                };
-                let Reply = match std::fs::create_dir_all(&Root) {
-                    Ok(()) => FolderWorkspace::Reply(
-                        Remote::Run(&Programs, &Root, &Call, &Preview, async move {
-                            Cancel.notified().await
-                        })
-                        .await,
-                    ),
-                    Err(Error) => Refuse("Workspace.Missing", Error.to_string()),
-                };
-                if let Err(Error) = self.Ledger.Finish(&Request.Id, &Reply) {
-                    let mut Fault = FolderWorkspace::Fault("Tool.EffectUnknown", Error.to_string());
-                    Fault.Unknown = Some(true);
-                    return FolderWorkspace::Reply(Err(Fault));
-                }
-                Reply
+                self.Ledger
+                    .Dispatch(&Request.Id, &Call, Some(&Preview), async {
+                        let Root = match &Request.Path {
+                            Some(Path) => PathBuf::from(Path),
+                            None => self.State.join("jobs").join(&Request.Id),
+                        };
+                        match std::fs::create_dir_all(&Root) {
+                            Ok(()) => FolderWorkspace::Reply(
+                                Remote::Run(&Programs, &Root, &Call, &Preview, async move {
+                                    Cancel.notified().await
+                                })
+                                .await,
+                            ),
+                            Err(Error) => Refuse("Workspace.Missing", Error.to_string()),
+                        }
+                    })
+                    .await
             }
             _ => Refuse(
                 "Request.Invalid",
@@ -1056,6 +1012,35 @@ mod Tests {
         let FileName = Workspace.path().join("accepted.txt");
         assert_eq!(std::fs::read_to_string(&FileName).unwrap(), "Approved");
         std::fs::write(&FileName, "later change").unwrap();
+        let Recall = |Id: &str| DeviceCall {
+            Id: Id.into(),
+            Kind: DeviceCallKind::Recall,
+            Path: None,
+            Call: None,
+            Preview: None,
+        };
+        let Reopened = OpenWorker();
+        assert_eq!(
+            Reopened
+                .Perform(Recall(&Request.Id), Arc::new(Notify::new()))
+                .await,
+            First
+        );
+        Reopened.Ledger.Begin("interrupted").unwrap();
+        let Unknown = Reopened
+            .Perform(Recall("interrupted"), Arc::new(Notify::new()))
+            .await;
+        assert_eq!(Unknown.Fault.unwrap().Unknown, Some(true));
+        let Denied = Reopened
+            .Perform(Recall("missing"), Arc::new(Notify::new()))
+            .await;
+        assert_eq!(Denied.Fault.as_ref().unwrap().Code, "Workspace.Offline");
+        let mut Late = Request.clone();
+        Late.Id = "missing".into();
+        assert_eq!(
+            OpenWorker().Perform(Late, Arc::new(Notify::new())).await,
+            Denied
+        );
         assert_eq!(
             OpenWorker().Perform(Request, Arc::new(Notify::new())).await,
             First
@@ -1126,6 +1111,30 @@ mod Tests {
         .unwrap();
         Program
     }
+    fn RegisterShell(Profile: &Path) -> DeviceProgram {
+        #[cfg(windows)]
+        let Shell = std::path::PathBuf::from(std::env::var_os("COMSPEC").unwrap());
+        #[cfg(not(windows))]
+        let Shell = Path::new("/bin/sh");
+        Registered(Profile, "shell", &Shell)
+    }
+
+    // Pass a script file to cmd so the process launcher never has to quote
+    // shell syntax. The commands run in the worker's own per-job directory.
+    fn Script(Profile: &Path, Posix: &str, Windows: &str) -> Vec<String> {
+        if cfg!(windows) {
+            let File = Profile.join("fixture.cmd");
+            std::fs::write(&File, format!("@echo off\r\n{Windows}\r\n")).unwrap();
+            vec![
+                "/d".into(),
+                "/c".into(),
+                File.to_string_lossy().into_owned(),
+            ]
+        } else {
+            vec!["-c".into(), Posix.into()]
+        }
+    }
+
     fn RemoteCall(Job: &str, Kind: &str, Arguments: serde_json::Value) -> DeviceCall {
         serde_json::from_value(serde_json::json!({
             "Id": Job, "Kind": Kind,
@@ -1192,7 +1201,7 @@ mod Tests {
     #[tokio::test]
     async fn RemoteCommandPreviewNamesTheRegisteredProgram() {
         let Profile = tempfile::tempdir().unwrap();
-        let Program = Registered(Profile.path(), "shell", Path::new("/bin/sh"));
+        let Program = RegisterShell(Profile.path());
         let Worker = Fixture(Profile.path());
         let Prepared = Worker
             .Perform(
@@ -1263,18 +1272,24 @@ mod Tests {
     #[tokio::test]
     async fn RemoteCommandStartsOncePerJob() {
         let Profile = tempfile::tempdir().unwrap();
-        Registered(Profile.path(), "shell", Path::new("/bin/sh"));
+        RegisterShell(Profile.path());
         let Run = Approved(
             &Fixture(Profile.path()),
             "once",
-            serde_json::json!({"Program": "shell", "Arguments": ["-c", "echo started >> runs.txt; echo done"]}),
+            serde_json::json!({"Program": "shell", "Arguments": Script(Profile.path(), "echo started >> runs.txt; echo done", "echo started>>runs.txt\r\necho done")}),
         )
         .await;
         let First = Fixture(Profile.path())
             .Perform(Run.clone(), Arc::new(Notify::new()))
             .await;
         assert_eq!(Content(&First)["ExitCode"], 0, "{First:?}");
-        assert_eq!(Content(&First)["Stdout"], "done\n");
+        assert_eq!(
+            Content(&First)["Stdout"]
+                .as_str()
+                .unwrap()
+                .replace("\r\n", "\n"),
+            "done\n"
+        );
         // The same Job again, from this connection and from a new one.
         let Worker = Fixture(Profile.path());
         assert_eq!(
@@ -1288,18 +1303,21 @@ mod Tests {
             First
         );
         let Runs = Profile.path().join("jobs").join("once").join("runs.txt");
-        assert_eq!(std::fs::read_to_string(Runs).unwrap(), "started\n");
+        assert_eq!(
+            std::fs::read_to_string(Runs).unwrap().replace("\r\n", "\n"),
+            "started\n"
+        );
     }
 
     #[tokio::test]
     async fn RemoteCommandStopsAtItsDeadline() {
         let Profile = tempfile::tempdir().unwrap();
-        Registered(Profile.path(), "shell", Path::new("/bin/sh"));
+        RegisterShell(Profile.path());
         let Worker = Fixture(Profile.path());
         let Run = Approved(
             &Worker,
             "deadline",
-            serde_json::json!({"Program": "shell", "Arguments": ["-c", "echo begun; sleep 30"], "TimeoutSeconds": 1}),
+            serde_json::json!({"Program": "shell", "Arguments": Script(Profile.path(), "echo begun; sleep 30", "echo begun\r\n:wait\r\ngoto wait"), "TimeoutSeconds": 1}),
         )
         .await;
         let Started = std::time::Instant::now();
@@ -1310,19 +1328,25 @@ mod Tests {
             "Exec.Timeout",
             "{Reply:?}"
         );
-        assert_eq!(Content(&Reply)["Stdout"], "begun\n");
+        assert_eq!(
+            Content(&Reply)["Stdout"]
+                .as_str()
+                .unwrap()
+                .replace("\r\n", "\n"),
+            "begun\n"
+        );
         assert!(Reply.Result.as_ref().unwrap().IsError);
     }
 
     #[tokio::test]
     async fn RemoteCommandKeepsOutputUpToItsLimit() {
         let Profile = tempfile::tempdir().unwrap();
-        Registered(Profile.path(), "shell", Path::new("/bin/sh"));
+        RegisterShell(Profile.path());
         let Worker = Fixture(Profile.path());
         let Run = Approved(
             &Worker,
             "output",
-            serde_json::json!({"Program": "shell", "Arguments": ["-c", "head -c 200000 /dev/zero | tr '\\0' x; echo short >&2"]}),
+            serde_json::json!({"Program": "shell", "Arguments": Script(Profile.path(), "head -c 200000 /dev/zero | tr '\\0' x; echo short >&2", "for /L %%i in (1,1,3000) do echo xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n1>&2 echo short")}),
         )
         .await;
         let Reply = Worker.Perform(Run, Arc::new(Notify::new())).await;
@@ -1330,19 +1354,22 @@ mod Tests {
         assert_eq!(Content["ExitCode"], 0, "{Reply:?}");
         assert_eq!(Content["Stdout"].as_str().unwrap().len(), 65_536);
         assert_eq!(Content["StdoutTruncated"], true);
-        assert_eq!(Content["Stderr"], "short\n");
+        assert_eq!(
+            Content["Stderr"].as_str().unwrap().replace("\r\n", "\n"),
+            "short\n"
+        );
         assert_eq!(Content["StderrTruncated"], false);
     }
 
     #[tokio::test]
     async fn RemoteCommandEndsWhenCancelled() {
         let Profile = tempfile::tempdir().unwrap();
-        Registered(Profile.path(), "shell", Path::new("/bin/sh"));
+        RegisterShell(Profile.path());
         let Worker = Fixture(Profile.path());
         let Run = Approved(
             &Worker,
             "cancelled",
-            serde_json::json!({"Program": "shell", "Arguments": ["-c", "sleep 30"]}),
+            serde_json::json!({"Program": "shell", "Arguments": Script(Profile.path(), "sleep 30", ":wait\r\ngoto wait")}),
         )
         .await;
         let Cancel = Arc::new(Notify::new());

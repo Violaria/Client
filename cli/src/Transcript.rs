@@ -50,13 +50,8 @@ pub fn Markdown(Snapshot: &Value, Locale: &Locale) -> String {
 }
 /// Writes a new file only its owner can read.
 pub fn Save(Path: &Path, Text: &str) -> Result<()> {
-    let mut Options = std::fs::OpenOptions::new();
-    Options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        Options.mode(0o600);
-    }
+    let mut Options = ArmillaryClientCore::Platform::PrivateFile();
+    Options.create_new(true);
     Options
         .open(Path)
         .and_then(|mut File| File.write_all(Text.as_bytes()))

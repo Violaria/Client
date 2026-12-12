@@ -80,7 +80,7 @@ function summary(section: Section['key'], recipe: Data): string {
   };
   const parts: Record<Section['key'], string[]> = {
     map: [],
-    model: [...id(['ModelRoute', 'Id']), ...id(['ModelBinding', 'Id'])],
+    model: id(['ModelRoute', 'Id']),
     prompts: id(['Prompts', 'System', 'Reference', 'Id']),
     tools: [String(list(['Permissions', 'AllowedTools']).length)],
     capabilities: [String(named(recipe.CapabilityBindings).length || '')],
@@ -178,7 +178,7 @@ export function RecipeEditor({
     </div>
   );
 }
-const HIDDEN = new Set(['Id', 'Revision', 'ModelBinding', 'ModelBindings', 'ModelRoutes']);
+const HIDDEN = new Set(['Id', 'Revision', 'ModelBindings', 'ModelRoutes']);
 
 /** The schema with a choice between optional fields left to the Host, so that the form shows them all. */
 function plain(root: Schema): Schema {

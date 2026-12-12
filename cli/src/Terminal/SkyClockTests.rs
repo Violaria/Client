@@ -164,21 +164,23 @@ async fn TheLobbyListsWhatAsksForAttentionUnderTheSky() {
     let Text = Rows(&Low);
     let (Row, ..) = Horizon(&Low).expect("A horizon");
     assert_eq!(Row, 9);
-    assert!(Text[Row + 3].contains("Once2") && Text[Row + 4].contains("Once1"));
-    assert!(Text[Row + 5].contains("Once0"));
+    assert!(Text[Row + 3].contains("once2") && Text[Row + 4].contains("once1"));
+    assert!(Text[Row + 5].contains("once0"));
     assert!(Text[Row + 7].contains("F2"));
     // A Session selected beside the attention pane: the pane is no lobby and shows its list alone.
     Open(
         &mut App,
         serde_json::json!([{"Id":"m1","Role":"User","Blocks":[{"Kind":"Text","Text":"read it"}]}]),
     );
-    App.Workbench
-        .Split(ratatui::layout::Direction::Horizontal, View::Attention);
+    App.Workbench.Split(
+        crate::Workbench::Split::Direction::Horizontal,
+        View::Attention,
+    );
     let Split = Drawn(&mut App, 110, 35);
     assert_eq!(Horizon(&Split), None);
     let Listed = Rows(&Split)
         .iter()
-        .filter(|Line| Line.contains("Once0"))
+        .filter(|Line| Line.contains("once0"))
         .count();
     assert_eq!(Listed, 1);
 }
@@ -214,7 +216,7 @@ async fn TheSkyGivesWayToTheFirstMessageAndToAnAreaTooSmallForIt() {
     for (Width, Height) in [(39, 30), (100, 18), (30, 14)] {
         let mut Small = Lobby(
             "en",
-            &Temp.path().join(format!("{Width}×{Height}")),
+            &Temp.path().join(format!("{Width}x{Height}")),
             Depth::Full,
         )
         .await;

@@ -3,7 +3,7 @@ use crate::Transport::{Failure, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::{self, File},
     path::{Path, PathBuf},
 };
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -123,20 +123,10 @@ impl DraftStore {
         Ok(())
     }
     pub fn Open(Directory: &Path, Scope: &str, Session: &str) -> Result<(Self, Draft)> {
-        fs::create_dir_all(Directory).map_err(Failure)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(Directory, fs::Permissions::from_mode(0o700)).map_err(Failure)?;
-        }
+        ArmillaryClientCore::Platform::PrivateDirectory(Directory).map_err(Failure)?;
         let Name = Self::Name(Scope, Session);
-        let mut Options = OpenOptions::new();
-        Options.read(true).write(true).create(true).truncate(false);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            Options.mode(0o600);
-        }
+        let mut Options = ArmillaryClientCore::Platform::PrivateFile();
+        Options.read(true).create(true).truncate(false);
         let Lock = Options
             .open(Directory.join(format!("{Name}.lock")))
             .map_err(Failure)?;
@@ -218,7 +208,7 @@ mod Tests {
         assert_eq!(Saved["Draft"]["Text"], "未发送");
         assert_eq!(Saved["Draft"]["Transfer"], "Receipt-X");
         assert_eq!(Saved["Draft"]["History"], json!(["old"]));
-        Saved["Session"] = json!("SessionB");
+        Saved["Session"] = json!("sessionB");
         fs::write(&Path, Saved.to_string()).unwrap();
         assert!(DraftStore::Open(Directory.path(), "HostA", "SessionB").is_err());
     }

@@ -53,12 +53,34 @@ function renameRoute(value: unknown, from: string, to: Reference, key = ''): unk
     return { Id: to.Id };
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, renameRoute(v, from, to, k)]));
 }
+type Balance = import('@armillary/protocol').GatewayBudgetBalance;
+export function monthlyBudgets(groups: Data[], balances: Balance[]) {
+  return groups.flatMap((group) =>
+    (Array.isArray(group.Limits) ? group.Limits : [])
+      .filter(
+        (limit) =>
+          object(limit) &&
+          limit.Calendar === 'Month' &&
+          limit.Metric === 'Cost' &&
+          limit.Unit === 'Currency' &&
+          limit.Currency,
+      )
+      .map((limit) => ({
+        group: String(group.Id),
+        id: String(limit.Id),
+        zone: String(limit.TimeZone),
+        currency: String(limit.Currency),
+        balance: balances.find((row) => row.Group === group.Id && row.LimitId === limit.Id),
+      })),
+  );
+}
 /** The newest revision of every configuration of a gateway kind, following the pages to their end. */
-export async function listAll(api: Api, kind: Kind): Promise<Data[]> {
+export async function listAll(api: Api, kind: Kind, balances?: Balance[]): Promise<Data[]> {
   const items: Data[] = [];
   let after: string | undefined;
   do {
     const page = await send<Page>(api, list(kind, after));
+    balances?.push(...(page.Budgets ?? []));
     items.push(...page.Items.map((item) => item.Value as unknown as Data));
     after = page.NextId;
   } while (after);

@@ -1,16 +1,27 @@
 [package]
-name = "ArmillaryClient"
+name = "ArmillaryClientCore"
 version = "0.1.0"
 edition = "2024"
 license-file = "../LICENSE.md"
 
-[features]
-embedded = ["dep:ArmillaryHost"]
-
 [dependencies]
-ArmillaryProject = { path = "../vendor/armillaryRuntime/crates/project", version = "=0.1.0" }
+aws-lc-rs = "1.20"
+futures-util = { version = "0.3", features = ["sink"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs"] }
+hex = "0.4"
+zeroize = "1"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+webpki-roots = "1"
+ArmillaryKernel = { path = "../vendor/armillaryKernel", version = "=0.1.0" }
+cap-std = "3"
+globset = "0.4"
+ignore = "0.4"
+regex = "1"
+url = "2"
 uuid = { version = "1", features = ["v4"] }
-ArmillaryHost = { path = "../vendor/armillaryRuntime/crates/host", version = "=0.1.0", optional = true }
 percent-encoding = "2"
 ArmillaryProtocol = { path = "../vendor/armillaryProtocolRust", version = "=0.1.0" }
 tokio = { version = "1", features = ["full"] }
@@ -25,6 +36,9 @@ socket2 = "0.6"
 portable-pty = "0.9"
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"] }
 
 [lints]
 workspace = true

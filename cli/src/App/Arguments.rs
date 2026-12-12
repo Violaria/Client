@@ -146,7 +146,6 @@ const fn Global(Name: &'static str, Value: bool, Label: super::Commands::Label) 
 pub(super) const Globals: &[Global] = &[
     Global("Server", true, || M::Server),
     Global("KeyFile", true, || M::KeyFile),
-    Global("Local", true, || M::LocalConfig),
     Global("Lang", true, || M::Language),
     Global("AutoCompact", true, || M::AutocompactOption),
     Global {
@@ -182,9 +181,6 @@ pub(super) fn Cli(Locale: &Locale) -> Command {
                 }
                 if !Global.Value {
                     Argument = Argument.action(ArgAction::SetTrue);
-                }
-                if Global.Name == "Local" {
-                    Argument = Argument.conflicts_with_all(["Server", "KeyFile"]);
                 }
                 Root.arg(Argument)
             },
@@ -297,7 +293,7 @@ mod CandidateTests {
     fn CandidateCommandsRequireExplicitDecisionsAndStableRecoveryKeysInAllLocales() {
         for Language in ["en", "zh-Hans", "la"] {
             let Locale = Locale::New(Language);
-            let Digest = "A".repeat(64);
+            let Digest = "a".repeat(64);
             let Args = [
                 "armillary",
                 "Candidate",
@@ -792,7 +788,7 @@ mod ClientApiTests {
         let (_, Start) = Run.subcommand().unwrap();
         assert_eq!(
             json!(ControlValues(Start).unwrap()),
-            json!({"Stop":["END"]})
+            json!({"stop":["END"]})
         );
     }
 }

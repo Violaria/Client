@@ -1,19 +1,37 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DeviceFolder, DeviceProgramView, DeviceView, TransferView } from '@armillary/protocol';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import type {
+  DeviceCapabilities,
+  DeviceFolder,
+  DeviceIcon,
+  DeviceProgramView,
+  DeviceView,
+  TransferView,
+} from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { confirmAction } from '../../app/Confirm.tsx';
 import { EditorActions } from '../../app/EditorActions.tsx';
-import { Icon } from '../../app/Menu.tsx';
+import { Icon, type IconName } from '../../app/Menu.tsx';
 import { toast } from '../../app/Toast.tsx';
 import { formatDate, type Translate } from '../../l10n.ts';
 import { Failure } from '../../protocol.ts';
 import { devices } from '../folders/folders.ts';
 import { Distance } from '../inspector/parts.tsx';
 
-import { deleteDevice, deleteFolder, listTransfers, renameDevice, revokeDevice, setDevicePrograms } from './client.ts';
-import { platformName, renameProblem, shownOrder, size } from './names.ts';
+import { deleteDevice, deleteFolder, listTransfers, revokeDevice, setDevicePrograms, updateDevice } from './client.ts';
+import {
+  counted,
+  diskKindName,
+  diskSize,
+  grouped,
+  hardwareName,
+  linkSpeed,
+  platformName,
+  renameProblem,
+  shownOrder,
+  size,
+} from './names.ts';
 
-/** The devices of the signed-in principal with their folders: renaming them, and forgetting devices and folders. */
+/** The devices of the signed-in principal with their folders: their details, names and icons, and forgetting devices and folders. */
 export function Devices({
   api,
   t,
@@ -29,7 +47,7 @@ export function Devices({
   // Undefined until the Host has answered once.
   const [items, setItems] = useState<DeviceView[]>(),
     [busy, setBusy] = useState(false),
-    [renaming, setRenaming] = useState<string>(),
+    [shown, setShown] = useState<string>(),
     [transfers, setTransfers] = useState<TransferView[]>([]);
   const current = useRef(api);
   const load = useCallback(
@@ -81,13 +99,19 @@ export function Devices({
   const manages = api.holds('Sessions:Write');
   const writes = manages && !busy;
   async function rename(device: DeviceView, draft: string) {
-    setRenaming(undefined);
     const problem = renameProblem(items ?? [], device.Id, draft);
     if (problem === 'taken') toast(t('deviceNameTakenError'), 'bad');
     if (problem) return;
     await load(async () => {
-      const renamed = await renameDevice(api, device.Id, draft);
+      const renamed = await updateDevice(api, device.Id, { Name: draft.trim() });
       toast(t('deviceRenamedTo', { Old: device.Name, Name: renamed.Name }));
+    });
+  }
+  async function choose(device: DeviceView, icon: DeviceIcon) {
+    if ((device.Icon ?? 'Desktop') === icon) return;
+    await load(async () => {
+      await updateDevice(api, device.Id, { Icon: icon });
+      toast(t('deviceIconChanged', { Name: device.Name, Icon: t(deviceIcons[icon].label) }));
     });
   }
   async function forget(device: DeviceView) {
@@ -130,6 +154,7 @@ export function Devices({
       toast(t('folderDeleted', { Path: folder.Path }));
     });
   }
+  const shownDevice = items?.find((device) => device.Id === shown);
   return (
     <main className="devices" aria-busy={busy}>
       <header className="devices-head">
@@ -154,14 +179,10 @@ export function Devices({
               transfers={transfers.filter(
                 (transfer) => transfer.From.Device === device.Id || transfer.To.Device === device.Id,
               )}
-              others={items}
               t={t}
               manages={manages}
               writes={writes}
-              renaming={renaming === device.Id}
-              startRename={() => setRenaming(device.Id)}
-              cancelRename={() => setRenaming(undefined)}
-              rename={(draft) => void rename(device, draft)}
+              open={() => setShown(device.Id)}
               forget={() => void forget(device)}
               revoke={() => void revoke(device)}
               allow={(program, allowed) => void allow(device, program, allowed)}
@@ -177,6 +198,17 @@ export function Devices({
           )}
         </div>
       )}
+      {shownDevice && (
+        <DeviceDetails
+          key={shownDevice.Id}
+          device={shownDevice}
+          t={t}
+          writes={writes}
+          close={() => setShown(undefined)}
+          rename={(draft) => void rename(shownDevice, draft)}
+          choose={(icon) => void choose(shownDevice, icon)}
+        />
+      )}
     </main>
   );
 }
@@ -184,14 +216,10 @@ export function Devices({
 function Card({
   device,
   transfers,
-  others,
   t,
   manages,
   writes,
-  renaming,
-  startRename,
-  cancelRename,
-  rename,
+  open,
   forget,
   revoke,
   allow,
@@ -200,15 +228,12 @@ function Card({
   device: DeviceView;
   /** The running transfers this device sends or receives. */
   transfers: TransferView[];
-  others: DeviceView[];
   t: Translate;
   /** Whether the principal may change devices; `writes` is also false while a change is under way. */
   manages: boolean;
   writes: boolean;
-  renaming: boolean;
-  startRename: () => void;
-  cancelRename: () => void;
-  rename: (draft: string) => void;
+  /** Opens the device's details, where it is renamed and its icon chosen. */
+  open: () => void;
   forget: () => void;
   revoke: () => void;
   allow: (program: DeviceProgramView, allowed: boolean) => void;
@@ -229,23 +254,19 @@ function Card({
   return (
     <article className="device-card" data-online={device.Online} data-membership={device.Membership}>
       <header className="device-top">
-        <span className="device-mark" aria-hidden="true">
-          <Icon name="device" />
-        </span>
+        <button
+          type="button"
+          className="device-mark"
+          title={t('deviceOpenDetails')}
+          aria-label={t('deviceOpenDetails')}
+          onClick={open}
+        >
+          <Icon name={deviceIcons[device.Icon ?? 'Desktop'].icon} />
+        </button>
         <span className="device-title">
-          {renaming ? (
-            <NameInput device={device} others={others} t={t} rename={rename} cancel={cancelRename} />
-          ) : (
-            <button
-              type="button"
-              className="device-name"
-              title={t('deviceRenameAction')}
-              disabled={!writes}
-              onClick={startRename}
-            >
-              {device.Name}
-            </button>
-          )}
+          <button type="button" className="device-name" title={t('deviceOpenDetails')} onClick={open}>
+            {device.Name}
+          </button>
           <small>
             <i
               className={`state-dot ${active ? (device.Online ? 'good' : '') : 'bad'}`}
@@ -273,7 +294,6 @@ function Card({
           <EditorActions
             t={t}
             items={[
-              { label: t('deviceRenameAction'), icon: 'write', disabled: !writes, select: startRename },
               ...(device.Membership === 'Revoked'
                 ? []
                 : [
@@ -292,27 +312,7 @@ function Card({
       </header>
       {(capabilities || device.Jobs > 0) && (
         <ul className="device-specs">
-          {capabilities?.Cpus !== undefined && (
-            <li>
-              <Icon name="chip" />
-              <span>{t('deviceSpecCpu')}</span>
-              <span>{t('deviceSpecThreads', { Count: capabilities.Cpus })}</span>
-            </li>
-          )}
-          {capabilities?.MemoryBytes !== undefined && (
-            <li>
-              <Icon name="gauge" />
-              <span>{t('deviceSpecMemory')}</span>
-              <span>{gibibytes(capabilities.MemoryBytes)}</span>
-            </li>
-          )}
-          {capabilities?.Gpus.map((gpu, index) => (
-            <li key={index}>
-              <Icon name="bolt" />
-              <span title={gpu.Model}>{gpu.Model.replace(/^NVIDIA (GeForce )?/, '')}</span>
-              <span>{gpu.MemoryBytes !== undefined ? gibibytes(gpu.MemoryBytes) : ''}</span>
-            </li>
-          ))}
+          {capabilities && <ComputeRows capabilities={capabilities} t={t} />}
           {capabilities?.ShellAccess && (
             <li>
               <Icon name="task" />
@@ -432,50 +432,276 @@ function gibibytes(bytes: number): string {
   return `${Math.round(bytes / 1_073_741_824)} GiB`;
 }
 
-/** The name in place, as typed: Enter or leaving the field keeps it, Escape keeps the present name. */
-function NameInput({
+/** The icon and the name of each kind of device. */
+const deviceIcons: Record<DeviceIcon, { icon: IconName; label: Parameters<Translate>[0] }> = {
+  Desktop: { icon: 'desktop', label: 'deviceIconDesktop' },
+  Workstation: { icon: 'tower', label: 'deviceIconWorkstation' },
+  Laptop: { icon: 'laptop', label: 'deviceIconLaptop' },
+  Tablet: { icon: 'tablet', label: 'deviceIconTablet' },
+  Server: { icon: 'server', label: 'deviceIconServer' },
+  Cloud: { icon: 'cloud', label: 'deviceIconCloud' },
+  MiniPc: { icon: 'minipc', label: 'deviceIconMiniPc' },
+  SingleBoard: { icon: 'board', label: 'deviceIconSingleBoard' },
+  Nas: { icon: 'nas', label: 'deviceIconNas' },
+  Router: { icon: 'router', label: 'deviceIconRouter' },
+  VirtualMachine: { icon: 'virtual', label: 'deviceIconVirtualMachine' },
+  Container: { icon: 'container', label: 'deviceIconContainer' },
+};
+
+/** The processors, memory and GPUs of a device, as rows of its card; processors and GPUs of one model share a row. */
+function ComputeRows({ capabilities, t }: { capabilities: DeviceCapabilities; t: Translate }) {
+  const processors = capabilities.Processors ?? [];
+  return (
+    <>
+      {processors.length > 0
+        ? grouped(processors, (cpu) => `${cpu.Model}\t${cpu.Cores}\t${cpu.Threads}`).map(({ item: cpu, count }) => (
+            <li key={`cpu${cpu.Model}${cpu.Cores}`}>
+              <Icon name="chip" />
+              <span title={cpu.Model}>{counted(hardwareName(cpu.Model), count)}</span>
+              <span>
+                {cpu.Cores !== undefined && cpu.Threads !== undefined
+                  ? t('deviceSpecCoresThreads', {
+                      Cores: String(cpu.Cores * count),
+                      Threads: String(cpu.Threads * count),
+                    })
+                  : capabilities.Cpus !== undefined
+                    ? t('deviceSpecThreads', { Count: capabilities.Cpus })
+                    : ''}
+              </span>
+            </li>
+          ))
+        : capabilities.Cpus !== undefined && (
+            <li>
+              <Icon name="chip" />
+              <span>{t('deviceSpecCpu')}</span>
+              <span>{t('deviceSpecThreads', { Count: capabilities.Cpus })}</span>
+            </li>
+          )}
+      {capabilities.MemoryBytes !== undefined && (
+        <li>
+          <Icon name="ram" />
+          <span>{t('deviceSpecMemory')}</span>
+          <span>{gibibytes(capabilities.MemoryBytes)}</span>
+        </li>
+      )}
+      {grouped(capabilities.Gpus, (gpu) => `${gpu.Model}\t${gpu.MemoryBytes}`).map(({ item: gpu, count }) => (
+        <li key={`gpu${gpu.Model}${gpu.MemoryBytes}`}>
+          <Icon name="gpu" />
+          <span title={gpu.Model}>{counted(hardwareName(gpu.Model), count)}</span>
+          <span>{gpu.MemoryBytes !== undefined ? gibibytes(gpu.MemoryBytes) : ''}</span>
+        </li>
+      ))}
+    </>
+  );
+}
+
+/** A device's details: its name and icon, which are changed here, and its hardware. */
+function DeviceDetails({
   device,
-  others,
   t,
+  writes,
+  close,
   rename,
-  cancel,
+  choose,
 }: {
   device: DeviceView;
-  others: DeviceView[];
   t: Translate;
+  writes: boolean;
+  close: () => void;
   rename: (draft: string) => void;
-  cancel: () => void;
+  choose: (icon: DeviceIcon) => void;
 }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => dialog.current?.showModal(), []);
   const [draft, setDraft] = useState(device.Name);
-  const field = useRef<HTMLInputElement>(null);
-  // Escape leaves the field too; what it left is not kept.
-  const kept = useRef(false);
-  useEffect(() => {
-    field.current?.focus();
-    field.current?.select();
-  }, []);
-  const problem = renameProblem(others, device.Id, draft);
-  const settle = (keep: boolean) => {
-    if (kept.current) return;
-    kept.current = true;
-    if (keep) rename(draft);
-    else cancel();
+  useEffect(() => setDraft(device.Name), [device.Name]);
+  const capabilities = device.Capabilities;
+  const chosen = device.Icon ?? 'Desktop';
+  const keep = () => {
+    if (draft.trim() && draft.trim() !== device.Name) rename(draft);
+    else setDraft(device.Name);
   };
+  const facts: [string, ReactNode][] = [];
+  if (capabilities) {
+    const processors = capabilities.Processors ?? [];
+    for (const { item: cpu, count } of grouped(processors, (cpu) => `${cpu.Model}\t${cpu.Cores}\t${cpu.Threads}`))
+      facts.push([
+        t('deviceSpecCpu'),
+        <Spec
+          key={`cpu${cpu.Model}`}
+          icon="chip"
+          name={counted(hardwareName(cpu.Model), count)}
+          title={cpu.Model}
+          amount={
+            cpu.Cores !== undefined && cpu.Threads !== undefined
+              ? t('deviceSpecCoresThreads', { Cores: String(cpu.Cores * count), Threads: String(cpu.Threads * count) })
+              : ''
+          }
+        />,
+      ]);
+    if (processors.length === 0 && capabilities.Cpus !== undefined)
+      facts.push([
+        t('deviceSpecCpu'),
+        <Spec key="cpu" icon="chip" name="" amount={t('deviceSpecThreads', { Count: capabilities.Cpus })} />,
+      ]);
+    if (capabilities.MemoryBytes !== undefined)
+      facts.push([
+        t('deviceSpecMemory'),
+        <Spec key="memory" icon="ram" name="" amount={gibibytes(capabilities.MemoryBytes)} />,
+      ]);
+    for (const { item: gpu, count } of grouped(capabilities.Gpus, (gpu) => `${gpu.Model}\t${gpu.MemoryBytes}`))
+      facts.push([
+        t('deviceSpecGpu'),
+        <Spec
+          key={`gpu${gpu.Model}${gpu.MemoryBytes}`}
+          icon="gpu"
+          name={counted(hardwareName(gpu.Model), count)}
+          title={gpu.Model}
+          amount={gpu.MemoryBytes !== undefined ? gibibytes(gpu.MemoryBytes) : ''}
+        />,
+      ]);
+    for (const { item: disk, count } of grouped(
+      capabilities.Disks ?? [],
+      (disk) => `${disk.Model}\t${disk.Bytes}\t${disk.Kind}`,
+    ))
+      facts.push([
+        t('deviceSpecDisks'),
+        <Spec
+          key={`disk${disk.Model}${disk.Bytes}${disk.Kind}`}
+          icon="disk"
+          name={counted(disk.Model, count)}
+          note={disk.Kind && diskKindName(disk.Kind)}
+          amount={disk.Bytes !== undefined ? diskSize(disk.Bytes) : ''}
+        />,
+      ]);
+    for (const adapter of capabilities.Adapters ?? [])
+      facts.push([
+        t('deviceSpecNetwork'),
+        <Spec
+          key={`nic${adapter.Name}`}
+          icon={adapter.Kind === 'Wireless' ? 'wireless' : 'ethernet'}
+          name={adapter.Model ?? adapter.Name}
+          title={adapter.Name}
+          amount={adapter.SpeedMbps !== undefined ? linkSpeed(adapter.SpeedMbps) : ''}
+          lines={adapter.Addresses}
+        />,
+      ]);
+  }
+  // Rows of one kind share their heading, written once.
+  const sections = facts.reduce<{ heading: string; rows: ReactNode[] }[]>((all, [heading, row]) => {
+    const last = all[all.length - 1];
+    if (last?.heading === heading) last.rows.push(row);
+    else all.push({ heading, rows: [row] });
+    return all;
+  }, []);
   return (
-    <input
-      ref={field}
-      className="device-name-input"
-      value={draft}
-      aria-label={t('deviceNewName')}
-      aria-invalid={problem === 'taken' || problem === 'empty'}
-      title={problem === 'taken' ? t('deviceNameTakenError') : undefined}
-      autoFocus
-      onChange={(event) => setDraft(event.target.value)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') settle(true);
-        else if (event.key === 'Escape') settle(false);
-      }}
-      onBlur={() => settle(true)}
-    />
+    <dialog ref={dialog} className="branch-dialog device-details" aria-label={t('deviceDetails')} onClose={close}>
+      <header>
+        <span className="device-details-mark" aria-hidden="true">
+          <Icon name={deviceIcons[chosen].icon} />
+        </span>
+        <input
+          className="device-details-name"
+          value={draft}
+          readOnly={!writes}
+          aria-label={t('deviceNewName')}
+          spellCheck={false}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={keep}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur();
+            else if (event.key === 'Escape' && draft !== device.Name) {
+              // Escape gives the name back first; a second Escape closes the dialog.
+              event.preventDefault();
+              setDraft(device.Name);
+            }
+          }}
+        />
+        <button type="button" className="icon-button" aria-label={t('workbenchClosePane')} onClick={close}>
+          <Icon name="close" />
+        </button>
+      </header>
+      <p className="device-details-meta">
+        <span>#{device.Number}</span>
+        <span>{platformName(device.Platform)}</span>
+        <button
+          type="button"
+          className="device-id"
+          title={t('deviceCopyId')}
+          onClick={() => void navigator.clipboard?.writeText(device.Id).then(() => toast(t('deviceIdCopied')))}
+        >
+          {device.Id}
+        </button>
+      </p>
+      <div className="device-icon-choice" role="radiogroup" aria-label={t('deviceIconLabel')}>
+        {(Object.keys(deviceIcons) as DeviceIcon[]).map((icon) => (
+          <button
+            key={icon}
+            type="button"
+            role="radio"
+            aria-checked={icon === chosen}
+            disabled={!writes}
+            onClick={() => choose(icon)}
+          >
+            <Icon name={deviceIcons[icon].icon} />
+            <span>{t(deviceIcons[icon].label)}</span>
+          </button>
+        ))}
+      </div>
+      {sections.length > 0 && (
+        <dl className="device-facts">
+          {sections.map(({ heading, rows }) => (
+            <div key={heading}>
+              <dt>{heading}</dt>
+              <dd>{rows}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <p className="device-details-times">
+        <span>
+          {t('deviceSeen')} {formatDate(device.SeenAt)}
+        </span>
+        {device.Membership === 'Active' && (
+          <span>{t('deviceLeaseUntil', { Time: formatDate(device.LeaseExpiresAt) })}</span>
+        )}
+        {device.CapabilitiesAt && <span>{t('deviceCapabilitiesAt', { Time: formatDate(device.CapabilitiesAt) })}</span>}
+      </p>
+    </dialog>
+  );
+}
+
+/** One piece of hardware: its icon, name and amount, and further lines such as addresses. */
+function Spec({
+  icon,
+  name,
+  title,
+  note,
+  amount,
+  lines,
+}: {
+  icon: IconName;
+  name: string;
+  title?: string;
+  note?: string;
+  amount: string;
+  lines?: string[];
+}) {
+  return (
+    <div className="device-spec">
+      <Icon name={icon} />
+      <span title={title}>
+        {name}
+        {note && <small>{note}</small>}
+      </span>
+      <span>{amount}</span>
+      {lines && lines.length > 0 && (
+        <code>
+          {lines.map((line) => (
+            <span key={line}>{line}</span>
+          ))}
+        </code>
+      )}
+    </div>
   );
 }

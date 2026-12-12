@@ -50,7 +50,7 @@ mod Tests {
     #[test]
     fn SignalIdentityAndPathAreChecked() {
         let SignalRequest = Request(
-            br#"{"stepPath":"outer/0/gate","signal":"go","idempotencyKey":"one","payload":null}"#,
+            br#"{"StepPath":"outer/0/gate","Signal":"go","IdempotencyKey":"one","Payload":null}"#,
         )
         .unwrap();
         let mut Reply = serde_json::json!({"StepPath":SignalRequest.StepPath,"Signal":"go","IdempotencyKey":"one","Kind":"Signal","State":"Ready","DeadlineUnixMs":1000});
@@ -59,7 +59,7 @@ mod Tests {
         assert!(ValidateResponse(&Reply, &SignalRequest).is_err());
         assert!(
             Request(
-                br#"{"stepPath":"../gate","signal":"go","idempotencyKey":"one","payload":null}"#
+                br#"{"StepPath":"../gate","Signal":"go","IdempotencyKey":"one","Payload":null}"#
             )
             .is_err()
         );

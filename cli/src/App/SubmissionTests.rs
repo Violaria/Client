@@ -14,10 +14,10 @@ fn CompactionIntentIsDurableAndRetriesPreserveTheOriginalSelector() {
     assert!(Literal.Compaction.is_none());
     assert_eq!(Literal.Input, "/compact literal");
     let Snapshot = json!({"Runs":[{"Id":"r","Compaction":{"Instructions":"original"}}]});
-    let Retry = RunRequest("Edited".into(), Some("R".into()), Some(&Snapshot)).unwrap();
+    let Retry = RunRequest("Edited".into(), Some("r".into()), Some(&Snapshot)).unwrap();
     assert_eq!(
         Retry.Compaction.unwrap().Instructions.as_deref(),
-        Some("Original")
+        Some("original")
     );
     let Dir = tempfile::tempdir().unwrap();
     {

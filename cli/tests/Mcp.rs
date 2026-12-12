@@ -1,5 +1,3 @@
-#[cfg(feature = "embedded")]
-use ArmillaryCli::Ports::{ClientPort, Command, HostCommand};
 use ArmillaryCli::{Locale, Mcp, Messages::Message};
 use serde_json::json;
 #[test]
@@ -50,46 +48,4 @@ fn McpControlsPreviewsAndReceiptsHaveThreeLanguagePresentations() {
                 .contains(&Locale.T(Message::McpReceipt))
         );
     }
-}
-#[cfg(feature = "embedded")]
-#[tokio::test]
-async fn EmbeddedPortExposesSharedMcpObservationAndProbeErrors() {
-    let Root = tempfile::tempdir().unwrap();
-    let Host=ArmillaryHost::Host::Open(serde_json::from_value(json!({"DataDir":Root.path().join("data"),"Workspaces":{"work":Root.path()},"McpServers":[{"Id":"offline","ProtocolVersion":"2025-11-25","Transport":{"Kind":"StreamableHttp","Endpoint":"http://127.0.0.1:1/mcp"},"Workspaces":["work"],"TimeoutSeconds":1,"MaxConnections":1,"Tools":[]}]})).unwrap(), ArmillaryHost::HostExtensions::default()).await.unwrap();
-    let Port = ClientPort::Embedded(Host.clone());
-    assert!(
-        Port.Discover()
-            .await
-            .unwrap()
-            .Features
-            .contains(&"McpTools".into())
-    );
-    let List = Port
-        .Request(Command::Host(HostCommand::McpConnections))
-        .await
-        .unwrap();
-    Mcp::Validate(&List).unwrap();
-    assert_eq!(List["Items"][0]["Id"], "Offline");
-    assert!(List["Items"][0].get("Endpoint").is_none());
-    assert_eq!(
-        Port.Request(Command::Host(HostCommand::ProbeMcp("Unknown".into())))
-            .await
-            .unwrap_err()
-            .Code,
-        "Mcp.Unknown"
-    );
-    assert_eq!(
-        Port.Request(Command::Host(HostCommand::ProbeMcp("Offline".into())))
-            .await
-            .unwrap_err()
-            .Code,
-        "Mcp.Transport"
-    );
-    assert!(
-        Host.Sessions(&ArmillaryHost::Caller::LocalOwner)
-            .await
-            .unwrap()
-            .is_empty()
-    );
-    Port.Shutdown().await;
 }

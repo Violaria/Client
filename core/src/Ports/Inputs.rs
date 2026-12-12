@@ -63,22 +63,4 @@ impl InputCommand {
         crate::ResponseIdentity::ValidateInputResponse(Schema, &Value, &Session, Id.as_deref())?;
         Ok(Value)
     }
-    #[cfg(feature = "embedded")]
-    pub(super) async fn Embedded(self, Host: &ArmillaryHost::Host) -> ArmillaryHost::Result<Value> {
-        Ok(match self {
-            Self::List { Session } => json!(Host.Inputs(LocalOwner, &Session).await?),
-            Self::Get { Session, Id } => json!(Host.Input(LocalOwner, &Session, &Id).await?),
-            Self::Enqueue {
-                Session,
-                Key,
-                Request,
-            } => json!(
-                Host.EnqueueInput(LocalOwner, &Session, &Key, Request)
-                    .await?
-            ),
-            Self::Withdraw { Session, Id } => {
-                json!(Host.WithdrawInput(LocalOwner, &Session, &Id).await?)
-            }
-        })
-    }
 }

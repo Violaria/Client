@@ -52,6 +52,16 @@ const schemas: Record<string, Data> = {
   Confluence: parameters([], { Spaces: list(64) }),
   Markdown: notes,
   Notion: notes,
+  // Projects of code the Host copies and indexes itself.
+  GitLab: parameters([], {
+    Projects: list(256),
+    Groups: list(256),
+    Wiki: { type: 'boolean' },
+    Snippets: { type: 'boolean' },
+    Folders: list(64),
+    Embedding: reference,
+    Rerank: reference,
+  }),
 };
 export const knowledgeSchema = (driver: unknown): Data | undefined =>
   typeof driver === 'string' && Object.hasOwn(schemas, driver) ? schemas[driver] : undefined;

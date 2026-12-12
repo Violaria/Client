@@ -39,11 +39,6 @@ impl SourceMemoryCommand {
         ValidateIdentity(Operation, &self.Input, &Value, &Meta.ServerInstanceId)?;
         Ok(Value)
     }
-    #[cfg(feature = "embedded")]
-    pub(super) async fn Embedded(self, Host: &ArmillaryHost::Host) -> ArmillaryHost::Result<Value> {
-        Host.MemoryOperation(LocalOwner, self.Operation.Name(), self.Input)
-            .await
-    }
 }
 
 fn ValidateIdentity(
@@ -179,7 +174,7 @@ mod Tests {
 
     #[test]
     fn BilateralReceiptAllowsExplicitForeignOriginButRejectsAnotherTarget() {
-        let Input = json!({"Packet":{"Payload":{"GrantId":"g","ExportId":"e","Sequence":1,"Mode":"Durable","SourceSpace":{"Authority":"local","SpaceId":"Personal"},"DestinationSpace":{"Authority":"server","SpaceId":"Project"}}}});
+        let Input = json!({"Packet":{"Payload":{"GrantId":"g","ExportId":"e","Sequence":1,"Mode":"Durable","SourceSpace":{"Authority":"local","SpaceId":"Personal"},"DestinationSpace":{"Authority":"Server","SpaceId":"Project"}}}});
         let Value = json!({"GrantId":"g","ExportId":"e","Sequence":1,"Mode":"Durable","Items":[{"Origin":{"Space":Input["Packet"]["Payload"]["SourceSpace"]},"Source":{"Space":Input["Packet"]["Payload"]["DestinationSpace"]}}]});
         assert!(
             ValidateIdentity(MemoryOperation::FederationReceive, &Input, &Value, "Server").is_ok()
@@ -197,38 +192,5 @@ mod Tests {
         assert!(
             ValidateIdentity(MemoryOperation::FederationReceive, &Input, &Wrong, "Server").is_err()
         );
-    }
-
-    #[cfg(feature = "embedded")]
-    #[tokio::test]
-    async fn EmbeddedPortImportsAndReadsWithoutAServerOrModel() {
-        let Dir = tempfile::tempdir().unwrap();
-        let Config=serde_json::from_value(json!({"DataDir":Dir.path().join("data"),"Workspaces":{"w":Dir.path()},"readDescription":"Read workspace text."})).unwrap();
-        let Host = ArmillaryHost::Host::Open(Config, ArmillaryHost::HostExtensions::default())
-            .await
-            .unwrap();
-        Host.PublishConfig(super::LocalOwner, "MemoryArchives",0,json!({"Id":"archive","Identity":{"Authority":Host.HostId,"SpaceId":"Project"},"Revision":1,"Scope":{"Kind":"Project","Key":"p"},"WorkspaceIds":["w"],"MaxSourceBytes":4096,"MaxTotalBytes":65536,"MaxVersions":100})).await.unwrap();
-        let Port = ClientPort::Embedded(Host);
-        let Base = json!({"Archive":{"Id":"archive","Revision":1},"WorkspaceId":"w"});
-        let mut Input = Base.clone();
-        Input["Source"] = json!({"OperationId":"Import","SourceId":"note","ExpectedRevision":0,"Actor":"User","Provenance":{"Kind":"Document","RecordId":"note"},"MediaType":"text/plain","Content":"端口 7315"});
-        let Version = Port
-            .Request(Command::SourceMemory(SourceMemoryCommand {
-                Operation: MemoryOperation::SourcesImport,
-                Input,
-            }))
-            .await
-            .unwrap();
-        let mut Read = Base;
-        Read["Source"] = Version["Source"].clone();
-        let Document = Port
-            .Request(Command::SourceMemory(SourceMemoryCommand {
-                Operation: MemoryOperation::SourcesRead,
-                Input: Read,
-            }))
-            .await
-            .unwrap();
-        assert_eq!(Document["Document"]["Content"], "端口 7315");
-        Port.Shutdown().await;
     }
 }

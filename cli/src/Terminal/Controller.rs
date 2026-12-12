@@ -32,7 +32,7 @@ use super::{
 };
 use crate::{
     App::{
-        Observation::{Observer, Update},
+        Observation::Update,
         Submission::{StateDirectory, Submission},
     },
     Locale,
@@ -138,15 +138,7 @@ struct Reply {
     Result: Result<Value>,
 }
 // Returns the text after the given leading whitespace-separated words of a terminal command.
-fn Remainder<'a>(Text: &'a str, Words: &[&str]) -> &'a str {
-    // The caller has matched these words already; text without them has no remainder.
-    Words
-        .iter()
-        .fold(Text, |Rest, Word| {
-            Rest.trim_start().strip_prefix(Word).unwrap_or_default()
-        })
-        .trim_start()
-}
+use ArmillaryClientOrchestration::Slash::Remainder;
 pub(crate) enum Dialog {
     Theme(usize),
     Language(usize),
@@ -221,7 +213,6 @@ pub(crate) struct App {
     Client: ClientPort,
     pub Locale: Locale,
     pub Host: String,
-    pub Local: bool,
     Scope: String,
     Directory: PathBuf,
     pub Keys: Keys,
@@ -306,7 +297,6 @@ pub(crate) struct App {
     pub(super) GatewaySecret: Gateway::SecretInput,
     AgentQuery: Option<crate::Ports::AgentCommand>,
     CronHistory: bool,
-    pub InputList: Option<Value>,
     pub InputSelected: usize,
     pub TaskList: Vec<Value>,
     pub TaskDetail: Option<Value>,
@@ -368,7 +358,7 @@ pub(crate) struct App {
     PasteUntil: Option<Instant>,
     pub InputWidth: usize,
 }
-use ArmillaryClient::SessionProjection::IsTerminalRun as Terminal;
+use ArmillaryClientCore::SessionProjection::IsTerminalRun as Terminal;
 impl App {
     pub fn New(
         Client: ClientPort,
@@ -414,7 +404,6 @@ impl App {
         Ok(Self {
             TerminalJob: None,
             TerminalEpoch: 0,
-            Local: Client.IsLocal(),
             Client,
             Locale: Locale::New(Language),
             Host: Host.into(),
@@ -492,7 +481,6 @@ impl App {
             GatewaySecret: Gateway::SecretInput::default(),
             AgentQuery: None,
             CronHistory: false,
-            InputList: None,
             InputSelected: 0,
             TaskList: vec![],
             TaskDetail: None,
@@ -597,20 +585,23 @@ impl App {
     pub fn Busy(&self) -> bool {
         !self.Jobs.is_empty()
     }
-    pub fn ActiveRun(&self) -> Option<&Value> {
-        self.Snapshot()?
-            .get("Runs")?
-            .as_array()?
-            .iter()
-            .find(|Run| !Run["State"].as_str().is_some_and(Terminal))
+    fn Conversation(&self) -> Result<&ArmillaryClientOrchestration::Conversation> {
+        self.Session
+            .as_deref()
+            .and_then(|Id| self.Projection(Id))
+            .map(|Projection| &Projection.State)
+            .ok_or_else(|| Failure::New("Argument.Session", "Select a session"))
     }
-    fn PendingApproval(&self) -> Option<Value> {
-        self.Snapshot()?
-            .get("Approvals")?
+    pub fn ActiveRun(&self) -> Option<&Value> {
+        let Conversation = self.Conversation().ok()?;
+        let Run = Conversation.Model().ActiveRun()?;
+        Conversation.Snapshot()["Runs"]
             .as_array()?
             .iter()
-            .find(|Approval| Approval["Status"] == "Pending")
-            .cloned()
+            .find(|Item| Item["Id"] == Run.Id)
+    }
+    fn PendingApproval(&self) -> Option<ArmillaryProtocol::ApprovalView> {
+        self.Conversation().ok()?.Model().Pending().next().cloned()
     }
     /// The Run whose calls of unknown outcome keep the Session waiting.
     pub(crate) fn UnresolvedRun(&self) -> Option<&Value> {
@@ -1060,10 +1051,10 @@ impl App {
             .collect();
         for Session in &Anonymous {
             self.Client
-                .Request(Command::Session(SessionCommand::Lifecycle {
-                    Session: Session.clone(),
-                    Action: "Close".into(),
-                }))
+                .Request(ArmillaryClientOrchestration::Sessions::Lifecycle(
+                    Session.clone(),
+                    "Close".into(),
+                ))
                 .await?;
         }
         // Left in the lobby, the Session to return to stays the one selected last.

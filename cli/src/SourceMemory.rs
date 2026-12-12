@@ -48,8 +48,6 @@ fn JsonFile(Path: &str) -> Result<Value> {
         .map_err(|_| Failure::New("File.Json", "Input must be JSON"))
 }
 async fn Call(Port: &ClientPort, Operation: MemoryOperation, Input: Value) -> Result<Value> {
-    // Management variants contain the complete embedded Host dispatch future.
-    // Keep that state on the heap rather than multiplying it across CLI arms.
     Box::pin(Port.Request(Command::SourceMemory(SourceMemoryCommand {
         Operation,
         Input,
@@ -189,8 +187,7 @@ async fn ExecuteInner(Port: &ClientPort, Noun: &ArgMatches, Scope: &str) -> Resu
             AwaitQuery(Port,&Base,Recall["Id"].as_str().ok_or_else(||Failure::New("Protocol.Invalid","Missing query ID"))?).await?
         },
         "Page"=>Call(Port,MemoryOperation::QueriesPage,With(&Base,"Page",json!({"QueryId":Value(Arguments,"QueryId")?,"Offset":Number(Arguments,"Offset")?,"Limit":Number(Arguments,"Limit")?}))).await?,
-        "Rebuild"=>{let Job=Call(Port,MemoryOperation::IndexesRebuild,With(&Base,"Rebuild",JsonFile(Value(Arguments,"File")?)?)).await?;
-            if Port.IsLocal(){let Id=Job["Id"].as_str().ok_or_else(||Failure::New("Protocol.Invalid","Missing generation ID"))?;tokio::time::timeout(Duration::from_secs(60),async{loop{let List=Call(Port,MemoryOperation::IndexesList,Base.clone()).await?;if let Some(Item)=List["Items"].as_array().and_then(|Items|Items.iter().find(|Candidate|Candidate["Id"]==Id))&&matches!(Item["State"].as_str(),Some("Ready"|"Failed"|"Cancelled")){break Ok(Item.clone());}tokio::time::sleep(Duration::from_millis(150)).await;}}).await.map_err(|_|Failure::New("Memory.Pending",format!("Generation {Id} is still pending")))??}else{Job}},
+        "Rebuild"=>Call(Port,MemoryOperation::IndexesRebuild,With(&Base,"Rebuild",JsonFile(Value(Arguments,"File")?)?)).await?,
         "Inspect"=>Call(Port,MemoryOperation::IndexesInspect,Base).await?,
         "Cleanup"=>Call(Port,MemoryOperation::IndexesCleanup,Base).await?,
         _=>return Err(Failure::New("Argument.Command","Unknown memory operation")),
@@ -203,12 +200,6 @@ async fn Relay(
     Base: &Value,
     Scope: &str,
 ) -> Result<Output> {
-    if Target.IsLocal() && Arguments.get_flag("Detach") {
-        return Err(Failure::New(
-            "Argument.LocalDetach",
-            "Embedded contribution Run cannot detach",
-        ));
-    }
     let RunRequest = Arguments
         .get_one::<String>("RunFile")
         .map(|Path| {
@@ -228,34 +219,58 @@ async fn Relay(
             "Transient contribution requires a conversational Run",
         ));
     }
-    let Source = if let Some(Config) = Arguments.get_one::<String>("FromLocal") {
-        ClientPort::Local(Path::new(Config)).await?
+    let Source = ClientPort::ConnectRemote(
+        Value(Arguments, "FromServer")?,
+        Path::new(Value(Arguments, "FromTokenFile")?),
+    )
+    .await?;
+    let Packet=Call(&Source,MemoryOperation::FederationExport,json!({"Archive":{"Id":Value(Arguments,"FromArchive")?,"Revision":Number(Arguments,"FromRevision")?},"WorkspaceId":Value(Arguments,"FromWorkspace")?,"GrantId":Value(Arguments,"Grant")?,"OperationId":Value(Arguments,"Key")?})).await?;
+    let Transient = Packet["Payload"]["Mode"] == "Transient";
+    if !Transient && RunRequest.is_some() {
+        return Err(Failure::New(
+            "Memory.ContributionScope",
+            "Durable relay cannot start a contribution Run",
+        ));
+    }
+    let Receipt = Call(
+        Target,
+        MemoryOperation::FederationReceive,
+        With(Base, "Packet", Packet.clone()),
+    )
+    .await?;
+    if let Some(Request) = RunRequest {
+        if Receipt["State"] != "Ready" {
+            return Err(Failure::New(
+                "Memory.ContributionUnavailable",
+                "Received contribution is not ready",
+            ));
+        }
+        let Session = Packet["Payload"]["SessionId"]
+            .as_str()
+            .ok_or_else(|| Failure::New("Protocol.Invalid", "Missing receiving Session"))?;
+        let Key = Packet["Payload"]["SubmissionKey"]
+            .as_str()
+            .ok_or_else(|| Failure::New("Protocol.Invalid", "Missing submission key"))?;
+        let Snapshot = Target
+            .Request(Command::Session(SessionCommand::Snapshot(Session.into())))
+            .await?;
+        let Cursor = crate::Transport::ValidateSnapshot(&Snapshot, Session)?;
+        let Submission = crate::App::Submission::Submission::Open(
+            &crate::App::Submission::StateDirectory()?,
+            Scope,
+            Session,
+        )?;
+        let Pending = Submission.Prepare(Request, Some(Key.into()))?;
+        let Run = Submission.Submit(Target, &Pending).await?;
+        Ok(Output::Run {
+            Session: Session.into(),
+            Run,
+            Cursor,
+            Detach: Arguments.get_flag("Detach"),
+        })
     } else {
-        ClientPort::ConnectRemote(
-            Value(Arguments, "FromServer")?,
-            Path::new(Value(Arguments, "FromTokenFile")?),
-        )
-        .await?
-    };
-    let Result=async{
-        let Packet=Call(&Source,MemoryOperation::FederationExport,json!({"Archive":{"Id":Value(Arguments,"FromArchive")?,"Revision":Number(Arguments,"FromRevision")?},"WorkspaceId":Value(Arguments,"FromWorkspace")?,"GrantId":Value(Arguments,"Grant")?,"OperationId":Value(Arguments,"Key")?})).await?;
-        let Transient=Packet["Payload"]["Mode"]=="Transient";
-        if !Transient&&RunRequest.is_some() || Transient&&Target.IsLocal()&&RunRequest.is_none(){return Err(Failure::New("Memory.ContributionScope","Embedded transient relay needs --run-file; durable relay cannot start a contribution Run"));}
-        let Receipt=Call(Target,MemoryOperation::FederationReceive,With(Base,"Packet",Packet.clone())).await?;
-        if let Some(Request)=RunRequest {
-            if Receipt["State"]!="Ready"{return Err(Failure::New("Memory.ContributionUnavailable","Received contribution is not ready"));}
-            let Session=Packet["Payload"]["SessionId"].as_str().ok_or_else(||Failure::New("Protocol.Invalid","Missing receiving Session"))?;
-            let Key=Packet["Payload"]["SubmissionKey"].as_str().ok_or_else(||Failure::New("Protocol.Invalid","Missing submission key"))?;
-            let Snapshot=Target.Request(Command::Session(SessionCommand::Snapshot(Session.into()))).await?;
-            let Cursor=crate::Transport::ValidateSnapshot(&Snapshot,Session)?;
-            let Submission=crate::App::Submission::Submission::Open(&crate::App::Submission::StateDirectory()?,Scope,Session)?;
-            let Pending=Submission.Prepare(Request,Some(Key.into()))?;
-            let Run=Submission.Submit(Target,&Pending).await?;
-            Ok(Output::Run{Session:Session.into(),Run,Cursor,Detach:Arguments.get_flag("Detach")})
-        }else{Ok(Output::Data(Receipt))}
-    }.await;
-    Source.Shutdown().await;
-    Result
+        Ok(Output::Data(Receipt))
+    }
 }
 
 /// The text of a memory response. Responses of many operations pass through

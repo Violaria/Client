@@ -214,10 +214,6 @@ fn Access(Invocation: &Invocation<'_>, Base: Option<&PrincipalAccess>) -> Result
 fn Identity(Invocation: &Invocation<'_>, Response: &Value) -> Result<Option<Value>> {
     let Locale = Invocation.Locale;
     let Credential = &Response["Credential"];
-    if Credential["Kind"] == "LocalOwner" {
-        crate::Output::Line(Locale.T(M::IdentityLocalOwner));
-        return Ok(None);
-    }
     crate::Output::Line(Locale.T(M::IdentityPrincipal {
         Principal: Text(&Response["Principal"], "Id")?,
         Name: Text(&Response["Principal"], "Name")?,
@@ -345,12 +341,6 @@ async fn CallRequest(Invocation: &Invocation<'_>) -> Result<ModelCallRequest> {
 }
 async fn Create(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
     let Detach = Invocation.Arguments.get_flag("Detach");
-    if Detach && Invocation.Client.IsLocal() {
-        return Err(Failure::New(
-            "Argument.LocalDetach",
-            "Local foreground execution cannot detach; use a server Host",
-        ));
-    }
     let Request = CallRequest(Invocation).await?;
     let Key = match Invocation.Optional("Key") {
         Some(Key) => Key.to_owned(),
@@ -427,12 +417,6 @@ async fn Follow(Invocation: &Invocation<'_>, Call: &str) -> Result<Option<Value>
 }
 async fn RunRecipe(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
     let Detach = Invocation.Arguments.get_flag("Detach");
-    if Detach && Invocation.Client.IsLocal() {
-        return Err(Failure::New(
-            "Argument.LocalDetach",
-            "Local foreground execution cannot detach; use a server Host",
-        ));
-    }
     let Request: RecipeRunRequest = crate::Wire::Decode(&json!({
         "WorkspaceId": Invocation.Text("Workspace")?,
         "Model": Invocation.Optional("Model"),

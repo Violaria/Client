@@ -2,6 +2,7 @@
 //! files, the destination receives, checks and places them. Chunks go
 //! directly when the destination reaches the source, over a connection the
 //! Host bridges when it does not, and in chunks the Host stages otherwise.
+use crate::Project::FolderWorkspace::{Answer, Fault as DeviceFaultOf};
 use crate::{
     Registry::{
         Operation,
@@ -9,7 +10,6 @@ use crate::{
     },
     Transport::{Client, Failure},
 };
-use ArmillaryProject::FolderWorkspace::{Answer, Fault as DeviceFaultOf};
 use ArmillaryProtocol::{
     DeviceFault, ToolCall, ToolResult, TransferChunkReceipt, TransferChunkState, TransferFile,
     TransferManifest, TransferMode, TransferOffer, TransferProgress, TransferReplace,

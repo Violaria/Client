@@ -1,15 +1,13 @@
 //! The terminal workbench: the Sessions its panes show, each followed live,
 //! the attention list and stream, notices, prefix keys and the saved layout.
 use super::*;
+use crate::Workbench::Split::Direction;
 use crate::{
     Ports::{ClientApiCommand, GatewayCommand},
     Registry::GatewayOperation,
-    Workbench::{
-        Model::Priority, Notification::Decide, Split::NavDirection, Store, View, Workbench,
-    },
+    Workbench::{Notification, Split::NavDirection, Store, View, Workbench},
 };
-use ArmillaryProtocol::{AttentionEvent, AttentionItem, AttentionKind, AttentionList};
-use ratatui::layout::Direction;
+use ArmillaryProtocol::{AttentionEvent, AttentionItem};
 use std::collections::BTreeSet;
 
 /// One Session a pane shows: its projection once the snapshot arrived, and
@@ -42,18 +40,6 @@ fn NowMs() -> u64 {
         .expect("System clock after 1970")
         .as_millis() as u64
 }
-/// Orders items as the sidebar lists them: what needs the person first, newest first within a kind.
-fn Order<Item: std::borrow::Borrow<AttentionItem>>(Items: &mut [Item]) {
-    Items.sort_by(|Left, Right| {
-        let (Left, Right): (&AttentionItem, &AttentionItem) = (Left.borrow(), Right.borrow());
-        Priority(&Right.Kind)
-            .cmp(&Priority(&Left.Kind))
-            .then_with(|| {
-                let Sequence = |Item: &AttentionItem| Item.Sequence.parse::<u64>().ok();
-                Sequence(Right).cmp(&Sequence(Left))
-            })
-    });
-}
 /// The Sessions whose titles one tick asks for.
 const Titles: usize = 4;
 /// What a Session is about: the oldest message of a person on a history page.
@@ -71,24 +57,7 @@ impl App {
     /// What the sidebar lists: one item for each Session, the one that needs
     /// the person or else the latest, and the items of no Session.
     pub(in crate::Terminal) fn Activity(&self) -> Vec<&AttentionItem> {
-        let Sequence = |Item: &AttentionItem| Item.Sequence.parse::<u64>().ok();
-        let mut Shown: Vec<&AttentionItem> = Vec::new();
-        for Item in &self.Attention {
-            let Known = Item.Subject.SessionId.as_ref().and_then(|Session| {
-                Shown
-                    .iter()
-                    .position(|Other| Other.Subject.SessionId.as_ref() == Some(Session))
-            });
-            match Known {
-                None => Shown.push(Item),
-                // Items that need the person come first in the list.
-                Some(At) if crate::Workbench::Model::NeedsPerson(&Shown[At].Kind) => {}
-                Some(At) if Sequence(Item) > Sequence(Shown[At]) => Shown[At] = Item,
-                Some(_) => {}
-            }
-        }
-        Order(&mut Shown);
-        Shown
+        Notification::Activity(&self.Attention)
     }
     /// Asks what the listed Sessions are about, a few at a time.
     fn AskTitles(&mut self) {
@@ -199,10 +168,10 @@ impl App {
     }
     /// Takes in a snapshot and observes its Session from its cursor.
     pub(crate) fn Admit(&mut self, Snapshot: Value, Session: &str) -> Result<()> {
-        let (Projection, Cursor) = SessionProjection::New(Snapshot, Session)?;
+        let (Projection, _) = SessionProjection::New(Snapshot, Session)?;
         self.Generation += 1;
         let Generation = self.Generation;
-        let mut Observer = Observer::New(self.Client.clone(), Session, Cursor);
+        let mut Observer = Projection.State.Follow(&self.Client);
         let Sender = self.UpdateSender.clone();
         let Id = Session.to_owned();
         let Task = tokio::spawn(async move {
@@ -248,6 +217,20 @@ impl App {
             Ok((Event, Notice)) => {
                 if !Focused {
                     return;
+                }
+                let Shown = match &self.Dialog {
+                    Dialog::Approval(View) => View["Id"].as_str(),
+                    Dialog::Dialogue(Dialogue) => Some(Dialogue.Approval.Id.as_str()),
+                    _ => None,
+                };
+                if let Some(Shown) = Shown
+                    && !Projection
+                        .State
+                        .Model()
+                        .Pending()
+                        .any(|Item| Shown == Item.Id)
+                {
+                    self.Dialog = Dialog::None;
                 }
                 if let Some(Notice) = Notice {
                     self.Notice = Notice;
@@ -353,22 +336,12 @@ impl App {
         );
     }
     pub(super) fn AttentionListed(&mut self, After: Option<String>, Value: Value) -> Result<()> {
-        let List: AttentionList = serde_json::from_value(Value)
-            .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
-        if After.is_none() {
-            self.Attention.clear();
-            self.AttentionCursor = Some(
-                List.Cursor
-                    .parse()
-                    .map_err(|_| Failure::New("Protocol.Invalid", "Invalid attention cursor"))?,
-            );
-        }
-        for Item in List.Items {
-            self.Attention.retain(|Known| Known.Id != Item.Id);
-            self.Attention.push(Item);
-        }
-        Order(&mut self.Attention);
-        if let Some(Next) = List.Next {
+        if let Some(Next) = Notification::Page(
+            &mut self.Attention,
+            &mut self.AttentionCursor,
+            After.is_none(),
+            Value,
+        )? {
             self.ListAttention(Some(Next));
             return Ok(());
         }
@@ -421,30 +394,13 @@ impl App {
                 return;
             }
         };
-        let Now = Instant::now();
-        match (&Event.Item, Event.Kind.as_str()) {
-            (Some(Item), "Attention.Upserted") => {
-                self.Attention.retain(|Known| Known.Id != Item.Id);
-                self.Attention.push(Item.clone());
-                Order(&mut self.Attention);
-            }
-            _ => {
-                self.Attention.retain(|Known| Known.Id != Event.ItemId);
-                self.Notices.Retire(&Event.ItemId, Now);
-            }
-        }
-        let Decision = Decide(&Event, self.Viewing());
-        if Decision.Notify
-            && let Some(Item) = Event.Item.clone()
-        {
-            self.Notices.Push(Item, Now);
-        }
-        if let (Some(Cursor), Some(Session)) = (
-            Decision.MarkSeen,
-            Event
-                .Item
-                .as_ref()
-                .and_then(|Item| Item.Subject.SessionId.clone()),
+        let Viewing = self.Workbench.FocusedView().and_then(View::BoundSession);
+        if let Some((Session, Cursor)) = Notification::Apply(
+            &mut self.Attention,
+            &mut self.Notices,
+            Event,
+            Viewing,
+            Instant::now(),
         ) {
             self.MarkSeen(Session, Cursor);
         }
@@ -464,13 +420,7 @@ impl App {
         let Some(Session) = self.Viewing().map(String::from) else {
             return;
         };
-        let Cursor = self
-            .Attention
-            .iter()
-            .filter(|Item| Item.Subject.SessionId.as_deref() == Some(Session.as_str()))
-            .filter(|Item| matches!(Item.Kind, AttentionKind::Completed | AttentionKind::Failed))
-            .filter_map(|Item| Item.SessionSequence.as_deref()?.parse::<u64>().ok())
-            .max();
+        let Cursor = Notification::Seen(&self.Attention, &Session);
         if let Some(Cursor) = Cursor {
             self.MarkSeen(Session, Cursor.to_string());
         }
@@ -509,7 +459,7 @@ impl App {
 
     /// A key after the workbench prefix. Returns whether it was one of the workbench's.
     pub(super) fn WorkbenchKey(&mut self, Key: KeyEvent) -> Result<bool> {
-        let Area = self.PaneArea;
+        let Area = super::super::Panes::Bounds(self.PaneArea);
         let Workbench = &mut self.Workbench;
         match Key.code {
             KeyCode::F(1) => {
@@ -630,9 +580,9 @@ impl App {
         };
         let Some(Pane) = Tab
             .Layout
-            .Panes(self.PaneArea)
+            .Panes(super::super::Panes::Bounds(self.PaneArea))
             .into_iter()
-            .find(|Pane| Pane.Rect.contains((Column, Row).into()))
+            .find(|Pane| super::super::Panes::ScreenRect(Pane.Rect).contains((Column, Row).into()))
         else {
             return Ok(());
         };

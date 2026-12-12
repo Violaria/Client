@@ -25,6 +25,7 @@ import { Memory } from '../features/sourceMemory/Memory.tsx';
 import { SlashMenu, useSlashMenu } from '../features/conversation/Skills.tsx';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Toaster, toast } from './Toast.tsx';
+import { Tooltip } from './Tooltip.tsx';
 import { ConfirmHost, confirmAction } from './Confirm.tsx';
 import { Hosts } from '../features/hosts/Hosts.tsx';
 import { Editors } from '../features/configuration/editor.ts';
@@ -906,6 +907,7 @@ export function App({ api }: { api: Api }) {
       </header>
       <FailureNotice app={app} />
       <Toaster close={t('dismiss')} />
+      <Tooltip />
       <ConfirmHost cancel={t('confirmCancel')} title={t('confirmTitle')} />
       {!authenticated ? (
         app.loginNeeded && <Login api={api} app={app} />

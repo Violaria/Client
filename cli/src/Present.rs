@@ -600,7 +600,7 @@ mod Tests {
         // A word moves to the next row whole; one wider than a row is cut.
         let Words = Shown(&[Plain("list the capability abcdefghijkl")], 10);
         let Words: Vec<&str> = Words.iter().map(|Row| Row[0].0.as_str()).collect();
-        assert_eq!(Words, ["list the ", "Capability", "abcdefghij", "kl"]);
+        assert_eq!(Words, ["list the ", "capability", "abcdefghij", "kl"]);
         // A wide character alone on a narrower row still takes a row.
         assert_eq!(Wrap(&[Plain("中中")], 1).len(), 2);
         assert_eq!(Wrap(&[], 10), [Row::new()]);
@@ -697,14 +697,14 @@ mod Tests {
         assert_eq!(
             Rows,
             [
-                "id     a",
-                "limits",
-                "  turns  4",
-                "tools  Read, Grep",
-                "runs",
+                "Id     a",
+                "Limits",
+                "  Turns  4",
+                "Tools  Read, Grep",
+                "Runs",
                 "  -",
-                "    id  r",
-                "none   —",
+                "    Id  r",
+                "None   —",
             ]
         );
     }

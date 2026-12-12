@@ -88,7 +88,7 @@ pub(super) async fn Execute(
             if JsonMode {
                 Output::Line(json!({"Release":Found.Release,"State":Found.Name()}));
             } else {
-                Output::Line(Found.Text(Locale));
+                Output::Line(Update::Text(&Found, Locale));
             }
             Ok(())
         }
@@ -130,9 +130,7 @@ pub(super) async fn Execute(
 
 async fn Gathered(Server: &str, KeyFile: &Path, Period: (u64, u64)) -> Result<Statistics> {
     let Client = ClientPort::ConnectRemote(Server, KeyFile).await?;
-    let Found = UsageStatistics::Gather(&Client, Period.0, Period.1).await;
-    Client.Shutdown().await;
-    Found
+    UsageStatistics::Gather(&Client, Period.0, Period.1).await
 }
 fn FailuresPath() -> Result<PathBuf> {
     Ok(StateHome()?.join("failures.json"))
@@ -236,7 +234,7 @@ async fn Inspect(Server: &str, KeyFile: &Path) -> Vec<Check> {
     // The settings were read before this command ran.
     Checks.push(Check::Of(
         "Settings",
-        ArmillaryClient::Profile::SettingsPath()
+        ArmillaryClientCore::Profile::SettingsPath()
             .map(|Path| Path.display().to_string())
             .map_err(Text),
     ));
@@ -260,14 +258,9 @@ async fn Inspect(Server: &str, KeyFile: &Path) -> Vec<Check> {
 }
 async fn Connect(Server: &str, KeyFile: &Path) -> Result<String> {
     let Client = ClientPort::ConnectRemote(Server, KeyFile).await?;
-    let Found = async {
-        let Meta = Client.Discover().await?;
-        let Principal = super::PrincipalOf(&Client).await?;
-        Ok(format!("{Server}  {}  {Principal}", Meta.ServerInstanceId))
-    }
-    .await;
-    Client.Shutdown().await;
-    Found
+    let Meta = Client.Discover().await?;
+    let Principal = super::PrincipalOf(&Client).await?;
+    Ok(format!("{Server}  {}  {Principal}", Meta.ServerInstanceId))
 }
 fn Report(Locale: &Locale, Checks: &[Check]) -> Text {
     let mut Text = Text::default();

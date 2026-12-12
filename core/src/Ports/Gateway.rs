@@ -55,11 +55,6 @@ impl GatewayCommand {
         ValidateIdentity(Operation, &self.Input, &Value)?;
         Ok(Value)
     }
-    #[cfg(feature = "embedded")]
-    pub(super) async fn Embedded(self, Host: &ArmillaryHost::Host) -> ArmillaryHost::Result<Value> {
-        Host.GatewayOperation(super::LocalOwner, self.Operation.Name(), self.Input)
-            .await
-    }
 }
 /// The revision a credential write expects when its request names none: the
 /// Protocol leaves `expectedRevision` optional for a credential never written.

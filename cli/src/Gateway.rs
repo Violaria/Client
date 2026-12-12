@@ -298,15 +298,11 @@ pub fn ReadSecret(Path: Option<&str>, Stdin: bool, Locale: &Locale) -> Result<St
                 "Credential input must be a bounded private file",
             ));
         }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            if Meta.permissions().mode() & 0o077 != 0 {
-                return Err(Failure::New(
-                    "Secret.Input",
-                    "Credential input must not be accessible by group or others",
-                ));
-            }
+        if ArmillaryClientCore::Platform::SharedPermissions(&Meta) {
+            return Err(Failure::New(
+                "Secret.Input",
+                "Credential input must not be accessible by group or others",
+            ));
         }
         File.take(16387)
             .read_to_end(&mut Bytes)
@@ -436,7 +432,7 @@ mod Tests {
         let Command = Usage(Matches.subcommand_matches("Usage").unwrap()).unwrap();
         assert_eq!(
             Command.Input,
-            json!({"FromUnixMs":10,"UntilUnixMs":20,"AfterSequence":2,"Limit":3,"InstanceId":"a","Consumer":"Deferent.Generate","State":"Uncertain","CallId":"c"})
+            json!({"FromUnixMs":10,"UntilUnixMs":20,"AfterSequence":2,"Limit":3,"InstanceId":"A","Consumer":"Deferent.Generate","State":"Uncertain","CallId":"C"})
         );
     }
     #[test]

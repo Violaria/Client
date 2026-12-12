@@ -1,30 +1,8 @@
-#[cfg(feature = "embedded")]
-#[tokio::test]
-async fn EmbeddedResearchCatalogUsesTheSameTypedHostContract() {
-    use ArmillaryCli::Ports::{ClientPort, Command, HostCommand};
-    let Root = tempfile::tempdir().unwrap();
-    let Host = ArmillaryHost::Host::Open(
-        serde_json::from_value(serde_json::json!({"DataDir":Root.path().join("data")})).unwrap(),
-        ArmillaryHost::HostExtensions::default(),
-    )
-    .await
-    .unwrap();
-    let Port = ClientPort::Embedded(Host.clone());
-    let Value = Port
-        .Request(Command::Host(HostCommand::ResearchCapabilities))
-        .await
-        .unwrap();
-    assert_eq!(Value, serde_json::json!(Host.ResearchCapabilities()));
-    assert_eq!(Value["SessionToolsAvailable"], false);
-    assert_eq!(Value["EgressRefs"], serde_json::json!([]));
-    Port.Shutdown().await;
-}
-
 #[test]
 fn ResearchPreviewsAndReceiptsArePresentedInThreeLanguages() {
     use ArmillaryCli::{Locale, Messages::Message};
     use serde_json::json;
-    let Preview = json!({"Kind":"Research","Digest":"fixed-preview","Research":{"Action":{"Kind":"Search","Request":{"Query":"星月"}},"Scope":{"EgressRef":"proxy"},"Budget":{"MaxRequests":4}}});
+    let Preview = json!({"Kind":"Research","Digest":"fixed-preview","Research":{"Action":{"Kind":"Search","Request":{"Query":"星月"}},"Scope":{"EgressRef":"Proxy"},"Budget":{"MaxRequests":4}}});
     let Receipt = json!({"Kind":"Research","Research":{"Evidence":{"Id":"source","Sha256":"content-digest"},"WireBytes":100,"DecodedBytes":200}});
     for Language in ["en", "zh-Hans", "la"] {
         let Locale = Locale::New(Language);
@@ -87,24 +65,24 @@ async fn RemoteCollectionUsesItsContractAndRejectsForeignOrUnadvertisedReceipts(
                 let Headers = String::from_utf8_lossy(&Bytes[..End]).to_lowercase();
                 assert!(
                     Headers.contains("authorization: bearer test-token")
-                        && Headers.contains("armillary-protocol: 2.0")
+                        && Headers.contains("armillary-protocol: 3.0")
                 );
-                let Value = if Headers.starts_with("get /Api/V3/Meta ") {
-                    json!({"ServerInstanceId":"Host","SupportedProtocols":["2.0"],"Features":if Mode=="Unsupported"{json!([])}else{json!(["researchCollection"])},"Limits":{}})
+                let Value = if Headers.starts_with("get /api/v3/meta ") {
+                    json!({"ServerInstanceId":"Host","SupportedProtocols":["3.0"],"Features":if Mode=="Unsupported"{json!([])}else{json!(["ResearchCollection"])},"Limits":{}})
                 } else {
-                    assert!(Headers.starts_with("post /Api/V3/Research/Collect "));
+                    assert!(Headers.starts_with("post /api/v3/research/collect "));
                     Counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                     assert_eq!(
                         serde_json::from_slice::<Value>(&Bytes[End..End + Len]).unwrap(),
                         Expected
                     );
-                    json!({"OperationId":if Mode=="wrong-operation"{"other"}else{"Once"},"SessionId":"s","EvidenceArtifactId":"evidence","Source":{"Space":{"Authority":if Mode=="foreign"{"other"}else{"Host"},"SpaceId":"archive"},"SourceId":"page","Revision":1,"Epoch":1,"Digest":"0".repeat(64)}})
+                    json!({"OperationId":if Mode=="wrong-operation"{"other"}else{"Once"},"SessionId":"s","EvidenceArtifactId":"evidence","Source":{"Space":{"Authority":if Mode=="Foreign"{"other"}else{"Host"},"SpaceId":"archive"},"SourceId":"Page","Revision":1,"Epoch":1,"Digest":"0".repeat(64)}})
                 };
                 let Body = Value.to_string();
                 Stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{Body}",Body.len()).as_bytes()).await.unwrap();
             }
         });
-        let Port = ClientPort::Remote(Client::New(&Base, &Token).await.unwrap());
+        let Port = ClientPort(Client::New(&Base, &Token).await.unwrap());
         let Result = Port
             .Request(Command::Host(HostCommand::CollectResearchPage(
                 serde_json::from_value(Input).unwrap(),

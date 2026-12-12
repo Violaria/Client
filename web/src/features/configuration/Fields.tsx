@@ -11,7 +11,6 @@ import { resolve, shape, specialized, reference, initial, newest, modelRouteChoi
 export { newest } from './schema.ts';
 import type { Schemas, Schema, Catalog } from './schema.ts';
 import { aliasRule, knownProfiles, modelDriver, profileName } from './model.ts';
-import { primaryRoute } from '../gateway/recipe.ts';
 import { Select } from '../../app/Select.tsx';
 import { RETRIEVAL } from './knowledge.ts';
 const labels = {
@@ -204,6 +203,11 @@ const gatewayLabels = {
   Precision: 'gatewayFieldPrecision',
   Limits: 'gatewayFieldLimits',
   Limit: 'gatewayFieldLimit',
+  Calendar: 'gatewayCalendar',
+  ExchangeRates: 'gatewayExchangeRates',
+  From: 'gatewayRateFrom',
+  Rate: 'gatewayRate',
+  Source: 'gatewayRateSource',
   PeriodSeconds: 'gatewayFieldPeriodSeconds',
   PeriodAnchorUnixMs: 'gatewayFieldPeriodAnchorUnixMs',
   TimeZone: 'gatewayFieldTimeZone',
@@ -512,7 +516,6 @@ function ShapeFields({
     const properties = object(descriptor.properties) ? descriptor.properties : {},
       required = new Set(Array.isArray(descriptor.required) ? descriptor.required : []);
     const needsModelRoute = !path.length && (context.kind === 'Recipes' || context.kind === 'Agents');
-    if (needsModelRoute) required.add('ModelRoute');
     // The revision a draft publishes follows from the revision it was opened from; the JSON view still shows it.
     const keys = [
       ...Object.keys(properties),
@@ -524,6 +527,7 @@ function ShapeFields({
       <fieldset className="config-group" data-field={path.join('/')} data-depth={Math.min(depth, 2)}>
         <legend>{name}</legend>
         {keys.map((key) => {
+          if (value.Calendar === 'Month' && ['PeriodSeconds', 'PeriodAnchorUnixMs'].includes(key)) return null;
           const present = Object.hasOwn(value, key),
             needed = required.has(key),
             field = Object.hasOwn(properties, key)
@@ -710,9 +714,11 @@ function ShapeFields({
           )}
           {(descriptor.enum as unknown[]).map((v, i) => (
             <option key={i} value={JSON.stringify(v)}>
-              {context.kind === 'Recipes' && typeof v === 'string' && Object.hasOwn(recipeValues, v)
-                ? t(recipeValues[v as keyof typeof recipeValues])
-                : String(v)}
+              {path.at(-1) === 'Calendar' && v === 'Month'
+                ? t('gatewayMonth')
+                : context.kind === 'Recipes' && typeof v === 'string' && Object.hasOwn(recipeValues, v)
+                  ? t(recipeValues[v as keyof typeof recipeValues])
+                  : String(v)}
             </option>
           ))}
         </Select>
@@ -778,8 +784,9 @@ function ShapeFields({
 }
 
 const isKnowledgeBase = (binding: Data) => object(binding.Capability) && binding.Capability.Id === RETRIEVAL;
-/** The tool a recipe searches its knowledge bases with. */
+/** The tools a recipe searches its knowledge bases with, and reads files of those the Host indexes with. */
 const SEARCH = 'KnowledgeSearch';
+const READ = 'KnowledgeRead';
 
 /** The knowledge bases a recipe may search. Choosing one also allows the tool that searches it. */
 function KnowledgeBases({ context }: { context: Context }) {
@@ -796,12 +803,16 @@ function KnowledgeBases({ context }: { context: Context }) {
     const alias = aliasOf(base.Id);
     if (!alias) {
       context.set(['CapabilityBindings', freeAlias(String(base.Id), current)], { Id: base.Id });
-      if (!tools.includes(SEARCH)) context.append(['Permissions', 'AllowedTools'], SEARCH);
+      for (const tool of [SEARCH, READ])
+        if (!tools.includes(tool)) context.append(['Permissions', 'AllowedTools'], tool);
       return;
     }
     context.remove(['CapabilityBindings', alias]);
     const last = !bases.some((other) => other.Id !== base.Id && aliasOf(other.Id));
-    if (last && tools.includes(SEARCH)) context.remove(['Permissions', 'AllowedTools', tools.indexOf(SEARCH)]);
+    if (last)
+      // The later entry goes first, so the index of the other stays.
+      for (const index of [tools.indexOf(SEARCH), tools.indexOf(READ)].sort((a, b) => b - a))
+        if (index >= 0) context.remove(['Permissions', 'AllowedTools', index]);
   };
   if (!bases.length) return null;
   return (
@@ -1114,14 +1125,6 @@ export function Fields({
     const base = chosen ? { Id: chosen.Id } : value;
     const encoded = JSON.stringify(base) ?? '';
     function selectReference(reference: Data) {
-      if (path.length === 1 && path[0] === 'ModelRoute' && Object.hasOwn(context.body, 'ModelBinding')) {
-        const migrated = primaryRoute(context.body, { Id: String(reference.Id) });
-        context.remove(['ModelBinding']);
-        if (!equal(context.body.ModelRoutes, migrated.ModelRoutes)) {
-          if (migrated.ModelRoutes === undefined) context.remove(['ModelRoutes']);
-          else context.set(['ModelRoutes'], migrated.ModelRoutes);
-        }
-      }
       context.set(path, reference);
     }
     // Options carry the exact reference they set; each shows only the configuration's name.

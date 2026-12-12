@@ -6,7 +6,7 @@ use crate::{
 };
 /// A workflow step path as it is sent in the `stepPath` query parameter:
 /// identifiers separated by slashes.
-pub use ArmillaryClient::ResponseIdentity::ValidateStepPath as StepPath;
+pub use ArmillaryClientCore::ResponseIdentity::ValidateStepPath as StepPath;
 use serde_json::Value;
 pub fn Validate(Page: &Value, Path: &str, After: u64) -> Result<()> {
     ArmillaryProtocol::ValidateDocument("WorkflowActivityPage", Page)

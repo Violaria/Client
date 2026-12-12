@@ -44,7 +44,6 @@ impl App {
             self.CandidateEpoch = self.CandidateEpoch.wrapping_add(1);
             self.AgentQuery = None;
             self.CronHistory = false;
-            self.InputList = None;
             self.TaskList.clear();
             self.TaskDetail = None;
             self.TaskId = None;
@@ -77,7 +76,7 @@ impl App {
 /// One Session as a pane shows it: the snapshot the boundary admitted, the
 /// events applied to it since, and the transcript drawn from both.
 pub(crate) struct SessionProjection {
-    pub State: ArmillaryClient::SessionProjection::SessionState,
+    pub State: ArmillaryClientOrchestration::Conversation,
     ResearchProgress: BTreeMap<String, String>,
     Dirty: bool,
     pub Transcript: Document,
@@ -87,7 +86,7 @@ impl SessionProjection {
     /// to observe after.
     pub fn New(Snapshot: Value, Session: &str) -> Result<(Self, u64)> {
         let (State, Cursor) =
-            ArmillaryClient::SessionProjection::SessionState::FromSnapshot(Snapshot, Session)?;
+            ArmillaryClientOrchestration::Conversation::FromSnapshot(Snapshot, Session)?;
         Ok((
             Self {
                 State: State,
@@ -109,12 +108,12 @@ impl SessionProjection {
         Tools: &ToolCatalog,
     ) -> Result<Option<String>> {
         let mut Notice = None;
-        match Update {
-            Update::Reconnecting => Notice = Some(Locale.T(M::Reconnect)),
+        let Notices = match Update {
+            Update::Reconnecting => self.State.Apply(Update::Reconnecting)?,
             Update::Snapshot(Value) => {
-                self.State.ReplaceSnapshot(Value)?;
+                let Notices = self.State.ReplaceSnapshot(Value)?;
                 self.ResearchProgress.clear();
-                Notice = Some(Locale.T(M::Resynchronized));
+                Notices
             }
             Update::Event(Event) => {
                 let Payload = &Event.Payload;
@@ -155,8 +154,21 @@ impl SessionProjection {
                         }
                     }
                 }
-                self.State.ApplyEvent(Event)?;
+                self.State.Apply(Update::Event(Event))?
             }
+        };
+        for Change in Notices {
+            use ArmillaryClientOrchestration::Sessions::Notice as Change;
+            Notice = Some(match Change {
+                Change::Reconnecting => Locale.T(M::Reconnect),
+                Change::Resynchronized => Locale.T(M::Resynchronized),
+                Change::Decision { Id, Status } => format!(
+                    "{} · {} · {}",
+                    Locale.T(M::Decision),
+                    Id,
+                    Locale.State(&Status)
+                ),
+            });
         }
         self.Dirty = true;
         Ok(Notice)

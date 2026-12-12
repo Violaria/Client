@@ -696,7 +696,7 @@ mod Tests {
             assert!(Rows[0].starts_with(&Locale.T(M::ColumnSession)));
             assert!(Rows[1].starts_with("7c3576dc  ●") && Rows[1].contains("fix · armillary/fix"));
             assert!(
-                Rows[1].split_whitespace().any(|Column| Column == "Local")
+                Rows[1].split_whitespace().any(|Column| Column == "local")
                     && Rows[1].ends_with("2026-12-05 23:54 UTC")
             );
             assert!(Rows[2].starts_with("140d76f7  ○"), "{Rows:?}");
@@ -740,7 +740,7 @@ mod Tests {
             None,
         )
         .unwrap();
-        assert_eq!(Shown(&Nodes), ["Items", "  -", "    id  n@1"]);
+        assert_eq!(Shown(&Nodes), ["Items", "  -", "    Id  n@1"]);
         let Document = Response(
             &Locale,
             Find("Config", "Get").unwrap(),
@@ -750,7 +750,7 @@ mod Tests {
         .unwrap();
         assert_eq!(
             Shown(&Document).join("\n"),
-            "{\n  \"id\": \"a\",\n  \"revision\": 1\n}"
+            "{\n  \"Id\": \"a\",\n  \"Revision\": 1\n}"
         );
     }
 }

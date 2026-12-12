@@ -23,7 +23,7 @@ const IndexedCloud: (Colour, u8) = ([95, 95, 135], 60);
 const HeightMost: f64 = 0.6;
 /// Seconds one drawing of lots lasts.
 pub const SceneSeconds: f64 = 1800.0;
-pub use ArmillaryClient::ClientSettings::{MaxPercent, MaxSceneObjects, StageLimits as Limits};
+pub use ArmillaryClientCore::ClientSettings::{MaxPercent, MaxSceneObjects, StageLimits as Limits};
 /// The rabbit: seconds between two resting places, cells and seconds of one
 /// hop, and the seconds it rests at least.
 const RabbitCycle: f64 = 18.0;
@@ -116,7 +116,7 @@ pub enum Element {
 }
 impl Element {
     /// The names in the order of `All`.
-    pub const Names: [&'static str; 29] = ArmillaryClient::ClientSettings::StageElementNames;
+    pub const Names: [&'static str; 29] = ArmillaryClientCore::ClientSettings::StageElementNames;
     pub const All: [Self; 29] = [
         Self::Tree,
         Self::Owl,
@@ -152,7 +152,8 @@ impl Element {
         Self::Names[self as usize]
     }
     /// Names of elements that left the cast; a settings file may still hold them.
-    pub const Retired: [&'static str; 3] = ArmillaryClient::ClientSettings::RetiredStageElements;
+    pub const Retired: [&'static str; 3] =
+        ArmillaryClientCore::ClientSettings::RetiredStageElements;
     pub fn Named(Name: &str) -> Option<Self> {
         Self::All.into_iter().find(|Element| Element.Name() == Name)
     }

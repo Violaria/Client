@@ -11,6 +11,15 @@ pub struct Approval {
     PreviewDigest: Option<String>,
 }
 impl Approval {
+    pub fn Presented(Shown: &ArmillaryProtocol::ApprovalView) -> Self {
+        Self {
+            Id: Shown.Id.clone(),
+            PreviewDigest: Shown
+                .Preview
+                .as_ref()
+                .map(|Preview| Preview.Digest().into()),
+        }
+    }
     pub fn FromView(Shown: &Value) -> Result<Self> {
         let PreviewDigest = match Shown.get("Preview") {
             None | Some(Value::Null) => None,
@@ -31,8 +40,8 @@ impl Approval {
             Approval: self.Id,
             PreviewDigest: self.PreviewDigest,
             Decision: Decision.into(),
-            Remember: Remember,
-            Answers: Answers,
+            Remember,
+            Answers,
         })
     }
 }

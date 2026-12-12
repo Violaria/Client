@@ -9,14 +9,9 @@ use std::{
     fs,
     io::{self, ErrorKind},
     path::{Path, PathBuf},
-    process::Stdio,
     time::{Duration, Instant},
 };
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    process::Command,
-    sync::oneshot,
-};
+use tokio::sync::oneshot;
 
 pub const Colors: [&str; 7] = [
     "Default", "red", "green", "yellow", "blue", "magenta", "cyan",
@@ -78,8 +73,7 @@ impl Preferences {
 
 /// How often the status command runs, and how long it may take.
 const Interval: Duration = Duration::from_secs(5);
-/// The output read of it.
-const OutputBytes: u64 = 4096;
+use ArmillaryClientCore::Platform::StatusLine as Output;
 /// The last line of the interface, as the operator's command prints it.
 #[derive(Default)]
 pub struct StatusLine {
@@ -120,38 +114,6 @@ impl StatusLine {
         });
     }
 }
-/// The first line a shell command prints when it reads `input`.
-async fn Output(Command: &str, Input: &str) -> io::Result<String> {
-    let (Shell, Flag) = if cfg!(windows) {
-        ("cmd", "/C")
-    } else {
-        ("sh", "-c")
-    };
-    let mut Child = Command::new(Shell)
-        .args([Flag, Command])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .kill_on_drop(true)
-        .spawn()?;
-    if let Some(mut Stdin) = Child.stdin.take() {
-        // A command need not read its input.
-        match Stdin.write_all(Input.as_bytes()).await {
-            Err(Error) if Error.kind() != ErrorKind::BrokenPipe => return Err(Error),
-            _ => {}
-        }
-    }
-    let mut Bytes = Vec::new();
-    if let Some(Stdout) = Child.stdout.take() {
-        Stdout.take(OutputBytes).read_to_end(&mut Bytes).await?;
-    }
-    let Text = String::from_utf8_lossy(&Bytes);
-    Ok(match Text.lines().next() {
-        Some(Line) => Line.to_owned(),
-        None => String::new(),
-    })
-}
-
 #[cfg(test)]
 mod Tests {
     use super::*;

@@ -136,7 +136,7 @@ pub(super) async fn Execute(
                 Session: Session()?,
                 Id: Id()?,
             });
-            Present(Invocation, JobView::Settled, Request).await
+            Present(Invocation, JobView::Detail, Request).await
         }
         JobOperation::Reconcile => {
             let Request = Command::Job(JobCommand::Reconcile {
@@ -162,8 +162,6 @@ enum JobView {
     List,
     Output,
     Detail,
-    /// A resumed workflow, followed on an embedded Host until it settles.
-    Settled,
 }
 async fn Signal(Invocation: &Invocation<'_>) -> Result<Value> {
     let Bytes = tokio::fs::read(Invocation.Text("File")?)
@@ -299,13 +297,8 @@ async fn Export(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
         .await?;
     let Path = Invocation.Text("File")?;
     let Failed = |Error: std::io::Error| Failure::New("File.Export", Error.to_string());
-    let mut Options = std::fs::OpenOptions::new();
-    Options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        Options.mode(0o600);
-    }
+    let mut Options = ArmillaryClientCore::Platform::PrivateFile();
+    Options.create_new(true);
     let mut File = Options.open(Path).map_err(Failed)?;
     File.write_all(&Bytes)
         .and_then(|_| File.sync_all())
@@ -321,10 +314,7 @@ async fn Present(
     View: JobView,
     Request: Command,
 ) -> Result<Option<Value>> {
-    let mut Response = Invocation.Client.Request(Request).await?;
-    if View == JobView::Settled && Invocation.Client.IsLocal() {
-        Response = SettleLocalWorkflow(Invocation, Response).await?;
-    }
+    let Response = Invocation.Client.Request(Request).await?;
     if Invocation.JsonMode {
         return Ok(Some(Response));
     }
@@ -340,7 +330,7 @@ async fn Present(
             return Ok(None);
         }
         JobView::Output => crate::Effects::JobOutput(&Response, Locale)?,
-        JobView::Detail | JobView::Settled => {
+        JobView::Detail => {
             Valid("JobView", &Response)?;
             crate::Effects::Job(&Response, Locale)?
         }
@@ -350,22 +340,4 @@ async fn Present(
         crate::Output::Line(format_args!("{}: {Cursor}", Locale.T(M::JobOutputCursor)));
     }
     Ok(None)
-}
-/// An embedded Host lives for this command, so it stays alive until the
-/// resumed workflow settles; Ctrl-C interrupts it at a checkpoint.
-async fn SettleLocalWorkflow(Invocation: &Invocation<'_>, mut Job: Value) -> Result<Value> {
-    while matches!(Job["Summary"]["State"].as_str(), Some("Queued" | "Running")) {
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => break,
-            _ = tokio::time::sleep(std::time::Duration::from_millis(100)) => {}
-        }
-        Job = Invocation
-            .Client
-            .Request(Command::Job(JobCommand::Get {
-                Session: Invocation.Text("Session")?.into(),
-                Id: Invocation.Text("Id")?.into(),
-            }))
-            .await?;
-    }
-    Ok(Job)
 }

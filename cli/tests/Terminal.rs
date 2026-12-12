@@ -72,7 +72,7 @@ fn PrivateDraftsAreExclusiveScopedAndCorruptionIsNotOverwritten() {
         .map(|Entry| Entry.unwrap().path())
         .find(|Path| {
             Path.extension()
-                .is_some_and(|Extension| Extension == "Json")
+                .is_some_and(|Extension| Extension == "json")
         })
         .unwrap();
     #[cfg(unix)]
@@ -102,13 +102,13 @@ fn ConcurrentLobbiesRecoverDraftsAndTransferOnlyAfterTheDestinationIsSaved() {
     A.Transfer = Some("first-transfer".into());
     let mut Interrupted = A.clone();
     First.Transfer(&mut A, &Target, &mut Destination).unwrap();
-    assert_eq!(Destination.Text, "old\nfirst");
+    assert_eq!(Destination.Text, "Old\nFirst");
     assert!(A.Text.is_empty());
     First.Save(&Interrupted).unwrap();
     First
         .Transfer(&mut Interrupted, &Target, &mut Destination)
         .unwrap();
-    assert_eq!(Destination.Text, "old\nfirst");
+    assert_eq!(Destination.Text, "Old\nFirst");
     assert!(Interrupted.Text.is_empty());
     drop((First, Second));
     let (_, Recovered) = DraftStore::Lobby(Root.path(), "Host").unwrap();
@@ -172,14 +172,14 @@ fn TranscriptWindowIsBoundedForLargeHistoryAndControlSequences() {
     assert_eq!(Document.Window(0, 8).len(), 8);
 }
 #[test]
-fn RedirectedTuiFailsBeforeOpeningLocalHostAndWithoutEscapeCodes() {
+fn RedirectedTuiFailsBeforeConnectingAndWithoutEscapeCodes() {
     for Language in ["en", "zh-Hans", "la"] {
         let Output = TestExecutable::Command()
             .args([
                 "--lang",
                 Language,
-                "--local",
-                "/missing-host.json",
+                "--server",
+                "http://127.0.0.1:1",
                 "Session",
                 "Open",
             ])

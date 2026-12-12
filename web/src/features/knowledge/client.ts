@@ -188,6 +188,8 @@ export interface Collection {
   id: string | number;
   name: string;
   documents?: number;
+  /** What a collection of a service of code is: a project or a group. */
+  kind?: string;
 }
 export function collections(probe: unknown): Collection[] {
   const observation = object(probe) ? probe.Observation : undefined;
@@ -196,6 +198,28 @@ export function collections(probe: unknown): Collection[] {
     id: typeof item.Id === 'number' ? item.Id : String(item.Id),
     name: String(item.Name ?? ''),
     ...(typeof item.Documents === 'number' ? { documents: item.Documents } : {}),
+    ...(typeof item.Kind === 'string' ? { kind: item.Kind } : {}),
+  }));
+}
+/** A repository the Host copies from a service of code. */
+export interface Repository {
+  folder: string;
+  commit: string;
+  files: number;
+  skipped: number;
+  synced: string;
+}
+export function repositories(probe: unknown): Repository[] {
+  const observation = object(probe) ? probe.Observation : undefined;
+  const items = object(observation) && Array.isArray(observation.Repositories) ? observation.Repositories : [];
+  return items.filter(object).map((item) => ({
+    folder: String(item.Folder),
+    commit: String(item.Commit ?? ''),
+    files: Number(item.Files ?? 0),
+    skipped: object(item.Skipped)
+      ? Object.values(item.Skipped).reduce<number>((sum, count) => sum + Number(count), 0)
+      : 0,
+    synced: String(item.Synced ?? ''),
   }));
 }
 /** The index the Host keeps of a base of notes. */

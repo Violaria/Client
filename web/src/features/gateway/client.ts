@@ -23,6 +23,7 @@ export type Kind = CatalogKind | GatewayKind;
 export type Configuration = GatewayCatalogItem | GatewayConfiguration;
 export interface Page {
   Items: Configuration[];
+  Budgets?: import('@armillary/protocol').GatewayBudgetBalance[];
   NextId?: string;
 }
 /** The sub-path of a row of the Protocol gateway operation table. */
@@ -40,6 +41,26 @@ export function initialConfiguration(kind: Kind): unknown {
   if (servedByCatalog(kind)) {
     return initialConfig(kind);
   }
+  if (kind === 'Quotas')
+    return {
+      Id: '',
+      Revision: 1,
+      Enabled: true,
+      Limits: [
+        {
+          Id: 'monthly',
+          Metric: 'Cost',
+          Unit: 'Currency',
+          Currency: 'USD',
+          Limit: '0',
+          Calendar: 'Month',
+          TimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+          PeriodSeconds: 2678400,
+          PeriodAnchorUnixMs: 0,
+          ExchangeRates: [],
+        },
+      ],
+    };
   return initial({ $ref: `#/$defs/${gatewayConfigTypes[kind]}` }, { $defs: configDefinitions });
 }
 /** The group of gateway operations that serves a kind. The kind itself is the wire value in both groups. */

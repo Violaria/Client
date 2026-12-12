@@ -86,7 +86,7 @@ impl App {
             _ => None,
         }
         .ok_or_else(|| Failure::New("Argument.Location", self.Locale.T(M::LocationInvalid)))?;
-        ArmillaryClient::ClientSettings::UpdateSettings(&mut Default::default(), |Fresh| {
+        ArmillaryClientCore::ClientSettings::UpdateSettings(&mut Default::default(), |Fresh| {
             Fresh.Location = Some(Location)
         })?;
         self.Location = Location;

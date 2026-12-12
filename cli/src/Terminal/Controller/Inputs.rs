@@ -3,23 +3,18 @@ use crate::{
     App::Submission::{InputDirectory, InputSubmission},
     Ports::InputCommand,
 };
-use ArmillaryProtocol::{InputPriority, SessionInputRequest};
+use ArmillaryProtocol::InputPriority;
 
 impl App {
     pub fn InputIds(&self) -> Vec<String> {
         let mut Ids = self.Draft.InputWithdrawals.clone();
-        for Item in self
-            .InputList
-            .as_ref()
-            .and_then(|List| List["Pending"].as_array())
-            .into_iter()
-            .flatten()
+        if let Ok(Conversation) = self.Conversation()
+            && let Some(List) = &Conversation.Model().Inputs
         {
-            if Item.get("Source").is_none()
-                && let Some(Id) = Item["Id"].as_str()
-                && !Ids.iter().any(|Known| Known == Id)
-            {
-                Ids.push(Id.into());
+            for Item in &List.Pending {
+                if Item.Source.is_none() && !Ids.contains(&Item.Id) {
+                    Ids.push(Item.Id.clone());
+                }
             }
         }
         Ids
@@ -31,8 +26,8 @@ impl App {
             .get(self.InputSelected)
             .map(String::as_str)
             .unwrap_or_default();
-        let List = match &self.InputList {
-            Some(List) => crate::Inputs::Format(List, &self.Locale)?,
+        let List = match &self.Conversation()?.Model().Inputs {
+            Some(List) => crate::Inputs::Format(&json!(List), &self.Locale)?,
             None => self.Locale.T(M::Loading),
         };
         Ok(format!("{}: {Selected}\n{List}", self.Locale.T(M::InputId)))
@@ -49,7 +44,6 @@ impl App {
         self.Dialog = Dialog::Inputs;
         self.DialogScroll = 0;
         self.InputSelected = 0;
-        self.InputList = None;
         self.RefreshInputs();
     }
     pub(super) fn RefreshInputs(&mut self) {
@@ -75,38 +69,22 @@ impl App {
         self.Persist()?;
         let Submission = InputSubmission::Open(&InputDirectory()?, &self.Scope, &Session)?;
         let Original = self.Editor.Buffer.Text.clone();
-        let Pending = if let Some(Input) = Input {
-            if crate::App::Submission::BashScript(&Input).is_some() {
-                return Err(Failure::New(
-                    "Session.Busy",
-                    "Submit Bash mode when the Session is idle",
-                ));
-            }
-            let (Input, Skill) = crate::Skills::Input(Input, self.Snapshot())?;
-            let Attachments = self.TakeAttachments(&Session);
-            Submission.Prepare(
-                SessionInputRequest {
-                    CompactionWindow: None,
-                    WhenOnline: None,
-                    Input,
-                    Priority,
-                    Skill,
-                    Attachments,
-                },
-                None,
-            )?
+        let Request = if let Some(Input) = Input {
+            let mut Request = self.Conversation()?.Queue(Input, Priority, None)?;
+            Request.Attachments = self.TakeAttachments(&Session);
+            Some(Request)
         } else {
-            Submission
-                .Pending()?
-                .ok_or_else(|| Failure::New("Submission.Empty", "No queued submission"))?
+            None
         };
+        let Prepared =
+            ArmillaryClientOrchestration::Outbox::Prepared::New(Submission, Request, None)?;
         let mut Words = Original.split_whitespace();
         let TypedCommand =
             Words.next() == Some("/input") && matches!(Words.next(), Some("Send" | "Retry"));
         let ClearIf = if TypedCommand {
             Original
         } else {
-            crate::Skills::Draft(&Pending.Request.Input, Pending.Request.Skill.as_ref())
+            crate::Skills::Draft(&Prepared.Request().Input, Prepared.Request().Skill.as_ref())
         };
         self.Pending = true;
         self.Submitting = true;
@@ -114,7 +92,7 @@ impl App {
         self.Jobs.spawn(async move {
             Reply {
                 Request: Request::Input(InputRequest::Sent(Session, ClearIf)),
-                Result: Submission.Submit(&Client, &Pending).await,
+                Result: Prepared.Send(&Client).await,
             }
         });
         Ok(())
@@ -133,7 +111,7 @@ impl App {
         }
         self.Spawn(
             Request::Input(InputRequest::Withdrawn(Session.clone(), Id.clone())),
-            Command::Input(InputCommand::Withdraw { Session, Id }),
+            self.Conversation()?.Withdraw(Id),
         );
         Ok(())
     }
@@ -141,8 +119,10 @@ impl App {
         match Request {
             InputRequest::Listed(Session) => {
                 if self.Session.as_deref() == Some(&Session) {
-                    crate::Inputs::ValidateResponse("SessionInputList", &Value, &Session, None)?;
-                    self.InputList = Some(Value);
+                    self.ProjectionMut(&Session)
+                        .ok_or_else(|| Failure::New("Argument.Session", "Select a session"))?
+                        .State
+                        .ReplaceInputs(&Value)?;
                 }
             }
             InputRequest::Sent(Session, Original) => {
@@ -170,19 +150,11 @@ impl App {
                 }
             }
             InputRequest::Withdrawn(Session, Id) => {
-                crate::Inputs::ValidateResponse("SessionInput", &Value, &Session, Some(&Id))?;
-                if Value["State"] != "Withdrawn" || Value.get("Source").is_some() {
-                    return Err(Failure::New(
-                        "Protocol.Invalid",
-                        "Withdrawal was not confirmed",
-                    ));
-                }
+                let Request =
+                    ArmillaryClientOrchestration::Outbox::Withdrawn(&Value, &Session, &Id)?;
                 if self.Session.as_deref() == Some(&Session)
                     && !self.Draft.RestoredInputs.contains(&Id)
                 {
-                    let Request: SessionInputRequest =
-                        serde_json::from_value(Value["Request"].clone())
-                            .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
                     let Text = crate::Skills::Draft(&Request.Input, Request.Skill.as_ref());
                     let Combined = if self.Editor.Buffer.Text.is_empty() {
                         Text.to_owned()

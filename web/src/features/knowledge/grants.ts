@@ -10,6 +10,8 @@ export interface Ref {
   Id: string;
 }
 const TOOL = 'KnowledgeSearch';
+/** The tool that reads files of the bases the Host indexes itself, granted with the search. */
+const READ = 'KnowledgeRead';
 const TOOLS: Path = ['Permissions', 'AllowedTools'];
 
 const refOf = (value: unknown): Ref | undefined =>
@@ -70,12 +72,15 @@ export function withGrants(family: Data, base: Ref, wanted: ReadonlySet<string>,
         while (taken.has(alias)) alias = `${alias}2`;
         edit(name, (edits) => edits.set(['CapabilityBindings', alias], { Id: base.Id }));
       }
-      if (!tools(recipe).includes(TOOL)) edit(name, (edits) => edits.append(TOOLS, TOOL));
+      for (const tool of [TOOL, READ])
+        if (!tools(effective(next, name)).includes(tool)) edit(name, (edits) => edits.append(TOOLS, tool));
     } else if (own) {
       edit(name, (edits) => edits.remove(['CapabilityBindings', own[0]]));
-      const index = tools(recipe).indexOf(TOOL);
-      if (index >= 0 && !bound.some(([, ref]) => ref.Id !== base.Id && bases.has(ref.Id)))
-        edit(name, (edits) => edits.remove([...TOOLS, index]));
+      if (!bound.some(([, ref]) => ref.Id !== base.Id && bases.has(ref.Id)))
+        for (const tool of [READ, TOOL]) {
+          const index = tools(effective(next, name)).indexOf(tool);
+          if (index >= 0) edit(name, (edits) => edits.remove([...TOOLS, index]));
+        }
     }
   }
   return next;

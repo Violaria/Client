@@ -6,53 +6,7 @@ use super::{
     Help::Words,
 };
 
-/// The terminal's commands that are not nouns and take words of their own.
-const TerminalCommands: &[(&str, &[&str])] = &[
-    ("/approve", &["All", "Auto", "Ask", "Plan"]),
-    ("/buddy", &["Card", "Hatch", "Mute", "Pet", "Unmute"]),
-    ("/credential", &["Get", "Set"]),
-    ("/ide", &["Install", "Open"]),
-    ("/instructions", &["Append", "Clear", "Replace"]),
-    ("/language", &["Set"]),
-    ("/mcp", &["List", "Probe"]),
-    ("/messages", &["Hold", "Off", "Wake"]),
-    ("/permissions", &["Remove"]),
-    (
-        "/plugin",
-        &[
-            "Disable",
-            "Enable",
-            "Install",
-            "List",
-            "Uninstall",
-            "Update",
-            "Validate",
-        ],
-    ),
-    ("/proactive", &["Stop"]),
-    ("/resolve", &["Unknown", "Applied", "NotApplied"]),
-    ("/statusline", &["Off"]),
-    ("/vim", &["On", "Off"]),
-    ("/workbench", &["Split"]),
-    ("/workflows", &["Activity", "Reconcile", "Resume", "Signal"]),
-];
-/// Words the terminal adds to the verbs of a noun.
-const TerminalVerbs: &[&str] = &[
-    "Catalog", "Catalogs", "Collect", "Context", "Discard", "Export", "Get", "Health", "Leave",
-    "List", "Pending", "Probe", "Publish", "Retry", "Roster", "Select", "Status", "Usage", "Use",
-];
-
-/// Whether two spellings name the same thing: capitals, hyphens and
-/// underscores aside.
-pub(super) fn Same(Left: &str, Right: &str) -> bool {
-    let Letters = |Text: &str| -> Vec<char> {
-        Text.chars()
-            .filter(|Letter| !matches!(Letter, '-' | '_'))
-            .flat_map(char::to_lowercase)
-            .collect()
-    };
-    Letters(Left) == Letters(Right)
-}
+pub(super) use ArmillaryClientOrchestration::Slash::Same;
 /// How a declared name is shown: in lower case, its words joined by hyphens.
 pub(crate) fn Shown(Name: &str) -> String {
     let mut Text = String::new();
@@ -140,52 +94,8 @@ pub(super) fn Line(mut Arguments: Vec<String>) -> Vec<String> {
     }
     Arguments
 }
-/// A slash command of the terminal, its name in lower case and the verb that
-/// follows as the tables declare it. A name the terminal does not know is left
-/// as written.
 pub(crate) fn Slash(Text: &str) -> String {
-    let Split = |Text: &str| -> (String, String) {
-        let At = Text.find(char::is_whitespace).unwrap_or(Text.len());
-        (Text[..At].to_owned(), Text[At..].to_owned())
-    };
-    let (Head, Rest) = Split(Text);
-    let Space = Rest.len() - Rest.trim_start().len();
-    let (Word, Tail) = Split(&Rest[Space..]);
-    let Lower = Head.to_lowercase();
-    let Own = TerminalCommands.iter().find(|(Name, _)| *Name == Lower);
-    let Named = Lower.strip_prefix('/').and_then(Noun);
-    let Second = match (Own, Named) {
-        (Some((_, Accepted)), _) => Accepted.iter().copied().find(|Name| Same(Name, &Word)),
-        (None, Some(Name)) => Verb(Name, &Word)
-            .or_else(|| TerminalVerbs.iter().copied().find(|Verb| Same(Verb, &Word))),
-        (None, None) => return Text.to_owned(),
-    };
-    let Word = Second.map_or(Word, str::to_owned);
-    // The side a pane is split on, and the options of the nouns whose text is
-    // parsed as a command line.
-    let Tail = if Lower == "/workbench" {
-        match Tail.trim() {
-            Side if Same(Side, "Right") => " Right".into(),
-            Side if Same(Side, "Down") => " Down".into(),
-            _ => Tail,
-        }
-    } else if matches!(
-        Lower.as_str(),
-        "/research" | "/candidate" | "/draft" | "/gateway" | "/session" | "/worktree"
-    ) {
-        Tail.split_inclusive(char::is_whitespace)
-            .map(|Piece| {
-                let Bare = Piece.trim_end();
-                match Bare.strip_prefix("--").and_then(Option) {
-                    Some(Declared) => format!("{Declared}{}", &Piece[Bare.len()..]),
-                    None => Piece.to_owned(),
-                }
-            })
-            .collect()
-    } else {
-        Tail
-    };
-    format!("{Lower}{}{Word}{Tail}", &Rest[..Space])
+    ArmillaryClientOrchestration::Slash::Canonical(Text, Noun, Verb, Option)
 }
 #[cfg(test)]
 mod Tests {
@@ -214,8 +124,8 @@ mod Tests {
         assert_eq!(Shown("KeyFile"), "key-file");
         assert_eq!(Shown("List"), "list");
         assert_eq!(
-            Message("the argument '--KeyFile <KeyFile>' cannot be used with '--Local <Local>'"),
-            "the argument '--key-file <key-file>' cannot be used with '--local <local>'"
+            Message("the argument '--KeyFile <KeyFile>' cannot be used with '--Server <Server>'"),
+            "the argument '--key-file <key-file>' cannot be used with '--server <server>'"
         );
     }
 }

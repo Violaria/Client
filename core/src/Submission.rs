@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::{self, File},
     io::Read,
     path::{Path, PathBuf},
 };
@@ -220,21 +220,11 @@ pub fn StateDirectory() -> Result<PathBuf> {
 }
 impl<R: SubmissionRequest> DurableSubmission<R> {
     pub fn Open(Directory: &Path, Scope: &str, Session: &str) -> Result<Self> {
-        fs::create_dir_all(Directory).map_err(Storage)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(Directory, fs::Permissions::from_mode(0o700)).map_err(Storage)?;
-        }
+        crate::Platform::PrivateDirectory(Directory).map_err(Storage)?;
         let Scope = Scope.to_string();
         let Name = format!("{:x}", Sha256::digest(format!("{Scope}\0{Session}")));
-        let mut Options = OpenOptions::new();
-        Options.read(true).write(true).create(true).truncate(false);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            Options.mode(0o600);
-        }
+        let mut Options = crate::Platform::PrivateFile();
+        Options.read(true).create(true).truncate(false);
         let Lock = Options
             .open(Directory.join(format!("{Name}.lock")))
             .map_err(Storage)?;

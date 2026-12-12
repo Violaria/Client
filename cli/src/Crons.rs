@@ -1,7 +1,7 @@
 use crate::App::Submission::{CronDirectory, CronSubmission};
 use crate::{
     Locale,
-    Ports::{ClientPort, Command, CronCommand, SessionCommand},
+    Ports::{ClientPort, Command, CronCommand},
     Transport::{Failure, Result},
 };
 use ArmillaryProtocol::{SessionCronRequest, ValidateDocument};
@@ -19,7 +19,7 @@ pub fn Request(Bytes: &[u8]) -> Result<SessionCronRequest> {
         .map_err(|Error| Failure::New("Argument.Json", Error))?;
     serde_json::from_value(Value).map_err(|Error| Failure::New("Argument.Json", Error.to_string()))
 }
-pub use ArmillaryClient::ResponseIdentity::ValidateCronResponse as ValidateResponse;
+pub use ArmillaryClientCore::ResponseIdentity::ValidateCronResponse as ValidateResponse;
 pub fn Format(Value: &Value, Locale: &Locale) -> Result<String> {
     Ok(crate::Views::Resources::Crons(Value, Locale, None)?.Unstyled())
 }
@@ -79,65 +79,4 @@ pub async fn Execute(
         _ => return Err(Failure::New("Argument.Command", "Unknown Cron operation")),
     };
     Client.Request(Command::Cron(Operation)).await
-}
-/// A foreground local process owns its scheduled work after the initiating Run ends.
-pub async fn ForegroundWork(Client: &ClientPort, Session: &str) -> Result<bool> {
-    if !Client.IsLocal() {
-        return Ok(false);
-    }
-    let Snapshot = Client
-        .Request(Command::Session(SessionCommand::Snapshot(Session.into())))
-        .await?;
-    if Snapshot["Session"]["State"] != "Active" {
-        return Ok(false);
-    }
-    if Snapshot["Runs"].as_array().is_some_and(|Runs| {
-        Runs.iter().any(|Run| {
-            matches!(
-                Run["State"].as_str(),
-                Some("Queued" | "Running" | "AwaitingPermission")
-            )
-        })
-    }) {
-        return Ok(true);
-    }
-    if crate::Registry::Feature::SessionAgents.ProvidedBy(&Client.Discover().await?) {
-        let Agents = Client
-            .Request(Command::Agent(Box::new(crate::Ports::AgentCommand::List {
-                Session: Session.into(),
-            })))
-            .await?;
-        if Agents["Items"].as_array().is_some_and(|Items| {
-            Items.iter().any(|Agent| {
-                matches!(
-                    Agent["Execution"]["State"].as_str(),
-                    Some("Queued" | "Running" | "WaitingApproval" | "Paused")
-                )
-            })
-        }) {
-            return Ok(true);
-        }
-    }
-    let Inputs = Client
-        .Request(Command::Input(crate::Ports::InputCommand::List {
-            Session: Session.into(),
-        }))
-        .await?;
-    if Inputs.get("BlockedReason").is_some() {
-        return Ok(false);
-    }
-    let List = Client
-        .Request(Command::Cron(CronCommand::List {
-            Session: Session.into(),
-        }))
-        .await?;
-    if List["Items"]
-        .as_array()
-        .is_some_and(|Items| Items.iter().any(|Task| Task["State"] == "Scheduled"))
-    {
-        return Ok(true);
-    }
-    Ok(Inputs["Pending"]
-        .as_array()
-        .is_some_and(|Items| Items.iter().any(|Input| Input.get("Source").is_some())))
 }

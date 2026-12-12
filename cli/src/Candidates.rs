@@ -78,17 +78,6 @@ pub fn Parse(Matches: &clap::ArgMatches, Session: &str) -> Result<CandidateComma
 }
 pub async fn Execute(Client: &ClientPort, Noun: &clap::ArgMatches, Session: &str) -> Result<Value> {
     let Operation = Parse(Noun, Session)?;
-    if Client.IsLocal()
-        && matches!(
-            Operation,
-            CandidateCommand::Choose { .. } | CandidateCommand::Recover { .. }
-        )
-    {
-        return Err(Failure::New(
-            "Candidate.LocalInteractiveRequired",
-            "Use the persistent TUI for local candidate mutations; one-shot commands close the Host",
-        ));
-    }
     Client.Request(Command::Candidate(Operation)).await
 }
 pub fn Format(Value: &Value, Locale: &Locale) -> Result<String> {
@@ -100,10 +89,10 @@ mod Tests {
     use super::*;
     #[test]
     fn ClientRejectsCrossSessionStaleOrDifferentCandidateAcknowledgements() {
-        let Digest = "A".repeat(64);
+        let Digest = "a".repeat(64);
         let Operation = CandidateCommand::Choose {
             Session: "s".into(),
-            Attempt: "A".into(),
+            Attempt: "a".into(),
             Decision: ModelCandidateDecision {
                 ResultDigest: Digest.clone(),
                 CandidateId: "Second".into(),

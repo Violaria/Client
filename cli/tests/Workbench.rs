@@ -1,3 +1,4 @@
+use ArmillaryCli::Workbench::Split::{Direction, Rect};
 use ArmillaryCli::Workbench::{
     Model::Priority,
     Notification::{Decide, Notices},
@@ -5,7 +6,6 @@ use ArmillaryCli::Workbench::{
     Store, View, Workbench,
 };
 use ArmillaryProtocol::{AttentionEvent, AttentionItem};
-use ratatui::layout::{Direction, Rect};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
@@ -39,7 +39,7 @@ fn ClosingPanesTabsAndSpacesOnlyClosesViews() {
     let mut Workbench = Workbench::New(Session("A"));
     Workbench.Split(Direction::Horizontal, Session("B"));
     assert_eq!(Workbench.FocusedView(), Some(&Session("B")));
-    let Area = Rect::new(0, 0, 120, 40);
+    let Area = Rect::New(0, 0, 120, 40);
     Workbench.FocusToward(NavDirection::Left, Area);
     assert_eq!(Workbench.FocusedView(), Some(&Session("A")));
     Workbench.ClosePane();
@@ -62,12 +62,12 @@ fn ASettledTabReturnsWhenItsSessionNeedsThePerson() {
     assert_eq!(Workbench.ListedTabs().len(), 1);
     let Completed = Item(
         "Completed",
-        json!({"Kind":"Run","SessionId":"b","RunId":"r"}),
+        json!({"Kind":"Run","SessionId":"B","RunId":"R"}),
     );
     assert!(!Workbench.Recall(std::slice::from_ref(&Completed)));
     let Approval = Item(
         "Approval",
-        json!({"Kind":"Approval","SessionId":"b","ApprovalId":"p","RunId":"r"}),
+        json!({"Kind":"Approval","SessionId":"B","ApprovalId":"p","RunId":"R"}),
     );
     assert!(Workbench.Recall(&[Completed.clone(), Approval.clone()]));
     assert_eq!(Workbench.ListedTabs().len(), 2);
@@ -88,7 +88,7 @@ fn JumpingFocusesThePaneShowingTheSubjectElseOpensOne() {
     Workbench.AddTab(View::Attention);
     let Approval = Item(
         "Approval",
-        json!({"Kind":"Approval","SessionId":"b","ApprovalId":"p","RunId":"r"}),
+        json!({"Kind":"Approval","SessionId":"B","ApprovalId":"p","RunId":"R"}),
     );
     Workbench.Jump(&Approval.Subject);
     assert_eq!(
@@ -99,7 +99,7 @@ fn JumpingFocusesThePaneShowingTheSubjectElseOpensOne() {
         })
     );
     // Nothing shows the job: the selected tab gains a pane for it.
-    let Job = Item("Failed", json!({"Kind":"Job","SessionId":"c","JobId":"j"}));
+    let Job = Item("Failed", json!({"Kind":"Job","SessionId":"C","JobId":"J"}));
     let Panes = Workbench.ActiveTab().unwrap().Views.len();
     Workbench.Jump(&Job.Subject);
     assert_eq!(Workbench.ActiveTab().unwrap().Views.len(), Panes + 1);
@@ -163,11 +163,11 @@ fn NoticesShowOneAtATimeAndGiveWayWhenTheirItemGoes() {
     let mut Notices = Notices::default();
     let Approval = Item(
         "Approval",
-        json!({"Kind":"Approval","SessionId":"a","ApprovalId":"p","RunId":"r"}),
+        json!({"Kind":"Approval","SessionId":"a","ApprovalId":"p","RunId":"R"}),
     );
     let Completed = Item(
         "Completed",
-        json!({"Kind":"Run","SessionId":"b","RunId":"r"}),
+        json!({"Kind":"Run","SessionId":"B","RunId":"R"}),
     );
     Notices.Push(Approval.clone(), Start);
     Notices.Push(Completed.clone(), Start);

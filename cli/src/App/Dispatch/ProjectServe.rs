@@ -1,7 +1,7 @@
 //! The project's tools as an MCP server on standard input and output.
 use super::FolderFault as Fault;
 use crate::Transport::Result;
-use ArmillaryProject::{Decision, Definitions, Project};
+use ArmillaryClientCore::Project::{Decision, Definitions, Project};
 use ArmillaryProtocol::{ModelCallTool, ToolCall};
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -181,7 +181,7 @@ mod Tests {
     async fn ReadingIsOfferedAndChangingOnlyWhenAllowed() {
         let (Root, State) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         std::fs::write(Root.path().join("a.txt"), "hello\n").unwrap();
-        let Write = Call("Write", json!({"path":"b.txt","content":"new\n"}));
+        let Write = Call("Write", json!({"Path":"b.txt","Content":"new\n"}));
 
         let mut Reading = Server(Root.path(), State.path(), false);
         let Opened = Ask(
@@ -190,7 +190,7 @@ mod Tests {
         )
         .await;
         assert_eq!(Opened["result"]["protocolVersion"], "2025-03-26");
-        let Read = Ask(&mut Reading, Call("Read", json!({"path":"a.txt"}))).await;
+        let Read = Ask(&mut Reading, Call("Read", json!({"Path":"a.txt"}))).await;
         assert_eq!(Read["result"]["isError"], false, "{Read}");
         assert!(
             Read["result"]["content"][0]["text"]

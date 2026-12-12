@@ -10,7 +10,7 @@ import { Markdown } from './Markdown.tsx';
 import { stateText } from '../../l10n.ts';
 import type { Translate } from '../../l10n.ts';
 import { automaticCalls } from './approvalMode.ts';
-import { Passages, passagesOf } from './Passages.tsx';
+import { Passages, passagesOf, ReadLines, readOf } from './Passages.tsx';
 import { ToolPreviewView, ToolReceiptView } from './ToolEffect.tsx';
 import { nativeToolKey } from './nativeTools.ts';
 import { sourceLabel } from './source.ts';
@@ -194,6 +194,8 @@ export function MessageView({
               />
             ) : passagesOf(outcome(b)?.Content) ? (
               <Passages found={passagesOf(outcome(b)!.Content)!} t={t} />
+            ) : readOf(outcome(b)?.Content) ? (
+              <ReadLines read={readOf(outcome(b)!.Content)!} t={t} />
             ) : (
               <pre>{JSON.stringify(outcome(b)?.Content ?? b.ToolCall?.Arguments, null, 2)}</pre>
             )}
@@ -220,6 +222,8 @@ export function MessageView({
           />
         ) : passagesOf(b.ToolResult?.Content) ? (
           <Passages key={i} found={passagesOf(b.ToolResult!.Content)!} t={t} />
+        ) : readOf(b.ToolResult?.Content) ? (
+          <ReadLines key={i} read={readOf(b.ToolResult!.Content)!} t={t} />
         ) : (
           <details key={i} open={expanded || undefined}>
             <summary>{blockLabel(b, tools, t)}</summary>

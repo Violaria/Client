@@ -10,10 +10,10 @@ use serde_json::{Value, json};
 fn SharedFluentAndNumericFormatVectors() {
     let Fixtures: Value =
         serde_json::from_str(include_str!("../../fixtures/locales.json")).unwrap();
-    for Vector in Fixtures["Messages"].as_array().unwrap() {
-        let Locale = Locale::New(Vector["Language"].as_str().unwrap());
+    for Vector in Fixtures["messages"].as_array().unwrap() {
+        let Locale = Locale::New(Vector["language"].as_str().unwrap());
         let mut Args = FluentArgs::new();
-        for (Key, Value) in Vector["Args"].as_object().unwrap() {
+        for (Key, Value) in Vector["args"].as_object().unwrap() {
             if let Some(Number) = Value.as_u64() {
                 Args.set(Key, Number);
             } else {
@@ -22,15 +22,15 @@ fn SharedFluentAndNumericFormatVectors() {
         }
         assert_eq!(
             Locale
-                .Format(Vector["Key"].as_str().unwrap(), &Args)
+                .Format(Vector["key"].as_str().unwrap(), &Args)
                 .unwrap(),
-            Vector["Text"].as_str().unwrap()
+            Vector["text"].as_str().unwrap()
         );
     }
-    for Vector in Fixtures["Dates"].as_array().unwrap() {
+    for Vector in Fixtures["dates"].as_array().unwrap() {
         assert_eq!(
-            FormatDate(Vector["Input"].as_str().unwrap()).unwrap(),
-            Vector["Text"].as_str().unwrap()
+            FormatDate(Vector["input"].as_str().unwrap()).unwrap(),
+            Vector["text"].as_str().unwrap()
         );
     }
     assert!(
@@ -40,7 +40,7 @@ fn SharedFluentAndNumericFormatVectors() {
     );
     assert!(
         Locale::New("la")
-            .Format("RunEnded", &FluentArgs::new())
+            .Format("runEnded", &FluentArgs::new())
             .is_err()
     );
 }
@@ -50,19 +50,20 @@ fn SharedProjectionContracts() {
     for Fixture in Fixtures.as_array().unwrap() {
         let mut Projection = Projection {
             Session: "s".into(),
-            Cursor: Fixture["Cursor"].as_str().unwrap().parse().unwrap(),
+            Cursor: Fixture["cursor"].as_str().unwrap().parse().unwrap(),
         };
-        let Event=serde_json::from_value(json!({"ProtocolVersion":"2.0","SessionId":"s","Sequence":Fixture["Sequence"],"EventId":format!("s:{}",Fixture["Sequence"].as_str().unwrap()),"type":Fixture["type"],"Payload":{},"future":true})).unwrap();
-        match Fixture["Result"].as_str().unwrap() {
-            "Error" => assert!(Projection.Accept(&Event).is_err()),
-            "Duplicate" => assert!(!Projection.Accept(&Event).unwrap()),
-            _ => assert!(Projection.Accept(&Event).unwrap()),
+        let Event=serde_json::from_value(json!({"ProtocolVersion":"3.0","SessionId":"s","Sequence":Fixture["sequence"],"EventId":format!("s:{}",Fixture["sequence"].as_str().unwrap()),"Type":Fixture["type"],"Payload":{},"future":true})).unwrap();
+        match Fixture["result"].as_str().unwrap() {
+            "error" => assert!(Projection.Accept(&Event).is_err()),
+            "duplicate" => assert!(!Projection.Accept(&Event).unwrap()),
+            "accepted" => assert!(Projection.Accept(&Event).unwrap()),
+            Other => panic!("Unknown fixture outcome: {Other}"),
         }
     }
 }
 #[test]
 fn FragmentedUtf8EventsAndTruncatedFrames() {
-    let Event = json!({"ProtocolVersion":"2.0","SessionId":"s","Sequence":"1","EventId":"s:1","Type":"Model.Text","Payload":{"Text":"你好 ☾"}});
+    let Event = json!({"ProtocolVersion":"3.0","SessionId":"s","Sequence":"1","EventId":"s:1","Type":"Model.Text","Payload":{"Text":"你好 ☾"}});
     let Frame = format!("id: s:1\nevent: armillary\ndata: {Event}\n\n");
     let mut Decoder = SseDecoder::default();
     let mut Events = Vec::new();
@@ -115,9 +116,9 @@ fn Armillary(Arguments: &[&str]) -> std::process::Output {
 fn JsonUsageErrorIsOneFaultOnStandardOutputWithExitTwo() {
     for (Arguments, Parameter, Named) in [
         (
-            vec!["--json", "Session", "List", "--bogusOption"],
+            vec!["--json", "Session", "List", "--bogus-option"],
             "Argument",
-            "--bogusOption",
+            "--bogus-option",
         ),
         (
             vec!["Session", "List", "--token-file", "t", "--json"],
@@ -147,12 +148,12 @@ fn JsonUsageErrorIsOneFaultOnStandardOutputWithExitTwo() {
 #[test]
 fn TextUsageErrorNamesTheArgumentTheUsageAndTheHelpCommandWithExitTwo() {
     for (Language, Label) in [("en", "Usage"), ("zh-Hans", "用法"), ("la", "Usus")] {
-        let Output = Armillary(&["--lang", Language, "Session", "List", "--bogusOption"]);
+        let Output = Armillary(&["--lang", Language, "Session", "List", "--bogus-option"]);
         assert_eq!(Output.status.code(), Some(2));
         // The answer is on the error stream: nothing reaches a pipe that reads output.
         assert!(Output.stdout.is_empty());
         let Notice = String::from_utf8(Output.stderr).unwrap();
-        assert!(Notice.contains("--bogusOption"), "{Notice}");
+        assert!(Notice.contains("--bogus-option"), "{Notice}");
         assert!(Notice.contains("Argument.Usage"), "{Notice}");
         assert!(
             Notice.contains(&format!("{Label}  armillary session list")),
@@ -175,11 +176,11 @@ fn TextUsageErrorNamesTheArgumentTheUsageAndTheHelpCommandWithExitTwo() {
 #[test]
 fn StreamFaultFrameWithoutACodeIsAProtocolFault() {
     let Named = SseDecoder::default()
-        .Push(b"event: protocol.error\ndata: {\"Code\":\"Events.ResetRequired\",\"Params\":{}}\n\n")
+        .Push(b"event: Protocol.Error\ndata: {\"Code\":\"Events.ResetRequired\",\"Params\":{}}\n\n")
         .unwrap_err();
     assert_eq!(Named.Code, "Events.ResetRequired");
     let Unnamed = SseDecoder::default()
-        .Push(b"event: protocol.error\ndata: {\"Params\":{}}\n\n")
+        .Push(b"event: Protocol.Error\ndata: {\"Params\":{}}\n\n")
         .unwrap_err();
     assert_eq!(Unnamed.Code, "Protocol.Invalid");
 }

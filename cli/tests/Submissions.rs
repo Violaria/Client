@@ -107,7 +107,7 @@ fn DurableIntentIsPrivateExclusiveAndCannotBeOverwritten() {
         .map(|Entry| Entry.unwrap().path())
         .find(|Path| {
             Path.extension()
-                .is_some_and(|Extension| Extension == "Json")
+                .is_some_and(|Extension| Extension == "json")
         })
         .unwrap();
     #[cfg(unix)]
@@ -261,14 +261,19 @@ fn ServeRecoveryRequests(
                 }
             };
             let Some(End) = End else { continue };
-            let Headers = String::from_utf8_lossy(&Bytes[..End]).to_lowercase();
-            let Size = Headers
-                .lines()
-                .find_map(|Line| Line.strip_prefix("content-length: "))
+            let Headers = String::from_utf8_lossy(&Bytes[..End]).into_owned();
+            let Header = |Name: &str| {
+                Headers.lines().skip(1).find_map(|Line| {
+                    let (Key, Value) = Line.split_once(':')?;
+                    Key.eq_ignore_ascii_case(Name).then(|| Value.trim())
+                })
+            };
+            let Size = Header("Content-Length")
                 .and_then(|Value| Value.parse::<usize>().ok())
                 .unwrap_or(0);
             while Bytes.len() < End + Size {
                 let Count = Socket.read(&mut Buffer).unwrap();
+                assert!(Count > 0, "Truncated request body");
                 Bytes.extend_from_slice(&Buffer[..Count]);
             }
             let Path = Headers
@@ -281,23 +286,19 @@ fn ServeRecoveryRequests(
             let Result = if Path == "/Api/V3/Auth" {
                 Identity()
             } else if Path == "/Api/V3/Meta" {
-                json!({"ServerInstanceId":"fixture-host","SupportedProtocols":["2.0"],"Features":["sessionAgents"],"Limits":{}})
+                json!({"ServerInstanceId":"fixture-host","SupportedProtocols":["3.0"],"Features":["SessionAgents"],"Limits":{}})
             } else if Path.ends_with(if StartAgent {
                 "/Agents"
             } else if Agent {
-                "/agents/a/inbox"
+                "/Agents/a/Inbox"
             } else if Cron {
-                "/crons"
+                "/Crons"
             } else if Queued {
                 "/Inputs"
             } else {
                 "/Runs"
             }) {
-                let Key = Headers
-                    .lines()
-                    .find_map(|Line| Line.strip_prefix("idempotency-key: "))
-                    .unwrap()
-                    .to_string();
+                let Key = Header("Idempotency-Key").unwrap().to_string();
                 let Body: Value = serde_json::from_slice(&Bytes[End..End + Size]).unwrap();
                 let mut Requests = Seen.lock().unwrap();
                 Requests.push((Key, Body.clone()));
@@ -306,7 +307,7 @@ fn ServeRecoveryRequests(
                 } // Accept once and lose the first response.
                 if StartAgent {
                     use sha2::{Digest, Sha256};
-                    let mut ReceiptBody = json!({"Operation":"start","Request":Body});
+                    let mut ReceiptBody = json!({"Operation":"Start","Request":Body});
                     ReceiptBody.sort_all_objects();
                     json!({"AgentId":"a","ExecutionId":"original-execution","RequestDigest":format!("{:x}",Sha256::digest(serde_json::to_vec(&ReceiptBody).unwrap()))})
                 } else if Agent {
@@ -320,7 +321,7 @@ fn ServeRecoveryRequests(
                 }
             } else if Path == "/Api/V3/Sessions" {
                 json!([{"Id":"s"}])
-            } else if StartAgent && Path.ends_with("/executions/original-execution") {
+            } else if StartAgent && Path.ends_with("/Executions/original-execution") {
                 if Seen.lock().unwrap().len() == 1 {
                     let Body=json!({"Error":{"Code":"Agent.NotFound","Class":"NotFound","Message":"simulated read failure after acceptance","Params":{},"RequestId":"Request","Retryable":false}}).to_string();
                     let _ = write!(
@@ -355,7 +356,7 @@ fn SubmitWithLostResponse(Fixture: &RecoveryFixture) {
     let Path = &Fixture.Path;
     std::fs::write(
         Path,
-        if StartAgent {json!({"Agent":"helper","Input":"original","Origin":{"Kind":"Host"},"ContextMode":"Empty","Mode":"Background","Budget":{"MaxTurns":2,"MaxOutputTokens":256,"MaxTokensPerTurn":128,"TimeoutSeconds":60}})}else{json!({"Cron":"* * * * *","Prompt":"original","Timezone":"UTC"})}.to_string(),
+        if StartAgent {json!({"Agent":"helper","Input":"Original","Origin":{"Kind":"Host"},"ContextMode":"Empty","Mode":"Background","Budget":{"MaxTurns":2,"MaxOutputTokens":256,"MaxTokensPerTurn":128,"TimeoutSeconds":60}})}else{json!({"Cron":"* * * * *","Prompt":"Original","Timezone":"UTC"})}.to_string(),
     )
     .unwrap();
     let CronArgs = Fixture.CronArgs();
@@ -363,7 +364,7 @@ fn SubmitWithLostResponse(Fixture: &RecoveryFixture) {
     let First = Fixture.Cli(if StartAgent {
         &StartArgs
     } else if Agent {
-        &["Agent", "Send", "s", "A", "Original"]
+        &["Agent", "Send", "s", "a", "Original"]
     } else if Cron {
         &CronArgs
     } else if Queued {
@@ -389,7 +390,7 @@ fn InspectPendingRecord(Fixture: &RecoveryFixture) {
     } else {
         &["Run", "Pending", "s"]
     });
-    assert!(Pending.status.success());
+    assert!(Pending.status.success(), "{Pending:?}");
     let Pending: Value = serde_json::from_slice(&Pending.stdout).unwrap();
     let Pending = if Queued || Cron || Agent {
         Pending["Pending"].clone()
@@ -426,7 +427,7 @@ fn RefuseChangedRequest(Fixture: &RecoveryFixture) {
     let Changed = Fixture.Cli(if StartAgent {
         &StartArgs
     } else if Agent {
-        &["Agent", "Send", "s", "A", "Changed"]
+        &["Agent", "Send", "s", "a", "Changed"]
     } else if Cron {
         &CronArgs
     } else if Queued {

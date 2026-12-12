@@ -197,7 +197,9 @@ fn TheCastOfTheWebConsoleIsTheCastOfThisSource() {
         return;
     }
     assert!(
-        include_str!("../../../web/src/features/stage/cast.json").replace("\r\n", "\n") == Text,
+        serde_json::from_str::<Value>(include_str!("../../../web/src/features/stage/cast.json"))
+            .unwrap()
+            == serde_json::from_str::<Value>(&Text).unwrap(),
         "{File} differs from the cast; run this test with ARMILLARY_WRITE_CAST=1"
     );
 }

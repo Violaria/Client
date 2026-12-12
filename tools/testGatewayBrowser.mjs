@@ -167,9 +167,9 @@ try{for(const language of ['en','zh-Hans','la']){
  assert(await candidates.evaluate(table=>table.scrollWidth<=table.clientWidth+1));
  await page.setViewportSize(viewport);
  await page.screenshot({path:`${evidence}/gateway-usage-${language}.png`,fullPage:true});
- const {route: _route,policy: _policy,...direct}=fixture.items[0].attempt.decision;
- fixture.items[0].attempt.decision={...direct,candidates:[{candidateId:'primary',state:'selected'}]};
- fixture.items[0].attempt.decision.target.model='direct-model';
+ const {Route: _route,Policy: _policy,...direct}=fixture.Items[0].Attempt.Decision;
+ fixture.Items[0].Attempt.Decision={...direct,Candidates:[{CandidateId:'primary',State:'Selected'}]};
+ fixture.Items[0].Attempt.Decision.Target.Model='direct-model';
  await usage.getByRole('button',{name:t('gatewayUsageQuery'),exact:true}).click();
  await expect(usage.locator('.gateway-attempt > summary')).toContainText('direct-model');
  await expect(candidates).toHaveCount(0);

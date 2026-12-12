@@ -179,8 +179,8 @@ mod Tests {
     fn ChoicesFollowTheTypedWords() {
         let Table = Table();
         let Of = |Typed: &str| &Table.iter().find(|Row| Row.0 == Typed).unwrap().1;
-        assert!(Of("").contains(&"Project".to_owned()));
-        assert!(Of("task").contains(&"Create".to_owned()));
+        assert!(Of("").contains(&"project".to_owned()));
+        assert!(Of("task").contains(&"create".to_owned()));
         assert!(Of("task update").contains(&"--status".to_owned()));
         assert!(Of("language set").contains(&"zh-Hans".to_owned()));
     }
@@ -202,8 +202,8 @@ mod Tests {
             assert!(Output.status.success());
             String::from_utf8(Output.stdout).unwrap().trim().to_owned()
         };
-        assert_eq!(Run(&["armillary", "proj"]), "Project");
-        assert_eq!(Run(&["armillary", "--lang", "en", "task", "cr"]), "Create");
-        assert_eq!(Run(&["arml", "task", "Update", "--stat"]), "--status");
+        assert_eq!(Run(&["armillary", "proj"]), "project");
+        assert_eq!(Run(&["armillary", "--lang", "en", "task", "cr"]), "create");
+        assert_eq!(Run(&["arml", "task", "update", "--stat"]), "--status");
     }
 }

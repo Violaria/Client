@@ -106,7 +106,6 @@ export function reference(kind: Kind, path: Path): Referenced | undefined {
   if (path.length === 1) {
     if (path[0] === 'Instance') return 'Instances';
     if (path[0] === 'Capability') return 'Capabilities';
-    if (path[0] === 'ModelBinding') return 'Bindings';
     if (path[0] === 'ModelRoute') return 'Routes';
     if (path[0] === 'Policy') return 'Policies';
     if (path[0] === 'Route') return 'Routes';

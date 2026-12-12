@@ -1,175 +1,174 @@
 {
-  "items": [
+  "Items": [
     {
-      "sequence": 1,
-      "call": {
-        "callId": "call-evidence",
-        "owner": {
-          "kind": "run",
-          "sessionId": "session-a",
-          "runId": "run-a"
+      "Sequence": 1,
+      "Call": {
+        "CallId": "call-evidence",
+        "Owner": {
+          "Kind": "Run",
+          "SessionId": "session-a",
+          "RunId": "run-a"
         },
-        "consumer": "deferent.generate",
-        "purpose": "generate",
-        "requestDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "createdAtUnixMs": 1794182400000
+        "Consumer": "Deferent.Generate",
+        "Purpose": "Generate",
+        "RequestDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "CreatedAtUnixMs": 1794182400000
       },
-      "attempt": {
-        "attemptId": "attempt-evidence",
-        "callId": "call-evidence",
-        "number": 2,
-        "state": "uncertain",
-        "dispatchEvidence": "mayHaveExecuted",
-        "decision": {
-          "callId": "call-evidence",
-          "attemptId": "attempt-evidence",
-          "consumer": "deferent.generate",
-          "target": {
-            "target": {
-              "kind": "model",
-              "reference": {
-                "id": "brain",
-                "revision": 1
+      "Attempt": {
+        "AttemptId": "attempt-evidence",
+        "CallId": "call-evidence",
+        "Number": 2,
+        "State": "Uncertain",
+        "DispatchEvidence": "MayHaveExecuted",
+        "Decision": {
+          "CallId": "call-evidence",
+          "AttemptId": "attempt-evidence",
+          "Consumer": "Deferent.Generate",
+          "Target": {
+            "Target": {
+              "Kind": "Model",
+              "Reference": {
+                "Id": "brain",
+                "Revision": 1
               }
             },
-            "instance": {
-              "id": "accountA",
-              "revision": 1
+            "Instance": {
+              "Id": "accountA",
+              "Revision": 1
             },
-            "driver": "openaiChat",
-            "driverDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-            "model": "native-model"
+            "Driver": "openaiChat",
+            "DriverDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "Model": "native-model"
           },
-          "route": { "id": "historical-route", "revision": 2 },
-          "policy": { "id": "historical-policy", "revision": 1 },
-          "selectionOrdinal": 7,
-          "candidates": [
+          "Route": { "Id": "historical-route", "Revision": 2 },
+          "Policy": { "Id": "historical-policy", "Revision": 1 },
+          "SelectionOrdinal": 7,
+          "Candidates": [
             {
-              "candidateId": "local-vllm-unavailable-during-the-recorded-attempt",
-              "state": "rejected",
-              "reason": "cooldown"
+              "CandidateId": "local-vllm-unavailable-during-the-recorded-attempt",
+              "State": "Rejected",
+              "Reason": "Cooldown"
             },
             {
-              "candidateId": "primary",
-              "state": "selected"
+              "CandidateId": "primary",
+              "State": "Selected"
             },
             {
-              "candidateId": "reserve",
-              "state": "eligible"
+              "CandidateId": "reserve",
+              "State": "Eligible"
             },
             {
-              "candidateId": "text-only",
-              "state": "rejected",
-              "reason": "capability"
+              "CandidateId": "text-only",
+              "State": "Rejected",
+              "Reason": "Capability"
             }
           ],
-          "decidedAtUnixMs": 1794182400000
+          "DecidedAtUnixMs": 1794182400000
         },
-        "reservations": [
+        "Reservations": [
           {
-            "id": "reservation-a",
-            "quotaGroup": {
-              "id": "quota-a",
-              "revision": 1
+            "Id": "reservation-a",
+            "QuotaGroup": {
+              "Id": "quota-a",
+              "Revision": 1
             },
-            "limitId": "output",
-            "periodStartUnixMs": 1794182400000,
-            "periodEndUnixMs": 1794186000000,
-            "quantity": "9007199254740993.123456789",
-            "metric": "output_tokens",
-            "unit": "token"
+            "LimitId": "output",
+            "PeriodStartUnixMs": 1794182400000,
+            "PeriodEndUnixMs": 1794186000000,
+            "Quantity": "9007199254740993.123456789",
+            "Metric": "output_tokens",
+            "Unit": "token"
           }
         ],
-        "executionBudget": {
-          "accountId": "run-account",
-          "reservationId": "execution-reservation",
-          "reservedOutputTokens": 128
+        "ExecutionBudget": {
+          "AccountId": "run-account",
+          "ReservationId": "execution-reservation",
+          "ReservedOutputTokens": 128
         },
-        "createdAtUnixMs": 1794182400000,
-        "dispatchedAtUnixMs": 1794182400001,
-        "usage": {
-          "quantities": [
+        "CreatedAtUnixMs": 1794182400000,
+        "DispatchedAtUnixMs": 1794182400001,
+        "Usage": {
+          "Quantities": [
             {
-              "metric": "input_tokens",
-              "unit": "token",
-              "quantity": "0",
-              "provenance": "reported"
+              "Metric": "input_tokens",
+              "Unit": "token",
+              "Quantity": "0",
+              "Provenance": "Reported"
             },
             {
-              "metric": "cached_input_tokens",
-              "unit": "token",
-              "quantity": "0",
-              "provenance": "reported",
-              "includedIn": "input_tokens"
+              "Metric": "cached_input_tokens",
+              "Unit": "token",
+              "Quantity": "0",
+              "Provenance": "Reported",
+              "IncludedIn": "input_tokens"
             },
             {
-              "metric": "output_tokens",
-              "unit": "token",
-              "provenance": "unavailable"
+              "Metric": "output_tokens",
+              "Unit": "token",
+              "Provenance": "Unavailable"
             }
           ]
         },
-        "costs": [
+        "Costs": [
           {
-            "provenance": "partial",
-            "currency": "USD",
-            "amount": "0.000000000123456789",
-            "prices": [
+            "Provenance": "Partial",
+            "Currency": "USD",
+            "Amount": "0.000000000123456789",
+            "Prices": [
               {
-                "id": "price-a",
-                "revision": 1
+                "Id": "price-a",
+                "Revision": 1
               }
             ],
-            "missingMetrics": [
+            "MissingMetrics": [
               "output_tokens"
             ]
           },
           {
-            "provenance": "unavailable",
-            "currency": "EUR",
-            "prices": []
+            "Provenance": "Unavailable",
+            "Currency": "EUR",
+            "Prices": []
           }
         ],
-        "priceSnapshot": [
+        "PriceSnapshot": [
           {
-            "id": "price-a",
-            "revision": 1,
-            "instance": {
-              "id": "accountA",
-              "revision": 1
+            "Id": "price-a",
+            "Revision": 1,
+            "Instance": {
+              "Id": "accountA"
             },
-            "metric": "input_tokens",
-            "unit": "token",
-            "currency": "USD",
-            "pricePerUnit": "0.000000000000000001",
-            "effectiveFromUnixMs": 1794182400000
+            "Metric": "input_tokens",
+            "Unit": "token",
+            "Currency": "USD",
+            "PricePerUnit": "0.000000000000000001",
+            "EffectiveFromUnixMs": 1794182400000
           }
         ]
       },
-      "accounting": {
-        "pending": false,
-        "unresolvedReservations": [
+      "Accounting": {
+        "Pending": false,
+        "UnresolvedReservations": [
           {
-            "id": "reservation-a",
-            "quotaGroup": {
-              "id": "quota-a",
-              "revision": 1
+            "Id": "reservation-a",
+            "QuotaGroup": {
+              "Id": "quota-a",
+              "Revision": 1
             },
-            "limitId": "output",
-            "periodStartUnixMs": 1794182400000,
-            "periodEndUnixMs": 1794186000000,
-            "quantity": "9007199254740993.123456789",
-            "metric": "output_tokens",
-            "unit": "token"
+            "LimitId": "output",
+            "PeriodStartUnixMs": 1794182400000,
+            "PeriodEndUnixMs": 1794186000000,
+            "Quantity": "9007199254740993.123456789",
+            "Metric": "output_tokens",
+            "Unit": "token"
           }
         ],
-        "observedUsage": {
-          "quantities": [
+        "ObservedUsage": {
+          "Quantities": [
             {
-              "metric": "output_tokens",
-              "unit": "token",
-              "quantity": "3",
-              "provenance": "reported"
+              "Metric": "output_tokens",
+              "Unit": "token",
+              "Quantity": "3",
+              "Provenance": "Reported"
             }
           ]
         }

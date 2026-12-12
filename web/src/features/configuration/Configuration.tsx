@@ -920,10 +920,8 @@ export function Configuration({
                                   : c.kind === 'Instances'
                                     ? ['SecretRef', 'Id', ...(savedInstance ? ['Driver'] : [])]
                                     : c.kind === 'Recipes'
-                                      ? ['ModelBinding', 'ModelBindings', 'ModelRoutes']
-                                      : c.kind === 'Agents'
-                                        ? ['ModelBinding']
-                                        : []
+                                      ? ['ModelBindings', 'ModelRoutes']
+                                      : []
                               }
                             />
                           );

@@ -188,6 +188,8 @@ function IssueKey({
       <Modal key="issued" title={t('keyIssued', { Name: issued.Key.Name })} close={close}>
         <p>{t('keyShownOnce')}</p>
         <Copied t={t} label="Key" text={issued.Secret} />
+        <Copied t={t} label={t('compatBaseUrl')} text={new URL('/v1', window.location.origin).href} />
+        <p className="muted">{t('compatKeyGuide')}</p>
         <Copied t={t} label={t('keySignIn')} text={`armillary --server ${location.origin} auth login`} />
         <div className="actions">
           <button type="button" className="primary" onClick={close}>
@@ -460,6 +462,7 @@ export function Access({ api, t, report }: { api: Api; t: Translate; report: (er
                     </button>
                   )}
                 </div>
+                <Copied t={t} label={t('compatBaseUrl')} text={new URL('/v1', window.location.origin).href} />
                 {live.length ? (
                   <KeyTable
                     t={t}

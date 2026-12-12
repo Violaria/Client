@@ -1,5 +1,6 @@
 use super::*;
 use crate::Terminal::Theme::Theme;
+use ArmillaryClientOrchestration::Slash::SessionAction;
 
 // Result of matching editor text against the terminal command grammar.
 pub(super) enum Handled {
@@ -52,29 +53,22 @@ impl App {
             .ok_or_else(|| Failure::New("Argument.Session", "Select a session"))?;
         self.Persist()?;
         let Submission = Submission::Open(&StateDirectory()?, &self.Scope, &Session)?;
-        let Pending = if Retry {
-            Submission
-                .Pending()?
-                .ok_or_else(|| Failure::New("Submission.Empty", "No pending submission"))?
+        let Request = if Retry {
+            None
         } else {
             let Input = self.Editor.Buffer.Text.clone();
             if Input.trim().is_empty() {
                 return Ok(());
             }
-            let AttemptOf = self
-                .Snapshot()
-                .and_then(|Snapshot| Snapshot["Runs"].as_array()?.last())
-                .filter(|Run| Run["State"] == "Interrupted")
-                .and_then(|Run| Run["Id"].as_str())
-                .map(String::from);
-            let mut Request =
-                crate::App::Submission::RunRequest(Input, AttemptOf, self.Snapshot())?;
+            let mut Request = self.Conversation()?.Message(Input)?;
             Request.Attachments = self.TakeAttachments(&Session);
-            Submission.Prepare(Request, None)?
+            Some(Request)
         };
+        let Prepared =
+            ArmillaryClientOrchestration::Outbox::Prepared::New(Submission, Request, None)?;
         let Original = self.Editor.Buffer.Text.clone();
         let mut Next = self.Draft.clone();
-        let History = crate::Context::Draft(&Pending.Request);
+        let History = crate::Context::Draft(Prepared.Request());
         if Next.History.last() != Some(&History) {
             Next.History.push(History);
             if Next.History.len() > 100 {
@@ -88,14 +82,14 @@ impl App {
         self.Submitting = true;
         let Client = self.Client.clone();
         let ClearIf = if Retry {
-            crate::Context::Draft(&Pending.Request)
+            crate::Context::Draft(Prepared.Request())
         } else {
             Original
         };
         self.Jobs.spawn(async move {
             Reply {
                 Request: Request::Submit(Session, ClearIf),
-                Result: Submission.Submit(&Client, &Pending).await,
+                Result: Prepared.Send(&Client).await,
             }
         });
         Ok(())
@@ -255,13 +249,19 @@ impl App {
             return Ok(false);
         }
         let Args: Vec<_> = Text.split_whitespace().collect();
-        let Handled = match Args.as_slice() {
-            ["/help"] => {
+        use ArmillaryClientOrchestration::Slash::{Op, Parse};
+        let Handled = match Parse(
+            Text,
+            &Args,
+            crate::ApprovalMode::ForNew(),
+            crate::ApprovalMode::Anonymous(),
+        )? {
+            Op::Help => {
                 self.Dialog = Dialog::Help;
                 self.DialogScroll = 0;
                 Handled::Clear
             }
-            ["/hooks"] => {
+            Op::Hooks => {
                 self.Dialog = Dialog::Hooks;
                 self.DialogScroll = 0;
                 self.HooksView = None;
@@ -269,140 +269,72 @@ impl App {
                 self.Spawn(Request::Hooks, Command::Host(HostCommand::Hooks));
                 Handled::Clear
             }
-            ["/workbench", "Split", "Right"] => {
-                self.WorkbenchKey(KeyEvent::from(KeyCode::Char('%')))?;
-                Handled::Clear
-            }
-            ["/workbench", "Split", "Down"] => {
-                self.WorkbenchKey(KeyEvent::from(KeyCode::Char('"')))?;
-                Handled::Clear
-            }
-
-            ["/rename", ..] => {
-                let Name = Remainder(Text, &["/rename"]);
-                let Name = (!Name.is_empty()).then(|| Name.to_owned());
-                if Name.is_none() {
-                    self.Notice = self.Locale.T(M::SessionNaming);
-                }
-                self.Relabel(move |Client, Session| async move {
-                    crate::SessionLabels::Rename(&Client, Session, Name).await
-                })?;
-                Handled::Clear
-            }
-            ["/tag", Tags @ ..] => {
-                let Tags = Tags
-                    .iter()
-                    .map(|Tag| Tag.trim_start_matches('#').to_owned())
-                    .collect();
-                self.Relabel(move |Client, Session| async move {
-                    crate::SessionLabels::Tag(&Client, Session, Tags).await
-                })?;
-                Handled::Clear
-            }
-            ["/fork", ..] => {
-                self.ForkSession(Remainder(Text, &["/fork"]).to_owned())?;
-                Handled::Clear
-            }
-            ["/copy", Words @ ..] => {
+            Op::CopyArgs(Words) => {
                 self.CopyCommand(Words)?;
                 Handled::Clear
             }
-            ["/stats"] => {
+            Op::Stats => {
                 self.RequestStatistics(None)?;
                 Handled::Clear
             }
-            ["/release-notes"] => {
+            Op::ReleaseNotes => {
                 self.ReleaseNotesCommand();
                 Handled::Clear
             }
-            ["/status"] => {
+            Op::Status => {
                 self.StatusCommand();
                 Handled::Clear
             }
-            ["/think-back" | "/thinkback-play"] => {
+            Op::ThinkBack => {
                 self.RequestStatistics(Some(crate::UsageStatistics::ThisYear()))?;
                 Handled::Clear
             }
-            ["/vim", Words @ ..] => {
+            Op::VimArgs(Words) => {
                 self.VimCommand(Words)?;
                 Handled::Clear
             }
-            ["/color", Words @ ..] => {
+            Op::ColorArgs(Words) => {
                 self.ColorCommand(Words)?;
                 Handled::Clear
             }
-            ["/statusline", ..] => {
+            Op::Statusline => {
                 self.StatusLineCommand(Remainder(Text, &["/statusline"]))?;
                 Handled::Clear
             }
-            ["/keybindings"] => {
+            Op::Keybindings => {
                 self.KeysCommand()?;
                 Handled::Clear
             }
-            ["/export", ..] => {
+            Op::Export => {
                 self.ExportCommand(Remainder(Text, &["/export"]))?;
                 Handled::Clear
             }
-            ["/assistant"] => self.SessionCommand(&["List"])?,
-            ["/assistant", Id] => self.SessionCommand(&["Select", Id])?,
-            ["/workflows"] => {
+            Op::Workflows => {
                 self.SelectedSession()?;
                 self.OpenTasks();
                 Handled::Clear
             }
-            ["/workflows", Args @ ..] => self.WorkflowCommand(Args)?,
-            ["/proactive"] => self.CronTextCommand(Text, &["List"])?,
-            ["/proactive", "Stop", Id] => self.CronTextCommand(Text, &["Delete", Id])?,
-            ["/proactive", Interval, _Prompt, ..] => {
-                let Minutes = Interval
-                    .strip_suffix('m')
-                    .and_then(|S| S.parse::<u64>().ok())
-                    .filter(|N| *N > 0 && *N <= 60 && 60 % N == 0)
-                    .ok_or_else(|| {
-                        Failure::New(
-                            "Argument.Interval",
-                            "Use a minute interval that divides an hour, such as 5m",
-                        )
-                    })?;
-                let Cron = if Minutes == 60 {
-                    "0 * * * *".to_string()
-                } else {
-                    format!("*/{Minutes} * * * *")
-                };
-                let Request = ArmillaryProtocol::SessionCronRequest {
-                    Cron,
-                    Prompt: Remainder(Text, &["/proactive", Interval]).into(),
-                    Timezone: "UTC".into(),
-                    Recurring: Some(true),
-                    Durable: Some(false),
-                    Fold: None,
-                    ExpiresAtUnixMs: None,
-                    Skill: None,
-                };
-                self.CreateCron(Some(Request))?;
-                Handled::Keep
-            }
-            ["/exit"] => return Ok(true),
-            ["/settings"] => {
+            Op::WorkflowsArgs(Args) => self.WorkflowCommand(Args)?,
+            Op::Exit => return Ok(true),
+            Op::Settings => {
                 self.OpenSettings()?;
                 Handled::Clear
             }
-            ["/set", ..] => self.SetCommand(Text)?,
-            ["/permissions", Words @ ..] => self.PermissionsCommand(Words),
-            ["/resolve", Words @ ..] => self.ResolveCommand(Text, Words),
-            ["/approve", Words @ ..] => self.ApproveCommand(Words)?,
-            ["/plan"] => self.ApproveCommand(&["Plan"])?,
-            ["/messages", Words @ ..] => self.MessagesCommand(Words)?,
-            ["/instructions", ..] => self.InstructionsCommand(Text)?,
-            ["/autocompact"] => {
+            Op::Set(Name, Value) => self.SetCommand(Name, Value)?,
+            Op::PermissionsArgs(Words) => self.PermissionsCommand(Words),
+            Op::ResolveArgs(Words) => self.ResolveCommand(Text, Words),
+            Op::Approve(Mode) => self.ApproveCommand(Mode)?,
+            Op::Messages(Mode) => self.MessagesCommand(Mode)?,
+            Op::Instructions(Change) => self.InstructionsCommand(Change)?,
+            Op::Autocompact => {
                 self.Notice = self.CompactionWindowNotice();
                 Handled::Clear
             }
-            ["/autocompact", Value] => {
+            Op::AutocompactValue(Value) => {
                 self.SaveCompactionWindow(Value)?;
                 Handled::Clear
             }
-            ["/attach"] => {
+            Op::Attach => {
                 let Names = self.StagedNames();
                 self.Notice = if Names.is_empty() {
                     self.Locale.T(M::AttachNone)
@@ -411,45 +343,39 @@ impl App {
                 };
                 Handled::Clear
             }
-            ["/attach", ..] => {
-                self.Attach(Remainder(Text, &["/attach"]))?;
+            Op::AttachPath(Path) => {
+                self.Attach(&Path)?;
                 Handled::Clear
             }
-            ["/detach"] => {
+            Op::Detach => {
                 let Session = self.Session.clone();
                 self.Attachments
                     .retain(|(Owner, _, _)| Some(Owner) != Session.as_ref());
                 self.Notice = self.Locale.T(M::AttachCleared);
                 Handled::Clear
             }
-            ["/session", "Create"] => {
-                self.OpenCreation();
-                Handled::Clear
-            }
-            ["/session", Rest @ ..] => self.SessionCommand(Rest)?,
-            ["/run", Rest @ ..] => self.RunCommand(Rest)?,
-            ["/language", Words @ ..] => {
+            Op::LanguageArgs(Words) => {
                 self.LanguageCommand(Words)?;
                 Handled::Clear
             }
-            ["/location", Words @ ..] => {
+            Op::LocationArgs(Words) => {
                 self.LocationCommand(Words)?;
                 Handled::Clear
             }
-            ["/color-mode", Words @ ..] => {
+            Op::ColorModeArgs(Words) => {
                 self.ColorModeCommand(Words)?;
                 Handled::Clear
             }
-            ["/skill", "List"] => {
+            Op::Skill => {
                 self.Dialog = Dialog::Skills;
                 self.DialogScroll = 0;
                 Handled::Clear
             }
-            ["/capability", "List"] => {
+            Op::Capability => {
                 self.OpenCapabilities()?;
                 Handled::Clear
             }
-            ["/theme"] => {
+            Op::Theme => {
                 let Index = Theme::All
                     .iter()
                     .position(|Theme| *Theme == self.Theme)
@@ -458,23 +384,20 @@ impl App {
                 self.DialogScroll = 0;
                 Handled::Clear
             }
-            ["/menu"] => {
+            Op::Menu => {
                 self.OpenMenu();
                 Handled::Clear
             }
-            ["/job", Rest @ ..] => {
+            Op::JobArgs(Rest) => {
                 self.SelectedSession()?;
                 self.JobCommand(Rest)?
             }
-            ["/worktree", Rest @ ..] => self.WorktreeCommand(Rest)?,
-            ["/workflow", Rest @ ..] => self.WorkflowCommand(Rest)?,
-            ["/cron", Rest @ ..] => self.CronTextCommand(Text, Rest)?,
-            ["/input", Rest @ ..] => self.InputTextCommand(Text, Rest)?,
-            [
-                "/workbench" | "/theme" | "/skill" | "/capability" | "/help" | "/exit",
-                ..,
-            ] => return Err(Failure::New("Terminal.Command", "Invalid terminal command")),
-            _ => Handled::Unmatched,
+            Op::WorktreeArgs(Rest) => self.WorktreeCommand(Rest)?,
+            Op::WorkflowArgs(Rest) => self.WorkflowCommand(Rest)?,
+            Op::CronArgs(Rest) => self.CronTextCommand(Text, Rest)?,
+
+            Op::Session(Action) => self.SessionAction(Text, Action)?,
+            Op::Unmatched => Handled::Unmatched,
         };
         match Handled {
             Handled::Clear => {
@@ -502,101 +425,105 @@ impl App {
         }
         Ok(false)
     }
-    fn SessionCommand(&mut self, Args: &[&str]) -> Result<Handled> {
-        match Args {
-            ["List"] => {
+    fn SessionAction(&mut self, Text: &str, Action: SessionAction<'_>) -> Result<Handled> {
+        Ok(match Action {
+            SessionAction::SessionList => {
                 self.Dialog = Dialog::Sessions;
                 self.Spawn(Request::Sessions, Command::Session(SessionCommand::List));
+                Handled::Clear
             }
-            ["Context"] => {
+            SessionAction::Context => {
                 self.SelectedSession()?;
                 self.DialogScroll = 0;
                 self.Dialog = Dialog::Context;
+                Handled::Clear
             }
-            ["Select", Reference] => {
-                let Reference = Reference.to_string();
-                if Reference == "." {
-                    self.ChooseSession(self.DotSession()?);
+            SessionAction::Select(Id) => {
+                self.ChooseSession(if Id == "." {
+                    self.DotSession()?
                 } else {
-                    self.ChooseSession(Reference);
-                }
+                    Id.into()
+                });
+                Handled::Clear
             }
-            ["Create", Recipe, Workspace, "--Worktree", Name @ ..] if Name.len() <= 1 => {
+            SessionAction::Create => {
+                self.OpenCreation();
+                Handled::Clear
+            }
+            SessionAction::Start(Body) => {
                 self.Spawn(
                     Request::Create,
-                    Command::Session(SessionCommand::Create(SessionCreate {
-                        Recipe: ArmillaryProtocol::RecipeSelection {
-                            Id: (*Recipe).into(),
-                            Revision: None,
-                        },
-                        WorkspaceId: (*Workspace).into(),
-                        Model: None,
-                        Controls: None,
-                        ApprovalMode: crate::ApprovalMode::ForNew(),
-                        Anonymous: crate::ApprovalMode::Anonymous(),
-                        Worktree: Some(ArmillaryProtocol::SessionWorktreeRequest {
-                            Name: Name.first().map(|Name| (*Name).into()),
-                        }),
-                    })),
+                    ArmillaryClientOrchestration::Sessions::Create(*Body),
                 );
+                Handled::Clear
             }
-            ["Create", Recipe, Workspace] | ["Create", Recipe, Workspace, _] => {
-                let Revision = Args
-                    .get(3)
-                    .map(|Number| Number.parse::<u64>())
-                    .transpose()
-                    .map_err(|_| Failure::New("Terminal.Command", "Invalid revision"))?;
-                self.Spawn(
-                    Request::Create,
-                    Command::Session(SessionCommand::Create(SessionCreate {
-                        Recipe: ArmillaryProtocol::RecipeSelection {
-                            Id: (*Recipe).into(),
-                            Revision,
-                        },
-                        WorkspaceId: (*Workspace).into(),
-                        Model: None,
-                        Controls: None,
-                        ApprovalMode: crate::ApprovalMode::ForNew(),
-                        Anonymous: crate::ApprovalMode::Anonymous(),
-                        Worktree: None,
-                    })),
-                );
-            }
-            [Action @ ("Pause" | "Resume")] => {
-                let Session = self
-                    .Session
-                    .clone()
-                    .ok_or_else(|| Failure::New("Argument.Session", "Select a session"))?;
+            SessionAction::Lifecycle(Action) => {
                 self.Spawn(
                     Request::Operation,
-                    Command::Session(SessionCommand::Lifecycle {
-                        Session,
-                        Action: (*Action).into(),
-                    }),
+                    ArmillaryClientOrchestration::Sessions::Lifecycle(
+                        self.SelectedSession()?,
+                        Action.into(),
+                    ),
                 );
+                Handled::Clear
             }
-            ["Close"] => {
-                if self.Session.is_none() {
-                    return Err(Failure::New("Argument.Session", "Select a session"));
-                }
+            SessionAction::Close => {
+                self.SelectedSession()?;
                 self.Dialog = Dialog::Close;
+                Handled::Clear
             }
-            _ => return Err(Failure::New("Terminal.Command", "Invalid terminal command")),
-        }
-        Ok(Handled::Clear)
-    }
-    fn RunCommand(&mut self, Args: &[&str]) -> Result<Handled> {
-        match Args {
-            ["Cancel"] => {
+            SessionAction::Cancel => {
                 self.Cancel();
-                Ok(Handled::Clear)
+                Handled::Clear
             }
-            ["Retry"] => {
+            SessionAction::Retry => {
                 self.Submit(true)?;
-                Ok(Handled::Keep)
+                Handled::Keep
             }
-            _ => Err(Failure::New("Terminal.Command", "Invalid run command")),
-        }
+            SessionAction::Inputs => {
+                self.OpenInputs();
+                Handled::Clear
+            }
+            SessionAction::Queue(Priority, Input) => {
+                self.QueueInput(Priority, Input)?;
+                Handled::Keep
+            }
+            SessionAction::Withdraw(Id) => {
+                self.WithdrawInput(Id.into())?;
+                Handled::Clear
+            }
+            SessionAction::Split(Direction) => {
+                self.Workbench
+                    .Split(Direction, crate::Workbench::View::Attention);
+                self.WorkbenchChanged()?;
+                Handled::Clear
+            }
+            SessionAction::Fork(Prompt) => {
+                self.ForkSession(Prompt)?;
+                Handled::Clear
+            }
+            SessionAction::Rename(Name) => {
+                if Name.is_none() {
+                    self.Notice = self.Locale.T(M::SessionNaming);
+                }
+                self.Relabel(move |Client, Session| async move {
+                    crate::SessionLabels::Rename(&Client, Session, Name).await
+                })?;
+                Handled::Clear
+            }
+            SessionAction::Tag(Tags) => {
+                self.Relabel(move |Client, Session| async move {
+                    crate::SessionLabels::Tag(&Client, Session, Tags).await
+                })?;
+                Handled::Clear
+            }
+            SessionAction::Schedules => self.CronTextCommand(Text, &["List"])?,
+            SessionAction::Stop(Id) => self.CronTextCommand(Text, &["Delete", Id])?,
+            SessionAction::Proactive(Request) => {
+                self.CreateCron(Some(Request))?;
+                Handled::Keep
+            }
+        })
     }
     fn OpenCapabilities(&mut self) -> Result<()> {
         let Session = self.SelectedSession()?;
@@ -748,23 +675,6 @@ impl App {
             }
             ["Fires", Id] => self.CronCommand("Fires", Id, None)?,
             ["Fires", Id, Before] => self.CronCommand("Fires", Id, Some(Before))?,
-            _ => return Err(Failure::New("Terminal.Command", "Invalid terminal command")),
-        }
-        Ok(Handled::Clear)
-    }
-    fn InputTextCommand(&mut self, Text: &str, Args: &[&str]) -> Result<Handled> {
-        match Args {
-            ["List"] => self.OpenInputs(),
-            ["Send", Timing, ..] if Args.len() > 2 => {
-                let Input = Remainder(Text, &["/input", "Send", *Timing]).to_owned();
-                self.QueueInput(crate::Inputs::Priority(Timing)?, Some(Input))?;
-                return Ok(Handled::Keep);
-            }
-            ["Retry"] => {
-                self.QueueInput(ArmillaryProtocol::InputPriority::Next, None)?;
-                return Ok(Handled::Keep);
-            }
-            ["Withdraw", Id] => self.WithdrawInput((*Id).into())?,
             _ => return Err(Failure::New("Terminal.Command", "Invalid terminal command")),
         }
         Ok(Handled::Clear)
@@ -1197,16 +1107,19 @@ impl App {
                 }
                 .filter(|_| Approval.get("SuggestedRules").is_some());
                 if Remember.is_some() || matches!(Code, KeyCode::Char('a' | 'd')) {
-                    let Shown = ArmillaryClient::PresentedApproval::Approval::FromView(Approval)?;
+                    let Shown = Approval.clone();
                     let Decision = if Code == KeyCode::Char('d') {
                         "Deny"
                     } else {
                         "Approve"
                     };
-                    self.Spawn(
-                        Request::Operation,
-                        Shown.Decide(Decision, Remember.map(str::to_owned), None),
-                    );
+                    let Command = ArmillaryClientOrchestration::Sessions::DecideShown(
+                        self.Conversation().ok(),
+                        &Shown,
+                        Decision,
+                        Remember.map(str::to_owned),
+                    )?;
+                    self.Spawn(Request::Operation, Command);
                     self.Dialog = Dialog::None;
                 }
             }
@@ -1214,10 +1127,10 @@ impl App {
                 if let Some(Session) = &self.Session {
                     self.Spawn(
                         Request::Operation,
-                        Command::Session(SessionCommand::Lifecycle {
-                            Session: Session.clone(),
-                            Action: "Close".into(),
-                        }),
+                        ArmillaryClientOrchestration::Sessions::Lifecycle(
+                            Session.clone(),
+                            "Close".into(),
+                        ),
                     );
                     self.Dialog = Dialog::None;
                 }
@@ -1241,7 +1154,7 @@ impl App {
             KeyCode::F(7) => self.OpenTasks(),
             KeyCode::F(6) => {
                 if let Some(Approval) = self.PendingApproval() {
-                    self.OpenApproval(Approval);
+                    self.OpenApproval(json!(Approval));
                 } else if !self.OpenResolution() {
                     self.Notice = self.Locale.T(M::TuiNoApproval);
                 }

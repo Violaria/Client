@@ -166,6 +166,13 @@ impl<'a> ToolWork<'a> {
             self.Passages(Text, Passages);
             return Ok(());
         }
+        if let Some(Read) = Read(Result) {
+            if let Some(Url) = Read["Url"].as_str() {
+                Lines(Text, Url);
+            }
+            Lines(Text, OptionalText(Read, "Text").trim_end());
+            return Ok(());
+        }
         match (Shown, &Result["Content"]) {
             (Some(Body), _) => Lines(Text, &Body),
             (None, Value::String(Body)) => Lines(Text, Body),
@@ -217,6 +224,15 @@ fn Passages(Result: &Value) -> Option<&Vec<Value>> {
     let Content = &Result["Content"];
     Content["Base"].as_str()?;
     Content["Passages"].as_array()
+}
+/// The lines a read of a knowledge base returned.
+fn Read(Result: &Value) -> Option<&Value> {
+    let Content = &Result["Content"];
+    Content["Base"].as_str()?;
+    Content["Path"].as_str()?;
+    Content["Text"].as_str()?;
+    Content["EndLine"].as_u64()?;
+    Some(Content)
 }
 fn Array(Value: &Value) -> impl Iterator<Item = &Value> {
     Value.as_array().into_iter().flatten()
@@ -441,6 +457,13 @@ fn Outcome(Result: &Value, Locale: &Locale) -> Option<crate::Present::Span> {
             Base: OptionalText(&Result["Content"], "Base"),
             Count: Passages.len() as u64,
         })
+    } else if let Some(Read) = Read(Result) {
+        Locale.T(M::KnowledgeRead {
+            Path: OptionalText(Read, "Path"),
+            Start: &Read["StartLine"].as_u64().unwrap_or(0).to_string(),
+            End: &Read["EndLine"].as_u64().unwrap_or(0).to_string(),
+            Total: &Read["TotalLines"].as_u64().unwrap_or(0).to_string(),
+        })
     } else {
         let Code = ExitCode(Result).filter(|Code| *Code != 0)?;
         format!("{} {Code}", Locale.T(M::CommandExit))
@@ -598,7 +621,7 @@ mod Tests {
             .iter()
             .map(|Row| Row.iter().map(|Span| Span.Text.as_str()).collect())
             .collect();
-        let Passage = Rows.iter().position(|Row| Row.contains("Word")).unwrap();
+        let Passage = Rows.iter().position(|Row| Row.contains("word")).unwrap();
         assert!(Rows.len() > Passage + 1);
         for Row in &Rows[Passage..] {
             assert!(

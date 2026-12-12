@@ -1,6 +1,6 @@
 //! Client command intent; the Host authoritatively checks the frozen Session catalog.
 use crate::{Locale, Transport::Result};
-pub use ArmillaryClient::SkillInput::{Draft, Input};
+pub use ArmillaryClientCore::SkillInput::{Draft, Input};
 use serde_json::Value;
 pub fn Format(Snapshot: Option<&Value>, Locale: &Locale) -> Result<String> {
     Ok(crate::Views::Resources::Skills(Snapshot, Locale, None)?.Unstyled())

@@ -9,20 +9,19 @@ mod Dispatch;
 mod Help;
 mod Identity;
 mod Shell;
-pub use ArmillaryClient::Observation;
+pub use ArmillaryClientCore::Observation;
 pub(crate) mod Observe;
 mod Remote;
 pub(crate) mod Spelling;
 mod Stage;
 pub(crate) mod State;
-pub use ArmillaryClient::Submission;
+pub use ArmillaryClientCore::Submission;
 #[cfg(test)]
 mod SubmissionTests;
 mod Update;
 use crate::{
     Locale,
     Messages::Message as M,
-    Ports::{ClientPort, Command as AppCommand, SessionCommand},
     Present::{Detail, Dim, Plain, Role, Span, Text},
     Transport::{Failure, Result},
 };
@@ -199,26 +198,12 @@ fn FaultText(Locale: &Locale, Error: &Failure, Server: &str) -> Text {
 fn PresentFault(Locale: &Locale, Error: &Failure, Server: &str) {
     crate::Output::ShowNotice(&FaultText(Locale, Error, Server));
 }
-/// The Host a command or the terminal interface addresses: the local Host
-/// with its configuration, or the remote one with its address.
-pub(crate) fn HostLabel(Locale: &Locale, Local: Option<&str>, Server: &str) -> String {
-    match Local {
-        Some(Config) => {
-            // The file name identifies the configuration; its directory is the caller's.
-            // A path that ends in no file name is shown as given.
-            let Name = match std::path::Path::new(Config).file_name() {
-                Some(Name) => Name.to_string_lossy().into_owned(),
-                None => Config.to_owned(),
-            };
-            Locale.T(M::HostLocal { Config: &Name })
-        }
-        None => Locale.T(M::HostRemote { Server }),
-    }
+pub(crate) fn HostLabel(Locale: &Locale, Server: &str) -> String {
+    Locale.T(M::HostRemote { Server })
 }
-/// Names the Host a command addresses, in one row on the error stream.
-fn HostLine(Locale: &Locale, Local: Option<&str>, Server: &str) -> Text {
+fn HostLine(Locale: &Locale, Server: &str) -> Text {
     let mut Text = Text::default();
-    Text.Row(vec![Dim(HostLabel(Locale, Local, Server))]);
+    Text.Row(vec![Dim(HostLabel(Locale, Server))]);
     Text
 }
 async fn Execute(
@@ -339,84 +324,28 @@ async fn Execute(
         return Remote::Open(Opening, Locale, Server, &KeyFile).await;
     }
     if Operation == Operation::AuthLogin {
-        Login(Arguments, Locale, Server, &KeyFile).await?;
-        // The stored key belongs to this server, so later commands go there.
-        if KeyFile == KeyPath()? {
-            UpdateSettings(Settings, |Fresh| Fresh.Server = Some(Server.into()))?;
-        }
-        return Ok(());
+        return Login(Arguments, Locale, Server, &KeyFile, Settings).await;
     }
     if Operation == Operation::AuthLogout {
-        RemoveKey(&KeyFile)?;
-        if KeyFile == KeyPath()? && Settings.Server.is_some() {
-            UpdateSettings(Settings, |Fresh| Fresh.Server = None)?;
-        }
+        Profile::Logout(Settings, &KeyFile)?;
         crate::Output::Line(Locale.T(M::AuthLoggedOut));
         return Ok(());
     }
-    if Matches.get_one::<String>("Local").is_some()
-        && [
-            SessionOperation::RunStart,
-            SessionOperation::RunRetry,
-            SessionOperation::WorkflowStart,
-            SessionOperation::Compact,
-        ]
-        .map(Operation::Session)
-        .contains(&Operation)
-        && Arguments.get_flag("Detach")
-    {
-        return Err(Failure::New(
-            "Argument.LocalDetach",
-            "Local foreground execution cannot detach; use a server Host",
-        ));
+    let Profile::Connection {
+        Client,
+        Scope,
+        SubmissionScope,
+    } = Profile::Connect(Settings, Server, &KeyFile).await?;
+    if !Matches.get_flag("Json") && !Terminal {
+        crate::Output::ShowNotice(&HostLine(Locale, Server));
     }
-    let Client = if let Some(Config) = Matches.get_one::<String>("Local") {
-        ClientPort::Local(std::path::Path::new(Config)).await?
-    } else {
-        ClientPort::ConnectRemote(Server, &KeyFile).await?
-    };
-    let Result = async {
-        let Meta = Client.Discover().await?;
-        let Scope = if Client.IsLocal() { format!("local:{}",Meta.ServerInstanceId) }
-                    else { format!("remote:{Server}:{}",Meta.ServerInstanceId) };
-        // The old global selection belongs only to the original default service.
-        if !Client.IsLocal() && Server == FallbackServer
-            && !Settings.SelectedSessions.contains_key(&Scope)
-            && let Some(Previous) = Settings.SessionId.clone()
-            && Client.Request(AppCommand::Session(SessionCommand::Snapshot(Previous.clone()))).await.is_ok()
-        {
-            UpdateSettings(Settings, |Fresh| { Fresh.SelectedSessions.entry(Scope.clone()).or_insert(Previous); })?;
+    tokio::select! {
+        Result=ExecuteCommand(Matches,Locale,Settings,&Client,&Scope,&SubmissionScope)=>Result,
+        _=Interrupted()=>{
+            if !Matches.get_flag("Json") {crate::Output::Notice(Locale.T(M::Disconnected));}
+            Ok(())
         }
-        if !Matches.get_flag("Json") && !Terminal {
-            crate::Output::ShowNotice(&HostLine(
-                Locale,
-                Matches.get_one::<String>("Local").map(String::as_str),
-                Server,
-            ));
-        }
-        // Idempotency keys belong to a principal, so a pending submission is
-        // retried by any key of the principal that made it.
-        let SubmissionScope=if Client.IsLocal(){format!("local:{}",Meta.ServerInstanceId)}
-            else{format!("remote:{}:{}",Meta.ServerInstanceId,PrincipalOf(&Client).await?)};
-        tokio::select! {
-            Result=ExecuteCommand(Matches,Locale,Settings,&Client,&Scope,&SubmissionScope)=>Result,
-            _=Interrupted()=>{
-                if !Matches.get_flag("Json") {crate::Output::Notice(Locale.T(if Client.IsLocal(){M::LocalStopped}else{M::Disconnected}));}
-                Ok(())
-            }
-        }
-    }.await;
-    Client.Shutdown().await;
-    Result
-}
-/// The principal a remote client's key belongs to.
-async fn PrincipalOf(Client: &ClientPort) -> Result<String> {
-    let Identity = Client
-        .Request(AppCommand::ClientApi(Box::new(
-            crate::Ports::ClientApiCommand::Identity,
-        )))
-        .await?;
-    Ok(crate::Wire::Text(&Identity["Principal"], "Id")?.to_owned())
+    }
 }
 /// Reads a key, keeps it once the server accepts it, and names its principal.
 async fn Login(
@@ -424,26 +353,21 @@ async fn Login(
     Locale: &Locale,
     Server: &str,
     KeyFile: &std::path::Path,
+    Settings: &mut Settings,
 ) -> Result<()> {
     let Key = crate::Gateway::ReadSecret(
         Arguments.get_one::<String>("File").map(String::as_str),
         Arguments.get_flag("Stdin"),
         Locale,
     )?;
-    let Client = ClientPort::Remote(crate::Transport::Client::WithKey(Server, &Key)?);
-    let Identity = Client
-        .Request(AppCommand::ClientApi(Box::new(
-            crate::Ports::ClientApiCommand::Identity,
-        )))
-        .await?;
-    StoreKey(KeyFile, &Key)?;
+    let Principal = Profile::Login(Settings, Server, KeyFile, &Key).await?;
     crate::Output::Line(Locale.T(M::AuthLoggedIn {
-        Principal: crate::Wire::Text(&Identity["Principal"], "Id")?,
+        Principal: &Principal,
         File: &KeyFile.display().to_string(),
     }));
     Ok(())
 }
-/// The server addressed when neither `--server` nor `--local` is given: the
+/// The server addressed when no `--server` is given: the
 /// one the environment names, else the one signed in to, else this machine.
 pub(crate) fn DefaultServer() -> String {
     match std::env::var("ARMILLARIUM_URL") {
@@ -455,22 +379,8 @@ pub(crate) fn DefaultServer() -> String {
     }
 }
 static SignedIn: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-const FallbackServer: &str = "http://127.0.0.1:8642";
-/// Completes when the process is asked to stop, by Ctrl+C too when `keyboard` is set.
-async fn Interrupted() {
-    #[cfg(unix)]
-    {
-        if let Ok(mut Signal) =
-            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-        {
-            tokio::select! {_=tokio::signal::ctrl_c()=>{},_=Signal.recv()=>{}}
-            return;
-        }
-    }
-    // A listener that cannot be installed completes this too, and the command
-    // then stops as it does when interrupted.
-    let _ = tokio::signal::ctrl_c().await;
-}
+use ArmillaryClientCore::Platform::Interrupted;
+use ArmillaryClientOrchestration::Profile::{self, FallbackServer, PrincipalOf};
 /// Sets the window that goes with every Run and input of this process.
 fn CompactionPin(Matches: &clap::ArgMatches, Locale: &Locale) -> Result<()> {
     use crate::CompactionWindow as window;

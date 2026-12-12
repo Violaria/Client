@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import { compose, countCalls, armWidth, toolGroup } from '../src/features/configuration/composition.ts';
 
 const configs = {
+  Routes: [
+    {
+      Id: 'Esmeralda',
+      Revision: 1,
+      Candidates: [{ Id: 'main', Priority: 0, Target: { Kind: 'Model', Reference: { Id: 'Esmeralda' } } }],
+    },
+  ],
   Instances: [
     { Id: 'vLLMLocal', Revision: 2, Driver: 'vLLM', Endpoint: 'http://127.0.0.1:8000', ResourceGroup: 'LocalGPU' },
     { Id: 'InfinityLocal', Revision: 1, Driver: 'openaiEmbeddings', ResourceGroup: 'LocalGPU' },
@@ -36,14 +43,14 @@ const configs = {
       Model: 'rerank',
     },
   ],
-  Agents: [{ Id: 'FileHelper', Revision: 1, ModelBinding: { Id: 'Esmeralda' } }],
+  Agents: [{ Id: 'FileHelper', Revision: 1, ModelRoute: { Id: 'Esmeralda' } }],
   MemoryArchives: [{ Id: 'ProjectOriginals', Revision: 1 }],
   MemorySpaces: [{ Id: 'ProjectMemory', Revision: 1 }],
   Workflows: [{ Id: 'ConditionalDelivery', Revision: 1 }],
   Skills: [{ Id: 'SessionLoop', Revision: 1 }],
 };
 const recipe = {
-  ModelBinding: { Id: 'Esmeralda' },
+  ModelRoute: { Id: 'Esmeralda' },
   CapabilityBindings: { embed: { Id: 'Embed' }, embedCpu: { Id: 'EmbedCpu' } },
   SourceMemory: {
     Bindings: {
@@ -66,6 +73,7 @@ test('the body is the newest revision of the primary binding', () => {
   const map = compose(recipe, configs);
   assert.deepEqual(map.body, {
     missing: false,
+    route: 'Esmeralda',
     switchable: [],
     alternatives: [],
     binding: 'Esmeralda',
@@ -165,7 +173,6 @@ test('the route the recipe names stands apart from the routes a Session may swit
     ModelRoute: { Id: 'Brain' },
     ModelSelection: { Routes: ['Brain', 'Other'] },
   };
-  delete routed.ModelBinding;
   const map = compose(routed, { ...configs, Routes: [route] });
   assert.equal(map.body.route, 'Brain');
   assert.deepEqual(map.body.switchable, ['Other']);

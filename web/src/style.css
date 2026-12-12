@@ -3895,6 +3895,33 @@ textarea {
   width: min(24rem, calc(100vw - 2rem));
   pointer-events: none;
 }
+.tooltip {
+  position: fixed;
+  inset: auto;
+  max-width: min(24rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  overflow: visible;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: 0 10px 28px #00000080;
+  color: var(--ink);
+  font-size: 0.76rem;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.tooltip:popover-open {
+  animation: tooltip-in 0.12s ease-out;
+}
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
 .toast {
   pointer-events: auto;
   display: grid;
@@ -7604,6 +7631,23 @@ dialog.artifact-full {
 .knowledge-index.bad {
   color: var(--bad);
 }
+/* The repositories a service of code is copied from: each with its commit and files. */
+.knowledge-repositories {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.knowledge-repositories li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.knowledge-repositories span {
+  font-family: var(--mono);
+}
 .knowledge-dialog form {
   display: grid;
   gap: 0.8rem;
@@ -10836,6 +10880,165 @@ dialog.confirm-dialog::backdrop {
   background: var(--tint-accent);
   color: var(--accent-bright);
 }
+button.device-mark {
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+button.device-mark:hover {
+  background: var(--tint-accent);
+  color: var(--ink);
+}
+.branch-dialog.device-details {
+  display: grid;
+  gap: 1rem;
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: 90dvh;
+}
+.device-details:not([open]) {
+  display: none;
+}
+.device-details > header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.device-details-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 12px;
+  background: var(--tint-accent);
+  color: var(--accent-bright);
+}
+.device-details-mark .icon {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.device-details-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.device-details-name:not([readonly]):hover {
+  border-color: var(--line);
+}
+.device-details-name:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+.device-details-meta,
+.device-details-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+  margin: -0.5rem 0 0;
+  color: var(--faint);
+  font-size: 0.76rem;
+}
+.device-details-times {
+  margin: 0;
+}
+.device-details-meta .device-id {
+  font-family: var(--mono);
+}
+.device-icon-choice {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+.device-icon-choice > button {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  padding: 0.55rem 0.25rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.device-icon-choice > button .icon {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+.device-icon-choice > button:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.device-icon-choice > button[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--tint-accent);
+  color: var(--accent-bright);
+}
+.device-icon-choice > button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.device-facts {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+}
+.device-facts > div {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 0.6rem;
+}
+.device-facts dt {
+  color: var(--faint);
+  font-size: 0.78rem;
+  line-height: 1.4rem;
+}
+.device-facts dd {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+.device-spec {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.15rem 0.55rem;
+  font-size: 0.84rem;
+  line-height: 1.4rem;
+}
+.device-spec .icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  color: var(--faint);
+}
+.device-spec > span:nth-of-type(1) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.device-spec > span:nth-of-type(1) small {
+  margin-inline-start: 0.5rem;
+  color: var(--faint);
+  font-size: 0.74rem;
+}
+.device-spec > span:nth-of-type(2) {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.device-spec > code {
+  display: grid;
+  grid-column: 2 / -1;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  line-height: 1.25rem;
+}
 .device-card[data-online='false'] .device-mark {
   background: var(--tint);
   color: var(--faint);
@@ -10863,12 +11066,6 @@ dialog.confirm-dialog::backdrop {
 .device-name:disabled {
   opacity: 1;
   cursor: default;
-}
-.device-name-input {
-  width: 100%;
-  min-width: 0;
-  padding: 0.2rem 0.45rem;
-  font-weight: 600;
 }
 .device-title > small {
   display: flex;

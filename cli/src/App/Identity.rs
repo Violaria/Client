@@ -26,7 +26,7 @@ use tokio::{
 /// How long signing in may take in the browser.
 const Wait: Duration = Duration::from_secs(300);
 
-use ArmillaryClient::ClientSettings::McpIdentitySettings as Identity;
+use ArmillaryClientCore::ClientSettings::McpIdentitySettings as Identity;
 fn Fault(Error: impl std::fmt::Display) -> Failure {
     Failure::New("Identity.Login", Error.to_string())
 }
@@ -272,21 +272,7 @@ fn Keep(File: &Path, Token: &str) -> Result<()> {
 }
 /// Opens the address in the operator's browser; the address is shown for when none opens.
 fn Browse(Address: &Url) {
-    let (Program, Arguments): (&str, &[&str]) = if cfg!(windows) {
-        ("rundll32", &["url.dll,FileProtocolHandler"])
-    } else if cfg!(target_os = "macos") {
-        ("open", &[])
-    } else {
-        ("xdg-open", &[])
-    };
-    let Started = std::process::Command::new(Program)
-        .args(Arguments)
-        .arg(Address.as_str())
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
-    if let Err(Error) = Started {
+    if let Err((Program, Error)) = ArmillaryClientCore::Platform::Browse(Address) {
         Output::Notice(format!("{Program}: {Error}"));
     }
 }
@@ -370,7 +356,7 @@ mod Tests {
     fn IdTokenMustBeForThisSignIn() {
         let Identity = Identity {
             Issuer: "https://id.example/".into(),
-            ClientId: "Desk".into(),
+            ClientId: "desk".into(),
             File: "Token".into(),
             PasswordFile: None,
             Port: None,
@@ -380,6 +366,9 @@ mod Tests {
         assert_eq!(Read(&format!("head.{Encoded}.sign")).unwrap(), Claims);
         assert!(Check(&Claims, &Identity, "n", 9).is_ok());
         assert!(Check(&Claims, &Identity, "n", 10).is_err());
+        let mut Other = Claims.clone();
+        Other["aud"] = json!(["Desk"]);
+        assert!(Check(&Other, &Identity, "n", 9).is_err());
         assert!(Check(&Claims, &Identity, "Other", 9).is_err());
         assert!(Safe("http://id.example").is_err());
         assert!(Read("Opaque").is_err());

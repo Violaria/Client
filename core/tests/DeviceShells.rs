@@ -1,7 +1,7 @@
 //! The shells of this device, through the calls a Host sends it.
 //! Shells live in one registry per process and a refused call ends them all,
 //! so the tests run one at a time.
-use ArmillaryClient::DeviceShells;
+use ArmillaryClientCore::DeviceShells;
 use ArmillaryProtocol::{DeviceReply, DeviceShellView, PtySize, PtyState, ToolCall};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};

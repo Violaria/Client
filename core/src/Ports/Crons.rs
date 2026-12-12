@@ -103,32 +103,4 @@ impl CronCommand {
         crate::ResponseIdentity::ValidateCronResponse(Schema, &Value, &Session, Id.as_deref())?;
         Ok(Value)
     }
-    #[cfg(feature = "embedded")]
-    pub(super) async fn Embedded(self, Host: &ArmillaryHost::Host) -> ArmillaryHost::Result<Value> {
-        Ok(match self {
-            Self::List { Session } => json!(Host.Crons(LocalOwner, &Session).await?),
-            Self::Get { Session, Id } => json!(Host.Cron(LocalOwner, &Session, &Id).await?),
-            Self::Create {
-                Session,
-                Key,
-                Request,
-            } => json!(Host.CreateCron(LocalOwner, &Session, &Key, Request).await?),
-            Self::Delete { Session, Id } => {
-                json!(Host.DeleteCron(LocalOwner, &Session, &Id).await?)
-            }
-            Self::Decide {
-                Session,
-                Id,
-                Action,
-            } => json!(
-                Host.DecideCron(LocalOwner, &Session, &Id, SessionCronDecision { Action })
-                    .await?
-            ),
-            Self::Fires {
-                Session,
-                Id,
-                Before,
-            } => json!(Host.CronFires(LocalOwner, &Session, &Id, Before).await?),
-        })
-    }
 }

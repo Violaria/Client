@@ -30,41 +30,16 @@ pub(super) async fn Watch(
     Run: Option<&str>,
     JsonMode: bool,
 ) -> Result<()> {
-    WatchMode(Client, Locale, Session, After, Run, JsonMode, false).await
-}
-pub(super) async fn WatchCrons(
-    Client: &ClientPort,
-    Locale: &Locale,
-    Session: &str,
-    JsonMode: bool,
-) -> Result<()> {
-    if !JsonMode {
-        crate::Output::Notice(Locale.T(M::CronForeground));
-    }
-    WatchMode(Client, Locale, Session, 0, None, JsonMode, true).await
-}
-async fn WatchMode(
-    Client: &ClientPort,
-    Locale: &Locale,
-    Session: &str,
-    After: u64,
-    Run: Option<&str>,
-    JsonMode: bool,
-    CronMode: bool,
-) -> Result<()> {
     let mut Observer = Observer::New(Client.clone(), Session, After);
     let mut Watch = Watch {
-        Client,
         Locale,
         Session,
         Run,
         JsonMode,
-        CronMode,
         Recovering: false,
         Tools: ToolSource::New(Client),
     };
     loop {
-        let mut Settled = false;
         match Observer.Next().await? {
             Update::Reconnecting => {
                 if !JsonMode {
@@ -72,48 +47,25 @@ async fn WatchMode(
                 }
             }
             Update::Event(Event) => {
-                // Drain model text through its terminal event before consulting a Store
-                // that may already be ahead of this observation stream.
-                Settled = SettlesWatch(&Event);
                 if Watch.HandleEvent(&Event).await?.is_break() {
                     return Ok(());
                 }
             }
             Update::Snapshot(Snapshot) => {
-                Settled = true;
                 if Watch.HandleSnapshot(&Snapshot).await?.is_break() {
                     return Ok(());
                 }
             }
         }
-        if Watch.CronMode && Settled && !crate::Crons::ForegroundWork(Client, Session).await? {
-            return Ok(());
-        }
     }
-}
-
-/// Whether an event may have ended the foreground work a cron watch waits on.
-fn SettlesWatch(Event: &Event) -> bool {
-    Event.Type == "Run.State" && Event.Payload["State"].as_str().is_some_and(Terminal)
-        || Event.Type == "Extension.Cron.State"
-            && matches!(
-                Event.Payload["State"].as_str(),
-                Some("Expired" | "Deleted" | "Stopped" | "Blocked")
-            )
-        || Event.Type == "Extension.Agent.State"
-        || Event.Type == "Extension.Input.Blocked"
-        || Event.Type == "Session.State"
 }
 
 /// One foreground watch. Each step returns `Break` when the watch is over.
 struct Watch<'a> {
-    Client: &'a ClientPort,
     Locale: &'a Locale,
     Session: &'a str,
     Run: Option<&'a str>,
     JsonMode: bool,
-    /// Keeps the watch open for cron work after the watched Run completes.
-    CronMode: bool,
     /// Set by a snapshot: committed messages replace model text deltas until
     /// the next assistant message.
     Recovering: bool,
@@ -129,27 +81,28 @@ impl Watch<'_> {
         } else {
             self.RenderEvent(Event).await?;
         }
+        if Event.Type == "Approval.Requested" && self.LeavePending(&Event.Payload) {
+            return Ok(ControlFlow::Break(()));
+        }
         if Event.Type == "Extension.Agent.Approval.Requested" {
             ValidateDocument("AgentApprovalView", &Event.Payload)
                 .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
             let Approval = serde_json::from_value(Event.Payload.clone())
                 .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
-            crate::Agents::HandleApproval(
-                self.Client,
-                self.Locale,
-                self.Session,
-                &Approval,
-                self.JsonMode,
-            )
-            .await?;
-        }
-        if self.Client.IsLocal() && Event.Type == "Approval.Requested" {
-            self.DecideLocalApproval(Event).await?;
+            crate::Agents::HandleApproval(self.Locale, self.Session, &Approval).await?;
         }
         if Event.Type == "Run.State" && Event.RunId.as_deref() == self.Run {
-            return self.SettleRunState(Event).await;
+            return self.SettleRunState(Event);
         }
         Ok(ControlFlow::Continue(()))
+    }
+
+    // A one-shot command without a terminal leaves the decision to another client.
+    // Session watchers stay attached. Automatically approved calls also emit a request.
+    fn LeavePending(&self, Approval: &Value) -> bool {
+        self.Run.is_some_and(|Run| Approval["RunId"] == Run)
+            && Approval["Status"] == "Pending"
+            && !io::stdin().is_terminal()
     }
 
     /// Text-mode rendering of one event.
@@ -214,8 +167,8 @@ impl Watch<'_> {
             {
                 crate::Output::Aside(format_args!("\n{Receipt}"));
             }
-        } else if Event.Type == "Approval.Requested" {
-            self.AnnounceApproval(Event).await?;
+        } else if Event.Type == "Approval.Requested" && Event.Payload["Status"] == "Pending" {
+            self.AnnounceApproval(&Event.Payload).await?;
         }
         Ok(())
     }
@@ -223,70 +176,44 @@ impl Watch<'_> {
     /// Text-mode description of a pending approval: its scope, its preview
     /// and the tool call it gates. A remote Host is answered with a separate
     /// command, which is printed here.
-    async fn AnnounceApproval(&self, Event: &Event) -> Result<()> {
+    async fn AnnounceApproval(&self, Payload: &Value) -> Result<()> {
         let Locale = self.Locale;
-        let Approval = crate::Wire::Text(&Event.Payload, "Id")?;
+        let Approval = crate::Wire::Text(Payload, "Id")?;
         crate::Output::Notice("");
         crate::Output::ShowNotice(&crate::Views::ApprovalPending(Locale, Approval));
-        crate::Output::Notice(crate::Effects::WorkflowScope(&Event.Payload, Locale)?);
-        if let Some(Notice) = crate::Hooks::Notice(&Event.Payload, Locale)? {
+        crate::Output::Notice(crate::Effects::WorkflowScope(Payload, Locale)?);
+        if let Some(Notice) = crate::Hooks::Notice(Payload, Locale)? {
             crate::Output::Notice(Notice);
         }
-        let Suggestions = crate::PermissionRules::Suggestions(&Event.Payload, Locale)?;
-        if !self.Client.IsLocal() && !Suggestions.is_empty() {
+        let Suggestions = crate::PermissionRules::Suggestions(Payload, Locale)?;
+        if !Suggestions.is_empty() {
             crate::Output::Notice(Locale.T(M::ApprovalRememberHint {
                 Rules: &Suggestions.join(" · "),
             }));
         }
-        if let Some(Preview) = crate::Effects::Preview(&Event.Payload["Preview"], Locale)? {
+        if let Some(Preview) = crate::Effects::Preview(&Payload["Preview"], Locale)? {
             crate::Output::Notice(&Preview);
-            if !self.Client.IsLocal() {
-                crate::Output::Notice(format_args!(
-                    "armillary approval decide {Approval} approve --digest {}",
-                    crate::Wire::Text(&Event.Payload["Preview"], "Digest")?
-                ));
-            }
+            crate::Output::Notice(format_args!(
+                "armillary approval decide {Approval} approve --digest {}",
+                crate::Wire::Text(&Payload["Preview"], "Digest")?
+            ));
         }
-        if !self.Client.IsLocal() && Event.Payload.get("Preview").is_none() {
+        if Payload.get("Preview").is_none() {
             crate::Output::Notice(Locale.T(M::ApprovalInstruction { Approval }));
         }
-        let Name = crate::Wire::Text(&Event.Payload["Call"], "Name")?;
+        let Name = crate::Wire::Text(&Payload["Call"], "Name")?;
         let Label = self.Tools.Catalog().await?.Label(Name, Locale);
         crate::Output::Notice(format_args!(
             "{} · {}\n{}",
             Label,
             Locale.T(M::ToolArguments),
-            serde_json::to_string_pretty(&Event.Payload["Call"]["Arguments"])
+            serde_json::to_string_pretty(&Payload["Call"]["Arguments"])
                 .map_err(|Error| Failure::New("Protocol.Json", Error.to_string()))?
         ));
         Ok(())
     }
 
-    /// Asks the terminal user to decide an approval of the embedded Host.
-    async fn DecideLocalApproval(&self, Event: &Event) -> Result<()> {
-        let Shown = ArmillaryClient::PresentedApproval::Approval::FromView(&Event.Payload)?;
-        if self.JsonMode || !io::stdin().is_terminal() {
-            return Err(Failure::New(
-                "Approval.LocalInteractiveRequired",
-                "Local approval requires an interactive terminal",
-            ));
-        }
-        crate::Output::Notice(self.Locale.T(M::LocalApproval));
-        let Input = ApprovalInput().await?;
-        let Decision = if Input.trim().eq_ignore_ascii_case("y") {
-            "Approve"
-        } else {
-            "Deny"
-        };
-        self.Client
-            .Request(Shown.Decide(Decision, None, None))
-            .await?;
-        Ok(())
-    }
-
-    /// Applies a state event of the watched Run: a terminal state ends the
-    /// watch unless cron work keeps the foreground.
-    async fn SettleRunState(&mut self, Event: &Event) -> Result<ControlFlow<()>> {
+    fn SettleRunState(&mut self, Event: &Event) -> Result<ControlFlow<()>> {
         let State = crate::Wire::Text(&Event.Payload, "State")?;
         if Terminal(State) {
             if !self.JsonMode {
@@ -300,13 +227,7 @@ impl Watch<'_> {
             if State != "Completed" {
                 return Err(Failure::New("Run.Incomplete", State));
             }
-            if !crate::Crons::ForegroundWork(self.Client, self.Session).await? {
-                return Ok(ControlFlow::Break(()));
-            }
-            self.CronMode = true;
-            if !self.JsonMode {
-                crate::Output::Notice(self.Locale.T(M::CronForeground));
-            }
+            return Ok(ControlFlow::Break(()));
         }
         Ok(ControlFlow::Continue(()))
     }
@@ -318,6 +239,15 @@ impl Watch<'_> {
             self.RenderSnapshot(Snapshot).await?;
             self.Recovering = true;
         }
+        if let Some(Pending) = Snapshot["Approvals"]
+            .as_array()
+            .and_then(|Items| Items.iter().find(|Item| self.LeavePending(Item)))
+        {
+            if !self.JsonMode {
+                self.AnnounceApproval(Pending).await?;
+            }
+            return Ok(ControlFlow::Break(()));
+        }
         if let Some(Run) = self.Run
             && let Some(View) = Snapshot["Runs"]
                 .as_array()
@@ -328,13 +258,7 @@ impl Watch<'_> {
             if State != "Completed" {
                 return Err(Failure::New("Run.Incomplete", State));
             }
-            if !crate::Crons::ForegroundWork(self.Client, self.Session).await? {
-                return Ok(ControlFlow::Break(()));
-            }
-            if !self.CronMode && !self.JsonMode {
-                crate::Output::Notice(self.Locale.T(M::CronForeground));
-            }
-            self.CronMode = true;
+            return Ok(ControlFlow::Break(()));
         }
         Ok(ControlFlow::Continue(()))
     }
@@ -390,21 +314,4 @@ async fn PrintMessage(Message: &Value, Locale: &Locale, Tools: &ToolSource<'_>) 
         }
     }
     Ok(())
-}
-
-pub(crate) async fn ApprovalInput() -> Result<String> {
-    // Blocking stdin on Tokio's pool keeps Runtime shutdown waiting after Ctrl-C.
-    // This detached reader belongs to the foreground process and is never joined.
-    let (Sender, Receiver) = tokio::sync::oneshot::channel();
-    std::thread::spawn(move || {
-        let mut Input = String::new();
-        let Result = io::stdin().read_line(&mut Input).map(|_| Input);
-        // The receiver is gone when the command was interrupted while waiting;
-        // nobody is left to take the line.
-        let _ = Sender.send(Result);
-    });
-    Receiver
-        .await
-        .map_err(|_| Failure::New("File.Stdin", "Approval reader stopped"))?
-        .map_err(|_| Failure::New("File.Stdin", "Could not read approval"))
 }

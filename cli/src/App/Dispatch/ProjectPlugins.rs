@@ -5,7 +5,7 @@ use crate::{
     Present::{self, Dim, Plain, Role, Span, Text},
     Transport::{Failure, Result},
 };
-use ArmillaryProject::ProjectPlugins::{self, Plugins};
+use ArmillaryClientCore::Project::ProjectPlugins::{self, Plugins};
 use clap::ArgMatches;
 use serde_json::Value;
 use std::path::Path;

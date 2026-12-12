@@ -173,10 +173,7 @@ function firstModel(route: Data | undefined): unknown {
 
 export function compose(recipe: Data, configs: Configs): Composition {
   const own = idOf(recipe.ModelRoute);
-  const main = modelBinding(
-    configs,
-    own ? firstModel(resolve(configs, 'Routes', recipe.ModelRoute)) : recipe.ModelBinding,
-  );
+  const main = modelBinding(configs, firstModel(resolve(configs, 'Routes', recipe.ModelRoute)));
   const selected =
     object(recipe.ModelSelection) && Array.isArray(recipe.ModelSelection.Routes) ? recipe.ModelSelection.Routes : [];
   const body: Body = {
@@ -243,12 +240,7 @@ export function compose(recipe: Data, configs: Configs): Composition {
   for (const [alias, ref] of entries(roles)) {
     const role = resolve(configs, 'Agents', ref);
     const id = idOf(ref);
-    const b = role
-      ? modelBinding(
-          configs,
-          role.ModelRoute ? firstModel(resolve(configs, 'Routes', role.ModelRoute)) : role.ModelBinding,
-        )
-      : undefined;
+    const b = role ? modelBinding(configs, firstModel(resolve(configs, 'Routes', role.ModelRoute))) : undefined;
     arms.push({
       key: `agent:${alias}`,
       kind: 'agent',
@@ -288,9 +280,7 @@ export function compose(recipe: Data, configs: Configs): Composition {
     });
 
   // The provider tools the primary model declares; each needs a grant in the Recipe.
-  const primary = own
-    ? resolve(configs, 'Bindings', firstModel(resolve(configs, 'Routes', recipe.ModelRoute)))
-    : resolve(configs, 'Bindings', recipe.ModelBinding);
+  const primary = resolve(configs, 'Bindings', firstModel(resolve(configs, 'Routes', recipe.ModelRoute)));
   const declared = (
     object(primary?.Parameters) && Array.isArray(primary.Parameters.tools) ? primary.Parameters.tools : []
   )

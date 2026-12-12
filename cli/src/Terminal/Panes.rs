@@ -1,5 +1,12 @@
 //! Draws the workbench: the tab bar, the panes of the selected tab and the
 //! attention sidebar.
+use crate::Workbench::Split::Rect as BoundsRect;
+pub(super) fn Bounds(Area: Rect) -> BoundsRect {
+    BoundsRect::New(Area.x, Area.y, Area.width, Area.height)
+}
+pub(super) fn ScreenRect(Bounds: BoundsRect) -> Rect {
+    Rect::new(Bounds.X, Bounds.Y, Bounds.Width, Bounds.Height)
+}
 use super::{
     Controller::App,
     Style::{Line, Shown, Style},
@@ -187,9 +194,15 @@ pub(super) fn Draw(Frame: &mut Frame, App: &mut App, Area: Rect) {
     };
     let Shown: Vec<_> = Tab
         .Layout
-        .Panes(Panes)
+        .Panes(Bounds(Panes))
         .into_iter()
-        .filter_map(|Pane| Some((Pane.Rect, Pane.IsFocused, Tab.Views.get(&Pane.Id)?.clone())))
+        .filter_map(|Pane| {
+            Some((
+                ScreenRect(Pane.Rect),
+                Pane.IsFocused,
+                Tab.Views.get(&Pane.Id)?.clone(),
+            ))
+        })
         .collect();
     for (Rect, Focused, View) in Shown {
         Pane(Frame, App, Rect, Focused, &View);

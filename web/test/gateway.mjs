@@ -184,25 +184,24 @@ test('same-tab duplicate credential submission is fenced while a response is pen
   assert.equal(writer.busy, false);
 });
 
-test('recipe route selection preserves auxiliary targets and full native data', async () => {
-  const { primaryRoute } = await import('../src/features/gateway/recipe.ts');
-  const body = {
-    Id: 'r',
-    Revision: 2,
-    ModelBinding: { Id: 'brain' },
-    ModelRoutes: [
-      { ModelBinding: { Id: 'brain' }, Route: { Id: 'old' } },
-      { ModelBinding: { Id: 'advisor' }, Route: { Id: 'advisor-route' } },
-    ],
-    extension: { nested: [false, null, 0] },
+test('monthly balances match the group and limit and retain exact amounts', async () => {
+  const { monthlyBudgets } = await import('../src/features/gateway/routing.ts');
+  const limit = {
+    Id: 'month',
+    Calendar: 'Month',
+    Metric: 'Cost',
+    Unit: 'Currency',
+    Currency: 'GBP',
+    TimeZone: 'Europe/London',
   };
-  const next = primaryRoute(body, { Id: 'pool' });
-  assert.deepEqual(next.ModelRoutes, [body.ModelRoutes[1]]);
-  assert.deepEqual(next.ModelRoute, { Id: 'pool' });
-  assert.equal(Object.hasOwn(next, 'ModelBinding'), false);
-  assert.deepEqual(next.extension, body.extension);
-  assert.equal(body.ModelRoutes[0].Route.Id, 'old');
-  assert.deepEqual(primaryRoute(next, { Id: 'other' }).ModelRoutes, [body.ModelRoutes[1]]);
-  const shared = { ...body, ModelBindings: { reviewer: body.ModelBinding } };
-  assert.deepEqual(primaryRoute(shared, { Id: 'pool' }).ModelRoutes, body.ModelRoutes);
+  const amount = { Group: 'shared', LimitId: 'month', Used: '0.000000000000000001', Held: '2', Remaining: '0' };
+  const rows = monthlyBudgets(
+    [
+      { Id: 'shared', Limits: [limit] },
+      { Id: 'other', Limits: [limit] },
+    ],
+    [{ ...amount, PeriodStartUnixMs: 1, PeriodEndUnixMs: 2 }],
+  );
+  assert.equal(rows[0].balance.Used, amount.Used);
+  assert.equal(rows[1].balance, undefined);
 });

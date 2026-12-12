@@ -77,7 +77,7 @@ impl App {
                     self.Dialog = Dialog::None;
                     self.Spawn(
                         Request::Create,
-                        Command::Session(SessionCommand::Create(SessionCreate {
+                        ArmillaryClientOrchestration::Sessions::Create(SessionCreate {
                             Recipe,
                             WorkspaceId,
                             Model: None,
@@ -85,7 +85,7 @@ impl App {
                             Worktree: None,
                             ApprovalMode: crate::ApprovalMode::ForNew(),
                             Anonymous: crate::ApprovalMode::Anonymous(),
-                        })),
+                        }),
                     );
                 } else {
                     self.Dialog = Dialog::NewWorkspace(self.CreationRecipes[self.Selected].clone());

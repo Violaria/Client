@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {chromium,expect} from '@playwright/test';
 import {route as apiRoute} from '../web/src/routes.ts';
-const source=JSON.parse(await readFile('vendor/armillaryRuntime/crates/drivers/catalogs/tabularium.json','utf8'));
+const source=JSON.parse(await readFile('web/test/fixtures/tabularium.json','utf8'));
 const ids=Object.keys(source.apis),revision='tabulariumBf1caa2@1';
 const drivers=ids.map(id=>({id,version:'1',protocol:'native',capabilities:['chat'],remoteCancellation:false,instanceParametersSchema:{type:'object'},modelParametersSchema:{type:'object',additionalProperties:true},modelRecipes:{version:'1',profiles:id==='vLLM'?['agent','candidates']:['agent'],catalog:{id,revision,parameters:source.apis[id].parameters,source:source.source}}}));
 const aliasKey=id=>Object.keys(source.apis[id].parameters).find(k=>source.apis[id].parameters[k].kind==='number');

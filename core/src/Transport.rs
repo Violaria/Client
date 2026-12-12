@@ -217,10 +217,18 @@ impl Client {
     /// The stream of the calls this device is to run.
     /// The calls of `device`, which this machine, named `host`, answers.
     pub async fn DeviceCalls(&self, Device: &str, Host: &str) -> Result<reqwest::Response> {
+        let Endpoint = Self::DeviceEndpoint(Device, Host, &self.Discover().await?)?;
+        self.Stream(&Endpoint).await
+    }
+    fn DeviceEndpoint(Device: &str, Host: &str, Meta: &ProtocolMeta) -> Result<Endpoint> {
         let Endpoint = Operation::DeviceCalls
             .Endpoint(&[("DeviceId", PathValue::Identifier(Device))])?
             .With("Host", Host);
-        self.Stream(&Endpoint).await
+        Ok(if crate::Registry::Feature::DeviceRecall.ProvidedBy(Meta) {
+            Endpoint.With("Recall", "true")
+        } else {
+            Endpoint
+        })
     }
     async fn Stream(&self, Endpoint: &Endpoint) -> Result<reqwest::Response> {
         let Response = self
@@ -507,16 +515,12 @@ fn Channel(Server: &str) -> Result<(reqwest::Url, bool)> {
 /// owner can read or write it.
 pub async fn ReadKey(Path: &Path) -> Result<String> {
     let Unavailable = || Failure::New("File.Key", "Key file is unavailable");
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let Metadata = tokio::fs::metadata(Path).await.map_err(|_| Unavailable())?;
-        if Metadata.permissions().mode() & 0o077 != 0 {
-            return Err(Failure::New(
-                "File.KeyPermissions",
-                "Key file must have mode 0600",
-            ));
-        }
+    let Metadata = tokio::fs::metadata(Path).await.map_err(|_| Unavailable())?;
+    if crate::Platform::SharedPermissions(&Metadata) {
+        return Err(Failure::New(
+            "File.KeyPermissions",
+            "Key file must have mode 0600",
+        ));
     }
     tokio::fs::read_to_string(Path)
         .await
@@ -623,7 +627,7 @@ pub struct Frame {
     pub Id: String,
     pub Data: Value,
 }
-/// Splits a server-sent event stream into frames. A `protocol.error` frame
+/// Splits a server-sent event stream into frames. A `Protocol.Error` frame
 /// ends the stream with the fault it names.
 #[derive(Default)]
 pub struct FrameDecoder {
@@ -789,8 +793,8 @@ pub fn ValidateSnapshot(Value: &Value, Session: &str) -> Result<u64> {
         {
             ValidateDocument(Schema, Item)
                 .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-            if Field == "Runs" && Item["SessionId"] != Session {
-                return Err(Invalid("Run belongs to another session"));
+            if Field != "Messages" && Item["SessionId"] != Session {
+                return Err(Invalid("Run or approval belongs to another session"));
             }
         }
     }
@@ -847,7 +851,7 @@ mod WireTests {
     use super::*;
     #[test]
     fn SettingsEventsAdvanceTheProjection() {
-        let Event: Event = serde_json::from_value(json!({"ProtocolVersion":"2.0","SessionId":"s","Sequence":"2","EventId":"s:2","Type":"Session.Settings",
+        let Event: Event = serde_json::from_value(json!({"ProtocolVersion":"3.0","SessionId":"s","Sequence":"2","EventId":"s:2","Type":"Session.Settings",
             "Payload":{"Revision":1,"Controls":{"temperature":0.4},"InstructionsMode":"Append"}})).unwrap();
         let mut Projection = Projection {
             Session: "s".into(),
@@ -921,6 +925,25 @@ mod CredentialTests {
             assert_eq!(Code(Server, &Path).await, None, "{Server}");
         }
     }
+    #[test]
+    fn OnlyAdvertisingHostsReceiveTheRecallDeclaration() {
+        let Client = Client::WithKey("http://127.0.0.1:8642", "fixture").unwrap();
+        let mut Meta = ProtocolMeta {
+            DisplayName: None,
+            ServerInstanceId: "host".into(),
+            SupportedProtocols: vec![CurrentProtocolVersion.into()],
+            Features: vec!["FolderWorkspaces".into()],
+            Limits: json!({}),
+        };
+        let Address = |Meta: &ProtocolMeta| {
+            let Stream = super::Client::DeviceEndpoint("computer", "Laptop", Meta).unwrap();
+            Client.Url(&Stream).unwrap()
+        };
+        assert_eq!(Address(&Meta).query(), Some("Host=Laptop"));
+        Meta.Features.push("DeviceRecall".into());
+        assert_eq!(Address(&Meta).query(), Some("Host=Laptop&Recall=true"));
+    }
+
     #[tokio::test]
     async fn QueryPairsAreEncodedIntoTheAddress() {
         let (_Directory, Path) = KeyFile();
@@ -935,7 +958,7 @@ mod CredentialTests {
             .With("After", 3);
         assert_eq!(
             Client.Url(&Endpoint).unwrap().as_str(),
-            "http://127.0.0.1:8642/Api/V3/Sessions/Session/Jobs/Job/Activities?stepPath=batch%2F0%2Fagent&after=3"
+            "http://127.0.0.1:8642/Api/V3/Sessions/Session/Jobs/Job/Activities?StepPath=batch%2F0%2Fagent&After=3"
         );
         let Plain = Operation::ListSessions.Endpoint(&[]).unwrap();
         assert_eq!(

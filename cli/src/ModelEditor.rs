@@ -289,13 +289,8 @@ async fn Edit(
         DraftAction::Export(File) => {
             use std::io::Write;
             let Body = Store.Current()?.Body;
-            let mut Options = std::fs::OpenOptions::new();
-            Options.write(true).create_new(true);
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::OpenOptionsExt;
-                Options.mode(0o600);
-            }
+            let mut Options = ArmillaryClientCore::Platform::PrivateFile();
+            Options.create_new(true);
             let mut Output = Options.open(File).map_err(|_| Fail("Storage"))?;
             Output
                 .write_all(&serde_json::to_vec_pretty(&Body).map_err(|_| Fail("Input"))?)

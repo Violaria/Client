@@ -190,7 +190,7 @@ fn Header(App: &App, Width: usize) -> Line<'static> {
     if let Some((Name, Role)) = Mode {
         Row.extend([Dim(" · "), Span(Locale.T(Name), Role)]);
     }
-    let Host = crate::App::HostLabel(Locale, App.Local.then_some(App.Host.as_str()), &App.Host);
+    let Host = crate::App::HostLabel(Locale, &App.Host);
     let Host = Shown(Host, Role::Dim);
     let Taken = Present::Width(&Row) + Present::Width(std::slice::from_ref(&Host));
     // The Host is the first thing a narrow line gives up.
@@ -932,18 +932,9 @@ fn DialogueBody(App: &App, Dialogue: &super::Controller::Dialogue) -> Result<Bod
         if Total > 1 {
             Rows.Row(vec![Dim(format!("{}/{Total}", Dialogue.Index + 1))]);
         }
-        Paragraph(
-            &mut Rows,
-            crate::Wire::Text(Question, "Question")?,
-            Role::Strong,
-        );
+        Paragraph(&mut Rows, &Question.Question, Role::Strong);
         Rows.Blank();
-        for (Index, Option) in Question["Options"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .enumerate()
-        {
+        for (Index, Option) in Question.Options.iter().enumerate() {
             let Mark = if Dialogue.Chosen.contains(&Index) {
                 "●"
             } else {
@@ -951,16 +942,18 @@ fn DialogueBody(App: &App, Dialogue: &super::Controller::Dialogue) -> Result<Bod
             };
             Rows.Row(vec![
                 Span(format!("{Mark} {}. ", Index + 1), Role::Accent),
-                Shown(crate::Wire::Text(Option, "Label")?, Role::Plain),
+                Shown(&Option.Label, Role::Plain),
             ]);
-            if let Some(Description) = Option["Description"].as_str() {
+            if let Some(Description) = Option.Description.as_deref() {
                 Paragraph(&mut Rows, &format!("     {Description}"), Role::Dim);
             }
         }
     } else {
         super::RenderMarkdown(
             &mut Rows,
-            crate::Wire::Text(&Dialogue.Approval["Call"]["Arguments"], "Plan")?,
+            Dialogue.Plan.as_deref().ok_or_else(|| {
+                crate::Transport::Failure::New("Protocol.Invalid", "Missing plan")
+            })?,
         );
     }
     Rows.Blank();
@@ -1243,8 +1236,10 @@ mod Tests {
                 .Transcript
                 .Set(Text::Lines(&"A long model answer\n".repeat(200)));
             // A second pane shows the attention list beside the conversation.
-            App.Workbench
-                .Split(ratatui::layout::Direction::Horizontal, View::Attention);
+            App.Workbench.Split(
+                crate::Workbench::Split::Direction::Horizontal,
+                View::Attention,
+            );
             for (Width, Height) in [(100, 35), (30, 14), (8, 5), (120, 40)] {
                 let mut Terminal = Terminal::new(TestBackend::new(Width, Height)).unwrap();
                 Terminal.draw(|Frame| Draw(Frame, &mut App)).unwrap();
@@ -1351,8 +1346,8 @@ mod Tests {
             if Width == 32 {
                 assert_eq!(&Lines[3..7], &["", "Agent", "Hi", ""]);
                 assert!(Lines.iter().any(|Row| Row.contains("job-1")));
-                assert!(Lines.iter().any(|Row| Row == "Notice"));
-                assert!(Lines.iter().any(|Row| Row == "Result"));
+                assert!(Lines.iter().any(|Row| Row == "notice"));
+                assert!(Lines.iter().any(|Row| Row == "result"));
             }
         }
     }
@@ -1509,7 +1504,7 @@ mod Tests {
             let Rows = Screen(&mut App, 100, 30);
             let First = Squeezed(&Rows[0]);
             assert!(First.starts_with("✦ArmillaryCLI"), "{First}");
-            assert!(First.contains(&Squeezed(&Locale.T(M::TuiIdle))) && First.contains("Work"));
+            assert!(First.contains(&Squeezed(&Locale.T(M::TuiIdle))) && First.contains("work"));
             let Host = Locale.T(M::HostRemote {
                 Server: "http://127.0.0.1:1",
             });
@@ -1518,7 +1513,7 @@ mod Tests {
             assert!(Rows[1].starts_with('◆'), "{}", Rows[1]);
             // A narrow line gives up the Host and keeps the state.
             let Narrow = Squeezed(&Screen(&mut App, 44, 20)[0]);
-            assert!(Narrow.contains("Work") && !Narrow.contains("127.0.0.1"));
+            assert!(Narrow.contains("work") && !Narrow.contains("127.0.0.1"));
 
             App.Dialog = Dialog::Close;
             let Rows = Screen(&mut App, 100, 30);
@@ -1620,7 +1615,7 @@ mod Tests {
         App.Invalidate();
         App.Rebuild().unwrap();
         let Text = Screen(&mut App, 100, 40).join("\n");
-        assert!(Text.contains("truncated  false"));
+        assert!(Text.contains("Truncated  false"));
         // The escape character does not reach the screen, and the block's own fields are not shown.
         assert!(!Text.contains('\u{1b}') && Text.contains("[2J text"));
         assert!(!Text.contains("CallId") && !Text.contains("\"kind\""));

@@ -11,7 +11,7 @@ use crate::{
 };
 use std::{
     path::PathBuf,
-    process::{Child, Command, Stdio},
+    process::Child,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -155,12 +155,7 @@ impl Reporter {
         Ok(self.Sequence)
     }
     fn Start(&mut self, Arguments: Vec<String>) -> Result<()> {
-        let Child = Command::new(&self.Binary)
-            .args(Arguments)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
+        let Child = ArmillaryClientCore::Platform::Processes::Report(&self.Binary, Arguments)
             .map_err(Fault)?;
         self.Flying = Some(Child);
         Ok(())

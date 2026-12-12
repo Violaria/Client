@@ -1,11 +1,11 @@
-import type { DeviceProgramGrant, DeviceView, TransferList, TransferView } from '@armillary/protocol';
+import type { DeviceProgramGrant, DeviceUpdate, DeviceView, TransferList, TransferView } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { validate } from '../../protocol.ts';
 import { route } from '../../routes.ts';
 
-/** Gives device `id` the name `name`; answers the device as the Host now holds it. */
-export async function renameDevice(api: Api, id: string, name: string): Promise<DeviceView> {
-  const value = await api.request(route('RenameDevice', { DeviceId: id }), { Name: name.trim() });
+/** Gives device `id` another name, another icon or both; answers the device as the Host now holds it. */
+export async function updateDevice(api: Api, id: string, change: DeviceUpdate): Promise<DeviceView> {
+  const value = await api.request(route('UpdateDevice', { DeviceId: id }), change);
   validate('DeviceView', value);
   return value as DeviceView;
 }

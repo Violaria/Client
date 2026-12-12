@@ -2,21 +2,14 @@ use crate::App::Submission::{BashScript, InputDirectory, InputSubmission};
 use crate::{
     Locale,
     Messages::Message as M,
-    Ports::{ClientPort, Command, InputCommand, SessionCommand},
+    Ports::{ClientPort, Command, InputCommand},
     Transport::{Failure, Result},
     Wire::Text,
 };
-use ArmillaryProtocol::{InputPriority, SessionInputRequest};
+use ArmillaryProtocol::InputPriority;
 use serde_json::{Value, json};
 
-pub fn Priority(Text: &str) -> Result<InputPriority> {
-    let Declared = ["Now", "Next", "Later"]
-        .into_iter()
-        .find(|Name| Name.eq_ignore_ascii_case(Text))
-        .unwrap_or(Text);
-    serde_json::from_value(json!(Declared))
-        .map_err(|_| Failure::New("Input.Priority", "Expected now, next or later"))
-}
+pub use ArmillaryClientOrchestration::Slash::Priority;
 pub fn SourceLabel(Source: &Value) -> Option<M<'_>> {
     let Id = Source["TaskId"].as_str()?;
     Some(match Source["Kind"].as_str() {
@@ -28,7 +21,7 @@ pub fn SourceLabel(Source: &Value) -> Option<M<'_>> {
         _ => M::CronSource { Id },
     })
 }
-pub use ArmillaryClient::ResponseIdentity::ValidateInputResponse as ValidateResponse;
+pub use ArmillaryClientCore::ResponseIdentity::ValidateInputResponse as ValidateResponse;
 /// The text of a `SessionInputList`, one `SessionInput`, or a pending submission.
 pub fn Format(Value: &Value, Locale: &Locale) -> Result<String> {
     let mut Lines = vec![Locale.T(M::Inputs), Locale.T(M::InputQueueHelp)];
@@ -87,10 +80,8 @@ pub async fn Execute(
         if Verb == "Pending" {
             return Ok(json!({"Pending":Submission.Pending()?}));
         }
-        let Pending = if Verb == "Retry" {
-            Submission
-                .Pending()?
-                .ok_or_else(|| Failure::New("Submission.Empty", "No queued submission"))?
+        let Request = if Verb == "Retry" {
+            None
         } else {
             let Input = if let Some(Path) = Arguments.get_one::<String>("File") {
                 tokio::fs::read_to_string(Path)
@@ -108,23 +99,25 @@ pub async fn Execute(
                     "Submit Bash mode through run start",
                 ));
             }
-            let Snapshot = Client
-                .Request(Command::Session(SessionCommand::Snapshot(Session.clone())))
-                .await?;
-            let (Input, Skill) = crate::Skills::Input(Input, Some(&Snapshot))?;
-            Submission.Prepare(
-                SessionInputRequest {
-                    WhenOnline: None,
-                    CompactionWindow: None,
-                    Skill,
-                    Input,
-                    Priority: Priority(Arguments.get_one::<String>("Priority").expect("default"))?,
-                    Attachments: None,
-                },
-                Arguments.get_one::<String>("Key").cloned(),
-            )?
+            let Conversation =
+                ArmillaryClientOrchestration::Conversation::Open(Client, &Session).await?;
+            Some(Conversation.Queue(
+                Input,
+                Priority(Arguments.get_one::<String>("Priority").expect("default"))?,
+                None,
+            )?)
         };
-        return Submission.Submit(Client, &Pending).await;
+        return ArmillaryClientOrchestration::Outbox::Prepared::New(
+            Submission,
+            Request,
+            if Verb == "Send" {
+                Arguments.get_one::<String>("Key").cloned()
+            } else {
+                None
+            },
+        )?
+        .Send(Client)
+        .await;
     }
     Client
         .Request(Command::Input(match Verb {

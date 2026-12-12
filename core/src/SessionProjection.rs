@@ -1,11 +1,16 @@
 //! Semantic state of one Host Session, materialized from a validated snapshot and its events.
 use crate::{
     Transport::{Failure, Projection, Result, ValidateSnapshot},
-    Wire::Text,
+    Wire::{Decode, Text},
 };
-use ArmillaryProtocol::{Event, ValidateDocument};
-use serde_json::{Value, json};
+use ArmillaryProtocol::{
+    ApprovalView, Event, JobSummary, Message, RunState, SessionInputList, SessionSettings,
+    SessionView, ToolCall, ToolResult, ValidateDocument,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 pub fn IsTerminalRun(State: &str) -> bool {
     matches!(
@@ -13,9 +18,57 @@ pub fn IsTerminalRun(State: &str) -> bool {
         "Completed" | "Failed" | "Cancelled" | "Interrupted" | "ReconcileRequired"
     )
 }
+/// Run.Accepted precedes a complete RunView. Keep any snapshot fields until the next reload.
+#[derive(Serialize, Deserialize)]
+pub struct Run {
+    pub Id: String,
+    pub State: RunState,
+    #[serde(flatten)]
+    pub Details: Map<String, Value>,
+}
+impl Run {
+    pub fn Active(&self) -> bool {
+        matches!(
+            self.State,
+            RunState::Queued | RunState::Running | RunState::AwaitingPermission
+        )
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct SessionModel {
+    pub Session: SessionView,
+    pub Cursor: String,
+    pub Runs: Vec<Run>,
+    pub Messages: Vec<Message>,
+    pub Approvals: Vec<ApprovalView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub Jobs: Option<Vec<JobSummary>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub Settings: Option<SessionSettings>,
+    #[serde(flatten)]
+    pub Extensions: Map<String, Value>,
+    /// The queue has its own endpoint. A delta without the request body invalidates this page.
+    #[serde(skip)]
+    pub Inputs: Option<SessionInputList>,
+    /// Calls in progress since the last snapshot, keyed by Run and Call.
+    #[serde(skip)]
+    pub Tools: BTreeMap<(String, String), ToolCall>,
+}
+impl SessionModel {
+    pub fn Pending(&self) -> impl Iterator<Item = &ApprovalView> {
+        self.Approvals
+            .iter()
+            .filter(|Item| Item.Status == "Pending")
+    }
+    pub fn ActiveRun(&self) -> Option<&Run> {
+        self.Runs.iter().find(|Run| Run.Active())
+    }
+}
 pub struct SessionState {
     Position: Projection,
-    Snapshot: Value,
+    Model: SessionModel,
+    Rendering: OnceLock<Value>,
     Partial: BTreeMap<String, (String, String)>,
 }
 impl SessionState {
@@ -27,22 +80,38 @@ impl SessionState {
                     Session: Session.into(),
                     Cursor,
                 },
-                Snapshot: Snapshot,
+                Model: Decode(&Snapshot)?,
+                Rendering: OnceLock::new(),
                 Partial: BTreeMap::new(),
             },
             Cursor,
         ))
     }
     pub fn Snapshot(&self) -> &Value {
-        &self.Snapshot
+        self.Rendering
+            .get_or_init(|| serde_json::to_value(&self.Model).expect("Serializable session"))
+    }
+    pub fn Model(&self) -> &SessionModel {
+        &self.Model
+    }
+    pub fn Cursor(&self) -> u64 {
+        self.Position.Cursor
     }
     pub fn Partial(&self) -> &BTreeMap<String, (String, String)> {
         &self.Partial
     }
     pub fn SessionId(&self) -> &str {
-        self.Snapshot["Session"]["Id"]
-            .as_str()
-            .expect("Validated snapshot")
+        &self.Model.Session.Id
+    }
+    pub fn ReplaceInputs(&mut self, Value: &Value) -> Result<()> {
+        crate::ResponseIdentity::ValidateInputResponse(
+            "SessionInputList",
+            Value,
+            self.SessionId(),
+            None,
+        )?;
+        self.Model.Inputs = Some(Decode(Value)?);
+        Ok(())
     }
     pub fn ReplaceSnapshot(&mut self, Snapshot: Value) -> Result<()> {
         let (Next, _) = Self::FromSnapshot(Snapshot, self.SessionId())?;
@@ -54,10 +123,37 @@ impl SessionState {
         let Some(Next) = self.Position.NextCursor(&Event)? else {
             return Ok(false);
         };
-        let Snapshot = &mut self.Snapshot;
+        let Model = &mut self.Model;
         let Run = Event.RunId.as_deref().unwrap_or("");
         let Payload = Event.Payload;
         match Event.Type.as_str() {
+            "Extension.Input.Accepted" | "Extension.Input.State" | "Extension.Input.Blocked" => {
+                Model.Inputs = None
+            }
+            "Tool.Intent" => {
+                let Call: ToolCall = Decode(&Payload["Call"])?;
+                if Event.CallId.as_ref().is_some_and(|Id| Id != &Call.Id) {
+                    return Err(Failure::New(
+                        "Protocol.Identity",
+                        "Tool intent identity mismatch",
+                    ));
+                }
+                Model.Tools.insert((Run.to_owned(), Call.Id.clone()), Call);
+            }
+            "Tool.Result" => {
+                let Outcome: ToolResult = Decode(&Payload)?;
+                if Event
+                    .CallId
+                    .as_ref()
+                    .is_some_and(|Id| Id != &Outcome.CallId)
+                {
+                    return Err(Failure::New(
+                        "Protocol.Identity",
+                        "Tool result identity mismatch",
+                    ));
+                }
+                Model.Tools.remove(&(Run.to_owned(), Outcome.CallId));
+            }
             "Model.Text" | "Model.Reasoning" => {
                 let Delta = Text(&Payload, "Text")?;
                 let Partial = self.Partial.entry(Run.to_owned()).or_default();
@@ -70,7 +166,7 @@ impl SessionState {
             "Extension.SourceMemory.Loaded" => {
                 ValidateDocument("SourceMemoryContext", &Payload)
                     .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-                if Payload["SessionId"] != Snapshot["Session"]["Id"]
+                if Payload["SessionId"] != Model.Session.Id
                     || Event.RunId.as_deref() != Payload["RunId"].as_str()
                     || Payload.get("Execution").is_some()
                 {
@@ -79,70 +175,72 @@ impl SessionState {
                         "Source selection belongs to another Session or Run",
                     ));
                 }
-                Snapshot["SourceMemoryContext"] = Payload;
+                Model
+                    .Extensions
+                    .insert("SourceMemoryContext".into(), Payload);
             }
             "Extension.Compaction.Committed" => {
                 ValidateDocument("ContextCompaction", &Payload)
                     .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-                if Payload["SessionId"] != Snapshot["Session"]["Id"] {
+                if Payload["SessionId"] != Model.Session.Id {
                     return Err(Failure::New(
                         "Protocol.Identity",
                         "Compaction belongs to another Session",
                     ));
                 }
-                Snapshot["Compaction"] = Payload;
+                Model.Extensions.insert("Compaction".into(), Payload);
             }
             "Extension.Compaction.Automatic" => {
                 ValidateDocument("AutomaticCompactionState", &Payload)
                     .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-                if Payload["LastAttempt"]["SessionId"] != Snapshot["Session"]["Id"] {
+                if Payload["LastAttempt"]["SessionId"] != Model.Session.Id {
                     return Err(Failure::New(
                         "Protocol.Identity",
                         "Automatic attempt belongs to another Session",
                     ));
                 }
-                Snapshot["AutomaticCompaction"] = Payload;
+                Model
+                    .Extensions
+                    .insert("AutomaticCompaction".into(), Payload);
             }
             "Extension.Context.Measured" => {
                 ValidateDocument("ContextMeasurement", &Payload)
                     .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-                Snapshot["ContextMeasurement"] = Payload;
+                Model
+                    .Extensions
+                    .insert("ContextMeasurement".into(), Payload);
             }
             "Message.Committed" => {
                 ValidateDocument("Message", &Payload)
                     .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-                let Messages = Snapshot["Messages"]
-                    .as_array_mut()
-                    .expect("Validated messages");
-                if !Messages
-                    .iter()
-                    .any(|Message| Message["Id"] == Payload["Id"])
-                {
-                    Messages.push(Payload.clone());
-                }
-                if Payload["Role"] == "Assistant" {
+                let Message: Message = Decode(&Payload)?;
+                if Message.Role == "Assistant" {
                     self.Partial.remove(Run);
+                }
+                if !Model.Messages.iter().any(|Old| Old.Id == Message.Id) {
+                    Model.Messages.push(Message);
                 }
             }
             "Run.Accepted" => {
-                if Payload["RunId"].as_str() != Event.RunId.as_deref() {
+                let Id = Text(&Payload, "RunId")?;
+                if Some(Id) != Event.RunId.as_deref() {
                     return Err(Failure::New("Protocol.Identity", "Run identity mismatch"));
                 }
-                let Runs = Snapshot["Runs"].as_array_mut().expect("Runs");
-                if !Runs.iter().any(|Run| Run["Id"] == Payload["RunId"]) {
-                    Runs.push(json!({"Id":Payload["RunId"],"State":Payload["State"]}));
+                let State = Decode(&Payload["State"])?;
+                if !Model.Runs.iter().any(|Run| Run.Id == Id) {
+                    Model.Runs.push(Run {
+                        Id: Id.into(),
+                        State,
+                        Details: Map::new(),
+                    });
                 }
             }
             "Run.State" => {
-                let State = Text(&Payload, "State")?;
-                if let Some(View) = Snapshot["Runs"]
-                    .as_array_mut()
-                    .expect("Runs")
-                    .iter_mut()
-                    .find(|View| Event.RunId.as_deref().is_some_and(|Id| View["Id"] == Id))
-                {
-                    View["State"] = json!(State);
-                    if IsTerminalRun(State) {
+                let State = Decode(&Payload["State"])?;
+                if let Some(View) = Model.Runs.iter_mut().find(|View| View.Id == Run) {
+                    View.State = State;
+                    if !View.Active() {
+                        Model.Tools.retain(|(Owner, _), _| Owner != Run);
                         self.Partial.remove(Run);
                     }
                 }
@@ -150,57 +248,69 @@ impl SessionState {
             "Extension.Job.State" => {
                 ValidateDocument("JobSummary", &Payload)
                     .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-                if Payload["SessionId"] != Snapshot["Session"]["Id"] {
+                if Payload["SessionId"] != Model.Session.Id {
                     return Err(Failure::New(
                         "Protocol.Identity",
                         "Job belongs to another Session",
                     ));
                 }
-                if !Snapshot["Jobs"].is_array() {
-                    Snapshot["Jobs"] = json!([]);
-                }
-                let Jobs = Snapshot["Jobs"].as_array_mut().expect("Jobs");
-                if let Some(Job) = Jobs.iter_mut().find(|Job| Job["Id"] == Payload["Id"]) {
-                    *Job = Payload;
+                let Summary: JobSummary = Decode(&Payload)?;
+                let Jobs = Model.Jobs.get_or_insert_with(Vec::new);
+                if let Some(Job) = Jobs.iter_mut().find(|Job| Job.Id == Summary.Id) {
+                    *Job = Summary;
                 } else {
-                    Jobs.insert(0, Payload);
+                    Jobs.insert(0, Summary);
                     Jobs.truncate(100);
                 }
             }
-            "Session.State" => Snapshot["Session"]["State"] = Payload["State"].clone(),
+            "Session.State" => Model.Session.State = Decode(&Payload["State"])?,
             "Session.Settings" => {
                 ValidateDocument("SessionSettings", &Payload)
                     .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-                Snapshot["Settings"] = Payload;
+                Model.Settings = Some(Decode(&Payload)?);
             }
             "Session.ApprovalMode" => {
                 ValidateDocument("SessionApprovalMode", &Payload)
                     .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-                Snapshot["Session"]["ApprovalMode"] = Payload;
+                Model.Session.ApprovalMode = Some(Decode(&Payload)?);
             }
-            "Approval.Requested" => {
+            "Approval.Requested" | "Approval.Decided" => {
                 ValidateDocument("ApprovalView", &Payload)
                     .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-                Snapshot["Approvals"]
-                    .as_array_mut()
-                    .expect("Approvals")
-                    .push(Payload);
-            }
-            "Approval.Decided" => {
-                if let Some(Approval) = Snapshot["Approvals"]
-                    .as_array_mut()
-                    .expect("Approvals")
-                    .iter_mut()
-                    .find(|Approval| Approval["Id"] == Payload["Id"])
+                let View: ApprovalView = Decode(&Payload)?;
+                if View.SessionId != Model.Session.Id
+                    || Event.RunId.as_ref().is_some_and(|Run| Run != &View.RunId)
                 {
-                    *Approval = Payload;
+                    return Err(Failure::New(
+                        "Protocol.Identity",
+                        "Approval belongs to another Session or Run",
+                    ));
+                }
+                if let Some(Old) = Model.Approvals.iter_mut().find(|Old| Old.Id == View.Id) {
+                    if Old.RunId != View.RunId || Old.Call.Id != View.Call.Id {
+                        return Err(Failure::New(
+                            "Protocol.Identity",
+                            "Approval changed call or Run",
+                        ));
+                    }
+                    *Old = View;
+                } else {
+                    Model.Approvals.push(View);
                 }
             }
             _ => {}
         }
         self.Position.Cursor = Next;
-        Snapshot["Cursor"] = json!(Event.Sequence);
-        Snapshot["Session"]["Cursor"] = Snapshot["Cursor"].clone();
+        Model.Session.Cursor = Event.Sequence.clone();
+        Model.Cursor = Event.Sequence;
+        if matches!(Event.Type.as_str(), "Model.Text" | "Model.Reasoning") {
+            if let Some(Cache) = self.Rendering.get_mut() {
+                Cache["Cursor"] = Value::String(Model.Cursor.clone());
+                Cache["Session"]["Cursor"] = Value::String(Model.Cursor.clone());
+            }
+        } else {
+            self.Rendering.take();
+        }
         Ok(true)
     }
 }

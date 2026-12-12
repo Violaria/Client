@@ -1,7 +1,7 @@
 //! The programs an operator registers on this device, as the CLI does it.
 //! The test runs again in a child process whose state directory is a
 //! temporary one.
-use ArmillaryClient::{Device, DeviceCapabilities};
+use ArmillaryClientCore::{Device, DeviceCapabilities};
 use ArmillaryProtocol::DevicePlatform;
 
 /// Marks the child process that runs the test in its own state directory.
@@ -45,7 +45,7 @@ fn RegisteredProgramsKeepTheirDigestAndChangeTheReport() {
     );
     assert_eq!(
         Registered.Sha256,
-        ArmillaryProject::FolderWorkspace::Remote::ProgramDigest(&Infer).unwrap()
+        ArmillaryClientCore::Project::FolderWorkspace::Remote::ProgramDigest(&Infer).unwrap()
     );
     assert!(!Registered.Interpreter);
     let Interpreter = Device::Register("python", Python.to_str().unwrap()).unwrap();

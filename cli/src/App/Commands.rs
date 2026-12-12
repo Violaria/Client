@@ -2155,11 +2155,8 @@ pub const Commands: &[CommandSpec] = &[
             Archive,
             ArchiveRevision,
             Workspace,
-            Option("FromLocal", || M::SourceMemoryFromLocal)
-                .Conflicts(&["FromServer", "FromTokenFile"])
-                .Unless("FromServer"),
-            Option("FromServer", || M::SourceMemoryFromServer).Requires(&["FromTokenFile"]),
-            Option("FromTokenFile", || M::SourceMemoryFromToken).Requires(&["FromServer"]),
+            Option("FromServer", || M::SourceMemoryFromServer).Required(),
+            Option("FromTokenFile", || M::SourceMemoryFromToken).Required(),
             Option("FromArchive", || M::SourceMemoryFromArchive).Required(),
             Option("FromRevision", || M::Revision).Default("1"),
             Option("FromWorkspace", || M::SourceMemoryFromWorkspace).Required(),
@@ -2476,9 +2473,9 @@ mod Tests {
                 .chain(Command.Parameters.iter().map(|Parameter| Parameter.Name))
             {
                 assert!(
-                    Word.starts_with(|First: char| First.is_ascii_lowercase())
+                    Word.starts_with(|First: char| First.is_ascii_uppercase())
                         && Word.chars().all(|Letter| Letter.is_ascii_alphanumeric()),
-                    "{Word} is not camelCase"
+                    "{Word} is not PascalCase"
                 );
             }
         }

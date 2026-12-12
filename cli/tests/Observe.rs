@@ -27,8 +27,8 @@ fn TimedScenario(Mode: &str) -> (std::process::Output, Vec<Instant>) {
     let Stopped = Stop.clone();
     let StreamRequests = Arc::new(Mutex::new(Vec::new()));
     let Recorded = StreamRequests.clone();
-    let Plain = Mode == "reset-plain";
-    let Text = Plain || Mode == "Escape" || Mode == "Approval";
+    let Plain = Mode == "Reset-plain";
+    let Text = Plain || Mode == "Escape" || matches!(Mode, "Approval" | "UnknownLabel");
     let Mode = Mode.to_string();
     let Server = std::thread::spawn(move || {
         let mut Streams = 0;
@@ -65,7 +65,8 @@ fn TimedScenario(Mode: &str) -> (std::process::Output, Vec<Instant>) {
             let (Status, Kind, Body) = if Path == "/Api/V3/Auth" {
                 ("200 OK", "application/json", Identity().to_string())
             } else if Path == "/Api/V3/Meta" {
-                ("200 OK","application/json",json!({"ServerInstanceId":"Host","SupportedProtocols":["2.0"],"Features":[],"Limits":{}}).to_string())
+                let Version = if Mode == "Unsupported" { "2.0" } else { "3.0" };
+                ("200 OK","application/json",json!({"ServerInstanceId":"Host","SupportedProtocols":[Version],"Features":[],"Limits":{}}).to_string())
             } else if Path == "/Api/V3/Sessions" {
                 (
                     "200 OK",
@@ -84,7 +85,7 @@ fn TimedScenario(Mode: &str) -> (std::process::Output, Vec<Instant>) {
                     ])
                     .to_string(),
                 )
-            } else if Path.contains("/events?") {
+            } else if Path.contains("/Events?") {
                 Recorded.lock().unwrap().push(Instant::now());
                 Streams += 1;
                 if Mode.starts_with("Reset") && Streams == 1 {
@@ -92,32 +93,37 @@ fn TimedScenario(Mode: &str) -> (std::process::Output, Vec<Instant>) {
                 } else if Mode == "Disconnect" && Streams == 1 || Mode == "Outage" && Streams <= 4 {
                     continue;
                 } else if Mode.starts_with("Flap") && Streams <= 3 {
-                    // The stream opens and ends at once; only "flap-alive" delivers a frame first.
+                    // The stream opens and ends at once; only "Flap-alive" delivers a frame first.
                     (
                         "200 OK",
                         "text/event-stream",
-                        if Mode == "flap-alive" {
+                        if Mode == "Flap-alive" {
                             ": alive\n\n"
                         } else {
                             ""
                         }
                         .to_string(),
                     )
-                } else if Mode == "Approval" {
-                    let Approval = |Sequence: u64, Name: &str| json!({"ProtocolVersion":"2.0","SessionId":"s","RunId":"r","Sequence":Sequence.to_string(),"EventId":format!("s:{Sequence}"),"Type":"Approval.Requested","Payload":{"Id":format!("approval-{Sequence}"),"SessionId":"s","RunId":"r","Status":"Pending","Call":{"Id":format!("call-{Sequence}"),"Name":Name,"Arguments":{"Path":"notes.txt"}}}});
-                    let End = json!({"ProtocolVersion":"2.0","SessionId":"s","RunId":"r","Sequence":"3","EventId":"s:3","Type":"Run.State","Payload":{"RunId":"r","State":"Completed"}});
+                } else if matches!(Mode.as_str(), "Approval" | "UnknownLabel") {
+                    let Name = if Mode == "Approval" {
+                        "Archive"
+                    } else {
+                        "Write"
+                    };
+                    let Approval = json!({
+                        "ProtocolVersion":"3.0","SessionId":"s","RunId":"r",
+                        "Sequence":"1","EventId":"s:1","Type":"Approval.Requested",
+                        "Payload":{"Id":"approval-1","SessionId":"s","RunId":"r","Status":"Pending",
+                            "Call":{"Id":"call-1","Name":Name,"Arguments":{"Path":"notes.txt"}}}
+                    });
                     (
                         "200 OK",
                         "text/event-stream",
-                        format!(
-                            "id: s:1\nevent: armillary\ndata: {}\n\nid: s:2\nevent: armillary\ndata: {}\n\nid: s:3\nevent: armillary\ndata: {End}\n\n",
-                            Approval(1, "Archive"),
-                            Approval(2, "Write")
-                        ),
+                        format!("id: s:1\nevent: armillary\ndata: {Approval}\n\n"),
                     )
                 } else if Mode == "Escape" {
-                    let Delta = json!({"ProtocolVersion":"2.0","SessionId":"s","RunId":"r","Sequence":"1","EventId":"s:1","Type":"Model.Text","Payload":{"Text":"safe\u{1b}[2J\u{1b}]0;owned\u{7}text"}});
-                    let End = json!({"ProtocolVersion":"2.0","SessionId":"s","RunId":"r","Sequence":"2","EventId":"s:2","Type":"Run.State","Payload":{"RunId":"r","State":"Completed"}});
+                    let Delta = json!({"ProtocolVersion":"3.0","SessionId":"s","RunId":"r","Sequence":"1","EventId":"s:1","Type":"Model.Text","Payload":{"Text":"safe\u{1b}[2J\u{1b}]0;owned\u{7}text"}});
+                    let End = json!({"ProtocolVersion":"3.0","SessionId":"s","RunId":"r","Sequence":"2","EventId":"s:2","Type":"Run.State","Payload":{"RunId":"r","State":"Completed"}});
                     (
                         "200 OK",
                         "text/event-stream",
@@ -134,11 +140,11 @@ fn TimedScenario(Mode: &str) -> (std::process::Output, Vec<Instant>) {
                         1
                     };
                     if Mode.starts_with("Reset") {
-                        assert!(Path.ends_with("after=4"));
+                        assert!(Path.ends_with("After=4"));
                     }
-                    let Event = json!({"ProtocolVersion":"2.0","SessionId":"s","RunId":"r","Sequence":Seq.to_string(),"EventId":format!("s:{Seq}"),"type":if Mode=="critical"{"Future.Critical"}else{"Run.State"},"Payload":{"RunId":"r","State":"Completed"}});
+                    let Event = json!({"ProtocolVersion":"3.0","SessionId":"s","RunId":"r","Sequence":Seq.to_string(),"EventId":format!("s:{Seq}"),"Type":if Mode=="Critical"{"Future.Critical"}else{"Run.State"},"Payload":{"RunId":"r","State":"Completed"}});
                     let Prefix = if Plain {
-                        let Committed = json!({"ProtocolVersion":"2.0","SessionId":"s","RunId":"r","Sequence":"5","EventId":"s:5","Type":"Message.Committed","Payload":{"Id":"m2","Role":"Assistant","Blocks":[{"Kind":"Text","Text":"Complete recovered answer"}]}});
+                        let Committed = json!({"ProtocolVersion":"3.0","SessionId":"s","RunId":"r","Sequence":"5","EventId":"s:5","Type":"Message.Committed","Payload":{"Id":"m2","Role":"Assistant","Blocks":[{"Kind":"Text","Text":"Complete recovered answer"}]}});
                         format!("id: s:5\nevent: armillary\ndata: {Committed}\n\n")
                     } else {
                         String::new()
@@ -170,7 +176,7 @@ fn TimedScenario(Mode: &str) -> (std::process::Output, Vec<Instant>) {
             "Watch",
             "s",
             "--run",
-            "R",
+            "r",
         ])
         .env("XDG_CONFIG_HOME", Temp.path().join("config"))
         .output()
@@ -190,6 +196,16 @@ fn Identity() -> serde_json::Value {
     serde_json::json!({"Principal":{"Id":"owner","Name":"Owner","Status":"Active","Access":Access,"CreatedAt":"2026-11-13T00:00:00Z"},"Credential":{"Kind":"Key","KeyId":"fixturekey0001"},"Access":Access})
 }
 #[test]
+fn UnsupportedProtocolStopsBeforeOpeningTheStream() {
+    let (Output, Requests) = TimedScenario("Unsupported");
+    assert!(!Output.status.success());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&Output.stdout).unwrap()["Error"]["Code"],
+        "Protocol.UnsupportedVersion"
+    );
+    assert!(Requests.is_empty());
+}
+#[test]
 fn ExpiredCursorLoadsSnapshotThenObservesFromReplacementCursor() {
     let Output = Scenario("Reset");
     assert!(
@@ -202,7 +218,7 @@ fn ExpiredCursorLoadsSnapshotThenObservesFromReplacementCursor() {
         .lines()
         .map(|Line| serde_json::from_str(Line).unwrap())
         .collect();
-    assert_eq!(Records[0]["type"], "Client.Snapshot");
+    assert_eq!(Records[0]["Type"], "Client.Snapshot");
     assert_eq!(Records[1]["Sequence"], "5");
 }
 #[test]
@@ -229,7 +245,7 @@ fn UnknownCriticalEventIsFatal() {
 }
 #[test]
 fn PlainRecoveryPrintsDurableHistoryAndCompleteCommittedAnswer() {
-    let Output = Scenario("reset-plain");
+    let Output = Scenario("Reset-plain");
     assert!(
         Output.status.success(),
         "{}",
@@ -280,7 +296,7 @@ fn ALinkThatConnectsAndDropsBacksOffUntilAFrameArrives() {
     for (Gap, Floor) in Silent.iter().zip([250, 500, 1000]) {
         assert!(*Gap >= Duration::from_millis(Floor), "{Silent:?}");
     }
-    let (Output, Requests) = TimedScenario("flap-alive");
+    let (Output, Requests) = TimedScenario("Flap-alive");
     assert!(Output.status.success());
     let Alive = Gaps(&Requests);
     assert_eq!(Alive.len(), 3, "{Alive:?}");
@@ -294,19 +310,19 @@ fn ALinkThatConnectsAndDropsBacksOffUntilAFrameArrives() {
 }
 #[test]
 fn ApprovalsAreLabelledByTheDisplayKeyOfTheToolDefinition() {
-    let Output = Scenario("Approval");
-    assert!(
-        Output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&Output.stderr)
-    );
-    let Text = String::from_utf8(Output.stdout).unwrap() + &String::from_utf8_lossy(&Output.stderr);
-    // "Archive" declares the display key of a file write; "Write" declares a
-    // key this client has no text for and is shown by its own name.
-    assert_eq!(
-        Text.matches("Write file · Tool arguments").count(),
-        1,
-        "{Text}"
-    );
-    assert_eq!(Text.matches("Write · Tool arguments").count(), 1, "{Text}");
+    // Without a terminal the watcher exits at the first pending approval.
+    for (Mode, Expected) in [
+        ("Approval", "Write file · Tool arguments"),
+        ("UnknownLabel", "Write · Tool arguments"),
+    ] {
+        let Output = Scenario(Mode);
+        let Text =
+            String::from_utf8(Output.stdout).unwrap() + &String::from_utf8_lossy(&Output.stderr);
+        assert!(Output.status.success(), "{Text}");
+        let Labels: Vec<_> = Text
+            .lines()
+            .filter(|Line| Line.contains("Tool arguments"))
+            .collect();
+        assert_eq!(Labels, [Expected], "{Text}");
+    }
 }

@@ -118,43 +118,6 @@ impl CandidateCommand {
         }
         Ok(())
     }
-    #[cfg(feature = "embedded")]
-    pub(super) async fn Embedded(
-        self,
-        Host: &std::sync::Arc<ArmillaryHost::Host>,
-    ) -> ArmillaryHost::Result<Value> {
-        Ok(match self {
-            Self::List { Session, After } => {
-                json!(
-                    Host.ModelCandidateSelections(LocalOwner, &Session, After)
-                        .await?
-                )
-            }
-            Self::Get { Session, Attempt } => {
-                json!(
-                    Host.ModelCandidateDetail(LocalOwner, &Session, &Attempt)
-                        .await?
-                )
-            }
-            Self::Choose {
-                Session,
-                Attempt,
-                Decision,
-            } => json!(
-                Host.DecideModelCandidate(LocalOwner, &Session, &Attempt, &Decision)
-                    .await?
-            ),
-            Self::Recover {
-                Session,
-                Run,
-                Key,
-                Request,
-            } => json!(
-                Host.RecoverRunCandidates(LocalOwner, &Session, &Run, &Key, &Request)
-                    .await?
-            ),
-        })
-    }
 }
 
 #[cfg(test)]
@@ -165,7 +128,7 @@ mod Tests {
     #[tokio::test]
     async fn RemoteCandidatePathsPreserveCompositeAttemptIds() {
         let Attempt = format!("sampling:{}:1", "A".repeat(64));
-        let Digest = "B".repeat(64);
+        let Digest = "a".repeat(64);
         let Summary = json!({"Sequence":1,"AttemptId":Attempt,"ResultId":"result","ResultDigest":Digest,"Owner":{"Kind":"Run","SessionId":"Session","RunId":"Run"},"Policy":{"Kind":"Manual"},"CandidateId":"choice-1"});
         let Detail = json!({"Selection":Summary,"OutputTokens":10,"Candidates":[{"Id":"choice-1","Index":1,"Blocks":[{"Kind":"Text","Text":"Selected"}]}]});
         let Root = tempfile::tempdir().unwrap();
@@ -180,7 +143,7 @@ mod Tests {
         .unwrap();
         let Encoded = Attempt.replace(':', "%3A");
         let Server = tokio::spawn(async move {
-            for (Method, Suffix, Value) in [("GET", "", Detail), ("POST", "/choose", Summary)] {
+            for (Method, Suffix, Value) in [("GET", "", Detail), ("POST", "/Choose", Summary)] {
                 let (mut Socket, _) = Listener.accept().await.unwrap();
                 let mut Bytes = vec![];
                 loop {

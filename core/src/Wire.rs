@@ -65,8 +65,8 @@ mod Tests {
     use serde_json::json;
     #[test]
     fn RequiredFieldsThatAreAbsentOrMistypedAreProtocolFaults() {
-        let Value = json!({"Id":"a","Count":3,"Cursor":"12","Items":[1],"wrong":7,"word":"x"});
-        assert_eq!(Text(&Value, "Id").unwrap(), "A");
+        let Value = json!({"Id":"a","Count":3,"Cursor":"12","Items":[1],"Wrong":7,"Word":"x"});
+        assert_eq!(Text(&Value, "Id").unwrap(), "a");
         assert_eq!(Number(&Value, "Count").unwrap(), 3);
         assert_eq!(Decimal(&Value, "Cursor").unwrap(), 12);
         assert_eq!(Items(&Value, "Items").unwrap().len(), 1);

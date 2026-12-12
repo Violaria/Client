@@ -4,9 +4,8 @@ use super::Invocation;
 use crate::{
     App::{
         Commands::Module,
-        Observe::{Terminal, Watch, WatchCrons},
+        Observe::{Terminal, Watch},
     },
-    Ports::{Command, InputCommand, SessionCommand},
     Transport::Result,
     Views::Resources as views,
 };
@@ -18,7 +17,6 @@ pub(super) async fn Execute(Invocation: &Invocation<'_>, Module: Module) -> Resu
         Noun,
         Locale,
         SubmissionScope,
-        JsonMode,
         ..
     } = *Invocation;
     match Module {
@@ -66,7 +64,6 @@ pub(super) async fn Execute(Invocation: &Invocation<'_>, Module: Module) -> Resu
                 Invocation.Text("Session")?,
                 SubmissionScope,
                 Locale,
-                JsonMode,
             )
             .await?,
             views::Agents,
@@ -126,31 +123,15 @@ async fn Memory(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
     }
     Ok(None)
 }
-/// A submission accepted by an embedded Host keeps the process observing.
-fn Submits(Invocation: &Invocation<'_>, Verbs: &[&str]) -> bool {
-    Invocation.Client.IsLocal() && Verbs.contains(&Invocation.Command.Verb)
-}
 async fn Cron(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
-    let Invocation {
-        Client,
-        Locale,
-        JsonMode,
-        ..
-    } = *Invocation;
     let Response = crate::Crons::Execute(
-        Client,
+        Invocation.Client,
         Invocation.Noun,
         Invocation.Text("Session")?,
         Invocation.SubmissionScope,
     )
     .await?;
     Invocation.Show(&Response, views::Crons)?;
-    if Submits(Invocation, &["Create", "Retry"]) {
-        let Session = crate::Wire::Text(&Response, "SessionId")?;
-        if crate::Crons::ForegroundWork(Client, Session).await? {
-            WatchCrons(Client, Locale, Session, JsonMode).await?;
-        }
-    }
     Ok(None)
 }
 async fn Input(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
@@ -160,21 +141,13 @@ async fn Input(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
         JsonMode,
         ..
     } = *Invocation;
-    let mut Response = crate::Inputs::Execute(
+    let Response = crate::Inputs::Execute(
         Client,
         Invocation.Noun,
         Invocation.Text("Session")?,
         Invocation.SubmissionScope,
     )
     .await?;
-    if Submits(Invocation, &["Send", "Retry"]) {
-        let Session = crate::Wire::Text(&Response, "SessionId")?.to_owned();
-        Response = AwaitLocalInput(Invocation, &Session, Response).await?;
-        if let Some(Run) = Response["RunId"].as_str() {
-            Watch(Client, Locale, &Session, 0, Some(Run), JsonMode).await?;
-            return Ok(None);
-        }
-    }
     if !JsonMode
         && Response
             .get("Pending")
@@ -184,38 +157,4 @@ async fn Input(Invocation: &Invocation<'_>) -> Result<Option<Value>> {
         return Ok(None);
     }
     Ok(Some(Response))
-}
-/// Follows a queued input on an embedded Host until a Run takes it, the
-/// queue blocks, or the Session stops being active.
-async fn AwaitLocalInput(
-    Invocation: &Invocation<'_>,
-    Session: &str,
-    mut Input: Value,
-) -> Result<Value> {
-    let Client = Invocation.Client;
-    let Id = crate::Wire::Text(&Input, "Id")?.to_owned();
-    while Input["State"] == "Pending" {
-        let Queue = Client
-            .Request(Command::Input(InputCommand::List {
-                Session: Session.into(),
-            }))
-            .await?;
-        if Queue.get("BlockedReason").is_some() {
-            break;
-        }
-        let Snapshot = Client
-            .Request(Command::Session(SessionCommand::Snapshot(Session.into())))
-            .await?;
-        if Snapshot["Session"]["State"] != "Active" {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        Input = Client
-            .Request(Command::Input(InputCommand::Get {
-                Session: Session.into(),
-                Id: Id.clone(),
-            }))
-            .await?;
-    }
-    Ok(Input)
 }

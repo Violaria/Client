@@ -1,7 +1,7 @@
 //! Install the extension offered by the connected Host.
 use super::FolderFault as Fault;
 use crate::Transport::{Failure, Result};
-pub(super) use ArmillaryClient::EditorBridge::Editor;
+pub(super) use ArmillaryClientCore::EditorBridge::Editor;
 /// Installs the extension the Host distributes in the editor that `program` starts.
 pub(super) async fn Install(Server: &str, Program: &str) -> Result<()> {
     let Failed = |Error: String| Failure::New("Project.EditorInstall", Error);
@@ -13,17 +13,7 @@ pub(super) async fn Install(Server: &str, Program: &str) -> Result<()> {
     // The editor tells an extension by the ending of its name.
     let File = Directory.path().join("armillary.vsix");
     Package.persist(&File).map_err(Fault)?;
-    let mut Command = if cfg!(windows) {
-        let mut Command = tokio::process::Command::new("cmd");
-        Command.args(["/C", Program]);
-        Command
-    } else {
-        tokio::process::Command::new(Program)
-    };
-    let Said = Command
-        .arg("--install-extension")
-        .arg(&File)
-        .output()
+    let Said = ArmillaryClientCore::Platform::InstallExtension(Program, &File)
         .await
         .map_err(|Error| Failed(Error.to_string()))?;
     if !Said.status.success() {

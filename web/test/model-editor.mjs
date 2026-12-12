@@ -5,9 +5,7 @@ import { Drafts, Publisher, materialize } from '../src/features/configuration/ed
 import { configurationIssues, specialized, shape, issues } from '../src/features/configuration/schema.ts';
 import { aliasSchema, aliasCatalog, modelDriver } from '../src/features/configuration/model.ts';
 import { Failure, validate } from '../src/protocol.ts';
-const source = JSON.parse(
-  readFileSync(new URL('../../vendor/armillaryRuntime/crates/drivers/catalogs/tabularium.json', import.meta.url)),
-);
+const source = JSON.parse(readFileSync(new URL('./fixtures/tabularium.json', import.meta.url)));
 class Storage {
   values = new Map();
   getItem(k) {

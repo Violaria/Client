@@ -10,7 +10,9 @@ use crate::{
     Present::{Dim, Plain, Role, Span, Text},
     Transport::{Client, Failure, Result},
 };
-use ArmillaryProtocol::{DeviceMembership, DeviceView, TransferMode, TransferState};
+use ArmillaryProtocol::{
+    DeviceDiskKind, DeviceMembership, DeviceView, TransferMode, TransferState,
+};
 use clap::ArgMatches;
 use serde_json::json;
 use std::{io::IsTerminal, path::Path};
@@ -123,7 +125,7 @@ pub(super) async fn Execute(
     }
     if Operation == DeviceOperation::Addresses {
         let (Port, Registered) = Device::Reachable()?;
-        let Interfaces: Vec<String> = ArmillaryClient::DeviceTransfers::Interfaces()
+        let Interfaces: Vec<String> = ArmillaryClientCore::DeviceTransfers::Interfaces()
             .into_iter()
             .map(|Address| Address.to_string())
             .collect();
@@ -279,7 +281,25 @@ pub(super) async fn Execute(
                 if let Some(Capabilities) = &Device.Capabilities {
                     // Hardware as a table: names in one column, amounts in another.
                     let mut Specs: Vec<(String, String)> = vec![];
-                    if let Some(Cpus) = Capabilities.Cpus {
+                    let Processors = Capabilities.Processors.clone().unwrap_or_default();
+                    for (Cpu, Count) in Grouped(&Processors, |Cpu| {
+                        format!("{}\t{:?}\t{:?}", Cpu.Model, Cpu.Cores, Cpu.Threads)
+                    }) {
+                        let Amount = match (Cpu.Cores, Cpu.Threads) {
+                            (Some(Cores), Some(Threads)) => Locale.T(M::DeviceSpecCoresThreads {
+                                Cores: &(Cores * Count).to_string(),
+                                Threads: &(Threads * Count).to_string(),
+                            }),
+                            _ => Capabilities
+                                .Cpus
+                                .map(|Cpus| Locale.T(M::DeviceSpecThreads { Count: Cpus }))
+                                .unwrap_or_default(),
+                        };
+                        Specs.push((Counted(&HardwareName(&Cpu.Model), Count), Amount));
+                    }
+                    if Processors.is_empty()
+                        && let Some(Cpus) = Capabilities.Cpus
+                    {
                         Specs.push((
                             Locale.T(M::DeviceSpecCpu),
                             Locale.T(M::DeviceSpecThreads { Count: Cpus }),
@@ -288,11 +308,44 @@ pub(super) async fn Execute(
                     if let Some(Memory) = Capabilities.MemoryBytes {
                         Specs.push((Locale.T(M::DeviceSpecMemory), Gibibytes(Memory)));
                     }
-                    for Gpu in &Capabilities.Gpus {
-                        let Model = Gpu.Model.trim_start_matches("NVIDIA ");
+                    for (Gpu, Count) in Grouped(&Capabilities.Gpus, |Gpu| {
+                        format!("{}\t{:?}", Gpu.Model, Gpu.MemoryBytes)
+                    }) {
                         Specs.push((
-                            Model.trim_start_matches("GeForce ").to_owned(),
+                            Counted(&HardwareName(&Gpu.Model), Count),
                             Gpu.MemoryBytes.map(Gibibytes).unwrap_or_default(),
+                        ));
+                    }
+                    let Disks = Capabilities.Disks.clone().unwrap_or_default();
+                    for (Disk, Count) in Grouped(&Disks, |Disk| {
+                        format!("{}\t{:?}\t{:?}", Disk.Model, Disk.Bytes, Disk.Kind)
+                    }) {
+                        let Kind = match Disk.Kind {
+                            Some(DeviceDiskKind::Nvme) => "  NVMe",
+                            Some(DeviceDiskKind::Ssd) => "  SSD",
+                            Some(DeviceDiskKind::Hdd) => "  HDD",
+                            Some(DeviceDiskKind::Usb) => "  USB",
+                            None => "",
+                        };
+                        Specs.push((
+                            format!("{}{Kind}", Counted(&Disk.Model, Count)),
+                            Disk.Bytes.map(DiskSize).unwrap_or_default(),
+                        ));
+                    }
+                    for Adapter in Capabilities.Adapters.iter().flatten() {
+                        let Address = Adapter
+                            .Addresses
+                            .iter()
+                            .find(|Address| !Address.contains(':'))
+                            .or(Adapter.Addresses.first())
+                            .map(|Address| format!("  {Address}"))
+                            .unwrap_or_default();
+                        Specs.push((
+                            format!(
+                                "{}{Address}",
+                                Adapter.Model.as_deref().unwrap_or(&Adapter.Name)
+                            ),
+                            Adapter.SpeedMbps.map(LinkSpeed).unwrap_or_default(),
                         ));
                     }
                     let Names = Specs
@@ -446,6 +499,66 @@ fn Size(Bytes: u64) -> String {
 fn Gibibytes(Bytes: u64) -> String {
     format!("{:.0} GiB", Bytes as f64 / 1_073_741_824.0)
 }
+/// A disk's size in decimal units, as disks are sold: 500 GB, 1.92 TB.
+fn DiskSize(Bytes: u64) -> String {
+    if Bytes >= 1_000_000_000_000 {
+        let Text = format!("{:.2}", Bytes as f64 / 1e12);
+        format!("{} TB", Text.trim_end_matches('0').trim_end_matches('.'))
+    } else {
+        format!("{:.0} GB", Bytes as f64 / 1e9)
+    }
+}
+/// A link speed: 100 Mb/s, 1 Gb/s, 2.5 Gb/s.
+fn LinkSpeed(Mbps: u64) -> String {
+    if Mbps >= 1000 {
+        let Text = format!("{:.1}", Mbps as f64 / 1000.0);
+        format!("{} Gb/s", Text.trim_end_matches('0').trim_end_matches('.'))
+    } else {
+        format!("{Mbps} Mb/s")
+    }
+}
+/// A processor or GPU model without trademark signs, clock and the maker's series prefixes.
+fn HardwareName(Model: &str) -> String {
+    let Model = Model.split('@').next().unwrap_or(Model);
+    let Model = ["(R)", "(r)", "(TM)", "(tm)", "(C)"]
+        .iter()
+        .fold(Model.to_owned(), |Model, Sign| Model.replace(Sign, ""));
+    let Model = Model
+        .trim()
+        .trim_start_matches("NVIDIA ")
+        .trim_start_matches("GeForce ");
+    Model
+        .split_whitespace()
+        .filter(|Word| *Word != "CPU")
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+/// A name with how many there are in front when more than one.
+fn Counted(Name: &str, Count: u64) -> String {
+    if Count > 1 {
+        format!("{Count} × {Name}")
+    } else {
+        Name.to_owned()
+    }
+}
+/// Items that are the same, each with how many there are, in the order they first appear.
+fn Grouped<'Items, Item>(
+    Items: &'Items [Item],
+    Key: impl Fn(&Item) -> String,
+) -> Vec<(&'Items Item, u64)> {
+    let mut Groups: Vec<(String, &Item, u64)> = vec![];
+    for Item in Items {
+        let Named = Key(Item);
+        match Groups.iter_mut().find(|(Each, _, _)| *Each == Named) {
+            Some((_, _, Count)) => *Count += 1,
+            None => Groups.push((Named, Item, 1)),
+        }
+    }
+    Groups
+        .into_iter()
+        .map(|(_, Item, Count)| (Item, Count))
+        .collect()
+}
 /// The device a reference names: its ID, its number as `#N`, or its name.
 async fn Named(Client: &Client, Reference: &str) -> Result<DeviceView> {
     let Number = Reference
@@ -523,49 +636,11 @@ fn StartBackground(Server: &str, KeyFile: Option<&Path>) -> Result<()> {
     if Device::Background::Take(Server)?.is_none() {
         return Ok(());
     }
-    let Failed = |Error: std::io::Error| Failure::New("Device.Background", Error.to_string());
     let Program = super::Update::Program()
         .ok_or_else(|| Failure::New("Device.Background", "The place of the program is unknown"))?;
-    let mut Command = std::process::Command::new(Program);
-    Command.args(["--Server", Server]);
-    if let Some(KeyFile) = KeyFile {
-        Command
-            .arg("--KeyFile")
-            .arg(std::path::absolute(KeyFile).map_err(Failed)?);
-    }
-    Command
-        .args(["Device", "Connect", "--Background"])
-        // The folder the interface was started in stays free to be moved or deleted.
-        .current_dir(super::State::StateHome()?)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
-    Detached(Command).map_err(Failed)
+    ArmillaryClientCore::Platform::Background::Start(Program, Server, KeyFile)
 }
-/// Starts a process that the end of this one and of its terminal leaves running.
-#[cfg(windows)]
-fn Detached(mut Command: std::process::Command) -> std::io::Result<()> {
-    use std::os::windows::process::CommandExt;
-    const NewProcessGroup: u32 = 0x0000_0200;
-    const BreakawayFromJob: u32 = 0x0100_0000;
-    const CreateNoWindow: u32 = 0x0800_0000;
-    let Apart = NewProcessGroup | CreateNoWindow;
-    // A terminal may keep its processes in a job that does not let them leave.
-    if Command
-        .creation_flags(Apart | BreakawayFromJob)
-        .spawn()
-        .is_err()
-    {
-        Command.creation_flags(Apart).spawn()?;
-    }
-    Ok(())
-}
-#[cfg(not(windows))]
-fn Detached(mut Command: std::process::Command) -> std::io::Result<()> {
-    use std::os::unix::process::CommandExt;
-    Command.process_group(0).spawn()?;
-    Ok(())
-}
+use ArmillaryClientCore::Platform::Background::Startup;
 /// The background process: keeps this device connected until the operator turns it off.
 /// A newer program or another key is taken over by a process that replaces this one.
 async fn KeepConnected(Client: Client, Server: &str, KeyFile: &Path) -> Result<()> {
@@ -618,74 +693,4 @@ pub(super) fn Consent(Locale: &Locale, Path: &str) -> Result<bool> {
         Device::Allow(Path)?;
     }
     Ok(Allowed)
-}
-fn Ran(Command: &mut std::process::Command) -> Result<()> {
-    let Failed = |Message: String| Failure::New("Device.Startup", Message);
-    let Output = Command
-        .output()
-        .map_err(|Error| Failed(Error.to_string()))?;
-    if Output.status.success() {
-        Ok(())
-    } else {
-        Err(Failed(
-            String::from_utf8_lossy(&Output.stderr).trim().to_owned(),
-        ))
-    }
-}
-/// Starts the connection when the operator signs in to this device.
-#[cfg(windows)]
-fn Startup(On: bool) -> Result<()> {
-    const Key: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
-    let mut Command = std::process::Command::new("reg");
-    if On {
-        let Program = std::env::current_exe()
-            .map_err(|Error| Failure::New("Device.Startup", Error.to_string()))?;
-        // The console host runs it without a window.
-        let Line = format!(
-            "conhost.exe --headless \"{}\" device connect",
-            Program.display()
-        );
-        Command.args([
-            "add",
-            Key,
-            "/v",
-            "Armillary",
-            "/t",
-            "REG_SZ",
-            "/d",
-            &Line,
-            "/f",
-        ]);
-    } else {
-        Command.args(["delete", Key, "/v", "Armillary", "/f"]);
-    }
-    Ran(&mut Command)
-}
-#[cfg(not(windows))]
-fn Startup(On: bool) -> Result<()> {
-    let Failed = |Error: std::io::Error| Failure::New("Device.Startup", Error.to_string());
-    const UnitName: &str = "armillary-device.service";
-    let Directory = super::State::ConfigHome()?
-        .parent()
-        .ok_or_else(|| Failure::New("File.Home", "No configuration directory"))?
-        .join("systemd/user");
-    let Systemctl = || {
-        let mut Command = std::process::Command::new("systemctl");
-        Command.arg("--user");
-        Command
-    };
-    if On {
-        let Program = std::env::current_exe().map_err(Failed)?;
-        std::fs::create_dir_all(&Directory).map_err(Failed)?;
-        let Unit = format!(
-            "[Unit]\nDescription=Armillary device connection\nAfter=network-online.target\n\n[Service]\nExecStart=\"{}\" device connect\nRestart=always\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n",
-            Program.display()
-        );
-        std::fs::write(Directory.join(UnitName), Unit).map_err(Failed)?;
-        Ran(Systemctl().arg("daemon-reload"))?;
-        Ran(Systemctl().args(["enable", "--now", UnitName]))
-    } else {
-        Ran(Systemctl().args(["disable", "--now", UnitName]))?;
-        std::fs::remove_file(Directory.join(UnitName)).map_err(Failed)
-    }
 }

@@ -90,7 +90,7 @@ fn AReportNamesTheStateTheSessionAndTheCommandThatReopensTheInterface() {
             "--agent",
             "armillary",
             "--state",
-            "Blocked",
+            "blocked",
             "--seq",
             "42",
             "--message",
@@ -110,13 +110,13 @@ fn AReportNamesTheStateTheSessionAndTheCommandThatReopensTheInterface() {
     let Idle = Report(State::Idle, None, None);
     assert_eq!(
         ReportArguments("p_7", 43, &Idle, &[])[7..],
-        ["--state", "Idle", "--seq", "43", "--", "armillary"]
+        ["--state", "idle", "--seq", "43", "--", "armillary"]
     );
     // herdr refuses an apostrophe or a control character; such a command is left out.
     for Refused in ["/home/o'neil/host.json", "a\nb"] {
-        let Options = vec!["--local".to_owned(), Refused.to_owned()];
+        let Options = vec!["--key-file".to_owned(), Refused.to_owned()];
         let Arguments = ReportArguments("p_7", 44, &Idle, &Options);
-        assert_eq!(Arguments[7..], ["--state", "Idle", "--seq", "44"]);
+        assert_eq!(Arguments[7..], ["--state", "idle", "--seq", "44"]);
     }
     assert_eq!(
         ReleaseArguments("p_7", 45),
@@ -155,8 +155,8 @@ fn OnlyAChangedStateIsToldWithARisingSequenceAndQuittingReleasesThePane() {
     let Commands = Recorded(&Record);
     let States: Vec<_> = Commands.iter().map(|Command| Command[1].as_str()).collect();
     assert_eq!(States, ["report-agent", "report-agent", "release-agent"]);
-    assert_eq!(Commands[0][7..9], ["--state", "Idle"]);
-    assert_eq!(Commands[1][7..9], ["--state", "Working"]);
+    assert_eq!(Commands[0][7..9], ["--state", "idle"]);
+    assert_eq!(Commands[1][7..9], ["--state", "working"]);
     let Sequence = |Command: &Vec<String>| -> u64 {
         let At = Command.iter().position(|Word| Word == "--seq").unwrap();
         Command[At + 1].parse().unwrap()

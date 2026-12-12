@@ -267,94 +267,11 @@ impl ClientApiCommand {
             .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
         Ok(Value)
     }
-    /// The embedded Host serves its local owner, whose credential is not a
-    /// key; its identity names only that credential.
-    #[cfg(feature = "embedded")]
-    pub(super) async fn Embedded(
-        self,
-        Host: &std::sync::Arc<ArmillaryHost::Host>,
-    ) -> ArmillaryHost::Result<Value> {
-        const Page: u64 = LimitListPage;
-        Ok(match self {
-            Self::Identity => json!({"Credential": {"Kind": "LocalOwner"}}),
-            Self::Principals { After } => json!(Host.Principals(After.as_deref(), Page).await?),
-            Self::Principal(Id) => json!(Host.Principal(&Id).await?),
-            Self::CreatePrincipal(Request) => {
-                json!(Host.CreatePrincipal(LocalOwner, Request).await?)
-            }
-            Self::SetAccess { Principal, Access } => {
-                json!(
-                    Host.SetPrincipalAccess(LocalOwner, &Principal, Access)
-                        .await?
-                )
-            }
-            Self::SetStatus { Principal, Status } => {
-                json!(
-                    Host.SetPrincipalStatus(super::LocalOwner, &Principal, Status)
-                        .await?
-                )
-            }
-            Self::Keys { Principal, After } => {
-                json!(Host.Keys(&Principal, After.as_deref(), Page).await?)
-            }
-            Self::Key { Principal, Key } => json!(Host.Key(&Principal, &Key).await?),
-            Self::CreateKey { Principal, Request } => {
-                json!(Host.CreateKey(LocalOwner, &Principal, Request).await?)
-            }
-            Self::RevokeKey { Principal, Key } => {
-                json!(Host.RevokeKey(super::LocalOwner, &Principal, &Key).await?)
-            }
-            Self::Models { After } => json!(Host.Models(LocalOwner, After.as_deref()).await?),
-            Self::Model(Model) => json!(Host.Model(LocalOwner, &Model).await?),
-            Self::CreateCall {
-                Model,
-                Key,
-                Request,
-            } => json!(
-                Host.CreateModelCall(LocalOwner, &Model, &Key, *Request)
-                    .await?
-            ),
-            Self::PreviewCall { Model, Request } => {
-                json!(Host.PreviewModelCall(LocalOwner, &Model, *Request).await?)
-            }
-            Self::Calls { After } => {
-                json!(Host.ModelCalls(LocalOwner, After.as_deref(), Page).await?)
-            }
-            Self::Call(Call) => json!(Host.ModelCall(LocalOwner, &Call).await?),
-            Self::CancelCall(Call) => json!(Host.CancelModelCall(LocalOwner, &Call).await?),
-            Self::Recipes { After } => json!(Host.Recipes(LocalOwner, After.as_deref()).await?),
-            Self::Recipe(Recipe) => json!(Host.Recipe(LocalOwner, &Recipe).await?),
-            Self::RunRecipe {
-                Recipe,
-                Key,
-                Request,
-            } => json!(Host.RunRecipe(LocalOwner, &Recipe, &Key, *Request).await?),
-            Self::Attention { After } => json!(Host.Attention(LocalOwner, After.as_deref()).await?),
-            Self::MarkSeen { Session, Cursor } => json!(
-                Host.MarkSessionSeen(LocalOwner, &Session, &MarkSeenRequest { Cursor })
-                    .await?
-            ),
-            Self::Worktrees { Workspace } => json!(Host.Worktrees(LocalOwner, &Workspace).await?),
-            Self::RemoveWorktree { Worktree, Request } => {
-                json!(Host.RemoveWorktree(LocalOwner, &Worktree, Request).await?)
-            }
-        })
-    }
 }
 
-enum CallSource {
-    Remote {
-        Response: reqwest::Response,
-        Decoder: Transport::CallDecoder,
-    },
-    #[cfg(feature = "embedded")]
-    Embedded {
-        Host: std::sync::Arc<ArmillaryHost::Host>,
-        Call: String,
-        After: u64,
-        Changed: ArmillaryHost::Subscription,
-        Deltas: Option<tokio::sync::broadcast::Receiver<ModelCallEvent>>,
-    },
+struct CallSource {
+    Response: reqwest::Response,
+    Decoder: Transport::CallDecoder,
 }
 /// The events of one model call: its status events after a sequence and,
 /// while it runs, its live output deltas.
@@ -365,28 +282,9 @@ pub struct CallEvents {
 impl ClientPort {
     pub async fn CallEvents(&self, Call: &str, After: u64) -> Result<CallEvents> {
         Segment(Call)?;
-        let Source = match self {
-            Self::Remote(Remote) => CallSource::Remote {
-                Response: Remote.CallEvents(Call, After).await?,
-                Decoder: Transport::CallDecoder::New(Call),
-            },
-            #[cfg(feature = "embedded")]
-            Self::Embedded(Host) => {
-                // Subscribed before the first read, so an event committed
-                // between a read and the following wait completes that wait.
-                let Changed = Host.SubscribeModelCall(Call).await.map_err(FromHost)?;
-                let Deltas = Host
-                    .ModelCallDeltas(LocalOwner, Call)
-                    .await
-                    .map_err(FromHost)?;
-                CallSource::Embedded {
-                    Host: Host.clone(),
-                    Call: Call.into(),
-                    After,
-                    Changed,
-                    Deltas,
-                }
-            }
+        let Source = CallSource {
+            Response: self.0.CallEvents(Call, After).await?,
+            Decoder: Transport::CallDecoder::New(Call),
         };
         Ok(CallEvents {
             Source,
@@ -401,63 +299,18 @@ impl CallEvents {
             if let Some(Event) = self.Pending.pop_front() {
                 return Ok(Some(Event));
             }
-            match &mut self.Source {
-                CallSource::Remote { Response, Decoder } => {
-                    match super::StreamChunk(Response, StreamIdleLimit).await? {
-                        Some(Bytes) => self.Pending.extend(Decoder.Push(Bytes.as_ref())?),
-                        None => return Ok(None),
-                    }
-                }
-                #[cfg(feature = "embedded")]
-                CallSource::Embedded {
-                    Host,
-                    Call,
-                    After,
-                    Changed,
-                    Deltas,
-                } => {
-                    let Events = Host
-                        .ModelCallEvents(LocalOwner, Call, *After)
-                        .await
-                        .map_err(FromHost)?;
-                    if let Some(Last) = Events.last() {
-                        *After = Last.Sequence.parse().map_err(|_| {
-                            Failure::New("Protocol.Invalid", "Invalid call event sequence")
-                        })?;
-                        self.Pending.extend(Events);
-                        continue;
-                    }
-                    let Delta = async {
-                        match Deltas.as_mut() {
-                            Some(Receiver) => Receiver.recv().await.ok(),
-                            None => std::future::pending().await,
-                        }
-                    };
-                    tokio::select! {
-                        () = Changed.Changed() => {}
-                        Received = Delta => match Received {
-                            Some(Event) => self.Pending.push_back(Event),
-                            // The call stopped running; its terminal event follows.
-                            None => *Deltas = None,
-                        },
-                    }
-                }
+            let CallSource { Response, Decoder } = &mut self.Source;
+            match super::StreamChunk(Response, StreamIdleLimit).await? {
+                Some(Bytes) => self.Pending.extend(Decoder.Push(Bytes.as_ref())?),
+                None => return Ok(None),
             }
         }
     }
 }
 
-enum AttentionSource {
-    Remote {
-        Response: reqwest::Response,
-        Decoder: Transport::AttentionDecoder,
-    },
-    #[cfg(feature = "embedded")]
-    Embedded {
-        Host: std::sync::Arc<ArmillaryHost::Host>,
-        After: u64,
-        Changed: ArmillaryHost::Subscription,
-    },
+struct AttentionSource {
+    Response: reqwest::Response,
+    Decoder: Transport::AttentionDecoder,
 }
 /// The attention events after a sequence, then each new one as it is appended.
 pub struct AttentionEvents {
@@ -466,25 +319,9 @@ pub struct AttentionEvents {
 }
 impl ClientPort {
     pub async fn AttentionEvents(&self, After: u64) -> Result<AttentionEvents> {
-        let Source = match self {
-            Self::Remote(Remote) => AttentionSource::Remote {
-                Response: Remote.AttentionEvents(After).await?,
-                Decoder: Transport::AttentionDecoder::default(),
-            },
-            #[cfg(feature = "embedded")]
-            Self::Embedded(Host) => {
-                // Subscribed before the first read, so an event appended
-                // between a read and the following wait completes that wait.
-                let Changed = Host.SubscribeAttention().await.map_err(FromHost)?;
-                Host.AttentionEvents(LocalOwner, After)
-                    .await
-                    .map_err(FromHost)?;
-                AttentionSource::Embedded {
-                    Host: Host.clone(),
-                    After,
-                    Changed,
-                }
-            }
+        let Source = AttentionSource {
+            Response: self.0.AttentionEvents(After).await?,
+            Decoder: Transport::AttentionDecoder::default(),
         };
         Ok(AttentionEvents {
             Source,
@@ -499,30 +336,10 @@ impl AttentionEvents {
             if let Some(Event) = self.Pending.pop_front() {
                 return Ok(Some(Event));
             }
-            match &mut self.Source {
-                AttentionSource::Remote { Response, Decoder } => {
-                    match super::StreamChunk(Response, StreamIdleLimit).await? {
-                        Some(Bytes) => self.Pending.extend(Decoder.Push(Bytes.as_ref())?),
-                        None => return Ok(None),
-                    }
-                }
-                #[cfg(feature = "embedded")]
-                AttentionSource::Embedded {
-                    Host,
-                    After,
-                    Changed,
-                } => {
-                    let Batch = Host
-                        .AttentionEvents(LocalOwner, *After)
-                        .await
-                        .map_err(FromHost)?;
-                    let Moved = Batch.Through > *After;
-                    *After = Batch.Through;
-                    self.Pending.extend(Batch.Events);
-                    if !Moved {
-                        Changed.Changed().await;
-                    }
-                }
+            let AttentionSource { Response, Decoder } = &mut self.Source;
+            match super::StreamChunk(Response, StreamIdleLimit).await? {
+                Some(Bytes) => self.Pending.extend(Decoder.Push(Bytes.as_ref())?),
+                None => return Ok(None),
             }
         }
     }

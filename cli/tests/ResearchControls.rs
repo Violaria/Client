@@ -18,7 +18,7 @@ fn Fixture(Kind: &str) -> Value {
         .as_array()
         .unwrap()
         .iter()
-        .find(|Item| Item["Valid"] == true && Item["type"] == Kind)
+        .find(|Item| Item["Valid"] == true && Item["Type"] == Kind)
         .unwrap()["Value"]
         .clone()
 }
@@ -33,7 +33,7 @@ fn ResearchCommandsKeepVersionsQuotesAndCurrentSessionInAllLanguages() {
                 .contains(&Locale.T(ArmillaryCli::Messages::Message::ResearchHelp))
         );
         let Action = Research::TerminalAction(
-            "/config publish searchRecipes --file 'settings with spaces.json'",
+            "/config Publish SearchRecipes --File 'settings with spaces.json'",
             Some("s"),
             &Locale,
         )
@@ -43,19 +43,19 @@ fn ResearchCommandsKeepVersionsQuotesAndCurrentSessionInAllLanguages() {
             matches!(Action,Action::PublishConfig{File,..} if File=="settings with spaces.json")
         );
         assert!(
-            matches!(Research::TerminalAction("/research inspect . page",Some("s"),&Locale).unwrap(),Some(Action::Inspect{Session,Id}) if Session=="s"&&Id=="Page")
+            matches!(Research::TerminalAction("/research Inspect . Page",Some("s"),&Locale).unwrap(),Some(Action::Inspect{Session,Id}) if Session=="s"&&Id=="Page")
         );
-        assert!(Research::TerminalAction("/research inspect . page", None, &Locale).is_err());
+        assert!(Research::TerminalAction("/research Inspect . Page", None, &Locale).is_err());
         assert!(
             Research::TerminalAction(
-                "/config publish searchRecipes --file 'broken",
+                "/config Publish SearchRecipes --File 'broken",
                 None,
                 &Locale
             )
             .is_err()
         );
         assert!(
-            Cli.try_get_matches_from(["Research", "Get", "SearchRecipes", "X", "--revision", "0"])
+            Cli.try_get_matches_from(["Research", "Get", "SearchRecipes", "X", "--Revision", "0"])
                 .is_err()
         );
     }
@@ -158,7 +158,7 @@ async fn Server(State: Arc<Mutex<Mock>>) -> (String, tokio::task::JoinHandle<()>
                 let (Status, Value) = if Path == "/Api/V3/Meta" {
                     (
                         200,
-                        json!({"ServerInstanceId":"Host","SupportedProtocols":["2.0"],"Features":["researchProviders","researchCollection"],"Limits":{}}),
+                        json!({"ServerInstanceId":"Host","SupportedProtocols":["3.0"],"Features":["ResearchProviders","ResearchCollection"],"Limits":{}}),
                     )
                 } else if Method == "POST" {
                     Guard.Posts += 1;
@@ -306,61 +306,4 @@ async fn ResearchPublicationRecoversAckWithoutRepublishingAndCollectionReusesIts
     assert_eq!(Guard.Posts, 3);
     assert_eq!(Guard.Requests[1], Guard.Requests[2]);
     Server.abort();
-}
-#[cfg(feature = "embedded")]
-#[tokio::test]
-async fn EmbeddedControlsPublishAndReadNativeSearchConfigurationWithoutNetwork() {
-    let Root = tempfile::tempdir().unwrap();
-    let Host=ArmillaryHost::Host::Open(serde_json::from_value(json!({"DataDir":Root.path().join("data"),"Workspaces":{"work":Root.path()},"researchEgress":{"lan":{"Mode":"direct"}}})).unwrap(), ArmillaryHost::HostExtensions::default()).await.unwrap();
-    let Client = ClientPort::Embedded(Host.clone());
-    let Defs = [
-        (
-            "ResearchScopes",
-            json!({"Id":"local","Revision":1,"PublicWeb":false,"AllowedOrigins":["http://127.0.0.1:9999"],"AllowedPorts":[9999],"EgressRef":"lan","MaxRedirects":2,"TimeoutMs":1000,"MaxWireBytes":4096,"MaxDecodedBytes":8192,"MaxTextBytes":4096}),
-        ),
-        (
-            "SearchInstances",
-            json!({"Id":"engine","Revision":1,"Provider":"searxng","Endpoint":"http://127.0.0.1:9999/search","Scope":{"Id":"local","Revision":1},"MaxConcurrency":2}),
-        ),
-        (
-            "SearchRecipes",
-            json!({"Id":"native","Revision":1,"Instance":{"Id":"engine","Revision":1},"NativeParameters":{"Query":{"Language":"la","engines":"wikipedia","pageno":2}},"AllowedOverrides":["/query/pageno"],"AllowedDomains":[],"BlockedDomains":[],"MaxResults":10}),
-        ),
-    ];
-    for (Kind, Body) in Defs {
-        let File = Root.path().join(format!("{Kind}.json"));
-        std::fs::write(&File, serde_json::to_vec(&Body).unwrap()).unwrap();
-        let View = Research::ExecuteIn(
-            &Client,
-            Action::PublishConfig {
-                Kind: Kind.into(),
-                File: File.to_str().unwrap().into(),
-            },
-            "Host",
-            &Root.path().join("state"),
-        )
-        .await
-        .unwrap();
-        assert_eq!(View.Value, Body);
-        let Read = Research::ExecuteIn(
-            &Client,
-            Action::ReadConfig {
-                Kind: Kind.into(),
-                Id: Body["Id"].as_str().unwrap().into(),
-                Revision: Some(1),
-            },
-            "Host",
-            &Root.path().join("state"),
-        )
-        .await
-        .unwrap();
-        assert_eq!(Read.Value, Body);
-    }
-    assert!(
-        Host.Sessions(&ArmillaryHost::Caller::LocalOwner)
-            .await
-            .unwrap()
-            .is_empty()
-    );
-    Client.Shutdown().await;
 }

@@ -29,12 +29,14 @@ import {
   loadKnowledge,
   noteIndexes,
   refOf,
+  repositories,
   exactOf,
   saveBase,
   saveService,
   type Collection,
   type Knowledge as Loaded,
   type NoteIndex,
+  type Repository,
 } from './client.ts';
 import { confirmAction } from '../../app/Confirm.tsx';
 
@@ -54,24 +56,29 @@ const addresses: Record<string, string> = {
   MediaWiki: 'http://127.0.0.1/api.php',
   Confluence: 'https://example.atlassian.net/wiki',
   Notion: 'https://api.notion.com',
+  GitLab: 'https://gitlab.example.com',
 };
 /** The driver whose services are folders of the Host. */
 const FOLDERS = 'Markdown';
 const FOLDER_EXAMPLE = '/home/user/notes';
 /** The driver whose services have one address. */
 const HOSTED = 'Notion';
+/** The driver whose bases select projects of code. */
+const GITLAB = 'GitLab';
 /** The drivers whose notes the Host indexes itself. */
-const INDEXED: readonly string[] = [FOLDERS, HOSTED];
+const INDEXED: readonly string[] = [FOLDERS, HOSTED, GITLAB];
 /** What to give as the API key of a service. */
 const keyNotes = {
   Elasticsearch: 'knowledgeElasticsearchKey',
   Confluence: 'knowledgeConfluenceKey',
   Notion: 'knowledgeNotionKey',
+  GitLab: 'knowledgeGitLabKey',
 } as const;
 /** What a test of a service found. */
 interface Found {
   collections: Collection[];
   indexes: NoteIndex[];
+  repositories: Repository[];
 }
 /** The parameter that names the parts of a service a base searches, by the service's driver. */
 const scopes: Record<string, string> = {
@@ -134,7 +141,11 @@ export function Knowledge({ api, t, report, changed }: Props & { changed: () => 
     (service: string, result: unknown) =>
       setFound((value) => ({
         ...value,
-        [service]: { collections: collections(result), indexes: noteIndexes(result) },
+        [service]: {
+          collections: collections(result),
+          indexes: noteIndexes(result),
+          repositories: repositories(result),
+        },
       })),
     [],
   );
@@ -210,6 +221,7 @@ export function Knowledge({ api, t, report, changed }: Props & { changed: () => 
           knowledge={knowledge}
           service={service}
           busy={busy}
+          found={found[String(service.Id)]}
           observe={observe}
           change={change}
         />
@@ -333,7 +345,17 @@ interface EditorProps extends Props {
   change: (act: () => Promise<unknown>, next?: Selection | null) => Promise<boolean>;
 }
 
-function ServiceEditor({ api, t, report, knowledge, service, busy, observe, change }: EditorProps) {
+function ServiceEditor({
+  api,
+  t,
+  report,
+  knowledge,
+  service,
+  busy,
+  found,
+  observe,
+  change,
+}: EditorProps & { found: Found | undefined }) {
   const [draft, setDraft] = useState<Data>(service);
   const { label, badge } = instanceName(service);
   const id = String(service.Id);
@@ -424,6 +446,25 @@ function ServiceEditor({ api, t, report, knowledge, service, busy, observe, chan
         />
       </div>
       {driver in keyNotes && <p className="muted">{t(keyNotes[driver as keyof typeof keyNotes])}</p>}
+      {driver === GITLAB && !!found?.repositories.length && (
+        <section className="overview-block">
+          <h3>{t('knowledgeRepositories')}</h3>
+          <ul className="knowledge-repositories">
+            {found.repositories.map((repository) => (
+              <li key={repository.folder}>
+                <span>{repository.folder}</span>
+                <small className="muted">
+                  {t('knowledgeRepository', {
+                    Commit: repository.commit.slice(0, 8) || '—',
+                    Files: String(repository.files),
+                    Skipped: String(repository.skipped),
+                  })}
+                </small>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </section>
   );
 }
@@ -450,6 +491,7 @@ function BaseEditor({
     [failed, setFailed] = useState(false);
   const writable = api.holds('Configuration:Write');
   const scope = scopes[driver];
+  const code = driver === GITLAB;
   async function read() {
     setFailed(false);
     const instance = exactOf(service);
@@ -463,7 +505,7 @@ function BaseEditor({
   const index = base && found?.indexes.find((item) => item.base === base.Id);
   const building = notes && !!base && !!found && !failed && (!index || index.waiting > 0 || index.notes === undefined);
   useEffect(() => {
-    if (scope && writable && (!found || (notes && base))) void read();
+    if ((scope || code) && writable && (!found || (notes && base))) void read();
   }, []);
   // An index being built is looked at again until it is whole.
   useEffect(() => {
@@ -501,6 +543,7 @@ function BaseEditor({
     !nameProblem &&
     filterValid &&
     (driver !== 'RAGFlow' || listOf('Datasets').length > 0) &&
+    (!code || listOf('Projects').length + listOf('Groups').length > 0) &&
     (!notes || draft.Folders === undefined || listOf('Folders').length > 0) &&
     (driver !== 'Elasticsearch' || (!!draft.Index && listOf('TextFields').length > 0));
   const same = !!base && equal(parameters, saved);
@@ -663,6 +706,58 @@ function BaseEditor({
             )
           }
         />
+      )}
+      {code && (
+        <>
+          {(['Projects', 'Groups'] as const).map((key) => (
+            <Choices
+              key={key}
+              t={t}
+              title={t(key === 'Projects' ? 'knowledgeProjects' : 'knowledgeGroups')}
+              busy={!found && !failed}
+              failed={failed}
+              retry={() => void read()}
+              choices={items
+                .filter((item) => (item.kind === 'Group') === (key === 'Groups'))
+                .map((item) => ({ value: item.id, label: item.name || String(item.id) }))}
+              chosen={listOf(key) as string[]}
+              change={(value) => set(key, value.length ? value : undefined)}
+            />
+          ))}
+          <Choices
+            t={t}
+            title={t('knowledgeAlso')}
+            busy={false}
+            failed={false}
+            retry={() => {}}
+            choices={[
+              { value: 'Wiki', label: t('knowledgeWiki') },
+              { value: 'Snippets', label: t('knowledgeSnippets') },
+            ]}
+            chosen={(['Wiki', 'Snippets'] as const).filter((key) => draft[key] === true)}
+            change={(value) => {
+              set('Wiki', value.includes('Wiki') || undefined);
+              set('Snippets', value.includes('Snippets') || undefined);
+            }}
+          />
+          <div className="knowledge-fields">
+            <TextField
+              wide
+              split
+              label={t('knowledgePaths')}
+              note={t('knowledgePathsNote')}
+              value={listOf('Folders').join(', ')}
+              placeholder="Group/Project/src"
+              change={(value) => {
+                const paths = value
+                  .split(/[,，\s]+/)
+                  .map((item) => item.trim().replace(/^\/+|\/+$/g, ''))
+                  .filter(Boolean);
+                set('Folders', paths.length ? paths : undefined);
+              }}
+            />
+          </div>
+        </>
       )}
       {driver === 'Elasticsearch' && (
         <div className="knowledge-fields">

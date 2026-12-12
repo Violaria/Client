@@ -209,8 +209,8 @@ fn Cases() -> Vec<(&'static str, Present, Value, Vec<&'static str>)> {
             |Value, Locale| Skills::Format(Some(Value), Locale),
             SkillSnapshot(),
             vec![
-                "/configSnapshot/skillDefinitions/review/id",
-                "/configSnapshot/skillDefinitions/review/description",
+                "/ConfigSnapshot/SkillDefinitions/review/Id",
+                "/ConfigSnapshot/SkillDefinitions/review/Description",
             ],
         ),
     ]
@@ -284,14 +284,14 @@ fn AQueuedJobShowsWhyItWaitsAndOnlyNamesAJobOfItsOwnSession() {
         let Locale = Locale::New(Language);
         let Line = Effects::JobLine(&WaitingJob(), &Locale).unwrap();
         assert!(
-            Line.contains("Earlier") && Line.contains("2026-12-04 10:05 UTC"),
+            Line.contains("earlier") && Line.contains("2026-12-04 10:05 UTC"),
             "{Line}"
         );
         let mut Other = WaitingJob();
         Other["Admission"] = json!({"WaitingFor":"Workspace","Since":"2026-12-04T10:05:30Z","Holder":"OtherSession"});
         let Line = Effects::JobLine(&Other, &Locale).unwrap();
         assert!(
-            !Line.contains("Earlier") && Line.contains("2026-12-04 10:05 UTC"),
+            !Line.contains("earlier") && Line.contains("2026-12-04 10:05 UTC"),
             "{Line}"
         );
         let Detail = Effects::Job(
@@ -299,7 +299,7 @@ fn AQueuedJobShowsWhyItWaitsAndOnlyNamesAJobOfItsOwnSession() {
             &Locale,
         )
         .unwrap();
-        assert!(Detail.contains("Earlier"), "{Detail}");
+        assert!(Detail.contains("earlier"), "{Detail}");
         assert!(
             !Effects::JobLine(&JobSummary(), &Locale)
                 .unwrap()

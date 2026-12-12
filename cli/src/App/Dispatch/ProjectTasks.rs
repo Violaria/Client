@@ -5,7 +5,7 @@ use crate::{
     Present::{self, Dim, Plain, Text},
     Transport::{Failure, Result},
 };
-use ArmillaryProject::Tasks::{Status, Task, Tasks};
+use ArmillaryClientCore::Project::Tasks::{Status, Task, Tasks};
 use clap::ArgMatches;
 use serde_json::{Value, json};
 

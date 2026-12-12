@@ -11,7 +11,7 @@ import { initial, type Catalog } from '../configuration/schema.ts';
 import { naturalOrder } from '../configuration/roster.ts';
 import { initialConfiguration, operationId, publication, send } from './client.ts';
 import { GatewayForm } from './GatewayForm.tsx';
-import { listAll } from './routing.ts';
+import { listAll, monthlyBudgets } from './routing.ts';
 
 type Reference = { Id: string; Revision: number };
 type Props = { api: Api; t: Translate; report: (error: unknown) => void; instance: Reference };
@@ -83,11 +83,16 @@ const part = (type: string, values: Data): Data => ({
 export function InstancePolicy({ api, t, report, instance }: Props) {
   const [saved, setSaved] = useState<Data | null>(null);
   const [draft, setDraft] = useState<Data | null>(null);
+  const [budgets, setBudgets] = useState<ReturnType<typeof monthlyBudgets>>([]);
   const [quotas, setQuotas] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   async function load() {
     try {
-      const [policies, groups] = await Promise.all([listAll(api, 'InstancePolicies'), listAll(api, 'Quotas')]);
+      const balances: import('@armillary/protocol').GatewayBudgetBalance[] = [];
+      const [policies, groups] = await Promise.all([
+        listAll(api, 'InstancePolicies'),
+        listAll(api, 'Quotas', balances),
+      ]);
       const value = policies.find((item) => belongs(item, instance)) ?? {
         Id: instance.Id,
         Revision: 0,
@@ -96,6 +101,7 @@ export function InstancePolicy({ api, t, report, instance }: Props) {
       };
       setSaved(value);
       setDraft(value);
+      setBudgets(monthlyBudgets(groups, balances));
       setQuotas([...new Set(groups.map((item) => String(item.Id)))].sort(naturalOrder));
     } catch (error) {
       report(error);
@@ -210,6 +216,32 @@ export function InstancePolicy({ api, t, report, instance }: Props) {
           ))}
         </Select>
       </Setting>
+      {budgets
+        .filter((item) => item.group === quota)
+        .map(({ id, zone, currency, balance }) => (
+          <Setting key={id} icon="coin" label={t('gatewayThisMonth', { Name: id, Zone: zone })}>
+            {balance ? (
+              <>
+                {(
+                  [
+                    ['gatewayUsed', balance.Used],
+                    ['gatewayHeld', balance.Held],
+                    ['gatewayRemaining', balance.Remaining],
+                  ] as const
+                ).map(([key, amount]) => (
+                  <span key={key}>
+                    {t(key)}{' '}
+                    <strong>
+                      {amount} {currency}
+                    </strong>
+                  </span>
+                ))}
+              </>
+            ) : (
+              <span>{t('gatewayBalanceUnknown')}</span>
+            )}
+          </Setting>
+        ))}
       {!equal(draft, saved) && (
         <div className="actions">
           <button type="button" className="quiet" disabled={busy} onClick={() => setDraft(saved)}>

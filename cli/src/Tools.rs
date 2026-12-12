@@ -168,23 +168,4 @@ mod Tests {
             );
         }
     }
-    #[cfg(feature = "embedded")]
-    #[tokio::test]
-    async fn EmbeddedHostDefinitionsCarryTheKeysThisClientLabels() {
-        let Directory = tempfile::tempdir().unwrap();
-        let Config = Directory.path().join("host.json");
-        std::fs::write(
-            &Config,
-            json!({"DataDir":Directory.path().join("data"),"Workspaces":{"w":Directory.path()},"readDescription":"Read workspace text."}).to_string(),
-        )
-        .unwrap();
-        let Port = ClientPort::Local(&Config).await.unwrap();
-        let Source = ToolSource::New(&Port);
-        let Catalog = Source.Catalog().await.unwrap();
-        let Locale = Locale::New("en");
-        assert_eq!(Catalog.DisplayKey("Read"), "File.Read");
-        assert_eq!(Catalog.Label("Read", &Locale), Locale.T(M::ToolRead));
-        assert!(!Catalog.PresentsResearch("Read"));
-        Port.Shutdown().await;
-    }
 }

@@ -1,7 +1,7 @@
 use super::*;
 use crate::Messages::Message as M;
 fn Body() -> Value {
-    json!({"Id":"brain","Revision":2,"Instance":{"Id":"local","Revision":7},"ProviderModel":"custom","ContextTokens":8192,"MaxOutputTokens":256,"Capabilities":["Chat"],"Parameters":{"future":{"nil":null,"off":false,"zero":0,"empty":[],"Max":18446744073709551615u64},"a/b":{"~":1}},"Recipe":{"Version":"1","Profile":"Agent","CatalogRevision":"older","Aliases":{"temperature":9},"RequestOptions":{"Headers":{"X-Key":{"SecretRef":"private/key"}},"Query":[{"Name":"mode","Value":{"Value":"a"}},{"Name":"mode","Value":{"Value":"b"}}]}}})
+    json!({"Id":"brain","Revision":2,"Instance":{"Id":"local"},"ProviderModel":"custom","ContextTokens":8192,"MaxOutputTokens":256,"Capabilities":["Chat"],"Parameters":{"future":{"nil":null,"off":false,"zero":0,"empty":[],"Max":18446744073709551615u64},"a/b":{"~":1}},"Recipe":{"Version":"1","Profile":"Agent","CatalogRevision":"older","Aliases":{"temperature":9},"RequestOptions":{"Headers":{"X-Key":{"SecretRef":"private/key"}},"Query":[{"Name":"mode","Value":{"Value":"a"}},{"Name":"mode","Value":{"Value":"b"}}]}}})
 }
 fn Draft() -> Draft {
     Draft {
@@ -15,28 +15,29 @@ fn Draft() -> Draft {
 #[test]
 fn NativeEditsPreserveUnrelatedFieldsAndDistinguishRemoveNullAndArrayOrder() {
     let mut Document = Body();
-    let Future = Document["Parameters"]["Future"].clone();
-    Change(&mut Document, "/parameters/a~1b/~0", Some(Value::Null)).unwrap();
+    let Future = Document["Parameters"]["future"].clone();
+    assert_eq!(Future["Max"], u64::MAX);
+    Change(&mut Document, "/Parameters/a~1b/~0", Some(Value::Null)).unwrap();
     Change(
         &mut Document,
-        "/recipe/requestOptions/query/-",
-        Some(json!({"Name":"mode","Value":{"Value":"c"}})),
+        "/Recipe/RequestOptions/Query/-",
+        Some(json!({"Name":"mode","Value":{"Value":"C"}})),
     )
     .unwrap();
     Change(&mut Document, "/Recipe/RequestOptions/Query/1", None).unwrap();
-    assert_eq!(Document["Parameters"]["Future"], Future);
+    assert_eq!(Document["Parameters"]["future"], Future);
     assert_eq!(
         Document["Recipe"]["RequestOptions"]["Query"][1]["Value"]["Value"],
         "C"
     );
     assert!(Document["Parameters"]["a/b"].get("~").unwrap().is_null());
-    Change(&mut Document, "/parameters/a~1b/~0", None).unwrap();
+    Change(&mut Document, "/Parameters/a~1b/~0", None).unwrap();
     assert!(Document["Parameters"]["a/b"].get("~").is_none());
     for Pointer in [
         "/Id",
         "/Revision",
-        "/parameters/missing/nested",
-        "/parameters/a~2b",
+        "/Parameters/missing/nested",
+        "/Parameters/a~2b",
         "/Recipe/RequestOptions/Query/01",
         "/Recipe/RequestOptions/Query/9",
     ] {
@@ -79,7 +80,9 @@ fn TrilingualCliAndTerminalKeepJsonSpacesAndExplicitVersion() {
     for Language in ["en", "zh-Hans", "la"] {
         let Locale = Locale::New(Language);
         let Action = Terminal(
-            "/draft set /parameters {\"Text\":\"salve mundi 世界\",\"Unknown\":[false,null,0]}",
+            &crate::App::Spelling::Slash(
+                "/draft set /Parameters {\"Text\":\"salve mundi 世界\",\"Unknown\":[false,null,0]}",
+            ),
             &Locale,
         )
         .unwrap();
@@ -87,7 +90,7 @@ fn TrilingualCliAndTerminalKeepJsonSpacesAndExplicitVersion() {
             matches!(Action,Action::Draft(DraftAction::Set{Value,..}) if Value["Text"]=="salve mundi 世界"&&Value["Unknown"]==json!([false,null,0]))
         );
         assert!(
-            matches!(Terminal("/draft import bindings --file /tmp/path with spaces.json",&Locale).unwrap(),Action::Draft(DraftAction::Import{File,..}) if File=="/tmp/path with spaces.json")
+            matches!(Terminal(&crate::App::Spelling::Slash("/draft import bindings --file /tmp/path with spaces.json"),&Locale).unwrap(),Action::Draft(DraftAction::Import{File,..}) if File=="/tmp/path with spaces.json")
         );
         assert!(
             Cli(&Locale)
@@ -120,7 +123,7 @@ fn RecoversPendingPublicationFromLegacyRecord() {
     let Path = std::fs::read_dir(Directory.path())
         .unwrap()
         .map(|Entry| Entry.unwrap().path())
-        .find(|Path| Path.extension().is_some_and(|Ext| Ext == "Json"))
+        .find(|Path| Path.extension().is_some_and(|Ext| Ext == "json"))
         .unwrap();
     let Body = Body();
     let Legacy = json!({"Version":1, "Scope":Scope, "Draft":{
@@ -135,8 +138,8 @@ fn RecoversPendingPublicationFromLegacyRecord() {
     drop(Storage);
     let mut Saved: Value = serde_json::from_slice(&std::fs::read(&Path).unwrap()).unwrap();
     assert_eq!(Saved["Draft"]["Body"], Body);
-    assert!(Saved.get("Draft").is_none());
-    Saved["Draft"]["Pending"] = json!(false);
+    assert!(Saved.get("draft").is_none());
+    Saved["Draft"]["pending"] = json!(false);
     let Ambiguous = Saved.to_string();
     std::fs::write(&Path, &Ambiguous).unwrap();
     assert!(Store::Open(Directory.path(), Scope).is_err());

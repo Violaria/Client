@@ -3,7 +3,7 @@ use super::*;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::File,
     io::Read,
     path::{Path, PathBuf},
 };
@@ -51,20 +51,10 @@ fn Storage(_: impl std::fmt::Display) -> Failure {
 }
 impl Store {
     pub fn Open(Directory: &Path, Scope: &str) -> Result<Self> {
-        fs::create_dir_all(Directory).map_err(Storage)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(Directory, fs::Permissions::from_mode(0o700)).map_err(Storage)?;
-        }
+        ArmillaryClientCore::Platform::PrivateDirectory(Directory).map_err(Storage)?;
         let Name = format!("{:x}", Sha256::digest(Scope));
-        let mut Options = OpenOptions::new();
-        Options.read(true).write(true).create(true).truncate(false);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            Options.mode(0o600);
-        }
+        let mut Options = ArmillaryClientCore::Platform::PrivateFile();
+        Options.read(true).create(true).truncate(false);
         let Lock = Options
             .open(Directory.join(format!("{Name}.lock")))
             .map_err(Storage)?;

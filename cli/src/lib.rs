@@ -6,10 +6,10 @@ pub mod Candidates;
 pub mod Canvas;
 pub mod CompactionWindow;
 pub mod Composition;
-pub(crate) use ArmillaryClient::Device;
+pub(crate) use ArmillaryClientCore::Device;
 pub mod Context;
 pub mod Crons;
-pub use ArmillaryClient::Durable;
+pub use ArmillaryClientCore::Durable;
 pub mod Effects;
 pub mod Gateway;
 pub mod Hooks;
@@ -19,10 +19,10 @@ pub mod Messages;
 pub mod ModelEditor;
 pub mod Output;
 pub mod PermissionRules;
-pub use ArmillaryClient::Ports;
+pub use ArmillaryClientCore::Ports;
 pub mod Present;
-use ArmillaryClient::PromptLanguages;
-pub use ArmillaryClient::Registry;
+use ArmillaryClientCore::PromptLanguages;
+pub use ArmillaryClientCore::Registry;
 pub mod Research;
 pub mod Skills;
 pub mod Sky;
@@ -32,9 +32,9 @@ pub mod TerminalJob;
 pub mod Tools;
 pub mod Transcript;
 pub mod UsageStatistics;
-pub use ArmillaryClient::Transport;
+pub use ArmillaryClientCore::Transport;
 pub mod Views;
-pub use ArmillaryClient::Wire;
+pub use ArmillaryClientCore::Wire;
 use ArmillaryProtocol::FaultClass;
 use Messages::Message;
 use Registry::{DefaultLanguagePosition, Languages};
@@ -49,7 +49,7 @@ pub struct Locale {
 /// The messages of the language at `Position`.
 fn Bundle(Position: usize) -> FluentBundle<FluentResource> {
     let Resource =
-        FluentResource::try_new(ArmillaryClient::Languages::Catalogs[Position].to_string())
+        FluentResource::try_new(ArmillaryClientCore::Languages::Catalogs[Position].to_string())
             .expect("Checked Fluent resource");
     let mut Bundle = FluentBundle::new(vec![Languages[Position].parse().expect("Checked locale")]);
     Bundle.set_use_isolating(false);
@@ -167,7 +167,6 @@ impl Locale {
 type FaultText = for<'a> fn(&'a str) -> Message<'a>;
 /// Codes whose text says more than the text of their domain.
 const CodeText: &[(&str, FaultText)] = &[
-    ("Argument.LocalDetach", |_| Message::LocalDetachError),
     ("Session.NotFound", |_| Message::SessionNotFound),
     ("Execution.NotFound", |_| Message::DeviceProgramMissingError),
     ("Instance.Ambiguous", |_| Message::InstanceAmbiguous),
@@ -208,14 +207,9 @@ const CodeText: &[(&str, FaultText)] = &[
     ("RecipeEditor.Catalog", |_| {
         Message::RecipeEditorCatalogError
     }),
-    ("Approval.LocalInteractiveRequired", |_| {
-        Message::LocalApprovalError
-    }),
+    ("Approval.Stale", |_| Message::TuiNoApproval),
     ("Approval.PreviewMismatch", |_| {
         Message::ApprovalPreviewError
-    }),
-    ("Candidate.LocalInteractiveRequired", |_| {
-        Message::CandidateLocalInteractive
     }),
     ("Client.Check", |_| Message::ClientCheckError),
     ("Client.UpdateAbsent", |_| Message::UpdateAbsentError),
@@ -417,10 +411,10 @@ pub fn FormatDate(Value: &str) -> Result<String, String> {
     ))
 }
 
-pub mod SessionLabels;
+pub use ArmillaryClientOrchestration::SessionLabels;
 pub mod Triggers;
 mod Waits;
-pub mod Workbench;
+pub use ArmillaryClientOrchestration::Workbench;
 pub mod Worktrees;
 
 #[cfg(test)]
@@ -452,7 +446,7 @@ mod ErrorText {
                 Locale.T(Message::SessionError)
             );
             assert_eq!(Text("Artifact.Corrupt"), Locale.T(Message::StorageError));
-            assert_eq!(Text("storage.db"), Locale.T(Message::StorageError));
+            assert_eq!(Text("Storage.Db"), Locale.T(Message::StorageError));
             assert_eq!(Text("Auth.Required"), Locale.T(Message::AuthError));
             assert_eq!(Text("Config.Intervals"), Locale.T(Message::ConfigError));
             assert_eq!(Text("Agent.Busy"), Locale.T(Message::AgentError));
@@ -569,7 +563,7 @@ mod ErrorText {
     #[test]
     fn EveryRegistryLanguageHasItsCatalogAndEnvironmentLocalesSelectIt() {
         for (Index, Language) in Languages.iter().enumerate() {
-            assert!(!ArmillaryClient::Languages::Catalogs[Index].is_empty());
+            assert!(!ArmillaryClientCore::Languages::Catalogs[Index].is_empty());
             assert_eq!(Locale::New(Language).Language, *Language);
             assert_eq!(Normalize(&Language.to_uppercase()), *Language);
         }

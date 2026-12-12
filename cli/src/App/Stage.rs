@@ -477,7 +477,7 @@ mod Tests {
         let Listed = Listed(&Settings, Time::default());
         assert_eq!(
             Listed["Now"],
-            json!({"Hours": "night", "Festival": null, "Festivals": []})
+            json!({"Hours": "Night", "Festival": null, "Festivals": []})
         );
         let Rainbow = &Listed["Elements"][Element::Rainbow as usize];
         assert_eq!(

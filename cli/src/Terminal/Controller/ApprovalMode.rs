@@ -5,16 +5,21 @@
 //! Workspace's permissions stay the same.
 use super::Actions::Handled;
 use super::*;
-use ArmillaryProtocol::{
-    ApprovalMode, ApprovalModeUpdate, SessionMessageMode, SessionMessagesUpdate,
-};
+use ArmillaryProtocol::{ApprovalMode, SessionMessageMode};
 
+use ArmillaryClientOrchestration::Settings as Shared;
 impl App {
     /// The approval mode of the Session shown.
     pub(crate) fn ApprovalMode(&self) -> ApprovalMode {
-        self.Snapshot()
-            .and_then(|Snapshot| {
-                crate::Wire::Decode(&Snapshot["Session"]["ApprovalMode"]["Mode"]).ok()
+        self.Conversation()
+            .ok()
+            .and_then(|State| {
+                State
+                    .Model()
+                    .Session
+                    .ApprovalMode
+                    .as_ref()
+                    .map(|View| View.Mode.clone())
             })
             .unwrap_or(ApprovalMode::Ask)
     }
@@ -22,10 +27,7 @@ impl App {
     pub(super) fn SetApprovalMode(&mut self, Session: String, Mode: ApprovalMode) {
         self.Spawn(
             Request::ApprovalMode(Session.clone(), Mode.clone()),
-            Command::Session(SessionCommand::SetApprovalMode {
-                Session,
-                Update: ApprovalModeUpdate { Mode },
-            }),
+            Shared::SetMode(Session, Mode),
         );
     }
     /// Shift+Tab: asking, automatic, approving all, planning.
@@ -33,25 +35,14 @@ impl App {
         let Some(Session) = self.Session.clone() else {
             return;
         };
-        let Mode = match self.ApprovalMode() {
-            ApprovalMode::Ask => ApprovalMode::Auto,
-            ApprovalMode::Auto => ApprovalMode::ApproveAll,
-            ApprovalMode::ApproveAll => ApprovalMode::Plan,
-            ApprovalMode::Plan => ApprovalMode::Ask,
-        };
+        let Mode = Shared::NextMode(self.ApprovalMode());
         self.SetApprovalMode(Session, Mode);
     }
     /// `/approve auto`, `/approve all` and `/approve ask`; `/approve` alone shows the usage.
-    pub(super) fn ApproveCommand(&mut self, Words: &[&str]) -> Result<Handled> {
-        let Mode = match Words {
-            ["All"] => ApprovalMode::ApproveAll,
-            ["Auto"] => ApprovalMode::Auto,
-            ["Ask"] => ApprovalMode::Ask,
-            ["Plan"] => ApprovalMode::Plan,
-            _ => {
-                self.Notice = self.Locale.T(M::ApprovalModeHelp);
-                return Ok(Handled::Keep);
-            }
+    pub(super) fn ApproveCommand(&mut self, Mode: Option<ApprovalMode>) -> Result<Handled> {
+        let Some(Mode) = Mode else {
+            self.Notice = self.Locale.T(M::ApprovalModeHelp);
+            return Ok(Handled::Keep);
         };
         let Session = self.SelectedSession()?;
         self.SetApprovalMode(Session, Mode);
@@ -59,23 +50,15 @@ impl App {
     }
     /// `/messages wake`, `/messages hold` and `/messages off`: what the
     /// Session does with messages from other Sessions.
-    pub(super) fn MessagesCommand(&mut self, Words: &[&str]) -> Result<Handled> {
-        let Mode = match Words {
-            ["Wake"] => SessionMessageMode::Wake,
-            ["Hold"] => SessionMessageMode::Hold,
-            ["Off"] => SessionMessageMode::Off,
-            _ => {
-                self.Notice = self.Locale.T(M::SessionMessagesHelp);
-                return Ok(Handled::Keep);
-            }
+    pub(super) fn MessagesCommand(&mut self, Mode: Option<SessionMessageMode>) -> Result<Handled> {
+        let Some(Mode) = Mode else {
+            self.Notice = self.Locale.T(M::SessionMessagesHelp);
+            return Ok(Handled::Keep);
         };
         let Session = self.SelectedSession()?;
         self.Spawn(
             Request::Messages(Session.clone(), Mode.clone()),
-            Command::Session(SessionCommand::SetMessages {
-                Session,
-                Update: SessionMessagesUpdate { Mode },
-            }),
+            Shared::SetMessages(Session, Mode),
         );
         Ok(Handled::Clear)
     }
