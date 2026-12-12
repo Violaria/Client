@@ -163,7 +163,7 @@ pub fn Preview(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
     )))
 }
 /// The preview a receipt carries; every receipt kind requires one of its own kind.
-/// A command that a computer runs as its operator.
+/// A command that a device runs as its operator.
 fn HostCommand(Command: &Value, Locale: &Locale) -> Result<String> {
     let mut Line = vec![Text(Command, "Program")?.to_owned()];
     for Argument in Command["Arguments"].as_array().into_iter().flatten() {

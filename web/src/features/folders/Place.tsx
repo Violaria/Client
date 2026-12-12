@@ -2,7 +2,7 @@ import type { Folder } from '@armillary/protocol';
 import { Icon } from '../../app/Menu.tsx';
 import type { Translate } from '../../l10n.ts';
 
-/** Where Sessions work, on two lines: the computer and whether it is connected, then the folder's path. */
+/** Where Sessions work, on two lines: the device and whether it is connected, then the folder's path. */
 export function Place({
   folder,
   workspace,
@@ -17,16 +17,16 @@ export function Place({
 }) {
   return (
     <span className="place">
-      <Icon name={folder ? 'computer' : 'server'} />
+      <Icon name={folder ? 'device' : 'server'} />
       <span className="place-text">
         <strong>
-          {folder?.Computer ?? t('hostWorkspace')}
+          {folder?.Device ?? t('hostWorkspace')}
           {folder && online !== undefined && (
             <i
               className={`state-dot ${online ? 'good' : ''}`}
               role="img"
-              aria-label={t(online ? 'computerOnline' : 'computerOffline')}
-              title={t(online ? 'computerOnline' : 'computerOffline')}
+              aria-label={t(online ? 'deviceOnline' : 'deviceOffline')}
+              title={t(online ? 'deviceOnline' : 'deviceOffline')}
             />
           )}
         </strong>

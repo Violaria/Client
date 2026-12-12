@@ -104,9 +104,9 @@ pub struct Opening<'a> {
     pub Session: Option<&'a str>,
     /// The Session selected last on this Host.
     pub Last: Option<&'a str>,
-    /// The folder of this computer the interface was started in.
+    /// The folder of this device the interface was started in.
     pub Folder: Option<ArmillaryProtocol::Folder>,
-    /// Whether this computer is connected to the Host.
+    /// Whether this device is connected to the Host.
     pub Connection: Option<tokio::sync::watch::Receiver<bool>>,
     /// The options the client was started with, which a command reopening the interface repeats.
     pub Options: Vec<String>,

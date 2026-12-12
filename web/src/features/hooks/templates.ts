@@ -77,7 +77,7 @@ if hook["Result"]["IsError"]:
 if hook.get("Workspace"):
     text = pathlib.Path(hook["Workspace"], path).read_text(errors="replace")
 else:
-    # The folder is on another computer: only a whole file can be checked.
+    # The folder is on another device: only a whole file can be checked.
     text = call.get("Content")
 if text is None:
     sys.exit()

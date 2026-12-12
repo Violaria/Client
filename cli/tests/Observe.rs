@@ -159,7 +159,7 @@ fn TimedScenario(Mode: &str) -> (std::process::Output, Vec<Instant>) {
             );
         }
     });
-    let Output = std::process::Command::new(TestExecutable::Cli())
+    let Output = TestExecutable::Command()
         .args([
             "--server",
             &Url,

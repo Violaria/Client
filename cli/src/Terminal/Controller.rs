@@ -352,7 +352,7 @@ pub(crate) struct App {
     pub LastSession: Option<String>,
     /// The address of the Host's web console, which links to pictures begin with.
     pub Web: Option<String>,
-    /// The folder of this computer the interface was started in.
+    /// The folder of this device the interface was started in.
     pub Folder: Option<ArmillaryProtocol::Folder>,
     pub(super) Connection: Option<tokio::sync::watch::Receiver<bool>>,
     /// The message that waits for the Session being created for it.
@@ -549,7 +549,7 @@ impl App {
         let Here = self
             .Folder
             .as_ref()
-            .is_some_and(|Folder| Place["Folder"]["ComputerId"] == Folder.ComputerId);
+            .is_some_and(|Folder| Place["Folder"]["DeviceId"] == Folder.DeviceId);
         match &self.Connection {
             Some(Connection) if Here => !*Connection.borrow(),
             _ => Place["Online"] != true,

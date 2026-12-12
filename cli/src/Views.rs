@@ -115,12 +115,12 @@ pub fn Sessions(Locale: &Locale, List: &Value, Limit: Option<usize>) -> Result<T
         Limit,
     ))
 }
-/// Where a Session works: a folder of a computer, or a workspace of the Host.
+/// Where a Session works: a folder of a device, or a workspace of the Host.
 pub(crate) fn Place(Session: &Value) -> Result<String> {
     Ok(match Session.get("Folder") {
         Some(Place) => {
             let Folder = &Place["Folder"];
-            format!("{} · {}", Text(Folder, "Computer")?, Text(Folder, "Path")?)
+            format!("{} · {}", Text(Folder, "Device")?, Text(Folder, "Path")?)
         }
         None => Text(Session, "WorkspaceId")?.to_owned(),
     })

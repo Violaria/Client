@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { platformName, renameProblem, shownOrder } from '../src/features/devices/names.ts';
+
+const devices = [
+  { Id: 'a', Name: 'LILIES', Online: false },
+  { Id: 'b', Name: 'DESKTOP', Online: true },
+  { Id: 'c', Name: 'DESKTOP-2', Online: false },
+];
+
+test('a device takes a name that no other device of the principal has', () => {
+  assert.equal(renameProblem(devices, 'a', '书房'), undefined);
+  assert.equal(renameProblem(devices, 'a', '  书房 '), undefined);
+  assert.equal(renameProblem(devices, 'a', 'DESKTOP'), 'taken');
+  assert.equal(renameProblem(devices, 'a', ' DESKTOP-2 '), 'taken');
+  // Names are compared exactly, as the Host compares them.
+  assert.equal(renameProblem(devices, 'a', 'desktop'), undefined);
+});
+
+test('an empty or unchanged name renames nothing', () => {
+  assert.equal(renameProblem(devices, 'a', ''), 'empty');
+  assert.equal(renameProblem(devices, 'a', '   '), 'empty');
+  assert.equal(renameProblem(devices, 'a', 'LILIES'), 'unchanged');
+  assert.equal(renameProblem(devices, 'a', ' LILIES '), 'unchanged');
+});
+
+test('platforms are spelled as their makers spell them', () => {
+  assert.equal(platformName('Macos'), 'macOS');
+  assert.equal(platformName('Windows'), 'Windows');
+  assert.equal(platformName('Linux'), 'Linux');
+});
+
+test('connected devices come first, each part in the order the Host gave', () => {
+  assert.deepEqual(
+    shownOrder(devices).map((device) => device.Id),
+    ['b', 'a', 'c'],
+  );
+});

@@ -174,7 +174,7 @@ fn TranscriptWindowIsBoundedForLargeHistoryAndControlSequences() {
 #[test]
 fn RedirectedTuiFailsBeforeOpeningLocalHostAndWithoutEscapeCodes() {
     for Language in ["en", "zh-Hans", "la"] {
-        let Output = std::process::Command::new(TestExecutable::Cli())
+        let Output = TestExecutable::Command()
             .args([
                 "--lang",
                 Language,

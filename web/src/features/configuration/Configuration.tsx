@@ -560,12 +560,17 @@ export function Configuration({
     <main className="configuration">
       <Sidebar
         t={t}
-        title={t(backends ? 'gatewayBackends' : research ? 'researchTitle' : 'configuration')}
-        add={{
-          label: family ? t('recipeNewFamily') : backends ? t('instanceNew') : t('configNew'),
-          disabled: !c.store,
-          select: () => (family ? setCreating('') : c.kind === 'Instances' ? newInstance() : edit(() => c.create())),
-        }}
+        title={backends ? undefined : t(research ? 'researchTitle' : 'configuration')}
+        add={
+          backends
+            ? undefined
+            : {
+                label: family ? t('recipeNewFamily') : t('configNew'),
+                disabled: !c.store,
+                select: () =>
+                  family ? setCreating('') : c.kind === 'Instances' ? newInstance() : edit(() => c.create()),
+              }
+        }
         picker={
           backends ? undefined : (
             <Select aria-label={t('kind')} value={shownKind} onChange={(e) => selectKind(e.target.value as Kind)}>

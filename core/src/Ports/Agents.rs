@@ -2,10 +2,7 @@ use super::*;
 use ArmillaryProtocol::*;
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(
-    tag = "Operation",
-    deny_unknown_fields
-)]
+#[serde(tag = "Operation", deny_unknown_fields)]
 pub enum AgentMutation {
     Start {
         Request: AgentStartRequest,

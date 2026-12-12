@@ -11,6 +11,7 @@ import { Knowledge } from '../features/knowledge/Knowledge.tsx';
 import { RunResolutionView } from '../features/permissions/RunResolution.tsx';
 import { grants } from '../features/permissions/client.ts';
 import { Hooks } from '../features/hooks/Hooks.tsx';
+import { Devices } from '../features/devices/Devices.tsx';
 import { Mcp } from '../features/mcp/Mcp.tsx';
 import { Stage } from '../features/stage/Stage.tsx';
 import { Gateway, InstanceStatus } from '../features/gateway/Gateway.tsx';
@@ -700,6 +701,8 @@ function Page({ api, app, editors }: Part & { editors: Editors }) {
     <Access api={api} t={t} report={report} />
   ) : page === 'mcp' ? (
     <Mcp api={api} t={t} report={report} />
+  ) : page === 'devices' ? (
+    <Devices api={api} t={t} report={report} changed={refresh} />
   ) : page === 'hooks' ? (
     <Hooks api={api} t={t} report={report} workspaces={workspaces} folders={app.folders} />
   ) : page === 'permissions' ? (

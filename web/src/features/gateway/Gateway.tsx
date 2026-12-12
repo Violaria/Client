@@ -484,7 +484,6 @@ function Access({ api, t, report, changed }: Props & { changed: () => Promise<vo
     <div className="configuration gateway-config">
       <Sidebar
         t={t}
-        title={t('gatewayAccess')}
         rows={accessKinds.map((kind) => ({
           key: kind,
           label: t(labels[kind] ?? 'configuration'),

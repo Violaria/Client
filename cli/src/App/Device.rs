@@ -1,10 +1,10 @@
-//! The commands of this computer as a place Sessions work in.
+//! The commands of this device as a place Sessions work in.
 use super::{
-    Commands::ComputerOperation,
+    Commands::DeviceOperation,
     State::{Settings, UpdateSettings},
 };
 use crate::{
-    Computer, Locale,
+    Device, Locale,
     Messages::Message as M,
     Output,
     Present::{Dim, Plain, Role, Span, Text},
@@ -15,7 +15,7 @@ use serde_json::json;
 use std::{io::IsTerminal, path::Path};
 
 pub(super) async fn Execute(
-    Operation: ComputerOperation,
+    Operation: DeviceOperation,
     Arguments: &ArgMatches,
     Locale: &Locale,
     Server: &str,
@@ -23,55 +23,55 @@ pub(super) async fn Execute(
     Settings: &mut Settings,
     JsonMode: bool,
 ) -> Result<()> {
-    if Operation == ComputerOperation::Background {
+    if Operation == DeviceOperation::Background {
         let On = super::Arguments::Value(Arguments, "State")? == "On";
         UpdateSettings(Settings, |Fresh| Fresh.BackgroundConnection = Some(On))?;
         if On {
             StartBackground(Server, Some(KeyFile))?;
         }
         Output::Line(Locale.T(if On {
-            M::ComputerBackgroundOn
+            M::DeviceBackgroundOn
         } else {
-            M::ComputerBackgroundOff
+            M::DeviceBackgroundOff
         }));
         return Ok(());
     }
-    if Operation == ComputerOperation::Startup {
+    if Operation == DeviceOperation::Startup {
         let On = super::Arguments::Value(Arguments, "State")? == "On";
         Startup(On)?;
         Output::Line(Locale.T(if On {
-            M::ComputerStartupOn
+            M::DeviceStartupOn
         } else {
-            M::ComputerStartupOff
+            M::DeviceStartupOff
         }));
         return Ok(());
     }
     let Client = Client::New(Server, KeyFile).await?;
     match Operation {
-        ComputerOperation::Connect if Arguments.get_flag("Background") => {
+        DeviceOperation::Connect if Arguments.get_flag("Background") => {
             KeepConnected(Client, Server, KeyFile).await
         }
-        ComputerOperation::Connect => Connect(Client, Locale, Server).await,
-        ComputerOperation::List => {
-            let List = Computer::ListComputers(&Client).await?;
+        DeviceOperation::Connect => Connect(Client, Locale, Server).await,
+        DeviceOperation::List => {
+            let List = Device::ListDevices(&Client).await?;
             if JsonMode {
                 Output::Line(json!(List));
                 return Ok(());
             }
             let mut Text = Text::default();
-            for Computer in &List.Items {
-                let (State, Role) = if Computer.Online {
-                    (M::ComputerOnline, Role::Good)
+            for Device in &List.Items {
+                let (State, Role) = if Device.Online {
+                    (M::DeviceOnline, Role::Good)
                 } else {
-                    (M::ComputerOffline, Role::Dim)
+                    (M::DeviceOffline, Role::Dim)
                 };
                 Text.Row(vec![
-                    Span(&Computer.Name, Role::Strong),
+                    Span(&Device.Name, Role::Strong),
                     Plain("  "),
                     Span(Locale.T(State), Role),
-                    Dim(format!("  {}", Computer.Id)),
+                    Dim(format!("  {}", Device.Id)),
                 ]);
-                for Folder in &Computer.Folders {
+                for Folder in &Device.Folders {
                     Text.Row(vec![Plain(format!("  {}", Folder.Path))]);
                 }
             }
@@ -81,32 +81,42 @@ pub(super) async fn Execute(
             Output::Show(&Text);
             Ok(())
         }
-        ComputerOperation::Forget => {
-            let Id = super::Arguments::Value(Arguments, "Computer")?;
-            let List = Computer::ListComputers(&Client).await?;
+        DeviceOperation::Rename => {
+            let Name = super::Arguments::Value(Arguments, "Name")?;
+            let View = Device::Rename(&Client, &Name).await?;
+            if JsonMode {
+                Output::Line(json!(View));
+            } else {
+                Output::Line(Locale.T(M::DeviceRenamed { Name: &View.Name }));
+            }
+            Ok(())
+        }
+        DeviceOperation::Forget => {
+            let Id = super::Arguments::Value(Arguments, "Device")?;
+            let List = Device::ListDevices(&Client).await?;
             let Found = List
                 .Items
                 .iter()
-                .find(|Computer| Computer.Id == Id || Computer.Name == Id)
-                .ok_or_else(|| Failure::New("Computer.NotFound", Id))?;
-            Computer::Forget(&Client, &Found.Id).await?;
-            Output::Line(Locale.T(M::ComputerForgotten { Name: &Found.Name }));
+                .find(|Device| Device.Id == Id || Device.Name == Id)
+                .ok_or_else(|| Failure::New("Device.NotFound", Id))?;
+            Device::Forget(&Client, &Found.Id).await?;
+            Output::Line(Locale.T(M::DeviceForgotten { Name: &Found.Name }));
             Ok(())
         }
-        ComputerOperation::Startup | ComputerOperation::Background => Ok(()),
+        DeviceOperation::Startup | DeviceOperation::Background => Ok(()),
     }
 }
-/// Keeps this computer connected until the process ends.
+/// Keeps this device connected until the process ends.
 async fn Connect(Client: Client, Locale: &Locale, Server: &str) -> Result<()> {
     // This process is the background one for as long as it runs, when there is none.
-    let _Background = Computer::Background::Take(Server)?;
-    let mut Connection = Computer::Connect(Client, Server, false)?;
+    let _Background = Device::Background::Take(Server)?;
+    let mut Connection = Device::Connect(Client, Server, false)?;
     loop {
         let Online = *Connection.Online.borrow_and_update();
         Output::Notice(Locale.T(if Online {
-            M::ComputerConnected { Server }
+            M::DeviceConnected { Server }
         } else {
-            M::ComputerConnecting { Server }
+            M::DeviceConnecting { Server }
         }));
         tokio::select! {
             Changed = Connection.Online.changed() => {
@@ -123,35 +133,34 @@ pub(super) const BackgroundVariable: &str = "ARMILLARY_BACKGROUND";
 /// Between two looks at what ends the background process.
 const BackgroundCheck: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// Connects this computer for the interface, through the background process unless it is turned off.
+/// Connects this device for the interface, through the background process unless it is turned off.
 pub(super) fn Hold(
     Client: Client,
     Server: &str,
     KeyFile: Option<&Path>,
     Settings: &Settings,
-) -> Result<Computer::Connection> {
+) -> Result<Device::Connection> {
     let Wanted = Settings.BackgroundConnection != Some(false)
         && std::env::var(BackgroundVariable).as_deref() != Ok("Off");
     let Started = Wanted
         && match StartBackground(Server, KeyFile) {
             Ok(()) => true,
-            // The interface then connects this computer itself.
+            // The interface then connects this device itself.
             Err(Error) => {
-                super::Client::Record("computer background", &Error)?;
+                super::Client::Record("device background", &Error)?;
                 false
             }
         };
-    Computer::Connect(Client, Server, Started)
+    Device::Connect(Client, Server, Started)
 }
 /// Starts the background process, unless there is one.
 fn StartBackground(Server: &str, KeyFile: Option<&Path>) -> Result<()> {
-    if Computer::Background::Take(Server)?.is_none() {
+    if Device::Background::Take(Server)?.is_none() {
         return Ok(());
     }
-    let Failed = |Error: std::io::Error| Failure::New("Computer.Background", Error.to_string());
-    let Program = super::Update::Program().ok_or_else(|| {
-        Failure::New("Computer.Background", "The place of the program is unknown")
-    })?;
+    let Failed = |Error: std::io::Error| Failure::New("Device.Background", Error.to_string());
+    let Program = super::Update::Program()
+        .ok_or_else(|| Failure::New("Device.Background", "The place of the program is unknown"))?;
     let mut Command = std::process::Command::new(Program);
     Command.args(["--Server", Server]);
     if let Some(KeyFile) = KeyFile {
@@ -160,7 +169,7 @@ fn StartBackground(Server: &str, KeyFile: Option<&Path>) -> Result<()> {
             .arg(std::path::absolute(KeyFile).map_err(Failed)?);
     }
     Command
-        .args(["Computer", "Connect", "--Background"])
+        .args(["Device", "Connect", "--Background"])
         // The folder the interface was started in stays free to be moved or deleted.
         .current_dir(super::State::StateHome()?)
         .stdin(std::process::Stdio::null())
@@ -192,10 +201,10 @@ fn Detached(mut Command: std::process::Command) -> std::io::Result<()> {
     Command.process_group(0).spawn()?;
     Ok(())
 }
-/// The background process: keeps this computer connected until the operator turns it off.
+/// The background process: keeps this device connected until the operator turns it off.
 /// A newer program or another key is taken over by a process that replaces this one.
 async fn KeepConnected(Client: Client, Server: &str, KeyFile: &Path) -> Result<()> {
-    let Some(Background) = Computer::Background::Take(Server)? else {
+    let Some(Background) = Device::Background::Take(Server)? else {
         return Ok(());
     };
     let Stamp = |Path: Option<&Path>| {
@@ -205,7 +214,7 @@ async fn KeepConnected(Client: Client, Server: &str, KeyFile: &Path) -> Result<(
     let Files = || Stamp(super::Update::Program()).zip(Stamp(Some(KeyFile)));
     let Started = Files();
     let mut Last = Started;
-    let Connection = Computer::Connect(Client, Server, false)?;
+    let Connection = Device::Connect(Client, Server, false)?;
     let mut Period = tokio::time::interval(BackgroundCheck);
     loop {
         tokio::select! {
@@ -241,12 +250,12 @@ pub(super) fn Consent(Locale: &Locale, Path: &str) -> Result<bool> {
         .map_err(|Error| Failure::New("File.Terminal", Error.to_string()))?;
     let Allowed = Line.trim().eq_ignore_ascii_case("y");
     if Allowed {
-        Computer::Allow(Path)?;
+        Device::Allow(Path)?;
     }
     Ok(Allowed)
 }
 fn Ran(Command: &mut std::process::Command) -> Result<()> {
-    let Failed = |Message: String| Failure::New("Computer.Startup", Message);
+    let Failed = |Message: String| Failure::New("Device.Startup", Message);
     let Output = Command
         .output()
         .map_err(|Error| Failed(Error.to_string()))?;
@@ -258,17 +267,17 @@ fn Ran(Command: &mut std::process::Command) -> Result<()> {
         ))
     }
 }
-/// Starts the connection when the operator signs in to this computer.
+/// Starts the connection when the operator signs in to this device.
 #[cfg(windows)]
 fn Startup(On: bool) -> Result<()> {
     const Key: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
     let mut Command = std::process::Command::new("reg");
     if On {
         let Program = std::env::current_exe()
-            .map_err(|Error| Failure::New("Computer.Startup", Error.to_string()))?;
+            .map_err(|Error| Failure::New("Device.Startup", Error.to_string()))?;
         // The console host runs it without a window.
         let Line = format!(
-            "conhost.exe --headless \"{}\" computer connect",
+            "conhost.exe --headless \"{}\" device connect",
             Program.display()
         );
         Command.args([
@@ -289,8 +298,8 @@ fn Startup(On: bool) -> Result<()> {
 }
 #[cfg(not(windows))]
 fn Startup(On: bool) -> Result<()> {
-    let Failed = |Error: std::io::Error| Failure::New("Computer.Startup", Error.to_string());
-    const UnitName: &str = "armillary-computer.service";
+    let Failed = |Error: std::io::Error| Failure::New("Device.Startup", Error.to_string());
+    const UnitName: &str = "armillary-device.service";
     let Directory = super::State::ConfigHome()?
         .parent()
         .ok_or_else(|| Failure::New("File.Home", "No configuration directory"))?
@@ -304,7 +313,7 @@ fn Startup(On: bool) -> Result<()> {
         let Program = std::env::current_exe().map_err(Failed)?;
         std::fs::create_dir_all(&Directory).map_err(Failed)?;
         let Unit = format!(
-            "[Unit]\nDescription=Armillary computer connection\nAfter=network-online.target\n\n[Service]\nExecStart=\"{}\" computer connect\nRestart=always\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n",
+            "[Unit]\nDescription=Armillary device connection\nAfter=network-online.target\n\n[Service]\nExecStart=\"{}\" device connect\nRestart=always\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n",
             Program.display()
         );
         std::fs::write(Directory.join(UnitName), Unit).map_err(Failed)?;

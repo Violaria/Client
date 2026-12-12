@@ -3,10 +3,7 @@ use crate::App::Submission::{DurableSubmission, StateDirectory, SubmissionReques
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(
-    tag = "Kind",
-    deny_unknown_fields
-)]
+#[serde(tag = "Kind", deny_unknown_fields)]
 pub enum CandidateMutation {
     Choose {
         Attempt: String,

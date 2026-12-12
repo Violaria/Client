@@ -161,7 +161,7 @@ struct RecoveryFixture {
 }
 impl RecoveryFixture {
     fn Cli(&self, Args: &[&str]) -> std::process::Output {
-        std::process::Command::new(TestExecutable::Cli())
+        TestExecutable::Command()
             .args([
                 "--server",
                 &self.Url,

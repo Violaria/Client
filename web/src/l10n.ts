@@ -199,6 +199,8 @@ const codeMessages: Record<string, FaultMessage> = {
   'Budget.LegacyAttempt': 'budgetLegacyAttempt',
   'Config.NameConflict': 'recipeNameTaken',
   'Config.RevisionConflict': 'configConflict',
+  'Device.NameTaken': 'deviceNameTakenError',
+  'Folder.InUse': 'folderInUseError',
   'Exec.Changed': 'commandChanged',
   'Exec.PreviewChanged': 'commandChanged',
   'Exec.Timeout': 'commandTimeoutError',

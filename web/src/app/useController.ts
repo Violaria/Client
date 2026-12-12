@@ -17,7 +17,7 @@ import type {
 } from '@armillary/protocol';
 import { model as modelContract, recipes as recipeCatalog, controlValues } from '../features/models/client.ts';
 import { Api, supports } from '../api.ts';
-import { computers } from '../features/folders/folders.ts';
+import { devices } from '../features/folders/folders.ts';
 import { route } from '../routes.ts';
 import { learnProviderTools } from '../features/conversation/nativeTools.ts';
 import type { Kind } from '../features/configuration/editor.ts';
@@ -42,6 +42,7 @@ const LANGUAGE_KEY = 'armillary.language';
 export type Tab =
   | 'hosts'
   | 'sessions'
+  | 'devices'
   | 'models'
   | 'access'
   | 'configuration'
@@ -136,7 +137,7 @@ function useHostLists(api: Api) {
   const [workspaces, setWorkspaces] = useState<string[]>([]);
   const [recipes, setRecipes] = useState<AgentRecipe[]>([]);
   const [catalog, setCatalog] = useState<RecipeContract[]>([]);
-  /** The folders of the principal's computers. */
+  /** The folders of the principal's devices. */
   const [folders, setFolders] = useState<Folder[]>([]);
   const [workspace, setWorkspace] = useState('');
   const [recipe, setRecipe] = useState('');
@@ -158,7 +159,7 @@ function useHostLists(api: Api) {
       api.holds('Sessions:Read') && supports(api, 'SessionArchive')
         ? api.request(route('ListSessions', {}, { Archived: 'true' }))
         : [],
-      computers(api),
+      devices(api),
     ]);
     if (!Array.isArray(ss) || !Array.isArray(rs) || !Array.isArray(archived))
       throw new Failure('Protocol.Invalid', 'Invalid session or recipe list');
@@ -173,7 +174,7 @@ function useHostLists(api: Api) {
     if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string'))
       throw new Failure('Protocol.Invalid', 'Invalid workspace list');
     setWorkspaces(ids);
-    const within = places.flatMap((computer) => computer.Folders);
+    const within = places.flatMap((device) => device.Folders);
     setFolders(within);
     setWorkspace((old) =>
       ids.includes(old) || within.some((folder) => folder.Id === old) ? old : (ids[0] ?? within[0]?.Id ?? ''),

@@ -1,0 +1,21 @@
+import type { DeviceView } from '@armillary/protocol';
+import type { Api } from '../../api.ts';
+import { validate } from '../../protocol.ts';
+import { route } from '../../routes.ts';
+
+/** Gives device `id` the name `name`; answers the device as the Host now holds it. */
+export async function renameDevice(api: Api, id: string, name: string): Promise<DeviceView> {
+  const value = await api.request(route('RenameDevice', { DeviceId: id }), { Name: name.trim() });
+  validate('DeviceView', value);
+  return value as DeviceView;
+}
+
+/** Forgets device `id` with its folders. */
+export async function deleteDevice(api: Api, id: string): Promise<void> {
+  await api.request(route('DeleteDevice', { DeviceId: id }));
+}
+
+/** Forgets folder `folder` of device `device`. */
+export async function deleteFolder(api: Api, device: string, folder: string): Promise<void> {
+  await api.request(route('DeleteFolder', { DeviceId: device, FolderId: folder }));
+}

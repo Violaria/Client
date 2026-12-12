@@ -1,7 +1,7 @@
 //! Shared client transport, protocol operations and durable user profile.
 pub mod ClientSettings;
 pub mod CompactionWindow;
-pub mod Computer;
+pub mod Device;
 pub mod Durable;
 pub mod EditorBridge;
 pub mod Observation;

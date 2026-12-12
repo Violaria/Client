@@ -3,8 +3,8 @@ mod Client;
 pub(crate) use Client::ReleaseNotes;
 pub(crate) mod Commands;
 mod Completion;
-mod Computer;
 pub(crate) mod Configuration;
+mod Device;
 mod Dispatch;
 mod Help;
 mod Identity;
@@ -323,9 +323,9 @@ async fn Execute(
         let JsonMode = Matches.get_flag("Json");
         return Client::Execute(Operation, Arguments, Locale, Server, &KeyFile, JsonMode).await;
     }
-    if let Operation::Computer(Operation) = Operation {
+    if let Operation::Device(Operation) = Operation {
         let JsonMode = Matches.get_flag("Json");
-        return Computer::Execute(
+        return Device::Execute(
             Operation, Arguments, Locale, Server, &KeyFile, Settings, JsonMode,
         )
         .await;

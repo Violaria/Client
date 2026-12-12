@@ -146,7 +146,7 @@ fn Header(App: &App, Width: usize) -> Line<'static> {
             Row.extend([Dim(" · "), Shown(Place, Role::Plain)]);
         }
         if App.FolderOffline(Session) {
-            Row.extend([Dim(" · "), Span(Locale.T(M::ComputerOffline), Role::Warn)]);
+            Row.extend([Dim(" · "), Span(Locale.T(M::DeviceOffline), Role::Warn)]);
         }
         if let Some(Worktree) = Session.get("Worktree") {
             Row.extend([

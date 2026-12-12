@@ -4,7 +4,7 @@ import type { Translate } from '../l10n.ts';
 import type { Tab } from './useController.ts';
 
 const groups = [
-  { label: 'workbenchToolbar', tabs: ['hosts', 'sessions', 'memory'] },
+  { label: 'workbenchToolbar', tabs: ['hosts', 'sessions', 'devices', 'memory'] },
   { label: 'hostService', tabs: ['gateway', 'models', 'mcp', 'hooks', 'permissions', 'research', 'knowledge'] },
   { label: 'configuration', tabs: ['configuration', 'triggers', 'access', 'stage'] },
 ] as const;
@@ -12,6 +12,7 @@ const groups = [
 const labels = {
   hosts: 'hostTitle',
   sessions: 'sessions',
+  devices: 'deviceNoun',
   memory: 'recallTitle',
   models: 'modelsTitle',
   gateway: 'gatewayTitle',
@@ -29,6 +30,7 @@ const labels = {
 const symbols: Record<Tab, string> = {
   hosts: 'M3 4h14v5H3z M3 12h14v5H3z M5 6.5h2 M5 14.5h2',
   sessions: 'M3 3h14v11H8l-5 3z M6 7h8 M6 10h5',
+  devices: 'M3 4.5h14v9H3z M7 16.5h6 M10 13.5v3',
   memory: 'M3 4q4-2 7 1 3-3 7-1v12q-4-2-7 1-3-3-7-1z M10 5v12',
   models: 'M10 2l7 4v8l-7 4-7-4V6z M3 6l7 4 7-4 M10 10v8',
   gateway: 'M3 10h4c4 0 2-6 7-6h3 M7 10c4 0 2 6 7 6h3 M14 2l3 2-3 2 M14 14l3 2-3 2',
@@ -55,6 +57,7 @@ function availableTabs(api: Api): Record<Tab, boolean> {
   return {
     hosts: true,
     sessions: api.holds('Sessions:Read'),
+    devices: supports(api, 'FolderWorkspaces') && api.holds('Sessions:Read'),
     memory: api.holds('Memory:Read'),
     models: api.holds('Models:Read'),
     configuration: api.holds('Configuration:Read'),

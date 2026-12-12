@@ -221,17 +221,24 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
               </FormDialog>
             )}
           </>
-        ) : loaded && !enabled.length && !unrouted.length ? (
-          <p className="muted">{t('modelsEmpty')}</p>
         ) : (
-          <Gallery
-            t={t}
-            models={enabled}
-            routes={(gateway?.routes ?? []) as Data[]}
-            unrouted={unrouted}
-            choose={(id) => void choose(id)}
-            draft={draft}
-          />
+          <>
+            <header className="model-head">
+              <h1>{t('modelsAll')}</h1>
+            </header>
+            {loaded && !enabled.length && !unrouted.length ? (
+              <p className="muted">{t('modelsEmpty')}</p>
+            ) : (
+              <Gallery
+                t={t}
+                models={enabled}
+                routes={(gateway?.routes ?? []) as Data[]}
+                unrouted={unrouted}
+                choose={(id) => void choose(id)}
+                draft={draft}
+              />
+            )}
+          </>
         )}
       </section>
     </main>

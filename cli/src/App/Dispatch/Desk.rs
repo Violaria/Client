@@ -1,5 +1,5 @@
 //! The commands of the terminal interface that work on the folder it was
-//! started in, on this computer.
+//! started in, on this device.
 use super::{
     ProjectBuddy,
     ProjectEditor::{self, Editor},

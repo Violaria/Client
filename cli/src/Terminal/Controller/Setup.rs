@@ -153,7 +153,7 @@ impl App {
         });
         Ok(())
     }
-    /// The folder of this computer that the Session shown works in.
+    /// The folder of this device that the Session shown works in.
     pub(super) fn WorkingFolder(&self) -> Option<String> {
         let Folder = self.Folder.as_ref()?;
         let Here = match self.Snapshot() {

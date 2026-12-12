@@ -83,7 +83,7 @@ fn FragmentedUtf8EventsAndTruncatedFrames() {
 #[test]
 fn CliHelpIsLocalizedAndMachineIdentityIsStable() {
     for (Language, Label) in [("en", "Usage"), ("zh-Hans", "用法"), ("la", "Usus")] {
-        let Output = std::process::Command::new(TestExecutable::Cli())
+        let Output = TestExecutable::Command()
             .args(["--lang", Language, "--help"])
             .output()
             .unwrap();
@@ -104,7 +104,7 @@ fn CliHelpIsLocalizedAndMachineIdentityIsStable() {
 /// Runs the binary with its settings in an empty directory.
 fn Armillary(Arguments: &[&str]) -> std::process::Output {
     let Settings = tempfile::tempdir().unwrap();
-    std::process::Command::new(TestExecutable::Cli())
+    TestExecutable::Command()
         .args(Arguments)
         .env("XDG_CONFIG_HOME", Settings.path())
         .env("XDG_STATE_HOME", Settings.path())

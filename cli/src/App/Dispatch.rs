@@ -24,7 +24,7 @@ use crate::{
 use clap::ArgMatches;
 use serde_json::Value;
 
-/// A failure of what works on a folder of this computer.
+/// A failure of what works on a folder of this device.
 fn FolderFault(Error: impl std::fmt::Display) -> Failure {
     Failure::New("Project.Failed", Error.to_string())
 }
@@ -155,7 +155,7 @@ pub(super) async fn ExecuteCommand(
         | Operation::Plugin(_)
         | Operation::Identity(_)
         | Operation::Client(_)
-        | Operation::Computer(_)
+        | Operation::Device(_)
         | Operation::LanguageSet
         | Operation::LocationSet
         | Operation::AuthLogin

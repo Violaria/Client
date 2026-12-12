@@ -1,0 +1,282 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { DeviceFolder, DeviceView } from '@armillary/protocol';
+import type { Api } from '../../api.ts';
+import { confirmAction } from '../../app/Confirm.tsx';
+import { EditorActions } from '../../app/EditorActions.tsx';
+import { Icon } from '../../app/Menu.tsx';
+import { toast } from '../../app/Toast.tsx';
+import type { Translate } from '../../l10n.ts';
+import { Failure } from '../../protocol.ts';
+import { devices } from '../folders/folders.ts';
+import { Distance } from '../inspector/parts.tsx';
+import { deleteDevice, deleteFolder, renameDevice } from './client.ts';
+import { platformName, renameProblem, shownOrder } from './names.ts';
+
+/** The devices of the signed-in principal with their folders: renaming them, and forgetting devices and folders. */
+export function Devices({
+  api,
+  t,
+  report,
+  changed,
+}: {
+  api: Api;
+  t: Translate;
+  report: (error: unknown) => void;
+  /** Reads the Host's lists again, so the workspace choice and the Session list follow a change. */
+  changed: () => Promise<void>;
+}) {
+  // Undefined until the Host has answered once.
+  const [items, setItems] = useState<DeviceView[]>(),
+    [busy, setBusy] = useState(false),
+    [renaming, setRenaming] = useState<string>();
+  const current = useRef(api);
+  const load = useCallback(
+    /** `explain` gives its own text to a refusal that this page can say more about than the fault's code. */
+    async (change?: () => Promise<void>, explain?: (error: unknown) => string | undefined) => {
+      setBusy(true);
+      try {
+        try {
+          await change?.();
+        } finally {
+          const list = await devices(api);
+          if (current.current === api) setItems(list);
+          if (change) void changed().catch(() => undefined);
+        }
+      } catch (error) {
+        if (current.current !== api) return;
+        const text = explain?.(error);
+        if (text) toast(text, 'bad');
+        else report(error);
+      } finally {
+        if (current.current === api) setBusy(false);
+      }
+    },
+    [api],
+  );
+  useEffect(() => {
+    current.current = api;
+    setItems(undefined);
+    void load();
+  }, [api, load]);
+  const manages = api.holds('Sessions:Write');
+  const writes = manages && !busy;
+  async function rename(device: DeviceView, draft: string) {
+    setRenaming(undefined);
+    const problem = renameProblem(items ?? [], device.Id, draft);
+    if (problem === 'taken') toast(t('deviceNameTakenError'), 'bad');
+    if (problem) return;
+    await load(async () => {
+      const renamed = await renameDevice(api, device.Id, draft);
+      toast(t('deviceRenamedTo', { Old: device.Name, Name: renamed.Name }));
+    });
+  }
+  async function forget(device: DeviceView) {
+    if (!(await confirmAction(t('deviceDeleteConfirm', { Name: device.Name }), t('deviceDelete')))) return;
+    await load(
+      async () => {
+        await deleteDevice(api, device.Id);
+        toast(t('deviceDeleted', { Name: device.Name }));
+      },
+      // The Host refuses while one of the device's folders has Sessions.
+      (error) =>
+        error instanceof Failure && error.code === 'Folder.InUse'
+          ? t('deviceBusyError', { Name: device.Name })
+          : undefined,
+    );
+  }
+  async function forgetFolder(folder: DeviceFolder) {
+    const question = t('folderDeleteConfirm', { Path: folder.Path, Device: folder.Device });
+    if (!(await confirmAction(question, t('folderDelete')))) return;
+    await load(async () => {
+      await deleteFolder(api, folder.DeviceId, folder.Id);
+      toast(t('folderDeleted', { Path: folder.Path }));
+    });
+  }
+  return (
+    <main className="devices" aria-busy={busy}>
+      <header className="devices-head">
+        <h1>{t('deviceNoun')}</h1>
+        <button
+          type="button"
+          className="icon-button"
+          title={t('refresh')}
+          aria-label={t('refresh')}
+          disabled={busy}
+          onClick={() => void load()}
+        >
+          <Icon name="refresh" />
+        </button>
+      </header>
+      {items && (
+        <div className="device-gallery">
+          {shownOrder(items).map((device) => (
+            <Card
+              key={device.Id}
+              device={device}
+              others={items}
+              t={t}
+              manages={manages}
+              writes={writes}
+              renaming={renaming === device.Id}
+              startRename={() => setRenaming(device.Id)}
+              cancelRename={() => setRenaming(undefined)}
+              rename={(draft) => void rename(device, draft)}
+              forget={() => void forget(device)}
+              forgetFolder={(folder) => void forgetFolder(folder)}
+            />
+          ))}
+          {items.length === 0 && (
+            <div className="device-card new">
+              <Icon name="device" />
+              <span>{t('deviceConnect')}</span>
+              <code>arml device connect</code>
+            </div>
+          )}
+        </div>
+      )}
+    </main>
+  );
+}
+
+function Card({
+  device,
+  others,
+  t,
+  manages,
+  writes,
+  renaming,
+  startRename,
+  cancelRename,
+  rename,
+  forget,
+  forgetFolder,
+}: {
+  device: DeviceView;
+  others: DeviceView[];
+  t: Translate;
+  /** Whether the principal may change devices; `writes` is also false while a change is under way. */
+  manages: boolean;
+  writes: boolean;
+  renaming: boolean;
+  startRename: () => void;
+  cancelRename: () => void;
+  rename: (draft: string) => void;
+  forget: () => void;
+  forgetFolder: (folder: DeviceFolder) => void;
+}) {
+  const state = t(device.Online ? 'deviceOnline' : 'deviceOffline');
+  return (
+    <article className="device-card" data-online={device.Online}>
+      <header className="device-top">
+        <span className="device-mark" aria-hidden="true">
+          <Icon name="device" />
+        </span>
+        <span className="device-title">
+          {renaming ? (
+            <NameInput device={device} others={others} t={t} rename={rename} cancel={cancelRename} />
+          ) : (
+            <button
+              type="button"
+              className="device-name"
+              title={t('deviceRenameAction')}
+              disabled={!writes}
+              onClick={startRename}
+            >
+              {device.Name}
+            </button>
+          )}
+          <small>
+            <i className={`state-dot ${device.Online ? 'good' : ''}`} role="img" aria-label={state} title={state} />
+            <span>{platformName(device.Platform)}</span>
+            <Distance instant={device.SeenAt} label={t('deviceSeen')} />
+          </small>
+        </span>
+        {manages && (
+          <EditorActions
+            t={t}
+            items={[
+              { label: t('deviceRenameAction'), icon: 'write', disabled: !writes, select: startRename },
+              { label: t('deviceDelete'), icon: 'trash', danger: true, disabled: !writes, select: forget },
+            ]}
+          />
+        )}
+      </header>
+      {device.Folders.length > 0 && (
+        <ul className="device-folders">
+          {device.Folders.map((folder) => (
+            <li key={folder.Id}>
+              <Icon name="folder" />
+              <code title={folder.Path}>{folder.Path}</code>
+              {folder.Sessions > 0 && (
+                <span className="device-sessions" title={t('folderSessions', { Count: folder.Sessions })}>
+                  <Icon name="session" />
+                  {folder.Sessions}
+                </span>
+              )}
+              {manages && (
+                <button
+                  type="button"
+                  className="icon-button danger"
+                  title={t('folderDelete')}
+                  aria-label={`${t('folderDelete')} ${folder.Path}`}
+                  disabled={!writes}
+                  onClick={() => forgetFolder(folder)}
+                >
+                  <Icon name="trash" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
+
+/** The name in place, as typed: Enter or leaving the field keeps it, Escape keeps the present name. */
+function NameInput({
+  device,
+  others,
+  t,
+  rename,
+  cancel,
+}: {
+  device: DeviceView;
+  others: DeviceView[];
+  t: Translate;
+  rename: (draft: string) => void;
+  cancel: () => void;
+}) {
+  const [draft, setDraft] = useState(device.Name);
+  const field = useRef<HTMLInputElement>(null);
+  // Escape leaves the field too; what it left is not kept.
+  const kept = useRef(false);
+  useEffect(() => {
+    field.current?.focus();
+    field.current?.select();
+  }, []);
+  const problem = renameProblem(others, device.Id, draft);
+  const settle = (keep: boolean) => {
+    if (kept.current) return;
+    kept.current = true;
+    if (keep) rename(draft);
+    else cancel();
+  };
+  return (
+    <input
+      ref={field}
+      className="device-name-input"
+      value={draft}
+      aria-label={t('deviceNewName')}
+      aria-invalid={problem === 'taken' || problem === 'empty'}
+      title={problem === 'taken' ? t('deviceNameTakenError') : undefined}
+      autoFocus
+      onChange={(event) => setDraft(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') settle(true);
+        else if (event.key === 'Escape') settle(false);
+      }}
+      onBlur={() => settle(true)}
+    />
+  );
+}

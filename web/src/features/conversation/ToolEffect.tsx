@@ -87,7 +87,7 @@ export function ToolPreviewView({ preview, t }: { preview: ToolPreview; t: Trans
       </section>
     );
   const c = preview.Command;
-  // A command a computer runs as its operator.
+  // A command a device runs as its operator.
   const hosted = c.Isolation === 'None';
   const fields: [string, string][] = hosted
     ? [

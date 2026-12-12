@@ -1,4 +1,4 @@
-//! The terminal interface in a folder of another computer, over SSH. The other computer needs no key: the
+//! The terminal interface in a folder of another device, over SSH. The other device needs no key: the
 //! client there reaches the Host through this one, which adds the key to its requests.
 use crate::{
     App::Update,
@@ -14,10 +14,10 @@ use tokio::{
     process::Command,
 };
 
-/// The package of the computers this can open a conversation on.
+/// The package of the devices this can open a conversation on.
 const Platform: &str = "LinuxX64";
 const System: &str = "Linux x86_64";
-/// Where a client is kept on the other computer.
+/// Where a client is kept on the other device.
 const Place: &str = ".cache/armillary/clients";
 
 fn Fault(Error: impl std::fmt::Display) -> Failure {
@@ -44,7 +44,7 @@ fn Ssh(Host: &str) -> Command {
         .arg(Host);
     Command
 }
-/// Runs a command on the other computer with `input` on its standard input.
+/// Runs a command on the other device with `input` on its standard input.
 async fn Run(Host: &str, Script: &str, Input: &Path) -> Result<String> {
     let Output = Ssh(Host)
         .arg(Script)
@@ -71,7 +71,7 @@ pub(super) async fn Open(
 ) -> Result<()> {
     let Host = Opening.Host;
     if Host.is_empty() || Host.starts_with('-') {
-        return Err(Fault("Expected the name of a computer"));
+        return Err(Fault("Expected the name of a device"));
     }
     let Token = format!(
         "{0}{1}",
@@ -128,7 +128,7 @@ pub(super) async fn Open(
         "cd && k=\"$PWD/{TokenFile}\" && p=\"$PWD/{Program}\" && trap 'rm -f \"$k\"' EXIT && cd {} && {BackgroundVariable}=Off ARMILLARY_KEY_FILE=\"$k\" \"$p\" {}",
         Directory(Opening.Directory),
         Words.join(" "),
-        BackgroundVariable = super::Computer::BackgroundVariable,
+        BackgroundVariable = super::Device::BackgroundVariable,
     );
     let mut Child = Command::new("ssh")
         .args([
@@ -154,7 +154,7 @@ pub(super) async fn Open(
                 }
             }
             Status = Child.wait() => break Status.map_err(Fault)?,
-            // Ctrl+C belongs to the conversation on the other computer.
+            // Ctrl+C belongs to the conversation on the other device.
             _ = tokio::signal::ctrl_c() => {}
         }
     };

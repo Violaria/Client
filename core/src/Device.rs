@@ -1,4 +1,4 @@
-//! This computer as the place Sessions work in: the folders its operator
+//! This device as the place Sessions work in: the folders its operator
 //! allowed, and the connection that runs the calls of a Host in them.
 use crate::{
     Profile::{ConfigHome, StateHome},
@@ -7,7 +7,7 @@ use crate::{
 };
 use ArmillaryProject::FolderWorkspace::{self, Entry, Folder, Ledger};
 use ArmillaryProtocol::{
-    ComputerCall, ComputerCallKind, ComputerConnect, ComputerList, ComputerPlatform, ComputerReply,
+    DeviceCall, DeviceCallKind, DeviceConnect, DeviceList, DevicePlatform, DeviceReply,
     LimitEventIdleMilliseconds, ValidateDocument,
 };
 use serde::{Deserialize, Serialize};
@@ -28,7 +28,7 @@ use tokio::{
 const BeatInterval: Duration = Duration::from_secs(30);
 /// Between two attempts to connect, or to look whether another process is connected.
 const Retry: Duration = Duration::from_secs(3);
-/// How long the background process is waited for before this process connects the computer itself.
+/// How long the background process is waited for before this process connects the device itself.
 const BackgroundStart: Duration = Duration::from_secs(5);
 /// Between two looks for the connection of the background process while it starts.
 const BackgroundPoll: Duration = Duration::from_millis(300);
@@ -39,9 +39,9 @@ fn Fault(Error: impl std::fmt::Display) -> Failure {
     Failure::New("File.State", Error.to_string())
 }
 
-/// What this computer keeps about itself.
+/// What this device keeps about itself.
 #[derive(Serialize, Deserialize)]
-struct ComputerProfile {
+struct DeviceProfile {
     #[serde(alias = "id")]
     #[serde(rename = "Id")]
     Id: String,
@@ -53,7 +53,7 @@ struct ComputerProfile {
 /// Serialize first registration and allowlist updates across CLI and desktop processes.
 fn WithProfile<T>(
     State: &Path,
-    Operation: impl FnOnce(&mut ComputerProfile) -> (T, bool),
+    Operation: impl FnOnce(&mut DeviceProfile) -> (T, bool),
 ) -> Result<T> {
     std::fs::create_dir_all(State).map_err(Fault)?;
     let Guard = std::fs::File::options()
@@ -61,14 +61,19 @@ fn WithProfile<T>(
         .write(true)
         .create(true)
         .truncate(false)
-        .open(State.join("ComputerProfile.lock"))
+        .open(State.join("DeviceProfile.lock"))
         .map_err(Fault)?;
     Guard.lock().map_err(Fault)?;
-    let Path = State.join("computer.json");
+    let Path = State.join("device.json");
+    // Before devices were called so, the profile was `computer.json`.
+    let Earlier = State.join("computer.json");
+    if !Path.exists() && Earlier.exists() {
+        std::fs::rename(&Earlier, &Path).map_err(Fault)?;
+    }
     let (mut Record, Created) = match std::fs::read(&Path) {
         Ok(Bytes) => (serde_json::from_slice(&Bytes).map_err(Fault)?, false),
         Err(Error) if Error.kind() == std::io::ErrorKind::NotFound => (
-            ComputerProfile {
+            DeviceProfile {
                 Id: uuid::Uuid::new_v4().to_string(),
                 Folders: Vec::new(),
             },
@@ -122,7 +127,7 @@ pub fn CurrentFolder() -> Result<Option<String>> {
 }
 fn Name() -> String {
     let Named = if cfg!(windows) {
-        std::env::var("COMPUTERNAME").ok()
+        std::env::var("DEVICENAME").ok()
     } else {
         std::fs::read_to_string("/etc/hostname")
             .ok()
@@ -131,26 +136,26 @@ fn Name() -> String {
     Named
         .map(|Name| Name.trim().to_owned())
         .filter(|Name| !Name.is_empty())
-        .unwrap_or_else(|| "Computer".into())
+        .unwrap_or_else(|| "Device".into())
 }
-const Platform: ComputerPlatform = if cfg!(windows) {
-    ComputerPlatform::Windows
+const Platform: DevicePlatform = if cfg!(windows) {
+    DevicePlatform::Windows
 } else if cfg!(target_os = "macos") {
-    ComputerPlatform::Macos
+    DevicePlatform::Macos
 } else {
-    ComputerPlatform::Linux
+    DevicePlatform::Linux
 };
 
-/// Tells the Host of this computer.
+/// Tells the Host of this device.
 async fn Announce(Client: &Client, Id: &str) -> Result<()> {
-    let Request = ComputerConnect {
+    let Request = DeviceConnect {
         Id: Id.into(),
         Name: Name(),
         Platform: Platform,
     };
     Client
         .Json(
-            &Operation::ConnectComputer.Endpoint(&[])?,
+            &Operation::ConnectDevice.Endpoint(&[])?,
             Some(json!(Request)),
             None,
             None,
@@ -164,7 +169,7 @@ pub async fn OpenFolder(Client: &Client, Path: &str) -> Result<ArmillaryProtocol
     Announce(Client, &Id).await?;
     let Value = Client
         .Json(
-            &Operation::OpenFolder.Endpoint(&[("ComputerId", Identifier(&Id))])?,
+            &Operation::OpenFolder.Endpoint(&[("DeviceId", Identifier(&Id))])?,
             Some(json!({ "Path": Path })),
             None,
             None,
@@ -173,18 +178,46 @@ pub async fn OpenFolder(Client: &Client, Path: &str) -> Result<ArmillaryProtocol
     ValidateDocument("Folder", &Value).map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
     crate::Wire::Decode(&Value)
 }
-pub async fn ListComputers(Client: &Client) -> Result<ComputerList> {
+pub async fn ListDevices(Client: &Client) -> Result<DeviceList> {
     let Value = Client
-        .Json(&Operation::ListComputers.Endpoint(&[])?, None, None, None)
+        .Json(&Operation::ListDevices.Endpoint(&[])?, None, None, None)
         .await?;
-    ValidateDocument("ComputerList", &Value)
+    ValidateDocument("DeviceList", &Value)
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    crate::Wire::Decode(&Value)
+}
+/// Whether the Host keeps the folder at `path` of this device; it forgets
+/// the folders its operator deletes, which are then allowed again.
+pub async fn HostKeeps(Client: &Client, Path: &str) -> Result<bool> {
+    let Id = Identity()?;
+    Ok(ListDevices(Client)
+        .await?
+        .Items
+        .iter()
+        .filter(|Device| Device.Id == Id)
+        .flat_map(|Device| &Device.Folders)
+        .any(|Folder| Folder.Path == Path))
+}
+/// Gives this device another name on the Host.
+pub async fn Rename(Client: &Client, Name: &str) -> Result<ArmillaryProtocol::DeviceView> {
+    let Id = Identity()?;
+    Announce(Client, &Id).await?;
+    let Value = Client
+        .Json(
+            &Operation::RenameDevice.Endpoint(&[("DeviceId", Identifier(&Id))])?,
+            Some(json!({ "Name": Name })),
+            None,
+            None,
+        )
+        .await?;
+    ValidateDocument("DeviceView", &Value)
         .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
     crate::Wire::Decode(&Value)
 }
 pub async fn Forget(Client: &Client, Id: &str) -> Result<()> {
     Client
         .Json(
-            &Operation::DeleteComputer.Endpoint(&[("ComputerId", Identifier(Id))])?,
+            &Operation::DeleteDevice.Endpoint(&[("DeviceId", Identifier(Id))])?,
             None,
             None,
             None,
@@ -193,9 +226,9 @@ pub async fn Forget(Client: &Client, Id: &str) -> Result<()> {
     Ok(())
 }
 
-/// The connection of this computer, kept until this is dropped.
+/// The connection of this device, kept until this is dropped.
 pub struct Connection {
-    /// Whether this computer is connected, by this process or another.
+    /// Whether this device is connected, by this process or another.
     pub Online: watch::Receiver<bool>,
     Worker: Arc<Worker>,
     Task: JoinHandle<()>,
@@ -214,11 +247,11 @@ impl Drop for Connection {
 /// The file in `State` that stands for a right concerning the connection to `Server`.
 fn LockPath(State: &Path, Server: &str, Kind: &str) -> PathBuf {
     State.join(format!(
-        "computer-{:.16}.{Kind}",
+        "device-{:.16}.{Kind}",
         format!("{:x}", sha2::Sha256::digest(Server.as_bytes()))
     ))
 }
-/// The right of one process to be the background process that connects this computer to a Host.
+/// The right of one process to be the background process that connects this device to a Host.
 pub struct Background {
     _Lease: std::fs::File,
 }
@@ -230,7 +263,7 @@ impl Background {
         Ok(Lease(&LockPath(&State, Server, "background")).map(|_Lease| Self { _Lease }))
     }
 }
-/// Connects this computer. With a background process starting, that one is given the time to connect it first.
+/// Connects this device. With a background process starting, that one is given the time to connect it first.
 pub fn Connect(Client: Client, Server: &str, AfterBackground: bool) -> Result<Connection> {
     let Id = Identity()?;
     let State = StateHome()?;
@@ -260,11 +293,11 @@ pub fn Connect(Client: Client, Server: &str, AfterBackground: bool) -> Result<Co
                     tokio::time::sleep(Retry).await;
                 }
             }
-            // Another process of this computer holds the connection.
-            let Connected = ListComputers(&Worker.Client).await.is_ok_and(|List| {
+            // Another process of this device holds the connection.
+            let Connected = ListDevices(&Worker.Client).await.is_ok_and(|List| {
                 List.Items
                     .iter()
-                    .any(|Computer| Computer.Id == Worker.Id && Computer.Online)
+                    .any(|Device| Device.Id == Worker.Id && Device.Online)
             });
             Told.send_replace(Connected);
             tokio::time::sleep(if Waiting && !Connected {
@@ -281,7 +314,7 @@ pub fn Connect(Client: Client, Server: &str, AfterBackground: bool) -> Result<Co
         Task,
     })
 }
-/// The right of one process to connect this computer.
+/// The right of one process to connect this device.
 fn Lease(Path: &Path) -> Option<std::fs::File> {
     let File = std::fs::OpenOptions::new()
         .read(true)
@@ -312,7 +345,7 @@ impl Worker {
     /// Holds one stream of calls until it ends.
     async fn Serve(self: &Arc<Self>, Online: &watch::Sender<bool>) -> Result<()> {
         Announce(&self.Client, &self.Id).await?;
-        let mut Stream = self.Client.ComputerCalls(&self.Id).await?;
+        let mut Stream = self.Client.DeviceCalls(&self.Id).await?;
         Online.send_replace(true);
         let Idle = Duration::from_millis(LimitEventIdleMilliseconds);
         let mut Decoder = FrameDecoder::default();
@@ -328,7 +361,7 @@ impl Worker {
                         return Ok(());
                     };
                     for Frame in Decoder.Push(&Chunk)? {
-                        ValidateDocument("ComputerCall", &Frame.Data)
+                        ValidateDocument("DeviceCall", &Frame.Data)
                             .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
                         self.Receive(crate::Wire::Decode(&Frame.Data)?);
                     }
@@ -343,9 +376,9 @@ impl Worker {
             }
         }
     }
-    fn Receive(self: &Arc<Self>, Call: ComputerCall) {
+    fn Receive(self: &Arc<Self>, Call: DeviceCall) {
         let mut Running = self.Running();
-        if Call.Kind == ComputerCallKind::Cancel {
+        if Call.Kind == DeviceCallKind::Cancel {
             if let Some(Cancel) = Running.get(&Call.Id) {
                 Cancel.notify_one();
             }
@@ -366,7 +399,7 @@ impl Worker {
             Worker.Running().remove(&Id);
         });
     }
-    async fn Perform(&self, Request: ComputerCall, Cancel: Arc<Notify>) -> ComputerReply {
+    async fn Perform(&self, Request: DeviceCall, Cancel: Arc<Notify>) -> DeviceReply {
         let Refuse = |Code: &str, Message: String| {
             FolderWorkspace::Reply(Err(FolderWorkspace::Fault(Code, Message)))
         };
@@ -378,18 +411,18 @@ impl Worker {
             Ok(false) => {
                 return Refuse(
                     "Workspace.Folder",
-                    format!("The operator of this computer has not allowed Sessions in {Path}"),
+                    format!("The operator of this device has not allowed Sessions in {Path}"),
                 );
             }
             Err(Error) => return Refuse(&Error.Code, Error.Details),
         }
-        if Request.Kind == ComputerCallKind::Describe {
+        if Request.Kind == DeviceCallKind::Describe {
             let Config = self.Config.clone();
             let Described = tokio::task::spawn_blocking(move || {
                 FolderWorkspace::Context(Path::new(&Path), &Config)
             });
             return match Described.await {
-                Ok(Ok(Context)) => ComputerReply {
+                Ok(Ok(Context)) => DeviceReply {
                     Context: Some(Context),
                     Preview: None,
                     Result: None,
@@ -406,9 +439,9 @@ impl Worker {
             Ok(Folder) => Arc::new(Folder.Keeping(&self.State)),
             Err(Error) => return Refuse("Workspace.Missing", Error.to_string()),
         };
-        if Request.Kind == ComputerCallKind::Prepare {
+        if Request.Kind == DeviceCallKind::Prepare {
             return match tokio::task::spawn_blocking(move || Folder.Prepare(&Call)).await {
-                Ok(Ok(Preview)) => ComputerReply {
+                Ok(Ok(Preview)) => DeviceReply {
                     Context: None,
                     Preview: Some(Preview),
                     Result: None,
@@ -448,11 +481,11 @@ impl Worker {
         }
         Reply
     }
-    async fn Answer(&self, Id: &str, Reply: &ComputerReply) {
+    async fn Answer(&self, Id: &str, Reply: &DeviceReply) {
         let Send = async {
             loop {
-                let Endpoint = Operation::ReplyComputerCall.Endpoint(&[
-                    ("ComputerId", Identifier(&self.Id)),
+                let Endpoint = Operation::ReplyDeviceCall.Endpoint(&[
+                    ("DeviceId", Identifier(&self.Id)),
                     ("CallId", Identifier(Id)),
                 ]);
                 let Ok(Endpoint) = Endpoint else { return };
@@ -493,7 +526,7 @@ mod Tests {
             State: Profile.path().to_owned(),
             Running: Mutex::default(),
         };
-        let mut Request: ComputerCall = serde_json::from_value(serde_json::json!({
+        let mut Request: DeviceCall = serde_json::from_value(serde_json::json!({
             "Id": "accepted-write", "Kind": "Prepare", "Path": PathName,
             "Call": {"Id": "tool-call", "Name": "Write", "Arguments": {
                 "Path": "accepted.txt", "ExpectedVersion": "missing", "Content": "Approved"
@@ -505,7 +538,7 @@ mod Tests {
             .Perform(Request.clone(), Arc::new(Notify::new()))
             .await;
         Request.Preview = Some(Preview.Preview.expect("file preview"));
-        Request.Kind = ComputerCallKind::Invoke;
+        Request.Kind = DeviceCallKind::Invoke;
         let First = Worker
             .Perform(Request.clone(), Arc::new(Notify::new()))
             .await;
@@ -527,8 +560,12 @@ mod Tests {
     #[test]
     fn ConcurrentClientsKeepTheSameIdentityAndAllAllowedFolders() {
         let State = tempfile::tempdir().unwrap();
-        let PathName = State.path().join("computer.json");
-        std::fs::write(&PathName, br#"{"id":"OldPc","folders":["Mixed/Folder"]}"#).unwrap();
+        let PathName = State.path().join("device.json");
+        std::fs::write(
+            State.path().join("computer.json"),
+            br#"{"id":"OldPc","folders":["Mixed/Folder"]}"#,
+        )
+        .unwrap();
         std::thread::scope(|Scope| {
             let Workers: Vec<_> = (0..4)
                 .map(|Number| {
@@ -551,7 +588,7 @@ mod Tests {
         assert_eq!(Saved["Id"], "OldPc");
         assert_eq!(Saved["Folders"][0], "Mixed/Folder");
         assert_eq!(Saved["Folders"].as_array().unwrap().len(), 5);
-        assert!(Saved.get("Id").is_none());
+        assert!(Saved.get("id").is_none());
         std::fs::write(&PathName, br#"{"Id":"a","id":"b","Folders":[]}"#).unwrap();
         assert!(WithProfile(State.path(), |_| ((), false)).is_err());
     }

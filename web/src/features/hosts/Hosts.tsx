@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import { Icon } from '../../app/Menu.tsx';
 import { CurrentProtocolVersion } from '@armillary/protocol';
 import type { AttentionItem, GatewayInstanceStatus, HostHealth } from '@armillary/protocol';
 import { pause, reconnectDelay, supports } from '../../api.ts';
@@ -75,7 +76,11 @@ function useFeed(source: AttentionSource, enabled: boolean): Feed {
   return feed;
 }
 
-function FeedView({
+/** The address of `origin` without its scheme, as a Host is told apart. */
+const address = (origin: string) => origin.replace(/^[a-z]+:\/\//, '');
+
+/** A Host by its name and connection, with what its Sessions want; its address and ID under the name. */
+function HostBand({
   source,
   origin,
   host,
@@ -84,6 +89,8 @@ function FeedView({
   api,
   open,
   remove,
+  facts,
+  tools,
 }: {
   source: AttentionSource;
   origin: string;
@@ -94,47 +101,53 @@ function FeedView({
   api?: Api;
   open?: (id: string) => void;
   remove?: () => void;
+  /** More of what identifies the Host, after its address. */
+  facts?: ReactNode;
+  tools?: ReactNode;
 }) {
   const feed = useFeed(source, read);
   const name = host.displayName ?? t('hostUnnamed');
   const items = feed.items;
   const sessions = sessionActivity(items).length;
+  const state = read ? feed.state : 'hostReadUnavailable';
   return (
-    <section className="host-card" aria-label={name}>
-      <details className="host-address">
-        <summary>
-          <span className="host-name">{name}</span>
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <circle cx="10" cy="10" r="7.5" />
-            <path d="M10 9v5m0-8v1" />
-          </svg>
-          <span className="sr-only">{t('hostIdentity')}</span>
-        </summary>
-        <dl>
-          <dt>{t('hostOrigin')}</dt>
-          <dd>
-            <a href={origin} rel="noreferrer">
-              {origin}
-            </a>
-          </dd>
-          <dt>{t('hostIdentity')}</dt>
-          <dd>
-            <code>{host.hostId}</code>
-          </dd>
-        </dl>
-        {remove && (
-          <button type="button" onClick={remove}>
-            {t('hostRemove')}
-          </button>
-        )}
-      </details>
-      <div className="host-reading" role="status">
-        <span data-state={read ? feed.state : 'hostReadUnavailable'}>
-          {read ? t(feed.state) : t('hostReadUnavailable')}
+    <section className="host-band" aria-label={name}>
+      <div className="host-band-head">
+        <span className="host-band-icon" data-state={state}>
+          <Icon name="server" />
         </span>
-        {read && feed.state === 'connected' && (
-          <span>{t('hostActivityCount', { Count: sessions, CountText: String(sessions) })}</span>
-        )}
+        <div className="host-band-name">
+          <h2>{name}</h2>
+          <span className="host-band-state" data-state={state}>
+            {t(state)}
+          </span>
+          {state === 'connected' && (
+            <span className="host-band-count" data-count={sessions || undefined}>
+              {t('hostActivityCount', { Count: sessions, CountText: String(sessions) })}
+            </span>
+          )}
+        </div>
+        <p className="host-band-facts">
+          <a href={origin} rel="noreferrer" title={t('hostOrigin')}>
+            {address(origin)}
+          </a>
+          {facts}
+          {host.hostId && <code title={`${t('hostIdentity')} ${host.hostId}`}>{host.hostId.slice(0, 8)}</code>}
+        </p>
+        <div className="host-band-tools">
+          {tools}
+          {remove && (
+            <button
+              type="button"
+              className="icon-button"
+              title={t('hostRemove')}
+              aria-label={t('hostRemove')}
+              onClick={remove}
+            >
+              <Icon name="close" />
+            </button>
+          )}
+        </div>
       </div>
       {feed.error && <p role="alert">{errorText(t, feed.error, origin)}</p>}
       {items.length > 0 && (
@@ -150,169 +163,164 @@ function FeedView({
   );
 }
 
-function HealthView({ api, t, report }: { api: Api; t: Translate; report: Report }) {
+/** At most this many pages of instance readings are read. */
+const INSTANCE_PAGES = 20;
+/** How an instance stands, as a colour. */
+const HEALTH: Record<string, string> = { Healthy: 'good', Degraded: 'wait', Unavailable: 'bad' };
+
+/** The Host's own readings and the health of its model instances, read while the page is in sight. */
+function useHealth(api: Api, report: Report, visible: boolean) {
   const [host, setHost] = useState<HostHealth>();
   const [instances, setInstances] = useState<GatewayInstanceStatus[]>([]);
-  // The instances that exist now; health is also kept for deleted ones, which the table leaves out.
+  // The instances that exist now; health is also kept for deleted ones, which the page leaves out.
   const [current, setCurrent] = useState<Map<string, Data>>();
-  const [next, setNext] = useState<string>();
   const [busy, setBusy] = useState(false);
   const gateway = api.holds('Gateway:Read') && supports(api, 'ModelGatewayManagement');
   const generation = useRef(0);
-  async function load(after?: string) {
+  async function load() {
     const current = ++generation.current;
     setBusy(true);
     const valid = () => generation.current === current;
-    const tasks: Promise<void>[] = [];
-    if (!after)
-      tasks.push(
-        readHostHealth(api).then((value) => {
-          if (valid()) setHost(value);
-        }),
-      );
-    if (gateway && !after)
+    const tasks: Promise<void>[] = [
+      readHostHealth(api).then((value) => {
+        if (valid()) setHost(value);
+      }),
+    ];
+    if (gateway) {
       tasks.push(
         newestConfigs(api, 'Instances').then((items) => {
           if (valid()) setCurrent(new Map(items.map((item) => [String(item.Id), item])));
         }),
       );
-    if (gateway)
       tasks.push(
-        instanceHealth(api, after).then((page) => {
-          if (!valid()) return;
-          setInstances((old) => (after ? [...old, ...page.items] : page.items));
-          setNext(page.nextId);
-        }),
+        (async () => {
+          const all: GatewayInstanceStatus[] = [];
+          let after: string | undefined;
+          for (let pages = 0; pages < INSTANCE_PAGES; pages++) {
+            const page = await instanceHealth(api, after);
+            all.push(...page.items);
+            after = page.nextId;
+            if (!after) break;
+          }
+          if (valid()) setInstances(all);
+        })(),
       );
+    }
     const results = await Promise.allSettled(tasks);
     if (!valid()) return;
     for (const result of results) if (result.status === 'rejected') report(result.reason);
     setBusy(false);
   }
   useEffect(() => {
+    if (!visible) return;
     void load();
     return () => {
       generation.current++;
     };
-  }, [api, gateway]);
-  const status = (ok: boolean) => t(ok ? 'hostReady' : 'stateUnavailable');
-  const shown = (current ? instances.filter((item) => current.has(item.Instance.Id)) : instances).toSorted((a, b) => {
-    const x = instanceName(current?.get(a.Instance.Id) ?? { Id: a.Instance.Id });
-    const y = instanceName(current?.get(b.Instance.Id) ?? { Id: b.Instance.Id });
-    return x.label.localeCompare(y.label) || (x.badge ?? '').localeCompare(y.badge ?? '');
-  });
+  }, [api, gateway, visible]);
+  // One reading for each instance: that of its newest revision.
+  const latest = new Map<string, GatewayInstanceStatus>();
+  for (const status of instances) {
+    const id = status.Instance.Id;
+    if (current && !current.has(id)) continue;
+    const was = latest.get(id);
+    if (!was || Number(status.Instance.Revision) > Number(was.Instance.Revision)) latest.set(id, status);
+  }
+  const shown = [...latest.values()]
+    .map((status) => ({ status, name: instanceName(current?.get(status.Instance.Id) ?? { Id: status.Instance.Id }) }))
+    .toSorted(
+      (a, b) => a.name.label.localeCompare(b.name.label) || (a.name.badge ?? '').localeCompare(b.name.badge ?? ''),
+    );
+  return { host, shown, busy, gateway, load };
+}
+type Health = ReturnType<typeof useHealth>;
+
+/** The Host's readings in one instrument window: each part of the Host, its instances and its resource groups. */
+function Readings({ health: { host, shown, gateway }, t }: { health: Health; t: Translate }) {
+  if (!host) return null;
+  const healthy = shown.filter((item) => item.status.Health === 'Healthy').length;
   return (
-    <section className="host-health">
-      <div className="section-head">
-        <h2>{t('hostHealth')}</h2>
-        <button disabled={busy} onClick={() => void load()}>
-          {t('refresh')}
-        </button>
-      </div>
-      {host && (
-        <dl className="health-indicators">
-          {(
-            [
-              ['hostService', host.Alive],
-              ['hostStorage', host.StorageReady],
-              ['hostWeb', host.WebAvailable],
-            ] as const
-          ).map(([key, ready]) => (
-            <div key={key}>
-              <dt>{t(key)}</dt>
-              <dd className={ready ? 'ready' : 'unavailable'}>{status(ready)}</dd>
+    <dl className="health-indicators host-readings">
+      {(
+        [
+          ['server', 'hostService', host.Alive],
+          ['database', 'hostStorage', host.StorageReady],
+          ['globe', 'hostWeb', host.WebAvailable],
+        ] as const
+      ).map(([icon, key, ready]) => (
+        <div key={key}>
+          <dt>
+            <Icon name={icon} />
+            {t(key)}
+          </dt>
+          <dd className={ready ? 'ready' : 'unavailable'}>{t(ready ? 'hostReady' : 'stateUnavailable')}</dd>
+        </div>
+      ))}
+      {gateway && shown.length > 0 && (
+        <div>
+          <dt>
+            <Icon name="parts" />
+            {t('hostInstances')}
+          </dt>
+          <dd className="host-reading-count">
+            <span title={t('gatewayHealthHealthy')}>
+              <strong>{healthy}</strong> / {shown.length}
+            </span>
+            <span className="host-instance-strip" aria-hidden="true">
+              {shown.map(({ status }) => (
+                <i key={status.Instance.Id} data-tone={HEALTH[status.Health]} />
+              ))}
+            </span>
+          </dd>
+        </div>
+      )}
+      {host.ResourceGroups?.map((group) => (
+        <div key={group.Name}>
+          <dt title={t('hostResourceGroups')}>
+            <Icon name="chip" />
+            {group.Name}
+          </dt>
+          <dd className="host-reading-count">
+            <span title={`${t('hostAvailable')} / ${t('hostCapacity')}`}>
+              <strong>{group.Available}</strong> / {group.Capacity}
+            </span>
+            {group.Capacity > 0 && <meter aria-hidden="true" min={0} max={group.Capacity} value={group.Available} />}
+            {group.Queued > 0 && (
+              <span className="host-reading-queue">
+                {t('hostQueued')} {group.Queued}
+              </span>
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Each model instance of the Host as a tile: its name, its driver and how it stands. */
+function Instances({ health: { shown, busy, gateway }, t }: { health: Health; t: Translate }) {
+  if (!gateway) return null;
+  return (
+    <section className="host-instances">
+      <h2>{t('hostInstances')}</h2>
+      {busy && !shown.length && <p className="late">{t('loading')}</p>}
+      {!busy && !shown.length && <p className="late">{t('hostNoInstances')}</p>}
+      {shown.length > 0 && (
+        <div className="host-instance-grid">
+          {shown.map(({ status, name }) => (
+            <div
+              key={status.Instance.Id}
+              className="host-instance"
+              data-tone={HEALTH[status.Health]}
+              title={`${name.label}${name.badge ? ` · ${name.badge}` : ''} · ${word(t, status.Health)}`}
+            >
+              <i aria-hidden="true" />
+              <span className="host-instance-name">{name.label}</span>
+              {name.badge && <span className="tag">{name.badge}</span>}
+              {status.Health !== 'Healthy' && <span className="host-instance-health">{word(t, status.Health)}</span>}
             </div>
           ))}
-          <div>
-            <dt>{t('hostModels')}</dt>
-            <dd>{t('hostNotProbed')}</dd>
-          </div>
-        </dl>
-      )}
-      <details className="host-metadata">
-        <summary>{t('hostIdentity')}</summary>
-        <dl>
-          <dt>{t('server')}</dt>
-          <dd>{location.origin}</dd>
-          <dt>{t('hostIdentity')}</dt>
-          <dd>
-            <code>{api.hostId}</code>
-          </dd>
-          <dt>{t('hostProtocol')}</dt>
-          <dd>
-            <code>{CurrentProtocolVersion}</code>
-          </dd>
-        </dl>
-      </details>
-      {host?.ResourceGroups && (
-        <>
-          <h3>{t('hostResourceGroups')}</h3>
-          {host.ResourceGroups.length ? (
-            <table>
-              <thead>
-                <tr>
-                  <th>{t('hostResourceGroups')}</th>
-                  <th>{t('hostCapacity')}</th>
-                  <th>{t('hostAvailable')}</th>
-                  <th>{t('hostQueued')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {host.ResourceGroups.map((group) => (
-                  <tr key={group.Name}>
-                    <th scope="row">{group.Name}</th>
-                    <td>{group.Capacity}</td>
-                    <td className="resource-reading">
-                      <span>{group.Available}</span>
-                      {group.Capacity > 0 && (
-                        <meter aria-hidden="true" min={0} max={group.Capacity} value={group.Available} />
-                      )}
-                    </td>
-                    <td>{group.Queued}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p>{t('hostNoResources')}</p>
-          )}
-        </>
-      )}
-      {gateway && (
-        <>
-          <h3>{t('hostInstances')}</h3>
-          {busy && !instances.length && <p className="late">{t('loading')}</p>}
-          {!busy && !shown.length && <p className="late">{t('hostNoInstances')}</p>}
-          {shown.length > 0 && (
-            <table>
-              <thead>
-                <tr>
-                  <th>{t('hostInstances')}</th>
-                  <th>{t('gatewayStatus')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((instance) => {
-                  const name = instanceName(current?.get(instance.Instance.Id) ?? { Id: instance.Instance.Id });
-                  return (
-                    <tr key={instance.Instance.Id}>
-                      <th scope="row">
-                        {name.label}
-                        {name.badge && <span className="tag">{name.badge}</span>}
-                      </th>
-                      <td>{word(t, instance.Health)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-          {next && (
-            <button disabled={busy} onClick={() => void load(next)}>
-              {t('hostMore')}
-            </button>
-          )}
-        </>
+        </div>
       )}
     </section>
   );
@@ -383,76 +391,92 @@ export function Hosts({
       }
     }
   }
+  const health = useHealth(api, report, visible);
   return (
     <main className="hosts" hidden={!visible}>
-      <section>
-        <div className="section-head host-roster-head">
-          <h2>{t('attentionTitle')}</h2>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            disabled={peers.length >= PEER_LIMIT}
-            onClick={() => {
-              dialog.current?.showModal();
-              addressField.current?.focus();
-            }}
-          >
-            <span aria-hidden="true">+</span> {t('hostAdd')}
+      <HostBand
+        source={source}
+        origin={location.origin}
+        host={api}
+        api={api}
+        t={t}
+        read={visible && supports(api, 'AttentionView') && api.holds('Sessions:Read')}
+        open={open}
+        facts={
+          <span title={t('hostProtocol')}>
+            {t('hostProtocol')} {CurrentProtocolVersion}
+          </span>
+        }
+        tools={
+          <>
+            <button
+              type="button"
+              className="icon-button"
+              title={t('refresh')}
+              aria-label={t('refresh')}
+              disabled={health.busy}
+              onClick={() => void health.load()}
+            >
+              <Icon name="refresh" />
+            </button>
+            <button
+              type="button"
+              className="host-add"
+              aria-haspopup="dialog"
+              disabled={peers.length >= PEER_LIMIT}
+              onClick={() => {
+                dialog.current?.showModal();
+                addressField.current?.focus();
+              }}
+            >
+              <Icon name="plus" />
+              {t('hostAdd')}
+            </button>
+          </>
+        }
+      />
+      <Readings health={health} t={t} />
+      <Instances health={health} t={t} />
+      {peers.map((peer) => (
+        <HostBand
+          key={peer.origin}
+          source={peer}
+          origin={peer.origin}
+          host={peer}
+          t={t}
+          read
+          remove={() => setPeers((old) => old.filter((item) => item !== peer))}
+        />
+      ))}
+      <dialog className="host-add-dialog" ref={dialog} aria-label={t('hostAdd')} onClose={resetConnection}>
+        <div className="section-head">
+          <h2>{t('hostAdd')}</h2>
+          <button type="button" aria-label={t('workbenchClosePane')} onClick={() => dialog.current?.close()}>
+            ×
           </button>
         </div>
-        <div className="host-grid">
-          <FeedView
-            source={source}
-            origin={location.origin}
-            host={api}
-            api={api}
-            t={t}
-            read={visible && supports(api, 'AttentionView') && api.holds('Sessions:Read')}
-            open={open}
-          />
-          {peers.map((peer) => (
-            <FeedView
-              key={peer.origin}
-              source={peer}
-              origin={peer.origin}
-              host={peer}
-              t={t}
-              read
-              remove={() => setPeers((old) => old.filter((item) => item !== peer))}
+        <form className="host-connect" onSubmit={(event) => void add(event)}>
+          <label>
+            {t('hostOrigin')}
+            <input
+              type="url"
+              ref={addressField}
+              value={origin}
+              onChange={(event) => setOrigin(event.target.value)}
+              placeholder="https://…"
+              required
             />
-          ))}
-        </div>
-        <dialog className="host-add-dialog" ref={dialog} aria-label={t('hostAdd')} onClose={resetConnection}>
-          <div className="section-head">
-            <h2>{t('hostAdd')}</h2>
-            <button type="button" aria-label={t('workbenchClosePane')} onClick={() => dialog.current?.close()}>
-              ×
-            </button>
-          </div>
-          <form className="host-connect" onSubmit={(event) => void add(event)}>
-            <label>
-              {t('hostOrigin')}
-              <input
-                type="url"
-                ref={addressField}
-                value={origin}
-                onChange={(event) => setOrigin(event.target.value)}
-                placeholder="https://…"
-                required
-              />
-            </label>
-            <label>
-              {t('accessKey')}
-              <input ref={keyField} type="password" name="key" autoComplete="off" required />
-            </label>
-            {failure && <p role="alert">{errorText(t, failure, origin)}</p>}
-            <button className="primary" disabled={connecting || peers.length >= PEER_LIMIT}>
-              {t(connecting ? 'loading' : 'connect')}
-            </button>
-          </form>
-        </dialog>
-      </section>
-      {visible && <HealthView api={api} t={t} report={report} />}
+          </label>
+          <label>
+            {t('accessKey')}
+            <input ref={keyField} type="password" name="key" autoComplete="off" required />
+          </label>
+          {failure && <p role="alert">{errorText(t, failure, origin)}</p>}
+          <button className="primary" disabled={connecting || peers.length >= PEER_LIMIT}>
+            {t(connecting ? 'loading' : 'connect')}
+          </button>
+        </form>
+      </dialog>
     </main>
   );
 }

@@ -6,7 +6,7 @@ pub mod Candidates;
 pub mod Canvas;
 pub mod CompactionWindow;
 pub mod Composition;
-pub(crate) use ArmillaryClient::Computer;
+pub(crate) use ArmillaryClient::Device;
 pub mod Context;
 pub mod Crons;
 pub use ArmillaryClient::Durable;
@@ -206,6 +206,8 @@ const CodeText: &[(&str, FaultText)] = &[
     ("Identity.Login", |_| Message::IdentityLoginError),
     ("Identity.Unset", |_| Message::IdentityUnsetError),
     ("Session.Busy", |_| Message::SessionBusyError),
+    ("Device.NameTaken", |_| Message::DeviceNameTakenError),
+    ("Folder.InUse", |_| Message::FolderInUseError),
     ("Project.EditorInstall", |_| {
         Message::ProjectEditorInstallError
     }),

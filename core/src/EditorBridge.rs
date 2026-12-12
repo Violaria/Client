@@ -108,7 +108,7 @@ impl Editor {
         .await
     }
 }
-/// The problems the editor marks in a folder of this computer, as a Session there reads them.
+/// The problems the editor marks in a folder of this device, as a Session there reads them.
 pub async fn Diagnostics(Root: &Path, Arguments: &Value) -> Result<Value> {
     let Editors = Editor::Around(Root).await?;
     let Editor = Editors

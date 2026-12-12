@@ -16,9 +16,7 @@ use std::collections::BTreeMap;
 
 /// What a pane shows. Closing a pane closes the view; the work it shows goes on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    tag = "Kind"
-)]
+#[serde(tag = "Kind")]
 pub enum View {
     /// A Session's conversation.
     Session { Session: String },

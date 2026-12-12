@@ -112,7 +112,7 @@ impl Parameter {
 pub enum Operation {
     /// The tools of the project as an MCP server; no Host is contacted.
     ProjectServe,
-    /// The terminal interface in a folder of another computer.
+    /// The terminal interface in a folder of another device.
     ProjectSsh,
     /// The plugins of project conversations; no Host is contacted.
     Plugin(PluginOperation),
@@ -120,8 +120,8 @@ pub enum Operation {
     Task(TaskOperation),
     /// The enterprise identity for MCP servers; no Host is contacted.
     Identity(IdentityOperation),
-    /// This computer as a place Sessions work in.
-    Computer(ComputerOperation),
+    /// This device as a place Sessions work in.
+    Device(DeviceOperation),
     /// This client itself; a check contacts the Host to report on it.
     Client(ClientOperation),
     Session(SessionOperation),
@@ -168,11 +168,12 @@ pub enum ClientOperation {
     Update,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ComputerOperation {
+pub enum DeviceOperation {
     Connect,
     Background,
     Startup,
     List,
+    Rename,
     Forget,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -503,8 +504,8 @@ pub const NounTable: &[Noun] = &[
         Group: Group::Access,
     },
     Noun {
-        Name: "Computer",
-        Label: || M::ComputerNoun,
+        Name: "Device",
+        Label: || M::DeviceNoun,
         Group: Group::Client,
     },
     Noun {
@@ -2163,43 +2164,50 @@ pub const Commands: &[CommandSpec] = &[
         Operation::Session(SessionOperation::TerminalOpen),
     ),
     Command(
-        "Computer",
+        "Device",
         "Connect",
-        || M::ComputerConnect,
-        &[Flag("Background", || M::ComputerConnectBackground)],
-        Operation::Computer(ComputerOperation::Connect),
+        || M::DeviceConnect,
+        &[Flag("Background", || M::DeviceConnectBackground)],
+        Operation::Device(DeviceOperation::Connect),
     ),
     Command(
-        "Computer",
+        "Device",
         "Background",
-        || M::ComputerBackground,
-        &[Positional("State", || M::ComputerStartupState)
+        || M::DeviceBackground,
+        &[Positional("State", || M::DeviceStartupState)
             .Required()
             .Choice(&["On", "Off"])],
-        Operation::Computer(ComputerOperation::Background),
+        Operation::Device(DeviceOperation::Background),
     ),
     Command(
-        "Computer",
+        "Device",
         "Startup",
-        || M::ComputerStartup,
-        &[Positional("State", || M::ComputerStartupState)
+        || M::DeviceStartup,
+        &[Positional("State", || M::DeviceStartupState)
             .Required()
             .Choice(&["On", "Off"])],
-        Operation::Computer(ComputerOperation::Startup),
+        Operation::Device(DeviceOperation::Startup),
     ),
     Command(
-        "Computer",
+        "Device",
         "List",
-        || M::ComputerList,
+        || M::DeviceList,
         &[],
-        Operation::Computer(ComputerOperation::List),
+        Operation::Device(DeviceOperation::List),
     ),
     Command(
-        "Computer",
+        "Device",
+        "Rename",
+        || M::DeviceRename,
+        &[Positional("Name", || M::DeviceNewName).Required()],
+        Operation::Device(DeviceOperation::Rename),
+    ),
+    Command(
+        "Device",
         "Forget",
-        || M::ComputerForget,
-        &[Positional("Computer", || M::ComputerReference).Required()],
-        Operation::Computer(ComputerOperation::Forget),
+        || M::DeviceForget,
+        &[Positional("Device", || M::DeviceReference).Required()],
+        Operation::Device(DeviceOperation::Forget),
     ),
     Command(
         "Client",
