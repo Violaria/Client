@@ -1,5 +1,7 @@
 //! This device as the place Sessions work in: the folders its operator
 //! allowed, and the connection that runs the calls of a Host in them.
+pub mod Enrollment;
+pub mod Pairing;
 use crate::Project::FolderWorkspace::{self, Folder, Ledger, Remote};
 use crate::{
     Profile::{ConfigHome, StateHome, StoreKey},
@@ -290,6 +292,9 @@ pub async fn Join(Operator: &Client, New: bool) -> Result<DeviceView> {
             )
         })?
     };
+    if let Some(Id) = Rejoin.as_deref() {
+        Enrollment::CheckLegacy(&State, &Server, Id)?;
+    }
     let Request = DeviceJoin {
         Name: Name(),
         Platform: Platform,
@@ -324,9 +329,15 @@ pub async fn Join(Operator: &Client, New: bool) -> Result<DeviceView> {
 /// The ID of this device on the Host of `operator` and a client that speaks
 /// for it with its credential; a device that has not joined joins first.
 pub async fn Member(Operator: &Client) -> Result<(String, Client)> {
+    if let Some(Id) = Operator.PairedId() {
+        return Ok((Id.to_owned(), Operator.clone()));
+    }
     let KeyFile = LockPath(&StateHome()?, Operator.Server(), "key");
     let Id = match Identity(Operator)? {
-        Some(Id) if KeyFile.exists() => Id,
+        Some(Id) if KeyFile.exists() => {
+            Enrollment::CheckLegacy(&StateHome()?, Operator.Server(), &Id)?;
+            Id
+        }
         _ => Join(Operator, false).await?.Id,
     };
     let Speaker = match ReadKey(&KeyFile).await {
@@ -377,11 +388,34 @@ pub async fn OpenFolder(Client: &Client, Path: &str) -> Result<ArmillaryProtocol
     ValidateDocument("Folder", &Value).map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
     crate::Wire::Decode(&Value)
 }
+/// Read-only observations, never candidates for folder or command dispatch.
+pub async fn ListSandboxes(Client: &Client) -> Result<ArmillaryProtocol::SandboxList> {
+    let Value = Client
+        .Json(&Operation::ListSandboxes.Endpoint(&[])?, None, None, None)
+        .await?;
+    ValidateDocument("SandboxList", &Value)
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    crate::Wire::Decode(&Value)
+}
 pub async fn ListDevices(Client: &Client) -> Result<DeviceList> {
     let Value = Client
         .Json(&Operation::ListDevices.Endpoint(&[])?, None, None, None)
         .await?;
     ValidateDocument("DeviceList", &Value)
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    crate::Wire::Decode(&Value)
+}
+/// What the Host observed on the caller's current dedicated call streams.
+pub async fn Connections(Client: &Client) -> Result<ArmillaryProtocol::DeviceConnections> {
+    let Value = Client
+        .Json(
+            &Operation::ListDeviceConnections.Endpoint(&[])?,
+            None,
+            None,
+            None,
+        )
+        .await?;
+    ValidateDocument("DeviceConnections", &Value)
         .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
     crate::Wire::Decode(&Value)
 }
@@ -482,6 +516,24 @@ pub struct Background {
     _Lease: std::fs::File,
 }
 impl Background {
+    /// Dedicated nodes never read or change the operator's background preference.
+    pub fn EnableMember(Identity: &str, On: bool) -> Result<()> {
+        let Disabled = LockPath(&StateHome()?, Identity, "disabled");
+        if On {
+            match std::fs::remove_file(Disabled) {
+                Err(Error) if Error.kind() != std::io::ErrorKind::NotFound => Err(Fault(Error)),
+                _ => Ok(()),
+            }
+        } else {
+            crate::Durable::ReplaceFile(&Disabled, b"").map_err(Fault)
+        }
+    }
+    pub fn MemberEnabled(Identity: &str) -> Result<bool> {
+        Ok(!LockPath(&StateHome()?, Identity, "disabled")
+            .try_exists()
+            .map_err(Fault)?)
+    }
+
     /// Takes the right, unless another process has it.
     pub fn Take(Server: &str) -> Result<Option<Self>> {
         let State = StateHome()?;
@@ -493,7 +545,19 @@ impl Background {
 pub fn Connect(Client: Client, Server: &str, AfterBackground: bool) -> Result<Connection> {
     let State = StateHome()?;
     let Config = ConfigHome()?;
-    let Lock = LockPath(&State, Server, "lock");
+    let Paired = Client.PairedId().is_some();
+    let Lock = LockPath(
+        &State,
+        if Paired { Server } else { Client.Server() },
+        "lock",
+    );
+    let mut Exclusive = if Paired {
+        let Held = Lease(&Lock).ok_or_else(Enrollment::Busy)?;
+        Enrollment::CheckCurrent(&State, Server, &Client)?;
+        Some(Held)
+    } else {
+        None
+    };
     let Ledger = Arc::new(Ledger::Open(&State).map_err(Fault)?);
     let (Told, Online) = watch::channel(false);
     let (Exclude, Excluded) = watch::channel(None);
@@ -510,12 +574,20 @@ pub fn Connect(Client: Client, Server: &str, AfterBackground: bool) -> Result<Co
     let Task = tokio::spawn(async move {
         loop {
             let Waiting = AfterBackground && Since.elapsed() < BackgroundStart;
-            if !Waiting && let Some(_Lease) = Lease(&Lock) {
+            if (!Waiting || Paired)
+                && let Some(_Lease) = Exclusive.take().or_else(|| Lease(&Lock))
+            {
                 // This process connects from here on.
                 loop {
                     // A connection that ended is made again.
                     let Ended = Worker.Serve(&Told, &Exclude).await;
                     Told.send_replace(false);
+                    if let Err(Error) = &Ended
+                        && ((Paired && !Error.Disconnected()) || Error.Code == "Device.Moved")
+                    {
+                        Exclude.send_replace(Some(Error.clone()));
+                        return;
+                    }
                     let Membership = Ended
                         .err()
                         .filter(|Error| MembershipFaults.contains(&Error.Code.as_str()));
@@ -617,6 +689,10 @@ impl Worker {
                 }
                 _ = Beat.tick() => {
                     let (Device, Id, Sent) = (Device.clone(), Id.clone(), Sent.clone());
+                    if Device.PairedId().is_some(){
+                        Renew(&Device,&Id,&Sent).await?;
+                        continue;
+                    }
                     tokio::spawn(async move {
                         // A Host that did not hear this ends the stream.
                         let _ = Renew(&Device, &Id, &Sent).await;
@@ -691,6 +767,39 @@ impl Worker {
         });
     }
     async fn Perform(&self, Request: DeviceCall, Cancel: Arc<Notify>) -> DeviceReply {
+        if Request.Kind == DeviceCallKind::SandboxExport {
+            #[cfg(target_os = "linux")]
+            if let (Some(Root), Some(Call)) = (&Request.Path, &Request.Call)
+                && Call.Name == "SandboxExport"
+                && Call.Id == Request.Id
+                && Request.Preview.is_none()
+                && matches!(AllowedInProfile(&self.State, Root), Ok(true))
+                && ValidateDocument("SandboxExportFile", &Call.Arguments).is_ok()
+                && let Ok(File) = serde_json::from_value::<ArmillaryProtocol::SandboxExportFile>(
+                    Call.Arguments.clone(),
+                )
+            {
+                use base64::{Engine, engine::general_purpose::STANDARD};
+                let Path = Path::new(Root).to_owned();
+                if let Ok(Ok(Folder)) =
+                    tokio::task::spawn_blocking(move || Folder::Open(&Path)).await
+                    && Folder.Path() == *Root
+                {
+                    return FolderWorkspace::Reply(
+                        Folder
+                            .SandboxExport(File.Path, File.Size, File.Sha256)
+                            .await
+                            .map(|Bytes| {
+                                FolderWorkspace::Answer(Call, json!(STANDARD.encode(Bytes)))
+                            }),
+                    );
+                }
+            }
+            return FolderWorkspace::Reply(Err(FolderWorkspace::Fault(
+                "Workspace.PathDenied",
+                "No matching workspace",
+            )));
+        }
         if Request.Kind == DeviceCallKind::Recall {
             return self.Ledger.Recall(&Request.Id);
         }

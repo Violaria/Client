@@ -24,6 +24,27 @@ fn Vector() -> (
     (Profile, Hello, Proof, Binding)
 }
 
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn SandboxRequiresAnIndependentPinBeforeOpeningAnyPort() {
+    let (mut Profile, ..) = Vector();
+    Profile.Trust.SpkiSha256 = None;
+    assert!(matches!(
+        Sandbox::Connect(&Profile, Sandbox::Port::Calls, Duration::from_secs(1)).await,
+        Err(Failure::Profile)
+    ));
+    let Request = ArmillaryProtocol::DevicePairingIssue {
+        Purpose: ArmillaryProtocol::DevicePairingPurpose::New,
+        Rejoin: None,
+    };
+    assert_eq!(
+        Sandbox::ReceivePairing(&Profile, &Request, Duration::from_secs(1))
+            .await
+            .unwrap_err(),
+        Failure::Profile
+    );
+}
+
 #[test]
 fn OnlyBothIndependentSignaturesOnTheCurrentTranscriptAreAccepted() {
     let (Profile, Hello, Proof, Binding) = Vector();

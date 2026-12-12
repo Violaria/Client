@@ -1,3 +1,4 @@
+use crate::DeviceEndpoint::Member::{Binding, Content};
 use crate::Registry::{Endpoint, Operation, PathValue};
 use ArmillaryProtocol::{
     ClassifyFault, CurrentProtocolVersion, ErrorInfo, Event, FaultClass, HeaderArtifactSession,
@@ -75,11 +76,43 @@ async fn BoundedJson(mut Response: reqwest::Response, Limit: u64) -> Result<Valu
 }
 #[derive(Clone)]
 pub struct Client {
+    Bound: Option<std::sync::Arc<Binding>>,
     Client: reqwest::Client,
     Base: reqwest::Url,
     Key: String,
 }
 impl Client {
+    pub(crate) fn Dedicated(
+        Profile: ArmillaryProtocol::DeviceEndpointProfile,
+        Device: String,
+        Key: &str,
+    ) -> Result<Self> {
+        let Bound = Binding { Profile, Device };
+        let Base = Address(&format!("https://{}", Bound.Authority()))?;
+        let Client = reqwest::Client::builder().no_proxy().build().map_err(|_| {
+            Failure::New("Connection.Client", "Cannot initialize device connection")
+        })?;
+        Ok(Self {
+            Bound: Some(std::sync::Arc::new(Bound)),
+            Client,
+            Base,
+            Key: Key.into(),
+        })
+    }
+    pub(crate) fn MatchesMembership(
+        &self,
+        Profile: &ArmillaryProtocol::DeviceEndpointProfile,
+        Device: &str,
+        Key: &str,
+    ) -> bool {
+        self.Bound
+            .as_ref()
+            .is_some_and(|Member| &Member.Profile == Profile && Member.Device == Device)
+            && self.Key == Key
+    }
+    pub(crate) fn PairedId(&self) -> Option<&str> {
+        self.Bound.as_ref().map(|Member| Member.Device.as_str())
+    }
     /// A client of `server` that sends the key stored in `keyFile`.
     pub async fn New(Server: &str, KeyFile: &Path) -> Result<Self> {
         // The channel is settled before the key is read.
@@ -90,6 +123,7 @@ impl Client {
     /// A client of `server` that sends `key`.
     pub fn WithKey(Server: &str, Key: &str) -> Result<Self> {
         Ok(Self {
+            Bound: None,
             Client: Streaming(Server)?,
             Base: Address(Server)?,
             Key: Key.into(),
@@ -102,6 +136,7 @@ impl Client {
     /// A client of the same server that sends `key`.
     pub fn Speaking(&self, Key: &str) -> Self {
         Self {
+            Bound: self.Bound.clone(),
             Client: self.Client.clone(),
             Base: self.Base.clone(),
             Key: Key.into(),
@@ -125,6 +160,12 @@ impl Client {
         Ok(Url)
     }
     fn Request(&self, Endpoint: &Endpoint) -> Result<reqwest::RequestBuilder> {
+        if self.Bound.is_some() {
+            return Err(Failure::New(
+                "Device.Verification",
+                "Management request refused on a device connection",
+            ));
+        }
         Ok(self
             .Client
             .request(Endpoint.Method.clone(), self.Url(Endpoint)?)
@@ -158,6 +199,34 @@ impl Client {
         Key: Option<&str>,
         Expected: Option<u64>,
     ) -> Result<Value> {
+        if let Some(Member) = &self.Bound {
+            if Key.is_some() || Expected.is_some() {
+                return Err(Failure::New(
+                    "Device.Verification",
+                    "Unexpected management headers",
+                ));
+            }
+            let Content = match Body {
+                Some(Value) => Content::Json(
+                    serde_json::to_vec(&Value)
+                        .map_err(|_| Failure::New("Protocol.Invalid", "Invalid request"))?,
+                ),
+                None => Content::Empty,
+            };
+            let Response = Member.Exchange(Endpoint, &self.Key, Content).await?;
+            let Status = Response.status();
+            let Value = tokio::time::timeout(
+                Duration::from_secs(30),
+                BoundedJson(Response, ArmillaryProtocol::LimitDeviceReplyBytes),
+            )
+            .await
+            .map_err(|_| Failure::New("Connection.Failed", "Device response timed out"))??;
+            return if Status.is_success() {
+                Ok(Value)
+            } else {
+                Err(FromWire(&Value, Status.is_client_error()))
+            };
+        }
         let mut Request = self.Request(Endpoint)?.timeout(Duration::from_secs(30));
         if let Some(Body) = Body {
             Request = Request.json(&Body);
@@ -217,7 +286,14 @@ impl Client {
     /// The stream of the calls this device is to run.
     /// The calls of `device`, which this machine, named `host`, answers.
     pub async fn DeviceCalls(&self, Device: &str, Host: &str) -> Result<reqwest::Response> {
-        let Endpoint = Self::DeviceEndpoint(Device, Host, &self.Discover().await?)?;
+        let Endpoint = if self.Bound.is_some() {
+            Operation::DeviceCalls
+                .Endpoint(&[("DeviceId", PathValue::Identifier(Device))])?
+                .With("Host", Host)
+                .With("Recall", "true")
+        } else {
+            Self::DeviceEndpoint(Device, Host, &self.Discover().await?)?
+        };
         self.Stream(&Endpoint).await
     }
     fn DeviceEndpoint(Device: &str, Host: &str, Meta: &ProtocolMeta) -> Result<Endpoint> {
@@ -231,11 +307,14 @@ impl Client {
         })
     }
     async fn Stream(&self, Endpoint: &Endpoint) -> Result<reqwest::Response> {
-        let Response = self
-            .Request(Endpoint)?
-            .send()
-            .await
-            .map_err(|_| Failure::New("Connection.Failed", "Could not open event stream"))?;
+        let Response = if let Some(Member) = &self.Bound {
+            Member.Exchange(Endpoint, &self.Key, Content::Empty).await?
+        } else {
+            self.Request(Endpoint)?
+                .send()
+                .await
+                .map_err(|_| Failure::New("Connection.Failed", "Could not open event stream"))?
+        };
         if !Response.status().is_success() {
             let Value = Response
                 .json::<Value>()
@@ -294,16 +373,21 @@ impl Client {
     }
     /// Sends bytes to an operation that takes them and answers with JSON.
     pub async fn PutBytes(&self, Endpoint: &Endpoint, Bytes: Vec<u8>) -> Result<Value> {
-        let Response = self
-            .Request(Endpoint)?
-            .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
-            .body(Bytes)
-            .timeout(Duration::from_secs(300))
-            .send()
-            .await
-            .map_err(|_| {
-                Failure::New("Connection.Failed", "Server request could not be completed")
-            })?;
+        let Response = if let Some(Member) = &self.Bound {
+            Member
+                .Exchange(Endpoint, &self.Key, Content::Chunk(Bytes))
+                .await?
+        } else {
+            self.Request(Endpoint)?
+                .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
+                .body(Bytes)
+                .timeout(Duration::from_secs(300))
+                .send()
+                .await
+                .map_err(|_| {
+                    Failure::New("Connection.Failed", "Server request could not be completed")
+                })?
+        };
         let Status = Response.status();
         let Value = BoundedJson(Response, ArmillaryProtocol::LimitRequestBytes).await?;
         if !Status.is_success() {
@@ -317,15 +401,20 @@ impl Client {
         Endpoint: &Endpoint,
         Protocol: &'static str,
     ) -> Result<reqwest::Upgraded> {
-        let Response = self
-            .Request(Endpoint)?
-            .header(reqwest::header::CONNECTION, "upgrade")
-            .header(reqwest::header::UPGRADE, Protocol)
-            .send()
-            .await
-            .map_err(|_| {
-                Failure::New("Connection.Failed", "Server request could not be completed")
-            })?;
+        let Response = if let Some(Member) = &self.Bound {
+            Member
+                .Exchange(Endpoint, &self.Key, Content::Upgrade(Protocol))
+                .await?
+        } else {
+            self.Request(Endpoint)?
+                .header(reqwest::header::CONNECTION, "upgrade")
+                .header(reqwest::header::UPGRADE, Protocol)
+                .send()
+                .await
+                .map_err(|_| {
+                    Failure::New("Connection.Failed", "Server request could not be completed")
+                })?
+        };
         if Response.status() != reqwest::StatusCode::SWITCHING_PROTOCOLS {
             let Client = Response.status().is_client_error();
             let Value = Response
@@ -345,14 +434,17 @@ impl Client {
         Endpoint: &Endpoint,
         Limit: u64,
     ) -> Result<(Vec<u8>, Option<String>)> {
-        let mut Response = self
-            .Request(Endpoint)?
-            .timeout(Duration::from_secs(300))
-            .send()
-            .await
-            .map_err(|_| {
-                Failure::New("Connection.Failed", "Server request could not be completed")
-            })?;
+        let mut Response = if let Some(Member) = &self.Bound {
+            Member.Exchange(Endpoint, &self.Key, Content::Empty).await?
+        } else {
+            self.Request(Endpoint)?
+                .timeout(Duration::from_secs(300))
+                .send()
+                .await
+                .map_err(|_| {
+                    Failure::New("Connection.Failed", "Server request could not be completed")
+                })?
+        };
         if !Response.status().is_success() {
             let Client = Response.status().is_client_error();
             let Value = Response

@@ -169,6 +169,12 @@ pub enum ClientOperation {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum DeviceOperation {
+    Sandboxes,
+    Sandbox,
+    Connections,
+    IssuePairing,
+    RevokePairing,
+    Verify,
     Join,
     Revoke,
     AddProgram,
@@ -2178,26 +2184,46 @@ pub const Commands: &[CommandSpec] = &[
         "Device",
         "Connect",
         || M::DeviceConnect,
-        &[Flag("Background", || M::DeviceConnectBackground)],
+        &[
+            Flag("Background", || M::DeviceConnectBackground),
+            Option("FromEndpoint", || M::DeviceFromEndpoint)
+                .Requires(&["Endpoint", "TrustFile"])
+                .Conflicts(&["Background"]),
+            Option("TrustFile", || M::DeviceTrustFile).Requires(&["FromEndpoint"]),
+            Option("Endpoint", || M::DeviceEndpoint),
+        ],
         Operation::Device(DeviceOperation::Connect),
     ),
     Command(
         "Device",
         "Background",
         || M::DeviceBackground,
-        &[Positional("State", || M::DeviceStartupState)
-            .Required()
-            .Choice(&["On", "Off"])],
+        &[
+            Positional("State", || M::DeviceStartupState)
+                .Required()
+                .Choice(&["On", "Off"]),
+            Option("Endpoint", || M::DeviceEndpoint),
+        ],
         Operation::Device(DeviceOperation::Background),
     ),
     Command(
         "Device",
         "Startup",
         || M::DeviceStartup,
-        &[Positional("State", || M::DeviceStartupState)
-            .Required()
-            .Choice(&["On", "Off"])],
+        &[
+            Positional("State", || M::DeviceStartupState)
+                .Required()
+                .Choice(&["On", "Off"]),
+            Option("Endpoint", || M::DeviceEndpoint),
+        ],
         Operation::Device(DeviceOperation::Startup),
+    ),
+    Command(
+        "Device",
+        "Connections",
+        || M::DeviceConnections,
+        &[],
+        Operation::Device(DeviceOperation::Connections),
     ),
     Command(
         "Device",
@@ -2208,6 +2234,25 @@ pub const Commands: &[CommandSpec] = &[
     ),
     Command(
         "Device",
+        "Sandboxes",
+        || M::DeviceSandboxes,
+        &[],
+        Operation::Device(DeviceOperation::Sandboxes),
+    ),
+    Command(
+        "Device",
+        "Sandbox",
+        || M::SandboxControlHelp,
+        &[
+            Positional("Action", || M::SandboxVerb).Required(),
+            Positional("Sandbox", || M::SandboxTarget),
+            Option("Generation", || M::SandboxExpected),
+            Option("Operation", || M::SandboxOperationId),
+        ],
+        Operation::Device(DeviceOperation::Sandbox),
+    ),
+    Command(
+        "Device",
         "Rename",
         || M::DeviceRename,
         &[Positional("Name", || M::DeviceNewName).Required()],
@@ -2215,9 +2260,42 @@ pub const Commands: &[CommandSpec] = &[
     ),
     Command(
         "Device",
+        "IssuePairing",
+        || M::DeviceIssuePairing,
+        &[
+            Option("File", || M::DevicePairingOutputFile).Required(),
+            Option("Rejoin", || M::DeviceRejoinId),
+        ],
+        Operation::Device(DeviceOperation::IssuePairing),
+    ),
+    Command(
+        "Device",
+        "RevokePairing",
+        || M::DeviceRevokePairing,
+        &[Positional("PairingId", || M::DevicePairingId).Required()],
+        Operation::Device(DeviceOperation::RevokePairing),
+    ),
+    Command(
+        "Device",
+        "Verify",
+        || M::DeviceVerify,
+        &[
+            Option("Endpoint", || M::DeviceEndpoint).Required(),
+            Option("TrustFile", || M::DeviceTrustFile).Required(),
+        ],
+        Operation::Device(DeviceOperation::Verify),
+    ),
+    Command(
+        "Device",
         "Join",
         || M::DeviceJoin,
-        &[Flag("New", || M::DeviceJoinNew)],
+        &[
+            Flag("New", || M::DeviceJoinNew).Conflicts(&["Endpoint"]),
+            Option("Endpoint", || M::DeviceEndpoint).Requires(&["TrustFile"]),
+            Option("TrustFile", || M::DeviceTrustFile).Requires(&["Endpoint"]),
+            Option("PairingFile", || M::DevicePairingFile).Requires(&["Endpoint"]),
+            Option("FromServer", || M::DeviceFromServer).Requires(&["Endpoint"]),
+        ],
         Operation::Device(DeviceOperation::Join),
     ),
     Command(

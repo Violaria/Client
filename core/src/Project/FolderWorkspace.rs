@@ -3,6 +3,8 @@
 mod Command;
 mod History;
 pub mod Remote;
+#[cfg(target_os = "linux")]
+mod SandboxExport;
 mod Search;
 mod ToolReceipts;
 pub use ToolReceipts::{Entry, Ledger};

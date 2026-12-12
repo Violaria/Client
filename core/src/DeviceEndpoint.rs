@@ -2,7 +2,10 @@
 //! reconnect, redirects, management credentials or TLS session cache.
 mod Carrier;
 mod Certificate;
+pub(crate) mod Member;
 mod Pairing;
+#[cfg(target_os = "linux")]
+pub mod Sandbox;
 use ArmillaryProtocol::{
     CurrentProtocolVersion, DeviceCaller, DeviceCarrier, DeviceConnectionStatus,
     DeviceEndpointProfile, DeviceEndpointTrust, DeviceHello, DeviceHelloProof, DeviceRoutes,

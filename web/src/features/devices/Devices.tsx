@@ -1,10 +1,15 @@
+import { SandboxControls } from './SandboxControls.tsx';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   DeviceCapabilities,
+  DeviceConnections,
   DeviceFolder,
   DeviceIcon,
+  DeviceMemory,
+  DeviceMemoryModule,
   DeviceProgramView,
   DeviceView,
+  SandboxView,
   TransferView,
 } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
@@ -17,7 +22,17 @@ import { Failure } from '../../protocol.ts';
 import { devices } from '../folders/folders.ts';
 import { Distance } from '../inspector/parts.tsx';
 
-import { deleteDevice, deleteFolder, listTransfers, revokeDevice, setDevicePrograms, updateDevice } from './client.ts';
+import { Pairing } from './Pairing.tsx';
+import {
+  connections,
+  deleteDevice,
+  deleteFolder,
+  listSandboxes,
+  listTransfers,
+  revokeDevice,
+  setDevicePrograms,
+  updateDevice,
+} from './client.ts';
 import {
   counted,
   diskKindName,
@@ -49,6 +64,9 @@ export function Devices({
     [busy, setBusy] = useState(false),
     [shown, setShown] = useState<string>(),
     [transfers, setTransfers] = useState<TransferView[]>([]);
+  const [refresh, setRefresh] = useState(0);
+  const [links, setLinks] = useState<{ api: Api; report: DeviceConnections }>();
+  const [pairing, setPairing] = useState<Api>();
   const current = useRef(api);
   const load = useCallback(
     /** `explain` gives its own text to a refusal that this page can say more about than the fault's code. */
@@ -159,17 +177,46 @@ export function Devices({
     <main className="devices" aria-busy={busy}>
       <header className="devices-head">
         <h1>{t('deviceNoun')}</h1>
+        {api.holds('Sessions:Read') && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const result = await connections(api);
+                if (current.current === api) setLinks({ api, report: result });
+              } catch (e) {
+                if (current.current === api) report(e);
+              } finally {
+                if (current.current === api) setBusy(false);
+              }
+            }}
+          >
+            {t('deviceConnections')}
+          </button>
+        )}
+        {api.holds('Devices:Join') && (
+          <button type="button" disabled={busy || !items} onClick={() => setPairing(api)}>
+            {t('devicePair')}
+          </button>
+        )}
         <button
           type="button"
           className="icon-button"
           title={t('refresh')}
           aria-label={t('refresh')}
           disabled={busy}
-          onClick={() => void load()}
+          onClick={() => {
+            setRefresh((count) => count + 1);
+            void load();
+          }}
         >
           <Icon name="refresh" />
         </button>
       </header>
+      <SandboxInventory api={api} t={t} refresh={refresh} />
+      <SandboxControls api={api} t={t} refresh={refresh} />
       {items && (
         <div className="device-gallery">
           {shownOrder(items).map((device) => (
@@ -198,6 +245,12 @@ export function Devices({
           )}
         </div>
       )}
+      {items && pairing === api && api.holds('Devices:Join') && (
+        <Pairing api={api} items={items} t={t} close={() => setPairing(undefined)} />
+      )}
+      {links?.api === api && api.holds('Sessions:Read') && (
+        <Connections t={t} data={links.report} items={items ?? []} close={() => setLinks(undefined)} />
+      )}
       {shownDevice && (
         <DeviceDetails
           key={shownDevice.Id}
@@ -210,6 +263,57 @@ export function Devices({
         />
       )}
     </main>
+  );
+}
+
+function SandboxInventory({ api, t, refresh }: { api: Api; t: Translate; refresh: number }) {
+  const identity = api.identity;
+  const [result, setResult] = useState<{ api: Api; identity: Api['identity']; items?: SandboxView[] }>();
+  useEffect(() => {
+    let active = true;
+    let timer: number | undefined;
+    async function read() {
+      try {
+        const items = await listSandboxes(api);
+        if (active && api.identity === identity) setResult({ api, identity, items });
+        if (!items.length) return;
+      } catch {
+        if (active && api.identity === identity) setResult({ api, identity });
+      }
+      if (active && api.identity === identity) timer = window.setTimeout(read, 15000);
+    }
+    void read();
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [api, identity, refresh]);
+  if (result?.api !== api || result.identity !== identity || result.items?.length === 0) return null;
+  if (!result.items) return <p role="status">{t('sandboxUnavailable')}</p>;
+  return (
+    <section className="sandbox-inventory" aria-label={t('sandboxInventory')}>
+      <h2>{t('sandboxInventory')}</h2>
+      {result.items.map((guest) => (
+        <div key={guest.Id} className="sandbox-row">
+          <Icon name="server" />
+          <strong>{guest.Name}</strong>
+          <span>{t('sandboxPrincipal', { Name: guest.PrincipalId })}</span>
+          <span className="sandbox-connection">
+            <i
+              className={`state-dot ${guest.Connection === 'Online' ? 'good' : guest.Connection === 'Inactive' ? 'bad' : ''}`}
+              aria-hidden="true"
+            />
+            {t(
+              guest.Connection === 'Online'
+                ? 'sandboxOnline'
+                : guest.Connection === 'Offline'
+                  ? 'sandboxOffline'
+                  : 'sandboxInactive',
+            )}
+          </span>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -427,6 +531,28 @@ function Move({ transfer, sends, t }: { transfer: TransferView; sends: boolean; 
   );
 }
 
+const memoryModules: Record<DeviceMemoryModule, string> = {
+  Rdimm: 'RDIMM',
+  Lrdimm: 'LRDIMM',
+  Udimm: 'UDIMM',
+  SoDimm: 'SO-DIMM',
+};
+
+/** The generation and module type of memory, such as `DDR5 RDIMM`. */
+function memoryName(memory: DeviceMemory | undefined): string | undefined {
+  const name = [memory?.Kind, memory?.Module && memoryModules[memory.Module]].filter(Boolean).join(' ');
+  return name || undefined;
+}
+
+/** How many modules there are and the speed they run at. */
+function memoryNote(memory: DeviceMemory | undefined, t: Translate): string | undefined {
+  const parts = [
+    memory?.Modules !== undefined && t('deviceMemoryModules', { Count: memory.Modules }),
+    memory?.SpeedMts !== undefined && `${memory.SpeedMts} MT/s`,
+  ].filter((part): part is string => typeof part === 'string');
+  return parts.length > 0 ? parts.join(' · ') : undefined;
+}
+
 /** A size in GiB, as devices state memory. */
 function gibibytes(bytes: number): string {
   return `${Math.round(bytes / 1_073_741_824)} GiB`;
@@ -480,7 +606,7 @@ function ComputeRows({ capabilities, t }: { capabilities: DeviceCapabilities; t:
       {capabilities.MemoryBytes !== undefined && (
         <li>
           <Icon name="ram" />
-          <span>{t('deviceSpecMemory')}</span>
+          <span>{memoryName(capabilities.Memory) ?? t('deviceSpecMemory')}</span>
           <span>{gibibytes(capabilities.MemoryBytes)}</span>
         </li>
       )}
@@ -547,7 +673,13 @@ function DeviceDetails({
     if (capabilities.MemoryBytes !== undefined)
       facts.push([
         t('deviceSpecMemory'),
-        <Spec key="memory" icon="ram" name="" amount={gibibytes(capabilities.MemoryBytes)} />,
+        <Spec
+          key="memory"
+          icon="ram"
+          name={memoryName(capabilities.Memory) ?? ''}
+          note={memoryNote(capabilities.Memory, t)}
+          amount={gibibytes(capabilities.MemoryBytes)}
+        />,
       ]);
     for (const { item: gpu, count } of grouped(capabilities.Gpus, (gpu) => `${gpu.Model}\t${gpu.MemoryBytes}`))
       facts.push([
@@ -703,5 +835,68 @@ function Spec({
         </code>
       )}
     </div>
+  );
+}
+
+/** An explicit snapshot, never a claim about how a remote node verified its proxy. */
+function Connections({
+  t,
+  data,
+  items,
+  close,
+}: {
+  t: Translate;
+  data: DeviceConnections;
+  items: DeviceView[];
+  close: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => dialog.current?.showModal(), []);
+  return (
+    <dialog
+      ref={dialog}
+      className="branch-dialog access-dialog device-pair"
+      aria-label={t('deviceConnections')}
+      onClose={close}
+    >
+      <h3>{t('deviceConnections')}</h3>
+      <p>
+        {t('devicePairHost')} <code>{data.HostId}</code>
+      </p>
+      {data.Bind ? (
+        <>
+          <p>{t('deviceListener', { Address: data.Bind })}</p>
+          {data.Items.length === 0 && <p>{t('deviceNoLinks')}</p>}
+          {data.Items.map((link) => {
+            const d = items.find((item) => item.Id === link.DeviceId);
+            return (
+              <p key={link.DeviceId}>
+                {t('deviceObserved', {
+                  Device: d ? '#' + d.Number + ' ' + d.Name : link.DeviceId,
+                  Carrier: link.Carrier === 'Tcp' ? 'TCP' : 'WebSocket',
+                  Tls: link.TlsVersion,
+                  Group: link.KeyExchange,
+                })}
+              </p>
+            );
+          })}
+          <p>{t('deviceConnectionScope')}</p>
+          <details>
+            <summary>{t('deviceFromEndpoint')}</summary>
+            <p>{t('deviceSwitchHelp')}</p>
+            <code>arml device verify --endpoint NEW --trust-file host.json</code>
+            <br />
+            <code>arml device connect --endpoint NEW --from-endpoint OLD --trust-file host.json</code>
+          </details>
+        </>
+      ) : (
+        <p>{t('devicePairDisabled')}</p>
+      )}
+      <div className="actions">
+        <button type="button" className="quiet" onClick={close}>
+          {t('dismiss')}
+        </button>
+      </div>
+    </dialog>
   );
 }

@@ -377,6 +377,60 @@ mod GrammarTests {
         Find(Noun, Verbs.subcommand()?.0).map(|Command| Command.Operation)
     }
     #[test]
+    fn DevicePairingRequiresIndependentTrustAndCannotTakeAnInlineGrant() {
+        for Args in [
+            vec!["Join", "--Endpoint", "router:8443", "--TrustFile", "keys"],
+            vec![
+                "Join",
+                "--Endpoint",
+                "router",
+                "--TrustFile",
+                "keys",
+                "--PairingFile",
+                "file",
+                "--FromServer",
+                "https://old",
+            ],
+            vec![
+                "Connect",
+                "--Endpoint",
+                "wss://devices.example",
+                "--FromEndpoint",
+                "router",
+                "--TrustFile",
+                "keys",
+            ],
+            vec!["Startup", "On", "--Endpoint", "router"],
+            vec!["Background", "On", "--Endpoint", "router"],
+            vec!["Join", "--New"],
+        ] {
+            assert!(
+                Operation(&[&["armillary", "Device"][..], &Args].concat()).is_some(),
+                "{Args:?}"
+            );
+        }
+        for Args in [
+            vec!["Join", "--Endpoint", "router"],
+            vec!["Join", "--PairingFile", "file"],
+            vec![
+                "Join",
+                "--Endpoint",
+                "router",
+                "--TrustFile",
+                "keys",
+                "--New",
+            ],
+            vec!["Join", "--Grant", "secret"],
+            vec!["Connect", "--FromEndpoint", "router"],
+            vec!["Connect", "--Endpoint", "router", "--TrustFile", "keys"],
+        ] {
+            assert!(
+                Operation(&[&["armillary", "Device"][..], &Args].concat()).is_none(),
+                "{Args:?}"
+            );
+        }
+    }
+    #[test]
     fn CommandsAreNounThenVerbAndFormerSpellingsAreGone() {
         for (Arguments, Expected) in [
             (

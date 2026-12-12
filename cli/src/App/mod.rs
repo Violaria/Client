@@ -283,6 +283,25 @@ async fn Execute(
         Stage::ShowNamed(Arguments, Locale);
         return Ok(());
     }
+    // A paired node never resolves an operator key or opens a management client.
+    if let Operation::Device(Action) = Operation
+        && let Ok(Some(Endpoint)) = Arguments.try_get_one::<String>("Endpoint")
+    {
+        if Matches.contains_id("Server") || Matches.contains_id("KeyFile") {
+            return Err(Failure::New(
+                "Device.PairingInput",
+                "The device endpoint has its own credentials",
+            ));
+        }
+        return Device::Dedicated(
+            Action,
+            Arguments,
+            Locale,
+            Endpoint,
+            Matches.get_flag("Json"),
+        )
+        .await;
+    }
     // The key file is the one the command names, else the one the
     // environment names, else this client's.
     let KeyFile = match Matches

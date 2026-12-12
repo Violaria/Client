@@ -3,7 +3,7 @@
 //! remote commands. An item this device cannot find out is absent.
 use ArmillaryProtocol::{
     DeviceAdapter, DeviceAdapterKind, DeviceCapabilities, DeviceDisk, DeviceDiskKind, DeviceGpu,
-    DevicePlatform, DeviceProcessor, DeviceProgram,
+    DeviceMemory, DeviceMemoryModule, DevicePlatform, DeviceProcessor, DeviceProgram,
 };
 use sha2::Digest;
 use std::{collections::BTreeMap, process::Command, sync::OnceLock, time::Duration};
@@ -24,6 +24,7 @@ struct Hardware {
     Cpus: Option<u64>,
     Processors: Vec<DeviceProcessor>,
     MemoryBytes: Option<u64>,
+    Memory: Option<DeviceMemory>,
     Gpus: Vec<DeviceGpu>,
     Disks: Vec<DeviceDisk>,
     /// The adapters of a system whose listing is slow to ask for.
@@ -91,6 +92,165 @@ fn Memory() -> Option<u64> {
     } else {
         None
     }
+}
+
+/// One installed memory module, as the firmware describes it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MemoryModule {
+    pub Kind: String,
+    pub Module: Option<DeviceMemoryModule>,
+    pub Bytes: u64,
+    pub SpeedMts: Option<u64>,
+}
+
+/// The modules in `udevadm info -q property -p /sys/devices/virtual/dmi/id`,
+/// leaving out empty slots and those of an unknown type.
+pub fn ModulesOfUdev(Text: &str) -> Vec<MemoryModule> {
+    let mut Slots: BTreeMap<u32, BTreeMap<&str, &str>> = BTreeMap::new();
+    for Line in Text.lines() {
+        let Some((Key, Value)) = Line.split_once('=') else {
+            continue;
+        };
+        let Some(Rest) = Key.strip_prefix("MEMORY_DEVICE_") else {
+            continue;
+        };
+        let Some((Slot, Field)) = Rest.split_once('_') else {
+            continue;
+        };
+        let Ok(Slot) = Slot.parse() else {
+            continue;
+        };
+        Slots.entry(Slot).or_default().insert(Field, Value.trim());
+    }
+    Slots
+        .into_values()
+        .filter(|Fields| Fields.get("PRESENT") != Some(&"0"))
+        .filter_map(|Fields| {
+            let Bytes: u64 = Fields
+                .get("SIZE")?
+                .parse()
+                .ok()
+                .filter(|Bytes| *Bytes > 0)?;
+            let Kind = Clip(Fields.get("TYPE")?);
+            if Kind.is_empty() || ["Unknown", "Other"].contains(&Kind.as_str()) {
+                return None;
+            }
+            let Detail = Fields.get("TYPE_DETAIL").copied().unwrap_or_default();
+            let Module = if Detail.contains("LRDIMM") {
+                Some(DeviceMemoryModule::Lrdimm)
+            } else if Detail.contains("Registered") {
+                Some(DeviceMemoryModule::Rdimm)
+            } else {
+                match Fields.get("FORM_FACTOR").copied() {
+                    Some("SODIMM") => Some(DeviceMemoryModule::SoDimm),
+                    Some("DIMM") => Some(DeviceMemoryModule::Udimm),
+                    _ => None,
+                }
+            };
+            let Speed = |Field: &str| {
+                Fields
+                    .get(Field)
+                    .and_then(|Speed| Speed.parse::<u64>().ok())
+                    .filter(|Speed| *Speed > 0)
+            };
+            Some(MemoryModule {
+                Kind,
+                Module,
+                Bytes,
+                SpeedMts: Speed("CONFIGURED_SPEED_MTS").or_else(|| Speed("SPEED_MTS")),
+            })
+        })
+        .collect()
+}
+
+/// The modules in lines of `Win32_PhysicalMemory`: SMBIOSMemoryType,
+/// FormFactor, TypeDetail, ConfiguredClockSpeed, Speed and Capacity, by tabs.
+pub fn ModulesOfWin32(Text: &str) -> Vec<MemoryModule> {
+    Text.lines()
+        .filter_map(|Line| {
+            let Fields: Vec<u64> = Line
+                .split('\t')
+                .map(|Field| Field.trim().parse().unwrap_or(0))
+                .collect();
+            let [Type, Form, Detail, Configured, Speed, Bytes] = Fields[..] else {
+                return None;
+            };
+            let Kind = match Type {
+                20 => "DDR",
+                21 => "DDR2",
+                24 => "DDR3",
+                26 => "DDR4",
+                27 => "LPDDR",
+                28 => "LPDDR2",
+                29 => "LPDDR3",
+                30 => "LPDDR4",
+                34 => "DDR5",
+                35 => "LPDDR5",
+                _ => return None,
+            };
+            let Module = if Detail & (1 << 13) != 0 {
+                Some(DeviceMemoryModule::Rdimm)
+            } else {
+                match Form {
+                    12 => Some(DeviceMemoryModule::SoDimm),
+                    8 => Some(DeviceMemoryModule::Udimm),
+                    _ => None,
+                }
+            };
+            (Bytes > 0).then(|| MemoryModule {
+                Kind: Kind.to_owned(),
+                Module,
+                Bytes,
+                SpeedMts: [Configured, Speed].into_iter().find(|Speed| *Speed > 0),
+            })
+        })
+        .collect()
+}
+
+/// The memory of these modules: the generation, module type and speed of the
+/// group holding the most memory, and how many modules there are in all.
+pub fn MemoryOfModules(Modules: &[MemoryModule]) -> Option<DeviceMemory> {
+    let mut Groups: Vec<(&MemoryModule, u64)> = vec![];
+    for Module in Modules {
+        let Same = |Group: &&mut (&MemoryModule, u64)| {
+            Group.0.Kind == Module.Kind
+                && Group.0.Module == Module.Module
+                && Group.0.SpeedMts == Module.SpeedMts
+        };
+        match Groups.iter_mut().find(Same) {
+            Some((_, Bytes)) => *Bytes += Module.Bytes,
+            None => Groups.push((Module, Module.Bytes)),
+        }
+    }
+    let (Largest, _) = Groups.into_iter().max_by_key(|(_, Bytes)| *Bytes)?;
+    Some(DeviceMemory {
+        Kind: Some(Largest.Kind.clone()),
+        Module: Largest.Module.clone(),
+        Modules: Some(Modules.len() as u64),
+        SpeedMts: Largest.SpeedMts,
+    })
+}
+
+fn MemoryModules() -> Option<DeviceMemory> {
+    let Modules = if cfg!(target_os = "linux") {
+        ModulesOfUdev(&Output(
+            "udevadm",
+            &[
+                "info",
+                "-q",
+                "property",
+                "-p",
+                "/sys/devices/virtual/dmi/id",
+            ],
+        )?)
+    } else if cfg!(windows) {
+        ModulesOfWin32(&PowerShell(
+            "Get-CimInstance Win32_PhysicalMemory | ForEach-Object { \"$($_.SMBIOSMemoryType)`t$($_.FormFactor)`t$($_.TypeDetail)`t$($_.ConfiguredClockSpeed)`t$($_.Speed)`t$($_.Capacity)\" }",
+        )?)
+    } else {
+        return None;
+    };
+    MemoryOfModules(&Modules)
 }
 
 /// NVIDIA GPUs, by their driver's tool: the model and memory in MiB.
@@ -416,6 +576,7 @@ fn Probe() -> Hardware {
             .map(|Count| Count.get() as u64),
         Processors: Processors(),
         MemoryBytes: Memory(),
+        Memory: MemoryModules(),
         Gpus: Gpus(),
         Disks: Disks(),
         Adapters: cfg!(windows).then(WindowsAdapters),
@@ -438,7 +599,7 @@ pub fn Report(
         Cpus: Hardware.Cpus,
         Processors: (!Hardware.Processors.is_empty()).then_some(Hardware.Processors),
         MemoryBytes: Hardware.MemoryBytes,
-        Memory: None,
+        Memory: Hardware.Memory,
         Gpus: Hardware.Gpus,
         Adapters: (!Adapters.is_empty()).then_some(Adapters),
         Disks: (!Hardware.Disks.is_empty()).then_some(Hardware.Disks),
@@ -553,6 +714,71 @@ mod Tests {
             ]
         );
         assert_eq!(Found[0].Bytes, Some(8001563222016));
+    }
+
+    #[test]
+    fn RegisteredModulesAreRdimmsAndEmptySlotsAreLeftOut() {
+        let Text = "MEMORY_ARRAY_LOCATION=System Board Or Motherboard
+MEMORY_DEVICE_0_SIZE=34359738368
+MEMORY_DEVICE_0_FORM_FACTOR=DIMM
+MEMORY_DEVICE_0_TYPE=DDR5
+MEMORY_DEVICE_0_TYPE_DETAIL=Synchronous Registered (Buffered)
+MEMORY_DEVICE_0_SPEED_MTS=4800
+MEMORY_DEVICE_0_MANUFACTURER=Micron Technology
+MEMORY_DEVICE_0_CONFIGURED_SPEED_MTS=4400
+MEMORY_DEVICE_1_PRESENT=0
+MEMORY_DEVICE_1_FORM_FACTOR=DIMM
+MEMORY_DEVICE_1_TYPE=Unknown
+MEMORY_DEVICE_10_SIZE=34359738368
+MEMORY_DEVICE_10_FORM_FACTOR=DIMM
+MEMORY_DEVICE_10_TYPE=DDR5
+MEMORY_DEVICE_10_TYPE_DETAIL=Synchronous Registered (Buffered)
+MEMORY_DEVICE_10_SPEED_MTS=4800
+";
+        let Modules = ModulesOfUdev(Text);
+        assert_eq!(Modules.len(), 2);
+        assert_eq!(Modules[0].SpeedMts, Some(4400));
+        assert_eq!(Modules[1].SpeedMts, Some(4800));
+        let Memory = MemoryOfModules(&Modules).unwrap();
+        assert_eq!(Memory.Kind.as_deref(), Some("DDR5"));
+        assert_eq!(Memory.Module, Some(DeviceMemoryModule::Rdimm));
+        assert_eq!(Memory.Modules, Some(2));
+    }
+
+    #[test]
+    fn WindowsModulesAreKnownByTheirSmbiosCodes() {
+        let Desktop = ModulesOfWin32(
+            "34\t8\t128\t5200\t5200\t34359738368\r\n34\t8\t128\t5200\t5200\t34359738368\r\n",
+        );
+        let Memory = MemoryOfModules(&Desktop).unwrap();
+        assert_eq!(Memory.Kind.as_deref(), Some("DDR5"));
+        assert_eq!(Memory.Module, Some(DeviceMemoryModule::Udimm));
+        assert_eq!((Memory.Modules, Memory.SpeedMts), (Some(2), Some(5200)));
+        let Laptop = ModulesOfWin32("34\t12\t16512\t5200\t5600\t34359738368");
+        assert_eq!(Laptop[0].Module, Some(DeviceMemoryModule::SoDimm));
+        let Server = ModulesOfWin32("26\t8\t8320\t0\t3200\t68719476736");
+        assert_eq!(Server[0].Module, Some(DeviceMemoryModule::Rdimm));
+        assert_eq!(Server[0].SpeedMts, Some(3200));
+        assert!(ModulesOfWin32("0\t0\t0\t0\t0\t0").is_empty());
+    }
+
+    #[test]
+    fn MixedModulesShowTheGroupHoldingTheMostMemory() {
+        let Module = |Kind: &str, Bytes: u64| MemoryModule {
+            Kind: Kind.into(),
+            Module: Some(DeviceMemoryModule::Udimm),
+            Bytes,
+            SpeedMts: Some(3200),
+        };
+        let Memory = MemoryOfModules(&[
+            Module("DDR4", 8 << 30),
+            Module("DDR4", 8 << 30),
+            Module("DDR3", 32 << 30),
+        ])
+        .unwrap();
+        assert_eq!(Memory.Kind.as_deref(), Some("DDR3"));
+        assert_eq!(Memory.Modules, Some(3));
+        assert!(MemoryOfModules(&[]).is_none());
     }
 
     #[test]
