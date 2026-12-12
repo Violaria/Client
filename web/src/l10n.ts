@@ -1,49 +1,79 @@
 import { FluentBundle, FluentResource } from '@fluent/bundle';
 import type { FluentVariable } from '@fluent/bundle';
-import { DefaultLocale, Locales } from '@armillary/protocol';
 import type { FaultClass, JobSummary, WorktreeState } from '@armillary/protocol';
-import { catalogs } from './catalogs.ts';
+import { catalogs, defaultLanguage, languages as catalogLanguages } from './catalogs.ts';
 import { Failure } from './protocol.ts';
 import type { MessageArgs } from './messages.ts';
 
-/** The tag of a language the Protocol registers. */
-export type Language = (typeof Locales)[number][0];
-/** Every registered language with its own name, in registry order. */
-export const languages: ReadonlyArray<{ tag: Language; name: string }> = Locales.map(([tag, name]) => ({ tag, name }));
-const primarySubtag = (tag: string) => tag.split('-')[0];
+/** The tag of an interface language: one for each folder under `locales/`. */
+export type Language = (typeof catalogLanguages)[number]['tag'];
+/** Every interface language with its own name and reading direction, in the order of its tag. */
+export const languages: ReadonlyArray<{ tag: Language; name: string; dir: 'ltr' | 'rtl' }> = catalogLanguages;
 
-/** The registered language a BCP 47 tag selects: the same tag, else the first registered language with the same primary subtag, else the registered default. */
-export function normalize(value: string): Language {
-  const requested = value.toLowerCase().replaceAll('_', '-');
-  const exact = Locales.find(([tag]) => tag.toLowerCase() === requested);
-  const related = Locales.find(([tag]) => primarySubtag(tag.toLowerCase()) === primarySubtag(requested));
-  return (exact ?? related)?.[0] ?? DefaultLocale;
+/**
+ * A tag in lower case, split into its primary language and its script, written or implied. Chinese of Taiwan, Hong
+ * Kong and Macao is written in Traditional characters, other Chinese in Simplified ones.
+ */
+function subtags(value: string) {
+  const tag = value.split(/[.@]/)[0]!.replaceAll('_', '-').toLowerCase();
+  const [primary = '', ...rest] = tag.split('-');
+  const script =
+    rest.find((part) => part.length === 4) ??
+    (primary === 'zh' ? (rest.some((part) => ['tw', 'hk', 'mo'].includes(part)) ? 'hant' : 'hans') : undefined);
+  return { tag, primary, script };
 }
 
-/** Decodes the stored language preference: a registered tag, or null when none is stored. Any other value is a fault of client storage. */
+/** The language a BCP 47 tag selects: the same tag, else one of the same language and script, else one of the same language, else the default. */
+export function normalize(value: string): Language {
+  const requested = subtags(value);
+  const candidates = languages.map(({ tag }) => ({ language: tag, ...subtags(tag) }));
+  return (
+    (
+      candidates.find((candidate) => candidate.tag === requested.tag) ??
+      candidates.find(
+        (candidate) =>
+          requested.script && candidate.primary === requested.primary && candidate.script === requested.script,
+      ) ??
+      candidates.find((candidate) => candidate.primary === requested.primary)
+    )?.language ?? (defaultLanguage as Language)
+  );
+}
+
+/** Decodes the stored language preference: an interface language, or null when none is stored. Any other value is a fault of client storage. */
 export function storedLanguage(stored: string | null): Language | null {
   if (stored === null) {
     return null;
   }
-  const registered = Locales.find(([tag]) => tag === stored);
-  if (!registered) {
-    throw new Failure('Submission.Storage', 'Stored language is not a registered language');
+  const known = languages.find(({ tag }) => tag === stored);
+  if (!known) {
+    throw new Failure('Submission.Storage', 'Stored language is not an interface language');
   }
-  return registered[0];
+  return known.tag;
 }
 
-export function translator(language: Language) {
+/** The reading direction of `language`. */
+export const direction = (language: Language) => languages.find(({ tag }) => tag === language)?.dir ?? 'ltr';
+
+function bundle(language: Language) {
   const bundle = new FluentBundle(language, { useIsolating: false });
   const issues = bundle.addResource(new FluentResource(catalogs[language]));
   if (issues.length) throw Error(issues.join(';'));
+  return bundle;
+}
+
+export function translator(language: Language) {
+  const own = bundle(language);
+  // A message this language lacks is shown in the default language.
+  const fallback = language === defaultLanguage ? own : bundle(defaultLanguage as Language);
   return function t<K extends keyof MessageArgs>(
     key: K,
     ...values: keyof MessageArgs[K] extends never ? [] : [MessageArgs[K]]
   ): string {
-    const message = bundle.getMessage(key);
+    const source = own.hasMessage(key) ? own : fallback;
+    const message = source.getMessage(key);
     if (!message?.value) throw Error(`Missing translation: ${key}`);
     const errors: Error[] = [];
-    const text = bundle.formatPattern(message.value, values[0] as Record<string, FluentVariable> | undefined, errors);
+    const text = source.formatPattern(message.value, values[0] as Record<string, FluentVariable> | undefined, errors);
     if (errors.length) throw Error(`Invalid translation parameters: ${key}`);
     return text;
   };

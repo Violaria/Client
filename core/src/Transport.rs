@@ -95,6 +95,18 @@ impl Client {
             Key: Key.into(),
         })
     }
+    /// The address of the server.
+    pub fn Server(&self) -> &str {
+        self.Base.as_str()
+    }
+    /// A client of the same server that sends `key`.
+    pub fn Speaking(&self, Key: &str) -> Self {
+        Self {
+            Client: self.Client.clone(),
+            Base: self.Base.clone(),
+            Key: Key.into(),
+        }
+    }
     /// The address of an endpoint on the selected server, with its query pairs encoded.
     fn Url(&self, Endpoint: &Endpoint) -> Result<reqwest::Url> {
         let mut Url = self
@@ -203,9 +215,11 @@ impl Client {
         self.Stream(&Endpoint).await
     }
     /// The stream of the calls this device is to run.
-    pub async fn DeviceCalls(&self, Device: &str) -> Result<reqwest::Response> {
-        let Endpoint =
-            Operation::DeviceCalls.Endpoint(&[("DeviceId", PathValue::Identifier(Device))])?;
+    /// The calls of `device`, which this machine, named `host`, answers.
+    pub async fn DeviceCalls(&self, Device: &str, Host: &str) -> Result<reqwest::Response> {
+        let Endpoint = Operation::DeviceCalls
+            .Endpoint(&[("DeviceId", PathValue::Identifier(Device))])?
+            .With("Host", Host);
         self.Stream(&Endpoint).await
     }
     async fn Stream(&self, Endpoint: &Endpoint) -> Result<reqwest::Response> {

@@ -5,13 +5,11 @@ import { join } from 'node:path';
 import {
   ApiPrefix,
   ConfigurationKinds,
-  DefaultLocale,
   ProtocolFaults,
   Features,
   GatewayOperations,
   ProtocolHeaders,
   ProtocolLimits,
-  Locales,
   MemoryOperations,
   HttpRoutes,
 } from '@armillary/protocol';
@@ -19,7 +17,7 @@ import { Api, supports } from '../src/api.ts';
 import { Failure } from '../src/protocol.ts';
 import { contract, route, tableRoute } from '../src/routes.ts';
 import { errorText, languages, normalize, translator } from '../src/l10n.ts';
-import { catalogs } from '../src/catalogs.ts';
+import { catalogs, defaultLanguage } from '../src/catalogs.ts';
 import { configTypes } from '../src/configSchemas.ts';
 import { toolLabel } from '../src/features/conversation/tools.ts';
 import { kinds, kindLabels } from '../src/features/configuration/useConfiguration.ts';
@@ -100,8 +98,8 @@ test('page sources name registered headers, limits and the default language thro
     for (const literal of registered) assert.equal(text.includes(literal), false, `${path} writes ${literal}`);
   }
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(page, new RegExp(`<html lang="${DefaultLocale}">`));
-  assert.equal(normalize('und'), DefaultLocale);
+  assert.match(page, new RegExp(`<html lang="${defaultLanguage}">`));
+  assert.equal(normalize('und'), defaultLanguage);
 });
 
 test('feature checks read the Host announcement', () => {
@@ -134,7 +132,7 @@ test('a failure carries the class the Host reported, and the registry class when
 });
 
 test('fault text is chosen by exact code, then by domain, then by class', () => {
-  for (const [language] of Locales) {
+  for (const { tag: language } of languages) {
     const t = translator(language);
     const text = (code, classification) => errorText(t, new Failure(code, 'fault', false, classification), 'host');
     // A code of a domain without text is presented by its class, and every registered class has text.
@@ -228,29 +226,54 @@ test('configuration kinds are the registered kinds, each with a schema and a lab
   assert.deepEqual(Object.keys(kindLabels).sort(), [...kinds].sort());
 });
 
-test('languages are the registered languages, each with a catalog and a locale directory', () => {
-  const tags = Locales.map(([tag]) => tag);
-  assert.deepEqual(
-    languages,
-    Locales.map(([tag, name]) => ({ tag, name })),
-  );
-  assert.deepEqual(Object.keys(catalogs), tags);
+test('the languages are the locale directories, each with its own name and direction', () => {
   const directories = readdirSync(new URL('../../locales/', import.meta.url), { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && readdirSync(join(entry.parentPath, entry.name)).includes('messages.ftl'))
-    .map((entry) => entry.name);
-  assert.deepEqual(directories.sort(), [...tags].sort());
-  for (const tag of tags) {
+    .map((entry) => entry.name)
+    .sort();
+  const tags = languages.map(({ tag }) => tag);
+  assert.deepEqual(tags, directories);
+  assert.deepEqual(Object.keys(catalogs), tags);
+  assert.ok(tags.includes(defaultLanguage));
+  for (const { tag, name, dir } of languages) {
+    assert.equal(translator(tag)('languageName'), name);
+    assert.equal(dir, ['ar', 'he'].includes(tag.split('-')[0]) ? 'rtl' : 'ltr');
     assert.equal(normalize(tag), tag);
     assert.equal(normalize(tag.toUpperCase()), tag);
     assert.equal(normalize(tag.replaceAll('-', '_')), tag);
   }
 });
 
-test('a browser language selects the registered language with the same primary subtag', () => {
+test('a message a language lacks is shown in English', () => {
+  const english = translator(defaultLanguage);
+  const keys = (text) => new Set([...text.matchAll(/^([A-Za-z][\w-]*) =/gm)].map(([, key]) => key));
+  // Messages without arguments, so each can be shown as it is.
+  const plain = [...keys(catalogs[defaultLanguage])].filter((key) => {
+    try {
+      english(key);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  for (const { tag } of languages) {
+    const t = translator(tag);
+    const own = keys(catalogs[tag]);
+    for (const key of plain) if (!own.has(key)) assert.equal(t(key), english(key));
+  }
+});
+
+test('a browser language selects the same tag, then the same script, then the same language', () => {
   assert.equal(normalize('zh-CN'), 'zh-Hans');
   assert.equal(normalize('zh'), 'zh-Hans');
+  assert.equal(normalize('zh_CN.UTF-8'), 'zh-Hans');
+  if (languages.some(({ tag }) => tag === 'zh-Hant')) {
+    assert.equal(normalize('zh-TW'), 'zh-Hant');
+    assert.equal(normalize('zh_HK.UTF-8'), 'zh-Hant');
+    assert.equal(normalize('zh-Hant-SG'), 'zh-Hant');
+  }
   assert.equal(normalize('la_VA'), 'la');
   assert.equal(normalize('en-GB'), 'en');
-  assert.equal(normalize('fr-FR'), 'en');
   assert.equal(normalize('lab'), 'en');
+  assert.equal(normalize('xx-XX'), 'en');
 });

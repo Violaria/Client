@@ -10,6 +10,7 @@ use crate::{
     Present::{Dim, Plain, Role, Span, Text},
     Transport::{Client, Failure, Result},
 };
+use ArmillaryProtocol::{DeviceMembership, DeviceView};
 use clap::ArgMatches;
 use serde_json::json;
 use std::{io::IsTerminal, path::Path};
@@ -52,6 +53,28 @@ pub(super) async fn Execute(
             KeepConnected(Client, Server, KeyFile).await
         }
         DeviceOperation::Connect => Connect(Client, Locale, Server).await,
+        DeviceOperation::Join => {
+            let View = Device::Join(&Client, Arguments.get_flag("New")).await?;
+            if JsonMode {
+                Output::Line(json!(View));
+            } else {
+                Output::Line(Locale.T(M::DeviceJoined {
+                    Name: &View.Name,
+                    Number: &View.Number.to_string(),
+                }));
+            }
+            Ok(())
+        }
+        DeviceOperation::Revoke => {
+            let Found = Named(&Client, &super::Arguments::Value(Arguments, "Device")?).await?;
+            let View = Device::Revoke(&Client, &Found.Id).await?;
+            if JsonMode {
+                Output::Line(json!(View));
+            } else {
+                Output::Line(Locale.T(M::DeviceRevoked { Name: &View.Name }));
+            }
+            Ok(())
+        }
         DeviceOperation::List => {
             let List = Device::ListDevices(&Client).await?;
             if JsonMode {
@@ -60,12 +83,14 @@ pub(super) async fn Execute(
             }
             let mut Text = Text::default();
             for Device in &List.Items {
-                let (State, Role) = if Device.Online {
-                    (M::DeviceOnline, Role::Good)
-                } else {
-                    (M::DeviceOffline, Role::Dim)
+                let (State, Role) = match Device.Membership {
+                    DeviceMembership::Revoked => (M::DeviceMembershipRevoked, Role::Bad),
+                    DeviceMembership::Expired => (M::DeviceMembershipExpired, Role::Warn),
+                    DeviceMembership::Active if Device.Online => (M::DeviceOnline, Role::Good),
+                    DeviceMembership::Active => (M::DeviceOffline, Role::Dim),
                 };
                 Text.Row(vec![
+                    Dim(format!("#{}  ", Device.Number)),
                     Span(&Device.Name, Role::Strong),
                     Plain("  "),
                     Span(Locale.T(State), Role),
@@ -92,19 +117,27 @@ pub(super) async fn Execute(
             Ok(())
         }
         DeviceOperation::Forget => {
-            let Id = super::Arguments::Value(Arguments, "Device")?;
-            let List = Device::ListDevices(&Client).await?;
-            let Found = List
-                .Items
-                .iter()
-                .find(|Device| Device.Id == Id || Device.Name == Id)
-                .ok_or_else(|| Failure::New("Device.NotFound", Id))?;
+            let Found = Named(&Client, &super::Arguments::Value(Arguments, "Device")?).await?;
             Device::Forget(&Client, &Found.Id).await?;
             Output::Line(Locale.T(M::DeviceForgotten { Name: &Found.Name }));
             Ok(())
         }
         DeviceOperation::Startup | DeviceOperation::Background => Ok(()),
     }
+}
+/// The device a reference names: its ID, its number as `#N`, or its name.
+async fn Named(Client: &Client, Reference: &str) -> Result<DeviceView> {
+    let Number = Reference
+        .strip_prefix('#')
+        .and_then(|Number| Number.parse::<u64>().ok());
+    Device::ListDevices(Client)
+        .await?
+        .Items
+        .into_iter()
+        .find(|Device| {
+            Device.Id == Reference || Some(Device.Number) == Number || Device.Name == Reference
+        })
+        .ok_or_else(|| Failure::New("Device.NotFound", Reference))
 }
 /// Keeps this device connected until the process ends.
 async fn Connect(Client: Client, Locale: &Locale, Server: &str) -> Result<()> {
@@ -113,13 +146,22 @@ async fn Connect(Client: Client, Locale: &Locale, Server: &str) -> Result<()> {
     let mut Connection = Device::Connect(Client, Server, false)?;
     loop {
         let Online = *Connection.Online.borrow_and_update();
-        Output::Notice(Locale.T(if Online {
-            M::DeviceConnected { Server }
-        } else {
-            M::DeviceConnecting { Server }
-        }));
+        let Excluded = Connection.Excluded.borrow_and_update().clone();
+        Output::Notice(match Excluded {
+            Some(Error) => Locale.Error(&Error, Server),
+            None => Locale.T(if Online {
+                M::DeviceConnected { Server }
+            } else {
+                M::DeviceConnecting { Server }
+            }),
+        });
         tokio::select! {
             Changed = Connection.Online.changed() => {
+                if Changed.is_err() {
+                    return Ok(());
+                }
+            }
+            Changed = Connection.Excluded.changed() => {
                 if Changed.is_err() {
                     return Ok(());
                 }

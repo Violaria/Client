@@ -4,6 +4,7 @@ pub mod CompactionWindow;
 pub mod Device;
 pub mod Durable;
 pub mod EditorBridge;
+pub mod Languages;
 pub mod Observation;
 pub mod Ports;
 pub mod PresentedApproval;

@@ -1,20 +1,20 @@
 //! This device as the place Sessions work in: the folders its operator
 //! allowed, and the connection that runs the calls of a Host in them.
 use crate::{
-    Profile::{ConfigHome, StateHome},
+    Profile::{ConfigHome, StateHome, StoreKey},
     Registry::{Operation, PathValue::Identifier},
-    Transport::{Client, Failure, FrameDecoder, Result},
+    Transport::{Client, Failure, FrameDecoder, ReadKey, Result},
 };
 use ArmillaryProject::FolderWorkspace::{self, Entry, Folder, Ledger};
 use ArmillaryProtocol::{
-    DeviceCall, DeviceCallKind, DeviceConnect, DeviceList, DevicePlatform, DeviceReply,
-    LimitEventIdleMilliseconds, ValidateDocument,
+    DeviceCall, DeviceCallKind, DeviceJoin, DeviceJoined, DeviceLease, DeviceList, DevicePlatform,
+    DeviceReply, DeviceView, LimitEventIdleMilliseconds, ValidateDocument,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::Digest;
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, PoisonError},
     time::Duration,
@@ -34,6 +34,11 @@ const BackgroundStart: Duration = Duration::from_secs(5);
 const BackgroundPoll: Duration = Duration::from_millis(300);
 /// How long an answer is offered to a Host that cannot be reached.
 const Answer: Duration = Duration::from_secs(300);
+/// Between two attempts of a device whose membership the operator has to renew.
+const Readmission: Duration = Duration::from_secs(60);
+/// What ends the membership of this device until its operator joins it again.
+pub const MembershipFaults: [&str; 3] =
+    ["Device.Revoked", "Device.LeaseExpired", "Device.Duplicate"];
 
 fn Fault(Error: impl std::fmt::Display) -> Failure {
     Failure::New("File.State", Error.to_string())
@@ -42,9 +47,14 @@ fn Fault(Error: impl std::fmt::Display) -> Failure {
 /// What this device keeps about itself.
 #[derive(Serialize, Deserialize)]
 struct DeviceProfile {
+    /// The ID this device gave itself before Hosts assigned them; a Host
+    /// that knew it under this ID keeps its folders when it joins.
     #[serde(alias = "id")]
     #[serde(rename = "Id")]
     Id: String,
+    /// The ID each Host assigned this device, by the Host's address.
+    #[serde(default, rename = "Hosts")]
+    Hosts: BTreeMap<String, String>,
     /// The folders in which Sessions may read, write and run commands.
     #[serde(default, alias = "folders")]
     #[serde(rename = "Folders")]
@@ -75,6 +85,7 @@ fn WithProfile<T>(
         Err(Error) if Error.kind() == std::io::ErrorKind::NotFound => (
             DeviceProfile {
                 Id: uuid::Uuid::new_v4().to_string(),
+                Hosts: BTreeMap::new(),
                 Folders: Vec::new(),
             },
             true,
@@ -88,8 +99,11 @@ fn WithProfile<T>(
     }
     Ok(Result)
 }
-pub fn Identity() -> Result<String> {
-    WithProfile(&StateHome()?, |Record| (Record.Id.clone(), false))
+/// The ID the Host of `client` assigned this device, once it joined.
+pub fn Identity(Client: &Client) -> Result<Option<String>> {
+    WithProfile(&StateHome()?, |Record| {
+        (Record.Hosts.get(Client.Server()).cloned(), false)
+    })
 }
 pub fn IsAllowed(Path: &str) -> Result<bool> {
     AllowedInProfile(&StateHome()?, Path)
@@ -146,28 +160,86 @@ const Platform: DevicePlatform = if cfg!(windows) {
     DevicePlatform::Linux
 };
 
-/// Tells the Host of this device.
-async fn Announce(Client: &Client, Id: &str) -> Result<()> {
-    let Request = DeviceConnect {
-        Id: Id.into(),
+/// Joins this device to the Host of `operator`, with the operator's key. A
+/// device that joined before, or that the Host knew under the ID it gave
+/// itself, keeps its ID, number, name and folders, unless `new` asks for
+/// another device. The device credential is kept beside the profile.
+pub async fn Join(Operator: &Client, New: bool) -> Result<DeviceView> {
+    let State = StateHome()?;
+    let Server = Operator.Server().to_owned();
+    let Rejoin = if New {
+        None
+    } else {
+        WithProfile(&State, |Record| {
+            (
+                Some(Record.Hosts.get(&Server).unwrap_or(&Record.Id).clone()),
+                false,
+            )
+        })?
+    };
+    let Request = DeviceJoin {
         Name: Name(),
         Platform: Platform,
+        Rejoin,
     };
-    Client
+    let Value = Operator
         .Json(
-            &Operation::ConnectDevice.Endpoint(&[])?,
+            &Operation::JoinDevice.Endpoint(&[])?,
             Some(json!(Request)),
             None,
             None,
         )
         .await?;
-    Ok(())
+    ValidateDocument("DeviceJoined", &Value)
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    let Joined: DeviceJoined = crate::Wire::Decode(&Value)?;
+    let KeyFile = LockPath(&State, &Server, "key");
+    match &Joined.Credential {
+        Some(Credential) => StoreKey(&KeyFile, Credential)?,
+        // The owner of the Host speaks for its devices with its own key.
+        None => crate::Profile::RemoveKey(&KeyFile)?,
+    }
+    let Id = Joined.Device.Id.clone();
+    WithProfile(&State, |Record| {
+        let Changed = Record.Hosts.get(&Server) != Some(&Id);
+        Record.Hosts.insert(Server.clone(), Id.clone());
+        ((), Changed)
+    })?;
+    Ok(Joined.Device)
+}
+/// The ID of this device on the Host of `operator` and a client that speaks
+/// for it with its credential; a device that has not joined joins first.
+pub async fn Member(Operator: &Client) -> Result<(String, Client)> {
+    let KeyFile = LockPath(&StateHome()?, Operator.Server(), "key");
+    let Id = match Identity(Operator)? {
+        Some(Id) if KeyFile.exists() => Id,
+        _ => Join(Operator, false).await?.Id,
+    };
+    let Speaker = match ReadKey(&KeyFile).await {
+        Ok(Key) => Operator.Speaking(Key.trim()),
+        Err(_) if !KeyFile.exists() => Operator.clone(),
+        Err(Error) => return Err(Error),
+    };
+    Ok((Id, Speaker))
+}
+/// Renews the leases of this device.
+async fn Renew(Device: &Client, Id: &str) -> Result<DeviceView> {
+    let Value = Device
+        .Json(
+            &Operation::RenewDeviceLease.Endpoint(&[("DeviceId", Identifier(Id))])?,
+            Some(json!(DeviceLease { Platform })),
+            None,
+            None,
+        )
+        .await?;
+    ValidateDocument("DeviceView", &Value)
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    crate::Wire::Decode(&Value)
 }
 /// The folder at `path` as the Host knows it.
 pub async fn OpenFolder(Client: &Client, Path: &str) -> Result<ArmillaryProtocol::Folder> {
-    let Id = Identity()?;
-    Announce(Client, &Id).await?;
-    let Value = Client
+    let (Id, Device) = Member(Client).await?;
+    let Value = Device
         .Json(
             &Operation::OpenFolder.Endpoint(&[("DeviceId", Identifier(&Id))])?,
             Some(json!({ "Path": Path })),
@@ -189,7 +261,9 @@ pub async fn ListDevices(Client: &Client) -> Result<DeviceList> {
 /// Whether the Host keeps the folder at `path` of this device; it forgets
 /// the folders its operator deletes, which are then allowed again.
 pub async fn HostKeeps(Client: &Client, Path: &str) -> Result<bool> {
-    let Id = Identity()?;
+    let Some(Id) = Identity(Client)? else {
+        return Ok(false);
+    };
     Ok(ListDevices(Client)
         .await?
         .Items
@@ -200,12 +274,25 @@ pub async fn HostKeeps(Client: &Client, Path: &str) -> Result<bool> {
 }
 /// Gives this device another name on the Host.
 pub async fn Rename(Client: &Client, Name: &str) -> Result<ArmillaryProtocol::DeviceView> {
-    let Id = Identity()?;
-    Announce(Client, &Id).await?;
+    let (Id, _) = Member(Client).await?;
     let Value = Client
         .Json(
             &Operation::RenameDevice.Endpoint(&[("DeviceId", Identifier(&Id))])?,
             Some(json!({ "Name": Name })),
+            None,
+            None,
+        )
+        .await?;
+    ValidateDocument("DeviceView", &Value)
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    crate::Wire::Decode(&Value)
+}
+/// Revokes the credential of a device; it joins again to take part.
+pub async fn Revoke(Client: &Client, Id: &str) -> Result<DeviceView> {
+    let Value = Client
+        .Json(
+            &Operation::RevokeDevice.Endpoint(&[("DeviceId", Identifier(Id))])?,
+            None,
             None,
             None,
         )
@@ -230,6 +317,9 @@ pub async fn Forget(Client: &Client, Id: &str) -> Result<()> {
 pub struct Connection {
     /// Whether this device is connected, by this process or another.
     pub Online: watch::Receiver<bool>,
+    /// The fault that ended this device's membership until its operator
+    /// joins it again: one of `MembershipFaults`.
+    pub Excluded: watch::Receiver<Option<Failure>>,
     Worker: Arc<Worker>,
     Task: JoinHandle<()>,
 }
@@ -265,15 +355,15 @@ impl Background {
 }
 /// Connects this device. With a background process starting, that one is given the time to connect it first.
 pub fn Connect(Client: Client, Server: &str, AfterBackground: bool) -> Result<Connection> {
-    let Id = Identity()?;
     let State = StateHome()?;
     let Config = ConfigHome()?;
     let Lock = LockPath(&State, Server, "lock");
     let Ledger = Arc::new(Ledger::Open(&State).map_err(Fault)?);
     let (Told, Online) = watch::channel(false);
+    let (Exclude, Excluded) = watch::channel(None);
     let Worker = Arc::new(Worker {
-        Client,
-        Id,
+        Operator: Client,
+        Member: Mutex::default(),
         Ledger,
         Config,
         State,
@@ -288,16 +378,26 @@ pub fn Connect(Client: Client, Server: &str, AfterBackground: bool) -> Result<Co
                 // This process connects from here on.
                 loop {
                     // A connection that ended is made again.
-                    let _ = Worker.Serve(&Told).await;
+                    let Ended = Worker.Serve(&Told, &Exclude).await;
                     Told.send_replace(false);
-                    tokio::time::sleep(Retry).await;
+                    let Membership = Ended
+                        .err()
+                        .filter(|Error| MembershipFaults.contains(&Error.Code.as_str()));
+                    let Wait = if Membership.is_some() {
+                        Readmission
+                    } else {
+                        Retry
+                    };
+                    Exclude.send_replace(Membership);
+                    tokio::time::sleep(Wait).await;
                 }
             }
             // Another process of this device holds the connection.
-            let Connected = ListDevices(&Worker.Client).await.is_ok_and(|List| {
+            let Id = Identity(&Worker.Operator).ok().flatten();
+            let Connected = ListDevices(&Worker.Operator).await.is_ok_and(|List| {
                 List.Items
                     .iter()
-                    .any(|Device| Device.Id == Worker.Id && Device.Online)
+                    .any(|Device| Some(&Device.Id) == Id.as_ref() && Device.Online)
             });
             Told.send_replace(Connected);
             tokio::time::sleep(if Waiting && !Connected {
@@ -310,6 +410,7 @@ pub fn Connect(Client: Client, Server: &str, AfterBackground: bool) -> Result<Co
     });
     Ok(Connection {
         Online,
+        Excluded,
         Worker: Kept,
         Task,
     })
@@ -328,8 +429,10 @@ fn Lease(Path: &Path) -> Option<std::fs::File> {
 }
 
 struct Worker {
-    Client: Client,
-    Id: String,
+    /// The operator's client, which joins this device.
+    Operator: Client,
+    /// The ID of this device and the client that speaks for it, once joined.
+    Member: Mutex<Option<(String, Client)>>,
     Ledger: Arc<Ledger>,
     /// Where the operator's own skills are.
     Config: PathBuf,
@@ -343,9 +446,17 @@ impl Worker {
         self.Running.lock().unwrap_or_else(PoisonError::into_inner)
     }
     /// Holds one stream of calls until it ends.
-    async fn Serve(self: &Arc<Self>, Online: &watch::Sender<bool>) -> Result<()> {
-        Announce(&self.Client, &self.Id).await?;
-        let mut Stream = self.Client.DeviceCalls(&self.Id).await?;
+    async fn Serve(
+        self: &Arc<Self>,
+        Online: &watch::Sender<bool>,
+        Excluded: &watch::Sender<Option<Failure>>,
+    ) -> Result<()> {
+        let (Id, Device) = Member(&self.Operator).await?;
+        *self.Member.lock().unwrap_or_else(PoisonError::into_inner) =
+            Some((Id.clone(), Device.clone()));
+        Renew(&Device, &Id).await?;
+        let mut Stream = Device.DeviceCalls(&Id, &Name()).await?;
+        Excluded.send_replace(None);
         Online.send_replace(true);
         let Idle = Duration::from_millis(LimitEventIdleMilliseconds);
         let mut Decoder = FrameDecoder::default();
@@ -367,10 +478,10 @@ impl Worker {
                     }
                 }
                 _ = Beat.tick() => {
-                    let Worker = self.clone();
+                    let (Device, Id) = (Device.clone(), Id.clone());
                     tokio::spawn(async move {
                         // A Host that did not hear this ends the stream.
-                        let _ = Announce(&Worker.Client, &Worker.Id).await;
+                        let _ = Renew(&Device, &Id).await;
                     });
                 }
             }
@@ -482,15 +593,22 @@ impl Worker {
         Reply
     }
     async fn Answer(&self, Id: &str, Reply: &DeviceReply) {
+        let Member = self
+            .Member
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        let Some((Device, Speaker)) = Member else {
+            return;
+        };
         let Send = async {
             loop {
                 let Endpoint = Operation::ReplyDeviceCall.Endpoint(&[
-                    ("DeviceId", Identifier(&self.Id)),
+                    ("DeviceId", Identifier(&Device)),
                     ("CallId", Identifier(Id)),
                 ]);
                 let Ok(Endpoint) = Endpoint else { return };
-                match self
-                    .Client
+                match Speaker
                     .Json(&Endpoint, Some(json!(Reply)), None, None)
                     .await
                 {
@@ -519,8 +637,8 @@ mod Tests {
         })
         .unwrap();
         let OpenWorker = || Worker {
-            Client: Client::WithKey("http://127.0.0.1:1", "Fixture").unwrap(),
-            Id: "folder-test".into(),
+            Operator: Client::WithKey("http://127.0.0.1:1", "Fixture").unwrap(),
+            Member: Mutex::default(),
             Ledger: Arc::new(Ledger::Open(Profile.path()).unwrap()),
             Config: Profile.path().to_owned(),
             State: Profile.path().to_owned(),

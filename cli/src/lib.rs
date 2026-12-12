@@ -37,40 +37,55 @@ pub mod Views;
 pub use ArmillaryClient::Wire;
 use ArmillaryProtocol::FaultClass;
 use Messages::Message;
-use Registry::{DefaultLanguagePosition, LanguagePosition, Languages};
+use Registry::{DefaultLanguagePosition, Languages};
 use fluent_bundle::{FluentArgs, FluentBundle, FluentResource};
 
 pub struct Locale {
     pub Language: &'static str,
     Bundle: FluentBundle<FluentResource>,
+    /// The default language's messages, for those this language lacks.
+    Fallback: Option<FluentBundle<FluentResource>>,
+}
+/// The messages of the language at `Position`.
+fn Bundle(Position: usize) -> FluentBundle<FluentResource> {
+    let Resource =
+        FluentResource::try_new(ArmillaryClient::Languages::Catalogs[Position].to_string())
+            .expect("Checked Fluent resource");
+    let mut Bundle = FluentBundle::new(vec![Languages[Position].parse().expect("Checked locale")]);
+    Bundle.set_use_isolating(false);
+    Bundle
+        .add_resource(Resource)
+        .expect("Unique checked message IDs");
+    Bundle
 }
 impl Locale {
     pub fn New(Language: &str) -> Self {
-        let (Language, Source) = Catalog(Language);
-        let Resource =
-            FluentResource::try_new(Source.to_string()).expect("Checked Fluent resource");
-        let mut Bundle = FluentBundle::new(vec![Language.parse().expect("Checked locale")]);
-        Bundle.set_use_isolating(false);
-        Bundle
-            .add_resource(Resource)
-            .expect("Unique checked message IDs");
-        Self { Language, Bundle }
+        let Position = CatalogPosition(Language);
+        Self {
+            Language: Languages[Position],
+            Bundle: Bundle(Position),
+            Fallback: (Position != DefaultLanguagePosition)
+                .then(|| Bundle(DefaultLanguagePosition)),
+        }
     }
     pub fn T(&self, Phrase: Message<'_>) -> String {
         let (Key, Args) = Phrase.Parts();
         self.Format(Key, &Args).expect("Checked message parameters")
     }
     pub fn Format(&self, Key: &str, Args: &FluentArgs<'_>) -> Result<String, String> {
-        let Phrase = self
-            .Bundle
+        // A message this language lacks is shown in the default language.
+        let Bundle = match (&self.Fallback, self.Bundle.has_message(Key)) {
+            (Some(Fallback), false) => Fallback,
+            _ => &self.Bundle,
+        };
+        let Phrase = Bundle
             .get_message(Key)
             .ok_or_else(|| format!("Missing translation: {Key}"))?;
         let Pattern = Phrase
             .value()
             .ok_or_else(|| format!("Missing message value: {Key}"))?;
         let mut Errors = Vec::new();
-        let Text = self
-            .Bundle
+        let Text = Bundle
             .format_pattern(Pattern, Some(Args), &mut Errors)
             .into_owned();
         if !Errors.is_empty() {
@@ -130,6 +145,10 @@ impl Locale {
     /// itself as a diagnostic.
     pub fn Error(&self, Error: &Transport::Failure, Server: &str) -> String {
         let Code = Error.Code.as_str();
+        if Code == "Device.Duplicate" {
+            let Host = Error.Params["Host"].as_str().unwrap_or("?");
+            return self.T(Message::DeviceDuplicateError { Host });
+        }
         let Domain = Code.split('.').next();
         let Text = CodeText
             .iter()
@@ -207,6 +226,8 @@ const CodeText: &[(&str, FaultText)] = &[
     ("Identity.Unset", |_| Message::IdentityUnsetError),
     ("Session.Busy", |_| Message::SessionBusyError),
     ("Device.NameTaken", |_| Message::DeviceNameTakenError),
+    ("Device.Revoked", |_| Message::DeviceRevokedError),
+    ("Device.LeaseExpired", |_| Message::DeviceLeaseExpiredError),
     ("Folder.InUse", |_| Message::FolderInUseError),
     ("Project.EditorInstall", |_| {
         Message::ProjectEditorInstallError
@@ -323,37 +344,63 @@ fn ScopeText(Domain: Option<&str>, Class: Option<&FaultClass>) -> Option<FaultTe
         .find(|Row| Row.0 == Domain && Row.1.as_ref() == Class)
         .map(|Row| Row.2)
 }
-/// Registers the message catalog of each language under the registry's own
-/// tag for it. A tag the registry lacks does not compile; the catalog is the
-/// file its language names, which only a literal can include.
-macro_rules! Catalogs {
-    ($($Tag:literal,)*) => {
-        [$((
-            Languages[LanguagePosition($Tag)],
-            include_str!(concat!("../../locales/", $Tag, "/messages.ftl")),
-        ),)*]
-    };
-}
-/// The message catalog of each registry language, in registry order.
-const Catalogs: [(&str, &str); Languages.len()] = Catalogs!["zh-Hans", "en", "la",];
-/// The language and catalog a language setting or an environment locale
-/// selects: those of the registry language with the same primary subtag, or
-/// those of the default language.
-fn Catalog(Language: &str) -> (&'static str, &'static str) {
-    let Primary = |Tag: &str| {
-        Tag.split(['-', '_', '.'])
-            .next()
-            .map(str::to_ascii_lowercase)
-    };
-    Catalogs
+/// A language tag in lower case, split into its primary language and its
+/// script, written or implied. An environment locale such as `zh_TW.UTF-8`
+/// reads as `zh-tw`; Chinese of Taiwan, Hong Kong and Macao is written in
+/// Traditional characters, other Chinese in Simplified ones.
+fn Subtags(Tag: &str) -> (String, String, Option<String>) {
+    let Tag = Tag
+        .split(['.', '@'])
+        .next()
+        .unwrap_or_default()
+        .replace('_', "-")
+        .to_ascii_lowercase();
+    let Parts: Vec<&str> = Tag.split('-').collect();
+    let Primary = Parts[0].to_owned();
+    let Script = Parts[1..]
         .iter()
-        .copied()
-        .find(|(Candidate, _)| Primary(Candidate) == Primary(Language))
-        // A language outside the registry is answered in the default one.
-        .unwrap_or(Catalogs[DefaultLanguagePosition])
+        .find(|Part| Part.len() == 4)
+        .map(|Part| (*Part).to_owned())
+        .or_else(|| {
+            (Primary == "zh").then(|| {
+                if Parts[1..]
+                    .iter()
+                    .any(|Part| matches!(*Part, "tw" | "hk" | "mo"))
+                {
+                    "hant".to_owned()
+                } else {
+                    "hans".to_owned()
+                }
+            })
+        });
+    (Tag, Primary, Script)
+}
+/// The position of the language a language setting or an environment locale
+/// selects: the same tag, else one of the same primary language and script,
+/// else one of the same primary language, else the default language.
+fn CatalogPosition(Language: &str) -> usize {
+    let (Tag, Primary, Script) = Subtags(Language);
+    let Candidates: Vec<_> = Languages
+        .iter()
+        .map(|Candidate| Subtags(Candidate))
+        .collect();
+    Candidates
+        .iter()
+        .position(|Candidate| Candidate.0 == Tag)
+        .or_else(|| {
+            Candidates.iter().position(|Candidate| {
+                Candidate.1 == Primary && Script.is_some() && Candidate.2 == Script
+            })
+        })
+        .or_else(|| {
+            Candidates
+                .iter()
+                .position(|Candidate| Candidate.1 == Primary)
+        })
+        .unwrap_or(DefaultLanguagePosition)
 }
 pub fn Normalize(Language: &str) -> &'static str {
-    Catalog(Language).0
+    Languages[CatalogPosition(Language)]
 }
 pub fn FormatDate(Value: &str) -> Result<String, String> {
     let Time = time::OffsetDateTime::parse(Value, &time::format_description::well_known::Rfc3339)
@@ -521,7 +568,7 @@ mod ErrorText {
     #[test]
     fn EveryRegistryLanguageHasItsCatalogAndEnvironmentLocalesSelectIt() {
         for (Index, Language) in Languages.iter().enumerate() {
-            assert_eq!(Catalogs[Index].0, *Language);
+            assert!(!ArmillaryClient::Languages::Catalogs[Index].is_empty());
             assert_eq!(Locale::New(Language).Language, *Language);
             assert_eq!(Normalize(&Language.to_uppercase()), *Language);
         }

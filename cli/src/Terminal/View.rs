@@ -445,9 +445,9 @@ fn Content(App: &App, Limit: usize) -> (String, String, Result<Body>) {
                 ),
                 Dialog::Language(Index) => (
                     Locale.T(M::Language),
-                    ArmillaryProtocol::Locales
+                    crate::Registry::LanguageNames
                         .iter()
-                        .map(|Row| Row.1.to_owned())
+                        .map(|Name| (*Name).to_owned())
                         .collect(),
                     *Index,
                 ),

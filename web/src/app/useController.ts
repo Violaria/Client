@@ -23,7 +23,7 @@ import { learnProviderTools } from '../features/conversation/nativeTools.ts';
 import type { Kind } from '../features/configuration/editor.ts';
 import { Failure, validate, validateSnapshot } from '../protocol.ts';
 import type { Snapshot } from '../protocol.ts';
-import { translator, normalize, storedLanguage } from '../l10n.ts';
+import { direction, translator, normalize, storedLanguage } from '../l10n.ts';
 import type { Language } from '../l10n.ts';
 import { ClientState, Submissions, browserExclusive, browserTabId } from './state.ts';
 import type { Pending, InputPending } from './state.ts';
@@ -83,6 +83,7 @@ function useLanguage(report: Report) {
   }, [initial, report]);
   useEffect(() => {
     document.documentElement.lang = language;
+    document.documentElement.dir = direction(language);
     try {
       localStorage.setItem(LANGUAGE_KEY, language);
     } catch {

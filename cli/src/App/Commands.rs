@@ -169,6 +169,8 @@ pub enum ClientOperation {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum DeviceOperation {
+    Join,
+    Revoke,
     Connect,
     Background,
     Startup,
@@ -2204,10 +2206,24 @@ pub const Commands: &[CommandSpec] = &[
     ),
     Command(
         "Device",
+        "Join",
+        || M::DeviceJoin,
+        &[Flag("New", || M::DeviceJoinNew)],
+        Operation::Device(DeviceOperation::Join),
+    ),
+    Command(
+        "Device",
         "Forget",
         || M::DeviceForget,
         &[Positional("Device", || M::DeviceReference).Required()],
         Operation::Device(DeviceOperation::Forget),
+    ),
+    Command(
+        "Device",
+        "Revoke",
+        || M::DeviceRevoke,
+        &[Positional("Device", || M::DeviceReference).Required()],
+        Operation::Device(DeviceOperation::Revoke),
     ),
     Command(
         "Client",

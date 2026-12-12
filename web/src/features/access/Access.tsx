@@ -312,7 +312,7 @@ function KeyTable({
           {keys.map((key) => (
             <tr key={key.KeyId}>
               <td>
-                {key.Name}
+                {key.DeviceId ? t('deviceCredential', { Name: key.Name }) : key.Name}
                 {key.KeyId === current && <small>{t('keyCurrent')}</small>}
               </td>
               <td>

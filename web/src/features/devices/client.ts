@@ -10,6 +10,13 @@ export async function renameDevice(api: Api, id: string, name: string): Promise<
   return value as DeviceView;
 }
 
+/** Revokes the credential of device `id`; answers the device as the Host now holds it. */
+export async function revokeDevice(api: Api, id: string): Promise<DeviceView> {
+  const value = await api.request(route('RevokeDevice', { DeviceId: id }));
+  validate('DeviceView', value);
+  return value as DeviceView;
+}
+
 /** Forgets device `id` with its folders. */
 export async function deleteDevice(api: Api, id: string): Promise<void> {
   await api.request(route('DeleteDevice', { DeviceId: id }));

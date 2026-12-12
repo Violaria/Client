@@ -5,11 +5,12 @@ import { confirmAction } from '../../app/Confirm.tsx';
 import { EditorActions } from '../../app/EditorActions.tsx';
 import { Icon } from '../../app/Menu.tsx';
 import { toast } from '../../app/Toast.tsx';
-import type { Translate } from '../../l10n.ts';
+import { formatDate, type Translate } from '../../l10n.ts';
 import { Failure } from '../../protocol.ts';
 import { devices } from '../folders/folders.ts';
 import { Distance } from '../inspector/parts.tsx';
-import { deleteDevice, deleteFolder, renameDevice } from './client.ts';
+
+import { deleteDevice, deleteFolder, renameDevice, revokeDevice } from './client.ts';
 import { platformName, renameProblem, shownOrder } from './names.ts';
 
 /** The devices of the signed-in principal with their folders: renaming them, and forgetting devices and folders. */
@@ -84,6 +85,13 @@ export function Devices({
           : undefined,
     );
   }
+  async function revoke(device: DeviceView) {
+    if (!(await confirmAction(t('deviceRevokeConfirm', { Name: device.Name }), t('deviceRevokeAction')))) return;
+    await load(async () => {
+      await revokeDevice(api, device.Id);
+      toast(t('deviceRevoked', { Name: device.Name }));
+    });
+  }
   async function forgetFolder(folder: DeviceFolder) {
     const question = t('folderDeleteConfirm', { Path: folder.Path, Device: folder.Device });
     if (!(await confirmAction(question, t('folderDelete')))) return;
@@ -122,6 +130,7 @@ export function Devices({
               cancelRename={() => setRenaming(undefined)}
               rename={(draft) => void rename(device, draft)}
               forget={() => void forget(device)}
+              revoke={() => void revoke(device)}
               forgetFolder={(folder) => void forgetFolder(folder)}
             />
           ))}
@@ -149,6 +158,7 @@ function Card({
   cancelRename,
   rename,
   forget,
+  revoke,
   forgetFolder,
 }: {
   device: DeviceView;
@@ -162,11 +172,22 @@ function Card({
   cancelRename: () => void;
   rename: (draft: string) => void;
   forget: () => void;
+  revoke: () => void;
   forgetFolder: (folder: DeviceFolder) => void;
 }) {
-  const state = t(device.Online ? 'deviceOnline' : 'deviceOffline');
+  const active = device.Membership === 'Active';
+  const state = t(
+    device.Membership === 'Revoked'
+      ? 'deviceMembershipRevoked'
+      : device.Membership === 'Expired'
+        ? 'deviceMembershipExpired'
+        : device.Online
+          ? 'deviceOnline'
+          : 'deviceOffline',
+  );
+  const lease = t('deviceLeaseUntil', { Time: formatDate(device.LeaseExpiresAt) });
   return (
-    <article className="device-card" data-online={device.Online}>
+    <article className="device-card" data-online={device.Online} data-membership={device.Membership}>
       <header className="device-top">
         <span className="device-mark" aria-hidden="true">
           <Icon name="device" />
@@ -186,9 +207,26 @@ function Card({
             </button>
           )}
           <small>
-            <i className={`state-dot ${device.Online ? 'good' : ''}`} role="img" aria-label={state} title={state} />
+            <i
+              className={`state-dot ${active ? (device.Online ? 'good' : '') : 'bad'}`}
+              role="img"
+              aria-label={state}
+              title={active ? `${state} · ${lease}` : state}
+            />
+            {!active && <span className="device-membership">{state}</span>}
+            <span className="device-number" title={t('deviceNumber')}>
+              #{device.Number}
+            </span>
             <span>{platformName(device.Platform)}</span>
             <Distance instant={device.SeenAt} label={t('deviceSeen')} />
+            <button
+              type="button"
+              className="device-id"
+              title={`${t('deviceCopyId')} · ${device.Id}`}
+              onClick={() => void navigator.clipboard?.writeText(device.Id).then(() => toast(t('deviceIdCopied')))}
+            >
+              {device.Id.slice(0, 8)}
+            </button>
           </small>
         </span>
         {manages && (
@@ -196,6 +234,17 @@ function Card({
             t={t}
             items={[
               { label: t('deviceRenameAction'), icon: 'write', disabled: !writes, select: startRename },
+              ...(device.Membership === 'Revoked'
+                ? []
+                : [
+                    {
+                      label: t('deviceRevokeAction'),
+                      icon: 'key' as const,
+                      danger: true,
+                      disabled: !writes,
+                      select: revoke,
+                    },
+                  ]),
               { label: t('deviceDelete'), icon: 'trash', danger: true, disabled: !writes, select: forget },
             ]}
           />

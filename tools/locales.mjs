@@ -1,38 +1,81 @@
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { parse } from '@fluent/syntax';
-import { Locales } from '../vendor/armillaryProtocolTypescript/index.js';
-const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const catalogs={};
-function inspect(language){
-  const text=readFileSync(resolve(root,`locales/${language}/messages.ftl`),'utf8');
-  const ast=parse(text);const keys={};
-  for(const entry of ast.body){
-    if(entry.type==='Comment')continue;
-    if(entry.type!=='Message'||entry.attributes.length)throw Error(`${language}: unsupported Fluent syntax`);
-    const key=entry.id.name;if(key in keys)throw Error(`${language}: duplicate ${key}`);
-    const params={};const selectors=[];
-    function walk(node){
-      if(!node||typeof node!=='object')return;
-      if(node.type==='VariableReference')params[node.id.name]=node.id.name==='Count'?'number':'string';
-      if(node.type==='FunctionReference'||node.type==='TermReference')throw Error(`${key}: unsupported runtime function or term`);
-      if(node.type==='SelectExpression')selectors.push(node.variants.map(v=>v.key.value??v.key.name).sort());
-      for(const child of Object.values(node)){if(Array.isArray(child))child.forEach(walk);else if(typeof child==='object')walk(child);}
+
+// A language is a folder under locales/ that holds a messages.ftl. English is the default language and the reference:
+// every other catalog may lack messages, which are then shown in English, but may not add any, and a message uses only
+// the arguments of its English one. Its variants follow the plural categories of its own language.
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const DEFAULT = 'en';
+// The languages every release translates in full.
+const COMPLETE = ['en', 'zh-Hans', 'la'];
+// Primary languages written from right to left.
+const RIGHT_TO_LEFT = new Set(['ar', 'he', 'fa', 'ur', 'yi', 'ps', 'sd', 'ug', 'dv', 'ckb']);
+const check = process.argv.includes('--check');
+
+const tags = readdirSync(resolve(root, 'locales'), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && existsSync(resolve(root, 'locales', entry.name, 'messages.ftl')))
+  .map((entry) => entry.name)
+  .sort();
+if (!tags.includes(DEFAULT)) throw Error(`locales/${DEFAULT}/messages.ftl is missing`);
+for (const tag of tags)
+  if (!/^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$/.test(tag))
+    throw Error(`${tag}: not a BCP 47 language tag`);
+
+/** The messages of one catalog: for each key, its arguments and the variant keys of its selections. */
+function inspect(tag) {
+  const text = readFileSync(resolve(root, `locales/${tag}/messages.ftl`), 'utf8');
+  const keys = {};
+  for (const entry of parse(text).body) {
+    if (entry.type === 'Comment' || entry.type === 'GroupComment' || entry.type === 'ResourceComment') continue;
+    if (entry.type === 'Junk') throw Error(`${tag}: invalid Fluent near ${JSON.stringify(entry.content.slice(0, 60))}`);
+    if (entry.type !== 'Message' || entry.attributes.length) throw Error(`${tag}: unsupported Fluent syntax`);
+    const key = entry.id.name;
+    if (key in keys) throw Error(`${tag}: duplicate ${key}`);
+    const params = {};
+    function walk(node) {
+      if (!node || typeof node !== 'object') return;
+      if (node.type === 'VariableReference') params[node.id.name] = node.id.name === 'Count' ? 'number' : 'string';
+      if (node.type === 'FunctionReference' || node.type === 'TermReference')
+        throw Error(`${tag}: ${key}: unsupported runtime function or term`);
+      if (node.type === 'SelectExpression' && !node.variants.some((variant) => variant.default))
+        throw Error(`${tag}: ${key}: a selection without a default variant`);
+      for (const child of Object.values(node)) {
+        if (Array.isArray(child)) child.forEach(walk);
+        else if (typeof child === 'object') walk(child);
+      }
     }
-    walk(entry.value);keys[key]={params:Object.fromEntries(Object.entries(params).sort()),selectors};
+    walk(entry.value);
+    keys[key] = Object.fromEntries(Object.entries(params).sort());
   }
-  catalogs[language]=text;return keys;
+  return { text, keys };
 }
-// The Protocol registry lists the languages; each has a directory under locales/. Every catalog declares the same
-// messages, arguments and selectors in the same order, so any one of them gives the generated signatures.
-const [reference,...others]=Locales.map(([language])=>language);
-const signatures=inspect(reference);
-for(const language of others)if(JSON.stringify(inspect(language))!==JSON.stringify(signatures))throw Error(`${language}: key/argument/selector mismatch`);
-const pascal=s=>s[0].toUpperCase()+s.slice(1);
+
+const catalogs = Object.fromEntries(tags.map((tag) => [tag, inspect(tag)]));
+const reference = catalogs[DEFAULT].keys;
+const missing = {};
+const names = {};
+for (const tag of tags) {
+  const { keys, text } = catalogs[tag];
+  if (!('languageName' in keys)) throw Error(`${tag}: languageName is missing`);
+  names[tag] = /^languageName = (.+)$/m.exec(text)?.[1].trim();
+  for (const [key, params] of Object.entries(keys)) {
+    if (!(key in reference)) throw Error(`${tag}: ${key} is not an English message`);
+    for (const name of Object.keys(params))
+      if (!(name in reference[key])) throw Error(`${tag}: ${key} uses $${name}, which its English message lacks`);
+  }
+  missing[tag] = Object.keys(reference).filter((key) => !(key in keys));
+  if (COMPLETE.includes(tag) && missing[tag].length)
+    throw Error(`${tag}: missing ${missing[tag].slice(0, 5).join(', ')}${missing[tag].length > 5 ? ', …' : ''}`);
+}
+const direction = (tag) => (RIGHT_TO_LEFT.has(tag.split('-')[0]) ? 'rtl' : 'ltr');
+
+const pascal = (s) => s[0].toUpperCase() + s.slice(1);
 // One row per message: the variant, its arguments and its Fluent key. The macro declares the enum and the function
 // that gives the key and arguments of a message, so the generated source is a table and no function grows with it.
-let rust=`// Generated by tools/locales.mjs.
+let rust = `// Generated by tools/locales.mjs.
 use fluent_bundle::{FluentArgs, FluentValue};
 fn Arguments<'a, const Count: usize>(Pairs: [(&'static str, FluentValue<'a>); Count]) -> FluentArgs<'a> {
     let mut Collected = FluentArgs::new();
@@ -60,16 +103,68 @@ macro_rules! Messages {
 }
 Messages! {
 `;
-let ts='// Generated by tools/locales.mjs.\nexport interface MessageArgs {\n';
-for(const [key,{params}] of Object.entries(signatures)){
-  const fields=Object.entries(params);rust+=`    ${pascal(key)}${fields.length?' { '+fields.map(([k,t])=>`${pascal(k)}("${k}"): ${t==='number'?'u64':"&'a str"}`).join(', ')+' }':''} => "${key}",\n`;
-  ts+=`  '${key}': { ${fields.map(([k,t])=>`${k}: ${t}`).join('; ')} };\n`;
+let ts = '// Generated by tools/locales.mjs.\nexport interface MessageArgs {\n';
+for (const [key, params] of Object.entries(reference)) {
+  const fields = Object.entries(params);
+  rust += `    ${pascal(key)}${fields.length ? ' { ' + fields.map(([k, t]) => `${pascal(k)}("${k}"): ${t === 'number' ? 'u64' : "&'a str"}`).join(', ') + ' }' : ''} => "${key}",\n`;
+  ts += `  '${key}': { ${fields.map(([k, t]) => `${k}: ${t}`).join('; ')} };\n`;
 }
-rust+='}\n';ts+='}\n';
+rust += '}\n';
+ts += '}\n';
+
+const languagesRust = `// Generated by tools/locales.mjs from the folders under locales/.
+//! The interface languages: one for each folder under \`locales/\`.
+
+/// The tag of each language, in the order of its folder name.
+pub const Languages: [&str; ${tags.length}] = [${tags.map((tag) => `"${tag}"`).join(', ')}];
+/// The name of each language in its own language.
+pub const LanguageNames: [&str; ${tags.length}] = [${tags.map((tag) => JSON.stringify(names[tag])).join(', ')}];
+/// Whether each language reads from right to left.
+pub const RightToLeft: [bool; ${tags.length}] = [${tags.map((tag) => direction(tag) === 'rtl').join(', ')}];
+/// The message catalog of each language.
+pub const Catalogs: [&str; ${tags.length}] = [
+${tags.map((tag) => `    include_str!("../../locales/${tag}/messages.ftl"),`).join('\n')}
+];
+/// Position of the default language, in which every missing message is shown.
+pub const DefaultLanguagePosition: usize = ${tags.indexOf(DEFAULT)};
+/// The language of an interface whose settings and environment name none.
+pub const DefaultLanguage: &str = "${DEFAULT}";
+`;
+const catalogsTs = `// Generated by tools/locales.mjs from the folders under locales/.
+/** Each interface language: its tag, its name in its own language, and its reading direction. */
+export const languages = ${JSON.stringify(
+  tags.map((tag) => ({ tag, name: names[tag], dir: direction(tag) })),
+  null,
+  2,
+)} as const;
+/** The language in which every missing message is shown. */
+export const defaultLanguage = '${DEFAULT}';
+export const catalogs = ${JSON.stringify(Object.fromEntries(tags.map((tag) => [tag, catalogs[tag].text])), null, 2)} as const;
+`;
+
 // Formatting uses the same pinned Rust toolchain as the client.
-const {spawnSync}=await import('node:child_process');const formatted=spawnSync('rustfmt',['--edition','2024'],{input:rust,encoding:'utf8'});if(formatted.status!==0)throw Error(formatted.stderr);
-const outputs={'cli/src/Messages.rs':formatted.stdout,'web/src/messages.ts':ts,'web/src/catalogs.ts':`// Generated from the shared Fluent sources.\nexport const catalogs = ${JSON.stringify(catalogs,null,2)} as const;\n`};
-for(const [path,text]of Object.entries(outputs)){
-  const target=resolve(root,path);if(process.argv.includes('--check')){if(readFileSync(target,'utf8')!==text)throw Error(`Stale generated file: ${path}`);}else{mkdirSync(dirname(target),{recursive:true});writeFileSync(target,text);}
+function rustfmt(source) {
+  const formatted = spawnSync('rustfmt', ['--edition', '2024'], { input: source, encoding: 'utf8' });
+  if (formatted.status !== 0) throw Error(formatted.stderr);
+  return formatted.stdout;
 }
-console.log(`Verified ${Object.keys(signatures).length} shared messages in ${Locales.length} languages.`);
+const outputs = {
+  'cli/src/Messages.rs': rustfmt(rust),
+  'core/src/Languages.rs': rustfmt(languagesRust),
+  'web/src/messages.ts': ts,
+  'web/src/catalogs.ts': catalogsTs,
+};
+for (const [path, text] of Object.entries(outputs)) {
+  const target = resolve(root, path);
+  if (check) {
+    if (!existsSync(target) || readFileSync(target, 'utf8') !== text) throw Error(`Stale generated file: ${path}`);
+  } else {
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, text);
+  }
+}
+const partial = tags.filter((tag) => missing[tag].length).map((tag) => `${tag} ${missing[tag].length}`);
+console.log(
+  `Verified ${Object.keys(reference).length} shared messages in ${tags.length} languages.` +
+    (partial.length ? ` Shown in English: ${partial.join(', ')}.` : ''),
+);
