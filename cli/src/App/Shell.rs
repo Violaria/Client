@@ -58,7 +58,7 @@ async fn Chosen(Client: &Client, Reference: Option<&str>) -> Result<DeviceView> 
         .find(|View| match Reference {
             Some(Reference) => {
                 View.Id == Reference
-                    || View.Name == Reference
+                    || View.Name.eq_ignore_ascii_case(Reference)
                     || Reference
                         .strip_prefix('#')
                         .and_then(|Number| Number.parse::<u64>().ok())

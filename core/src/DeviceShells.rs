@@ -238,12 +238,29 @@ fn Open(
     let Reading = Opened.clone();
     std::thread::spawn(move || {
         let mut Buffer = [0u8; 8192];
+        // ConPTY asks where the cursor is when it starts and waits for the
+        // answer; the device gives it, at the top left, in place of the
+        // terminal that has yet to attach.
+        let mut Asked = !cfg!(windows);
         loop {
             match Reader.read(&mut Buffer) {
                 Ok(0) | Err(_) => break,
                 Ok(Count) => {
+                    let mut Chunk = &Buffer[..Count];
+                    let mut Rest;
+                    if !Asked
+                        && let Some(At) = Chunk.windows(4).position(|Bytes| Bytes == b"\x1b[6n")
+                    {
+                        Asked = true;
+                        Rest = Chunk[..At].to_vec();
+                        Rest.extend_from_slice(&Chunk[At + 4..]);
+                        Chunk = &Rest;
+                        if let Ok(mut Writer) = Reading.Writer.lock() {
+                            let _ = Writer.write_all(b"\x1b[1;1R").and_then(|()| Writer.flush());
+                        }
+                    }
                     let mut Held = Reading.Held();
-                    Held.Bytes.extend(&Buffer[..Count]);
+                    Held.Bytes.extend(Chunk);
                     while Held.Bytes.len() > Retained {
                         let Excess = Held.Bytes.len() - Retained;
                         Held.Bytes.drain(..Excess);

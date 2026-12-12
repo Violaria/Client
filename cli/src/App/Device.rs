@@ -456,7 +456,9 @@ async fn Named(Client: &Client, Reference: &str) -> Result<DeviceView> {
         .Items
         .into_iter()
         .find(|Device| {
-            Device.Id == Reference || Some(Device.Number) == Number || Device.Name == Reference
+            Device.Id == Reference
+                || Some(Device.Number) == Number
+                || Device.Name.eq_ignore_ascii_case(Reference)
         })
         .ok_or_else(|| Failure::New("Device.NotFound", Reference))
 }

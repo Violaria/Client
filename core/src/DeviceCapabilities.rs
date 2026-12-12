@@ -194,3 +194,105 @@ pub fn Interprets(Path: &std::path::Path) -> bool {
     ]
     .contains(&Base)
 }
+
+#[cfg(test)]
+mod Tests {
+    use super::*;
+
+    fn Program(Name: &str, Sha256: &str) -> DeviceProgram {
+        DeviceProgram {
+            Name: Name.into(),
+            Path: format!("/opt/{Name}"),
+            Sha256: Sha256.into(),
+            Interpreter: false,
+        }
+    }
+
+    #[test]
+    fn TheSameReportKeepsItsDigest() {
+        let Programs = vec![Program("infer", "aa"), Program("train", "bb")];
+        let First = Report(DevicePlatform::Linux, Programs.clone(), false);
+        let Second = Report(DevicePlatform::Linux, Programs, false);
+        assert_eq!(First, Second);
+        assert_eq!(ReportDigest(&First), ReportDigest(&Second));
+        assert_eq!(ReportDigest(&First).len(), 64);
+        assert!(
+            ReportDigest(&First)
+                .chars()
+                .all(|Each| Each.is_ascii_hexdigit())
+        );
+    }
+
+    #[test]
+    fn AChangedProgramChangesTheDigest() {
+        let Before = Report(DevicePlatform::Linux, vec![Program("infer", "aa")], false);
+        let Digest = ReportDigest(&Before);
+        let Rehashed = Report(DevicePlatform::Linux, vec![Program("infer", "ab")], false);
+        let Added = Report(
+            DevicePlatform::Linux,
+            vec![Program("infer", "aa"), Program("train", "bb")],
+            false,
+        );
+        let Removed = Report(DevicePlatform::Linux, Vec::new(), false);
+        let mut Moved = Program("infer", "aa");
+        Moved.Path = "/usr/local/bin/infer".into();
+        let Moved = Report(DevicePlatform::Linux, vec![Moved], false);
+        let mut Interpreted = Program("infer", "aa");
+        Interpreted.Interpreter = true;
+        let Interpreted = Report(DevicePlatform::Linux, vec![Interpreted], false);
+        for Changed in [&Rehashed, &Added, &Removed, &Moved, &Interpreted] {
+            assert_ne!(ReportDigest(Changed), Digest, "{Changed:?}");
+        }
+    }
+
+    #[test]
+    fn ShellAccessEntersTheReportAndItsDigest() {
+        let Closed = Report(DevicePlatform::Linux, Vec::new(), false);
+        let Open = Report(DevicePlatform::Linux, Vec::new(), true);
+        assert_eq!(Closed.ShellAccess, Some(false));
+        assert_eq!(Open.ShellAccess, Some(true));
+        assert_eq!(serde_json::to_value(&Open).unwrap()["ShellAccess"], true);
+        assert_eq!(serde_json::to_value(&Closed).unwrap()["ShellAccess"], false);
+        assert_ne!(ReportDigest(&Closed), ReportDigest(&Open));
+    }
+
+    #[test]
+    fn ProbedHardwareStaysTheSameWithinTheProcess() {
+        let First = Report(DevicePlatform::Linux, Vec::new(), false);
+        let Second = Report(DevicePlatform::Linux, Vec::new(), false);
+        assert_eq!(First.Cpus, Second.Cpus);
+        assert_eq!(First.MemoryBytes, Second.MemoryBytes);
+        assert_eq!(First.Gpus, Second.Gpus);
+        assert_eq!(First.Shell, Second.Shell);
+        assert!(First.Cpus.is_some_and(|Cpus| Cpus > 0));
+        if cfg!(target_os = "linux") {
+            assert!(First.MemoryBytes.is_some_and(|Bytes| Bytes > 0));
+        }
+        assert!(First.Gpus.len() <= GpuCount);
+    }
+
+    #[test]
+    fn InterpretersAreKnownByTheNameOfTheirFile() {
+        for Named in [
+            "/bin/sh",
+            "/usr/bin/bash",
+            "/usr/bin/python3",
+            "/usr/bin/python3.12",
+            "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+            "C:/Program Files/PowerShell/7/pwsh.exe",
+            "/usr/bin/env",
+            "/usr/local/bin/node",
+            "/usr/bin/Rscript",
+        ] {
+            assert!(Interprets(std::path::Path::new(Named)), "{Named}");
+        }
+        for Named in [
+            "/opt/models/infer",
+            "/usr/bin/nvidia-smi",
+            "/usr/bin/rsync",
+            "/usr/bin/shred",
+        ] {
+            assert!(!Interprets(std::path::Path::new(Named)), "{Named}");
+        }
+    }
+}

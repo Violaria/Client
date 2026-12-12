@@ -14,9 +14,12 @@ use tokio::{
     process::Command,
 };
 
-/// The package of the devices this can open a conversation on.
-const Platform: &str = "LinuxX64";
-const System: &str = "Linux x86_64";
+/// The systems this can open a conversation on, as `uname -sm` names them,
+/// and the package of each.
+const Systems: [(&str, &str); 2] = [
+    ("Linux x86_64", "LinuxX64"),
+    ("Linux aarch64", "LinuxArm64"),
+];
 /// Where a client is kept on the other device.
 const Place: &str = ".cache/armillary/clients";
 
@@ -82,22 +85,28 @@ pub(super) async fn Open(
     let Carried = Staging.path().join("token");
     tokio::fs::write(&Carried, &Token).await.map_err(Fault)?;
     crate::Output::Notice(Locale.T(M::ProjectSshConnecting { Host }));
+    let TokenFile = format!(".cache/armillary/ssh-{:.8}", uuid::Uuid::new_v4().simple());
+    let Probe = format!("umask 077; mkdir -p {Place} && cat > {TokenFile} && uname -sm");
+    let Told = Run(Host, &Probe, &Carried).await?;
+    let Platform = Told
+        .lines()
+        .next_back()
+        .and_then(|Line| Systems.iter().find(|(System, _)| *System == Line.trim()))
+        .map(|(_, Platform)| *Platform)
+        .ok_or_else(|| Failure::New("Project.SshSystem", Told.trim().to_owned()))?;
     let Offered = Update::FetchOffered(Server, Platform).await?;
     let Program = format!("{Place}/{:.16}/armillary", Offered.Program());
-    let TokenFile = format!(".cache/armillary/ssh-{:.8}", uuid::Uuid::new_v4().simple());
-    let Probe = format!(
-        "umask 077; mkdir -p {Place} && cat > {TokenFile} && uname -sm && if test -x {Program}; then echo ready; fi"
-    );
-    let Told = Run(Host, &Probe, &Carried).await?;
-    let mut Lines = Told.lines().rev();
-    let mut Line = Lines.next();
-    let Ready = Line == Some("ready");
-    if Ready {
-        Line = Lines.next();
-    }
-    if Line != Some(System) {
-        return Err(Failure::New("Project.SshSystem", Told.trim().to_owned()));
-    }
+    let Nothing = Staging.path().join("empty");
+    tokio::fs::write(&Nothing, b"").await.map_err(Fault)?;
+    let Ready = Run(
+        Host,
+        &format!("if test -x {Program}; then echo ready; fi"),
+        &Nothing,
+    )
+    .await?
+    .lines()
+    .next_back()
+        == Some("ready");
     if !Ready {
         crate::Output::Notice(Locale.T(M::ProjectSshCopying { Host }));
         let Package = Offered.Fetch(Server, Staging.path()).await?;

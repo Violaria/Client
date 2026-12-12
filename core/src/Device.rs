@@ -1035,7 +1035,7 @@ mod Tests {
         let mut Request: DeviceCall = serde_json::from_value(serde_json::json!({
             "Id": "accepted-write", "Kind": "Prepare", "Path": PathName,
             "Call": {"Id": "tool-call", "Name": "Write", "Arguments": {
-                "Path": "accepted.txt", "ExpectedVersion": "missing", "Content": "Approved"
+                "Path": "accepted.txt", "ExpectedVersion": "Missing", "Content": "Approved"
             }}
         }))
         .unwrap();
@@ -1097,5 +1097,269 @@ mod Tests {
         assert!(Saved.get("id").is_none());
         std::fs::write(&PathName, br#"{"Id":"a","id":"b","Folders":[]}"#).unwrap();
         assert!(WithProfile(State.path(), |_| ((), false)).is_err());
+    }
+
+    fn Fixture(Profile: &Path) -> Worker {
+        Worker {
+            Operator: Client::WithKey("http://127.0.0.1:1", "Fixture").unwrap(),
+            Member: Mutex::default(),
+            Ledger: Arc::new(Ledger::Open(Profile).unwrap()),
+            Config: Profile.to_owned(),
+            State: Profile.to_owned(),
+            Running: Mutex::default(),
+        }
+    }
+    /// Registers `path` under `name` in the profile at `state`, as `Register` does.
+    fn Registered(State: &Path, Name: &str, Path: &Path) -> DeviceProgram {
+        let Located = std::fs::canonicalize(Path).unwrap();
+        let Program = DeviceProgram {
+            Name: Name.into(),
+            Path: Located.to_string_lossy().into_owned(),
+            Sha256: Remote::ProgramDigest(&Located).unwrap(),
+            Interpreter: crate::DeviceCapabilities::Interprets(&Located),
+        };
+        WithProfile(State, |Record| {
+            Record.Programs.retain(|Kept| Kept.Name != Program.Name);
+            Record.Programs.push(Program.clone());
+            ((), true)
+        })
+        .unwrap();
+        Program
+    }
+    fn RemoteCall(Job: &str, Kind: &str, Arguments: serde_json::Value) -> DeviceCall {
+        serde_json::from_value(serde_json::json!({
+            "Id": Job, "Kind": Kind,
+            "Call": {"Id": format!("{Job}-call"), "Name": Remote::Kind, "Arguments": Arguments}
+        }))
+        .unwrap()
+    }
+    /// The approved preview of a shell command, and the call that runs it.
+    async fn Approved(Worker: &Worker, Job: &str, Arguments: serde_json::Value) -> DeviceCall {
+        let Prepared = Worker
+            .Perform(
+                RemoteCall(Job, "Prepare", Arguments.clone()),
+                Arc::new(Notify::new()),
+            )
+            .await;
+        let mut Run = RemoteCall(Job, "Run", Arguments);
+        Run.Preview = Some(Prepared.Preview.expect("remote preview"));
+        Run
+    }
+    fn Code(Reply: &DeviceReply) -> &str {
+        &Reply.Fault.as_ref().expect("fault").Code
+    }
+    fn Content(Reply: &DeviceReply) -> &serde_json::Value {
+        &Reply.Result.as_ref().expect("result").Content
+    }
+
+    #[tokio::test]
+    async fn CapabilitiesReportTheRegisteredProgramsAndShellAccess() {
+        let Profile = tempfile::tempdir().unwrap();
+        let Empty = Capabilities(Profile.path().to_owned()).await.unwrap();
+        assert!(Empty.Programs.is_empty());
+        assert_eq!(Empty.ShellAccess, Some(false));
+        let Digest = crate::DeviceCapabilities::ReportDigest(&Empty);
+        assert_eq!(
+            crate::DeviceCapabilities::ReportDigest(
+                &Capabilities(Profile.path().to_owned()).await.unwrap()
+            ),
+            Digest
+        );
+        let Script = Profile.path().join("infer");
+        std::fs::write(&Script, "#!/bin/sh\necho one\n").unwrap();
+        let Program = Registered(Profile.path(), "infer", &Script);
+        let Listed = Capabilities(Profile.path().to_owned()).await.unwrap();
+        assert_eq!(Listed.Programs, vec![Program]);
+        let WithProgram = crate::DeviceCapabilities::ReportDigest(&Listed);
+        assert_ne!(WithProgram, Digest);
+        // The file changes and its operator registers it again.
+        std::fs::write(&Script, "#!/bin/sh\necho two\n").unwrap();
+        Registered(Profile.path(), "infer", &Script);
+        let Rehashed = crate::DeviceCapabilities::ReportDigest(
+            &Capabilities(Profile.path().to_owned()).await.unwrap(),
+        );
+        assert_ne!(Rehashed, WithProgram);
+        WithProfile(Profile.path(), |Record| {
+            Record.ShellAccess = true;
+            ((), true)
+        })
+        .unwrap();
+        let Opened = Capabilities(Profile.path().to_owned()).await.unwrap();
+        assert_eq!(Opened.ShellAccess, Some(true));
+        assert_ne!(crate::DeviceCapabilities::ReportDigest(&Opened), Rehashed);
+    }
+
+    #[tokio::test]
+    async fn RemoteCommandPreviewNamesTheRegisteredProgram() {
+        let Profile = tempfile::tempdir().unwrap();
+        let Program = Registered(Profile.path(), "shell", Path::new("/bin/sh"));
+        let Worker = Fixture(Profile.path());
+        let Prepared = Worker
+            .Perform(
+                RemoteCall(
+                    "preview",
+                    "Prepare",
+                    serde_json::json!({"Program": "shell", "Arguments": ["-c", "true"]}),
+                ),
+                Arc::new(Notify::new()),
+            )
+            .await;
+        let Some(ArmillaryProtocol::ToolPreview::Command(Preview)) = Prepared.Preview else {
+            panic!("command preview: {Prepared:?}");
+        };
+        assert_eq!(Preview.Command.ProgramId, "shell");
+        assert_eq!(Preview.Command.Program, Program.Path);
+        assert_eq!(Preview.Command.ProgramSha256, Program.Sha256);
+        assert_eq!(Preview.Command.Arguments, ["-c", "true"]);
+        assert_eq!(Preview.Command.Cwd, ".");
+        assert_eq!(Preview.Command.TimeoutSeconds, 3600);
+        assert_eq!(Preview.Command.OutputLimitBytes, 65_536);
+        assert_eq!(Preview.Command.Isolation, "None");
+        let Unknown = Worker
+            .Perform(
+                RemoteCall(
+                    "unknown",
+                    "Prepare",
+                    serde_json::json!({"Program": "absent", "Arguments": []}),
+                ),
+                Arc::new(Notify::new()),
+            )
+            .await;
+        assert_eq!(Code(&Unknown), "Execution.NotFound");
+        let Unapproved = Worker
+            .Perform(
+                RemoteCall(
+                    "unapproved",
+                    "Run",
+                    serde_json::json!({"Program": "shell", "Arguments": ["-c", "true"]}),
+                ),
+                Arc::new(Notify::new()),
+            )
+            .await;
+        assert_eq!(Code(&Unapproved), "Tool.PreviewRequired");
+    }
+
+    #[tokio::test]
+    async fn RemoteCommandRefusesAProgramThatChangedSinceItsRegistration() {
+        let Profile = tempfile::tempdir().unwrap();
+        let Script = Profile.path().join("infer");
+        std::fs::write(&Script, "#!/bin/sh\necho one\n").unwrap();
+        Registered(Profile.path(), "infer", &Script);
+        let Worker = Fixture(Profile.path());
+        let Arguments = serde_json::json!({"Program": "infer", "Arguments": []});
+        let Run = Approved(&Worker, "changed", Arguments.clone()).await;
+        std::fs::write(&Script, "#!/bin/sh\necho two\n").unwrap();
+        let Prepared = Worker
+            .Perform(
+                RemoteCall("changed-again", "Prepare", Arguments),
+                Arc::new(Notify::new()),
+            )
+            .await;
+        assert_eq!(Code(&Prepared), "Execution.Changed");
+        let Refused = Worker.Perform(Run, Arc::new(Notify::new())).await;
+        assert_eq!(Code(&Refused), "Execution.Changed");
+    }
+
+    #[tokio::test]
+    async fn RemoteCommandStartsOncePerJob() {
+        let Profile = tempfile::tempdir().unwrap();
+        Registered(Profile.path(), "shell", Path::new("/bin/sh"));
+        let Run = Approved(
+            &Fixture(Profile.path()),
+            "once",
+            serde_json::json!({"Program": "shell", "Arguments": ["-c", "echo started >> runs.txt; echo done"]}),
+        )
+        .await;
+        let First = Fixture(Profile.path())
+            .Perform(Run.clone(), Arc::new(Notify::new()))
+            .await;
+        assert_eq!(Content(&First)["ExitCode"], 0, "{First:?}");
+        assert_eq!(Content(&First)["Stdout"], "done\n");
+        // The same Job again, from this connection and from a new one.
+        let Worker = Fixture(Profile.path());
+        assert_eq!(
+            Worker.Perform(Run.clone(), Arc::new(Notify::new())).await,
+            First
+        );
+        assert_eq!(
+            Fixture(Profile.path())
+                .Perform(Run, Arc::new(Notify::new()))
+                .await,
+            First
+        );
+        let Runs = Profile.path().join("jobs").join("once").join("runs.txt");
+        assert_eq!(std::fs::read_to_string(Runs).unwrap(), "started\n");
+    }
+
+    #[tokio::test]
+    async fn RemoteCommandStopsAtItsDeadline() {
+        let Profile = tempfile::tempdir().unwrap();
+        Registered(Profile.path(), "shell", Path::new("/bin/sh"));
+        let Worker = Fixture(Profile.path());
+        let Run = Approved(
+            &Worker,
+            "deadline",
+            serde_json::json!({"Program": "shell", "Arguments": ["-c", "echo begun; sleep 30"], "TimeoutSeconds": 1}),
+        )
+        .await;
+        let Started = std::time::Instant::now();
+        let Reply = Worker.Perform(Run, Arc::new(Notify::new())).await;
+        assert!(Started.elapsed() < Duration::from_secs(10));
+        assert_eq!(
+            Content(&Reply)["Error"]["Code"],
+            "Exec.Timeout",
+            "{Reply:?}"
+        );
+        assert_eq!(Content(&Reply)["Stdout"], "begun\n");
+        assert!(Reply.Result.as_ref().unwrap().IsError);
+    }
+
+    #[tokio::test]
+    async fn RemoteCommandKeepsOutputUpToItsLimit() {
+        let Profile = tempfile::tempdir().unwrap();
+        Registered(Profile.path(), "shell", Path::new("/bin/sh"));
+        let Worker = Fixture(Profile.path());
+        let Run = Approved(
+            &Worker,
+            "output",
+            serde_json::json!({"Program": "shell", "Arguments": ["-c", "head -c 200000 /dev/zero | tr '\\0' x; echo short >&2"]}),
+        )
+        .await;
+        let Reply = Worker.Perform(Run, Arc::new(Notify::new())).await;
+        let Content = Content(&Reply);
+        assert_eq!(Content["ExitCode"], 0, "{Reply:?}");
+        assert_eq!(Content["Stdout"].as_str().unwrap().len(), 65_536);
+        assert_eq!(Content["StdoutTruncated"], true);
+        assert_eq!(Content["Stderr"], "short\n");
+        assert_eq!(Content["StderrTruncated"], false);
+    }
+
+    #[tokio::test]
+    async fn RemoteCommandEndsWhenCancelled() {
+        let Profile = tempfile::tempdir().unwrap();
+        Registered(Profile.path(), "shell", Path::new("/bin/sh"));
+        let Worker = Fixture(Profile.path());
+        let Run = Approved(
+            &Worker,
+            "cancelled",
+            serde_json::json!({"Program": "shell", "Arguments": ["-c", "sleep 30"]}),
+        )
+        .await;
+        let Cancel = Arc::new(Notify::new());
+        let Cancelling = Cancel.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            Cancelling.notify_one();
+        });
+        let Started = std::time::Instant::now();
+        let Reply = Worker.Perform(Run.clone(), Cancel).await;
+        assert!(Started.elapsed() < Duration::from_secs(10));
+        assert_eq!(
+            Content(&Reply)["Error"]["Code"],
+            "Run.Cancelled",
+            "{Reply:?}"
+        );
+        // The cancelled Job is answered with its outcome, not run again.
+        assert_eq!(Worker.Perform(Run, Arc::new(Notify::new())).await, Reply);
     }
 }

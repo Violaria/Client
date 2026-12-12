@@ -20,6 +20,8 @@ use std::{
 /// The package of this client's platform in a manifest.
 const UpdatePlatform: &str = if cfg!(windows) {
     "WindowsX64"
+} else if cfg!(target_arch = "aarch64") {
+    "LinuxArm64"
 } else {
     "LinuxX64"
 };
