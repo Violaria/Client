@@ -16,7 +16,7 @@ import { validate } from '../../protocol.ts';
 /** Every scope the Protocol registers, in registry order. */
 export const scopes = Scopes as readonly Scope[];
 /** The resource categories a grant names. */
-export const resources = ['Models', 'Recipes', 'Workspaces'] as const;
+export const resources = ['Models', 'Recipes', 'Workspaces', 'Phones'] as const;
 
 export async function principals(api: Api, after?: string): Promise<PrincipalList> {
   const value = await api.request(route('ListPrincipals', {}, after ? { After: after } : undefined));
@@ -64,7 +64,8 @@ export async function revokeKey(api: Api, principal: string, key: string): Promi
 }
 
 /** The text a grant field shows: `all`, or the granted IDs separated by commas. */
-export function grantText(grant: ResourceGrant): string {
+export function grantText(grant?: ResourceGrant): string {
+  if (!grant) return '';
   return grant.Kind === 'All' ? 'All' : grant.Ids.join(', ');
 }
 /** The grant a field names: `all`, or comma-separated IDs; an empty field grants none. */
@@ -82,4 +83,34 @@ export function grantOf(text: string): ResourceGrant {
       ),
     ],
   };
+}
+
+export const modelScopes: Scope[] = ['Models:Read', 'Calls:Read', 'Calls:Write'];
+export function modelAccess(models: string[]): PrincipalAccess {
+  if (!models.length) throw new Error('Empty model selection');
+  return {
+    Scopes: [...modelScopes],
+    Grants: {
+      Models: { Kind: 'Ids', Ids: [...new Set(models)] },
+      Recipes: { Kind: 'Ids', Ids: [] },
+      Workspaces: { Kind: 'Ids', Ids: [] },
+    },
+  };
+}
+
+/** Discovery is scoped to the issuer. The selected principal may narrow it further. */
+export async function grantableModels(api: Api, access: PrincipalAccess): Promise<string[]> {
+  const granted = access.Grants.Models;
+  const names = new Set<string>();
+  let after: string | undefined;
+  do {
+    const value = await api.request(route('ListModels', {}, after ? { After: after } : undefined));
+    validate('ModelList', value);
+    const page = value as import('@armillary/protocol').ModelList;
+    for (const model of page.Items) {
+      if (model.Enabled && (granted.Kind === 'All' || granted.Ids.includes(model.Model))) names.add(model.Model);
+    }
+    after = page.Next;
+  } while (after);
+  return [...names];
 }

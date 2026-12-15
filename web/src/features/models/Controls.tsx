@@ -2,6 +2,7 @@ import type { ModelControlContract } from '@armillary/protocol';
 import type { Translate } from '../../l10n.ts';
 import { controlText, controlValue } from './client.ts';
 import { Select } from '../../app/Select.tsx';
+import { Vacant } from '../../app/Placeholder.tsx';
 
 /**
  * One field per control a model declares. An empty field leaves the control at its default; a field the contract
@@ -21,7 +22,7 @@ export function Controls({
   pinned?: string[];
 }) {
   const entries = Object.entries(controls).sort(([left], [right]) => left.localeCompare(right));
-  if (!entries.length) return <p className="muted">{t('controlsNone')}</p>;
+  if (!entries.length) return <Vacant icon="tune" label={t('controlsNone')} />;
   return (
     <fieldset className="controls">
       <legend>{t('controlsTitle')}</legend>

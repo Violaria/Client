@@ -11,7 +11,7 @@ static AnonymousCell: OnceLock<bool> = OnceLock::new();
 
 /// Records whether this launch creates anonymous Sessions.
 pub fn SetAnonymous(Anonymous: bool) {
-    let _ = AnonymousCell.set(Anonymous);
+    AnonymousCell.get_or_init(|| Anonymous);
 }
 /// `Some(true)` when the Sessions this process creates are anonymous.
 pub fn Anonymous() -> Option<bool> {
@@ -20,7 +20,7 @@ pub fn Anonymous() -> Option<bool> {
 
 /// Records the launch flag and the saved default once per process.
 pub fn Set(Launch: Option<ApprovalMode>, Configured: Option<ApprovalMode>) {
-    let _ = ModeCell.set((Launch, Configured));
+    ModeCell.get_or_init(|| (Launch, Configured));
 }
 /// The mode this launch asked for.
 pub fn Launch() -> Option<ApprovalMode> {

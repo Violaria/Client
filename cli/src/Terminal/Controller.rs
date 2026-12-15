@@ -13,6 +13,7 @@ mod Mcp;
 mod Menu;
 mod ModelEditor;
 mod PermissionRules;
+mod Phones;
 mod Projection;
 mod Research;
 mod SessionSettings;
@@ -74,6 +75,7 @@ enum InputRequest {
     Withdrawn(String, String),
 }
 enum Request {
+    Phones(uuid::Uuid, bool),
     Terminal(TerminalReply),
     Candidate(CandidateRequest),
     Input(InputRequest),
@@ -140,6 +142,7 @@ struct Reply {
 // Returns the text after the given leading whitespace-separated words of a terminal command.
 use ArmillaryClientOrchestration::Slash::Remainder;
 pub(crate) enum Dialog {
+    Phones(Box<Phones::Panel>),
     Theme(usize),
     Language(usize),
     ColorMode(usize),
@@ -391,7 +394,11 @@ impl App {
         let Theme = super::Theme::Theme::Load(&Directory);
         let Preferences = super::Preferences::Preferences::Load(&Directory);
         let PreferencesFault = Preferences.as_ref().err().cloned();
-        let Preferences = Preferences.unwrap_or_default();
+        let Preferences = match Preferences {
+            Ok(Explicit) => Explicit,
+            // The fault is displayed on startup. Keep the recovery UI usable.
+            Err(_) => Default::default(),
+        };
         let (Store, Draft) = match InitialSession {
             Some(Id) => DraftStore::Open(&Directory, Scope, Id)?,
             None => DraftStore::Lobby(&Directory, Scope)?,
@@ -504,7 +511,11 @@ impl App {
             Attachments: Vec::new(),
             Tick: 0,
             Location: crate::Sky::Geneva,
-            Theme: Theme.unwrap_or(super::Theme::Theme::Terminal),
+            Theme: match Theme {
+                Ok(Explicit) => Explicit,
+                // The load error is shown above. Use terminal colours for recovery.
+                Err(_) => super::Theme::Theme::Terminal,
+            },
             Vim: Preferences.Vim.then(super::Vim::Vim::default),
             Depth: Preferences.Depth(),
             Preferences,
@@ -694,6 +705,11 @@ impl App {
             }
         }
         match Reply.Request {
+            Request::Phones(Id, List) => {
+                if let Dialog::Phones(Panel) = &mut self.Dialog {
+                    Panel.Reply(Id, List, Result)?;
+                }
+            }
             Request::Terminal(Request) => self.TerminalReply(Request, Result)?,
             Request::Candidate(Request) => self.CandidateReply(Request, Result)?,
             Request::Research(Session) => {

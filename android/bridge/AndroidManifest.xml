@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.armillary.bridge">
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
+    <uses-permission android:name="org.armillary.fixture.CROP"/>
+    <queries><package android:name="org.armillary.fixture"/></queries>
+    <application android:debuggable="true" android:allowBackup="false" android:label="Armillary Test Bridge"/>
+    <instrumentation android:name=".Bridge" android:targetPackage="org.armillary.bridge"/>
+</manifest>

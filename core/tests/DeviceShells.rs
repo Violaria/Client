@@ -5,17 +5,15 @@ use ArmillaryClientCore::DeviceShells;
 use ArmillaryProtocol::{DeviceReply, DeviceShellView, PtySize, PtyState, ToolCall};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
-use std::{
-    sync::{Mutex, MutexGuard, PoisonError},
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
+use tokio::sync::{Mutex, MutexGuard};
 
 const Retained: u64 = 1 << 20;
 const Page: usize = 64 << 10;
 
-fn Serial() -> MutexGuard<'static, ()> {
-    static Held: Mutex<()> = Mutex::new(());
-    Held.lock().unwrap_or_else(PoisonError::into_inner)
+async fn Serial() -> MutexGuard<'static, ()> {
+    static Held: Mutex<()> = Mutex::const_new(());
+    Held.lock().await
 }
 
 async fn Perform(Shell: &str, Operation: Value, Allowed: bool) -> DeviceReply {
@@ -107,7 +105,7 @@ async fn Listed(Allowed: bool) -> Vec<DeviceShellView> {
 
 #[tokio::test]
 async fn AShellThatExitsKeepsItsExitCodeAndOutput() {
-    let _Serial = Serial();
+    let _Serial = Serial().await;
     let Directory = tempfile::tempdir().unwrap();
     let Opened = Open("exit-shell", Directory.path()).await;
     assert_eq!(Opened.State, PtyState::Running);
@@ -154,7 +152,7 @@ async fn AShellThatExitsKeepsItsExitCodeAndOutput() {
 
 #[tokio::test]
 async fn ReadsPageTheLastMebibyteByCursor() {
-    let _Serial = Serial();
+    let _Serial = Serial().await;
     let Directory = tempfile::tempdir().unwrap();
     Open("paged-shell", Directory.path()).await;
     Shown(
@@ -219,7 +217,7 @@ async fn ReadsPageTheLastMebibyteByCursor() {
 
 #[tokio::test]
 async fn AnInputKeyIsWrittenOnceAmongTheLast256() {
-    let _Serial = Serial();
+    let _Serial = Serial().await;
     let Directory = tempfile::tempdir().unwrap();
     Open("keyed-shell", Directory.path()).await;
     let Count = |Text: &str| Text.matches("dup-21").count();
@@ -249,7 +247,7 @@ async fn AnInputKeyIsWrittenOnceAmongTheLast256() {
 
 #[tokio::test]
 async fn ResizeChangesTheTerminalOncePerKey() {
-    let _Serial = Serial();
+    let _Serial = Serial().await;
     let Directory = tempfile::tempdir().unwrap();
     Open("sized-shell", Directory.path()).await;
     let Resize = |Key: &'static str, Rows: u64, Columns: u64| {
@@ -288,7 +286,7 @@ async fn ResizeChangesTheTerminalOncePerKey() {
 
 #[tokio::test]
 async fn AStoppedShellIsCancelledAndStaysReadable() {
-    let _Serial = Serial();
+    let _Serial = Serial().await;
     let Directory = tempfile::tempdir().unwrap();
     Open("stopped-shell", Directory.path()).await;
     Shown(Input("stopped-shell", "mark", "echo before-$((1+2))\n").await);
@@ -314,7 +312,7 @@ async fn AStoppedShellIsCancelledAndStaysReadable() {
 
 #[tokio::test]
 async fn WithoutShellAccessOnlyReadsAndListsAreAnsweredAndShellsEnd() {
-    let _Serial = Serial();
+    let _Serial = Serial().await;
     let Directory = tempfile::tempdir().unwrap();
     Open("closed-first", Directory.path()).await;
     Open("closed-second", Directory.path()).await;

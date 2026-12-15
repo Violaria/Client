@@ -182,7 +182,9 @@ impl Drop for DraftStore {
         // Release explicitly: a concurrently forked child may briefly retain
         // the open file description until exec, even with CLOEXEC enabled. An
         // unlock that fails leaves the lock to the close that follows.
-        let _ = self._Lock.unlock();
+        if self._Lock.unlock().is_err() {
+            crate::Output::Notice("Session lock release failed");
+        }
     }
 }
 

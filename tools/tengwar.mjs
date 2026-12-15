@@ -5,11 +5,14 @@
 
 /** Consonants and clusters, longest first. Each maps to one tengwa, possibly with a mark below. */
 const CONSONANTS = [
+  ['ndy', ''], // ando with two dots below
+  ['nty', ''], // anto with two dots below
   ['nqu', ''], // unque
   ['ngw', ''], // ungwe
   ['qu', ''], // quesse
   ['kw', ''],
   ['hw', ''], // hwesta
+  ['ñw', ''], // nwalme
   ['nw', ''], // nwalme
   ['nd', ''], // ando
   ['mb', ''], // umbar
@@ -134,9 +137,25 @@ function word(latin) {
   return out;
 }
 
-/** Names kept in the Latin alphabet: the product's own, and any word with a capital after its first letter (CLI, JSON). */
-const KEEP = new Set(['Armillary', 'Armillarium']);
-const kept = (latin) => KEEP.has(latin) || /\p{Lu}/u.test(latin.slice(1));
+// Literal names, key labels and command vocabulary in the Quenya catalog. Keep them readable and copyable.
+// Match whole words, including inside a command split across Fluent text elements by a variable.
+const KEEP = new Set(
+  `Android Armillarium Armillary Calls Cloud Confluence Contributor Driver Elasticsearch Exec Edit Git Group Halloween Hello
+   Inspect Linux Local Locks Meta Models Name Notion Pause Project Protocol Python Read Return Takeover Unix Vim Walpurgis
+   Web Write herdr localhost
+   Alt Ctrl Delete Down Enter Esc Escape Shift Tab Up hjkl
+   account activities after agent alias all applied approval approve arguments armillary ask attach auth auto autocompact
+   before begin bindings bit branch call cancel candidate catalog catalogs choose clear collect compact config configure
+   connect consumer continue create credential cron decide default delete deny destroy detach device discard draft email
+   endian endpoint expected export file fires from fun gateway get health help hold https id import input inspect instance
+   instances instructions join json key later limit list little location login managed mcp md messages ms name new next
+   none not now number off owner password pending permissions pin plan probe programs providers publish recipe recipes
+   reconcile recover remember remove replace repository research reset resolve retry revision run sandbox select send
+   server session set settings setup show signal skill skip src stage start state status stop text token trust unknown
+   update usage user validate value wake watch withdraw workflow workspace worktree wss`.split(/\s+/),
+);
+// The article i and the imperative particle á are words of Quenya, unlike isolated shortcut letters.
+const kept = (latin) => KEEP.has(latin) || /^[a-hj-z]$/i.test(latin) || /\p{Lu}/u.test(latin.slice(1));
 
 /** Quenya written in the Latin alphabet, as tengwar; names and everything that is not a Latin word are kept. */
 export function quenyaTengwar(text) {

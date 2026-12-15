@@ -14,7 +14,10 @@ export const configTypes = {
   "SearchInstances": "WebSearchInstance",
   "SearchRecipes": "WebSearchRecipe",
   "RecipeFamilies": "RecipeFamily",
-  "Hooks": "HookDefinition"
+  "Hooks": "HookDefinition",
+  "GlobalSettings": "SettingsLayer",
+  "UserSettings": "SettingsLayer",
+  "WorkspaceSettings": "SettingsLayer"
 } as const;
 export const gatewayConfigTypes = {
   "Routes": "GatewayRoute",
@@ -829,6 +832,16 @@ export const configDefinitions: Record<string, unknown> = {
         "maxItems": 64,
         "uniqueItems": true,
         "description": "The Recipes (families or branches) whose Sessions this Recipe's Sessions may write to, or `*` for every Recipe. Without it they write to no Session."
+      },
+      "Phones": {
+        "type": "array",
+        "maxItems": 64,
+        "items": {
+          "$ref": "#/$defs/PhoneResourceGrant"
+        }
+      },
+      "Without": {
+        "$ref": "#/$defs/SettingsExclusions"
       }
     },
     "required": [
@@ -839,7 +852,25 @@ export const configDefinitions: Record<string, unknown> = {
       "Permissions",
       "Budget"
     ],
-    "additionalProperties": false
+    "additionalProperties": false,
+    "if": {
+      "required": [
+        "Phones"
+      ]
+    },
+    "then": {
+      "properties": {
+        "Devices": {
+          "items": {
+            "not": {
+              "required": [
+                "Phones"
+              ]
+            }
+          }
+        }
+      }
+    }
   },
   "PromptBinding": {
     "type": "object",
@@ -1540,13 +1571,34 @@ export const configDefinitions: Record<string, unknown> = {
         },
         "uniqueItems": true,
         "maxItems": 3
+      },
+      "Phones": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PhoneGrant"
+        },
+        "minItems": 1,
+        "maxItems": 16,
+        "uniqueItems": true
       }
     },
     "required": [
       "Device",
       "Abilities"
     ],
-    "additionalProperties": false
+    "additionalProperties": false,
+    "if": {
+      "required": [
+        "Phones"
+      ]
+    },
+    "then": {
+      "properties": {
+        "Device": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+        }
+      }
+    }
   },
   "DeviceAbility": {
     "type": "string",
@@ -1556,6 +1608,126 @@ export const configDefinitions: Record<string, unknown> = {
       "Shell"
     ],
     "description": "What a Recipe's Sessions may do with a device beyond seeing it."
+  },
+  "PhoneGrant": {
+    "type": "object",
+    "properties": {
+      "PhoneId": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "Applications": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PhoneApplication"
+        },
+        "minItems": 1,
+        "maxItems": 16,
+        "uniqueItems": true
+      }
+    },
+    "required": [
+      "PhoneId",
+      "Applications"
+    ],
+    "additionalProperties": false
+  },
+  "PhoneApplication": {
+    "type": "object",
+    "properties": {
+      "Package": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 192,
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_]*(?:[.][a-zA-Z][a-zA-Z0-9_]*)+$"
+      },
+      "Actions": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PhoneAction"
+        },
+        "minItems": 1,
+        "maxItems": 11,
+        "uniqueItems": true
+      }
+    },
+    "required": [
+      "Package",
+      "Actions"
+    ],
+    "additionalProperties": false
+  },
+  "PhoneAction": {
+    "type": "string",
+    "enum": [
+      "Observe",
+      "Screenshot",
+      "Launch",
+      "Tap",
+      "Swipe",
+      "Input",
+      "Key",
+      "OpenChat",
+      "SendMessage",
+      "Checkout",
+      "Bill"
+    ]
+  },
+  "PhoneResourceGrant": {
+    "type": "object",
+    "properties": {
+      "PhoneId": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "Applications": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PhoneApplication"
+        },
+        "minItems": 1,
+        "maxItems": 16,
+        "uniqueItems": true
+      },
+      "BindingRevision": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": [
+      "PhoneId",
+      "Applications",
+      "BindingRevision"
+    ],
+    "additionalProperties": false
+  },
+  "SettingsExclusions": {
+    "type": "object",
+    "properties": {
+      "Skills": {
+        "type": "array",
+        "maxItems": 32,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?:\\*|[A-Za-z][A-Za-z0-9_-]{0,63})$"
+        },
+        "uniqueItems": true
+      },
+      "CapabilityBindings": {
+        "type": "array",
+        "maxItems": 32,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?:\\*|[A-Za-z][A-Za-z0-9_-]{0,63})$"
+        },
+        "uniqueItems": true
+      }
+    },
+    "additionalProperties": false,
+    "required": []
   },
   "WorkflowDefinition": {
     "type": "object",
@@ -2500,6 +2672,9 @@ export const configDefinitions: Record<string, unknown> = {
         "maxItems": 64,
         "uniqueItems": true,
         "description": "The Recipes (families or branches) whose Sessions this Recipe's Sessions may write to, or `*` for every Recipe. Without it they write to no Session."
+      },
+      "InheritTools": {
+        "$ref": "#/$defs/ToolInheritance"
       }
     },
     "required": [
@@ -2511,7 +2686,22 @@ export const configDefinitions: Record<string, unknown> = {
       "Delegates",
       "Budget"
     ],
-    "additionalProperties": false
+    "additionalProperties": false,
+    "if": {
+      "required": [
+        "InheritTools"
+      ]
+    },
+    "then": {
+      "properties": {
+        "Tools": {
+          "type": "array",
+          "maxItems": 0
+        },
+        "NativeTools": false,
+        "SkillAliases": false
+      }
+    }
   },
   "AgentBudget": {
     "type": "object",
@@ -2543,6 +2733,23 @@ export const configDefinitions: Record<string, unknown> = {
       "TimeoutSeconds",
       "MaxTokensPerTurn"
     ],
+    "additionalProperties": false
+  },
+  "ToolInheritance": {
+    "required": [],
+    "type": "object",
+    "properties": {
+      "Exclude": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^\\S+$"
+        },
+        "uniqueItems": true,
+        "maxItems": 256
+      }
+    },
     "additionalProperties": false
   },
   "MemoryArchiveDefinition": {
@@ -3077,6 +3284,16 @@ export const configDefinitions: Record<string, unknown> = {
         "maxItems": 64,
         "uniqueItems": true,
         "description": "The Recipes (families or branches) whose Sessions this Recipe's Sessions may write to, or `*` for every Recipe. Without it they write to no Session."
+      },
+      "Phones": {
+        "type": "array",
+        "maxItems": 64,
+        "items": {
+          "$ref": "#/$defs/PhoneResourceGrant"
+        }
+      },
+      "Without": {
+        "$ref": "#/$defs/SettingsExclusions"
       }
     },
     "required": [
@@ -3085,7 +3302,25 @@ export const configDefinitions: Record<string, unknown> = {
       "Permissions",
       "Budget"
     ],
-    "additionalProperties": false
+    "additionalProperties": false,
+    "if": {
+      "required": [
+        "Phones"
+      ]
+    },
+    "then": {
+      "properties": {
+        "Devices": {
+          "items": {
+            "not": {
+              "required": [
+                "Phones"
+              ]
+            }
+          }
+        }
+      }
+    }
   },
   "HookDefinition": {
     "type": "object",
@@ -3185,6 +3420,86 @@ export const configDefinitions: Record<string, unknown> = {
       "Python",
       "Shell"
     ]
+  },
+  "SettingsLayer": {
+    "type": "object",
+    "properties": {
+      "Id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "Revision": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "Instructions": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 16000
+      },
+      "SkillBindings": {
+        "type": "object",
+        "maxProperties": 32,
+        "propertyNames": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+        },
+        "additionalProperties": {
+          "$ref": "#/$defs/ConfigRef"
+        }
+      },
+      "CapabilityBindings": {
+        "type": "object",
+        "maxProperties": 32,
+        "propertyNames": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+        },
+        "additionalProperties": {
+          "$ref": "#/$defs/ConfigRef"
+        }
+      },
+      "Without": {
+        "$ref": "#/$defs/SettingsExclusions"
+      },
+      "Permissions": {
+        "$ref": "#/$defs/SettingsPermissions"
+      },
+      "ProjectFiles": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "Id",
+      "Revision"
+    ]
+  },
+  "SettingsPermissions": {
+    "type": "object",
+    "properties": {
+      "DeniedTools": {
+        "type": "array",
+        "maxItems": 256,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "uniqueItems": true
+      },
+      "RequireApproval": {
+        "type": "array",
+        "maxItems": 256,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "uniqueItems": true
+      }
+    },
+    "additionalProperties": false,
+    "required": []
   },
   "GatewayRoute": {
     "type": "object",
@@ -3779,6 +4094,9 @@ export const configDefinitions: Record<string, unknown> = {
       },
       "Probe": {
         "$ref": "#/$defs/GatewayProbePolicy"
+      },
+      "Rate": {
+        "$ref": "#/$defs/GatewayRateLimit"
       }
     },
     "required": [
@@ -3842,6 +4160,34 @@ export const configDefinitions: Record<string, unknown> = {
       "IntervalSeconds"
     ],
     "additionalProperties": false
+  },
+  "GatewayRateLimit": {
+    "type": "object",
+    "properties": {
+      "RequestsPerMinute": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "InputTokensPerMinute": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "OutputTokensPerMinute": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "Concurrent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      }
+    },
+    "additionalProperties": false,
+    "minProperties": 1,
+    "required": []
   },
   "GatewayPrice": {
     "type": "object",
@@ -3907,18 +4253,137 @@ export const configDefinitions: Record<string, unknown> = {
         "type": "integer",
         "minimum": 0,
         "maximum": 18
+      },
+      "Scope": {
+        "type": "string",
+        "enum": [
+          "Instance",
+          "Provider"
+        ]
+      },
+      "Provider": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "ModelPattern": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 512,
+        "pattern": "^[^*]+\\*$"
+      },
+      "When": {
+        "$ref": "#/$defs/GatewayPriceCondition"
+      },
+      "Multiplier": {
+        "type": "string",
+        "maxLength": 38,
+        "pattern": "^(0|[1-9][0-9]{0,17})(\\.[0-9]{1,18})?$"
       }
     },
     "required": [
       "Id",
       "Revision",
-      "Instance",
       "Metric",
       "Unit",
       "Currency",
-      "PricePerUnit",
       "EffectiveFromUnixMs"
     ],
-    "additionalProperties": false
+    "additionalProperties": false,
+    "allOf": [
+      {
+        "oneOf": [
+          {
+            "required": [
+              "Instance"
+            ],
+            "properties": {
+              "Scope": {
+                "const": "Instance"
+              }
+            }
+          },
+          {
+            "required": [
+              "Provider",
+              "Scope"
+            ],
+            "properties": {
+              "Scope": {
+                "const": "Provider"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "not": {
+          "required": [
+            "Instance",
+            "Provider"
+          ]
+        }
+      },
+      {
+        "oneOf": [
+          {
+            "required": [
+              "PricePerUnit"
+            ]
+          },
+          {
+            "required": [
+              "Multiplier"
+            ]
+          }
+        ]
+      },
+      {
+        "not": {
+          "required": [
+            "Model",
+            "ModelPattern"
+          ]
+        }
+      }
+    ]
+  },
+  "GatewayPriceCondition": {
+    "type": "object",
+    "properties": {
+      "Schedule": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "InputAtLeast": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "ServiceTier": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "Batch": {
+        "type": "boolean"
+      },
+      "CacheTtl": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "Region": {
+        "type": "string",
+        "enum": [
+          "global",
+          "us"
+        ]
+      }
+    },
+    "required": [],
+    "additionalProperties": false,
+    "minProperties": 1
   }
 };

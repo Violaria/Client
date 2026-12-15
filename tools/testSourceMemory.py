@@ -141,7 +141,9 @@ try:
                     return cli(mode, 'memory', 'call', operation, '--file', file('request', body))
 
                 def publish(kind, body):
-                    return api('/api/v2/config/' + kind, body, {'If-Match': str(body['revision'] - 1)})
+                    return api(
+                        '/Api/V3/Config/' + kind[0].upper() + kind[1:], body, {'If-Match': str(body['revision'] - 1)}
+                    )
 
                 cli('local', 'session', 'list')
                 left = (source_data / 'host-id').read_text()
@@ -308,9 +310,7 @@ try:
                         },
                     },
                 )
-                session = api(
-                    '/api/v2/sessions', {'recipe': {'id': 'contribution', 'revision': 1}, 'workspaceId': 'work'}
-                )['id']
+                session = api('/Api/V3/Sessions', {'Recipe': {'Id': 'contribution'}, 'WorkspaceId': 'work'})['id']
                 transient = 'Transient-only original: 782419. Never archive this incoming text.'
                 note.write_text(transient)
                 cli(
@@ -331,14 +331,14 @@ try:
                 _, temporary = grants('transient', 'temporary', 'approved-run', session)
                 run = relay(temporary, 'transient-packet', {'input': 'Use the explicitly supplied observation.'})
                 for _ in range(200):
-                    snapshot = api('/api/v2/sessions/' + session)
-                    if snapshot['runs'][-1]['state'] in ['completed', 'failed', 'interrupted']:
+                    snapshot = api('/Api/V3/Sessions/' + session)
+                    if snapshot['Runs'][-1]['State'] in ['Completed', 'Failed', 'Interrupted']:
                         break
                     time.sleep(0.05)
-                assert snapshot['runs'][-1]['state'] == 'completed', snapshot['runs']
+                assert snapshot['Runs'][-1]['State'] == 'Completed', snapshot['Runs']
                 assert len(requests) == 1 and transient in json.dumps(requests[0], ensure_ascii=False)
                 assert transient not in json.dumps(snapshot, ensure_ascii=False)
-                assert snapshot['sourceMemoryContext']['contributions'][0]['grantId']
+                assert snapshot['SourceMemoryContext']['Contributions'][0]['GrantId']
                 target_sources = call('remote', 'sources/list', {**access, 'page': {'limit': 100}})
                 assert all(s['source']['sourceId'] != 'temporary' for s in target_sources['items'])
                 if a.browser:

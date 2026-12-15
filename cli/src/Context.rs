@@ -19,6 +19,53 @@ pub(crate) fn Admitted<T: serde::de::DeserializeOwned>(
     ValidateDocument(Schema, Value).map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
     crate::Wire::Decode(Value).map(Some)
 }
+pub(crate) fn Level(Name: &str, Locale: &Locale) -> String {
+    Locale.T(match Name {
+        "Global" => M::LayerGlobal,
+        "User" => M::LayerUser,
+        "Workspace" => M::LayerWorkspace,
+        "Session" => M::SessionSettings,
+        "Recipe" => M::Recipe,
+        _ => return Name.into(),
+    })
+}
+
+/// The latest measurement and the sources of the current Session's configuration.
+pub fn Details(Snapshot: &Value, Locale: &Locale) -> Result<String> {
+    let mut Text = match Format(&Snapshot["ContextMeasurement"], Locale)? {
+        Some(Explicit) => Explicit,
+        // A session can have no measurement yet.
+        None => Locale.T(M::TuiContextEmpty),
+    };
+    if let Some(Sources) = Admitted::<ArmillaryProtocol::SettingsSnapshot>(
+        "SettingsSnapshot",
+        &Snapshot["ConfigSnapshot"]["Settings"],
+    )? {
+        Text.push_str(&format!("\n\n{}", Locale.T(M::LayerTitle)));
+        for (Heading, Items) in [
+            (M::Skill, Sources.Skills),
+            (M::CapabilityBinding, Sources.CapabilityBindings),
+        ] {
+            let Label = Locale.T(Heading);
+            for (Name, Source) in Items {
+                Text.push_str(&format!(
+                    "\n{} · {Name}  —  {}",
+                    Label,
+                    Level(&Source, Locale)
+                ));
+            }
+        }
+        for Entry in Sources.Instructions {
+            Text.push_str(&format!(
+                "\n{} · {}  —  {}",
+                Locale.T(M::LayerInstructions),
+                Entry.Prompt.Reference.Id,
+                Level(&Entry.Level, Locale)
+            ));
+        }
+    }
+    Ok(Text)
+}
 /// The text of a `ContextMeasurement`.
 pub fn Format(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
     let Some(Measurement) = Admitted::<ContextMeasurement>("ContextMeasurement", Value)? else {
@@ -39,10 +86,12 @@ pub fn Format(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
     let Detail = Locale.T(M::ContextDetail {
         Input: &Input,
         // Only a candidate sequence reports its own output allowance.
-        Output: &Measurement
-            .SequenceOutputTokens
-            .unwrap_or(Measurement.ReservedOutputTokens)
-            .to_string(),
+        Output: &(match Measurement.SequenceOutputTokens {
+            Some(Explicit) => Explicit,
+            // Without a sequence budget show the reserved output count.
+            None => Measurement.ReservedOutputTokens,
+        })
+        .to_string(),
         Limit: &Measurement.EffectiveContextTokens.to_string(),
         Remaining: &Measurement.RemainingInputTokens.to_string(),
     });
@@ -125,8 +174,7 @@ pub fn Compaction(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
                 Tokens: &Checkpoint.SummaryOutputTokens.to_string(),
             })
         })
-        .map(|Line| format!("{Line}\n"))
-        .unwrap_or_default();
+        .map_or_else(Default::default, |Line| format!("{Line}\n"));
     let Chunks = match &Checkpoint.SummaryBinding {
         Some(Binding) => format!(
             "{Chunks}{}\n",
@@ -150,6 +198,19 @@ pub fn Compaction(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
 mod Tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn ContextShowsSourcesEvenBeforeTheFirstMeasurement() {
+        let Data = json!({"ConfigSnapshot":{"Settings":{"Levels":[],"Files":[],"Skills":{"review":"Workspace"},"CapabilityBindings":{"speak":"Global"},"Instructions":[]}}});
+        for Language in ["en", "zh-Hans", "la"] {
+            let Locale = Locale::New(Language);
+            let Text = Details(&Data, &Locale).unwrap();
+            assert!(
+                Text.contains(&Locale.T(M::LayerGlobal))
+                    && Text.contains(&Locale.T(M::LayerWorkspace))
+            );
+            assert!(Text.contains("review") && Text.contains("speak"));
+        }
+    }
     #[test]
     fn CandidateContextKeepsSequenceWindowAndTotalAllowanceDistinct() {
         let Value = json!({"RequestId":"r","Binding":{"Id":"b","Revision":1},"Source":"VllmRender","InputTokens":80,"ReservedOutputTokens":468,"SequenceOutputTokens":234,"ConfiguredContextTokens":350,"EffectiveContextTokens":350,"RemainingInputTokens":36,"Fits":true});

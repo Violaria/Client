@@ -6,6 +6,7 @@ export const KIND_LABELS: Record<DriverNativeTool['Kind'], keyof MessageArgs> = 
   WebSearch: 'nativeToolWebSearch',
   WebFetch: 'nativeToolWebFetch',
   FileSearch: 'nativeToolFileSearch',
+  XSearch: 'fxXSearch',
   CodeExecution: 'nativeToolCodeExecution',
   ImageGeneration: 'nativeToolImageGeneration',
 };

@@ -238,6 +238,11 @@ impl App {
         self.CommandText(&Text)
     }
     pub(super) fn CommandText(&mut self, Text: &str) -> Result<bool> {
+        if Text.trim().eq_ignore_ascii_case("/phones") {
+            self.OpenPhones();
+            self.ConsumeCommand(Text)?;
+            return Ok(false);
+        }
         let Text = &crate::App::Spelling::Slash(Text);
         if self.CandidateTextCommand(Text)?
             || self.ResearchTextCommand(Text)?
@@ -963,6 +968,11 @@ impl App {
         }
         if Code == KeyCode::PageDown {
             self.DialogScroll = self.DialogScroll.saturating_add(10);
+            return Ok(());
+        }
+        if matches!(self.Dialog, Dialog::Phones(_)) {
+            self.DialogScroll = 0;
+            self.PhoneKey(Code);
             return Ok(());
         }
         if matches!(self.Dialog, Dialog::Tasks | Dialog::Job | Dialog::Activity) {

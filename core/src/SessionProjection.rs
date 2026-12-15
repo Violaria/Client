@@ -124,7 +124,7 @@ impl SessionState {
             return Ok(false);
         };
         let Model = &mut self.Model;
-        let Run = Event.RunId.as_deref().unwrap_or("");
+        let Run = Event.RunId.as_ref().map_or("", String::as_str);
         let Payload = Event.Payload;
         match Event.Type.as_str() {
             "Extension.Input.Accepted" | "Extension.Input.State" | "Extension.Input.Blocked" => {

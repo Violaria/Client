@@ -177,7 +177,9 @@ export function FormDialog({
       ref={(node) => {
         if (node && !node.open) node.showModal();
       }}
-      onClose={close}
+      onClose={(event) => {
+        if (event.target === event.currentTarget) close();
+      }}
       // The panel behind it closes on Escape as well.
       onKeyDown={(event) => event.stopPropagation()}
     >

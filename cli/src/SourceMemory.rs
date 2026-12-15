@@ -297,16 +297,28 @@ pub fn Context(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
             Locale.State(&Recall.State)
         ));
         // A recall that read no index reports no watermarks; they show as zero.
-        Lines.push(Locale.T(M::SourceMemoryWatermarks {
-            Source: &Recall.SourceWatermark.unwrap_or_default().to_string(),
-            Index: &Recall.IndexWatermark.unwrap_or_default().to_string(),
-        }));
+        Lines.push(
+            Locale.T(M::SourceMemoryWatermarks {
+                Source: &(match Recall.SourceWatermark {
+                    Some(Explicit) => Explicit,
+                    // A source without a watermark has no indexed progress to display.
+                    None => Default::default(),
+                })
+                .to_string(),
+                Index: &(match Recall.IndexWatermark {
+                    Some(Explicit) => Explicit,
+                    // A source without a watermark has no indexed progress to display.
+                    None => Default::default(),
+                })
+                .to_string(),
+            }),
+        );
         for Stage in Recall.Stages {
             Lines.push(Locale.T(M::SourceMemoryStage {
                 Stage: &Stage.Name,
                 State: &Locale.State(&crate::Wire::Name(&Stage.State)?),
                 // A stage that ran normally gives no reason.
-                Reason: Stage.Reason.as_deref().unwrap_or(""),
+                Reason: Stage.Reason.as_ref().map_or("", String::as_str),
             }));
         }
         for Selection in Recall.Selections {
@@ -322,7 +334,11 @@ pub fn Context(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
         }
     }
     // The schema leaves contributions optional: a Run may have received none.
-    for Contribution in Frozen.Contributions.unwrap_or_default() {
+    for Contribution in match Frozen.Contributions {
+        Some(Explicit) => Explicit,
+        // A recall may have no contributions.
+        None => Default::default(),
+    } {
         Lines.push(Locale.T(M::SourceMemoryContribution {
             Grant: &Contribution.GrantId,
             Sources: &Contribution.Sources.len().to_string(),

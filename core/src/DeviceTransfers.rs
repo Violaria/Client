@@ -117,6 +117,8 @@ struct Direct {
 pub struct Places {
     pub State: PathBuf,
     pub Folders: Vec<String>,
+    /// The allowed folders mounted read-only, which receive nothing.
+    pub ReadOnly: Vec<String>,
     /// The port it accepts direct transfers on; any when absent.
     pub Port: Option<u16>,
     /// Addresses with ports its operator registered, such as a forwarded port.
@@ -160,9 +162,24 @@ fn Resolved(Path: &Path) -> PathBuf {
 }
 fn Shown(Path: &Path) -> String {
     let Text = Path.to_string_lossy();
-    Text.strip_prefix(r"\\?\").unwrap_or(&Text).to_owned()
+    crate::Platform::DisplayPath(&Text).to_owned()
 }
 impl Places {
+    /// Refuses a destination in a folder mounted read-only.
+    fn Writable(&self, Located: &Path) -> Outcome<()> {
+        let Located = Resolved(Located);
+        match self
+            .ReadOnly
+            .iter()
+            .find(|Folder| Located.starts_with(Resolved(Path::new(Folder))))
+        {
+            Some(Folder) => Err(Fault(
+                "Workspace.ReadOnly",
+                format!("{Folder} is mounted read-only"),
+            )),
+            None => Ok(()),
+        }
+    }
     /// The path an end of a transfer names, when it lies where this device allows.
     fn Locate(&self, Path_: &str, Job: Option<&str>) -> Outcome<PathBuf> {
         let Outside = || {
@@ -348,6 +365,7 @@ pub fn Prepare(Places: &Places, Call: &ToolCall) -> Outcome<TransferSide> {
             Path: Shown(&Located),
         }),
         "Receive" => {
+            Places.Writable(&Located)?;
             let Name = Asked
                 .Name
                 .as_deref()
@@ -360,7 +378,7 @@ pub fn Prepare(Places: &Places, Call: &ToolCall) -> Outcome<TransferSide> {
             };
             Vacant(
                 &Destination,
-                Asked.Directory.unwrap_or(false),
+                Asked.Directory == Some(true),
                 Asked.Replace.as_ref(),
             )?;
             Ok(TransferSide {
@@ -538,6 +556,7 @@ pub async fn Run(
             .await?
         }
         "Receive" => {
+            Places.Writable(Path::new(&Asked.Path))?;
             Receive(
                 Places,
                 &Link,
@@ -575,18 +594,15 @@ async fn Send(
     let Offered = match Secrets {
         Some((Ticket, Key)) => match Listen(Places.Port).await {
             Ok(Port) => {
-                Offers()
-                    .lock()
-                    .unwrap_or_else(|Poisoned| Poisoned.into_inner())
-                    .insert(
-                        Ticket.clone(),
-                        Offer_ {
-                            Key,
-                            Files: Files.clone(),
-                            Until: Instant::now() + TicketLife,
-                            Done: Serving,
-                        },
-                    );
+                crate::DeviceStateLock(Offers()).insert(
+                    Ticket.clone(),
+                    Offer_ {
+                        Key,
+                        Files: Files.clone(),
+                        Until: Instant::now() + TicketLife,
+                        Done: Serving,
+                    },
+                );
                 Link.Report(TransferReport {
                     Offer: Some(TransferOffer {
                         Endpoints: Endpoints(Port, &Places.Addresses),
@@ -618,7 +634,9 @@ async fn Send(
         loop {
             match Link.Bridge().await {
                 Ok(Met) => {
-                    let _ = Answer_(Met).await;
+                    if Answer_(Met).await.is_err() {
+                        crate::Diagnostic(format_args!("Device transfer cleanup failed"));
+                    }
                 }
                 Err(_) => {
                     if Link.Wait(BridgeRetry).await {
@@ -687,12 +705,9 @@ async fn Send(
         Result = Sending => Result,
         Never = Bridging => Never,
     };
-    let _ = Done.send(true);
+    Done.send_replace(true);
     if let Some(Ticket) = Offered {
-        Offers()
-            .lock()
-            .unwrap_or_else(|Poisoned| Poisoned.into_inner())
-            .remove(&Ticket);
+        crate::DeviceStateLock(Offers()).remove(&Ticket);
     }
     Result
 }
@@ -723,7 +738,8 @@ async fn Listen(Port: Option<u16>) -> std::io::Result<u16> {
     if let Some(Bound) = *Held {
         return Ok(Bound);
     }
-    let V4 = TcpListener::bind((Ipv4Addr::UNSPECIFIED, Port.unwrap_or(0))).await?;
+    // Port zero asks the OS to allocate an ephemeral port.
+    let V4 = TcpListener::bind((Ipv4Addr::UNSPECIFIED, Port.unwrap_or_default())).await?;
     let Bound = V4.local_addr()?.port();
     tokio::spawn(Accept(V4));
     if let Ok(V6) = ListenV6(Bound) {
@@ -834,9 +850,7 @@ async fn Answer_(Stream: impl Io) -> std::io::Result<()> {
     .await
     .map_err(|_| std::io::Error::other("No ticket"))??;
     let Found = {
-        let mut Held = Offers()
-            .lock()
-            .unwrap_or_else(|Poisoned| Poisoned.into_inner());
+        let mut Held = crate::DeviceStateLock(Offers());
         Held.retain(|_, Offer| !*Offer.Done.borrow());
         Held.get(Presented.trim_end())
             .filter(|Offer| Offer.Until > Instant::now())
@@ -1205,11 +1219,17 @@ async fn Receive(
     .await
     .map_err(|Error| Fault("Tool.Join", Error.to_string()))?;
     if let Some(File) = Mismatch {
-        let _ = if Manifest.Directory {
+        let Cleanup = if Manifest.Directory {
             std::fs::remove_dir_all(&Part)
         } else {
             std::fs::remove_file(&Part)
         };
+        if let Err(Error) = Cleanup {
+            crate::Diagnostic(format_args!(
+                "Failed to discard mismatched transfer ({})",
+                Error.kind()
+            ));
+        }
         return Err(Fault(
             "Transfer.Mismatch",
             format!("{File} differs from the source's SHA-256"),
@@ -1224,8 +1244,8 @@ async fn Receive(
         "Mode": Mode,
     });
     if let Some(Folder) = Recorded.parent() {
-        let _ = std::fs::create_dir_all(Folder);
+        std::fs::create_dir_all(Folder).map_err(Io)?;
     }
-    let _ = crate::Durable::ReplaceFile(&Recorded, Content.to_string().as_bytes());
+    crate::Durable::ReplaceFile(&Recorded, Content.to_string().as_bytes()).map_err(Io)?;
     Ok(Content)
 }

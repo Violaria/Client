@@ -117,7 +117,7 @@ impl SessionProjection {
             }
             Update::Event(Event) => {
                 let Payload = &Event.Payload;
-                let Run = Event.RunId.as_deref().unwrap_or(NoRun);
+                let Run = Event.RunId.as_ref().map_or(NoRun, String::as_str);
                 if let Some(Progress) =
                     crate::Research::Progress(&Event.Type, Payload, Locale, Tools)?
                 {

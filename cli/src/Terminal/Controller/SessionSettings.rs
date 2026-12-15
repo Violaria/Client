@@ -54,7 +54,7 @@ pub(crate) fn ValueText(Value: &Value) -> String {
         Value::String(Text) => Text.clone(),
         Value::Array(Items) => Items
             .iter()
-            .map(|Item| format!("{:?}", Item.as_str().unwrap_or_default()))
+            .map(|Item| format!("{:?}", crate::Present::OptionalText(&Item)))
             .collect::<Vec<_>>()
             .join(" "),
         Other => Other.to_string(),
@@ -169,8 +169,7 @@ impl App {
                     };
                     self.Notice = Control
                         .as_ref()
-                        .map(|Control| self.ControlHint(Control))
-                        .unwrap_or_default();
+                        .map_or_else(Default::default, |Control| self.ControlHint(Control));
                     self.Dialog = Dialog::None;
                     self.Editor
                         .Replace(format!("/set {Name}{Separator}{Value}"));

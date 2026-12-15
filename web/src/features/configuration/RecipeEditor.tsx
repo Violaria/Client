@@ -4,8 +4,10 @@ import type { Translate } from '../../l10n.ts';
 import { tokens } from '../models/Gallery.tsx';
 import { at, object, type Data, type Path } from './editor.ts';
 import { Fields, type Context } from './Fields.tsx';
+import { RecipePhones } from './RecipePhones.tsx';
 import { RecipeDevices } from './RecipeDevices.tsx';
 import { RecipePeers } from './RecipePeers.tsx';
+import { RecipeSources } from './LayerDetails.tsx';
 import { RecipeTools } from './RecipeTools.tsx';
 import { resolve, type Schema, type Schemas } from './schema.ts';
 
@@ -36,6 +38,7 @@ const SECTIONS = [
     fields: ['SkillBindings', 'WorkflowBindings'],
   },
   { key: 'devices', icon: 'device', label: 'recipeTabDevices', full: 'recipeDevices', fields: ['Devices'] },
+  { key: 'phones', icon: 'tablet', label: 'phoneNoun', full: 'recipePhones', fields: ['Phones'] },
   { key: 'peers', icon: 'session', label: 'recipeTabPeers', full: 'recipePeers', fields: ['Peers'] },
   { key: 'agents', icon: 'agent', label: 'agents', full: 'agents', fields: ['Agents'] },
   {
@@ -50,7 +53,7 @@ const SECTIONS = [
 ] as const satisfies readonly { key: string; icon: IconName; label: string; full: string; fields: readonly string[] }[];
 type Section = (typeof SECTIONS)[number];
 /** The parts whose summary is a number, shown on the tab. */
-const COUNTED = new Set<Section['key']>(['tools', 'capabilities', 'devices', 'peers']);
+const COUNTED = new Set<Section['key']>(['tools', 'capabilities', 'skills', 'devices', 'phones', 'peers']);
 
 /** The configurations an object of references names, in order. */
 const named = (value: unknown, ...inner: string[]): string[] =>
@@ -84,7 +87,8 @@ function summary(section: Section['key'], recipe: Data): string {
     prompts: id(['Prompts', 'System', 'Reference', 'Id']),
     tools: [String(list(['Permissions', 'AllowedTools']).length)],
     capabilities: [String(named(recipe.CapabilityBindings).length || '')],
-    skills: [...named(recipe.SkillBindings), ...named(recipe.WorkflowBindings)],
+    skills: [String(named(recipe.SkillBindings).length || '')],
+    phones: Array.isArray(recipe.Phones) ? [String(recipe.Phones.length)] : [],
     devices: Array.isArray(recipe.Devices) ? [String(recipe.Devices.length)] : [],
     peers: Array.isArray(recipe.Peers) ? [String(recipe.Peers.length)] : [],
     agents: named(at(recipe, ['Agents', 'Bindings'])),
@@ -104,29 +108,42 @@ export function RecipeEditor({
   context,
   schema,
   map,
+  focusPhone,
+  resolved,
+  owner,
+  workspaces,
   t,
 }: {
   context: Context;
+  resolved: Data;
+  owner: string;
+  workspaces: string[];
   schema: Schemas;
   /** The recipe drawn as a map. */
   map: ReactNode;
+  focusPhone?: string | undefined;
   t: Translate;
 }) {
-  const [chosen, setChosen] = useState<Section['key']>('map');
+  const [chosen, setChosen] = useState<Section['key']>(focusPhone ? 'phones' : 'map');
   const section: Section = SECTIONS.find((item) => item.key === chosen) ?? SECTIONS[0];
   const recipe = resolve(schema.schema, schema.root);
+  // Phone and device grants have their own editors. Their mutual-exclusion
+  // condition does not change any field in the other tabs.
+  const form = object(recipe)
+    ? { type: 'object', properties: recipe.properties, required: recipe.required, additionalProperties: false }
+    : recipe;
   const properties = object(recipe) && object(recipe.properties) ? recipe.properties : {};
   const keys = [...new Set([...Object.keys(properties), ...Object.keys(context.body)])];
   const placed = new Set<string>(SECTIONS.flatMap((item) => item.fields));
   // What this page does not know of stands with the limits.
   const unplaced = keys.filter((key) => !placed.has(key) && !HIDDEN.has(key));
   const fields = new Set<string>([...section.fields, ...(section.key === 'limits' ? unplaced : [])]);
-  const present = (item: Section) => item.fields.some((key) => Object.hasOwn(context.body, key));
+  const present = (item: Section) => item.fields.some((key) => Object.hasOwn(resolved, key));
   return (
     <div className="recipe-editor">
       <nav className="recipe-parts" aria-label={t('configForm')}>
         {SECTIONS.map((item) => {
-          const line = summary(item.key, context.body);
+          const line = summary(item.key, resolved);
           const invalid = context.errors.some((path) => (item.fields as readonly unknown[]).includes(path[0]));
           const own = context.override && item.fields.some((key) => context.override!.at([key]));
           return (
@@ -158,10 +175,26 @@ export function RecipeEditor({
         })}
       </nav>
       <div className="recipe-part" data-part={section.key} key={section.key}>
+        {(section.key === 'skills' || section.key === 'capabilities' || section.key === 'prompts') && (
+          <RecipeSources
+            context={context}
+            owner={owner}
+            workspaces={workspaces}
+            field={
+              section.key === 'skills'
+                ? 'SkillBindings'
+                : section.key === 'capabilities'
+                  ? 'CapabilityBindings'
+                  : 'Instructions'
+            }
+          />
+        )}
         {section.key === 'map' ? (
           map
         ) : section.key === 'tools' ? (
           <RecipeTools context={context} />
+        ) : section.key === 'phones' ? (
+          <RecipePhones context={context} focusPhone={focusPhone} />
         ) : section.key === 'devices' ? (
           <RecipeDevices context={context} />
         ) : section.key === 'peers' ? (
@@ -169,7 +202,7 @@ export function RecipeEditor({
         ) : (
           <Fields
             context={context}
-            schema={schema.schema}
+            schema={form as Schema}
             root={plain(schema.root)}
             omit={keys.filter((key) => !fields.has(key))}
           />
@@ -178,7 +211,7 @@ export function RecipeEditor({
     </div>
   );
 }
-const HIDDEN = new Set(['Id', 'Revision', 'ModelBindings', 'ModelRoutes']);
+const HIDDEN = new Set(['Without', 'Id', 'Revision', 'ModelBindings', 'ModelRoutes']);
 
 /** The schema with a choice between optional fields left to the Host, so that the form shows them all. */
 function plain(root: Schema): Schema {

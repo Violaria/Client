@@ -11,6 +11,7 @@ import { Crons } from '../crons/Crons.tsx';
 import { JobRows } from '../jobs/JobRows.tsx';
 import type { Page } from './page.ts';
 import { Group } from './parts.tsx';
+import { Vacant } from '../../app/Placeholder.tsx';
 
 /** What can be added to the work of a Session. */
 export type Adding = 'agent' | 'cron';
@@ -87,7 +88,7 @@ export function Work({
           )}
         </Group>
       )}
-      {!page && <p className="inspector-empty">{t('inspectWorkEmpty')}</p>}
+      {!page && <Vacant icon="task" label={t('inspectWorkEmpty')} />}
     </div>
   );
 }

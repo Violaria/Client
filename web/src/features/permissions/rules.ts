@@ -2,10 +2,16 @@ import type { PermissionRule } from '@armillary/protocol';
 import type { IconName } from '../../app/Menu.tsx';
 
 /** What a rule's calls have in common. */
-export type RuleKind = 'command' | 'path' | 'readOnly' | 'tool';
+export type RuleKind = 'command' | 'path' | 'recipients' | 'readOnly' | 'tool';
 export const ruleKind = (rule: PermissionRule): RuleKind =>
-  rule.ReadOnly ? 'readOnly' : rule.Program ? 'command' : rule.Path ? 'path' : 'tool';
-export const ruleIcons: Record<RuleKind, IconName> = { command: 'task', path: 'file', readOnly: 'eye', tool: 'parts' };
+  rule.ReadOnly ? 'readOnly' : rule.Program ? 'command' : rule.Path ? 'path' : rule.Recipients ? 'recipients' : 'tool';
+export const ruleIcons: Record<RuleKind, IconName> = {
+  command: 'task',
+  path: 'file',
+  recipients: 'mail',
+  readOnly: 'eye',
+  tool: 'parts',
+};
 
 /** The tools that change files, which a path rule covers together. */
 const FILE_TOOLS = ['Edit', 'Write'];
@@ -17,6 +23,7 @@ export function rulesOf(kind: RuleKind, text: string, more: boolean): Permission
   if (!value) return [];
   if (kind === 'tool') return [{ Tool: value }];
   if (kind === 'path') return FILE_TOOLS.map((Tool) => ({ Tool, Path: value }));
+  if (kind === 'recipients') return [{ Tool: 'MailSend', Recipients: value.split(/[\s,]+/).filter(Boolean) }];
   const [program, ...words] = value.split(/\s+/);
   if (!more) return [{ Tool: 'Exec', Program: program!, Arguments: words }];
   return [{ Tool: 'Exec', Program: program!, ...(words.length ? { Arguments: words, More: true } : {}) }];
@@ -32,6 +39,7 @@ const key = (rule: PermissionRule) =>
     rule.Arguments ?? null,
     rule.More ?? false,
     rule.Path ?? null,
+    rule.Recipients ?? null,
     rule.Device ?? null,
   ]);
 

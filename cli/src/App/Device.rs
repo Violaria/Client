@@ -79,7 +79,41 @@ pub(super) async fn Dedicated(
                 let Trust = super::Arguments::Value(Arguments, "TrustFile")?;
                 Device::Enrollment::Switch(Previous, Endpoint, Path::new(Trust)).await?;
             }
-            let (Member, Identity) = Paired(Endpoint)?;
+            let (Member, Identity) = if Arguments.get_flag("Sandbox") {
+                #[cfg(target_os = "linux")]
+                {
+                    let Trust = super::Arguments::Value(Arguments, "TrustFile")?;
+                    let (Member, Identity) =
+                        Device::Enrollment::SandboxMember(Endpoint, Path::new(Trust)).await?;
+                    // The guest's workspace is the folder it runs in: the node
+                    // allows Sessions there, and the Host reserved its
+                    // identifier with the same path.
+                    let Here = std::env::current_dir()
+                        .ok()
+                        .and_then(|Here| Here.to_str().map(str::to_owned))
+                        .ok_or_else(|| {
+                            Failure::New("Device.Folder", "Working directory unavailable")
+                        })?;
+                    Device::Allow(&Here)?;
+                    Device::OpenFolder(&Member, &Here).await?;
+                    (Member, Identity)
+                }
+                #[cfg(not(target_os = "linux"))]
+                return Err(Failure::Unsupported(
+                    "Device.Sandbox",
+                    Locale.T(M::DeviceSandboxLinux),
+                ));
+            } else {
+                if Arguments.get_one::<String>("FromEndpoint").is_none()
+                    && Arguments.contains_id("TrustFile")
+                {
+                    return Err(Failure::New(
+                        "Argument.Usage",
+                        Locale.T(M::DeviceTrustFileUse),
+                    ));
+                }
+                Paired(Endpoint)?
+            };
             let Silent = Arguments.get_flag("Background");
             let _Background = Device::Background::Take(&Identity)?
                 .ok_or_else(|| Failure::New("Device.InUse", "Connection already active"))?;
@@ -154,6 +188,38 @@ pub(super) async fn Dedicated(
     }
 }
 
+fn ReviewPhone(
+    Operation: DeviceOperation,
+    Arguments: &ArgMatches,
+    Locale: &Locale,
+    JsonMode: bool,
+) -> Result<()> {
+    use ArmillaryClientCore::Phones;
+    let Name = super::Arguments::Value(Arguments, "Name")?;
+    if Operation == DeviceOperation::PhoneReview {
+        let Id = Phones::Review(Name)?;
+        if JsonMode {
+            Output::Line(json!({"Name":Name,"CallId":Id}));
+        } else {
+            Output::Line(Locale.T(M::PhonePending { Id: &Id }));
+        }
+    } else {
+        let Id = super::Arguments::Value(Arguments, "CallId")?;
+        let Decision = match super::Arguments::Value(Arguments, "Outcome")? {
+            "Applied" => Phones::Decision::Applied,
+            "NotApplied" => Phones::Decision::NotApplied,
+            _ => return Err(Failure::New("Phone.Invalid", "Unknown phone result")),
+        };
+        Phones::Reconcile(Name, Id, Decision)?;
+        if JsonMode {
+            Output::Line(json!({"Name":Name,"CallId":Id,"Outcome":Decision}));
+        } else {
+            Output::Line(Locale.T(M::PhoneRecorded { Id }));
+        }
+    }
+    Ok(())
+}
+
 pub(super) async fn Execute(
     Operation: DeviceOperation,
     Arguments: &ArgMatches,
@@ -194,6 +260,60 @@ pub(super) async fn Execute(
         } else {
             M::DeviceStartupOff
         }));
+        return Ok(());
+    }
+    if matches!(
+        Operation,
+        DeviceOperation::PhoneReview | DeviceOperation::PhoneReconcile
+    ) {
+        return ReviewPhone(Operation, Arguments, Locale, JsonMode);
+    }
+    if Operation == DeviceOperation::PhoneServe {
+        let Node = super::Arguments::Value(Arguments, "Node")?;
+        let Socket = super::Arguments::Value(Arguments, "Socket")?;
+        return ArmillaryClientCore::Phones::Serve(Node, Path::new(Socket)).await;
+    }
+    use ArmillaryClientCore::Phones::Handoff;
+    let Transfer = match Operation {
+        DeviceOperation::PausePhone => Some(Handoff::Pause),
+        DeviceOperation::TakeoverPhone => Some(Handoff::Takeover),
+        DeviceOperation::ReturnPhone => Some(Handoff::Return),
+        _ => None,
+    };
+    if let Some(Action) = Transfer {
+        let Name = super::Arguments::Value(Arguments, "Name")?;
+        ArmillaryClientCore::Phones::Transfer(Name, Action).await?;
+        if JsonMode {
+            Output::Line(json!({"Name":Name,"Operation":Action}));
+        } else {
+            Output::Line(Locale.T(match Action {
+                Handoff::Pause => M::DevicePhonePaused { Name },
+                Handoff::Takeover => M::DevicePhoneTaken { Name },
+                Handoff::Return => M::DevicePhoneReturned { Name },
+            }));
+        }
+        return Ok(());
+    }
+    if matches!(
+        Operation,
+        DeviceOperation::AddPhone | DeviceOperation::RemovePhone
+    ) {
+        let Add = Operation == DeviceOperation::AddPhone;
+        let Name = if Add {
+            let File = super::Arguments::Value(Arguments, "Path")?;
+            ArmillaryClientCore::Phones::Register(Path::new(File)).await?
+        } else {
+            let Name = super::Arguments::Value(Arguments, "Name")?;
+            ArmillaryClientCore::Phones::Remove(Name)?;
+            Name.to_owned()
+        };
+        if JsonMode {
+            Output::Line(json!({"Name": Name,"Registered":Add}));
+        } else if Add {
+            Output::Line(Locale.T(M::DevicePhoneAdded { Name: &Name }));
+        } else {
+            Output::Line(Locale.T(M::DevicePhoneRemoved { Name: &Name }));
+        }
         return Ok(());
     }
     if Operation == DeviceOperation::AddProgram {
@@ -361,9 +481,58 @@ async fn Manage(
         Output::Show(&Text);
         return Ok(());
     }
+    if Operation == DeviceOperation::Mounts {
+        let Mounts = Device::Mounts()?;
+        if JsonMode {
+            Output::Line(json!(Mounts));
+            return Ok(());
+        }
+        let mut Text = Text::default();
+        for Mounted in &Mounts {
+            Text.Row(vec![
+                Span(&Mounted.Path, Role::Strong),
+                Dim(format!("  {}", ModeName(Locale, &Mounted.Mode))),
+            ]);
+        }
+        if Mounts.is_empty() {
+            Text.Row(vec![Dim(Locale.T(M::ListEmpty))]);
+        }
+        Output::Show(&Text);
+        return Ok(());
+    }
     let Client = Client::New(Server, KeyFile).await?;
     let Given = |Key: &str| Arguments.get_one::<String>(Key).map(String::as_str);
     match Operation {
+        DeviceOperation::Mount => {
+            let Path = Device::MountPath(Given("Path"))?;
+            let Mode = if Arguments.get_flag("ReadOnly") {
+                ArmillaryProtocol::FolderMode::ReadOnly
+            } else {
+                ArmillaryProtocol::FolderMode::ReadWrite
+            };
+            let Folder = Device::Mount(&Client, &Path, Mode.clone(), Given("Name")).await?;
+            if JsonMode {
+                Output::Line(json!(Folder));
+            } else {
+                Output::Line(Locale.T(M::DeviceMounted {
+                    Path: &Folder.Path,
+                    Mode: &ModeName(Locale, &Mode),
+                }));
+            }
+            Ok(())
+        }
+        DeviceOperation::Unmount => {
+            let Path = Device::MountPath(Given("Path"))?;
+            let Unmounted = Device::Unmount(&Client, &Path).await?;
+            if JsonMode {
+                Output::Line(json!({ "Path": Path, "Unmounted": Unmounted }));
+            } else if Unmounted {
+                Output::Line(Locale.T(M::DeviceUnmounted { Path: &Path }));
+            } else {
+                Output::Line(Locale.T(M::DeviceNotMounted { Path: &Path }));
+            }
+            Ok(())
+        }
         DeviceOperation::IssuePairing => {
             let File = super::Arguments::Value(Arguments, "File")?;
             let Issued = Device::Pairing::Issue(&Client, Path::new(File), Given("Rejoin")).await?;
@@ -423,6 +592,110 @@ async fn Manage(
             }
             Ok(())
         }
+        DeviceOperation::PhoneList => {
+            let List = ArmillaryClientCore::Phones::PhoneList(&Client).await?;
+            if JsonMode {
+                Output::Line(json!(List));
+                return Ok(());
+            }
+            if !List.Enabled {
+                Output::Line(Locale.T(M::PhoneDisabled));
+            }
+            for R in List.Items {
+                ShowPhone(Locale, &R);
+            }
+            if List.Candidates.is_empty() && List.Manage {
+                Output::Line(Locale.T(M::PhoneNoCandidates));
+            }
+            for C in List.Candidates {
+                Output::Line(format!("{} · {} · {}", C.Name, C.NodeName, C.Token));
+                for App in &C.Applications {
+                    Output::Line(crate::Views::PhoneApp(Locale, App));
+                }
+            }
+            Ok(())
+        }
+        DeviceOperation::PhoneGet
+        | DeviceOperation::PhoneClaim
+        | DeviceOperation::PhoneRebind
+        | DeviceOperation::PhoneRetire => {
+            let Read = |Key| super::Arguments::Value(Arguments, Key);
+            let View = if Operation == DeviceOperation::PhoneGet {
+                ArmillaryClientCore::Phones::PhoneGet(&Client, &Read("PhoneId")?).await?
+            } else {
+                let RequestId = Read("RequestId")?.to_owned();
+                if Operation == DeviceOperation::PhoneClaim {
+                    ArmillaryClientCore::Phones::PhoneClaim(
+                        &Client,
+                        &ArmillaryProtocol::PhoneClaim {
+                            RequestId,
+                            Token: Read("Token")?.into(),
+                        },
+                    )
+                    .await?
+                } else {
+                    let BindingRevision = Read("Revision")?
+                        .parse()
+                        .map_err(|_| Failure::New("Phone.Invalid", Locale.T(M::PhoneRevision)))?;
+                    let Id = Read("PhoneId")?;
+                    if Operation == DeviceOperation::PhoneRetire {
+                        ArmillaryClientCore::Phones::PhoneRetire(
+                            &Client,
+                            &Id,
+                            &ArmillaryProtocol::PhoneRetire {
+                                RequestId,
+                                BindingRevision,
+                            },
+                        )
+                        .await?
+                    } else {
+                        ArmillaryClientCore::Phones::PhoneRebind(
+                            &Client,
+                            &Id,
+                            &ArmillaryProtocol::PhoneRebind {
+                                RequestId,
+                                BindingRevision,
+                                Token: Read("Token")?.into(),
+                            },
+                        )
+                        .await?
+                    }
+                }
+            };
+            if JsonMode {
+                Output::Line(json!(View))
+            } else {
+                ShowPhone(Locale, &View)
+            }
+            Ok(())
+        }
+        DeviceOperation::PhoneControl => {
+            let Action = super::Arguments::Value(Arguments, "Operation")?;
+            let Operation = ["Inspect", "Pause", "Takeover", "Return"]
+                .into_iter()
+                .find(|Op| Op.eq_ignore_ascii_case(&Action))
+                .ok_or_else(|| Failure::New("Phone.Invalid", Locale.T(M::HandoffAction)))?;
+            let Request = ArmillaryProtocol::PhoneHandoffRequest {
+                PhoneId: super::Arguments::Value(Arguments, "PhoneId")?.into(),
+                Operation: Operation.into(),
+                Version: Given("Version").map(str::to_owned),
+            };
+            let View =
+                ArmillaryClientCore::Phones::PhoneControl(&Client, &Request.PhoneId, &Request)
+                    .await?;
+            if JsonMode {
+                Output::Line(json!(View));
+            } else {
+                Output::Line(Locale.T(crate::Views::HandoffState(&View.State)));
+                if let Some(Review) = &View.Preview {
+                    for Line in crate::Views::PhoneReview(Locale, Review) {
+                        Output::Line(Line);
+                    }
+                }
+                Output::Line(View.Version);
+            }
+            Ok(())
+        }
         DeviceOperation::Revoke => {
             let Found = Named(&Client, &super::Arguments::Value(Arguments, "Device")?).await?;
             let View = Device::Revoke(&Client, &Found.Id).await?;
@@ -456,6 +729,11 @@ async fn Manage(
         }
         DeviceOperation::Startup
         | DeviceOperation::Background
+        | DeviceOperation::AddPhone
+        | DeviceOperation::RemovePhone
+        | DeviceOperation::PausePhone
+        | DeviceOperation::TakeoverPhone
+        | DeviceOperation::ReturnPhone
         | DeviceOperation::AddProgram
         | DeviceOperation::RemoveProgram
         | DeviceOperation::Programs
@@ -463,7 +741,11 @@ async fn Manage(
         | DeviceOperation::AddAddress
         | DeviceOperation::RemoveAddress
         | DeviceOperation::Addresses
-        | DeviceOperation::ShellAccess => Ok(()),
+        | DeviceOperation::ShellAccess
+        | DeviceOperation::PhoneReview
+        | DeviceOperation::PhoneReconcile
+        | DeviceOperation::PhoneServe
+        | DeviceOperation::Mounts => Ok(()),
     }
 }
 
@@ -530,8 +812,25 @@ async fn ShowDevices(Client: &Client, Locale: &Locale, JsonMode: bool) -> Result
         if let Some(Capabilities) = &Device.Capabilities {
             // Hardware as a table: names in one column, amounts in another.
             let mut Specs: Vec<(String, String)> = vec![];
-            let Processors = Capabilities.Processors.clone().unwrap_or_default();
-            for (Cpu, Count) in Grouped(&Processors, |Cpu| {
+            if let Some(System) = &Capabilities.System {
+                let Name = match &System.Version {
+                    Some(Version) => format!("{} {Version}", System.Name),
+                    None => System.Name.clone(),
+                };
+                let Name = match &System.Base {
+                    Some(Base) => format!("{Name} · {Base}"),
+                    None => Name,
+                };
+                Specs.push((
+                    Name,
+                    System.Build.as_ref().map_or_else(String::new, Clone::clone),
+                ));
+            }
+            let Processors = Capabilities
+                .Processors
+                .as_ref()
+                .map_or(&[][..], Vec::as_slice);
+            for (Cpu, Count) in Grouped(Processors, |Cpu| {
                 format!("{}\t{:?}\t{:?}", Cpu.Model, Cpu.Cores, Cpu.Threads)
             }) {
                 let Amount = match (Cpu.Cores, Cpu.Threads) {
@@ -539,10 +838,9 @@ async fn ShowDevices(Client: &Client, Locale: &Locale, JsonMode: bool) -> Result
                         Cores: &(Cores * Count).to_string(),
                         Threads: &(Threads * Count).to_string(),
                     }),
-                    _ => Capabilities
-                        .Cpus
-                        .map(|Cpus| Locale.T(M::DeviceSpecThreads { Count: Cpus }))
-                        .unwrap_or_default(),
+                    _ => Capabilities.Cpus.map_or_else(Default::default, |Cpus| {
+                        Locale.T(M::DeviceSpecThreads { Count: Cpus })
+                    }),
                 };
                 Specs.push((Counted(&HardwareName(&Cpu.Model), Count), Amount));
             }
@@ -569,11 +867,11 @@ async fn ShowDevices(Client: &Client, Locale: &Locale, JsonMode: bool) -> Result
             }) {
                 Specs.push((
                     Counted(&HardwareName(&Gpu.Model), Count),
-                    Gpu.MemoryBytes.map(Gibibytes).unwrap_or_default(),
+                    Gpu.MemoryBytes.map_or_else(Default::default, Gibibytes),
                 ));
             }
-            let Disks = Capabilities.Disks.clone().unwrap_or_default();
-            for (Disk, Count) in Grouped(&Disks, |Disk| {
+            let Disks = Capabilities.Disks.as_ref().map_or(&[][..], Vec::as_slice);
+            for (Disk, Count) in Grouped(Disks, |Disk| {
                 format!("{}\t{:?}\t{:?}", Disk.Model, Disk.Bytes, Disk.Kind)
             }) {
                 let Kind = match Disk.Kind {
@@ -585,7 +883,7 @@ async fn ShowDevices(Client: &Client, Locale: &Locale, JsonMode: bool) -> Result
                 };
                 Specs.push((
                     format!("{}{Kind}", Counted(&Disk.Model, Count)),
-                    Disk.Bytes.map(DiskSize).unwrap_or_default(),
+                    Disk.Bytes.map_or_else(Default::default, DiskSize),
                 ));
             }
             for Adapter in Capabilities.Adapters.iter().flatten() {
@@ -594,26 +892,23 @@ async fn ShowDevices(Client: &Client, Locale: &Locale, JsonMode: bool) -> Result
                     .iter()
                     .find(|Address| !Address.contains(':'))
                     .or(Adapter.Addresses.first())
-                    .map(|Address| format!("  {Address}"))
-                    .unwrap_or_default();
+                    .map_or_else(Default::default, |Address| format!("  {Address}"));
                 Specs.push((
                     format!(
                         "{}{Address}",
                         Adapter.Model.as_deref().unwrap_or(&Adapter.Name)
                     ),
-                    Adapter.SpeedMbps.map(LinkSpeed).unwrap_or_default(),
+                    Adapter.SpeedMbps.map_or_else(Default::default, LinkSpeed),
                 ));
             }
             let Names = Specs
                 .iter()
                 .map(|(Name, _)| Name.width())
-                .max()
-                .unwrap_or(0);
+                .fold(0, usize::max);
             let Amounts = Specs
                 .iter()
                 .map(|(_, Amount)| Amount.width())
-                .max()
-                .unwrap_or(0);
+                .fold(0, usize::max);
             for (Name, Amount) in &Specs {
                 Text.Row(vec![
                     Plain(format!("  {Name}{}", " ".repeat(Names - Name.width()))),
@@ -623,6 +918,27 @@ async fn ShowDevices(Client: &Client, Locale: &Locale, JsonMode: bool) -> Result
                     )),
                 ]);
             }
+        }
+        for Phone in Device.Phones.as_ref().map_or(&[][..], Vec::as_slice) {
+            use ArmillaryProtocol::PhoneState;
+            let State = if !Device.Online || Device.Membership != DeviceMembership::Active {
+                M::DeviceOffline
+            } else {
+                match Phone.State {
+                    PhoneState::Connected => M::DeviceOnline,
+                    PhoneState::Offline => M::DeviceOffline,
+                    PhoneState::Unauthorized => M::DevicePhoneUnauthorized,
+                    PhoneState::Mismatch => M::DevicePhoneMismatch,
+                    PhoneState::Busy => M::DevicePhoneBusy,
+                    PhoneState::Human => M::DevicePhoneHuman,
+                }
+            };
+            Text.Row(vec![
+                Dim(format!("  {}  ", Locale.T(M::DevicePhoneName))),
+                Span(&Phone.Name, Role::Strong),
+                Plain(format!("  {}", Locale.T(State))),
+                Dim(format!("  {}", Phone.PhoneId)),
+            ]);
         }
         for Folder in &Device.Folders {
             Text.Row(vec![Plain(format!("  {}", Folder.Path))]);
@@ -780,7 +1096,10 @@ fn LinkSpeed(Mbps: u64) -> String {
 }
 /// A processor or GPU model without trademark signs, clock and the maker's series prefixes.
 fn HardwareName(Model: &str) -> String {
-    let Model = Model.split('@').next().unwrap_or(Model);
+    let Model = Model
+        .split('@')
+        .next()
+        .expect("split always yields at least one field");
     let Model = ["(R)", "(r)", "(TM)", "(tm)", "(C)"]
         .iter()
         .fold(Model.to_owned(), |Model, Sign| Model.replace(Sign, ""));
@@ -954,6 +1273,13 @@ async fn KeepConnected(Client: Client, Server: &str, KeyFile: &Path) -> Result<(
         }
     }
 }
+/// How a mode reads in the operator's language.
+fn ModeName(Locale: &Locale, Mode: &ArmillaryProtocol::FolderMode) -> String {
+    Locale.T(match Mode {
+        ArmillaryProtocol::FolderMode::ReadOnly => M::FolderModeReadOnly,
+        ArmillaryProtocol::FolderMode::ReadWrite => M::FolderModeReadWrite,
+    })
+}
 /// Asks whether Sessions may work in a folder.
 pub(super) fn Consent(Locale: &Locale, Path: &str) -> Result<bool> {
     if !std::io::stderr().is_terminal() {
@@ -996,22 +1322,61 @@ async fn Sandbox(
     let mut List: SandboxControls = serde_json::from_value(Value).map_err(|_| Invalid())?;
     if Action != "list" {
         let Id = Read("Sandbox").ok_or_else(Invalid)?;
-        let Generation = Read("Generation")
-            .ok_or_else(Invalid)?
-            .parse::<u64>()
-            .map_err(|_| Invalid())?;
+        // Both default to the instance as listed: its current generation and
+        // its pending request.
+        let Expected = Read("Generation")
+            .map(|Text| Text.parse::<u64>().map_err(|_| Invalid()))
+            .transpose()?;
         let Item = List
             .Items
             .iter_mut()
-            .find(|Item| Item.Id == Id && Item.Generation == Generation)
+            .find(|Item| Item.Id == Id && Expected.is_none_or(|G| G == Item.Generation))
             .ok_or_else(Invalid)?;
+        let Generation = Item.Generation;
         let Operation = Read("Operation");
+        // A Session opens in the guest's own folder, which the Host fills in.
+        if Action == "session" {
+            let Recipe = Read("Recipe")
+                .filter(|_| Operation.is_none())
+                .ok_or_else(Invalid)?;
+            let Created = Client
+                .Json(
+                    &Op::CreateSandboxSession.Endpoint(&[])?,
+                    Some(json!({
+                        "Selection": {
+                            "Id": Item.Id,
+                            "Generation": Generation,
+                            "Mode": Item.Mode,
+                            "WaitMilliseconds": 0,
+                        },
+                        "Request": {"Recipe": {"Id": Recipe}, "WorkspaceId": ""},
+                    })),
+                    None,
+                    None,
+                )
+                .await?;
+            ValidateDocument("SessionView", &Created)
+                .map_err(|Why| Failure::New("Protocol.Invalid", Why))?;
+            if JsonMode {
+                Output::Line(Created);
+            } else {
+                let Session = Created
+                    .get("Id")
+                    .and_then(|Id| Id.as_str())
+                    .ok_or_else(Invalid)?;
+                Output::Line(Locale.T(M::SessionCreated { Session }));
+            }
+            return Ok(());
+        }
+        if Read("Recipe").is_some() {
+            return Err(Invalid());
+        }
         let (Route, Body) = match Action.as_str() {
             "approve" | "cancel" => {
                 let Pending = Item
                     .Pending
                     .as_ref()
-                    .filter(|P| Some(P.Id.as_str()) == Operation)
+                    .filter(|P| Operation.is_none_or(|Id| Id == P.Id))
                     .ok_or_else(Invalid)?;
                 (
                     if Action == "approve" {
@@ -1063,7 +1428,7 @@ async fn Sandbox(
             *Item = serde_json::from_value(Response).map_err(|_| Invalid())?;
         }
         List.Items.retain(|Item| Item.Id == Id);
-    } else if ["Generation", "Operation", "Sandbox"]
+    } else if ["Generation", "Operation", "Sandbox", "Recipe"]
         .iter()
         .any(|Key| Read(Key).is_some())
     {
@@ -1115,14 +1480,7 @@ fn ShowSandbox(Item: &ArmillaryProtocol::SandboxControl, Locale: &Locale, Text: 
     };
     Text.Row(vec![
         Span(&Item.Id, Role::Strong),
-        Plain(format!(
-            "  {} · {} · {}",
-            Locale.T(M::SandboxGeneration {
-                Number: &Item.Generation.to_string()
-            }),
-            Locale.T(Mode),
-            Locale.T(State)
-        )),
+        Plain(format!("  {} · {}", Locale.T(Mode), Locale.T(State))),
     ]);
     Text.Row(vec![Dim(format!(
         "  {} · {}",
@@ -1163,5 +1521,38 @@ fn ShowSandbox(Item: &ArmillaryProtocol::SandboxControl, Locale: &Locale, Text: 
         } else if Op.Action == A::Stop {
             Text.Row(vec![Dim(Locale.T(M::SandboxRetain))]);
         }
+    }
+}
+
+fn ShowPhone(Locale: &Locale, R: &ArmillaryProtocol::PhoneResource) {
+    let Label = match R.Binding.as_str() {
+        "Frozen" => M::PhoneFrozen,
+        "Retired" => M::PhoneRetired,
+        "Active" => M::PhoneActive,
+        _ => M::DeviceOffline,
+    };
+    Output::Line(format!(
+        "{} · {} · {} · {} {}",
+        R.Phone.Name,
+        R.NodeName,
+        Locale.T(Label),
+        Locale.T(M::PhoneRevision),
+        R.BindingRevision
+    ));
+    Output::Line(R.Phone.PhoneId.clone());
+    if R.Phone.State == ArmillaryProtocol::PhoneState::Offline {
+        Output::Line(Locale.T(M::DeviceOffline));
+    }
+    if R.Control != "Unknown" {
+        Output::Line(Locale.T(crate::Views::HandoffState(&R.Control)));
+    }
+    if R.Outcome == "Confirmed" {
+        Output::Line(Locale.T(M::PhoneSuccess));
+    }
+    if matches!(R.Outcome.as_str(), "Unknown" | "Pending") {
+        Output::Line(Locale.T(M::PhoneReview));
+    }
+    for App in &R.Phone.Applications {
+        Output::Line(crate::Views::PhoneApp(Locale, App));
     }
 }

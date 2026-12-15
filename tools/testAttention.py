@@ -261,7 +261,7 @@ try:
             waiting = session()
             cli('run', 'start', waiting, 'go', '--detach')
             approval = until(
-                lambda: [i for i in items() if i['kind'] == 'approval' and i['subject']['sessionId'] == waiting],
+                lambda: [i for i in items() if i['kind'] == 'approval' and i['Subject']['SessionId'] == waiting],
                 'the approval',
             )[0]
             event = json.loads(watcher.stdout.readline())
@@ -324,22 +324,22 @@ try:
                     return json.load(response)
 
             many = [
-                api('/api/v2/sessions', {'recipe': {'id': 'approval', 'revision': 1}, 'workspaceId': 'work'})['id']
+                api('/Api/V3/Sessions', {'Recipe': {'Id': 'approval'}, 'WorkspaceId': 'work'})['Id']
                 for _ in range(args.sessions)
             ]
             for sid in many:
-                api(f'/api/v2/sessions/{sid}/runs', {'input': 'quick'}, {'Idempotency-Key': str(uuid.uuid4())})
+                api(f'/Api/V3/Sessions/{sid}/Runs', {'Input': 'quick'}, {'Idempotency-Key': str(uuid.uuid4())})
 
             def listAll():
                 found, after = [], None
                 while True:
-                    page = api('/api/v2/attention' + (f'?after={after}' if after else ''))
-                    found += page['items']
-                    after = page.get('next')
+                    page = api('/Api/V3/Attention' + (f'?After={after}' if after else ''))
+                    found += page['Items']
+                    after = page.get('Next')
                     if not after:
                         return found
 
-            until(lambda: {i['subject']['sessionId'] for i in listAll()} >= set(many), 'every Run finished', 300)
+            until(lambda: {i['Subject']['SessionId'] for i in listAll()} >= set(many), 'every Run finished', 300)
             start_time = time.monotonic()
             listed = listAll()
             elapsed = time.monotonic() - start_time

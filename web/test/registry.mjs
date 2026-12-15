@@ -144,12 +144,14 @@ test('fault text is chosen by exact code, then by domain, then by class', () => 
     assert.equal(text(code, 'NotFound'), t('notFoundError', { Code: code }));
     assert.equal(text(code, 'Conflict'), t('conflictError', { Code: code }));
     assert.equal(text(code, 'Limit'), t('limitError', { Code: code }));
+    assert.equal(text(code, 'RateLimited'), t('gatewayRateLimited'));
+    assert.equal(text('Gateway.RateLimited'), t('gatewayRateLimited'));
     assert.equal(text(code, 'Internal'), t('storageError'));
     assert.equal(text(code, 'Unsupported'), t('unsupportedError', { Code: code }));
     assert.equal(text(code, 'Upstream'), t('modelError'));
     assert.equal(text(code, 'Unavailable'), t('unavailableError', { Code: code }));
     assert.equal(text(code, 'Timeout'), t('timeoutError', { Code: code }));
-    assert.equal(ProtocolFaults.Classes.length, 11);
+    assert.equal(ProtocolFaults.Classes.length, 12);
     for (const entry of ProtocolFaults.Classes) assert.ok(text(code, entry.Class));
     // An exact code keeps its own text whatever its class.
     assert.equal(text('Config.RevisionConflict', 'Internal'), t('configConflict'));
@@ -235,10 +237,7 @@ test('the languages are the locale directories, each with its own name and direc
   const tags = languages.map(({ tag }) => tag);
   // A language written in another script by the generator is its folder's tag with that script.
   const derived = tags.filter((tag) => !directories.includes(tag));
-  assert.deepEqual(
-    tags.filter((tag) => directories.includes(tag)),
-    directories,
-  );
+  assert.deepEqual(tags.filter((tag) => directories.includes(tag)).sort(), directories);
   for (const tag of derived) assert.ok(directories.includes(tag.split('-')[0]) && /-[A-Z][a-z]{3}$/.test(tag), tag);
   assert.deepEqual(Object.keys(catalogs), tags);
   assert.ok(tags.includes(defaultLanguage));
@@ -249,6 +248,22 @@ test('the languages are the locale directories, each with its own name and direc
     assert.equal(normalize(tag.toUpperCase()), tag);
     assert.equal(normalize(tag.replaceAll('-', '_')), tag);
   }
+});
+
+test('the language menu keeps related scripts together and appends new locales in tag order', () => {
+  const tags = languages.map(({ tag }) => tag);
+  const ordered = 'zh-Hans zh-Hant en ja fr de es pt-BR pt-PT it ru el ar he fa la sa qya qya-Teng'.split(' ');
+  assert.deepEqual(tags, [...ordered, ...tags.filter((tag) => !ordered.includes(tag)).sort()]);
+  assert.equal(translator('zh-Hant')('languageName'), '繁體中文');
+  assert.equal(translator('pt-BR')('languageName'), 'Português');
+  assert.equal(translator('pt-PT')('languageName'), 'Português (Portugal)');
+  assert.equal(normalize('pt'), 'pt-BR');
+  assert.equal(normalize('pt_BR.UTF-8'), 'pt-BR');
+  assert.equal(normalize('pt_PT.UTF-8'), 'pt-PT');
+  assert.match(translator('pt-BR')('keyFile'), /arquivo/i);
+  assert.match(translator('pt-PT')('keyFile'), /ficheiro/i);
+  assert.equal(normalize('qya-Latn'), 'qya');
+  assert.equal(defaultLanguage, 'en');
 });
 
 test('a message a language lacks is shown in English', () => {
@@ -297,4 +312,18 @@ test('Quenya in the Latin alphabet is written in tengwar of the classical mode',
   assert.equal(codes(quenyaTengwar('aure hrísë')), 'e02b e040 e020 e046 20 e028 e020 e02c e044 e025 e046');
   // Names, words in capitals, digits and punctuation stay as written.
   assert.equal(quenyaTengwar('Armillary CLI 3 · JSON'), 'Armillary CLI 3 · JSON');
+});
+
+test('Quenya preserves literal commands, brands, option names and keyboard shortcuts', () => {
+  for (const literal of [
+    'armillary session create --recipe Local --workspace Project',
+    '/gateway usage FROM UNTIL AFTER [--instance INSTANCE]',
+    'https://localhost',
+    'Alt+Enter · Ctrl+C · F1',
+    'Models:Read · Calls:Write · Git · OpenAI',
+  ])
+    assert.equal(quenyaTengwar('Á yuhta ' + literal), quenyaTengwar('Á yuhta ') + literal);
+  assert.equal(quenyaTengwar('ñw'), quenyaTengwar('nw'));
+  assert.equal(quenyaTengwar('ndy nty'), '\uE004\uE043 \uE00C\uE043');
+  assert.notEqual(quenyaTengwar('i'), 'i');
 });

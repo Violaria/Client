@@ -2,17 +2,46 @@
 //! The interface languages a terminal shows: one for each folder under
 //! `locales/` whose script terminals draw reliably.
 
-/// The tag of each language, in the order of its tag.
-pub const Languages: [&str; 3] = ["en", "la", "zh-Hans"];
+/// The tags of the available languages in menu order.
+pub const Languages: [&str; 14] = [
+    "zh-Hans", "zh-Hant", "en", "ja", "fr", "de", "es", "pt-BR", "pt-PT", "it", "ru", "el", "la",
+    "qya",
+];
 /// The name of each language in its own language.
-pub const LanguageNames: [&str; 3] = ["English", "Latina", "简体中文"];
+pub const LanguageNames: [&str; 14] = [
+    "简体中文",
+    "繁體中文",
+    "English",
+    "日本語",
+    "Français",
+    "Deutsch",
+    "Español",
+    "Português",
+    "Português (Portugal)",
+    "Italiano",
+    "Русский",
+    "Ελληνικά",
+    "Latina",
+    "Quenya",
+];
 /// The message catalog of each language.
-pub const Catalogs: [&str; 3] = [
-    include_str!("../../locales/en/messages.ftl"),
-    include_str!("../../locales/la/messages.ftl"),
+pub const Catalogs: [&str; 14] = [
     include_str!("../../locales/zh-Hans/messages.ftl"),
+    include_str!("../../locales/zh-Hant/messages.ftl"),
+    include_str!("../../locales/en/messages.ftl"),
+    include_str!("../../locales/ja/messages.ftl"),
+    include_str!("../../locales/fr/messages.ftl"),
+    include_str!("../../locales/de/messages.ftl"),
+    include_str!("../../locales/es/messages.ftl"),
+    include_str!("../../locales/pt-BR/messages.ftl"),
+    include_str!("../../locales/pt-PT/messages.ftl"),
+    include_str!("../../locales/it/messages.ftl"),
+    include_str!("../../locales/ru/messages.ftl"),
+    include_str!("../../locales/el/messages.ftl"),
+    include_str!("../../locales/la/messages.ftl"),
+    include_str!("../../locales/qya/messages.ftl"),
 ];
 /// Position of the default language, in which every missing message is shown.
-pub const DefaultLanguagePosition: usize = 0;
+pub const DefaultLanguagePosition: usize = 2;
 /// The language of an interface whose settings and environment name none.
 pub const DefaultLanguage: &str = "en";

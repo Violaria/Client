@@ -428,7 +428,9 @@ pub fn Composition(Value: &Value, Locale: &Locale, Limit: Option<usize>) -> Resu
             }),
             Cell(format!(
                 "{} · {}@{}",
-                Instance.Driver, Instance.Id, Instance.Revision
+                crate::App::Configuration::DriverName(&Instance.Driver),
+                Instance.Id,
+                Instance.Revision
             )),
         ]);
     }
@@ -455,7 +457,12 @@ pub fn Skills(Snapshot: Option<&Value>, Locale: &Locale, Limit: Option<usize>) -
     Output.Line(Locale.T(M::SettingsHelp));
     let mut Table = Header(
         Locale,
-        [M::SkillCommands, M::ColumnVersion, M::ColumnDescription],
+        [
+            M::SkillCommands,
+            M::ColumnVersion,
+            M::LayerSource,
+            M::ColumnDescription,
+        ],
     );
     if let Some(Definitions) =
         Snapshot.and_then(|Snapshot| Snapshot["ConfigSnapshot"]["SkillDefinitions"].as_object())
@@ -467,6 +474,14 @@ pub fn Skills(Snapshot: Option<&Value>, Locale: &Locale, Limit: Option<usize>) -
             Table.Push(vec![
                 Cell(format!("/{Alias}")),
                 Cell(Reference(Skill)?),
+                Cell(crate::Context::Level(
+                    Snapshot
+                        .and_then(|Data| {
+                            Data["ConfigSnapshot"]["Settings"]["Skills"][Alias].as_str()
+                        })
+                        .unwrap_or("Recipe"),
+                    Locale,
+                )),
                 Cell(Text(Skill, "Description")?),
             ]);
         }
@@ -744,7 +759,11 @@ pub fn SourceMemory(Value: &Value, Locale: &Locale, Limit: Option<usize>) -> Res
             [M::SourceMemorySourceId, M::ColumnRevision, M::ColumnState],
         );
         for Entry in Entries {
-            let Source = Entry.get("Source").unwrap_or(&Entry["Citation"]["Source"]);
+            let Source = match Entry.get("Source") {
+                Some(Explicit) => Explicit,
+                // Citations can contain their own source.
+                None => &Entry["Citation"]["Source"],
+            };
             Table.Push(vec![
                 Cell(Display(match Source.get("SourceId") {
                     Some(Id) => Id,

@@ -1,3 +1,4 @@
+import { driverName } from './instanceName.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { Context } from './Fields.tsx';
 import type { ReactNode } from 'react';
@@ -75,7 +76,7 @@ export function ModelRecipeGuide({ context, tiles = false }: { context: Context;
       <div>
         <dt>{t('fieldDriver')}</dt>
         <dd>
-          {driver?.Id ?? '—'}
+          {driver ? driverName(driver.Id) : '—'}
           {parameters && (
             <button type="button" className="quiet" onClick={() => setOpen(true)}>
               {t('modelCatalog')}
@@ -87,7 +88,7 @@ export function ModelRecipeGuide({ context, tiles = false }: { context: Context;
                 <>
                   <header className="catalog-head">
                     <h3>
-                      {t('modelCatalog')} · {driver!.Id}
+                      {t('modelCatalog')} · {driverName(driver!.Id)}
                     </h3>
                     <button type="button" onClick={() => setOpen(false)}>
                       {t('dismiss')}

@@ -42,7 +42,11 @@ pub(crate) fn Name() -> String {
                     .and_then(|Output| Usable(String::from_utf8_lossy(&Output.stdout).into()))
             })
     };
-    Named.unwrap_or_else(|| "Device".into())
+    match Named {
+        Some(Explicit) => Explicit,
+        // Unnamed devices receive a display label.
+        None => "Device".into(),
+    }
 }
 pub(crate) const Platform: DevicePlatform = if cfg!(windows) {
     DevicePlatform::Windows

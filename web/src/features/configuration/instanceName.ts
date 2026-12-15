@@ -9,7 +9,18 @@ type Named = {
 };
 
 /** A driver as the console shows it. */
-export const driverName = (id: string) => (id === 'Markdown' ? 'Local Markdown' : id);
+export function driverName(id: string) {
+  switch (id) {
+    case 'Markdown':
+      return 'Local Markdown';
+    case 'Meta':
+      return 'Muse';
+    case 'LMStudio':
+      return 'LM Studio';
+    default:
+      return id;
+  }
+}
 
 /** An instance as its operator names it: its display name, else the label after `@` of an ID of the older `Driver@Label` form, else its ID; its driver is a badge. */
 export function instanceName(item: Named): { label: string; badge?: string } {

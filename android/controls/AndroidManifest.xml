@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.armillary.controls">
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+    </queries>
+    <application android:allowBackup="false" android:label="Armillary Controls"/>
+    <instrumentation android:name=".Bridge" android:targetPackage="org.armillary.controls"/>
+</manifest>

@@ -8,12 +8,17 @@ import type { Data, Kind } from './editor.ts';
 import { newest } from './schema.ts';
 import { naturalOrder } from './roster.ts';
 
-/** The newest revision of each configuration of `kind`. */
-export const listed = async (api: Api, kind: Kind) => {
-  const items = await api.request(route('ListConfig', { Kind: kind }));
+/** Every saved revision, including older references used by drafts and schedules. */
+export async function revisions(api: Api, kind: Kind, signal?: AbortSignal) {
+  const items = await api.request(route('ListConfig', { Kind: kind }), undefined, {}, signal ? { signal } : undefined);
   if (!Array.isArray(items)) throw new Failure('Protocol.Invalid', 'Invalid configuration list');
   items.forEach((item) => validate(configTypes[kind], item));
-  return newest(items as Data[]).sort((a, b) => naturalOrder(String(a.Id), String(b.Id)));
+  return items as Data[];
+}
+
+/** The newest revision of each configuration of `kind`. */
+export const listed = async (api: Api, kind: Kind, signal?: AbortSignal) => {
+  return newest(await revisions(api, kind, signal)).sort((a, b) => naturalOrder(String(a.Id), String(b.Id)));
 };
 
 /** Publishes `body` as the revision after the newest one, and returns it. */

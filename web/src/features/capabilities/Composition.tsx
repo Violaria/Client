@@ -3,6 +3,7 @@ import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { Fact, Fold, Group } from '../inspector/parts.tsx';
 import { useCapabilities } from './useCapabilities.ts';
+import { Vacant, Waiting } from '../../app/Placeholder.tsx';
 export function Composition({
   api,
   session,
@@ -15,14 +16,9 @@ export function Composition({
   report: (error: unknown) => void;
 }) {
   const c = useCapabilities(api, session, report);
-  if (!c.data)
-    return (
-      <p className="late" role="status">
-        {t('loading')}
-      </p>
-    );
+  if (!c.data) return <Waiting t={t} />;
   const bindings = Object.entries(c.data.Bindings);
-  if (!bindings.length) return <p className="inspector-empty">{t('compositionEmpty')}</p>;
+  if (!bindings.length) return <Vacant icon="parts" label={t('compositionEmpty')} />;
   return (
     <div className="composition-panel">
       {bindings.map(([alias, resolved]) => (

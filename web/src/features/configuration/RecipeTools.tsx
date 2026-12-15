@@ -1,3 +1,4 @@
+import { driverName } from './instanceName.ts';
 import { useState } from 'react';
 import { Icon, type IconName } from '../../app/Menu.tsx';
 import { KIND_LABELS, providerTools } from '../conversation/nativeTools.ts';
@@ -135,7 +136,7 @@ export function RecipeTools({ context }: { context: Context }) {
       })}
       {Object.entries(providerTools(context.catalog.drivers)).map(([driver, tools]) => (
         <section key={driver}>
-          <h3>{driver}</h3>
+          <h3>{driverName(driver)}</h3>
           <div className="tool-tiles">
             {tools.map((tool) => {
               const on = granted(driver, tool.Name);

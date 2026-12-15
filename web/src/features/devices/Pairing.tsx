@@ -5,6 +5,9 @@ import { toast } from '../../app/Toast.tsx';
 import { formatDate, type Translate } from '../../l10n.ts';
 import { Failure } from '../../protocol.ts';
 import { issuePairing, revokePairing } from './client.ts';
+import { Icon } from '../../app/Menu.tsx';
+import { Copyable, DialogHead } from './DialogParts.tsx';
+import { DeviceMark } from './DeviceMark.tsx';
 
 /** No grant data is kept by the device list, a form submission or browser storage. */
 export function Pairing({ api, items, t, close }: { api: Api; items: DeviceView[]; t: Translate; close: () => void }) {
@@ -15,6 +18,7 @@ export function Pairing({ api, items, t, close }: { api: Api; items: DeviceView[
   const [grant, setGrant] = useState<DevicePairingIssued>();
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState('');
+  const [revoking, setRevoking] = useState(false);
   useEffect(() => dialog.current?.showModal(), []);
   useEffect(() => {
     if (!grant) return;
@@ -60,87 +64,133 @@ export function Pairing({ api, items, t, close }: { api: Api; items: DeviceView[
       setBusy(false);
     }
   }
+  const shut = () => dialog.current?.close();
   return (
     <dialog
       ref={dialog}
-      className="branch-dialog access-dialog device-pair"
+      className="device-dialog"
       aria-label={t('devicePair')}
       onCancel={(event) => {
         if (busy) event.preventDefault();
       }}
       onClose={close}
     >
-      <h3>{t('devicePair')}</h3>
+      <DialogHead icon="device" title={t('devicePair')} t={t} close={shut} />
       {grant ? (
         <>
-          <p role="status">{t('deviceGrantCreated', { Id: grant.PairingId, Expiry: formatDate(grant.ExpiresAt) })}</p>
-          <p>
-            {t('devicePairHost')} <code>{grant.HostId}</code>
+          <p className="pair-issued" role="status">
+            <Icon name="clock" />
+            {t('deviceGrantCreated', { Id: grant.PairingId, Expiry: formatDate(grant.ExpiresAt) })}
           </p>
-          <p>{t('devicePairUsage')}</p>
+          <dl className="device-facts">
+            <div>
+              <dt>{t('devicePairHost')}</dt>
+              <dd>
+                <Copyable text={grant.HostId} t={t} />
+              </dd>
+            </div>
+          </dl>
+          <p className="device-dialog-note">{t('devicePairUsage')}</p>
           {visible ? (
-            <label>
-              {t('devicePairSecret')}
+            <div className="pair-secret">
               <textarea
                 readOnly
+                aria-label={t('devicePairSecret')}
                 autoComplete="off"
                 spellCheck={false}
                 value={JSON.stringify(grant)}
                 onFocus={(event) => event.target.select()}
               />
-            </label>
+              <Copyable block text={JSON.stringify(grant)} t={t} />
+            </div>
           ) : (
-            <button type="button" onClick={() => setVisible(true)}>
+            <button type="button" className="pair-reveal" onClick={() => setVisible(true)}>
+              <Icon name="eye" />
               {t('devicePairReveal')}
             </button>
           )}
         </>
       ) : (
         <>
-          <label>
-            {t('devicePairTarget')}
-            <select value={target} disabled={busy} onChange={(event) => setTarget(event.target.value)}>
-              <option value="">{t('devicePairNew')}</option>
-              {items.map((item) => (
-                <option key={item.Id} value={item.Id}>
-                  #{item.Number} · {item.Name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {target && (
-            <p>
-              {t('devicePairReconnect')} <code>{target}</code>
-            </p>
-          )}
-          <button
-            type="button"
-            className="primary"
-            disabled={busy || (!!target && !items.some((item) => item.Id === target))}
-            onClick={() => void act(false)}
-          >
-            {t('devicePairIssue')}
+          <div className="pair-targets" role="radiogroup" aria-label={t('devicePairTarget')}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={target === ''}
+              disabled={busy}
+              onClick={() => setTarget('')}
+            >
+              <Icon name="plus" />
+              <span>{t('devicePairNew')}</span>
+            </button>
+            {items.map((item) => (
+              <button
+                type="button"
+                role="radio"
+                key={item.Id}
+                aria-checked={target === item.Id}
+                disabled={busy}
+                onClick={() => setTarget(item.Id)}
+              >
+                <DeviceMark id={item.Id} />
+                <span>{item.Name}</span>
+                <small>#{item.Number}</small>
+              </button>
+            ))}
+          </div>
+          {target && <p className="device-dialog-note">{t('devicePairReconnect')}</p>}
+        </>
+      )}
+      {error && (
+        <p className="device-dialog-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="device-dialog-foot">
+        {grant ? (
+          <button type="button" className="quiet danger" disabled={busy} onClick={() => void act(true)}>
+            <Icon name="trash" />
+            {t('deviceRevokePairing')}
           </button>
-          <label>
-            {t('devicePairingId')}
+        ) : revoking ? (
+          <span className="pair-revoke">
             <input
               value={id}
+              autoFocus
+              placeholder={t('devicePairingId')}
+              aria-label={t('devicePairingId')}
               autoComplete="off"
               spellCheck={false}
               disabled={busy}
               onChange={(event) => setId(event.target.value.trim())}
             />
-          </label>
-        </>
-      )}
-      {error && <p role="alert">{error}</p>}
-      <div className="actions">
-        <button type="button" disabled={busy || (!grant && !/^[a-f0-9]{16}$/.test(id))} onClick={() => void act(true)}>
-          {t('deviceRevokePairing')}
-        </button>
-        <button type="button" className="quiet" disabled={busy} onClick={close}>
-          {t('dismiss')}
-        </button>
+            <button
+              type="button"
+              className="icon-button danger"
+              title={t('deviceRevokePairing')}
+              aria-label={t('deviceRevokePairing')}
+              disabled={busy || !/^[a-f0-9]{16}$/.test(id)}
+              onClick={() => void act(true)}
+            >
+              <Icon name="trash" />
+            </button>
+          </span>
+        ) : (
+          <button type="button" className="quiet" disabled={busy} onClick={() => setRevoking(true)}>
+            {t('deviceRevokePairing')}
+          </button>
+        )}
+        {!grant && (
+          <button
+            type="button"
+            className="head-action"
+            disabled={busy || (!!target && !items.some((item) => item.Id === target))}
+            onClick={() => void act(false)}
+          >
+            <Icon name="plus" />
+            {t('devicePairIssue')}
+          </button>
+        )}
       </div>
     </dialog>
   );

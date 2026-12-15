@@ -42,22 +42,31 @@ impl Ledger {
                 Ok(Entry::Begun)
             }
             Err(Error) if Error.kind() == io::ErrorKind::AlreadyExists => {
-                // A process may have died after creating the claim but before writing it.
-                let Record: Value = match serde_json::from_slice(&fs::read(&Path)?) {
-                    Ok(Record) => Record,
-                    Err(Error) if Error.is_eof() => Value::Null,
-                    Err(Error) => return Err(Error.into()),
-                };
-                let Known = match Record.get("Reply") {
-                    Some(Value) => serde_json::from_value(Value.clone())?,
-                    None => Reply(Err(Unknown(
-                        "The call began on this device and its outcome is not known",
-                    ))),
-                };
+                let Known = self.Recorded(Id)?.ok_or(io::ErrorKind::NotFound)?;
                 Ok(Entry::Known(Box::new(Known)))
             }
             Err(Error) => Err(Error),
         }
+    }
+    pub(crate) fn Recorded(&self, Id: &str) -> io::Result<Option<DeviceReply>> {
+        let Data = match fs::read(self.Path(Id)) {
+            Ok(Data) => Data,
+            Err(E) if E.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(E) => return Err(E),
+        };
+        // A process may have died after creating the claim but before writing it.
+        let Record: Value = match serde_json::from_slice(&Data) {
+            Ok(Record) => Record,
+            Err(Error) if Error.is_eof() => Value::Null,
+            Err(Error) => return Err(Error.into()),
+        };
+        let Known = match Record.get("Reply") {
+            Some(Value) => serde_json::from_value(Value.clone())?,
+            None => Reply(Err(Unknown(
+                "The call began on this device and its outcome is not known",
+            ))),
+        };
+        Ok(Some(Known))
     }
     /// Claim an absent ID before reporting that it never reached the device.
     /// A concurrent Invoke either won this claim or cannot execute it.

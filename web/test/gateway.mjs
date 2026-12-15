@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GatewayConfigurationKinds } from '@armillary/protocol';
-import { CredentialWriter, Publisher, send, list, publication, kinds } from '../src/features/gateway/client.ts';
+import {
+  activeRate,
+  CredentialWriter,
+  Publisher,
+  send,
+  list,
+  publication,
+  kinds,
+} from '../src/features/gateway/client.ts';
 import { Failure } from '../src/protocol.ts';
 const features = ['ModelGatewayManagement', 'ManagedModelCredentials'];
 const intent = { secretRef: 'managed:test', expectedRevision: 0, operationId: 'stable' };
@@ -204,4 +212,100 @@ test('monthly balances match the group and limit and retain exact amounts', asyn
   );
   assert.equal(rows[0].balance.Used, amount.Used);
   assert.equal(rows[1].balance, undefined);
+});
+
+test('model changes distinguish a read-only preview from the confirmed target and digest', async () => {
+  const input = {
+    Source: { Id: 'Old', Revision: 1 },
+    Routes: [{ Id: 'Stable', Revision: 4 }],
+    Target: 'New',
+    ProviderModel: 'next',
+  };
+  const preview = {
+    Digest: 'a'.repeat(64),
+    Applied: false,
+    Prices: [],
+    Impact: [],
+    Target: {
+      Id: 'New',
+      Revision: 2,
+      Instance: { Id: 'service' },
+      ProviderModel: 'next',
+      Capabilities: ['Chat'],
+      ContextTokens: 8192,
+      MaxOutputTokens: 512,
+      Parameters: {},
+    },
+  };
+  const query = (value, request = input) =>
+    send(
+      {
+        features,
+        request: async (route) => {
+          assert.equal(route.path, '/Api/V3/Gateway/Models/Change');
+          return value;
+        },
+      },
+      { operation: 'Models/Change', input: request },
+    );
+  assert.equal((await query(preview)).Applied, false);
+  const confirm = { ...input, Confirm: preview.Digest };
+  await assert.rejects(query(preview, confirm), { code: 'Protocol.Identity' });
+  await assert.rejects(query({ ...preview, Target: { ...preview.Target, ProviderModel: 'other' } }), {
+    code: 'Protocol.Identity',
+  });
+  await assert.rejects(query({ ...preview, Applied: true, Digest: 'b'.repeat(64) }, confirm), {
+    code: 'Protocol.Identity',
+  });
+  assert.equal((await query({ ...preview, Applied: true }, confirm)).Applied, true);
+});
+
+test('rate readings retain scope and policy and cannot repeat a page', async () => {
+  const reading = {
+    Scope: 'Instance',
+    Id: 'a',
+    Policy: { Id: 'shared', Revision: 2 },
+    Rate: { Concurrent: 4 },
+    Usage: { Concurrent: 3, RequestsPerMinute: 10, InputTokensPerMinute: 60, OutputTokensPerMinute: 70 },
+  };
+  const command = { operation: 'Rates/List', input: { Offset: 0, Limit: 1 } };
+  const request = async () => ({ Items: [reading], Next: 1 });
+  assert.deepEqual((await send({ features, request }, command)).Items, [reading]);
+  await assert.rejects(
+    send({ features, request: async () => ({ Items: [reading], Next: 3 }) }, command),
+    (e) => e.code === 'Protocol.Identity',
+  );
+});
+
+test('active rate lookup isolates the selected policy, instance and principal across pages', async () => {
+  const policy = { Id: 'policy', Revision: 2 };
+  const current = {
+    Scope: 'Instance',
+    Id: 'a',
+    Policy: policy,
+    Rate: { Concurrent: 4 },
+    Usage: { Concurrent: 1, RequestsPerMinute: 2, InputTokensPerMinute: 20, OutputTokensPerMinute: 10 },
+  };
+  const principal = { Scope: 'Principal', Id: 'a', Rate: current.Rate, Usage: current.Usage };
+  const other = [
+    principal,
+    { ...current, Id: 'b' },
+    { ...current, Policy: { ...policy, Revision: 1 } },
+    { ...current, Policy: { ...policy, Id: 'other' } },
+  ];
+  const pages = [];
+  const api = {
+    features,
+    request: async (_, input) => {
+      pages.push(input.Offset);
+      return input.Offset === 0 ? { Items: other, Next: other.length } : { Items: [current] };
+    },
+  };
+  const controller = new AbortController();
+  assert.deepEqual(await activeRate(api, 'a', policy, controller.signal), current);
+  assert.deepEqual(await activeRate(api, 'a', undefined, controller.signal), principal);
+  assert.equal(await activeRate(api, 'missing', policy, controller.signal), undefined);
+  controller.abort();
+  assert.equal(await activeRate(api, 'a', policy, controller.signal), undefined);
+  assert.deepEqual(pages, [0, 4, 0, 0, 4]);
 });

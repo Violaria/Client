@@ -26,9 +26,11 @@ pub(super) fn Message(Text: &str) -> String {
     let mut Rest = Text;
     while let Some(At) = ["--", "<"].iter().filter_map(|Mark| Rest.find(Mark)).min() {
         let Start = At + if Rest[At..].starts_with("--") { 2 } else { 1 };
-        let Length = Rest[Start..]
-            .find(|Letter: char| !Letter.is_ascii_alphanumeric())
-            .unwrap_or(Rest.len() - Start);
+        let Length = match Rest[Start..].find(|Letter: char| !Letter.is_ascii_alphanumeric()) {
+            Some(Explicit) => Explicit,
+            // A final word ends at the end of the input.
+            None => Rest.len() - Start,
+        };
         Written.push_str(&Rest[..Start]);
         Written.push_str(&Shown(&Rest[Start..Start + Length]));
         Rest = &Rest[Start + Length..];

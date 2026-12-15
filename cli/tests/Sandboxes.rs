@@ -8,7 +8,7 @@ use tokio::{
 };
 
 async fn Inventory(Supported: bool, JsonMode: bool) -> (std::process::Output, Vec<String>) {
-    Run(Supported, JsonMode, &["device", "sandboxes"]).await
+    Run(Supported, JsonMode, &["sandbox", "list"]).await
 }
 async fn Run(
     Supported: bool,
@@ -96,7 +96,12 @@ async fn InventoryIsSeparateFromDeviceTargets() {
             assert_eq!(List["Items"][0]["Connection"], "Online");
         } else {
             let Text = String::from_utf8(Output.stdout).unwrap();
-            assert!(Text.contains("节点在线") && Text.contains("只读") && Text.contains("Guest"));
+            assert!(
+                Text.contains("节点在线")
+                    && Text.contains("已登记的沙箱")
+                    && Text.contains("Guest"),
+                "{Text}"
+            );
         }
     }
 }
@@ -123,8 +128,8 @@ async fn SandboxApprovalRequiresTheExactGenerationAndOperation() {
                 true,
                 true,
                 &[
-                    "device",
                     "sandbox",
+                    "manage",
                     "approve",
                     "vm",
                     "--generation",

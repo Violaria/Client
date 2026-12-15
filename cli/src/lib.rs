@@ -146,7 +146,7 @@ impl Locale {
     pub fn Error(&self, Error: &Transport::Failure, Server: &str) -> String {
         let Code = Error.Code.as_str();
         if Code == "Device.Duplicate" {
-            let Host = Error.Params["Host"].as_str().unwrap_or("?");
+            let Host = crate::Present::LabelOr(&Error.Params["Host"], "?");
             return self.T(Message::DeviceDuplicateError { Host });
         }
         let Domain = Code.split('.').next();
@@ -358,7 +358,7 @@ fn Subtags(Tag: &str) -> (String, String, Option<String>) {
     let Tag = Tag
         .split(['.', '@'])
         .next()
-        .unwrap_or_default()
+        .expect("split always yields at least one field")
         .replace('_', "-")
         .to_ascii_lowercase();
     let Parts: Vec<&str> = Tag.split('-').collect();
@@ -570,6 +570,23 @@ mod ErrorText {
                 assert!(!Locale.T(Text("Host")).is_empty());
             }
         }
+    }
+    #[test]
+    fn LanguageMenuKeepsNamesAndTagsTogether() {
+        let Order = [
+            "zh-Hans", "zh-Hant", "en", "ja", "fr", "de", "es", "pt-BR", "pt-PT", "it", "ru", "el",
+            "la", "qya",
+        ];
+        assert!(Languages.starts_with(&Order));
+        assert_eq!(Registry::LanguageNames[1], "繁體中文");
+        for (Tag, Name) in Languages.iter().zip(Registry::LanguageNames) {
+            assert_eq!(Locale::New(Tag).T(Message::LanguageName), Name);
+        }
+        assert_eq!(Normalize("pt"), "pt-BR");
+        assert_eq!(Normalize("pt_PT.UTF-8"), "pt-PT");
+        assert_eq!(Normalize("pt_BR.UTF-8"), "pt-BR");
+        assert_eq!(Normalize("qya-Teng"), "qya");
+        assert_eq!(Languages[DefaultLanguagePosition], "en");
     }
     #[test]
     fn EveryRegistryLanguageHasItsCatalogAndEnvironmentLocalesSelectIt() {

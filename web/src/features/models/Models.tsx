@@ -13,6 +13,7 @@ import { toast } from '../../app/Toast.tsx';
 import { model, models } from './client.ts';
 import { Gallery, tokens } from './Gallery.tsx';
 import { Trial } from './Trial.tsx';
+import { Vacant } from '../../app/Placeholder.tsx';
 
 type View = 'route' | 'trial';
 
@@ -227,7 +228,7 @@ export function Models({ api, t, report }: { api: Api; t: Translate; report: (er
               <h1>{t('modelsAll')}</h1>
             </header>
             {loaded && !enabled.length && !unrouted.length ? (
-              <p className="muted">{t('modelsEmpty')}</p>
+              <Vacant icon="chip" label={t('modelsEmpty')} />
             ) : (
               <Gallery
                 t={t}

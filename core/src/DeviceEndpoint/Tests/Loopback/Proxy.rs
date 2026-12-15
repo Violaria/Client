@@ -13,6 +13,46 @@ async fn ProxyUpgradeRequiresPkiAndAnExactUncompressedProtocol() {
         .unwrap();
 }
 
+struct Upgrade(&'static str);
+
+impl server::Callback for Upgrade {
+    fn on_request(
+        self,
+        Request: &server::Request,
+        mut Reply: server::Response,
+    ) -> std::result::Result<server::Response, server::ErrorResponse> {
+        let Mode = self.0;
+        assert_eq!(Request.uri(), "/Api/V3/DeviceEndpoint/Carrier");
+        assert!(!Request.headers().contains_key(header::AUTHORIZATION));
+        assert!(!Request.headers().contains_key(header::COOKIE));
+        assert_eq!(
+            Request.headers()[header::SEC_WEBSOCKET_PROTOCOL],
+            DeviceTransportWebSocketProtocol
+        );
+        if Mode == "Redirect" {
+            let mut Error = server::ErrorResponse::new(None);
+            *Error.status_mut() = StatusCode::TEMPORARY_REDIRECT;
+            Error
+                .headers_mut()
+                .insert(header::LOCATION, "https://localhost/".parse().unwrap());
+            return Err(Error);
+        }
+        if Mode != "Missing" {
+            Reply.headers_mut().insert(
+                header::SEC_WEBSOCKET_PROTOCOL,
+                DeviceTransportWebSocketProtocol.parse().unwrap(),
+            );
+        }
+        if Mode == "Extensions" {
+            Reply.headers_mut().insert(
+                header::SEC_WEBSOCKET_EXTENSIONS,
+                "permessage-deflate".parse().unwrap(),
+            );
+        }
+        Ok(Reply)
+    }
+}
+
 async fn CheckUpgradeCases() {
     let Host = Host::New();
     for Mode in [
@@ -43,40 +83,7 @@ async fn CheckUpgradeCases() {
                 Stream.get_ref().1.alpn_protocol(),
                 Some(b"http/1.1".as_slice())
             );
-            let Socket = accept_hdr_async(
-                Stream,
-                move |Request: &server::Request, mut Reply: server::Response| {
-                    assert_eq!(Request.uri(), "/Api/V3/DeviceEndpoint/Carrier");
-                    assert!(!Request.headers().contains_key(header::AUTHORIZATION));
-                    assert!(!Request.headers().contains_key(header::COOKIE));
-                    assert_eq!(
-                        Request.headers()[header::SEC_WEBSOCKET_PROTOCOL],
-                        DeviceTransportWebSocketProtocol
-                    );
-                    if Mode == "Redirect" {
-                        let mut Error = server::ErrorResponse::new(None);
-                        *Error.status_mut() = StatusCode::TEMPORARY_REDIRECT;
-                        Error
-                            .headers_mut()
-                            .insert(header::LOCATION, "https://localhost/".parse().unwrap());
-                        return Err(Error);
-                    }
-                    if Mode != "Missing" {
-                        Reply.headers_mut().insert(
-                            header::SEC_WEBSOCKET_PROTOCOL,
-                            DeviceTransportWebSocketProtocol.parse().unwrap(),
-                        );
-                    }
-                    if Mode == "Extensions" {
-                        Reply.headers_mut().insert(
-                            header::SEC_WEBSOCKET_EXTENSIONS,
-                            "permessage-deflate".parse().unwrap(),
-                        );
-                    }
-                    Ok(Reply)
-                },
-            )
-            .await;
+            let Socket = accept_hdr_async(Stream, Upgrade(Mode)).await;
             match Mode {
                 "Binary" => {
                     let mut Ws = Socket.unwrap();

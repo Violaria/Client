@@ -1,3 +1,4 @@
+import { inheritedTools } from './toolInheritance.ts';
 import type {
   GatewayRouteSnapshot,
   NativeToolPermission,
@@ -72,6 +73,16 @@ export function frozenComposition(snapshot: SessionSnapshot) {
       continue;
     }
     const { Definition: definition, Model: model, Prompt: prompt, SourceMemoryPrompt: sourceMemoryPrompt } = resolved;
+    const inherited = definition.InheritTools
+      ? inheritedTools(
+          definition.InheritTools,
+          definition.Delegates,
+          snapshot.ToolDefinitions,
+          recipe.Permissions.AllowedTools,
+          primary.nativeTools,
+          primary.skills,
+        )
+      : undefined;
     children.set(alias, {
       reference,
       agent: {
@@ -84,9 +95,15 @@ export function frozenComposition(snapshot: SessionSnapshot) {
             ? [{ purpose: 'sourceMemory', binding: definition.SourceMemoryPrompt, saved: sourceMemoryPrompt }]
             : []),
         ],
-        tools: tools(definition.Tools),
-        nativeTools: definition.NativeTools ?? [],
-        skills: {},
+        tools: tools(inherited?.names ?? definition.Tools),
+        nativeTools: inherited?.nativeTools ?? definition.NativeTools ?? [],
+        skills:
+          inherited?.skills ??
+          Object.fromEntries(
+            (definition.SkillAliases ?? [])
+              .filter((alias) => Object.hasOwn(primary.skills, alias))
+              .map((alias) => [alias, primary.skills[alias]!]),
+          ),
         delegates: definition.Delegates.filter((delegate) => roles.has(delegate)),
       },
     });

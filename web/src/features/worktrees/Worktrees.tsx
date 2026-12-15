@@ -4,6 +4,7 @@ import type { Translate } from '../../l10n.ts';
 import { worktreeStateText } from '../../l10n.ts';
 import { useWorktrees } from './useWorktrees.ts';
 import { confirmAction } from '../../app/Confirm.tsx';
+import { Vacant } from '../../app/Placeholder.tsx';
 
 interface Props {
   api: Api;
@@ -49,7 +50,7 @@ export function Worktrees({ api, workspace, revision, t, report }: Props) {
         </button>
       </div>
       {items.length === 0 ? (
-        <p className="muted">{t('worktreeNone')}</p>
+        <Vacant icon="branch" label={t('worktreeNone')} />
       ) : (
         <ul>
           {items.map((view) => {

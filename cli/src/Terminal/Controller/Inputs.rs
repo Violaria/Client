@@ -24,8 +24,7 @@ impl App {
         // An empty queue has nothing selected.
         let Selected = Ids
             .get(self.InputSelected)
-            .map(String::as_str)
-            .unwrap_or_default();
+            .map_or_else(Default::default, String::as_str);
         let List = match &self.Conversation()?.Model().Inputs {
             Some(List) => crate::Inputs::Format(&json!(List), &self.Locale)?,
             None => self.Locale.T(M::Loading),

@@ -166,6 +166,10 @@ impl<'a> ToolWork<'a> {
             self.Passages(Text, Passages);
             return Ok(());
         }
+        if let Some(Mail) = Mail(Result) {
+            self.Mail(Text, Mail);
+            return Ok(());
+        }
         if let Some(Read) = Read(Result) {
             if let Some(Url) = Read["Url"].as_str() {
                 Lines(Text, Url);
@@ -181,11 +185,64 @@ impl<'a> ToolWork<'a> {
         }
         Ok(())
     }
+    /// The messages a search found, a message read or a message sent.
+    fn Mail(&self, Text: &mut Text, Mail: &Value) {
+        if let Some(Messages) = Mail["Messages"].as_array() {
+            for Message in Messages {
+                let Senders: Vec<&str> = Array(&Message["From"])
+                    .map(|Address| {
+                        match Address["Name"].as_str().filter(|Name| !Name.is_empty()) {
+                            Some(Explicit) => Explicit,
+                            // An address may omit the display name.
+                            None => OptionalText(Address, "Email"),
+                        }
+                    })
+                    .collect();
+                let Role = if Message["Unread"] == true {
+                    Role::Plain
+                } else {
+                    Role::Dim
+                };
+                Text.Row(vec![
+                    Shown(
+                        format!("{IndentText}{IndentText}{}", Senders.join(", ")),
+                        Role,
+                    ),
+                    Shown(format!(" · {}", OptionalText(Message, "Subject")), Role),
+                    Shown(
+                        format!(" · {}", OptionalText(Message, "ReceivedAt")),
+                        Role::Dim,
+                    ),
+                ]);
+            }
+            return;
+        }
+        for Head in crate::Effects::MailHeads(Mail, self.Locale) {
+            Lines(Text, &Head);
+        }
+        if let Some(Body) = Mail["Text"].as_str() {
+            Lines(Text, Body.trim_end());
+        }
+        for Attachment in Array(&Mail["Attachments"]) {
+            Lines(
+                Text,
+                &format!(
+                    "📎 {} · {}",
+                    OptionalText(Attachment, "Name"),
+                    Attachment["Size"].as_u64().unwrap_or(0)
+                ),
+            );
+        }
+    }
     /// Each passage under its document.
     fn Passages(&self, Text: &mut Text, Passages: &[Value]) {
         for Passage in Passages {
             let Place = |Name: &str| Passage[Name].as_str().filter(|Value| !Value.is_empty());
-            let Title = Place("Title").or(Place("Location")).unwrap_or("—");
+            let Title = match Place("Title").or(Place("Location")) {
+                Some(Explicit) => Explicit,
+                // Show a dash when both location labels are absent.
+                None => "—",
+            };
             let mut Head = vec![Shown(
                 format!("{IndentText}{IndentText}{Title}"),
                 Role::Plain,
@@ -224,6 +281,15 @@ fn Passages(Result: &Value) -> Option<&Vec<Value>> {
     let Content = &Result["Content"];
     Content["Base"].as_str()?;
     Content["Passages"].as_array()
+}
+/// The result of a mail tool.
+fn Mail(Result: &Value) -> Option<&Value> {
+    let Content = &Result["Content"];
+    Content["Mailbox"].as_str()?;
+    (Content["Messages"].is_array()
+        || Content["Text"].is_string()
+        || Content["MessageId"].is_string())
+    .then_some(Content)
 }
 /// The lines a read of a knowledge base returned.
 fn Read(Result: &Value) -> Option<&Value> {
@@ -457,12 +523,22 @@ fn Outcome(Result: &Value, Locale: &Locale) -> Option<crate::Present::Span> {
             Base: OptionalText(&Result["Content"], "Base"),
             Count: Passages.len() as u64,
         })
+    } else if let Some(Mail) = Mail(Result) {
+        let Mailbox = OptionalText(Mail, "Mailbox");
+        match Mail["Messages"].as_array() {
+            Some(Messages) => Locale.T(M::MailFound {
+                Mailbox,
+                Count: Messages.len() as u64,
+            }),
+            None if Mail["Text"].is_string() => Short(OptionalText(Mail, "Subject")),
+            None => Locale.T(M::MailSent { Mailbox }),
+        }
     } else if let Some(Read) = Read(Result) {
         Locale.T(M::KnowledgeRead {
             Path: OptionalText(Read, "Path"),
-            Start: &Read["StartLine"].as_u64().unwrap_or(0).to_string(),
-            End: &Read["EndLine"].as_u64().unwrap_or(0).to_string(),
-            Total: &Read["TotalLines"].as_u64().unwrap_or(0).to_string(),
+            Start: &crate::Present::ShownCount(&Read["StartLine"]).to_string(),
+            End: &crate::Present::ShownCount(&Read["EndLine"]).to_string(),
+            Total: &crate::Present::ShownCount(&Read["TotalLines"]).to_string(),
         })
     } else {
         let Code = ExitCode(Result).filter(|Code| *Code != 0)?;

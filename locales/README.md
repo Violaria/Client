@@ -18,7 +18,8 @@ The tag is a BCP 47 tag: the language, then the script and the region where they
 | French              | `fr`      |                                                                  |
 | German              | `de`      |                                                                  |
 | Spanish             | `es`      |                                                                  |
-| Portuguese          | `pt-BR`   | Brazilian usage; every Portuguese locale selects it              |
+| Portuguese          | `pt-BR`   | Brazilian usage, also selected by an unqualified `pt` tag         |
+| Portuguese          | `pt-PT`   | European Portuguese                                             |
 | Italian             | `it`      |                                                                  |
 | Russian             | `ru`      |                                                                  |
 | Greek               | `el`      |                                                                  |

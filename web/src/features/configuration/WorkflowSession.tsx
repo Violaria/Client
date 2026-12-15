@@ -23,6 +23,7 @@ import {
 import { equal, type Draft } from './editor.ts';
 import { WorkflowTrial } from './WorkflowTrial.tsx';
 import { Select } from '../../app/Select.tsx';
+import { Vacant } from '../../app/Placeholder.tsx';
 
 export interface WorkflowSessionProps {
   session: string;
@@ -206,7 +207,7 @@ export function WorkflowSession({
                   {t('jobId')} · {t('refresh')}
                 </button>
               )}
-              {absent === run.Id && <p>{t('jobEmpty')}</p>}
+              {absent === run.Id && <Vacant icon="task" label={t('jobEmpty')} />}
               {snapshot.Jobs?.filter((j) => j.RunId === run.Id).map((j) => (
                 <button key={j.Id} type="button" onClick={() => setJob(j.Id)}>
                   {t('jobId')} · {j.Id} · {stateText(t, j.State)}

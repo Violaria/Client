@@ -16,7 +16,9 @@ pub async fn Execute(Client: &ClientPort, Args: &ArgMatches) -> Result<Value> {
         Some(("Allow", Args)) => {
             let Request = PermissionRuleCreate {
                 Rule: Rule(Args)?,
-                WorkspaceId: Text(Args, "Workspace").unwrap_or_default().into(),
+                WorkspaceId: Text(Args, "Workspace")
+                    .ok_or_else(|| Failure::New("PermissionRule.Invalid", "Missing Workspace"))?
+                    .into(),
                 SessionId: Text(Args, "Session").map(str::to_owned),
             };
             Client
@@ -26,7 +28,9 @@ pub async fn Execute(Client: &ClientPort, Args: &ArgMatches) -> Result<Value> {
                 .await?;
         }
         Some(("Remove", Args)) => {
-            let Id = Text(Args, "Rule").unwrap_or_default().to_owned();
+            let Id = Text(Args, "Rule")
+                .ok_or_else(|| Failure::New("PermissionRule.Invalid", "Missing Rule"))?
+                .to_owned();
             Client
                 .Request(Command::Host(HostCommand::RemovePermissionRule(Id)))
                 .await?;
@@ -44,8 +48,8 @@ fn Text<'a>(Args: &'a ArgMatches, Name: &str) -> Option<&'a str> {
 /// arguments, separated by spaces.
 fn Rule(Args: &ArgMatches) -> Result<PermissionRule> {
     let mut Words = Text(Args, "Command")
-        .unwrap_or_default()
-        .split_whitespace()
+        .into_iter()
+        .flat_map(str::split_whitespace)
         .map(str::to_owned);
     let Program = Words.next();
     let More = Args.get_flag("More");
@@ -56,13 +60,20 @@ fn Rule(Args: &ArgMatches) -> Result<PermissionRule> {
         ));
     }
     Ok(PermissionRule {
-        Tool: Text(Args, "Tool").unwrap_or_default().into(),
+        Tool: Text(Args, "Tool")
+            .ok_or_else(|| Failure::New("PermissionRule.Invalid", "Missing Tool"))?
+            .into(),
         ReadOnly: Args.get_flag("ReadOnly").then_some(true),
         Arguments: Program.is_some().then(|| Words.collect()),
         More: (More && Program.is_some()).then_some(true),
         Program,
         Path: Text(Args, "Path").map(str::to_owned),
         Device: Text(Args, "Device").map(str::to_owned),
+        Recipients: Args
+            .try_get_many::<String>("Recipient")
+            .ok()
+            .flatten()
+            .map(|Patterns| Patterns.cloned().collect()),
     })
 }
 /// What a rule covers, in words, with the device it applies to.
@@ -87,6 +98,12 @@ fn Covers(Rule: &PermissionRule, Locale: &Locale) -> String {
             Words.push("…".into());
         }
         return Words.join(" ");
+    }
+    if let Some(Recipients) = &Rule.Recipients {
+        return Locale.T(M::PermissionRuleRecipients {
+            Tool: &Rule.Tool,
+            Recipients: &Recipients.join(", "),
+        });
     }
     match &Rule.Path {
         Some(Path) => format!("{} {Path}", Rule.Tool),

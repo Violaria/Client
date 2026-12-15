@@ -94,6 +94,9 @@ struct Saved {
     Credential: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     Legacy: Option<String>,
+    /// Reached through the guest's character devices, never over a network.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    Sandbox: bool,
 }
 impl Saved {
     fn Identity(&self) -> String {
@@ -267,6 +270,7 @@ pub async fn Enroll(
         .await
         .map_err(ChannelError)?;
     let Saved = Saved {
+        Sandbox: false,
         Legacy,
         Profile,
         DeviceId: Joined.Device.Id.clone(),
@@ -323,7 +327,7 @@ pub async fn Switch(Previous: &str, Endpoint: &str, TrustFile: &Path) -> Result<
         return Err(ChannelError(ChannelFailure::Hello));
     }
     let Member = Client::Dedicated(Next.clone(), Prior.DeviceId.clone(), &Prior.Credential)?;
-    let Checked = Renew(&Member, &Prior.DeviceId, &Mutex::new(None)).await?;
+    let Checked = Renew(&Member, &Prior.DeviceId, &Reported::For(&Member).await).await?;
     if Checked.Id != Prior.DeviceId
         || Checked.Membership != ArmillaryProtocol::DeviceMembership::Active
     {
@@ -358,11 +362,92 @@ pub fn Paired(Endpoint: &str) -> Result<(Client, String)> {
     if Matches.next().is_some() {
         return Err(Missing());
     }
-    Ok((
+    let Member = if Saved.Sandbox {
+        Client::Sandboxed(
+            Saved.Profile.clone(),
+            Saved.DeviceId.clone(),
+            &Saved.Credential,
+            None,
+        )?
+    } else {
         Client::Dedicated(
             Saved.Profile.clone(),
             Saved.DeviceId.clone(),
             &Saved.Credential,
+        )?
+    };
+    Ok((Member, Saved.Identity()))
+}
+
+/// A sandbox guest's membership: the saved one, or on its first start a new
+/// one from the pairing the Host delivers through the guest's pairing port.
+/// The redemption's connection then carries the device's requests.
+#[cfg(target_os = "linux")]
+pub async fn SandboxMember(Endpoint: &str, TrustFile: &Path) -> Result<(Client, String)> {
+    use crate::DeviceEndpoint::Sandbox;
+    let Profile = Destination(Endpoint, TrustFile)?;
+    let State = StateHome()?;
+    let Dir = State.join("members");
+    crate::Platform::CreateDirectories(&Dir).map_err(Fault)?;
+    let _Guard = Lease(&Dir.join("enroll.lock")).ok_or_else(Busy)?;
+    let Known: Vec<Saved> = Records(&Dir)?
+        .into_iter()
+        .filter(|Entry| Entry.Profile.Address == Profile.Address)
+        .collect();
+    if let [Saved] = Known.as_slice() {
+        if !Saved.Sandbox || Saved.Profile.Trust != Profile.Trust {
+            return Err(Input());
+        }
+        return Ok((
+            Client::Sandboxed(
+                Saved.Profile.clone(),
+                Saved.DeviceId.clone(),
+                &Saved.Credential,
+                None,
+            )?,
+            Saved.Identity(),
+        ));
+    }
+    if !Known.is_empty() {
+        return Err(Missing());
+    }
+    let Target = ArmillaryProtocol::DevicePairingIssue {
+        Purpose: ArmillaryProtocol::DevicePairingPurpose::New,
+        Rejoin: None,
+    };
+    let Grant = Sandbox::ReceivePairing(&Profile, &Target, Timeout)
+        .await
+        .map_err(ChannelError)?;
+    let Join = DeviceJoin {
+        Name: Name(),
+        Platform,
+        Rejoin: None,
+        Capabilities: Some(Capabilities(State).await?),
+    };
+    let mut Verified = Sandbox::Connect(&Profile, Sandbox::Port::Requests, Timeout)
+        .await
+        .map_err(ChannelError)?;
+    let Joined = Verified
+        .Redeem(Grant, &Join, Timeout)
+        .await
+        .map_err(ChannelError)?;
+    let Saved = Saved {
+        Sandbox: true,
+        Legacy: None,
+        Profile,
+        DeviceId: Joined.Device.Id.clone(),
+        Credential: Joined
+            .Credential
+            .filter(|Key| !Key.trim().is_empty())
+            .ok_or_else(Unknown)?,
+    };
+    Saved.Store(&Dir)?;
+    Ok((
+        Client::Sandboxed(
+            Saved.Profile.clone(),
+            Saved.DeviceId.clone(),
+            &Saved.Credential,
+            Some(Verified),
         )?,
         Saved.Identity(),
     ))
@@ -387,6 +472,7 @@ mod Tests {
             Credential: "only-for-tests".into(),
             DeviceId: "a".into(),
             Legacy: None,
+            Sandbox: false,
         }
     }
 

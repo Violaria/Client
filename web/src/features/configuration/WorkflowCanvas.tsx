@@ -9,6 +9,7 @@ import { Select } from '../../app/Select.tsx';
 import { SidePanel, type Panel } from '../../app/SidePanel.tsx';
 import { MappingEditor, type MappingScope } from './MappingEditor.tsx';
 import { referencedSteps } from './mapping.ts';
+import { Vacant } from '../../app/Placeholder.tsx';
 
 export function WorkflowCanvas({
   context,
@@ -120,7 +121,7 @@ export function WorkflowCanvas({
             key: 'node',
             label: t('workflowPanelNode'),
             content: !selected ? (
-              <p className="muted">{t('workflowInspectorEmpty')}</p>
+              <Vacant icon="tune" label={t('workflowInspectorEmpty')} />
             ) : (
               <>
                 <header className="workflow-inspector-head">

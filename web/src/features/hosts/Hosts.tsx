@@ -9,14 +9,15 @@ import { errorText } from '../../l10n.ts';
 import type { Translate } from '../../l10n.ts';
 import { Failure } from '../../protocol.ts';
 import { word } from '../gateway/usage.ts';
-import { newestConfigs } from '../gateway/routing.ts';
+import { services } from '../configuration/services.ts';
 import { instanceName } from '../configuration/instanceName.ts';
-import type { Data } from '../configuration/editor.ts';
+import type { ServiceIdentity } from '@armillary/protocol';
 import { ATTENTION_PAGE_BYTES, readAttention } from '../workbench/attention.ts';
 import { Activity } from '../workbench/Activity.tsx';
 import { sessionActivity } from '../workbench/activity.ts';
 import { instanceHealth, localAttention, loginOrigin, PEER_LIMIT, Peer, readHostHealth, sessionUrl } from './client.ts';
 import type { AttentionSource } from './client.ts';
+import { Vacant, Waiting } from '../../app/Placeholder.tsx';
 
 type Report = (error: unknown) => void;
 type Feed = {
@@ -173,7 +174,7 @@ function useHealth(api: Api, report: Report, visible: boolean) {
   const [host, setHost] = useState<HostHealth>();
   const [instances, setInstances] = useState<GatewayInstanceStatus[]>([]);
   // The instances that exist now; health is also kept for deleted ones, which the page leaves out.
-  const [current, setCurrent] = useState<Map<string, Data>>();
+  const [current, setCurrent] = useState<Map<string, ServiceIdentity & { kind: InstanceKind }>>();
   const [busy, setBusy] = useState(false);
   const gateway = api.holds('Gateway:Read') && supports(api, 'ModelGatewayManagement');
   const generation = useRef(0);
@@ -188,8 +189,17 @@ function useHealth(api: Api, report: Report, visible: boolean) {
     ];
     if (gateway) {
       tasks.push(
-        newestConfigs(api, 'Instances').then((items) => {
-          if (valid()) setCurrent(new Map(items.map((item) => [String(item.Id), item])));
+        services(api).then((directory) => {
+          if (!valid()) return;
+          const current = new Map<string, ServiceIdentity & { kind: InstanceKind }>();
+          for (const [kind, group] of [
+            ['chat', directory.LanguageModels],
+            ['inference', directory.SpecializedInference],
+            ['knowledge', directory.KnowledgeSources],
+            ['mail', directory.MailAccounts],
+          ] as const)
+            for (const item of group.Items) current.set(item.Id, { ...item, kind });
+          setCurrent(current);
         }),
       );
       tasks.push(
@@ -222,21 +232,42 @@ function useHealth(api: Api, report: Report, visible: boolean) {
   const latest = new Map<string, GatewayInstanceStatus>();
   for (const status of instances) {
     const id = status.Instance.Id;
-    if (current && !current.has(id)) continue;
+    if (!current?.has(id)) continue;
     const was = latest.get(id);
     if (!was || Number(status.Instance.Revision) > Number(was.Instance.Revision)) latest.set(id, status);
   }
   const shown = [...latest.values()]
-    .map((status) => ({ status, name: instanceName(current?.get(status.Instance.Id) ?? { Id: status.Instance.Id }) }))
+    .map((status) => {
+      const config = current?.get(status.Instance.Id);
+      return {
+        status,
+        name: instanceName(config ?? { Id: status.Instance.Id }),
+        kind: config?.kind,
+      };
+    })
     .toSorted(
       (a, b) => a.name.label.localeCompare(b.name.label) || (a.name.badge ?? '').localeCompare(b.name.badge ?? ''),
     );
-  return { host, shown, busy, gateway, load };
+  // A resource group of one instance is named after it in older configurations.
+  const groupName = (name: string) => {
+    const config = current?.get(name);
+    return config ? instanceName(config).label : name;
+  };
+  return { host, shown, busy, gateway, load, groupName };
 }
+
+/** What an instance serves, from the capabilities of its driver. */
+type InstanceKind = 'chat' | 'inference' | 'knowledge' | 'mail';
+const KINDS = [
+  ['chat', 'hostInstanceChat'],
+  ['inference', 'hostInstanceInference'],
+  ['knowledge', 'hostInstanceKnowledge'],
+  ['mail', 'hostInstanceMail'],
+] as const;
 type Health = ReturnType<typeof useHealth>;
 
 /** The Host's readings in one instrument window: each part of the Host, its instances and its resource groups. */
-function Readings({ health: { host, shown, gateway }, t }: { health: Health; t: Translate }) {
+function Readings({ health: { host, shown, gateway, groupName }, t }: { health: Health; t: Translate }) {
   if (!host) return null;
   const healthy = shown.filter((item) => item.status.Health === 'Healthy').length;
   return (
@@ -278,7 +309,7 @@ function Readings({ health: { host, shown, gateway }, t }: { health: Health; t: 
         <div key={group.Name}>
           <dt title={t('hostResourceGroups')}>
             <Icon name="chip" />
-            {group.Name}
+            {groupName(group.Name)}
           </dt>
           <dd className="host-reading-count">
             <span title={`${t('hostAvailable')} / ${t('hostCapacity')}`}>
@@ -297,31 +328,43 @@ function Readings({ health: { host, shown, gateway }, t }: { health: Health; t: 
   );
 }
 
-/** Each model instance of the Host as a tile: its name, its driver and how it stands. */
+/** Each backend instance of the Host as a tile, grouped by what it serves: its name, its driver and how it stands. */
 function Instances({ health: { shown, busy, gateway }, t }: { health: Health; t: Translate }) {
   if (!gateway) return null;
   return (
     <section className="host-instances">
       <h2>{t('hostInstances')}</h2>
-      {busy && !shown.length && <p className="late">{t('loading')}</p>}
-      {!busy && !shown.length && <p className="late">{t('hostNoInstances')}</p>}
-      {shown.length > 0 && (
-        <div className="host-instance-grid">
-          {shown.map(({ status, name }) => (
-            <div
-              key={status.Instance.Id}
-              className="host-instance"
-              data-tone={HEALTH[status.Health]}
-              title={`${name.label}${name.badge ? ` · ${name.badge}` : ''} · ${word(t, status.Health)}`}
-            >
-              <i aria-hidden="true" />
-              <span className="host-instance-name">{name.label}</span>
-              {name.badge && <span className="tag">{name.badge}</span>}
-              {status.Health !== 'Healthy' && <span className="host-instance-health">{word(t, status.Health)}</span>}
+      {busy && !shown.length && <Waiting t={t} />}
+      {!busy && !shown.length && <Vacant icon="parts" label={t('hostNoInstances')} />}
+      {KINDS.map(([kind, label]) => {
+        const items = shown.filter((item) => item.kind === kind);
+        return (
+          items.length > 0 && (
+            <div className="host-instance-kind" key={kind}>
+              <h3>
+                {t(label)} <span>{items.length}</span>
+              </h3>
+              <div className="host-instance-grid">
+                {items.map(({ status, name }) => (
+                  <div
+                    key={status.Instance.Id}
+                    className="host-instance"
+                    data-tone={HEALTH[status.Health]}
+                    title={`${name.label}${name.badge ? ` · ${name.badge}` : ''} · ${word(t, status.Health)}`}
+                  >
+                    <i aria-hidden="true" />
+                    <span className="host-instance-name">{name.label}</span>
+                    {name.badge && <span className="tag">{name.badge}</span>}
+                    {status.Health !== 'Healthy' && (
+                      <span className="host-instance-health">{word(t, status.Health)}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
-          ))}
-        </div>
-      )}
+          )
+        );
+      })}
     </section>
   );
 }

@@ -23,6 +23,7 @@ import { useAgents } from './useAgents.ts';
 import { HookRequest } from '../hooks/Hooks.tsx';
 import { Icon } from '../../app/Menu.tsx';
 import { Select } from '../../app/Select.tsx';
+import { Vacant } from '../../app/Placeholder.tsx';
 
 /** Longest input the page accepts for an Agent. */
 const INPUT_LENGTH = 65536;
@@ -381,7 +382,7 @@ function SelectedAgent({
       )}
       {view === 'inbox' && agents.inbox && (
         <div className="agent-inbox">
-          {agents.inbox.Items.length === 0 && <p className="inspector-empty">{t('inputEmpty')}</p>}
+          {agents.inbox.Items.length === 0 && <Vacant icon="send" label={t('inputEmpty')} />}
           {agents.inbox.Items.map((message) => (
             <article key={message.Id}>
               <div className="part-head">

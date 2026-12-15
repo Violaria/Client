@@ -47,7 +47,7 @@ pub fn Terminal(Text: &str, Locale: &Locale) -> Result<Action> {
         .ok_or_else(|| Fail("Input"))?
         .trim();
     // A command of one word is an operation without arguments.
-    let (Operation, Rest) = Tail.split_once(char::is_whitespace).unwrap_or((Tail, ""));
+    let (Operation, Rest) = crate::Present::FirstWord(Tail);
     let mut Args = vec!["Draft", Operation];
     let Rest = Rest.trim();
     if Operation == "Set" {

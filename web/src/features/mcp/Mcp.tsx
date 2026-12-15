@@ -4,6 +4,7 @@ import type { McpConnectionView, McpDiscovery } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { connections, discover } from './client.ts';
+import { Vacant } from '../../app/Placeholder.tsx';
 export function Mcp({ api, t, report }: { api: Api; t: Translate; report: (error: unknown) => void }) {
   const [items, setItems] = useState<McpConnectionView[]>([]),
     [result, setResult] = useState<McpDiscovery | null>(null),
@@ -62,7 +63,7 @@ export function Mcp({ api, t, report }: { api: Api; t: Translate; report: (error
             </button>
           </div>
         </header>
-        {!busy && !items.length && <p className="muted late">{t('mcpEmpty')}</p>}
+        {!busy && !items.length && <Vacant icon="plug" label={t('mcpEmpty')} />}
         <div className="mcp-grid" aria-busy={busy}>
           {items.map((item) => (
             <article className="mcp-card" key={item.Id}>

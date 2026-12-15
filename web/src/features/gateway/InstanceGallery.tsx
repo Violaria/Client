@@ -35,24 +35,25 @@ export function InstanceGallery({
   const [groups, setGroups] = useState<ResourceGroupObservation[]>([]);
   const key = instances.map((item) => `${item.Id}:${item.Revision}`).join(',');
   useEffect(() => {
-    let live = true;
+    const controller = new AbortController();
     for (const item of instances) {
       const input = { Instance: { Id: String(item.Id), Revision: Number(item.Revision) } };
       void Promise.all([
-        send<GatewayInstanceStatus>(api, { operation: 'Instances/Status', input }),
-        send<GatewayHealthView>(api, { operation: 'Health/Read', input }),
+        send<GatewayInstanceStatus>(api, { operation: 'Instances/Status', input }, controller.signal),
+        send<GatewayHealthView>(api, { operation: 'Health/Read', input }, controller.signal),
       ]).then(
         ([status, health]) =>
-          live && setStates((was) => ({ ...was, [String(item.Id)]: reach(problems(status, t).length > 0, health) })),
+          !controller.signal.aborted &&
+          setStates((was) => ({ ...was, [String(item.Id)]: reach(problems(status, t).length > 0, health) })),
         () => undefined,
       );
     }
     void readHostHealth(api).then(
-      (health) => live && setGroups(health.ResourceGroups ?? []),
+      (health) => !controller.signal.aborted && setGroups(health.ResourceGroups ?? []),
       () => undefined,
     );
     return () => {
-      live = false;
+      controller.abort();
     };
   }, [api, key]);
   return (

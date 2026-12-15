@@ -50,8 +50,11 @@ pub fn SystemClock() -> Moment {
 /// Set in the low-light palette only. Stage inks keep their palette entries,
 /// whereas the air itself uses quieter shades to keep the warm edge narrow.
 fn LowLightTone(Glyph: char, Fore: Colour, Ground: Colour, Staged: bool) -> (Color, Color) {
-    let StageColour =
-        |Colour| StageRendering::AccentEntry(Colour).unwrap_or_else(|| Scene::LowSkyEntry(Colour));
+    let StageColour = |Colour| match StageRendering::AccentEntry(Colour) {
+        Some(Explicit) => Explicit,
+        // Non-accent colours use the scene palette.
+        None => Scene::LowSkyEntry(Colour),
+    };
     let Ink = if Staged {
         StageColour(Fore)
     } else if matches!(Glyph, ' ' | '▀' | '▄') {

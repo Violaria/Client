@@ -15,6 +15,7 @@ import { nodeArtifacts } from './activity.ts';
 import { TerminalPanel } from '../terminalJob/TerminalPanel.tsx';
 import { toast } from '../../app/Toast.tsx';
 import { Fact, Fold, Group, Identifier, StateTag } from '../inspector/parts.tsx';
+import { Waiting } from '../../app/Placeholder.tsx';
 interface Shared {
   api: Api;
   session: string;
@@ -124,12 +125,7 @@ export function JobDetail({ api, session, tools, t, report, jobs }: Shared & { j
   useEffect(() => {
     if (jobs.notice) toast(t('jobNoticeAccepted'), 'good', { detail: <span>{stateText(t, jobs.notice.State)}</span> });
   }, [jobs.notice]);
-  if (!job)
-    return (
-      <p className="late" role="status">
-        {t('loading')}
-      </p>
-    );
+  if (!job) return <Waiting t={t} />;
   const { Summary: summary } = job;
   const writes = api.holds('Sessions:Write');
   const waiting = admissionText(t, summary);

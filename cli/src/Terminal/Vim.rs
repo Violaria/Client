@@ -109,10 +109,7 @@ fn LineEnd(Text: &str, At: usize) -> usize {
 fn FirstWord(Text: &str, At: usize) -> usize {
     let Start = LineStart(Text, At);
     let Line = &Text[Start..LineEnd(Text, At)];
-    Start
-        + Line
-            .find(|Letter: char| !Letter.is_whitespace())
-            .unwrap_or_else(|| Line.len())
+    Start + Line.len() - Line.trim_start().len()
 }
 /// Where the next word starts.
 fn WordAfter(Text: &str, mut At: usize) -> usize {

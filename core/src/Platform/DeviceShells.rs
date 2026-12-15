@@ -12,7 +12,7 @@ use portable_pty::{ChildKiller, MasterPty, NativePtySystem, PtySystem};
 use std::{
     collections::{HashMap, VecDeque},
     io::{Read, Write},
-    sync::{Arc, Mutex, OnceLock, PoisonError},
+    sync::{Arc, Mutex, OnceLock},
     time::{Duration, Instant},
 };
 use tokio::sync::watch;
@@ -56,23 +56,27 @@ struct Shell {
 }
 impl Shell {
     fn Held(&self) -> std::sync::MutexGuard<'_, Output> {
-        self.Output.lock().unwrap_or_else(PoisonError::into_inner)
+        crate::DeviceStateLock(&self.Output)
     }
     /// The shell with the output from `after`, at most one page.
     fn View(&self, After: Option<u64>) -> DeviceShellView {
         let Held = self.Held();
         let Next = Held.Next();
-        let (From, Data, Gap) = match After {
+        let (From, Until, Data, Gap) = match After {
             Some(After) => {
                 let From = After.clamp(Held.First, Next);
                 let Start = (From - Held.First) as usize;
                 let End = (Start + Page).min(Held.Bytes.len());
                 let Bytes: Vec<u8> = Held.Bytes.range(Start..End).copied().collect();
-                (From, STANDARD.encode(&Bytes), After < Held.First)
+                (
+                    From,
+                    From + Bytes.len() as u64,
+                    STANDARD.encode(&Bytes),
+                    After < Held.First,
+                )
             }
-            None => (Next, String::new(), false),
+            None => (Next, Next, String::new(), false),
         };
-        let Until = From + STANDARD.decode(&Data).map(|Bytes| Bytes.len()).unwrap_or(0) as u64;
         DeviceShellView {
             Id: self.Id.clone(),
             State: Held.State.clone(),
@@ -89,11 +93,9 @@ impl Shell {
         }
     }
     fn Stop(&self) {
-        let _ = self
-            .Killer
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .kill();
+        if crate::DeviceStateLock(&self.Killer).kill().is_err() {
+            crate::Diagnostic(format_args!("Device shell cleanup failed"));
+        }
         let mut Held = self.Held();
         if Held.State == PtyState::Running {
             Held.State = PtyState::Cancelled;
@@ -110,7 +112,7 @@ fn Shells() -> &'static Mutex<HashMap<String, Arc<Shell>>> {
     Held.get_or_init(Default::default)
 }
 fn Listed() -> Vec<Arc<Shell>> {
-    let mut Held = Shells().lock().unwrap_or_else(PoisonError::into_inner);
+    let mut Held = crate::DeviceStateLock(Shells());
     Held.retain(|_, Shell| {
         Shell
             .Held()
@@ -153,31 +155,36 @@ fn DefaultProgram() -> String {
     if cfg!(windows) {
         "powershell.exe".into()
     } else {
-        std::env::var("SHELL")
+        match std::env::var("SHELL")
             .ok()
             .filter(|Shell| !Shell.is_empty())
-            .unwrap_or_else(|| "/bin/sh".into())
+        {
+            Some(Explicit) => Explicit,
+            // A login shell may be unspecified in service environments.
+            None => "/bin/sh".into(),
+        }
     }
 }
 fn Home() -> String {
-    std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+    match std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .ok()
         .filter(|Home| !Home.is_empty())
-        .unwrap_or_else(|| {
+    {
+        Some(Explicit) => Explicit,
+        // A service account can lack a home directory.
+        None => {
             if cfg!(windows) {
                 "C:\\".into()
             } else {
                 "/".into()
             }
-        })
+        }
+    }
 }
 fn Native(Size: &PtySize) -> portable_pty::PtySize {
-    portable_pty::PtySize {
-        rows: Size.Rows as u16,
-        cols: Size.Columns as u16,
-        pixel_width: 0,
-        pixel_height: 0,
-    }
+    let mut Dimensions = portable_pty::PtySize::default();
+    (Dimensions.rows, Dimensions.cols) = (Size.Rows as u16, Size.Columns as u16);
+    Dimensions
 }
 
 fn Open(
@@ -187,8 +194,16 @@ fn Open(
     Size: PtySize,
 ) -> Result<Arc<Shell>, DeviceFault> {
     let Failed = |Error: String| Fault("Shell.Spawn", Error);
-    let Program = Program.unwrap_or_else(DefaultProgram);
-    let Cwd = Cwd.unwrap_or_else(Home);
+    let Program = match Program {
+        Some(Explicit) => Explicit,
+        // Only omitted shell options use the account settings.
+        None => DefaultProgram(),
+    };
+    let Cwd = match Cwd {
+        Some(Explicit) => Explicit,
+        // Only omitted shell options use the account settings.
+        None => Home(),
+    };
     if !std::path::Path::new(&Cwd).is_dir() {
         return Err(Fault("Workspace.Path", format!("{Cwd} is not a directory")));
     }
@@ -255,8 +270,15 @@ fn Open(
                         Rest = Chunk[..At].to_vec();
                         Rest.extend_from_slice(&Chunk[At + 4..]);
                         Chunk = &Rest;
-                        if let Ok(mut Writer) = Reading.Writer.lock() {
-                            let _ = Writer.write_all(b"\x1b[1;1R").and_then(|()| Writer.flush());
+                        if let Ok(mut Writer) = Reading.Writer.lock()
+                            && let Err(Error) =
+                                Writer.write_all(b"\x1b[1;1R").and_then(|()| Writer.flush())
+                        {
+                            // A missed cursor report must not discard output already read.
+                            crate::Diagnostic(format_args!(
+                                "Cursor report failed ({})",
+                                Error.kind()
+                            ));
                         }
                     }
                     let mut Held = Reading.Held();
@@ -363,10 +385,7 @@ async fn Operate(Call: Option<ToolCall>, Allowed: bool) -> Answer {
             })
             .await
             .map_err(|Error| Fault("Tool.Join", Error.to_string()))??;
-            Shells()
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(Opened.Id.clone(), Opened.clone());
+            crate::DeviceStateLock(Shells()).insert(Opened.Id.clone(), Opened.clone());
             Shown(Opened.View(None))
         }
         DeviceShellOperation::Read(Read_) => {
@@ -411,10 +430,7 @@ async fn Operate(Call: Option<ToolCall>, Allowed: bool) -> Answer {
             if Fresh(&Shell, &Input.Key) {
                 let Writing = Shell.clone();
                 tokio::task::spawn_blocking(move || {
-                    let mut Writer = Writing
-                        .Writer
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner);
+                    let mut Writer = crate::DeviceStateLock(&Writing.Writer);
                     Writer.write_all(&Bytes).and_then(|()| Writer.flush())
                 })
                 .await
@@ -426,10 +442,7 @@ async fn Operate(Call: Option<ToolCall>, Allowed: bool) -> Answer {
         DeviceShellOperation::Resize(Resize) => {
             let Shell = Find(&Id).ok_or_else(Missing)?;
             if Fresh(&Shell, &Resize.Key) {
-                Shell
-                    .Master
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
+                crate::DeviceStateLock(&Shell.Master)
                     .resize(Native(&Resize.Size))
                     .map_err(|Error| Fault("Pty.Size", Error.to_string()))?;
                 Shell.Held().Size = Resize.Size;

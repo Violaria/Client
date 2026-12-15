@@ -1,4 +1,7 @@
-import { instanceText } from './instanceName.ts';
+import { BudgetRates } from '../gateway/Exchange.tsx';
+import { CurrencySelect } from '../gateway/CurrencySelect.tsx';
+import { metrics, metricLabel, unitFor } from '../gateway/rates.ts';
+import { driverName, instanceText } from './instanceName.ts';
 import { PromptLanguageChoice, promptSelection } from './PromptLanguages.tsx';
 import { CodeEditor } from '../../app/CodeEditor.tsx';
 import { KIND_LABELS, declaredToolName, providerTools } from '../conversation/nativeTools.ts';
@@ -13,7 +16,13 @@ import type { Schemas, Schema, Catalog } from './schema.ts';
 import { aliasRule, knownProfiles, modelDriver, profileName } from './model.ts';
 import { Select } from '../../app/Select.tsx';
 import { RETRIEVAL } from './knowledge.ts';
+import { MAIL_APPROVED, MAIL_TOOLS, isMailbox } from './mail.ts';
 const labels = {
+  Without: 'layerWithout',
+  DeniedTools: 'layerDenied',
+  Instructions: 'layerInstructions',
+  ProjectFiles: 'layerProjectFiles',
+  Skills: 'skill',
   AllowedDomains: 'fieldAllowedDomains',
   BlockedDomains: 'fieldBlockedDomains',
   AllowedPorts: 'fieldAllowedPorts',
@@ -99,6 +108,8 @@ const labels = {
   KeepRecentRounds: 'compactKeepRounds',
   MaxSummaryTokens: 'compactMaxTokens',
   SummaryRoute: 'compactSummaryRoute',
+  Region: 'fxRegion',
+  Contributor: 'metaContributor',
   ContextMeter: 'fieldContextMeter',
   UserInvocable: 'fieldUserInvocable',
   EmptyArgumentsContent: 'fieldEmptyArgumentsContent',
@@ -350,8 +361,11 @@ function labelOf(key: string, t: Translate, kind?: Kind | 'gateway'): ReactNode 
   return name === key && key ? <code className="field-key">{key}</code> : name;
 }
 export interface Context {
+  budgetApi?: import('../../api.ts').Api;
   /** The configuration kind; `gateway` for the gateway's own configurations. */
   kind: Kind;
+  quoteTokens?: boolean;
+  price?: 'new' | 'existing';
   body: Data;
   catalog: Catalog;
   buffers: Record<string, Buffer>;
@@ -485,6 +499,80 @@ function StringList({
 }
 
 /** The editor of a field by the shape of its schema: a group, a list, a choice, a check, text, a number, or raw JSON. */
+function AgentTools({ context, children }: { context: Context; children: ReactNode }) {
+  const { body, catalog, t } = context;
+  const [listed, setListed] = useState<Data>({ Tools: [] });
+  const [policy, setPolicy] = useState<Data>({});
+  const current = object(body.InheritTools) ? body.InheritTools : undefined;
+  const excluded: string[] = Array.isArray(current?.Exclude) ? current.Exclude : [];
+  function switchMode(inherit: boolean) {
+    if (inherit === !!current) return;
+    const { Tools, NativeTools, SkillAliases, InheritTools, ...rest } = body;
+    if (inherit) {
+      setListed({ Tools, ...(NativeTools ? { NativeTools } : {}), ...(SkillAliases ? { SkillAliases } : {}) });
+      context.set([], { ...rest, Tools: [], InheritTools: policy });
+    } else {
+      setPolicy(current ?? {});
+      context.set([], { ...rest, ...listed });
+    }
+  }
+  const { Recipes = [], RecipeFamilies = [] } = catalog.configs;
+  const aliases = [
+    ...Recipes,
+    ...RecipeFamilies.flatMap((f) => [f.Root, ...(object(f.Branches) ? Object.values(f.Branches) : [])]),
+  ].flatMap((r) => (object(r) && object(r.SkillBindings) ? Object.keys(r.SkillBindings) : []));
+  const names = [
+    ...new Set([
+      ...(catalog.tools ?? []).filter((tool) => tool.Attributes.Scope !== 'Main').map((tool) => tool.Name),
+      ...catalog.drivers.flatMap((driver) => driver.NativeTools?.map((tool) => tool.Name) ?? []),
+      ...aliases,
+    ]),
+  ]
+    .filter((name) => !excluded.includes(name))
+    .sort();
+  return (
+    <>
+      <div className="actions config-mode" role="group" aria-label={t('agentToolMode')}>
+        <button type="button" aria-pressed={!!current} onClick={() => switchMode(true)}>
+          {t('agentInherit')}
+        </button>
+        <button type="button" aria-pressed={!current} onClick={() => switchMode(false)}>
+          {t('agentList')}
+        </button>
+      </div>
+      {current ? (
+        <>
+          <StringList
+            context={context}
+            path={['InheritTools', 'Exclude']}
+            label={t('agentExclude')}
+            value={excluded}
+            max={256}
+          />
+          <Select
+            value=""
+            aria-label={t('agentPick')}
+            disabled={excluded.length >= 256}
+            onChange={(event) => {
+              const name = event.target.value;
+              if (name) context.set(['InheritTools', 'Exclude'], [...excluded, name]);
+            }}
+          >
+            <option value="">{t('agentPick')}</option>
+            {names.map((name) => (
+              <option value={name} key={name}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </>
+      ) : (
+        children
+      )}
+    </>
+  );
+}
+
 function ShapeFields({
   context,
   path,
@@ -515,12 +603,16 @@ function ShapeFields({
   if (type === 'object' && object(value)) {
     const properties = object(descriptor.properties) ? descriptor.properties : {},
       required = new Set(Array.isArray(descriptor.required) ? descriptor.required : []);
+    const agent = !path.length && context.kind === 'Agents';
     const needsModelRoute = !path.length && (context.kind === 'Recipes' || context.kind === 'Agents');
     // The revision a draft publishes follows from the revision it was opened from; the JSON view still shows it.
-    const keys = [
-      ...Object.keys(properties),
-      ...Object.keys(value).filter((k) => !Object.hasOwn(properties, k)),
-    ].filter((key) => depth > 0 || (key !== 'Revision' && !omit.includes(key)));
+    const keys = [...Object.keys(properties), ...Object.keys(value).filter((k) => !Object.hasOwn(properties, k))]
+      .filter(
+        (key) =>
+          !agent ||
+          (key !== 'InheritTools' && (!object(value.InheritTools) || !['NativeTools', 'SkillAliases'].includes(key))),
+      )
+      .filter((key) => depth > 0 || (key !== 'Revision' && !omit.includes(key)));
     // A configuration's own properties are those its schema declares; nested maps take new keys.
     const open = depth > 0 && descriptor.additionalProperties !== false;
     return (
@@ -533,11 +625,20 @@ function ShapeFields({
             field = Object.hasOwn(properties, key)
               ? (properties[key] as Schema)
               : ((descriptor.additionalProperties ?? {}) as Schema);
+          if (agent && key === 'Tools')
+            return (
+              <div key={JSON.stringify([value.Id, value.Revision])} className="config-property" data-property="Tools">
+                <AgentTools context={context}>{child(['Tools'], field)}</AgentTools>
+              </div>
+            );
           // Unset optional settings are offered together after the group's fields.
           // A recipe's knowledge bases are capabilities it binds, listed apart from the others.
           const bases =
             context.kind === 'Recipes' && !path.length && key === 'CapabilityBindings' ? (
-              <KnowledgeBases context={context} />
+              <>
+                <KnowledgeBases context={context} />
+                <MailboxChoice context={context} />
+              </>
             ) : context.kind === 'Bindings' && !path.length && key === 'Parameters' ? (
               <ProviderTools context={context} />
             ) : null;
@@ -840,6 +941,63 @@ function KnowledgeBases({ context }: { context: Context }) {
   );
 }
 
+/** The mailbox a recipe uses, at most one. Choosing it also allows the mail tools, sending with approval. */
+function MailboxChoice({ context }: { context: Context }) {
+  const { t } = context;
+  const id = useId();
+  const boxes = newest(context.catalog.configs.CapabilityBindings ?? []).filter(isMailbox);
+  const value = at(context.body, ['CapabilityBindings']);
+  const current = object(value) ? value : {};
+  const aliasOf = (box: unknown) =>
+    Object.keys(current).find((alias) => object(current[alias]) && (current[alias] as Data).Id === box);
+  const chosen = boxes.find((box) => aliasOf(box.Id));
+  const allowed = at(context.body, ['Permissions', 'AllowedTools']);
+  const tools = Array.isArray(allowed) ? allowed : [];
+  const asked = at(context.body, ['Permissions', 'RequireApproval']);
+  const approved = Array.isArray(asked) ? asked : [];
+  const choose = (next: Data | undefined) => {
+    if (chosen) context.remove(['CapabilityBindings', aliasOf(chosen.Id)!]);
+    if (next) {
+      context.set(['CapabilityBindings', freeAlias(String(next.Id), current)], { Id: next.Id });
+      for (const tool of MAIL_TOOLS) if (!tools.includes(tool)) context.append(['Permissions', 'AllowedTools'], tool);
+      for (const tool of MAIL_APPROVED)
+        if (!approved.includes(tool)) context.append(['Permissions', 'RequireApproval'], tool);
+      return;
+    }
+    // The later entries go first, so the indexes of the others stay.
+    for (const index of MAIL_TOOLS.map((tool) => tools.indexOf(tool)).sort((a, b) => b - a))
+      if (index >= 0) context.remove(['Permissions', 'AllowedTools', index]);
+    for (const index of MAIL_APPROVED.map((tool) => approved.indexOf(tool)).sort((a, b) => b - a))
+      if (index >= 0) context.remove(['Permissions', 'RequireApproval', index]);
+  };
+  if (!boxes.length) return null;
+  return (
+    <div className="config-property" data-property="mailbox">
+      <div className="config-field config-tags">
+        <label htmlFor={id}>{t('mailTitle')}</label>
+        <div className="chip-choices" role="radiogroup" id={id}>
+          {boxes.map((box) => (
+            <button
+              type="button"
+              key={String(box.Id)}
+              className="chip-choice"
+              role="radio"
+              aria-checked={chosen?.Id === box.Id}
+              aria-pressed={chosen?.Id === box.Id}
+              title={
+                object(box.Parameters) && box.Parameters.Description ? String(box.Parameters.Description) : undefined
+              }
+              onClick={() => choose(chosen?.Id === box.Id ? undefined : box)}
+            >
+              {String(box.Id)}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * The provider tools a binding declares under the `nativeTools` profile, one checkbox for each tool its driver
  * offers. A checked tool shows its settings; a tool the last probe reports unsupported for the model is left out.
@@ -933,9 +1091,23 @@ export function Fields({
   const value = at(context.body, path);
   const descriptor = object(resolved) ? resolved : {};
   const last = path.at(-1);
+  if (context.budgetApi && last === 'ExchangeRates') {
+    const code = at(context.body, [...path.slice(0, -1), 'Currency']);
+    return typeof code === 'string' && code ? (
+      <BudgetRates
+        api={context.budgetApi}
+        t={t}
+        rows={Array.isArray(value) ? value : []}
+        to={code}
+        change={(next) => context.set(path, next)}
+      />
+    ) : null;
+  }
   // A list item is named for assistive technology only; its removal action carries the visible number.
   const name: ReactNode =
-    typeof last === 'number' ? (
+    context.quoteTokens && last === 'PricePerUnit' ? (
+      t('gatewayFieldPricePerUnit') + ' · ' + t('rateTokens')
+    ) : typeof last === 'number' ? (
       <span className="sr-only">{t('configItem', { Number: String(last + 1) })}</span>
     ) : typeof descriptor.title === 'string' ? (
       descriptor.title
@@ -988,7 +1160,7 @@ export function Fields({
   if (context.kind === 'Recipes' && path.length === 1 && path[0] === 'CapabilityBindings') {
     const current = object(value) ? value : {};
     const bindings = newest(context.catalog.configs.CapabilityBindings ?? []);
-    const bases = new Set(bindings.filter(isKnowledgeBase).map((c) => c.Id));
+    const bases = new Set(bindings.filter((c) => isKnowledgeBase(c) || isMailbox(c)).map((c) => c.Id));
     const options = bindings.filter((c) => !bases.has(c.Id));
     const aliasOf = (id: unknown) =>
       Object.keys(current).find((alias) => object(current[alias]) && (current[alias] as Data).Id === id);
@@ -1143,7 +1315,7 @@ export function Fields({
           >
             {!choices.some((c) => chosen && c.Id === chosen.Id) && (
               <option value={encoded} disabled={!chosen} title={chosen ? String(chosen.Id) : undefined}>
-                {chosen ? shown(chosen.Id) : t('configSelect')}
+                {chosen ? shown(chosen.Id) : t('valueNone')}
               </option>
             )}
             {choices.map((c) => (
@@ -1169,7 +1341,7 @@ export function Fields({
     const tools = providerTools(context.catalog.drivers);
     const choices =
       field === 'Driver'
-        ? Object.keys(tools).map((id) => ({ value: id, label: id }))
+        ? Object.keys(tools).map((id) => ({ value: id, label: driverName(id) }))
         : field === 'Tool'
           ? (tools[driver] ?? []).map((tool) => ({
               value: tool.Name,
@@ -1195,7 +1367,7 @@ export function Fields({
             }}
           >
             {!choices.some((c) => c.value === value) && (
-              <option value={String(value ?? '')}>{String(value || t('configSelect'))}</option>
+              <option value={String(value ?? '')}>{String(value || t('valueNone'))}</option>
             )}
             {choices.map((c) => (
               <option key={c.value} value={c.value}>
@@ -1206,6 +1378,87 @@ export function Fields({
         </label>
       );
   }
+  if (context.price && (last === 'EffectiveFromUnixMs' || last === 'EffectiveUntilUnixMs')) {
+    const ms = Number(value);
+    const stamp =
+      typeof value === 'number' && ms >= 0 && ms < 253402300800000 ? new Date(ms).toISOString().slice(0, 16) : '';
+    return (
+      <label className="config-field">
+        {label}
+        <input
+          type="datetime-local"
+          min="1970-01-01T00:00"
+          max="9999-12-31T23:59"
+          value={stamp}
+          onChange={(e) => context.set(path, e.target.value ? Date.parse(e.target.value + 'Z') : null)}
+        />
+      </label>
+    );
+  }
+  if (last === 'Currency' && String(context.kind) === 'gateway') {
+    return (
+      <label className="config-field">
+        {label}
+        <CurrencySelect
+          t={t}
+          value={String(value ?? '')}
+          disabled={context.price === 'existing'}
+          change={(code) => {
+            if (context.price === 'new') context.set([], { ...context.body, Currency: code, PricePerUnit: '' });
+            else context.set(path, code);
+          }}
+        />
+      </label>
+    );
+  }
+  if (
+    context.price &&
+    last === 'Unit' &&
+    (context.price === 'existing' || Object.hasOwn(metrics, String(context.body.Metric)))
+  ) {
+    if (value === 'Token' && context.quoteTokens) return null;
+    return (
+      <div className="config-field">
+        {label}
+        <span>{String(value)}</span>
+      </div>
+    );
+  }
+  if (context.price && last === 'Metric') {
+    const code = String(value ?? '');
+    const custom = !Object.hasOwn(metrics, code);
+    return (
+      <label className="config-field">
+        {label}
+        <Select
+          value={custom ? '' : code}
+          disabled={context.price === 'existing'}
+          onChange={(e) =>
+            context.set([], {
+              ...context.body,
+              Metric: e.target.value,
+              Unit: unitFor(e.target.value),
+              PricePerUnit: '',
+            })
+          }
+        >
+          {Object.keys(metrics).map((m) => (
+            <option key={m} value={m}>
+              {metricLabel(m, t)}
+            </option>
+          ))}
+          <option value="">{t('rateOther')}</option>
+        </Select>
+        {custom && (
+          <input
+            disabled={context.price === 'existing'}
+            value={code}
+            onChange={(e) => context.set(path, e.target.value)}
+          />
+        )}
+      </label>
+    );
+  }
   if (context.kind === 'SearchInstances' && path.length === 1 && path[0] === 'Provider' && context.catalog.research) {
     const choices = context.catalog.research.Providers;
     return (
@@ -1213,7 +1466,7 @@ export function Fields({
         {label}
         <Select value={String(value ?? '')} onChange={(event) => context.set(path, event.target.value)}>
           {!choices.some((p) => p.Id === value) && (
-            <option value={String(value ?? '')}>{String(value || t('configSelect'))}</option>
+            <option value={String(value ?? '')}>{String(value || t('valueNone'))}</option>
           )}
           {choices.map((p) => (
             <option key={p.Id} value={p.Id}>
@@ -1232,7 +1485,7 @@ export function Fields({
           {label}
           <Select value={String(value ?? '')} onChange={(event) => context.set(path, event.target.value)}>
             {!profiles.includes(String(value ?? '')) && (
-              <option value={String(value ?? '')}>{String(value || t('configSelect'))}</option>
+              <option value={String(value ?? '')}>{String(value || t('valueNone'))}</option>
             )}
             {profiles.map((p) => (
               <option key={p} value={p} title={p}>
@@ -1248,7 +1501,7 @@ export function Fields({
     return (
       <div className="config-field" data-field={path.join('/')}>
         {label}
-        <code>{typeof value === 'string' ? value : ''}</code>
+        <code>{typeof value === 'string' ? driverName(value) : ''}</code>
       </div>
     );
   if (
@@ -1266,7 +1519,7 @@ export function Fields({
           onChange={(event) => context.set(path, event.target.value)}
         >
           {!context.catalog.nodes.some((n) => n.Kind === value) && (
-            <option value={String(value ?? '')}>{String(value || t('configSelect'))}</option>
+            <option value={String(value ?? '')}>{String(value || t('valueNone'))}</option>
           )}
           {context.catalog.nodes.map((n) => (
             <option key={n.Kind} value={n.Kind}>

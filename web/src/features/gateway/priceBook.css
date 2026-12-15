@@ -1,0 +1,198 @@
+.price-book {
+  max-width: 60rem;
+  display: grid;
+  gap: 1rem;
+}
+.book-fields,
+.price-book footer,
+.book-total {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  flex-wrap: wrap;
+}
+.book-fields label {
+  display: grid;
+  gap: 0.4rem;
+  flex: 1 1 12rem;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.book-fields input,
+.book-fields button {
+  width: 100%;
+  min-width: 0;
+}
+.book-table {
+  border: 1px solid var(--line);
+  background: var(--sheet);
+  border-radius: var(--panel-radius);
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.book-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(5rem, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  padding: 0.62rem 1.1rem;
+  gap: 0.75rem;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  text-align: end;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+.book-row > :first-child {
+  text-align: start;
+}
+.book-row input {
+  min-width: 0;
+  width: 100%;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.book-row small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.book-legend,
+.price-book footer {
+  font-size: 0.79rem;
+  color: var(--muted);
+}
+.book-legend,
+.book-total {
+  background: var(--raised);
+}
+.book-total {
+  justify-content: space-between;
+  padding: 1rem 1.1rem;
+}
+.book-total strong {
+  color: var(--accent);
+  font-size: 1.35rem;
+  overflow-wrap: anywhere;
+}
+.price-book footer span:first-child {
+  margin-inline-end: auto;
+}
+.price-book footer a {
+  color: var(--link);
+}
+@media (max-width: 38rem) {
+  .book-row {
+    grid-template-columns: 1fr minmax(4rem, 1fr) 1fr 1fr;
+    gap: 0.35rem;
+    padding: 0.55rem;
+    font-size: 0.79rem;
+  }
+  .book-row input {
+    padding: 0.25rem;
+  }
+}
+.price-book .info-segments {
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.billing-stack,
+.billing-box,
+.billing-conversion {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.billing-box {
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  padding: 1rem;
+  background: var(--sheet);
+}
+.billing-box h3 {
+  margin: 0;
+}
+.billing-row,
+.billing-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+}
+.billing-row > label,
+.billing-stack label,
+.billing-box > label {
+  flex: 1 1 11rem;
+  min-width: 0;
+  display: grid;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.billing-stack input,
+.billing-stack label > button,
+.billing-box input,
+.billing-box label > button {
+  width: 100%;
+  min-width: 0;
+}
+.billing-line {
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.billing-value,
+.billing-line > div {
+  flex: 1 1 9rem;
+  display: grid;
+  gap: 0.3rem;
+  overflow-wrap: anywhere;
+}
+.billing-box small,
+.billing-conversion small {
+  color: var(--muted);
+}
+.billing-conversion {
+  gap: 0.35rem;
+  margin-bottom: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+.billing-conversion strong,
+.bound-name .priced {
+  color: var(--accent);
+}
+.bound-name .unpriced {
+  color: var(--muted);
+}
+.billing-stack > .primary {
+  justify-self: end;
+}
+@media (max-width: 38rem) {
+  .billing-line > div {
+    flex: 1 1 42%;
+  }
+  .billing-box {
+    padding: 0.75rem;
+  }
+  .price-book .info-segments {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+}
+.billing-disclosure {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--muted);
+  background: var(--sheet);
+}
+.billing-disclosure span {
+  font-size: 1.1rem;
+  color: var(--accent);
+}
+.billing-stack small:empty {
+  display: none;
+}

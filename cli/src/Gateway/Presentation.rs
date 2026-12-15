@@ -34,7 +34,11 @@ fn Word(Value: &Value, Locale: &Locale) -> String {
 }
 /// An instance reference: `Name · Driver (ID@revision)` when its name is known.
 fn Instance(Value: &Value, Locale: &Locale) -> String {
-    super::InstanceLabel(Value).unwrap_or_else(|| Scalar(Value, Locale))
+    match super::InstanceLabel(Value) {
+        Some(Explicit) => Explicit,
+        // Only named instances have a label.
+        None => Scalar(Value, Locale),
+    }
 }
 fn Scalar(Value: &Value, Locale: &Locale) -> String {
     match Value {
@@ -183,7 +187,10 @@ impl View<'_> {
                 "{} / {} / {}",
                 Instance(&Decision["Target"]["Instance"], self.Locale),
                 Scalar(&Decision["Target"]["Model"], self.Locale),
-                Scalar(&Decision["Target"]["Driver"], self.Locale)
+                crate::App::Configuration::DriverName(&Scalar(
+                    &Decision["Target"]["Driver"],
+                    self.Locale
+                ))
             ),
         );
         self.Row(

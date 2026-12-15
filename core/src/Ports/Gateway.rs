@@ -139,6 +139,20 @@ fn UsageAgrees(Input: &Value, Value: &Value) -> Result<bool> {
 }
 pub fn ValidateIdentity(Operation: GatewayOperation, Input: &Value, Value: &Value) -> Result<()> {
     let Agrees = match Operation {
+        GatewayOperation::ModelsChange => {
+            Value["Target"]["Id"] == Input["Target"]
+                && Input
+                    .get("ProviderModel")
+                    .is_none_or(|Model| Model == &Value["Target"]["ProviderModel"])
+                && match Input.get("Confirm") {
+                    None => Value["Applied"] == false,
+                    Some(Digest) => {
+                        Value["Applied"] == true
+                            && &Value["Digest"] == Digest
+                            && Value.get("CostIssue").is_none()
+                    }
+                }
+        }
         GatewayOperation::CredentialsStatus => Value["SecretRef"] == Input["SecretRef"],
         GatewayOperation::CredentialsWrite => {
             Value["SecretRef"] == Input["SecretRef"]
@@ -164,7 +178,27 @@ pub fn ValidateIdentity(Operation: GatewayOperation, Input: &Value, Value: &Valu
         GatewayOperation::CatalogList
         | GatewayOperation::ConfigurationsList
         | GatewayOperation::RostersList => ListAgrees(Operation, Input, Value)?,
+        GatewayOperation::RatesList => {
+            let Count = crate::Wire::Items(Value, "Items")?.len() as u64;
+            let Offset = crate::Wire::Number(Input, "Offset")?;
+            Count <= crate::Wire::Number(Input, "Limit")?
+                && Value
+                    .get("Next")
+                    .is_none_or(|Next| Count > 0 && Next.as_u64() == Offset.checked_add(Count))
+        }
         GatewayOperation::UsageQuery => UsageAgrees(Input, Value)?,
+        GatewayOperation::PriceBooksRead => Input["Provider"] == Value["Provider"],
+        GatewayOperation::PriceBooksQuote
+        | GatewayOperation::BillingReview
+        | GatewayOperation::BillingReestimate => &Value["Request"] == Input,
+        // Read returns the singleton Host settings, without a selector.
+        GatewayOperation::BillingRead => true,
+        GatewayOperation::BillingPublish => Value == Input,
+        GatewayOperation::BillingExchange | GatewayOperation::BillingSubscribe => {
+            Value["Kind"] == "ExchangeRates"
+                && Value["From"] == Input["From"]
+                && Value["To"] == Input["To"]
+        }
     };
     if Agrees {
         Ok(())
@@ -179,6 +213,61 @@ pub fn ValidateIdentity(Operation: GatewayOperation, Input: &Value, Value: &Valu
 #[cfg(test)]
 mod Tests {
     use super::*;
+    #[test]
+    fn RatePagesMustAdvanceFromTheRequestedOffset() {
+        let Input = json!({"Limit":1,"Offset":4});
+        let Check = |Page: Value| ValidateIdentity(GatewayOperation::RatesList, &Input, &Page);
+        Check(json!({"Items":[{}],"Next":5})).unwrap();
+        assert!(Check(json!({"Items":[{}],"Next":4})).is_err());
+        assert!(Check(json!({"Items":[],"Next":4})).is_err());
+        assert!(Check(json!({"Items":[{},{}]})).is_err());
+    }
+    #[test]
+    fn PricingReceiptsAreBoundToTheRequestAndCurrencyDirection() {
+        let Request = json!({"Provider":"example"});
+        ValidateIdentity(GatewayOperation::PriceBooksRead, &Request, &Request).unwrap();
+        assert!(
+            ValidateIdentity(
+                GatewayOperation::PriceBooksRead,
+                &Request,
+                &json!({"Provider":"other"})
+            )
+            .is_err()
+        );
+        for Operation in [
+            GatewayOperation::PriceBooksQuote,
+            GatewayOperation::BillingReview,
+            GatewayOperation::BillingReestimate,
+        ] {
+            ValidateIdentity(Operation, &Request, &json!({"Request":Request})).unwrap();
+            assert!(ValidateIdentity(Operation, &Request, &json!({"Request":{}})).is_err());
+        }
+        let Pair = json!({"From":"USD","To":"EUR"});
+        let Rule = json!({"Kind":"ExchangeRates","From":"USD","To":"EUR"});
+        for Operation in [
+            GatewayOperation::BillingExchange,
+            GatewayOperation::BillingSubscribe,
+        ] {
+            ValidateIdentity(Operation, &Pair, &Rule).unwrap();
+            assert!(ValidateIdentity(Operation, &json!({"From":"EUR","To":"USD"}), &Rule).is_err());
+        }
+        ValidateIdentity(GatewayOperation::BillingPublish, &Rule, &Rule).unwrap();
+        assert!(ValidateIdentity(GatewayOperation::BillingPublish, &Pair, &Rule).is_err());
+    }
+
+    #[test]
+    fn ModelChangeReceiptMustConfirmTheReviewedTarget() {
+        let Operation = GatewayOperation::ModelsChange;
+        let mut Input = json!({"Target":"new","ProviderModel":"next"});
+        let mut Output = json!({"Target":{"Id":"new","ProviderModel":"next"},"Applied":false,"Digest":"preview"});
+        ValidateIdentity(Operation, &Input, &Output).unwrap();
+        Input["Confirm"] = json!("preview");
+        assert!(ValidateIdentity(Operation, &Input, &Output).is_err());
+        Output["Applied"] = json!(true);
+        ValidateIdentity(Operation, &Input, &Output).unwrap();
+        Output["Digest"] = json!("changed");
+        assert!(ValidateIdentity(Operation, &Input, &Output).is_err());
+    }
     #[test]
     fn UsagePagesPreserveAttemptOwnershipAndFilterIdentity() {
         let Fixture: Value =

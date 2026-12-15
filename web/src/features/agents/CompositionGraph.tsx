@@ -1,4 +1,4 @@
-import { instanceText } from '../configuration/instanceName.ts';
+import { driverName, instanceText } from '../configuration/instanceName.ts';
 import { useMemo, useState } from 'react';
 import type { SessionSnapshot } from '@armillary/protocol';
 import type { Translate } from '../../l10n.ts';
@@ -102,7 +102,7 @@ function BindingNodes({ agent, t }: { agent: FrozenAgent } & Props) {
             {t('agentGraphNativeTool')} · <code>{tool}</code>
           </summary>
           <p>
-            {t('capabilityDriver')} · <code>{driver}</code>
+            {t('capabilityDriver')} · <code>{driverName(driver)}</code>
           </p>
         </details>
       ))}

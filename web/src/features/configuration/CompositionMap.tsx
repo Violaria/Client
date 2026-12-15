@@ -1,7 +1,9 @@
-import { instanceName, instanceText, newestInstances } from './instanceName.ts';
+import { driverName, instanceName, instanceText, newestInstances } from './instanceName.ts';
 import { nativeToolKey } from '../conversation/nativeTools.ts';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import type { GatewayHealthView, GatewayUsagePage } from '@armillary/protocol';
+import { mapUsage } from './mapUsage.ts';
+import { formatted } from '../gateway/billing.ts';
+import type { GatewayHealthView } from '@armillary/protocol';
 import { supports, type Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { send } from '../gateway/client.ts';
@@ -9,11 +11,9 @@ import type { Data } from './editor.ts';
 import {
   armWidth,
   compose,
-  countCalls,
   targetKey,
   type Arm,
   type ArmKind,
-  type Calls,
   type Configs,
   type InstanceNode,
   type Reference,
@@ -23,9 +23,6 @@ import {
 
 const WINDOWS = { day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000 } as const;
 type Span = keyof typeof WINDOWS;
-/** Usage pages read per window: 25 pages of 200 attempts. */
-const PAGES = 25;
-
 const kindKeys = {
   model: 'mapModel',
   capability: 'mapCapability',
@@ -55,39 +52,20 @@ type Health = 'reachable' | 'unreachable' | 'untested';
 
 /** Gateway calls per target in the window, and whether the read stopped at its limit. */
 function useCalls(api: Api, span: Span) {
-  const [calls, setCalls] = useState<{ counts: Calls; partial: boolean } | null>(null);
+  const [calls, setCalls] = useState<Awaited<ReturnType<typeof mapUsage>> | null>(null);
   useEffect(() => {
     if (!supports(api, 'ModelGatewayManagement')) return;
-    let live = true;
-    void (async () => {
-      const until = Date.now(),
-        counts: Calls = new Map(),
-        seen = new Set<string>();
-      let after: number | undefined,
-        partial = false;
-      for (let page = 0; ; page++) {
-        if (page === PAGES) {
-          partial = true;
-          break;
-        }
-        const result = await send<GatewayUsagePage>(api, {
-          operation: 'Usage/Query',
-          input: {
-            FromUnixMs: until - WINDOWS[span],
-            UntilUnixMs: until,
-            Limit: 200,
-            ...(after ? { AfterSequence: after } : {}),
-          },
-        });
-        countCalls(result.Items, counts, seen);
-        if (!result.NextSequence) break;
-        after = result.NextSequence;
-      }
-      if (live) setCalls({ counts, partial });
-    })().catch(() => live && setCalls(null));
-    return () => {
-      live = false;
-    };
+    const controller = new AbortController();
+    setCalls(null);
+    void mapUsage(api, WINDOWS[span], controller.signal).then(
+      (value) => {
+        if (!controller.signal.aborted) setCalls(value);
+      },
+      () => {
+        if (!controller.signal.aborted) setCalls(null);
+      },
+    );
+    return () => controller.abort();
   }, [api, span]);
   return calls;
 }
@@ -98,24 +76,28 @@ function useHealth(api: Api, instances: InstanceNode[]) {
   const key = instances.map((n) => `${n.id}:${n.revision}`).join(',');
   useEffect(() => {
     if (!supports(api, 'ModelGatewayManagement')) return;
-    let live = true;
+    const controller = new AbortController();
     void Promise.all(
       instances
         .filter((n) => n.revision > 0)
         .map((n) =>
-          send<GatewayHealthView>(api, {
-            operation: 'Health/Read',
-            input: { Instance: { Id: n.id, Revision: n.revision } },
-          })
+          send<GatewayHealthView>(
+            api,
+            {
+              operation: 'Health/Read',
+              input: { Instance: { Id: n.id, Revision: n.revision } },
+            },
+            controller.signal,
+          )
             .then((view): [string, Health] => [
               n.id,
               view.LastProbeOk === undefined ? 'untested' : view.LastProbeOk ? 'reachable' : 'unreachable',
             ])
             .catch((): [string, Health] => [n.id, 'untested']),
         ),
-    ).then((pairs) => live && setHealth(Object.fromEntries(pairs)));
+    ).then((pairs) => !controller.signal.aborted && setHealth(Object.fromEntries(pairs)));
     return () => {
-      live = false;
+      controller.abort();
     };
   }, [api, key]);
   return health;
@@ -204,7 +186,14 @@ export function CompositionMap({
   const health = useHealth(api, instances);
   const count = (target?: Target) => (target && calls ? (calls.counts.get(targetKey(target)) ?? 0) : 0);
   const callText = (target?: Target) =>
-    target && calls ? t(calls.partial ? 'mapCallsAtLeast' : 'mapCalls', { Count: count(target) }) : undefined;
+    target && calls
+      ? [
+          t(calls.partial ? 'mapCallsAtLeast' : 'mapCalls', { Count: count(target) }),
+          formatted(calls.totals.get(targetKey(target)) ?? new Map(), t('billingGap')),
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : undefined;
 
   // Positions: arms on one row, or two staggered rows when crowded.
   const n = map.arms.length;
@@ -292,7 +281,11 @@ export function CompositionMap({
   };
   const instanceLine = (id?: string) => {
     const node = instances.find((x) => x.id === id);
-    return node ? `${node.name} · ${node.driver}` : id === undefined ? id : instanceText(id, savedInstances);
+    return node
+      ? `${node.name} · ${driverName(node.driver)}`
+      : id === undefined
+        ? id
+        : instanceText(id, savedInstances);
   };
   // Instances off the shelves (a switchable route's) show their saved name.
   const nameOf = (id: string) =>
@@ -328,6 +321,8 @@ export function CompositionMap({
         described.binding?.model,
         instanceLine(described.instance),
         described.kind === 'agent' ? undefined : callText(described.target),
+        described.inherited ? t('agentInherit') : undefined,
+        described.skills?.length ? t('skill') + ' ' + described.skills.join(', ') : undefined,
         ...(described.tools ?? []).map((g) => `${t(groupKeys[g.group])} ${g.names.join(', ')}`),
         ...(described.providerTools ?? []).map(
           (tool) =>
@@ -349,7 +344,7 @@ export function CompositionMap({
     if (describedInstance)
       return [
         describedInstance.id,
-        describedInstance.driver,
+        driverName(describedInstance.driver),
         describedInstance.endpoint,
         describedInstance.group,
         t(healthKeys[health[describedInstance.id] ?? 'untested']),
@@ -598,7 +593,7 @@ export function CompositionMap({
                   {fit(node.name, chip - 34)}
                 </text>
                 <text className="detail" x={12} y={34}>
-                  {fit(node.driver, chip - 20)}
+                  {fit(driverName(node.driver), chip - 20)}
                 </text>
               </g>
             );

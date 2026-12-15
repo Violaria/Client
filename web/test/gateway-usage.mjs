@@ -1,6 +1,7 @@
+import { mapUsage } from '../src/features/configuration/mapUsage.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { query, UsageReader, timestamp, word } from '../src/features/gateway/usage.ts';
+import { query, UsageReader, timestamp, word, tensorUsage } from '../src/features/gateway/usage.ts';
 import { send } from '../src/features/gateway/client.ts';
 import { translator } from '../src/l10n.ts';
 const features = ['ModelGatewayManagement'];
@@ -124,4 +125,44 @@ test('latest query wins and stale success or failure cannot replace a new page',
   const active = reader.read(api, query(filters));
   pending[3].reject(Error('current'));
   await assert.rejects(active, /current/);
+});
+
+test('closing a composition map aborts its read even if a non-final page arrives', async () => {
+  const controller = new AbortController();
+  const seen = [];
+  const api = {
+    features,
+    async request(target, input, headers, read) {
+      seen.push(read.signal);
+      controller.abort();
+      return {
+        Items: Array.from({ length: input.Limit }, (_, i) => {
+          const item = row();
+          item.Sequence = i + 1;
+          item.Attempt.CreatedAtUnixMs = input.FromUnixMs;
+          return item;
+        }),
+        NextSequence: input.Limit,
+      };
+    },
+  };
+  await assert.rejects(mapUsage(api, 86400000, controller.signal), { name: 'AbortError' });
+  assert.deepEqual(seen, [controller.signal]);
+});
+
+test('tensor usage shows the actual request quantity and distinguishes a free local model from a missing price', () => {
+  const item = row(),
+    t = translator('zh-Hans');
+  assert.equal(tensorUsage(item, t), undefined);
+  item.Attempt.Decision.Target.Target = { Kind: 'Capability', Capability: { Id: 'Tensor.Infer', Revision: 1 } };
+  item.Attempt.Usage = { Quantities: [{ Metric: 'Request', Unit: 'Request', Quantity: '1' }] };
+  item.Attempt.Costs = [{ Currency: 'USD', Amount: '0' }];
+  assert.equal(tensorUsage(item, t), '调用 × 1 · 0 USD');
+  item.Reestimate = { Costs: [{ Currency: 'USD', Amount: '0.02' }] };
+  assert.equal(tensorUsage(item, t), '调用 × 1 · 0.02 USD');
+  delete item.Reestimate;
+  delete item.Attempt.Costs;
+  assert.equal(tensorUsage(item, t), '调用 × 1 · —');
+  item.Attempt.Usage.Quantities = [];
+  assert.equal(tensorUsage(item, t), t('gatewayMissing'));
 });

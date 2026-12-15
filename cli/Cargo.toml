@@ -1,11 +1,15 @@
 [package]
 name = "ArmillaryCli"
+default-run = "armillary"
 version = "0.1.0"
 edition = "2024"
 license-file = "../LICENSE.md"
 [[bin]]
 name = "armillary"
 path = "src/main.rs"
+[[bin]]
+name = "armillaryBrowser"
+path = "src/bin/ArmillaryBrowser.rs"
 [dependencies]
 ArmillaryClientCore = { path = "../core", version = "=0.1.0" }
 ArmillaryClientOrchestration = { path = "../orchestration", version = "=0.1.0" }

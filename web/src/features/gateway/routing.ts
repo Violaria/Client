@@ -1,3 +1,4 @@
+import { services, inferenceServices } from '../configuration/services.ts';
 import { ProtocolHeaders } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { Failure } from '../../protocol.ts';
@@ -247,15 +248,15 @@ export function routing(api: Api): Routing {
 
 /** What the gateway forms pick from: instances, bindings, routes and policies. */
 export async function gatewayCatalog(api: Api): Promise<Catalog> {
-  const [instances, bindings, routes, policies] = await Promise.all([
-    api.request(path('ListConfig', { Kind: 'Instances' })),
+  const [directory, bindings, routes, policies] = await Promise.all([
+    services(api),
     api.request(path('ListConfig', { Kind: 'Bindings' })),
     listAll(api, 'Routes'),
     listAll(api, 'Policies'),
   ]);
   return {
     configs: {
-      Instances: Array.isArray(instances) ? instances : [],
+      Instances: inferenceServices(directory) as Data[],
       Bindings: Array.isArray(bindings) ? bindings : [],
     } as Catalog['configs'],
     drivers: [],

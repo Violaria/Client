@@ -95,8 +95,10 @@ impl Editor {
     pub fn End(&mut self) {
         // The last line ends where the text ends.
         self.Buffer.Cursor += self.Buffer.Text[self.Buffer.Cursor..]
-            .find('\n')
-            .unwrap_or(self.Buffer.Text.len() - self.Buffer.Cursor);
+            .split('\n')
+            .next()
+            .expect("line at cursor")
+            .len();
     }
     pub fn Backspace(&mut self) {
         if self.Buffer.Cursor > 0 {
@@ -197,10 +199,11 @@ pub fn Rows(Text: &str, Width: usize) -> Vec<std::ops::Range<usize>> {
 const FirstRow: usize = 0;
 pub fn Position(Text: &str, Rows: &[std::ops::Range<usize>], Cursor: usize) -> (usize, usize) {
     // The first row starts at offset zero, so every cursor has a row at or before it.
-    let Row = Rows
-        .iter()
-        .rposition(|Range| Range.start <= Cursor)
-        .unwrap_or(FirstRow);
+    let Row = match Rows.iter().rposition(|Range| Range.start <= Cursor) {
+        Some(Explicit) => Explicit,
+        // An offscreen cursor is anchored to the first visible row.
+        None => FirstRow,
+    };
     let Start = Rows[Row].start;
     let End = Cursor.min(Rows[Row].end);
     (

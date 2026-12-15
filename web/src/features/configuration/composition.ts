@@ -1,3 +1,5 @@
+import { inheritedTools } from '../agents/toolInheritance.ts';
+import type { ToolDefinition, NativeToolPermission } from '@armillary/protocol';
 import { instanceName } from './instanceName.ts';
 import { RETRIEVAL } from './knowledge.ts';
 /**
@@ -45,6 +47,8 @@ export interface Arm {
   /** A named configuration with no published version. */
   missing?: boolean;
   /** Tools by group, for the tools arm. */
+  inherited?: boolean;
+  skills?: string[];
   tools?: { group: ToolGroup; names: string[] }[];
   /** The provider tools of the primary model, with whether the Recipe grants each. */
   providerTools?: { name: string; granted: boolean }[];
@@ -236,14 +240,39 @@ export function compose(recipe: Data, configs: Configs): Composition {
       ...(space ? { detail: space, opens: { kind: 'MemorySpaces', id: space } } : {}),
     });
   }
+  const allowed =
+    object(recipe.Permissions) && Array.isArray(recipe.Permissions.AllowedTools) ? recipe.Permissions.AllowedTools : [];
+  const tools = allowed.filter((t): t is string => typeof t === 'string');
   const roles = object(recipe.Agents) ? recipe.Agents.Bindings : undefined;
   for (const [alias, ref] of entries(roles)) {
     const role = resolve(configs, 'Agents', ref);
     const id = idOf(ref);
     const b = role ? modelBinding(configs, firstModel(resolve(configs, 'Routes', role.ModelRoute))) : undefined;
+    const parentNative =
+      object(recipe.Permissions) && Array.isArray(recipe.Permissions.NativeTools) ? recipe.Permissions.NativeTools : [];
+    const inherited =
+      role && object(role.InheritTools)
+        ? inheritedTools(
+            { Exclude: Array.isArray(role.InheritTools.Exclude) ? role.InheritTools.Exclude : [] },
+            Array.isArray(role.Delegates) ? role.Delegates : [],
+            (configs.ToolDefinitions ?? []) as ToolDefinition[],
+            tools,
+            parentNative,
+            object(recipe.SkillBindings) ? recipe.SkillBindings : {},
+          )
+        : undefined;
+    const names: string[] = inherited?.names ?? (Array.isArray(role?.Tools) ? role.Tools : []);
+    const grants: NativeToolPermission[] =
+      inherited?.nativeTools ?? (Array.isArray(role?.NativeTools) ? role.NativeTools : []);
     arms.push({
       key: `agent:${alias}`,
       kind: 'agent',
+      inherited: !!inherited,
+      tools: TOOL_GROUPS.map((group) => ({ group, names: names.filter((name) => toolGroup(name) === group) })).filter(
+        (group) => group.names.length,
+      ),
+      skills: inherited ? Object.keys(inherited.skills) : Array.isArray(role?.SkillAliases) ? role.SkillAliases : [],
+      providerTools: grants.map((grant) => ({ name: grant.Tool, granted: true })),
       label: alias,
       missing: !role || !!b?.missing,
       ...(id ? { detail: id, opens: { kind: 'Agents', id } } : {}),
@@ -266,9 +295,6 @@ export function compose(recipe: Data, configs: Configs): Composition {
   named(recipe.WorkflowBindings, 'workflow', 'Workflows');
   named(recipe.SkillBindings, 'skill', 'Skills');
   named(object(recipe.Research) ? recipe.Research.Search : undefined, 'search', 'SearchRecipes');
-  const allowed =
-    object(recipe.Permissions) && Array.isArray(recipe.Permissions.AllowedTools) ? recipe.Permissions.AllowedTools : [];
-  const tools = allowed.filter((t): t is string => typeof t === 'string');
   if (tools.length)
     arms.push({
       key: 'Tools',

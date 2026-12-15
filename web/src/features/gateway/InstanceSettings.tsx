@@ -1,3 +1,7 @@
+import { RateFields, RateUsage } from './RateLimits.tsx';
+import type { GatewayRateLimit } from '@armillary/protocol';
+import { Currencies } from './Billing.tsx';
+import { decimal, metricLabel } from './rates.ts';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
@@ -150,6 +154,20 @@ export function InstancePolicy({ api, t, report, instance }: Props) {
         on={draft.Enabled === true}
         toggle={(on) => set('Enabled', on)}
       />
+      <Setting icon="clock" label={t('gatewayRateLimits')}>
+        <RateFields t={t} value={draft.Rate as GatewayRateLimit | undefined} change={(rate) => set('Rate', rate)} />
+      </Setting>
+      {saved.Rate !== undefined && (
+        <RateUsage
+          key={JSON.stringify([instance.Id, saved.Id, saved.Revision])}
+          api={api}
+          t={t}
+          id={instance.Id}
+          policyId={String(saved.Id)}
+          revision={Number(saved.Revision)}
+          report={report}
+        />
+      )}
       <Setting
         icon="gauge"
         label={t('gatewayFieldProbe')}
@@ -257,10 +275,10 @@ export function InstancePolicy({ api, t, report, instance }: Props) {
 }
 
 /** A price as people quote it: tokens by the million. */
-function quoted(item: Data): { amount: string; unit: string } {
+export function quoted(item: { PricePerUnit?: unknown; Unit?: unknown }): { amount: string; unit: string } {
   const amount = String(item.PricePerUnit ?? '');
   return item.Unit === 'Token'
-    ? { amount: String(Number((Number(amount) * 1e6).toPrecision(12))), unit: '1M Token' }
+    ? { amount: decimal(amount, 6), unit: '1M Token' }
     : { amount, unit: String(item.Unit ?? '') };
 }
 
@@ -282,7 +300,7 @@ export function InstancePrices({ api, t, report, instance, catalog }: Props & { 
     void load();
   }, [api, instance.Id]);
   if (!prices) return null;
-  const models = [...new Set(prices.map((item) => String(item.Model ?? '')))].sort(naturalOrder);
+  const models = [...new Set(prices.map((item) => String(item.Model ?? item.ModelPattern ?? '')))].sort(naturalOrder);
   const add = (model?: string) =>
     setOpen({
       value: {
@@ -294,12 +312,13 @@ export function InstancePrices({ api, t, report, instance, catalog }: Props & { 
     });
   return (
     <div className="prices">
+      <Currencies {...{ api, t, report }} instance={instance.Id} />
       {models.map((model) => (
         <section key={model}>
           <h3>{model || t('gatewayUsageAll')}</h3>
           <div className="price-tiles">
             {prices
-              .filter((item) => String(item.Model ?? '') === model)
+              .filter((item) => String(item.Model ?? item.ModelPattern ?? '') === model)
               .sort((a, b) => naturalOrder(String(a.Metric), String(b.Metric)))
               .map((item) => {
                 const { amount, unit } = quoted(item);
@@ -310,10 +329,10 @@ export function InstancePrices({ api, t, report, instance, catalog }: Props & { 
                     title={String(item.Id)}
                     onClick={() => setOpen({ value: item, expected: Number(item.Revision) })}
                   >
-                    <span>{String(item.Metric ?? '')}</span>
-                    <strong>{amount}</strong>
+                    <span>{metricLabel(String(item.Metric ?? ''), t)}</span>
+                    <strong>{item.Multiplier ? '× ' + String(item.Multiplier) : amount}</strong>
                     <small>
-                      {String(item.Currency ?? '')} / {unit}
+                      {item.Multiplier ? t('gatewayPriceBook') : String(item.Currency ?? '') + ' / ' + unit}
                     </small>
                   </button>
                 );
@@ -323,7 +342,7 @@ export function InstancePrices({ api, t, report, instance, catalog }: Props & { 
               className="add"
               aria-label={t('gatewayPriceAdd')}
               title={t('gatewayPriceAdd')}
-              onClick={() => add(model)}
+              onClick={() => add(model.endsWith('*') ? undefined : model)}
             >
               <Icon name="plus" />
             </button>
@@ -339,7 +358,11 @@ export function InstancePrices({ api, t, report, instance, catalog }: Props & { 
       {open && (
         <FormDialog
           wide
-          label={open.expected ? String(open.value.Id) : t('gatewayPriceAdd')}
+          label={
+            open.expected
+              ? metricLabel(String(open.value.Metric), t) + ' · ' + String(open.value.Currency)
+              : t('gatewayPriceAdd')
+          }
           close={() => setOpen(null)}
         >
           <GatewayForm
@@ -351,7 +374,14 @@ export function InstancePrices({ api, t, report, instance, catalog }: Props & { 
             expected={open.expected}
             fresh={!open.expected}
             catalog={catalog}
-            omit={['Instance']}
+            omit={[
+              'Instance',
+              'Provider',
+              'Scope',
+              ...(open.value.ModelPattern || open.value.When || open.value.Multiplier
+                ? []
+                : ['ModelPattern', 'When', 'Multiplier']),
+            ]}
             cancel={() => setOpen(null)}
             saved={() => {
               setOpen(null);

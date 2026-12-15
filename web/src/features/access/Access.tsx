@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { RateFields, RateSummary, RateUsage } from '../gateway/RateLimits.tsx';
 import { Select } from '../../app/Select.tsx';
 import { toast } from '../../app/Toast.tsx';
 import type { KeyIssued, KeyView, PrincipalAccess, PrincipalView, Scope } from '@armillary/protocol';
-import type { Api } from '../../api.ts';
+import { supports, type Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { formatDate, stateText } from '../../l10n.ts';
 import {
   createPrincipal,
   grantOf,
+  grantableModels,
+  modelAccess,
+  modelScopes,
   grantText,
   issueKey,
   keys,
@@ -19,9 +23,10 @@ import {
   setEnabled,
 } from './client.ts';
 import { confirmAction } from '../../app/Confirm.tsx';
+import { Vacant } from '../../app/Placeholder.tsx';
 
 type Grants = Record<(typeof resources)[number], string>;
-const noGrants: Grants = { Models: '', Recipes: '', Workspaces: '' };
+const noGrants: Grants = { Models: '', Recipes: '', Workspaces: '', Phones: '' };
 
 /** Scope checkboxes and grant fields of one access. */
 function AccessFields({
@@ -56,7 +61,15 @@ function AccessFields({
       </fieldset>
       {resources.map((resource) => (
         <label key={resource}>
-          {t(resource === 'Models' ? 'accessModels' : resource === 'Recipes' ? 'accessRecipes' : 'accessWorkspaces')}
+          {t(
+            resource === 'Phones'
+              ? 'phoneNoun'
+              : resource === 'Models'
+                ? 'accessModels'
+                : resource === 'Recipes'
+                  ? 'accessRecipes'
+                  : 'accessWorkspaces',
+          )}
           <input
             value={grants[resource]}
             onChange={(event) => setGrants({ ...grants, [resource]: event.target.value })}
@@ -73,6 +86,7 @@ function accessOf(chosen: Scope[], grants: Grants): PrincipalAccess {
       Models: grantOf(grants.Models),
       Recipes: grantOf(grants.Recipes),
       Workspaces: grantOf(grants.Workspaces),
+      ...(grants.Phones.trim() ? { Phones: grantOf(grants.Phones) } : {}),
     },
   };
 }
@@ -81,6 +95,7 @@ function grantsOf(access: PrincipalAccess): Grants {
     Models: grantText(access.Grants.Models),
     Recipes: grantText(access.Grants.Recipes),
     Workspaces: grantText(access.Grants.Workspaces),
+    Phones: grantText(access.Grants.Phones),
   };
 }
 
@@ -101,11 +116,24 @@ function AccessView({ t, access }: { t: Translate; access: PrincipalAccess }) {
         </ul>
       </details>
       <dl>
+        {access.Rate && <RateSummary t={t} value={access.Rate} />}
         {resources.map((resource) => (
           <div key={resource}>
-            <dt>{t(resource === 'Models' ? 'modelsTitle' : resource === 'Recipes' ? 'recipe' : 'workspace')}</dt>
+            <dt>
+              {t(
+                resource === 'Phones'
+                  ? 'phoneNoun'
+                  : resource === 'Models'
+                    ? 'modelsTitle'
+                    : resource === 'Recipes'
+                      ? 'recipe'
+                      : 'workspace',
+              )}
+            </dt>
             <dd>
-              {access.Grants[resource].Kind === 'All' ? t('accessGrantAll') : grantText(access.Grants[resource]) || '—'}
+              {access.Grants[resource]?.Kind === 'All'
+                ? t('accessGrantAll')
+                : grantText(access.Grants[resource]) || '—'}
             </dd>
           </div>
         ))}
@@ -165,6 +193,7 @@ const lifetimes = [30, 90, 365] as const;
 
 /** Issues a key of a principal and shows it once. */
 function IssueKey({
+  models,
   t,
   busy,
   principal,
@@ -174,9 +203,12 @@ function IssueKey({
   t: Translate;
   busy: boolean;
   principal: PrincipalView;
+  models: string[] | null;
   issue: (key: { Name: string; Access: PrincipalAccess; ExpiresAt?: string }) => Promise<KeyIssued | undefined>;
   close: () => void;
 }) {
+  const [selected, setSelected] = useState<string[]>([]);
+  const [filter, setFilter] = useState('');
   const [issued, setIssued] = useState<KeyIssued | null>(null);
   const [name, setName] = useState('');
   const [days, setDays] = useState('');
@@ -188,9 +220,16 @@ function IssueKey({
       <Modal key="issued" title={t('keyIssued', { Name: issued.Key.Name })} close={close}>
         <p>{t('keyShownOnce')}</p>
         <Copied t={t} label="Key" text={issued.Secret} />
+        <Copied t={t} label={t('modelBaseUrl')} text={new URL('/Api/V3', window.location.origin).href} />
         <Copied t={t} label={t('compatBaseUrl')} text={new URL('/v1', window.location.origin).href} />
-        <p className="muted">{t('compatKeyGuide')}</p>
-        <Copied t={t} label={t('keySignIn')} text={`armillary --server ${location.origin} auth login`} />
+        {models ? (
+          <p className="muted">{t('modelKeyGuide')}</p>
+        ) : (
+          <>
+            <p className="muted">{t('compatKeyGuide')}</p>
+            <Copied t={t} label={t('keySignIn')} text={`armillary --server ${location.origin} auth login`} />
+          </>
+        )}
         <div className="actions">
           <button type="button" className="primary" onClick={close}>
             {t('dismiss')}
@@ -199,13 +238,14 @@ function IssueKey({
       </Modal>
     );
   return (
-    <Modal title={`${t('keyIssue')} · ${principal.Id}`} close={close}>
+    <Modal title={`${t(models ? 'modelKeyIssue' : 'keyIssue')} · ${principal.Id}`} close={close}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          if (models && !selected.length) return;
           void issue({
             Name: name.trim(),
-            Access: custom ? accessOf(chosen, grants) : principal.Access,
+            Access: models ? modelAccess(selected) : custom ? accessOf(chosen, grants) : principal.Access,
             ...(days && { ExpiresAt: new Date(Date.now() + Number(days) * 86_400_000).toISOString() }),
           }).then((result) => result && setIssued(result));
         }}
@@ -225,15 +265,60 @@ function IssueKey({
             ))}
           </Select>
         </label>
-        <label>
-          {t('accessTitle')}
-          <Select value={custom ? 'custom' : 'same'} onChange={(event) => setCustom(event.target.value === 'custom')}>
-            <option value="same">{t('keyAccessSame')}</option>
-            <option value="custom">{t('keyAccessCustom')}</option>
-          </Select>
-        </label>
-        {custom && <AccessFields t={t} chosen={chosen} setChosen={setChosen} grants={grants} setGrants={setGrants} />}
-        <Actions t={t} busy={busy} close={close} submit={t('keyIssue')} />
+        {models ? (
+          <>
+            <p className="muted">{t('modelKeyScope')}</p>
+            {models.length > 6 && (
+              <input
+                type="search"
+                placeholder={t('modelKeyFilter')}
+                aria-label={t('modelKeyFilter')}
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+            )}
+            <fieldset className="scopes model-grants">
+              <legend>{t('modelKeySelection', { Count: selected.length })}</legend>
+              {!models.length && <span>{t('modelKeyEmpty')}</span>}
+              {models
+                .filter((m) => m.toLowerCase().includes(filter.trim().toLowerCase()))
+                .map((m) => (
+                  <label key={m} className="check">
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(m)}
+                      onChange={(e) =>
+                        setSelected(e.target.checked ? [...selected, m] : selected.filter((v) => v !== m))
+                      }
+                    />
+                    <code>{m}</code>
+                  </label>
+                ))}
+            </fieldset>
+          </>
+        ) : (
+          <>
+            <label>
+              {t('accessTitle')}
+              <Select
+                value={custom ? 'custom' : 'same'}
+                onChange={(event) => setCustom(event.target.value === 'custom')}
+              >
+                <option value="same">{t('keyAccessSame')}</option>
+                <option value="custom">{t('keyAccessCustom')}</option>
+              </Select>
+            </label>
+            {custom && (
+              <AccessFields t={t} chosen={chosen} setChosen={setChosen} grants={grants} setGrants={setGrants} />
+            )}
+          </>
+        )}
+        <Actions
+          t={t}
+          busy={busy || (!!models && !selected.length)}
+          close={close}
+          submit={t(models ? 'modelKeyIssue' : 'keyIssue')}
+        />
       </form>
     </Modal>
   );
@@ -257,13 +342,14 @@ function PrincipalForm({
   const [name, setName] = useState(principal?.Name ?? '');
   const [chosen, setChosen] = useState<Scope[]>(principal?.Access.Scopes ?? []);
   const [grants, setGrants] = useState<Grants>(principal ? grantsOf(principal.Access) : noGrants);
+  const [rate, setRate] = useState(principal?.Access.Rate);
   const title = principal ? `${t('principalEdit')} · ${principal.Id}` : t('principalCreate');
   return (
     <Modal title={title} close={close}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          save(id.trim(), name.trim(), accessOf(chosen, grants));
+          save(id.trim(), name.trim(), { ...accessOf(chosen, grants), ...(rate ? { Rate: rate } : {}) });
         }}
       >
         {!principal && (
@@ -279,6 +365,8 @@ function PrincipalForm({
           </>
         )}
         <AccessFields t={t} chosen={chosen} setChosen={setChosen} grants={grants} setGrants={setGrants} />
+        <strong>{t('gatewayRateLimits')}</strong>
+        <RateFields t={t} value={rate} change={setRate} />
         <Actions t={t} busy={busy} close={close} submit={t(principal ? 'save' : 'principalCreate')} />
       </form>
     </Modal>
@@ -350,7 +438,8 @@ export function Access({ api, t, report }: { api: Api; t: Translate; report: (er
   const [list, setList] = useState<PrincipalView[]>([]);
   const [chosen, setChosen] = useState<PrincipalView | null>(null);
   const [keyList, setKeyList] = useState<KeyView[]>([]);
-  const [dialog, setDialog] = useState<'issue' | 'create' | 'edit' | null>(null);
+  const [models, setModels] = useState<string[] | null>(null);
+  const [dialog, setDialog] = useState<'models' | 'issue' | 'create' | 'edit' | null>(null);
   const [busy, setBusy] = useState(false);
   const mounted = useRef(true);
   const credential = identity?.Credential;
@@ -453,15 +542,31 @@ export function Access({ api, t, report }: { api: Api; t: Translate; report: (er
                 <div className="section-head">
                   <h2>{t('keysTitle')}</h2>
                   {canWrite && (
-                    <button
-                      className="primary"
-                      disabled={busy || chosen.Status !== 'Active'}
-                      onClick={() => setDialog('issue')}
-                    >
-                      {t('keyIssue')}
-                    </button>
+                    <div className="actions">
+                      <button
+                        className="primary"
+                        disabled={
+                          busy ||
+                          chosen.Status !== 'Active' ||
+                          !modelScopes.every((scope) => api.holds(scope) && chosen.Access.Scopes.includes(scope))
+                        }
+                        onClick={() =>
+                          void act(async () => {
+                            const ids = await grantableModels(api, chosen.Access);
+                            setModels(ids);
+                            setDialog('models');
+                          })
+                        }
+                      >
+                        {t('modelKeyIssue')}
+                      </button>
+                      <button disabled={busy || chosen.Status !== 'Active'} onClick={() => setDialog('issue')}>
+                        {t('keyIssue')}
+                      </button>
+                    </div>
                   )}
                 </div>
+                <Copied t={t} label={t('modelBaseUrl')} text={new URL('/Api/V3', window.location.origin).href} />
                 <Copied t={t} label={t('compatBaseUrl')} text={new URL('/v1', window.location.origin).href} />
                 {live.length ? (
                   <KeyTable
@@ -471,7 +576,7 @@ export function Access({ api, t, report }: { api: Api; t: Translate; report: (er
                     revoke={canWrite && !busy ? (key) => revoke(chosen, key) : undefined}
                   />
                 ) : (
-                  <p className="muted">{t('listEmpty')}</p>
+                  <Vacant icon="key" label={t('listEmpty')} />
                 )}
                 {!!ended.length && (
                   <details>
@@ -504,13 +609,17 @@ export function Access({ api, t, report }: { api: Api; t: Translate; report: (er
                   )}
                 </div>
                 <AccessView t={t} access={chosen.Access} />
+                {chosen.Access.Rate && api.holds('Gateway:Read') && supports(api, 'ModelGatewayManagement') && (
+                  <RateUsage key={chosen.Id} api={api} t={t} id={chosen.Id} report={report} />
+                )}
               </section>
             </div>
           )}
         </div>
       )}
-      {dialog === 'issue' && chosen && (
+      {(dialog === 'issue' || dialog === 'models') && chosen && (
         <IssueKey
+          models={dialog === 'models' ? models : null}
           t={t}
           busy={busy}
           principal={chosen}

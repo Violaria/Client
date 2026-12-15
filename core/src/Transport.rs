@@ -87,7 +87,32 @@ impl Client {
         Device: String,
         Key: &str,
     ) -> Result<Self> {
-        let Bound = Binding { Profile, Device };
+        Self::Member(
+            Binding {
+                Profile,
+                Device,
+                Sandbox: None,
+            },
+            Key,
+        )
+    }
+    /// A sandbox guest's client; `Opened` is the connection its pairing used.
+    pub(crate) fn Sandboxed(
+        Profile: ArmillaryProtocol::DeviceEndpointProfile,
+        Device: String,
+        Key: &str,
+        Opened: Option<crate::DeviceEndpoint::Connection>,
+    ) -> Result<Self> {
+        Self::Member(
+            Binding {
+                Profile,
+                Device,
+                Sandbox: Some(crate::DeviceEndpoint::Member::Ports::New(Opened)),
+            },
+            Key,
+        )
+    }
+    fn Member(Bound: Binding, Key: &str) -> Result<Self> {
         let Base = Address(&format!("https://{}", Bound.Authority()))?;
         let Client = reqwest::Client::builder().no_proxy().build().map_err(|_| {
             Failure::New("Connection.Client", "Cannot initialize device connection")

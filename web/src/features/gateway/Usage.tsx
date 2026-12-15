@@ -1,3 +1,6 @@
+import type { ServiceDirectory } from '@armillary/protocol';
+import { services } from '../configuration/services.ts';
+import { serviceOptions } from './serviceOptions.tsx';
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import type {
@@ -13,13 +16,15 @@ import type {
 } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
-import { reference, savedInstances, timestamp, word, states } from './usage.ts';
+import { reference, savedInstances, timestamp, word, states, spent, tensorUsage } from './usage.ts';
 import { send } from './client.ts';
+import { metricLabel } from './rates.ts';
 import { Icon, Menu } from '../../app/Menu.tsx';
 import { Segments } from '../inspector/parts.tsx';
 import { Select } from '../../app/Select.tsx';
 import type { Data } from '../configuration/editor.ts';
-import { instanceName, instanceText, newestInstances } from '../configuration/instanceName.ts';
+import { driverName, instanceText } from '../configuration/instanceName.ts';
+import { Vacant } from '../../app/Placeholder.tsx';
 
 type Props = { t: Translate };
 /** The saved instances, by which an instance reference is shown with its name and driver. */
@@ -124,7 +129,7 @@ const candidateStates = {
   Rejected: 'gatewayCandidateRejected',
 } as const satisfies Record<GatewayCandidateState, string>;
 
-const rejectionReasons = {
+export const rejectionReasons = {
   Disabled: 'gatewayRejectionDisabled',
   Unauthorized: 'gatewayRejectionUnauthorized',
   Capability: 'gatewayRejectionCapability',
@@ -169,7 +174,8 @@ function CandidateDecisions({ candidates, t }: { candidates: GatewayCandidateDec
 function Attempt({ item, t }: { item: GatewayAttemptView } & Props) {
   const { Attempt: a, Call: c, Accounting: accounting } = item,
     d = a.Decision,
-    target = d.Target;
+    target = d.Target,
+    tensor = tensorUsage(item, t);
   return (
     <details className="gateway-attempt">
       <summary>
@@ -180,7 +186,7 @@ function Attempt({ item, t }: { item: GatewayAttemptView } & Props) {
           title={word(t, a.State)}
         />
         <span className="usage-model">
-          <strong>{target.Model ?? target.Driver}</strong>
+          <strong>{target.Model ?? driverName(target.Driver)}</strong>
           <small>
             <InstanceRef value={target.Instance} t={t} />
           </small>
@@ -188,6 +194,8 @@ function Attempt({ item, t }: { item: GatewayAttemptView } & Props) {
         <span className="usage-consumer">{c.Consumer}</span>
         {a.ErrorCode ? (
           <code className="usage-fault">{a.ErrorCode}</code>
+        ) : tensor !== undefined ? (
+          <span className="usage-requests">{tensor}</span>
         ) : (
           <span>
             {a.Usage && `${compact.format(amount(item, 'Input'))} → ${compact.format(amount(item, 'Output'))}`}
@@ -212,7 +220,8 @@ function Attempt({ item, t }: { item: GatewayAttemptView } & Props) {
         <Row label={t('gatewayUsagePurpose')}>{c.Purpose}</Row>
         <Row label={t('gatewayUsageTarget')}>
           <code>
-            <InstanceRef value={target.Instance} t={t} /> / {target.Model ?? t('gatewayMissing')} / {target.Driver}
+            <InstanceRef value={target.Instance} t={t} /> / {target.Model ?? t('gatewayMissing')} /{' '}
+            {driverName(target.Driver)}
           </code>
         </Row>
         <Row label={t('gatewayUsageRoute')}>
@@ -244,23 +253,83 @@ function Attempt({ item, t }: { item: GatewayAttemptView } & Props) {
         </>
       )}
       <h4>{t('gatewayUsageCosts')}</h4>
-      {a.Costs?.length ? (
-        a.Costs.map((cost, i) => (
+      {item.Reestimate && (
+        <p>
+          {t('billingAdded')} · {timestamp(item.Reestimate.AtUnixMs, t)}
+        </p>
+      )}
+      {(item.Reestimate?.Costs ?? a.Costs)?.length ? (
+        (item.Reestimate?.Costs ?? a.Costs ?? []).map((cost, i) => (
           <div key={i}>
             <p>
               {cost.Amount ?? t('gatewayMissing')} {cost.Currency ?? t('gatewayMissing')} · {word(t, cost.Provenance)}
             </p>
-            <p>
-              {t('gatewayPrices')}: {cost.Prices.map((p) => reference(p, t)).join(', ') || t('gatewayMissing')}
-            </p>
-            {cost.Lines?.map((line, j) => (
-              <p key={j}>
-                <code>
-                  {reference(line.Price, t)} · {line.Metric}
-                </code>
-                : {line.Quantity} {line.Unit} → {line.Amount} {cost.Currency} ({line.Rounding}, {line.Precision})
+            {cost.Conversion && (
+              <div className="billing-conversion">
+                <span>
+                  {t('billingCurrency')} · {cost.Conversion.BillingAmount ?? t('billingGap')}{' '}
+                  {cost.Conversion.BillingCurrency}
+                </span>
+                <strong>
+                  {t('billingReport')} · {cost.Conversion.ReportingAmount ?? t('billingGap')}{' '}
+                  {cost.Conversion.ReportingCurrency}
+                </strong>
+                {cost.Conversion.Rates.map((r) => (
+                  <small key={r.From + '-' + r.To}>
+                    {r.From} → {r.To} · {r.Rate} · {r.Source} · v{r.Revision}
+                  </small>
+                ))}
+              </div>
+            )}
+            {cost.Lines?.length ? (
+              cost.Lines.map((line, j) => (
+                <div className="usage-charge" key={j}>
+                  <strong>{metricLabel(line.Metric, t)}</strong>
+                  <span>
+                    {line.Amount} {cost.Currency}
+                  </span>
+                  <small>
+                    {line.Quantity} {line.Unit}
+                    {line.Source && <> × {line.Source.PricePerUnit}</>} · {line.Rounding} ({line.Precision})
+                  </small>
+                  <small>
+                    {line.Source && (
+                      <>
+                        {t(
+                          line.Source.Kind === 'Book'
+                            ? 'gatewayPriceBook'
+                            : line.Source.Kind === 'Instance'
+                              ? 'instance'
+                              : 'bookProvider',
+                        )}{' '}
+                        ·{' '}
+                      </>
+                    )}
+                    {line.Source?.Kind !== 'Book' && (
+                      <>
+                        {line.Price.Id} · v{line.Price.Revision}
+                      </>
+                    )}
+                    {line.Source?.MatchedModel && (
+                      <>
+                        {line.Source.Kind !== 'Book' && ' · '}
+                        {line.Source.MatchedModel} · v{line.Source.BookRevision}
+                      </>
+                    )}
+                    {line.Source?.Multiplier && <> × {line.Source.Multiplier}</>}
+                    {line.Source?.When?.Schedule && <> · {line.Source.When.Schedule}</>}
+                    {line.Source?.When?.InputAtLeast !== undefined && <> · ≥ {line.Source.When.InputAtLeast}</>}
+                    {line.Source?.When?.ServiceTier && <> · {line.Source.When.ServiceTier}</>}
+                    {line.Source?.When?.CacheTtl && <> · {line.Source.When.CacheTtl}</>}
+                    {line.Source?.When?.Batch && <> · {t('bookBatch')}</>}
+                  </small>
+                </div>
+              ))
+            ) : (
+              <p>
+                {t('gatewayPrices')}: {cost.Prices.map((p) => reference(p, t)).join(', ') || t('gatewayMissing')}
               </p>
-            ))}
+            )}
             {!!cost.MissingMetrics?.length && (
               <p>
                 {t('gatewayUsageMissingMetrics')}: {cost.MissingMetrics.join(', ')}
@@ -271,23 +340,52 @@ function Attempt({ item, t }: { item: GatewayAttemptView } & Props) {
       ) : (
         <p>{t('gatewayMissing')}</p>
       )}
-      <h4>{t('gatewayUsagePrices')}</h4>
-      {a.PriceSnapshot?.length ? (
-        a.PriceSnapshot.map((p) => (
-          <p key={`${p.Id}@${p.Revision}`}>
-            <code>
-              {reference(p, t)} · <InstanceRef value={p.Instance} t={t} /> / {p.Model ?? '*'} · {p.Metric}
-            </code>
-            <br />
-            {p.PricePerUnit} {p.Currency} / {p.Unit}
-            <br />
-            {timestamp(p.EffectiveFromUnixMs, t)} →{' '}
-            {p.EffectiveUntilUnixMs === undefined ? '∞' : timestamp(p.EffectiveUntilUnixMs, t)}
-          </p>
-        ))
-      ) : (
-        <p>{t('gatewayMissing')}</p>
+      {item.Reestimate && (
+        <p>
+          {t('billingOriginal')} · {a.Costs?.map((c) => word(t, c.Provenance)).join(', ') || t('gatewayMissing')}
+        </p>
       )}
+      <h4>{t('gatewayUsagePrices')}</h4>
+      {a.PricePlan?.Book && (
+        <p>
+          {t('gatewayPriceBook')} · {driverName(a.PricePlan.Book.Provider)} / {a.PricePlan.Book.Models[0]?.Model} · v
+          {a.PricePlan.Book.Revision}
+        </p>
+      )}
+      {(a.PricePlan?.RequestedTier || a.Usage?.ReportedTier) && (
+        <p>
+          {t('bookTier')} · {[a.PricePlan?.RequestedTier, a.Usage?.ReportedTier].filter(Boolean).join(' → ')}
+        </p>
+      )}
+      {a.PricePlan?.Batch && <p>{t('bookBatch')}</p>}
+      {a.PriceSnapshot?.length
+        ? a.PriceSnapshot.map((p) => (
+            <p key={`${p.Id}@${p.Revision}`}>
+              <code>
+                {reference(p, t)} · v{p.Revision} ·{' '}
+                {p.Instance ? <InstanceRef value={p.Instance} t={t} /> : driverName(p.Provider ?? '')} /{' '}
+                {p.Model ?? p.ModelPattern ?? '*'} · {metricLabel(p.Metric, t)}
+              </code>
+              <br />
+              {p.Multiplier ? (
+                <>
+                  {t('gatewayPriceBook')} × {p.Multiplier}
+                </>
+              ) : (
+                <>
+                  {p.PricePerUnit} {p.Currency} / {p.Unit}
+                </>
+              )}
+              {(p.EffectiveFromUnixMs > 0 || p.EffectiveUntilUnixMs !== undefined) && (
+                <>
+                  <br />
+                  {timestamp(p.EffectiveFromUnixMs, t)} →{' '}
+                  {p.EffectiveUntilUnixMs === undefined ? '∞' : timestamp(p.EffectiveUntilUnixMs, t)}
+                </>
+              )}
+            </p>
+          ))
+        : !a.PricePlan?.Book && <p>{t('gatewayMissing')}</p>}
       <h4>{t('gatewayUsageReservations')}</h4>
       <Reservations items={a.Reservations} t={t} />
       <h4>{t('gatewayUsageUnresolved')}</h4>
@@ -343,15 +441,6 @@ const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFracti
 const failed = (item: GatewayAttemptView) => !!item.Attempt.ErrorCode || item.Attempt.State === 'Uncertain';
 const amount = (item: GatewayAttemptView, metric: string) =>
   Number(item.Attempt.Usage?.Quantities.find((entry) => entry.Metric === metric)?.Quantity ?? 0);
-const spent = (items: readonly GatewayAttemptView[]) => {
-  const totals = new Map<string, number>();
-  for (const item of items)
-    for (const cost of item.Attempt.Costs ?? [])
-      if (cost.Amount && cost.Currency)
-        totals.set(cost.Currency, (totals.get(cost.Currency) ?? 0) + Number(cost.Amount));
-  return [...totals].map(([currency, total]) => `${total.toFixed(total < 1 ? 4 : 2)} ${currency}`).join(' + ');
-};
-
 /** The calls of a window over time, with those that failed on top. */
 function Columns({ t, items, from, span }: { items: readonly GatewayAttemptView[]; from: number; span: Span } & Props) {
   const { length, columns } = spans[span];
@@ -385,6 +474,7 @@ export function Usage({ api, t, report }: { api: Api; report: (error: unknown) =
   const [state, setState] = useState<GatewayAttemptState | ''>('');
   const [consumer, setConsumer] = useState('');
   const [call, setCall] = useState('');
+  const [directory, setDirectory] = useState<ServiceDirectory>();
   const [instances, setInstances] = useState<Data[]>([]);
   const [read, setRead] = useState<{ items: GatewayAttemptView[]; from: number; span: Span; partial: boolean }>();
   const [shown, setShown] = useState(LISTED);
@@ -393,6 +483,10 @@ export function Usage({ api, t, report }: { api: Api; report: (error: unknown) =
   const [round, setRound] = useState(0);
   useEffect(() => {
     let live = true;
+    services(api).then(
+      (value) => live && setDirectory(value),
+      () => live && setDirectory(undefined),
+    );
     savedInstances(api).then(
       (items) => live && setInstances(items),
       () => undefined,
@@ -467,14 +561,7 @@ export function Usage({ api, t, report }: { api: Api; report: (error: unknown) =
           />
           <Select aria-label={t('instance')} value={instance} onChange={(event) => setInstance(event.target.value)}>
             <option value="">{t('instancesAll')}</option>
-            {[...newestInstances(instances).values()]
-              .map((item) => ({ id: String(item.Id), ...instanceName(item) }))
-              .toSorted((x, y) => x.label.localeCompare(y.label) || (x.badge ?? '').localeCompare(y.badge ?? ''))
-              .map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.badge ? `${item.label} · ${item.badge}` : item.label}
-                </option>
-              ))}
+            {serviceOptions(directory, t)}
           </Select>
           <Select
             aria-label={t('gatewayUsageState')}
@@ -547,7 +634,7 @@ export function Usage({ api, t, report }: { api: Api; report: (error: unknown) =
               </div>
               <div>
                 <dt>{t('gatewayUsageCost')}</dt>
-                <dd>{spent(items) || '—'}</dd>
+                <dd>{spent(items, t) || '—'}</dd>
               </div>
             </dl>
             <Columns t={t} items={items} from={read.from} span={read.span} />
@@ -558,14 +645,14 @@ export function Usage({ api, t, report }: { api: Api; report: (error: unknown) =
                   return (
                     <div key={list[0]!.Sequence}>
                       <span className="usage-model">
-                        <strong>{target.Model ?? target.Driver}</strong>
+                        <strong>{target.Model ?? driverName(target.Driver)}</strong>
                         <small>
                           <InstanceRef value={target.Instance} t={t} />
                         </small>
                       </span>
                       <progress max={rows[0]!.length} value={list.length} aria-hidden="true" />
                       <span>{compact.format(list.length)}</span>
-                      <span className="usage-cost">{spent(list)}</span>
+                      <span className="usage-cost">{spent(list, t)}</span>
                     </div>
                   );
                 })}
@@ -580,7 +667,7 @@ export function Usage({ api, t, report }: { api: Api; report: (error: unknown) =
               {items.slice(0, shown).map((item) => (
                 <Attempt key={item.Sequence} item={item} t={t} />
               ))}
-              {!items.length && <p className="muted">{t('gatewayUsageEmpty')}</p>}
+              {!items.length && <Vacant icon="gauge" label={t('gatewayUsageEmpty')} />}
               {items.length > shown && (
                 <button type="button" className="quiet" onClick={() => setShown(shown + LISTED)}>
                   {t('inspectMore')}

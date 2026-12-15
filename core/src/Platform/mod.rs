@@ -132,3 +132,8 @@ pub async fn StatusLine(Command: &str, Input: &str) -> io::Result<String> {
         None => String::new(),
     })
 }
+
+/// Remove only the Windows extended path marker from display text.
+pub(crate) fn DisplayPath(Path: &str) -> &str {
+    Path.strip_prefix(r"\\?\").unwrap_or(Path)
+}

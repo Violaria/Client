@@ -17,10 +17,17 @@ export function RecipeDevices({ context }: { context: Context }) {
   const limited = Array.isArray(value);
   const grants: RecipeDeviceGrant[] = limited
     ? value.filter(object).map((grant) => ({
+        ...(Array.isArray(grant.Phones) ? { Phones: grant.Phones as RecipeDeviceGrant['Phones'] } : {}),
         Device: String(grant.Device),
         Abilities: Array.isArray(grant.Abilities) ? (grant.Abilities as DeviceAbility[]) : [],
       }))
     : [];
+  if (grants.some((g) => g.Phones))
+    return (
+      <p>
+        {t('phoneConvertNote')} · {t('phoneConvert')}
+      </p>
+    );
   const known = context.catalog.devices ?? [];
   const write = (next: RecipeDeviceGrant[]) => context.set(['Devices'], next);
   const find = (device: string) => grants.find((grant) => grant.Device === device);

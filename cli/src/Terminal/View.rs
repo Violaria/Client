@@ -219,9 +219,11 @@ pub(crate) fn Draw(Frame: &mut Frame, App: &mut App) {
     // The choice under the cursor is shown before it is taken.
     let Kept = App.Depth;
     if let Dialog::ColorMode(Index) = App.Dialog {
-        App.Depth = super::Preferences::ColorModes[Index]
-            .1
-            .unwrap_or_else(crate::Present::Depth::Detected);
+        App.Depth = match super::Preferences::ColorModes[Index].1 {
+            Some(Explicit) => Explicit,
+            // Automatic colour mode follows terminal detection.
+            None => crate::Present::Depth::Detected(),
+        };
     }
     super::Style::WithPalette(Theme.Palette(App.Depth), || DrawWorkbench(Frame, App));
     App.Depth = Kept;
@@ -519,6 +521,11 @@ fn Content(App: &App, Limit: usize) -> (String, String, Result<Body>) {
                 Ok(Body),
             )
         }
+        Dialog::Phones(Panel) => (
+            Locale.T(M::HandoffTitle),
+            Keys(M::HandoffKeys),
+            Ok(Body::Plain(&Panel.Text(Locale))),
+        ),
         Dialog::Sessions => (
             Locale.T(M::Sessions),
             Keys(M::TuiSessionKeys),
@@ -593,15 +600,15 @@ fn Content(App: &App, Limit: usize) -> (String, String, Result<Body>) {
         Dialog::Context => (
             Locale.T(M::TuiContextUsage),
             Scrolls,
-            crate::Context::Format(
-                App.Snapshot()
-                    .map_or(&serde_json::Value::Null, |S| &S["ContextMeasurement"]),
+            crate::Context::Details(
+                match App.Snapshot() {
+                    Some(Explicit) => Explicit,
+                    // A view may render before the first snapshot arrives.
+                    None => &serde_json::Value::Null,
+                },
                 Locale,
             )
-            .map(|Text| match Text {
-                Some(Detail) => Body::Plain(&Detail),
-                None => Body::Plain(&Locale.T(M::TuiContextEmpty)),
-            }),
+            .map(|Text| Body::Plain(&Text)),
         ),
         Dialog::Page => match &App.Page {
             Some(Page) => {
@@ -769,6 +776,9 @@ fn Dialog(Frame: &mut Frame, App: &mut App, Area: Rect) {
         return super::TerminalView::Draw(Frame, App, Rect);
     }
     let Most = DialogBox(Area, (usize::MAX / 2, 0)).width.saturating_sub(4) as usize;
+    if let Dialog::Phones(Panel) = &mut App.Dialog {
+        Panel.Expire();
+    }
     let (Title, Keys, Body) = Content(App, Most);
     // A view that cannot be presented shows the fault that prevents it.
     let Body = match Body {
@@ -1089,8 +1099,7 @@ fn SettingsDialog(App: &App, Limit: usize) -> (String, String, Result<Body>) {
     let Column = Rows
         .iter()
         .map(|(Label, _)| Present::Width(&[Plain(Label)]))
-        .max()
-        .unwrap_or_default();
+        .fold(0, usize::max);
     for (Index, (Label, Value)) in Rows.iter().enumerate() {
         let Chosen = Index == App.Selected;
         let Padding = Column - Present::Width(&[Plain(Label)]) + 2;

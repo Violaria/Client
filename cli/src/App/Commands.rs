@@ -41,6 +41,8 @@ pub struct Parameter {
     pub Requires: &'static [&'static str],
     /// The parameter is required unless this one is present.
     pub Unless: Option<&'static str>,
+    /// The parameter is taken only with at least one of these.
+    pub Needs: &'static [&'static str],
 }
 const fn Parameter(Name: &'static str, Form: Form, Label: Label) -> Parameter {
     Parameter {
@@ -53,6 +55,7 @@ const fn Parameter(Name: &'static str, Form: Form, Label: Label) -> Parameter {
         Conflicts: &[],
         Requires: &[],
         Unless: None,
+        Needs: &[],
     }
 }
 const fn Positional(Name: &'static str, Label: Label) -> Parameter {
@@ -102,6 +105,10 @@ impl Parameter {
     }
     const fn Unless(mut self, Name: &'static str) -> Self {
         self.Unless = Some(Name);
+        self
+    }
+    const fn Needs(mut self, Names: &'static [&'static str]) -> Self {
+        self.Needs = Names;
         self
     }
 }
@@ -177,6 +184,20 @@ pub enum DeviceOperation {
     Verify,
     Join,
     Revoke,
+    AddPhone,
+    RemovePhone,
+    PhoneList,
+    PhoneGet,
+    PhoneClaim,
+    PhoneRetire,
+    PhoneRebind,
+    PhoneControl,
+    PhoneServe,
+    PhoneReview,
+    PhoneReconcile,
+    PausePhone,
+    TakeoverPhone,
+    ReturnPhone,
     AddProgram,
     RemoveProgram,
     Programs,
@@ -194,6 +215,9 @@ pub enum DeviceOperation {
     List,
     Rename,
     Forget,
+    Mount,
+    Unmount,
+    Mounts,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum IdentityOperation {
@@ -523,8 +547,18 @@ pub const NounTable: &[Noun] = &[
         Group: Group::Access,
     },
     Noun {
+        Name: "Phone",
+        Label: || M::PhoneNoun,
+        Group: Group::Client,
+    },
+    Noun {
         Name: "Device",
         Label: || M::DeviceNoun,
+        Group: Group::Client,
+    },
+    Noun {
+        Name: "Sandbox",
+        Label: || M::SandboxTitle,
         Group: Group::Client,
     },
     Noun {
@@ -607,6 +641,7 @@ const NameOption: Parameter = Option("Name", || M::DisplayName).Required();
 const Scope: Parameter = Repeated("Scope", || M::AccessScope).Name(ArmillaryProtocol::Scopes);
 const ModelsGrant: Parameter = Option("Models", || M::AccessModels);
 const RecipesGrant: Parameter = Option("Recipes", || M::AccessRecipes);
+const PhonesGrant: Parameter = Option("Phones", || M::PhoneNoun);
 const WorkspacesGrant: Parameter = Option("Workspaces", || M::AccessWorkspaces);
 const Control: Parameter = Repeated("Control", || M::ControlValue);
 const CallModel: Parameter = Positional("Model", || M::ModelId).Required();
@@ -792,6 +827,7 @@ pub const Commands: &[CommandSpec] = &[
             ModelsGrant,
             RecipesGrant,
             WorkspacesGrant,
+            PhonesGrant,
         ],
         ClientApi,
     ),
@@ -799,7 +835,14 @@ pub const Commands: &[CommandSpec] = &[
         "Principal",
         "Access",
         || M::PrincipalAccessSet,
-        &[Principal, Scope, ModelsGrant, RecipesGrant, WorkspacesGrant],
+        &[
+            Principal,
+            Scope,
+            ModelsGrant,
+            RecipesGrant,
+            WorkspacesGrant,
+            PhonesGrant,
+        ],
         ClientApi,
     ),
     Command(
@@ -830,6 +873,7 @@ pub const Commands: &[CommandSpec] = &[
             ModelsGrant,
             RecipesGrant,
             WorkspacesGrant,
+            PhonesGrant,
         ],
         ClientApi,
     ),
@@ -1170,6 +1214,7 @@ pub const Commands: &[CommandSpec] = &[
             Flag("ReadOnly", || M::PermissionRuleReadOnly),
             Option("Path", || M::PermissionRulePath),
             Option("Device", || M::PermissionRuleDevice),
+            Repeated("Recipient", || M::PermissionRuleRecipient),
         ],
         Operation::Module(Module::Permission),
     ),
@@ -2181,6 +2226,64 @@ pub const Commands: &[CommandSpec] = &[
         Operation::Session(SessionOperation::TerminalOpen),
     ),
     Command(
+        "Phone",
+        "List",
+        || M::PhoneNoun,
+        &[],
+        Operation::Device(DeviceOperation::PhoneList),
+    ),
+    Command(
+        "Phone",
+        "Get",
+        || M::HandoffId,
+        &[Positional("PhoneId", || M::HandoffId).Required()],
+        Operation::Device(DeviceOperation::PhoneGet),
+    ),
+    Command(
+        "Phone",
+        "Claim",
+        || M::PhoneClaim,
+        &[
+            Positional("Token", || M::PhoneToken).Required(),
+            Positional("RequestId", || M::PhoneRequest).Required(),
+        ],
+        Operation::Device(DeviceOperation::PhoneClaim),
+    ),
+    Command(
+        "Phone",
+        "Rebind",
+        || M::PhoneRebind,
+        &[
+            Positional("PhoneId", || M::HandoffId).Required(),
+            Positional("Revision", || M::PhoneRevision).Required(),
+            Positional("Token", || M::PhoneToken).Required(),
+            Positional("RequestId", || M::PhoneRequest).Required(),
+        ],
+        Operation::Device(DeviceOperation::PhoneRebind),
+    ),
+    Command(
+        "Phone",
+        "Retire",
+        || M::PhoneRetire,
+        &[
+            Positional("PhoneId", || M::HandoffId).Required(),
+            Positional("Revision", || M::PhoneRevision).Required(),
+            Positional("RequestId", || M::PhoneRequest).Required(),
+        ],
+        Operation::Device(DeviceOperation::PhoneRetire),
+    ),
+    Command(
+        "Phone",
+        "Control",
+        || M::HandoffTitle,
+        &[
+            Positional("PhoneId", || M::HandoffId).Required(),
+            Positional("Operation", || M::HandoffAction).Required(),
+            Positional("Version", || M::HandoffVersion),
+        ],
+        Operation::Device(DeviceOperation::PhoneControl),
+    ),
+    Command(
         "Device",
         "Connect",
         || M::DeviceConnect,
@@ -2189,7 +2292,10 @@ pub const Commands: &[CommandSpec] = &[
             Option("FromEndpoint", || M::DeviceFromEndpoint)
                 .Requires(&["Endpoint", "TrustFile"])
                 .Conflicts(&["Background"]),
-            Option("TrustFile", || M::DeviceTrustFile).Requires(&["FromEndpoint"]),
+            Flag("Sandbox", || M::DeviceConnectSandbox)
+                .Requires(&["Endpoint", "TrustFile"])
+                .Conflicts(&["Background", "FromEndpoint"]),
+            Option("TrustFile", || M::DeviceTrustFile).Needs(&["FromEndpoint", "Sandbox"]),
             Option("Endpoint", || M::DeviceEndpoint),
         ],
         Operation::Device(DeviceOperation::Connect),
@@ -2233,21 +2339,22 @@ pub const Commands: &[CommandSpec] = &[
         Operation::Device(DeviceOperation::List),
     ),
     Command(
-        "Device",
-        "Sandboxes",
+        "Sandbox",
+        "List",
         || M::DeviceSandboxes,
         &[],
         Operation::Device(DeviceOperation::Sandboxes),
     ),
     Command(
-        "Device",
         "Sandbox",
+        "Manage",
         || M::SandboxControlHelp,
         &[
             Positional("Action", || M::SandboxVerb).Required(),
             Positional("Sandbox", || M::SandboxTarget),
             Option("Generation", || M::SandboxExpected),
             Option("Operation", || M::SandboxOperationId),
+            Option("Recipe", || M::SandboxRecipe),
         ],
         Operation::Device(DeviceOperation::Sandbox),
     ),
@@ -2313,6 +2420,71 @@ pub const Commands: &[CommandSpec] = &[
         Operation::Device(DeviceOperation::Revoke),
     ),
     Command(
+        "Phone",
+        "Add",
+        || M::DeviceAddPhone,
+        &[Positional("Path", || M::DevicePhoneFile).Required()],
+        Operation::Device(DeviceOperation::AddPhone),
+    ),
+    Command(
+        "Phone",
+        "Remove",
+        || M::DeviceRemovePhone,
+        &[Positional("Name", || M::DevicePhoneName).Required()],
+        Operation::Device(DeviceOperation::RemovePhone),
+    ),
+    Command(
+        "Phone",
+        "Review",
+        || M::PhoneReviewPending,
+        &[Positional("Name", || M::DevicePhoneName).Required()],
+        Operation::Device(DeviceOperation::PhoneReview),
+    ),
+    Command(
+        "Phone",
+        "Reconcile",
+        || M::PhoneReconcile,
+        &[
+            Positional("Name", || M::DevicePhoneName).Required(),
+            Positional("CallId", || M::PhonePendingId).Required(),
+            Positional("Outcome", || M::PhoneDecision)
+                .Required()
+                .Choice(&["Applied", "NotApplied"]),
+        ],
+        Operation::Device(DeviceOperation::PhoneReconcile),
+    ),
+    Command(
+        "Phone",
+        "Serve",
+        || M::PhoneServe,
+        &[
+            Positional("Node", || M::PhoneNodeId).Required(),
+            Positional("Socket", || M::PhoneSocket).Required(),
+        ],
+        Operation::Device(DeviceOperation::PhoneServe),
+    ),
+    Command(
+        "Phone",
+        "Pause",
+        || M::DevicePausePhone,
+        &[Positional("Name", || M::DevicePhoneName).Required()],
+        Operation::Device(DeviceOperation::PausePhone),
+    ),
+    Command(
+        "Phone",
+        "Takeover",
+        || M::DeviceTakeoverPhone,
+        &[Positional("Name", || M::DevicePhoneName).Required()],
+        Operation::Device(DeviceOperation::TakeoverPhone),
+    ),
+    Command(
+        "Phone",
+        "Return",
+        || M::DeviceReturnPhone,
+        &[Positional("Name", || M::DevicePhoneName).Required()],
+        Operation::Device(DeviceOperation::ReturnPhone),
+    ),
+    Command(
         "Device",
         "AddProgram",
         || M::DeviceAddProgram,
@@ -2328,6 +2500,31 @@ pub const Commands: &[CommandSpec] = &[
         || M::DeviceRemoveProgram,
         &[Positional("Name", || M::DeviceProgramName).Required()],
         Operation::Device(DeviceOperation::RemoveProgram),
+    ),
+    Command(
+        "Device",
+        "Mount",
+        || M::DeviceMount,
+        &[
+            Positional("Path", || M::DeviceMountPath),
+            Flag("ReadOnly", || M::DeviceMountReadOnly),
+            Option("Name", || M::DeviceMountName),
+        ],
+        Operation::Device(DeviceOperation::Mount),
+    ),
+    Command(
+        "Device",
+        "Unmount",
+        || M::DeviceUnmount,
+        &[Positional("Path", || M::DeviceMountPath)],
+        Operation::Device(DeviceOperation::Unmount),
+    ),
+    Command(
+        "Device",
+        "Mounts",
+        || M::DeviceMounts,
+        &[],
+        Operation::Device(DeviceOperation::Mounts),
     ),
     Command(
         "Device",

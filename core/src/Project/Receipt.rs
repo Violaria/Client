@@ -81,13 +81,11 @@ impl Receipt {
             }
             Some("Failed") => {
                 // Earlier failures only saved the status.
-                let Message = match Old["Error"].as_str() {
-                    Some(Message) => Message,
-                    None => "Project effect failed",
-                };
-                Ok(Attempt::Completed(Err(io::Error::other(
-                    Message.to_owned(),
-                ))))
+                let Failure = Old["Error"].as_str().map_or_else(
+                    || io::Error::other("Project effect failed"),
+                    |Message| io::Error::other(Message.to_owned()),
+                );
+                Ok(Attempt::Completed(Err(Failure)))
             }
             _ => Ok(Unknown()),
         }

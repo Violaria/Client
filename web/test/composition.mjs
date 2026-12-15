@@ -179,3 +179,38 @@ test('the route the recipe names stands apart from the routes a Session may swit
   assert.deepEqual(map.body.alternatives, [{ route: 'Other', missing: true }]);
   assert.equal(map.body.binding, 'Esmeralda');
 });
+
+test('a draft child follows the current parent and exclusions while listed definitions stay fixed', () => {
+  const parent = {
+    Agents: { Bindings: { helper: { Id: 'reader' } } },
+    Permissions: {
+      AllowedTools: ['Grep', 'Read', 'MainOnly', 'AgentStart'],
+      NativeTools: [{ Tool: 'search', Driver: 'one' }],
+    },
+    SkillBindings: { manual: { Id: 'guide' } },
+  };
+  const reader = { Id: 'reader', Revision: 1, Tools: [], Delegates: [], InheritTools: { Exclude: ['Grep', 'search'] } };
+  const resources = {
+    ...configs,
+    Agents: [reader],
+    ToolDefinitions: parent.Permissions.AllowedTools.map((Name) => ({
+      Name,
+      Attributes: { Scope: Name === 'MainOnly' ? 'Main' : 'Both' },
+    })),
+  };
+  const arm = () => compose(parent, resources).arms.find((a) => a.key === 'agent:helper');
+  assert.deepEqual(
+    arm().tools.flatMap((g) => g.names),
+    ['Read'],
+  );
+  assert.deepEqual(arm().skills, ['manual']);
+  assert.deepEqual(arm().providerTools, []);
+  parent.Permissions.AllowedTools = ['Grep'];
+  assert.deepEqual(arm().tools, []);
+  delete reader.InheritTools;
+  reader.Tools = ['Grep'];
+  assert.deepEqual(
+    arm().tools.flatMap((g) => g.names),
+    ['Grep'],
+  );
+});

@@ -1725,7 +1725,11 @@ pub fn BandEntry(Colour: Colour) -> Option<u8> {
 }
 /// The entry of the 256-colour palette for a colour of the sky clock or of its stage.
 pub fn Entry(Colour: Colour) -> u8 {
-    AccentEntry(Colour).unwrap_or_else(|| crate::Canvas::Entry(Colour))
+    match AccentEntry(Colour) {
+        Some(Explicit) => Explicit,
+        // Non-accent colours use the scene palette.
+        None => crate::Canvas::Entry(Colour),
+    }
 }
 
 /// Indexed stage inks retain their own colours over the quiet sky.

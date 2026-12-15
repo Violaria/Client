@@ -1,22 +1,20 @@
 import { useEffect, useMemo, useReducer, useRef, useState, useCallback } from 'react';
 import { Api, supports } from '../../api.ts';
-import type { Feature } from '../../api.ts';
 import { route } from '../../routes.ts';
-import { list, send, type Page } from '../gateway/client.ts';
 import type { MessageArgs } from '../../messages.ts';
 import { digest } from '../../digest.ts';
 import { candidateBase, messageCandidate, trialJob, workflowTrialPreview } from './workflowCandidate.ts';
 import { Failure, conflicted, validate, validateSnapshot } from '../../protocol.ts';
 import { configTypes } from '../../configSchemas.ts';
 import { capabilities } from '../research/client.ts';
-import { devices as listDevices } from '../folders/folders.ts';
 import { Drafts, Editors, draftKey, revisionIdentity, object, parse, materialize, savedBody } from './editor.ts';
 import type { Kind, Data, Path, Buffer, Draft, Position } from './editor.ts';
 import { base, initialConfig, configurationIssues } from './schema.ts';
 import type { Catalog } from './schema.ts';
-import { ConfigurationKinds, ProtocolHeaders } from '@armillary/protocol';
-import type { ConfigDeletion, DriverCatalog, WorkflowNodeList, WorkflowCheckResult } from '@armillary/protocol';
-export const kinds: readonly Kind[] = ConfigurationKinds.map(([kind]) => kind);
+import { ProtocolHeaders } from '@armillary/protocol';
+import type { ConfigDeletion, WorkflowCheckResult } from '@armillary/protocol';
+import { kinds, loadCatalog } from './catalog.ts';
+export { kinds };
 export const kindLabels = {
   ResearchScopes: 'researchScopes',
   SearchInstances: 'researchInstances',
@@ -33,16 +31,10 @@ export const kindLabels = {
   Capabilities: 'capability',
   CapabilityBindings: 'capabilityBinding',
   Hooks: 'hookTitle',
+  GlobalSettings: 'layerGlobal',
+  UserSettings: 'layerUser',
+  WorkspaceSettings: 'layerWorkspace',
 } as const satisfies Record<Kind, keyof MessageArgs>;
-// A kind the Host serves only with a feature. Without it the kind lists as empty.
-const kindFeatures: Partial<Record<Kind, Feature>> = {
-  RecipeFamilies: 'NamedRecipeBranches',
-  ResearchScopes: 'ResearchProviders',
-  SearchInstances: 'ResearchProviders',
-  SearchRecipes: 'ResearchProviders',
-  MemoryArchives: 'SourceBackedMemory',
-  Hooks: 'AgentHooks',
-};
 export function useConfiguration(
   api: Api,
   editors: Editors,
@@ -56,7 +48,7 @@ export function useConfiguration(
     // The ID whose draft was refused because a newer revision was published.
     [conflict, setConflict] = useState<string | null>(null);
   const mounted = useRef(true),
-    sequence = useRef(0);
+    reading = useRef<AbortController | null>(null);
   const editorScope = api.identity
     ? JSON.stringify([api.hostId, api.identity.Principal.Id, digest(api.identity.Access)])
     : api.hostId;
@@ -84,50 +76,23 @@ export function useConfiguration(
     if (initialized.error) report(initialized.error);
     return () => {
       mounted.current = false;
-      sequence.current++;
+      reading.current?.abort();
     };
   }, [initialized, report]);
   const load = useCallback(async () => {
-    const request = ++sequence.current;
-    const [drivers, nodes, research, devices, ...lists] = await Promise.all([
-      api.request(route('ListDrivers')),
-      supports(api, 'WorkflowComposition') ? api.request(route('ListWorkflowNodes')) : { items: [] },
-      supports(api, 'ResearchProviders') ? capabilities(api) : null,
-      listDevices(api).catch(() => []),
-      ...kinds.map((kind) => {
-        const feature = kindFeatures[kind];
-        return feature && !supports(api, feature) ? [] : api.request(route('ListConfig', { Kind: kind }));
-      }),
-    ]);
-    validate('DriverCatalog', drivers);
-    validate('WorkflowNodeList', nodes);
-    const configs = Object.fromEntries(
-      kinds.map((kind, i) => {
-        const list = lists[i];
-        if (!Array.isArray(list)) throw new Failure('Protocol.Invalid', 'Invalid configuration list');
-        list.forEach((v) => validate(configTypes[kind], v));
-        return [kind, list];
-      }),
-    ) as Catalog['configs'];
-    // Gateway routes, for the recipe's primary model.
-    const routes: Data[] = [];
-    let after: string | undefined;
-    do {
-      const page = await send<Page>(api, list('Routes', after));
-      routes.push(...page.Items.map((item) => item.Value as unknown as Data));
-      after = page.NextId;
-    } while (after);
-    if (mounted.current && sequence.current === request)
-      setCatalog({
-        promptLanguageVariants: supports(api, 'PromptLanguageVariants'),
-        drivers: (drivers as DriverCatalog).Items,
-        nodes: (nodes as WorkflowNodeList).Items,
-        configs,
-        research,
-        routes,
-        devices,
-      });
-  }, [api]);
+    if (!mounted.current) return;
+    reading.current?.abort();
+    const controller = new AbortController();
+    reading.current = controller;
+    try {
+      const loaded = await loadCatalog(api, kindOverride === 'Instances', controller.signal);
+      if (!controller.signal.aborted) setCatalog(loaded);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      controller.abort();
+      throw error;
+    }
+  }, [api, kindOverride]);
   useEffect(() => {
     void load().catch(report);
   }, [load, report]);
@@ -211,6 +176,10 @@ export function useConfiguration(
     parseError,
     errors,
     catalog,
+    refreshCatalog: async () => {
+      await load();
+      await changed();
+    },
     /** Publishes a configuration made outside the drafts, as the revision after `expected`, then reloads the lists. */
     publishNew: async (kind: Kind, body: Data, expected = 0) => {
       const result = await api.request(route('PublishConfig', { Kind: kind }), body, {
@@ -238,9 +207,9 @@ export function useConfiguration(
     },
     refreshResearch: async () => {
       if (!catalog) return load();
-      const version = sequence.current;
+      const version = reading.current;
       const research = await capabilities(api);
-      if (mounted.current && sequence.current === version) setCatalog((current) => current && { ...current, research });
+      if (mounted.current && reading.current === version) setCatalog((current) => current && { ...current, research });
     },
     busy: publisher?.busy ?? false,
     notice,

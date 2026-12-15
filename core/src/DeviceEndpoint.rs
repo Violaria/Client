@@ -151,7 +151,9 @@ impl Connection {
             .await
             .map_err(|_| Failure::Hello)?;
         let Task = Driver(tokio::spawn(async move {
-            let _ = Connection.with_upgrades().await;
+            if Connection.with_upgrades().await.is_err() {
+                crate::Diagnostic(format_args!("Device transport failed"));
+            }
         }));
         let mut Random = [0u8; 32];
         SystemRandom::new()
@@ -238,6 +240,8 @@ impl Connection {
                 .map_err(|_| Failure::Profile)?,
             header::HeaderValue::from_static(CurrentProtocolVersion),
         );
+        // A shared connection is ready again once the previous reply is read.
+        self.Http.ready().await.map_err(|_| Failure::Disconnected)?;
         let Response = self
             .Http
             .send_request(Request)

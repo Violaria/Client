@@ -50,7 +50,7 @@ impl StageLimits {
     }
 }
 
-pub const StageElementNames: [&'static str; 29] = [
+pub const StageElementNames: [&str; 29] = [
     "Tree",
     "Owl",
     "Rabbit",
@@ -81,7 +81,7 @@ pub const StageElementNames: [&'static str; 29] = [
     "EasterRabbit",
     "Clown",
 ];
-pub const RetiredStageElements: [&'static str; 3] = ["Pianist", "Painter", "Astronaut"];
+pub const RetiredStageElements: [&str; 3] = ["Pianist", "Painter", "Astronaut"];
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct McpIdentitySettings {

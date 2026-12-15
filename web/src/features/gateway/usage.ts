@@ -1,4 +1,5 @@
-import type { GatewayUsagePage, GatewayUsageQuery, GatewayAttemptState } from '@armillary/protocol';
+import { accumulate, formatted, type Totals } from './billing.ts';
+import type { GatewayAttemptView, GatewayUsagePage, GatewayUsageQuery, GatewayAttemptState } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { formatDate, type Translate } from '../../l10n.ts';
 import { Failure } from '../../protocol.ts';
@@ -105,4 +106,19 @@ export class UsageReader {
 export async function savedInstances(api: Pick<Api, 'request'>): Promise<Data[]> {
   const items = await api.request(route('ListConfig', { Kind: 'Instances' }));
   return Array.isArray(items) ? items.filter(object) : [];
+}
+
+export const spent = (items: readonly GatewayAttemptView[], t: Translate) => {
+  const totals: Totals = new Map();
+  for (const item of items) accumulate(totals, item);
+  return formatted(totals, t('billingGap'));
+};
+
+/** Only the ledger knows the settled request count and price. */
+export function tensorUsage(item: GatewayAttemptView, t: Translate) {
+  const target = item.Attempt.Decision.Target.Target;
+  if (target.Kind !== 'Capability' || target.Capability.Id !== 'Tensor.Infer') return;
+  const count = item.Attempt.Usage?.Quantities.find((q) => q.Metric === 'Request' && q.Unit === 'Request')?.Quantity;
+  if (count === undefined) return t('gatewayMissing');
+  return t('gatewayUsageCalls') + ' × ' + count + ' · ' + (spent([item], t) || '—');
 }

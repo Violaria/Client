@@ -2,6 +2,7 @@ import type { ModelSelectionSummary, RunView } from '@armillary/protocol';
 import type { Translate } from '../../l10n.ts';
 import { useCandidates } from './useCandidates.ts';
 import type { CandidateControllerProps } from './useCandidates.ts';
+import { Vacant, Waiting } from '../../app/Placeholder.tsx';
 
 export function Candidates({
   runs,
@@ -89,9 +90,9 @@ export function Candidates({
           )}
         </div>
         {!page ? (
-          <p className="late">{t('loading')}</p>
+          <Waiting t={t} />
         ) : !page.Items.length ? (
-          <p>{t('candidateEmpty')}</p>
+          <Vacant icon="branch" label={t('candidateEmpty')} />
         ) : (
           page.Items.map((s) => (
             <article key={s.AttemptId} data-candidate-attempt={s.AttemptId}>
@@ -138,7 +139,7 @@ export function Candidates({
             </article>
           ))
         )}
-        {attempt && !detail && <p className="late">{t('loading')}</p>}
+        {attempt && !detail && <Waiting t={t} />}
         {detail && (
           <section aria-label={t('candidateShow')}>
             <h3>{t('candidateShow')}</h3>

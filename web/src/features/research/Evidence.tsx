@@ -6,6 +6,7 @@ import { formatDate, type Translate } from '../../l10n.ts';
 import { Artifacts } from '../capabilities/Artifacts.tsx';
 import { Collection, archives, readEvidence, sourceUrl, type Evidence } from './evidence.ts';
 import { Select } from '../../app/Select.tsx';
+import { Vacant } from '../../app/Placeholder.tsx';
 
 function Link({ url }: { url: string }) {
   const href = sourceUrl(url);
@@ -217,7 +218,7 @@ function Collect({
           <button disabled={busy || !selected} onClick={() => void submit()}>
             {t('researchCollect')}
           </button>
-          {!items.length && <p>{t('researchNoArchives')}</p>}
+          {!items.length && <Vacant icon="database" label={t('researchNoArchives')} />}
         </>
       ) : (
         <button disabled={busy} onClick={() => void prepare()}>

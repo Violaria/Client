@@ -36,6 +36,7 @@ use clap::ArgMatches;
 use serde_json::json;
 use std::path::PathBuf;
 pub async fn Run() {
+    ArmillaryClientCore::InstallDiagnostics(|Text| crate::Output::Notice(Text));
     Update::Remember();
     let Args = Help::Written(std::env::args().collect());
     let mut Settings = match LoadSettings() {
@@ -125,8 +126,7 @@ pub async fn Run() {
     let ServerDefault = DefaultServer();
     let Server = Matches
         .get_one::<String>("Server")
-        .map(String::as_str)
-        .unwrap_or(&ServerDefault);
+        .map_or(ServerDefault.as_str(), String::as_str);
     if let Err(Error) = Execute(&Matches, &Locale, &mut Settings, Server).await {
         if let Ok((Command, ..)) = Invoked(&Matches) {
             let Name = format!(
@@ -414,7 +414,7 @@ fn CompactionPin(Matches: &clap::ArgMatches, Locale: &Locale) -> Result<()> {
             ));
         };
         if Raised {
-            eprintln!("{}", Locale.T(M::AutocompactRaised { Value: &Text }));
+            crate::Output::Notice(Locale.T(M::AutocompactRaised { Value: &Text }));
         }
         Some(ArmillaryProtocol::CompactionWindowOverride {
             Tokens,

@@ -174,11 +174,15 @@ async fn PrincipalView(Invocation: &Invocation<'_>) -> Result<ArmillaryProtocol:
 /// A resource grant: `all`, or comma-separated IDs; `none` grants nothing.
 fn Grant(Text: &str) -> ResourceGrant {
     match Text {
-        "All" => ResourceGrant::All(ResourceGrantAll { Kind: "All".into() }),
-        "None" | "" => ResourceGrant::Ids(ResourceGrantList {
-            Kind: "Ids".into(),
-            Ids: Vec::new(),
-        }),
+        _ if Text.eq_ignore_ascii_case("all") => {
+            ResourceGrant::All(ResourceGrantAll { Kind: "All".into() })
+        }
+        _ if Text.is_empty() || Text.eq_ignore_ascii_case("none") => {
+            ResourceGrant::Ids(ResourceGrantList {
+                Kind: "Ids".into(),
+                Ids: Vec::new(),
+            })
+        }
         Ids => ResourceGrant::Ids(ResourceGrantList {
             Kind: "Ids".into(),
             Ids: Ids.split(',').map(|Id| Id.trim().to_owned()).collect(),
@@ -203,8 +207,13 @@ fn Access(Invocation: &Invocation<'_>, Base: Option<&PrincipalAccess>) -> Result
             (None, None) => Grant("None"),
         };
     Ok(PrincipalAccess {
+        Rate: Base.and_then(|B| B.Rate.clone()),
         Scopes,
         Grants: ResourceGrants {
+            Phones: Invocation
+                .Optional("Phones")
+                .map(Grant)
+                .or_else(|| Base.and_then(|B| B.Grants.Phones.clone())),
             Models: Resource("Models", Base.map(|Base| &Base.Grants.Models)),
             Recipes: Resource("Recipes", Base.map(|Base| &Base.Grants.Recipes)),
             Workspaces: Resource("Workspaces", Base.map(|Base| &Base.Grants.Workspaces)),

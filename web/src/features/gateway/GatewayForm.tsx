@@ -6,6 +6,8 @@ import { CodeEditor } from '../../app/CodeEditor.tsx';
 import { EditorActions, type EditorAction } from '../../app/EditorActions.tsx';
 import { toast } from '../../app/Toast.tsx';
 import { Fields, type Context } from '../configuration/Fields.tsx';
+import { pricedBudget } from './Exchange.tsx';
+import { decimal } from './rates.ts';
 import { RouteFields } from './RouteFields.tsx';
 import { routing } from './routing.ts';
 import {
@@ -60,7 +62,12 @@ export function GatewayForm({
   /** Saves a Host configuration, such as a model binding, in place of a gateway publication. */
   submit?: { type: string; publish: (next: Data) => Promise<Data> };
 }) {
-  const opened = JSON.stringify({ ...value, Revision: expected + 1 }, null, 2);
+  const million = kind === 'Prices' && !!cancel && value.Unit === 'Token' && value.PricePerUnit !== undefined;
+  const opened = JSON.stringify(
+    { ...value, ...(million ? { PricePerUnit: decimal(String(value.PricePerUnit), 6) } : {}), Revision: expected + 1 },
+    null,
+    2,
+  );
   const [text, setText] = useState(opened);
   const [buffers, setBuffers] = useState<Record<string, Buffer>>({});
   const [json, setJson] = useState(false);
@@ -85,6 +92,9 @@ export function GatewayForm({
   const context: Context | undefined = body && {
     kind: (submit ? kind : 'gateway') as never,
     body,
+    ...(kind === 'Quotas' ? { budgetApi: api } : {}),
+    quoteTokens: !!cancel && kind === 'Prices' && body.Unit === 'Token',
+    ...(kind === 'Prices' ? { price: expected ? ('existing' as const) : ('new' as const) } : {}),
     catalog,
     buffers,
     t,
@@ -128,6 +138,15 @@ export function GatewayForm({
     try {
       const draft = { kind: 'Instances', text: current, buffers, expected: String(expected), mode: 'form' } as Draft;
       const next: Data = { ...materialize(draft), Revision: expected + 1 };
+      if (kind === 'Quotas' && Array.isArray(next.Limits))
+        for (const l of next.Limits)
+          if (object(l) && l.Currency && Array.isArray(l.ExchangeRates)) {
+            l.ExchangeRates = await Promise.all(
+              l.ExchangeRates.map((r) => pricedBudget(api, String(r.From), String(l.Currency))),
+            );
+          }
+      if (kind === 'Prices' && cancel && next.Unit === 'Token' && next.PricePerUnit !== undefined)
+        next.PricePerUnit = decimal(String(next.PricePerUnit), -6);
       // A route saved under another name: a draft takes the name's next revision, a saved route is renamed.
       const renamed = kind === 'Routes' && typeof next.Id === 'string' && next.Id !== value.Id;
       const routes = routing(api);
@@ -192,7 +211,7 @@ export function GatewayForm({
           context={context}
           schema={{ $ref: `#/$defs/${submit?.type ?? gatewayConfigTypes[kind as keyof typeof gatewayConfigTypes]}` }}
           root={root}
-          omit={[...(expected > 0 ? ['Id'] : []), ...omit]}
+          omit={[...(expected > 0 || kind === 'Prices' ? ['Id'] : []), ...omit]}
         />
       )}
       {cancel && (

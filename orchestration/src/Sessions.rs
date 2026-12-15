@@ -83,7 +83,7 @@ impl Conversation {
                 } else {
                     None
                 };
-                if self.0.ApplyEvent(Event)?
+                if self.0.ApplyEvent(*Event)?
                     && let Some(Id) = Id
                     && let Some(Item) = self.Model().Approvals.iter().find(|Item| Item.Id == Id)
                 {

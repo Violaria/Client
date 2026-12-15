@@ -11,6 +11,7 @@ import { stateText } from '../../l10n.ts';
 import type { Translate } from '../../l10n.ts';
 import { automaticCalls } from './approvalMode.ts';
 import { Passages, passagesOf, ReadLines, readOf } from './Passages.tsx';
+import { MailView, mailOf } from './MailView.tsx';
 import { ToolPreviewView, ToolReceiptView } from './ToolEffect.tsx';
 import { nativeToolKey } from './nativeTools.ts';
 import { sourceLabel } from './source.ts';
@@ -196,6 +197,8 @@ export function MessageView({
               <Passages found={passagesOf(outcome(b)!.Content)!} t={t} />
             ) : readOf(outcome(b)?.Content) ? (
               <ReadLines read={readOf(outcome(b)!.Content)!} t={t} />
+            ) : mailOf(outcome(b)?.Content) ? (
+              <MailView result={mailOf(outcome(b)!.Content)!} t={t} />
             ) : (
               <pre>{JSON.stringify(outcome(b)?.Content ?? b.ToolCall?.Arguments, null, 2)}</pre>
             )}
@@ -224,6 +227,8 @@ export function MessageView({
           <Passages key={i} found={passagesOf(b.ToolResult!.Content)!} t={t} />
         ) : readOf(b.ToolResult?.Content) ? (
           <ReadLines key={i} read={readOf(b.ToolResult!.Content)!} t={t} />
+        ) : mailOf(b.ToolResult?.Content) ? (
+          <MailView key={i} result={mailOf(b.ToolResult!.Content)!} t={t} />
         ) : (
           <details key={i} open={expanded || undefined}>
             <summary>{blockLabel(b, tools, t)}</summary>

@@ -51,3 +51,36 @@ test('each frozen alias has its own node and only its own tools and delegation t
   ]);
   assert.deepEqual(children.get('research').agent.skills, {});
 });
+
+test('an inheriting child gets only eligible frozen grants with their original approval flags', () => {
+  const snapshot = structuredClone(sessionSnapshot);
+  snapshot.Recipe.Agents = { Bindings: { reader: { Id: 'reader' } } };
+  snapshot.Recipe.Permissions = {
+    AllowedTools: ['Read', 'Missing', 'Grep', 'AgentStart', 'TeamCreate', 'MainOnly'],
+    RequireApproval: ['Read'],
+    NativeTools: [
+      { Tool: 'search', Driver: 'one' },
+      { Tool: 'files', Driver: 'two' },
+    ],
+  };
+  snapshot.ToolDefinitions = snapshot.Recipe.Permissions.AllowedTools.filter((name) => name !== 'Missing').map(
+    (Name) => ({ Name, Attributes: { Scope: Name === 'MainOnly' ? 'Main' : 'Both' } }),
+  );
+  snapshot.Recipe.SkillBindings = { public: { Id: 'guide' }, private: { Id: 'secret' } };
+  const Definition = { Tools: [], InheritTools: { Exclude: ['Grep', 'private', 'search'] }, Delegates: [] };
+  snapshot.AgentDefinitions = {
+    reader: { Definition, Model: { Binding: snapshot.Binding, Instance: snapshot.Instance } },
+  };
+  const child = () => frozenComposition(snapshot).children.get('reader').agent;
+  assert.deepEqual(
+    child().tools.map((t) => [t.name, t.approval]),
+    [['Read', true]],
+  );
+  assert.deepEqual(child().nativeTools, [{ Tool: 'files', Driver: 'two' }]);
+  assert.deepEqual(Object.keys(child().skills), ['public']);
+  Definition.Delegates.push('reader');
+  assert.deepEqual(
+    child().tools.map((t) => t.name),
+    ['Read', 'AgentStart', 'TeamCreate'],
+  );
+});

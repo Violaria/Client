@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.armillary.fixture" android:versionCode="3">
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
+    <permission android:name="org.armillary.fixture.CROP" android:protectionLevel="signature"/>
+    <application android:allowBackup="false" android:label="Armillary Lab" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <provider android:name=".Crop" android:authorities="org.armillary.fixture.crop" android:exported="true" android:permission="org.armillary.fixture.CROP"/>
+        <activity android:name=".Business" android:exported="true" android:screenOrientation="portrait"/>
+        <activity android:name=".Lab" android:exported="true" android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

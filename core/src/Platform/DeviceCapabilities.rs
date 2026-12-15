@@ -3,7 +3,7 @@
 //! remote commands. An item this device cannot find out is absent.
 use ArmillaryProtocol::{
     DeviceAdapter, DeviceAdapterKind, DeviceCapabilities, DeviceDisk, DeviceDiskKind, DeviceGpu,
-    DeviceMemory, DeviceMemoryModule, DevicePlatform, DeviceProcessor, DeviceProgram,
+    DeviceMemory, DeviceMemoryModule, DevicePlatform, DeviceProcessor, DeviceProgram, DeviceSystem,
 };
 use sha2::Digest;
 use std::{collections::BTreeMap, process::Command, sync::OnceLock, time::Duration};
@@ -29,6 +29,7 @@ struct Hardware {
     Disks: Vec<DeviceDisk>,
     /// The adapters of a system whose listing is slow to ask for.
     Adapters: Option<Vec<DeviceAdapter>>,
+    System: Option<DeviceSystem>,
 }
 static Probed: OnceLock<Hardware> = OnceLock::new();
 
@@ -50,8 +51,12 @@ fn Output(Program: &str, Arguments: &[&str]) -> Option<String> {
                 std::thread::sleep(Duration::from_millis(50));
             }
             _ => {
-                let _ = Child.kill();
-                let _ = Child.wait();
+                if Child.kill().is_err() {
+                    crate::Diagnostic(format_args!("Hardware probe cleanup failed"));
+                }
+                if Child.wait().is_err() {
+                    crate::Diagnostic(format_args!("Hardware probe cleanup failed"));
+                }
                 return None;
             }
         }
@@ -135,7 +140,9 @@ pub fn ModulesOfUdev(Text: &str) -> Vec<MemoryModule> {
             if Kind.is_empty() || ["Unknown", "Other"].contains(&Kind.as_str()) {
                 return None;
             }
-            let Detail = Fields.get("TYPE_DETAIL").copied().unwrap_or_default();
+            let Detail = Fields
+                .get("TYPE_DETAIL")
+                .map_or_else(Default::default, |Value| *Value);
             let Module = if Detail.contains("LRDIMM") {
                 Some(DeviceMemoryModule::Lrdimm)
             } else if Detail.contains("Registered") {
@@ -255,14 +262,15 @@ fn MemoryModules() -> Option<DeviceMemory> {
 
 /// NVIDIA GPUs, by their driver's tool: the model and memory in MiB.
 fn Gpus() -> Vec<DeviceGpu> {
-    let Listed = Output(
+    let Some(Listed) = Output(
         "nvidia-smi",
         &[
             "--query-gpu=name,memory.total",
             "--format=csv,noheader,nounits",
         ],
-    )
-    .unwrap_or_default();
+    ) else {
+        return vec![];
+    };
     Listed
         .lines()
         .filter_map(|Line| {
@@ -304,6 +312,7 @@ pub fn ProcessorsOfLscpu(Text: &str) -> Vec<DeviceProcessor> {
         if Model.is_empty() || Model == "-" {
             continue;
         }
+        // Single-socket systems may omit topology information.
         let Sockets = Number("Socket(s)")
             .or_else(|| Number("Cluster(s)"))
             .unwrap_or(1);
@@ -326,15 +335,12 @@ pub fn ProcessorsOfLscpu(Text: &str) -> Vec<DeviceProcessor> {
 /// The processor in each socket.
 fn Processors() -> Vec<DeviceProcessor> {
     if cfg!(target_os = "linux") {
-        Output("lscpu", &[])
-            .map(|Text| ProcessorsOfLscpu(&Text))
-            .unwrap_or_default()
+        Output("lscpu", &[]).map_or_else(Default::default, |Text| ProcessorsOfLscpu(&Text))
     } else if cfg!(windows) {
         PowerShell(
             "Get-CimInstance Win32_Processor | ForEach-Object { \"$($_.Name)`t$($_.NumberOfCores)`t$($_.NumberOfLogicalProcessors)\" }",
         )
-        .unwrap_or_default()
-        .lines()
+        .iter().flat_map(|Text| Text.lines())
         .filter_map(|Line| {
             let mut Fields = Line.split('\t');
             let Model = Clip(Fields.next()?);
@@ -351,14 +357,13 @@ fn Processors() -> Vec<DeviceProcessor> {
         Read("machdep.cpu.brand_string")
             .map(|Model| Clip(&Model))
             .filter(|Model| !Model.is_empty())
-            .map(|Model| {
+            .map_or_else(Default::default, |Model| {
                 vec![DeviceProcessor {
                     Model,
                     Cores: Read("hw.physicalcpu").and_then(|Value| Value.parse().ok()),
                     Threads: Read("hw.logicalcpu").and_then(|Value| Value.parse().ok()),
                 }]
             })
-            .unwrap_or_default()
     } else {
         vec![]
     }
@@ -367,7 +372,9 @@ fn Processors() -> Vec<DeviceProcessor> {
 /// The disks `lsblk -J -b -d -o NAME,MODEL,SIZE,ROTA,TRAN,TYPE` lists, but
 /// loop devices, RAM disks and empty card readers.
 pub fn DisksOfLsblk(Text: &str) -> Vec<DeviceDisk> {
-    let Listed: serde_json::Value = serde_json::from_str(Text).unwrap_or_default();
+    let Ok(Listed) = serde_json::from_str::<serde_json::Value>(Text) else {
+        return vec![];
+    };
     Listed["blockdevices"]
         .as_array()
         .into_iter()
@@ -385,9 +392,11 @@ pub fn DisksOfLsblk(Text: &str) -> Vec<DeviceDisk> {
                 .as_str()
                 .map(Clip)
                 .filter(|Model| !Model.is_empty());
-            let Rotates = Device["rota"]
-                .as_bool()
-                .unwrap_or_else(|| Device["rota"] == "1" || Device["rota"] == 1);
+            let Rotates = match Device["rota"].as_bool() {
+                Some(Explicit) => Explicit,
+                // lsblk can encode rotation as a boolean or a numeric flag.
+                None => Device["rota"] == "1" || Device["rota"] == 1,
+            };
             let Kind = match Device["tran"].as_str() {
                 Some("usb") => DeviceDiskKind::Usb,
                 Some("nvme") => DeviceDiskKind::Nvme,
@@ -396,7 +405,11 @@ pub fn DisksOfLsblk(Text: &str) -> Vec<DeviceDisk> {
                 _ => DeviceDiskKind::Ssd,
             };
             Some(DeviceDisk {
-                Model: Model.unwrap_or_else(|| Name.to_owned()),
+                Model: match Model {
+                    Some(Explicit) => Explicit,
+                    // Use the device name when no model was reported.
+                    None => Name.to_owned(),
+                },
                 Bytes: Some(Bytes),
                 Kind: Some(Kind),
             })
@@ -411,14 +424,12 @@ fn Disks() -> Vec<DeviceDisk> {
             "lsblk",
             &["-J", "-b", "-d", "-o", "NAME,MODEL,SIZE,ROTA,TRAN,TYPE"],
         )
-        .map(|Text| DisksOfLsblk(&Text))
-        .unwrap_or_default()
+        .map_or_else(Default::default, |Text| DisksOfLsblk(&Text))
     } else if cfg!(windows) {
         PowerShell(
             "Get-PhysicalDisk | ForEach-Object { \"$($_.FriendlyName)`t$($_.Size)`t$($_.MediaType)`t$($_.BusType)\" }",
         )
-        .unwrap_or_default()
-        .lines()
+        .iter().flat_map(|Text| Text.lines())
         .filter_map(|Line| {
             let Fields: Vec<&str> = Line.split('\t').map(str::trim).collect();
             let [Model, Bytes, Media, Bus] = Fields[..] else {
@@ -490,8 +501,7 @@ fn WindowsAdapters() -> Vec<DeviceAdapter> {
     PowerShell(
         "Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object { \"$($_.Name)`t$($_.InterfaceDescription)`t$($_.ReceiveLinkSpeed)`t$($_.NdisPhysicalMedium)\" }",
     )
-    .unwrap_or_default()
-    .lines()
+    .iter().flat_map(|Text| Text.lines())
     .filter_map(|Line| {
         let Fields: Vec<&str> = Line.split('\t').map(str::trim).collect();
         let [Name, Model, Speed, Medium] = Fields[..] else {
@@ -528,7 +538,7 @@ fn Adapters(Listed: Option<&Vec<DeviceAdapter>>) -> Vec<DeviceAdapter> {
         None => vec![],
     };
     let mut Addresses: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for Interface in if_addrs::get_if_addrs().unwrap_or_default() {
+    for Interface in if_addrs::get_if_addrs().into_iter().flatten() {
         let Address = Interface.ip();
         let Shown = match Address {
             std::net::IpAddr::V4(Address) => {
@@ -548,13 +558,234 @@ fn Adapters(Listed: Option<&Vec<DeviceAdapter>>) -> Vec<DeviceAdapter> {
         }
     }
     for Adapter in &mut Adapters {
-        let mut Found = Addresses.remove(&Adapter.Name).unwrap_or_default();
+        let mut Found = std::mem::take(Addresses.entry(Adapter.Name.clone()).or_default());
         // IPv4 first, then IPv6, each in the order the system gave.
         Found.sort_by_key(|Address| Address.contains(':'));
         Found.truncate(AddressCount);
         Adapter.Addresses = Found;
     }
     Adapters
+}
+
+/// Text bounded to `limit` characters, or none when it is empty.
+fn Bounded(Text: &str, Limit: usize) -> Option<String> {
+    let Text = Text.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!Text.is_empty()).then(|| Text.chars().take(Limit).collect())
+}
+
+/// The fields of an os-release file, such as `/etc/os-release`.
+pub fn OsRelease(Text: &str) -> BTreeMap<String, String> {
+    Text.lines()
+        .filter_map(|Line| {
+            let (Key, Value) = Line.trim().split_once('=')?;
+            let Value = Value.trim();
+            let Value = match Value
+                .strip_prefix('"')
+                .and_then(|Value| Value.strip_suffix('"'))
+                .or_else(|| {
+                    Value
+                        .strip_prefix('\'')
+                        .and_then(|Value| Value.strip_suffix('\''))
+                }) {
+                Some(Explicit) => Explicit,
+                // Unquoted release fields are already plain text.
+                None => Value,
+            };
+            (!Key.starts_with('#')).then(|| (Key.trim().to_owned(), Value.replace("\\\"", "\"")))
+        })
+        .collect()
+}
+
+/// What a Linux system leaves to name the system it is built on.
+#[derive(Default)]
+pub struct LinuxMarks {
+    /// `/etc/dgx-release`, on NVIDIA DGX OS.
+    pub Dgx: Option<String>,
+    /// The output of `pveversion`, on Proxmox VE.
+    pub Proxmox: Option<String>,
+    /// Whether `/etc/rpi-issue` exists, on Raspberry Pi OS.
+    pub RaspberryPi: bool,
+    pub Kernel: Option<String>,
+}
+
+/// The system a Linux device runs, from its os-release and the marks of the
+/// systems that os-release names by their base.
+pub fn LinuxSystem(Release: &str, Marks: &LinuxMarks) -> DeviceSystem {
+    let Fields = OsRelease(Release);
+    let Field = |Key: &str| {
+        Fields
+            .get(Key)
+            .map_or_else(Default::default, String::as_str)
+    };
+    let Id: String = Field("ID")
+        .to_ascii_lowercase()
+        .chars()
+        .filter(|C| C.is_ascii_alphanumeric() || matches!(C, '.' | '_' | '-'))
+        .take(32)
+        .collect();
+    let Id = if Id.starts_with(|C: char| C.is_ascii_alphanumeric()) {
+        Id
+    } else {
+        "linux".to_owned()
+    };
+    let Name = match Id.as_str() {
+        "debian" => "Debian".to_owned(),
+        "rhel" => "Red Hat Enterprise Linux".to_owned(),
+        _ => {
+            let Named = Field("NAME").trim_end_matches(" GNU/Linux");
+            if Named.is_empty() {
+                "Linux".to_owned()
+            } else {
+                Named.to_owned()
+            }
+        }
+    };
+    // VERSION carries the code name in parentheses, as in 24.04.1 LTS (Noble Numbat).
+    let Version = [
+        Field("DEBIAN_VERSION_FULL"),
+        Field("VERSION"),
+        Field("VERSION_ID"),
+    ]
+    .into_iter()
+    .map(|Version| {
+        Version
+            .split(" (")
+            .next()
+            .expect("split always yields at least one field")
+            .trim()
+    })
+    .find(|Version| !Version.is_empty())
+    .map(str::to_owned);
+    let Major = Field("VERSION_ID");
+    let Base = if Major.is_empty() {
+        Name.clone()
+    } else {
+        format!("{Name} {Major}")
+    };
+    let mut System = DeviceSystem {
+        Id,
+        Name,
+        Version,
+        Build: None,
+        Base: None,
+        Kernel: Marks
+            .Kernel
+            .as_deref()
+            .and_then(|Kernel| Bounded(Kernel, 128)),
+    };
+    if let Some(Dgx) = &Marks.Dgx {
+        let Dgx = OsRelease(Dgx);
+        let Field = |Key: &str| Dgx.get(Key).map_or_else(Default::default, String::as_str);
+        System.Id = "dgx".into();
+        System.Name = "DGX OS".into();
+        System.Version = [Field("DGX_OTA_VERSION"), Field("DGX_SWBUILD_VERSION")]
+            .into_iter()
+            .find(|Version| !Version.is_empty())
+            .map(str::to_owned);
+        System.Base = Some(Base);
+    } else if let Some(Proxmox) = &Marks.Proxmox {
+        // pve-manager/8.2.4/faa83925c9641325 (running kernel: 6.8.8-2-pve)
+        System.Id = "proxmox".into();
+        System.Name = "Proxmox VE".into();
+        System.Version = Proxmox
+            .split_whitespace()
+            .next()
+            .and_then(|Manager| Manager.split('/').nth(1))
+            .map(str::to_owned);
+        System.Base = Some(Base);
+    } else if Marks.RaspberryPi && System.Id == "debian" {
+        let Code = Field("VERSION_CODENAME");
+        let mut Letters = Code.chars();
+        System.Id = "raspios".into();
+        System.Name = "Raspberry Pi OS".into();
+        System.Version = Letters
+            .next()
+            .map(|First| First.to_uppercase().chain(Letters).collect());
+        System.Base = Some(Base);
+    }
+    System.Name = match Bounded(&System.Name, 64) {
+        Some(Explicit) => Explicit,
+        // The platform is known even without a distribution label.
+        None => "Linux".into(),
+    };
+    System.Version = System.Version.and_then(|Version| Bounded(&Version, 64));
+    System.Base = System.Base.and_then(|Base| Bounded(&Base, 64));
+    System
+}
+
+/// The system a Windows device runs, from the tab-separated `ProductName`,
+/// `DisplayVersion`, `CurrentBuild`, `UBR` and `InstallationType` of its
+/// registry key `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion`.
+pub fn WindowsSystem(Text: &str) -> Option<DeviceSystem> {
+    let mut Fields = Text.trim().split('\t').map(str::trim);
+    let Product = Fields.next().filter(|Product| !Product.is_empty())?;
+    // Older systems may omit trailing version fields.
+    let mut Version = Fields.chain(std::iter::repeat(""));
+    let [Display, Build, Revision, Kind] =
+        std::array::from_fn(|_| Version.next().expect("padded fields"));
+    // Windows 11 keeps the product name of Windows 10.
+    let Name = if Build.parse::<u64>().is_ok_and(|Number| Number >= 22000)
+        && Product.starts_with("Windows 10")
+    {
+        Product.replacen("Windows 10", "Windows 11", 1)
+    } else {
+        Product.to_owned()
+    };
+    let Server = Kind.starts_with("Server") || Name.starts_with("Windows Server");
+    Some(DeviceSystem {
+        Id: if Server { "windows-server" } else { "windows" }.into(),
+        Name: Bounded(&Name, 64)?,
+        Version: Bounded(Display, 64),
+        Build: Bounded(
+            &if Revision.is_empty() {
+                Build.to_owned()
+            } else {
+                format!("{Build}.{Revision}")
+            },
+            64,
+        ),
+        Base: None,
+        Kernel: None,
+    })
+}
+
+/// The operating system this device runs.
+fn System() -> Option<DeviceSystem> {
+    if cfg!(target_os = "linux") {
+        let Release = std::fs::read_to_string("/etc/os-release")
+            .or_else(|_| std::fs::read_to_string("/usr/lib/os-release"))
+            .unwrap_or_default();
+        let Marks = LinuxMarks {
+            Dgx: std::fs::read_to_string("/etc/dgx-release").ok(),
+            Proxmox: std::path::Path::new("/usr/bin/pveversion")
+                .exists()
+                .then(|| Output("pveversion", &[]))
+                .flatten(),
+            RaspberryPi: std::path::Path::new("/etc/rpi-issue").exists(),
+            Kernel: std::fs::read_to_string("/proc/sys/kernel/osrelease").ok(),
+        };
+        Some(LinuxSystem(&Release, &Marks))
+    } else if cfg!(windows) {
+        WindowsSystem(&PowerShell(
+            "$r=Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion'; \"$($r.ProductName)`t$($r.DisplayVersion)`t$($r.CurrentBuild)`t$($r.UBR)`t$($r.InstallationType)\"",
+        )?)
+    } else if cfg!(target_os = "macos") {
+        let Read = |Flag: &str| Output("sw_vers", &[Flag]).and_then(|Text| Bounded(&Text, 64));
+        Some(DeviceSystem {
+            Id: "macos".into(),
+            Name: match Read("-productName") {
+                Some(Explicit) => Explicit,
+                // The platform is known even without a distribution label.
+                None => "macOS".into(),
+            },
+            Version: Read("-productVersion"),
+            Build: Read("-buildVersion"),
+            Base: None,
+            Kernel: Output("uname", &["-r"]).and_then(|Text| Bounded(&Text, 128)),
+        })
+    } else {
+        None
+    }
 }
 
 fn Shell() -> Option<String> {
@@ -580,6 +811,7 @@ fn Probe() -> Hardware {
         Gpus: Gpus(),
         Disks: Disks(),
         Adapters: cfg!(windows).then(WindowsAdapters),
+        System: System(),
     }
 }
 
@@ -595,6 +827,7 @@ pub fn Report(
     let Adapters = Adapters(Hardware.Adapters.as_ref());
     DeviceCapabilities {
         Platform,
+        System: Hardware.System,
         Shell: Hardware.Shell,
         Cpus: Hardware.Cpus,
         Processors: (!Hardware.Processors.is_empty()).then_some(Hardware.Processors),
@@ -605,6 +838,8 @@ pub fn Report(
         Disks: (!Hardware.Disks.is_empty()).then_some(Hardware.Disks),
         Programs,
         ShellAccess: Some(ShellAccess),
+        Phones: None,
+        PhoneDiscovery: None,
     }
 }
 
@@ -612,16 +847,15 @@ pub fn Report(
 pub fn ReportDigest(Report: &DeviceCapabilities) -> String {
     format!(
         "{:x}",
-        sha2::Sha256::digest(serde_json::to_vec(Report).unwrap_or_default())
+        sha2::Sha256::digest(serde_json::to_vec(Report).expect("serializable device report"))
     )
 }
 
 /// Whether a program runs code it is given, by the name of its file.
 pub fn Interprets(Path: &std::path::Path) -> bool {
-    let Stem = Path
-        .file_stem()
-        .map(|Stem| Stem.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
+    let Stem = Path.file_stem().map_or_else(Default::default, |Stem| {
+        Stem.to_string_lossy().to_ascii_lowercase()
+    });
     let Base = Stem.trim_end_matches(|C: char| C.is_ascii_digit() || C == '.');
     [
         "sh",
@@ -659,6 +893,150 @@ pub fn Interprets(Path: &std::path::Path) -> bool {
 #[cfg(test)]
 mod Tests {
     use super::*;
+    #[test]
+    fn LinuxSystemsAreNamedWithTheirVersionAndBase() {
+        let Ubuntu = LinuxSystem(
+            "NAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nVERSION=\"24.04.4 LTS (Noble Numbat)\"\nID=ubuntu\nID_LIKE=debian\n",
+            &LinuxMarks {
+                Kernel: Some("6.8.0-151-generic\n".into()),
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            (
+                Ubuntu.Id.as_str(),
+                Ubuntu.Name.as_str(),
+                Ubuntu.Version.as_deref()
+            ),
+            ("ubuntu", "Ubuntu", Some("24.04.4 LTS"))
+        );
+        assert_eq!(Ubuntu.Kernel.as_deref(), Some("6.8.0-151-generic"));
+        let Debian = "NAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nVERSION=\"13 (trixie)\"\nVERSION_CODENAME=trixie\nDEBIAN_VERSION_FULL=13.6\nID=debian\n";
+        let Plain = LinuxSystem(Debian, &LinuxMarks::default());
+        assert_eq!(
+            (
+                Plain.Id.as_str(),
+                Plain.Name.as_str(),
+                Plain.Version.as_deref()
+            ),
+            ("debian", "Debian", Some("13.6"))
+        );
+        let Pi = LinuxSystem(
+            Debian,
+            &LinuxMarks {
+                RaspberryPi: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            (
+                Pi.Id.as_str(),
+                Pi.Name.as_str(),
+                Pi.Version.as_deref(),
+                Pi.Base.as_deref()
+            ),
+            (
+                "raspios",
+                "Raspberry Pi OS",
+                Some("Trixie"),
+                Some("Debian 13")
+            )
+        );
+        let Proxmox = LinuxSystem(
+            "NAME=\"Debian GNU/Linux\"\nVERSION_ID=\"12\"\nVERSION=\"12 (bookworm)\"\nID=debian\n",
+            &LinuxMarks {
+                Proxmox: Some(
+                    "pve-manager/8.2.4/faa83925c9641325 (running kernel: 6.8.8-2-pve)\n".into(),
+                ),
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            (
+                Proxmox.Id.as_str(),
+                Proxmox.Name.as_str(),
+                Proxmox.Version.as_deref(),
+                Proxmox.Base.as_deref()
+            ),
+            ("proxmox", "Proxmox VE", Some("8.2.4"), Some("Debian 12"))
+        );
+        let Dgx = LinuxSystem(
+            "NAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nVERSION=\"24.04.1 LTS (Noble Numbat)\"\nID=ubuntu\n",
+            &LinuxMarks {
+                Dgx: Some("DGX_NAME=\"DGX Server\"\nDGX_PRETTY_NAME=\"NVIDIA DGX Server\"\nDGX_SWBUILD_VERSION=\"7.0.1\"\nDGX_OTA_VERSION=\"7.1.0\"\n".into()),
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            (
+                Dgx.Id.as_str(),
+                Dgx.Name.as_str(),
+                Dgx.Version.as_deref(),
+                Dgx.Base.as_deref()
+            ),
+            ("dgx", "DGX OS", Some("7.1.0"), Some("Ubuntu 24.04"))
+        );
+        let OpenWrt = LinuxSystem(
+            "NAME=\"OpenWrt\"\nVERSION=\"23.05.3\"\nID=\"openwrt\"\nID_LIKE=\"lede openwrt\"\nPRETTY_NAME=\"OpenWrt 23.05.3\"\nVERSION_ID=\"23.05.3\"\n",
+            &LinuxMarks::default(),
+        );
+        assert_eq!(
+            (
+                OpenWrt.Id.as_str(),
+                OpenWrt.Name.as_str(),
+                OpenWrt.Version.as_deref()
+            ),
+            ("openwrt", "OpenWrt", Some("23.05.3"))
+        );
+        let Rhel = LinuxSystem(
+            "NAME=\"Red Hat Enterprise Linux\"\nVERSION=\"9.4 (Plow)\"\nID=\"rhel\"\nVERSION_ID=\"9.4\"\n",
+            &LinuxMarks::default(),
+        );
+        assert_eq!(
+            (Rhel.Id.as_str(), Rhel.Version.as_deref()),
+            ("rhel", Some("9.4"))
+        );
+        let Unknown = LinuxSystem("", &LinuxMarks::default());
+        assert_eq!(
+            (Unknown.Id.as_str(), Unknown.Name.as_str()),
+            ("linux", "Linux")
+        );
+        for System in [Ubuntu, Plain, Pi, Proxmox, Dgx, OpenWrt, Rhel, Unknown] {
+            let Report = serde_json::to_value(&System).unwrap();
+            ArmillaryProtocol::ValidateDocument("DeviceSystem", &Report).unwrap();
+        }
+    }
+    #[test]
+    fn WindowsElevenAndServerAreToldApartByBuildAndInstallation() {
+        let Eleven = WindowsSystem("Windows 10 Pro\t24H2\t26100\t2894\tClient\r\n").unwrap();
+        assert_eq!(
+            (
+                Eleven.Id.as_str(),
+                Eleven.Name.as_str(),
+                Eleven.Version.as_deref(),
+                Eleven.Build.as_deref()
+            ),
+            (
+                "windows",
+                "Windows 11 Pro",
+                Some("24H2"),
+                Some("26100.2894")
+            )
+        );
+        let Ten = WindowsSystem("Windows 10 Home\t22H2\t19045\t5247\tClient").unwrap();
+        assert_eq!(Ten.Name, "Windows 10 Home");
+        let Server =
+            WindowsSystem("Windows Server 2022 Datacenter\t\t20348\t2849\tServer Core").unwrap();
+        assert_eq!(
+            (
+                Server.Id.as_str(),
+                Server.Name.as_str(),
+                Server.Version.as_deref()
+            ),
+            ("windows-server", "Windows Server 2022 Datacenter", None)
+        );
+        assert!(WindowsSystem("").is_none());
+    }
 
     fn Program(Name: &str, Sha256: &str) -> DeviceProgram {
         DeviceProgram {

@@ -162,10 +162,10 @@ try:
                     raise AssertionError((root / 'server.log').read_text())
                 try:
                     ready = urllib.request.Request(
-                        url + '/api/v2/health',
+                        url + '/Api/V3/Health',
                         headers={
                             'Authorization': 'Bearer ' + ownerKey.read_text().strip(),
-                            'Armillary-Protocol': '2.0',
+                            'Armillary-Protocol': '3.0',
                         },
                     )
                     with urllib.request.urlopen(ready, timeout=1) as response:

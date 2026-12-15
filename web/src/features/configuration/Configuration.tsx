@@ -1,6 +1,6 @@
 import { PromptHistory } from './PromptHistory.tsx';
 import { PromptBodies } from './PromptLanguages.tsx';
-import { RETRIEVAL } from './knowledge.ts';
+import { inferenceGroups, connections } from './services.ts';
 import { CodeEditor } from '../../app/CodeEditor.tsx';
 import { Sidebar, type SidebarRow } from '../../app/Sidebar.tsx';
 import { latestItems } from './versions.ts';
@@ -19,7 +19,7 @@ import {
 } from './family.ts';
 import { base, type Catalog } from './schema.ts';
 import { naturalOrder } from './roster.ts';
-import { instanceName, instanceNameProblem, instanceText, newestInstances } from './instanceName.ts';
+import { driverName, instanceName, instanceNameProblem, instanceText, newestInstances } from './instanceName.ts';
 import { randomId } from '../../id.ts';
 import { equal, object, withRevision, withoutRevision, type Data, type Path } from './editor.ts';
 import { ResearchCatalog } from './ResearchCatalog.tsx';
@@ -32,6 +32,8 @@ import { WorkflowCheck } from './WorkflowCheck.tsx';
 import type { Translate } from '../../l10n.ts';
 import { useConfiguration, kinds, kindLabels } from './useConfiguration.ts';
 import { inUseMessage } from './deletion.ts';
+import { boundRecipe } from './layers.ts';
+import { GlobalReach } from './LayerDetails.tsx';
 import { Fields } from './Fields.tsx';
 import { ModelRecipeGuide } from './ModelRecipe.tsx';
 import { RecipeEditor } from './RecipeEditor.tsx';
@@ -47,6 +49,7 @@ import { confirmAction } from '../../app/Confirm.tsx';
 import { InstanceGallery } from '../gateway/InstanceGallery.tsx';
 import { Segments } from '../inspector/parts.tsx';
 import { EditorActions } from '../../app/EditorActions.tsx';
+import { Vacant, Waiting } from '../../app/Placeholder.tsx';
 /** The configuration kinds of web research, in the order they reference each other. */
 export const researchKinds = ['ResearchScopes', 'SearchInstances', 'SearchRecipes'] as const satisfies readonly Kind[];
 /** The configuration kinds the model gateway page edits: where models are reached and with which key. */
@@ -62,6 +65,7 @@ const kindGroups = [
     kinds: ['Prompts', 'Skills', 'Agents', 'Recipes'],
   },
   { label: 'configGroupOrchestration', kinds: ['Capabilities', 'Workflows'] },
+  { label: 'inspectSettings', kinds: ['GlobalSettings', 'UserSettings', 'WorkspaceSettings'] },
   { label: 'configGroupMemory', kinds: ['MemoryArchives'] },
 ] as const satisfies readonly { label: string; kinds: readonly Kind[] }[];
 
@@ -79,6 +83,8 @@ export function Configuration({
   changed,
   scope = 'general',
   recipeChoices = [],
+  workspaces = [],
+  focusPhone,
   instanceStatus,
   instanceSettings,
   ...sessionProps
@@ -91,6 +97,8 @@ export function Configuration({
   /** The web research module edits its own kinds and opens on the Host's research service; the model gateway edits backend instances. */
   scope?: 'general' | 'research' | 'backends';
   recipeChoices?: readonly string[];
+  workspaces?: string[];
+  focusPhone?: string | undefined;
   /** Connection status of a saved backend instance, shown beneath its form. */
   instanceStatus?: (
     instance: { Id: string; Revision: number },
@@ -103,6 +111,8 @@ export function Configuration({
     catalog: Catalog,
   ) => ReactNode;
 }) {
+  const layers = supports(api, 'LayeredSettings');
+  const owner = api.identity?.Principal.Id ?? 'LocalOwner';
   const research = scope === 'research';
   const backends = scope === 'backends';
   const scopeKinds: readonly Kind[] = research ? researchKinds : backends ? backendKinds : [];
@@ -112,14 +122,16 @@ export function Configuration({
     [instancePart, setInstancePart] = useState<InstancePart>('models');
   const c = useConfiguration(api, editors, report, changed, scopeKinds.length ? researchKind : undefined);
   const catalogOpen = research && supported && overview;
-  // Backend instances open on all of them.
   const galleryOpen = backends && overview;
-  // Services that answer searches have their own page.
-  const searching = new Set(
-    backends ? (c.catalog?.drivers ?? []).filter((d) => d.Capabilities.includes(RETRIEVAL)).map((d) => d.Id) : [],
-  );
-  const items = searching.size ? c.items.filter((item) => !searching.has(String(item.Driver))) : c.items;
-  const misplaced = c.kind === 'Instances' && searching.has(String(c.body?.Driver));
+  const groups = inferenceGroups(c.catalog?.directory);
+  const ids = new Set(groups.flatMap(({ group }) => group.Items.map((item) => item.Id)));
+  const items = backends ? c.items.filter((item) => ids.has(String(item.Id))) : c.items;
+  const misplaced =
+    backends &&
+    c.kind === 'Instances' &&
+    c.catalog?.directory &&
+    c.body?.Driver &&
+    !groups.some(({ group }) => group.Drivers.includes(String(c.body?.Driver)));
   useEffect(() => {
     if (misplaced) c.discard();
   }, [misplaced]);
@@ -270,6 +282,7 @@ export function Configuration({
       ],
       names: new Set([...models, ...services].map((item) => String(item.Id))),
       definitions: latestOf(c.catalog.configs.Capabilities as Data[]),
+      refresh: c.refreshCatalog,
       publish: (kind, body) => c.publishNew(kind, body),
       update: (kind, body, expected) => c.publishNew(kind, body, expected),
       catalog: c.catalog,
@@ -282,9 +295,9 @@ export function Configuration({
         : {}),
     };
   })();
-  function newInstance() {
+  function newInstance(driver = groups[0]?.group.Drivers[0] ?? '') {
     setInstancing({
-      driver: c.catalog?.drivers.find((driver) => !searching.has(driver.Id))?.Id ?? '',
+      driver,
       name: '',
     });
   }
@@ -293,6 +306,9 @@ export function Configuration({
       scopeKinds.length ? setResearchKind(kind) : c.setKind(kind === 'Recipes' && families ? 'RecipeFamilies' : kind),
     );
   }
+  useEffect(() => {
+    if (focusPhone && c.store) selectKind('Recipes');
+  }, [focusPhone, c.store]);
   function openMember(item: Data, name: string) {
     edit(() => {
       if (!(family && String(c.body?.Id) === String(item.Id))) c.open('RecipeFamilies', item);
@@ -519,7 +535,16 @@ export function Configuration({
     }
   }
   const recipeSchema = base('Recipes');
+  const resolvedRecipe = memberContext
+    ? boundRecipe(memberContext.catalog.configs, owner, memberContext.body)
+    : undefined;
   const panels: Panel[] = [];
+  if (context && c.kind === 'GlobalSettings')
+    panels.push({
+      key: 'reach',
+      label: t('layerReach'),
+      content: <GlobalReach context={context} owner={owner} workspaces={workspaces} />,
+    });
   if (c.draft && c.kind === 'Workflows' && supports(api, 'WorkflowDraftCheck'))
     panels.push({
       key: 'check',
@@ -568,7 +593,19 @@ export function Configuration({
                 label: family ? t('recipeNewFamily') : t('configNew'),
                 disabled: !c.store,
                 select: () =>
-                  family ? setCreating('') : c.kind === 'Instances' ? newInstance() : edit(() => c.create()),
+                  family
+                    ? setCreating('')
+                    : c.kind === 'Instances'
+                      ? newInstance()
+                      : edit(() =>
+                          c.create(
+                            c.kind === 'UserSettings'
+                              ? owner
+                              : c.kind === 'WorkspaceSettings'
+                                ? workspaces[0]
+                                : undefined,
+                          ),
+                        ),
               }
         }
         picker={
@@ -581,15 +618,17 @@ export function Configuration({
                     </option>
                   ))
                 : [
-                    ...kindGroups.map((group) => (
-                      <optgroup key={group.label} label={t(group.label)}>
-                        {group.kinds.map((k) => (
-                          <option key={k} value={k}>
-                            {kindName(k)}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )),
+                    ...kindGroups
+                      .filter((group) => layers || group.label !== 'inspectSettings')
+                      .map((group) => (
+                        <optgroup key={group.label} label={t(group.label)}>
+                          {group.kinds.map((k) => (
+                            <option key={k} value={k}>
+                              {kindName(k)}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )),
                     ...ungrouped.map((k) => (
                       <option key={k} value={k}>
                         {kindName(k)}
@@ -647,28 +686,34 @@ export function Configuration({
         <ResearchCatalog catalog={c.catalog?.research} refresh={c.refreshResearch} report={report} t={t} />
       ) : galleryOpen ? (
         <section className="config-editor">
-          {c.catalog && (
-            <InstanceGallery
-              api={api}
-              t={t}
-              instances={latestOf(items).toSorted((a, b) =>
-                naturalOrder(instanceText(a.Id, [a]), instanceText(b.Id, [b])),
-              )}
-              bindings={[
-                ...latestOf(c.catalog.configs.Bindings as Data[]),
-                ...latestOf(c.catalog.configs.CapabilityBindings as Data[]),
-              ]}
-              choose={(item) => edit(() => c.select(item))}
-              create={newInstance}
-            />
-          )}
+          {c.catalog &&
+            groups.map(({ label, group }) => (
+              <section key={label} className="service-group" aria-label={t(label)}>
+                <h3>
+                  {t(label)} <small>{group.Items.length}</small>
+                </h3>
+                <InstanceGallery
+                  api={api}
+                  t={t}
+                  instances={connections(group, latestOf(items)).toSorted((a, b) =>
+                    naturalOrder(instanceText(a.Id, [a]), instanceText(b.Id, [b])),
+                  )}
+                  bindings={[
+                    ...latestOf(c.catalog!.configs.Bindings as Data[]),
+                    ...latestOf(c.catalog!.configs.CapabilityBindings as Data[]),
+                  ]}
+                  choose={(item) => edit(() => c.select(item))}
+                  create={() => newInstance(group.Drivers[0])}
+                />
+              </section>
+            ))}
         </section>
       ) : (
         <section className="config-editor" aria-label={t('draft')}>
           {!c.store ? (
             <p>{t('configStorage')}</p>
           ) : !c.draft ? (
-            <p className="late">{t('configSelect')}</p>
+            <Vacant icon="tune" label={t('configSelect')} />
           ) : (
             <>
               <header className="editor-head">
@@ -833,7 +878,7 @@ export function Configuration({
                   ) : c.parseError || !c.body ? (
                     <p className="banner bad">{t('configInput')}</p>
                   ) : !context ? (
-                    <p className="late">{t('loading')}</p>
+                    <Waiting t={t} />
                   ) : c.draft.mode === 'canvas' && canvas ? (
                     <WorkflowCanvas
                       key={c.key}
@@ -844,15 +889,23 @@ export function Configuration({
                     />
                   ) : memberContext ? (
                     <RecipeEditor
+                      focusPhone={focusPhone}
+                      resolved={resolvedRecipe ?? memberContext.body}
                       context={memberContext}
+                      owner={owner}
+                      workspaces={workspaces}
                       schema={recipeSchema}
                       t={t}
                       map={
                         <CompositionMap
                           api={api}
                           t={t}
-                          recipe={memberContext.body}
-                          configs={{ ...memberContext.catalog.configs, Routes: memberContext.catalog.routes ?? [] }}
+                          recipe={resolvedRecipe ?? memberContext.body}
+                          configs={{
+                            ...memberContext.catalog.configs,
+                            ToolDefinitions: memberContext.catalog.tools ?? [],
+                            Routes: memberContext.catalog.routes ?? [],
+                          }}
                           open={(ref) => {
                             const kind = ref.kind as Kind;
                             const item = latestOf((c.catalog?.configs[kind] ?? []) as Data[]).find(
@@ -888,9 +941,9 @@ export function Configuration({
                             <Segments
                               label={t('instance')}
                               items={[
-                                ['models', t('instanceModels', { Count: roster?.bound.length ?? 0 })],
+                                ['models', t('instanceModels')],
                                 ['settings', t('inspectSettings')],
-                                ['policy', t('gatewayAccess')],
+                                ['policy', t('gatewayInstancePolicies')],
                                 ['prices', t('instancePrices')],
                               ]}
                               value={shownPart}
@@ -915,16 +968,44 @@ export function Configuration({
                               root={c.schema.root}
                               context={context}
                               omit={
-                                c.kind === 'Prompts'
-                                  ? ['Variants', 'Content', 'Variables']
-                                  : c.kind === 'Instances'
-                                    ? ['SecretRef', 'Id', ...(savedInstance ? ['Driver'] : [])]
-                                    : c.kind === 'Recipes'
-                                      ? ['ModelBindings', 'ModelRoutes']
-                                      : []
+                                c.kind === 'GlobalSettings'
+                                  ? ['Id', 'ProjectFiles', 'Without']
+                                  : c.kind === 'WorkspaceSettings'
+                                    ? ['Id']
+                                    : c.kind === 'UserSettings'
+                                      ? ['Permissions', 'ProjectFiles']
+                                      : c.kind === 'Prompts'
+                                        ? ['Variants', 'Content', 'Variables']
+                                        : c.kind === 'Instances'
+                                          ? ['SecretRef', 'Id', ...(savedInstance ? ['Driver'] : [])]
+                                          : c.kind === 'Recipes'
+                                            ? ['ModelBindings', 'ModelRoutes']
+                                            : []
                               }
                             />
                           );
+                          if (c.kind === 'WorkspaceSettings')
+                            return (
+                              <>
+                                <label>
+                                  {t('workspace')}
+                                  <Select
+                                    value={String(context.body.Id ?? '')}
+                                    onChange={(event) => context.set(['Id'], event.target.value)}
+                                  >
+                                    <option value="" disabled>
+                                      —
+                                    </option>
+                                    {workspaces.map((place) => (
+                                      <option key={place} value={place}>
+                                        {place}
+                                      </option>
+                                    ))}
+                                  </Select>
+                                </label>
+                                {fields}
+                              </>
+                            );
                           // A saved prompt shows its ID in the title; a new one asks for it before the text.
                           return c.kind === 'Prompts' ? (
                             <>
@@ -979,7 +1060,10 @@ export function Configuration({
                 ) : (
                   panels.length > 0 &&
                   (c.draft.mode !== 'canvas' || !context) && (
-                    <SidePanel panels={panels} label={t('workflowInspector')} />
+                    <SidePanel
+                      panels={panels}
+                      label={c.kind === 'GlobalSettings' ? t('layerReach') : t('workflowInspector')}
+                    />
                   )
                 )}
               </div>
@@ -1099,19 +1183,21 @@ export function Configuration({
                 value={instancing.driver}
                 onChange={(event) => setInstancing({ ...instancing, driver: event.target.value })}
               >
-                {(c.catalog?.drivers ?? [])
-                  .filter((driver) => !searching.has(driver.Id))
-                  .map((driver) => (
-                    <option key={driver.Id} value={driver.Id}>
-                      {driver.Id}
-                    </option>
-                  ))}
+                {groups.map(({ label, group }) => (
+                  <optgroup key={label} label={t(label)}>
+                    {group.Drivers.map((id) => (
+                      <option key={id} value={id}>
+                        {driverName(id)}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
               </Select>
             </label>
             {instancing.name && instanceProblem && (
               <p className="muted">
                 {instanceProblem === 'instanceTaken'
-                  ? t('instanceTaken', { Name: instancing.name, Driver: instancing.driver })
+                  ? t('instanceTaken', { Name: instancing.name, Driver: driverName(instancing.driver) })
                   : t('instanceLabelInvalid')}
               </p>
             )}

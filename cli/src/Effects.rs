@@ -7,9 +7,94 @@ use crate::{
 };
 use serde_json::Value;
 
+/// An address as a message shows it: the name, then the address.
+pub fn MailAddress(Value: &Value) -> String {
+    let Email = OptionalText(Value, "Email");
+    match Value["Name"].as_str().filter(|Name| !Name.is_empty()) {
+        Some(Name) => format!("{Name} <{Email}>"),
+        None => Email.to_owned(),
+    }
+}
+fn MailAddresses(Value: &Value) -> String {
+    Value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(MailAddress)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+/// The heads of a message that it holds: sender, recipients, copies and subject.
+pub fn MailHeads(Message: &Value, Locale: &Locale) -> Vec<String> {
+    let From = if Message["From"].is_array() {
+        MailAddresses(&Message["From"])
+    } else {
+        MailAddress(&Message["From"])
+    };
+    [
+        (Locale.T(M::MailFrom), From),
+        (Locale.T(M::MailTo), MailAddresses(&Message["To"])),
+        (Locale.T(M::MailCc), MailAddresses(&Message["Cc"])),
+        (
+            Locale.T(M::MailSubject),
+            OptionalText(Message, "Subject").to_owned(),
+        ),
+    ]
+    .into_iter()
+    .filter(|(_, Value)| !Value.is_empty())
+    .map(|(Label, Value)| format!("{Label}: {Value}"))
+    .collect()
+}
 /// The text of a tool preview, or nothing for a value that is not one: an
 /// absent optional preview, or the prepared plan of a Job kind without one.
 pub fn Preview(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
+    if Value["Kind"] == "Phone" {
+        let Phone = &Value["Phone"];
+        let Action = Locale.T(match Text(Phone, "Action")? {
+            "Launch" => M::PhoneLaunch,
+            "Observe" => M::PhoneObserve,
+            "Tap" => M::PhoneTap,
+            "Swipe" => M::PhoneSwipe,
+            "Key" => M::PhoneKey,
+            "Input" => M::PhoneInput,
+            "OpenChat" => M::PhoneOpenChat,
+            "SendMessage" => M::PhoneSendMessage,
+            "Checkout" => M::PhoneCheckout,
+            "Bill" => M::PhoneBill,
+            "Screenshot" => M::PhoneScreenshot,
+            _ => {
+                return Err(crate::Transport::Failure::New(
+                    "Protocol.Invalid",
+                    "Unexpected phone action",
+                ));
+            }
+        });
+        let mut Output = Locale.T(M::DevicePhonePreview {
+            Action: &Action,
+            Package: OptionalText(Phone, "Package"),
+            Phone: OptionalText(Phone, "PhoneId"),
+        });
+        if let Some(Id) = Phone["ReviewId"].as_str() {
+            Output.push_str(&format!("\n{}  {Id}", Locale.T(M::ReviewId)));
+            if matches!(Phone["Action"].as_str(), Some("OpenChat" | "SendMessage")) {
+                Output.push_str(&format!("\n{}", Locale.T(M::ReviewBefore)));
+            }
+        }
+        return Ok(Some(Output));
+    }
+    if Value["Kind"] == "Mail" {
+        let Mail = &Value["Mail"];
+        let mut Lines = vec![Locale.T(M::MailSendPreview {
+            Mailbox: OptionalText(Mail, "Mailbox"),
+        })];
+        Lines.extend(MailHeads(Mail, Locale));
+        Lines.push(String::new());
+        Lines.push(OptionalText(Mail, "Body").trim_end().to_owned());
+        if Mail["Truncated"] == true {
+            Lines.push(Locale.T(M::MailTruncated));
+        }
+        return Ok(Some(Lines.join("\n")));
+    }
     if Value["Kind"] == "JobInteraction" {
         return Ok(Some(format!(
             "{}\n{}\n{}: {}",
@@ -167,7 +252,7 @@ pub fn Preview(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
 fn HostCommand(Command: &Value, Locale: &Locale) -> Result<String> {
     let mut Line = vec![Text(Command, "Program")?.to_owned()];
     for Argument in Command["Arguments"].as_array().into_iter().flatten() {
-        let Argument = Argument.as_str().unwrap_or_default();
+        let Argument = crate::Present::OptionalText(&Argument);
         Line.push(
             if Argument.is_empty() || Argument.contains(char::is_whitespace) {
                 format!("'{Argument}'")
@@ -193,6 +278,26 @@ fn ReceiptPreview(Value: &Value, Locale: &Locale) -> Result<String> {
 }
 /// The text of an effect receipt, or nothing for a value that is not one.
 pub fn Receipt(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
+    if Value["Kind"] == "Phone" {
+        let Plan = &Value["Phone"]["Preview"]["Phone"];
+        return Ok(Some(format!(
+            "{} {} · {} · {}",
+            Locale.T(M::DevicePhoneReceipt),
+            Text(Plan, "PhoneId")?,
+            Text(Plan, "Package")?,
+            Text(Plan, "Action")?
+        )));
+    }
+    if Value["Kind"] == "Mail" {
+        let Mail = &Value["Mail"]["Preview"]["Mail"];
+        let mut Lines = vec![Locale.T(M::MailSent {
+            Mailbox: OptionalText(Mail, "Mailbox"),
+        })];
+        Lines.extend(MailHeads(Mail, Locale));
+        Lines.push(String::new());
+        Lines.push(OptionalText(Mail, "Body").trim_end().to_owned());
+        return Ok(Some(Lines.join("\n")));
+    }
     if Value["Kind"] == "JobInteraction" {
         let Interaction = &Value["JobInteraction"];
         return Ok(Some(format!(

@@ -1,7 +1,14 @@
 import { initial, initialConfig } from '../configuration/schema.ts';
 import { gatewayCatalogKinds, gatewayConfigTypes, configDefinitions } from '../../configSchemas.ts';
 import { GatewayConfigurationKinds, GatewayOperations, ProtocolLimits } from '@armillary/protocol';
-import type { GatewayCatalogItem, GatewayConfiguration, GatewayCredentialReceipt } from '@armillary/protocol';
+import type {
+  GatewayCatalogItem,
+  GatewayConfiguration,
+  GatewayCredentialReceipt,
+  GatewayRatePage,
+  GatewayRateReading,
+  VersionRef,
+} from '@armillary/protocol';
 import { supports } from '../../api.ts';
 import type { Api } from '../../api.ts';
 import { tableRoute } from '../../routes.ts';
@@ -38,6 +45,17 @@ function servedByCatalog(kind: Kind): kind is CatalogKind {
   return (gatewayCatalogKinds as readonly string[]).includes(kind);
 }
 export function initialConfiguration(kind: Kind): unknown {
+  if (kind === 'Prices')
+    return {
+      Id: operationId(),
+      Revision: 1,
+      Instance: { Id: '' },
+      Metric: 'Input',
+      Unit: 'Token',
+      Currency: 'USD',
+      PricePerUnit: '',
+      EffectiveFromUnixMs: Date.now(),
+    };
   if (servedByCatalog(kind)) {
     return initialConfig(kind);
   }
@@ -197,6 +215,28 @@ const usagePage: Check = (input, value) => {
 
 // Every gateway operation with the check that its response answers the request that was sent.
 const identities: Record<Operation, Check> = {
+  'Billing/Exchange': (i, v) =>
+    v.Kind === 'ExchangeRates' &&
+    i.From === v.From &&
+    i.To === v.To &&
+    !!v.Rate &&
+    !!v.Source &&
+    typeof v.EffectiveFromUnixMs === 'number',
+  'Billing/Subscribe': (i, v) =>
+    v.Kind === 'ExchangeRates' && i.From === v.From && i.To === v.To && !!v.Rate && !!v.Source,
+  'Billing/Read': (_, v) => typeof v.ReportingCurrency === 'string',
+  'Billing/Publish': (input, v) => equal(input, v),
+  'Billing/Review': (input, v) => equal(input, v.Request),
+  'Billing/Reestimate': (input, v) => equal(input, v.Request),
+  'PriceBooks/Read': (input, value) => value.Provider === input.Provider,
+  'PriceBooks/Quote': (input, value) => equal(value.Request, input),
+  'Models/Change': (input, value) =>
+    object(value.Target) &&
+    value.Target.Id === input.Target &&
+    (input.ProviderModel === undefined || value.Target.ProviderModel === input.ProviderModel) &&
+    (input.Confirm === undefined
+      ? value.Applied === false
+      : value.Applied === true && value.Digest === input.Confirm && value.CostIssue === undefined),
   'Configurations/List': requestedKind,
   'Configurations/Read': readBack,
   'Configurations/Publish': published,
@@ -205,6 +245,10 @@ const identities: Record<Operation, Check> = {
   'Catalog/Publish': published,
   // A roster lists the model bindings of one instance.
   'Rosters/List': pageOf(() => 'Bindings'),
+  'Rates/List': (input, value) =>
+    Array.isArray(value.Items) &&
+    value.Items.length <= Number(input.Limit) &&
+    (value.Next === undefined || (value.Items.length > 0 && value.Next === Number(input.Offset) + value.Items.length)),
   'Instances/Status': sameInstance,
   'Instances/Probe': sameInstance,
   'Health/Read': sameInstance,
@@ -218,7 +262,11 @@ const identities: Record<Operation, Check> = {
   'Usage/Query': usagePage,
 };
 
-export async function send<T>(api: Pick<Api, 'features' | 'request'>, command: Command): Promise<T> {
+export async function send<T>(
+  api: Pick<Api, 'features' | 'request'>,
+  command: Command,
+  signal?: AbortSignal,
+): Promise<T> {
   const operation = GatewayOperations.find(([path]) => path === command.operation);
   if (!operation) {
     throw new Failure('Gateway.OperationNotFound', 'Unknown gateway operation', true);
@@ -239,7 +287,7 @@ export async function send<T>(api: Pick<Api, 'features' | 'request'>, command: C
   }
   let value: unknown;
   try {
-    value = await api.request(tableRoute(operation), command.input);
+    value = await api.request(tableRoute(operation), command.input, {}, signal ? { signal } : undefined);
   } catch (error) {
     if (command.operation === 'Credentials/Write') {
       // The fault text of the Host is replaced: it may quote the request, which carries the credential.
@@ -336,4 +384,30 @@ export class CredentialWriter {
 // randomUUID is unavailable on some private HTTP LAN origins.
 export function operationId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+/** The account in view may share its ID with another scope or a past policy. */
+export async function activeRate(
+  api: Pick<Api, 'features' | 'request'>,
+  id: string,
+  policy: VersionRef | undefined,
+  signal: AbortSignal,
+): Promise<GatewayRateReading | undefined> {
+  let offset = 0;
+  while (!signal.aborted) {
+    const page = await send<GatewayRatePage>(
+      api,
+      { operation: 'Rates/List', input: { Offset: offset, Limit: PAGE_LIMIT } },
+      signal,
+    );
+    const found = page.Items.find(
+      (item) =>
+        item.Id === id &&
+        (policy
+          ? item.Scope === 'Instance' && item.Policy?.Id === policy.Id && item.Policy.Revision === policy.Revision
+          : item.Scope === 'Principal'),
+    );
+    if (found || page.Next === undefined) return found;
+    offset = page.Next;
+  }
 }

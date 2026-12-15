@@ -5,7 +5,9 @@ import type { GatewayInstanceStatus, GatewayHealthView } from '@armillary/protoc
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { Failure } from '../../protocol.ts';
-import type { Data } from '../configuration/editor.ts';
+import { equal, type Data } from '../configuration/editor.ts';
+import { useCoverage } from './Billing.tsx';
+import { PriceBook } from './PriceBook.tsx';
 import { Usage } from './Usage.tsx';
 import { timestamp } from './usage.ts';
 import { kinds, send, initialConfiguration, testFault, testInstance } from './client.ts';
@@ -15,6 +17,8 @@ import { Icon } from '../../app/Menu.tsx';
 import { FormDialog, Segments } from '../inspector/parts.tsx';
 import { toast } from '../../app/Toast.tsx';
 import { gatewayCatalog, listAll, routing, type Routing } from './routing.ts';
+import { TensorTrial, TensorFields, contractOf } from './TensorTrial.tsx';
+import { ModelChange } from './ModelChange.tsx';
 import { GatewayForm } from './GatewayForm.tsx';
 import type { Catalog } from '../configuration/schema.ts';
 import {
@@ -30,6 +34,7 @@ import {
 } from '../configuration/roster.ts';
 import { inUseMessage } from '../configuration/deletion.ts';
 import { confirmAction } from '../../app/Confirm.tsx';
+import { Vacant } from '../../app/Placeholder.tsx';
 
 /** The gateway's own kinds: how calls reach the backend instances. Instances, bindings and recipes are edited elsewhere. */
 // Instance policies and prices are edited on the instance page, routes on the Models page.
@@ -74,6 +79,7 @@ export function InstanceStatus({
     [fault, setFault] = useState(''),
     [picking, setPicking] = useState(false),
     [filter, setFilter] = useState('');
+  const coverage = useCoverage(api, instance.Id, roster?.driver?.Id);
   const picker = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (picking) picker.current?.showModal();
@@ -170,10 +176,12 @@ export function InstanceStatus({
                 .toSorted((a, b) => naturalOrder(a.Id, b.Id))
                 .map((item) => (
                   <BoundRow
+                    priced={coverage?.(item.model)}
                     key={`${item.kind}:${item.Id}`}
                     api={api}
                     t={t}
                     report={report}
+                    discovered={models ?? []}
                     item={item}
                     roster={roster}
                     routes={routes}
@@ -232,9 +240,10 @@ export function InstanceStatus({
                 ))}
               </ul>
             ) : (
-              <p className="muted">
-                {models.length ? t('gatewayModelsMatchNone', { Text: filter.trim() }) : t('gatewayModelsNone')}
-              </p>
+              <Vacant
+                icon={models.length ? 'search' : 'chip'}
+                label={models.length ? t('gatewayModelsMatchNone', { Text: filter.trim() }) : t('gatewayModelsNone')}
+              />
             )}
             <div className="actions">
               <button type="button" onClick={() => setPicking(false)}>
@@ -249,8 +258,20 @@ export function InstanceStatus({
 }
 
 /** A model the instance serves under a name of its own: what it can do, its settings, and disconnecting it. */
-function BoundRow({ api, t, report, item, roster, routes }: Props & { item: Bound; roster: Roster; routes: Routing }) {
-  const [editing, setEditing] = useState(false),
+function BoundRow({
+  priced,
+  api,
+  t,
+  report,
+  item,
+  roster,
+  routes,
+  discovered,
+}: Props & { priced: boolean | undefined; discovered: string[]; item: Bound; roster: Roster; routes: Routing }) {
+  const tensor = contractOf(item);
+  const [trial, setTrial] = useState(false);
+  const [changing, setChanging] = useState(false),
+    [editing, setEditing] = useState(false),
     [busy, setBusy] = useState(false);
   async function disconnect() {
     if (
@@ -282,6 +303,9 @@ function BoundRow({ api, t, report, item, roster, routes }: Props & { item: Boun
     <li>
       <span className="bound-name">
         <strong>{item.Id}</strong>
+        {item.kind === 'Bindings' && priced !== undefined && (
+          <small className={priced ? 'priced' : 'unpriced'}>{t(priced ? 'billingReady' : 'billingMissing')}</small>
+        )}
         {item.model !== item.Id && <code>{item.model}</code>}
       </span>
       <span className="model-tags">
@@ -289,26 +313,58 @@ function BoundRow({ api, t, report, item, roster, routes }: Props & { item: Boun
           <span key={tag}>{tagName(t, tag)}</span>
         ))}
       </span>
-      <button
-        type="button"
-        className="icon-button"
-        aria-label={t('gatewayBindingSettings', { Name: item.Id })}
-        title={t('gatewayBindingSettings', { Name: item.Id })}
-        onClick={() => setEditing(true)}
-      >
-        <Icon name="tune" />
-      </button>
-      {roster.disconnect && (
+      <div className="BoundActions">
+        {tensor &&
+          api.holds('Sessions:Read') &&
+          api.holds('Sessions:Write') &&
+          api.holds('Configuration:Write') &&
+          api.holds('Gateway:Read') && (
+            <button type="button" className="quiet" disabled={busy} onClick={() => setTrial(true)}>
+              {t('tensorTrial')}
+            </button>
+          )}
+        {item.kind === 'Bindings' &&
+          api.holds('Configuration:Write') &&
+          api.holds('Gateway:Read') &&
+          api.holds('Configuration:Read') && (
+            <button type="button" className="quiet" disabled={busy} onClick={() => setChanging(true)}>
+              {t('gatewayChangeModel')}
+            </button>
+          )}
         <button
           type="button"
           className="icon-button"
-          aria-label={t('gatewayDisconnectModel')}
-          title={t('gatewayDisconnectModel')}
-          disabled={busy}
-          onClick={() => void disconnect()}
+          aria-label={t('gatewayBindingSettings', { Name: item.Id })}
+          title={t('gatewayBindingSettings', { Name: item.Id })}
+          onClick={() => setEditing(true)}
         >
-          <Icon name="trash" />
+          <Icon name="tune" />
         </button>
+        {roster.disconnect && (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={t('gatewayDisconnectModel')}
+            title={t('gatewayDisconnectModel')}
+            disabled={busy}
+            onClick={() => void disconnect()}
+          >
+            <Icon name="trash" />
+          </button>
+        )}
+      </div>
+      {tensor && <TensorFields contract={tensor} t={t} />}
+      {trial && tensor && <TensorTrial t={t} api={api} item={item} contract={tensor} close={() => setTrial(false)} />}
+      {changing && (
+        <ModelChange
+          api={api}
+          item={item}
+          roster={roster}
+          discovered={discovered}
+          t={t}
+          report={report}
+          close={() => setChanging(false)}
+        />
       )}
       {editing && (
         <FormDialog wide label={t('gatewayBindingSettings', { Name: item.Id })} close={() => setEditing(false)}>
@@ -355,12 +411,34 @@ function ModelRow({
   /** The provider tools and media the instance's last probe reported, by model. */
   reported?: unknown;
 }) {
+  const contract = roster?.modelDetails?.[model]?.Contract;
+  const tensor = roster?.modelDetails?.[model]?.Tensor;
   const own = reported && typeof reported === 'object' ? (reported as Record<string, unknown>)[model] : undefined;
   const [open, setOpen] = useState<{ name: string; tags: string[] } | null>(null),
     [busy, setBusy] = useState(false);
   const bound = roster?.bound.filter((item) => item.model === model) ?? [];
   const driver = roster?.driver;
   const named = open?.name.trim() ?? '';
+  async function refreshContract(item: Bound) {
+    if (!roster || !contract || busy) return;
+    const message = t('remoteRefreshConfirm', {
+      Name: item.Id,
+      Revision: String(contract.Revision),
+      Context: String(contract.ContextTokens),
+      Output: String(contract.MaxOutputTokens),
+    });
+    if (!(await confirmAction(message, t('remoteRefresh')))) return;
+    setBusy(true);
+    try {
+      const made = bindingFor(roster, instance, model, item.Id, contract.Capabilities);
+      if ('body' in made)
+        await roster.update('Bindings', { ...item.body, ...made.body, Revision: item.Revision + 1 }, item.Revision);
+    } catch (error) {
+      report(error);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function connect() {
     if (!roster || !open) return;
     const made = bindingFor(roster, instance, model, named, open.tags);
@@ -391,6 +469,11 @@ function ModelRow({
         {bound.map((item) => (
           <span key={item.Id} className="model-bound">
             <span className="model-binding">{item.Id}</span>
+            {contract && !equal(item.body.Parameters, { Contract: contract }) && (
+              <button type="button" className="quiet" disabled={busy} onClick={() => void refreshContract(item)}>
+                {t('remoteRefresh')}
+              </button>
+            )}
             {item.tags.map((tag) => (
               <span key={tag} className="model-tag">
                 {tagName(t, tag)}
@@ -431,11 +514,36 @@ function ModelRow({
               aria-invalid={roster.names.has(named) || undefined}
             />
           </label>
+          {tensor && <TensorFields t={t} contract={tensor} />}
+          {contract && (
+            <div className="remote-contract">
+              <span>
+                {t('remoteContract', {
+                  Revision: String(contract.Revision),
+                  Context: String(contract.ContextTokens),
+                  Output: String(contract.MaxOutputTokens),
+                })}
+              </span>
+              {contract.Terms?.map((term) => (
+                <div key={term.Candidate + '-' + term.Model}>
+                  <strong>{term.Model}</strong> · {term.Plan?.Book?.Provider}{' '}
+                  {term.Plan?.BillingCurrency ?? term.Plan?.Book?.Currencies.join(' / ')}
+                  {term.Prices.map((price) => (
+                    <div key={price.Id}>
+                      {price.Metric} · {price.PricePerUnit} {price.Currency} / {price.Unit}
+                    </div>
+                  ))}
+                  {!term.Prices.length && !term.Plan?.Book && t('remoteUnpriced')}
+                </div>
+              ))}
+            </div>
+          )}
           <div className="model-tags" role="group" aria-label={t('gatewayModelTags')}>
             {(roster.modelDetails ? suggestedTags(roster, model) : rosterTags(roster)).map((tag) => (
               <button
                 key={tag}
                 type="button"
+                disabled={!!contract}
                 aria-pressed={open.tags.includes(tag)}
                 onClick={() => {
                   const tags = toggledTags(roster, open.tags, tag);
@@ -537,14 +645,16 @@ export function Gateway({
   changed,
   backends,
 }: Props & { changed: () => Promise<void>; /** The backend instance editor. */ backends: ReactNode }) {
-  const [view, setView] = useState<'gatewayBackends' | 'gatewayAccess' | 'gatewayUsage'>('gatewayBackends');
+  const [view, setView] = useState<'gatewayBackends' | 'gatewayAccess' | 'gatewayPriceBook' | 'gatewayUsage'>(
+    'gatewayBackends',
+  );
   return (
     <main className="gateway">
       <div className="gateway-head">
         <h1>{t('gatewayTitle')}</h1>
         <Segments
           label={t('gatewayTitle')}
-          items={(['gatewayBackends', 'gatewayAccess', 'gatewayUsage'] as const).map(
+          items={(['gatewayBackends', 'gatewayAccess', 'gatewayPriceBook', 'gatewayUsage'] as const).map(
             (item) => [item, t(item)] as const,
           )}
           value={view}
@@ -553,6 +663,7 @@ export function Gateway({
       </div>
       <div hidden={view !== 'gatewayBackends'}>{backends}</div>
       {view === 'gatewayAccess' && <Access api={api} t={t} report={report} changed={changed} />}
+      {view === 'gatewayPriceBook' && <PriceBook api={api} t={t} report={report} />}
       {view === 'gatewayUsage' && <Usage api={api} t={t} report={report} />}
     </main>
   );

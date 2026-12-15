@@ -18,10 +18,16 @@ const OutputBytes: u64 = 65_536;
 struct Request {
     Program: String,
     Arguments: Vec<String>,
-    #[serde(default)]
-    Cwd: Option<String>,
-    #[serde(default)]
-    TimeoutSeconds: Option<u64>,
+    #[serde(default = "WorkspaceRoot")]
+    Cwd: String,
+    #[serde(default = "DefaultTimeout")]
+    TimeoutSeconds: u64,
+}
+fn WorkspaceRoot() -> String {
+    ".".into()
+}
+fn DefaultTimeout() -> u64 {
+    TimeoutSeconds
 }
 
 /// The SHA-256 of a program file.
@@ -58,7 +64,7 @@ fn Registered<'a>(Programs: &'a [DeviceProgram], Name: &str) -> Outcome<&'a Devi
 pub fn Prepare(Programs: &[DeviceProgram], Place: &str, Call: &ToolCall) -> Outcome<ToolPreview> {
     let Request: Request = Arguments(Call)?;
     let Program = Registered(Programs, &Request.Program)?;
-    let Cwd = Request.Cwd.unwrap_or_else(|| ".".into());
+    let Cwd = Request.Cwd;
     super::Place(&Cwd)?;
     Ok(BuildCommandPreview(CommandPreview {
         ProgramId: Program.Name.clone(),
@@ -72,7 +78,7 @@ pub fn Prepare(Programs: &[DeviceProgram], Place: &str, Call: &ToolCall) -> Outc
         Isolation: "None".into(),
         Network: "Host".into(),
         Environment: BTreeMap::new(),
-        TimeoutSeconds: Request.TimeoutSeconds.unwrap_or(TimeoutSeconds),
+        TimeoutSeconds: Request.TimeoutSeconds,
         OutputLimitBytes: OutputBytes,
     }))
 }

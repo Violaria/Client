@@ -8,19 +8,18 @@ import type {
   RunRequest,
   Folder,
   SessionView,
-  AgentRecipe,
   InputPriority,
   SessionInputList,
   ModelContract,
   RecipeContract,
   DriverCatalog,
+  DeviceIcon,
 } from '@armillary/protocol';
 import { model as modelContract, recipes as recipeCatalog, controlValues } from '../features/models/client.ts';
 import { Api, supports } from '../api.ts';
 import { devices } from '../features/folders/folders.ts';
 import { route } from '../routes.ts';
 import { learnProviderTools } from '../features/conversation/nativeTools.ts';
-import type { Kind } from '../features/configuration/editor.ts';
 import { Failure, validate, validateSnapshot } from '../protocol.ts';
 import type { Snapshot } from '../protocol.ts';
 import { direction, translator, normalize, storedLanguage } from '../l10n.ts';
@@ -43,6 +42,8 @@ export type Tab =
   | 'hosts'
   | 'sessions'
   | 'devices'
+  | 'phones'
+  | 'sandboxes'
   | 'models'
   | 'access'
   | 'configuration'
@@ -54,6 +55,7 @@ export type Tab =
   | 'permissions'
   | 'research'
   | 'knowledge'
+  | 'mail'
   | 'stage';
 type Report = (value: unknown) => void;
 type Action = (fn: () => Promise<void>) => Promise<void>;
@@ -129,17 +131,18 @@ type Client = ReturnType<typeof useClientState>;
 /**
  * Sessions, workspaces and recipes of the Host, with the workspace, recipe, model and control values chosen for a new
  * Session. Each list is read when the browser session holds the scope that reads it. The Recipe catalog offers the
- * recipes a new Session may use; configured recipes serve the pages that edit configuration and schedules.
+ * recipes a new Session may use.
  */
 function useHostLists(api: Api) {
   const [sessions, setSessions] = useState<SessionView[]>([]);
   const [listsReady, setListsReady] = useState(false);
   const [archivedSessions, setArchivedSessions] = useState<SessionView[]>([]);
   const [workspaces, setWorkspaces] = useState<string[]>([]);
-  const [recipes, setRecipes] = useState<AgentRecipe[]>([]);
   const [catalog, setCatalog] = useState<RecipeContract[]>([]);
   /** The folders of the principal's devices. */
   const [folders, setFolders] = useState<Folder[]>([]);
+  /** The icon chosen for each device on the device page. */
+  const [deviceIcons, setDeviceIcons] = useState<ReadonlyMap<string, DeviceIcon>>(new Map());
   const [workspace, setWorkspace] = useState('');
   const [recipe, setRecipe] = useState('');
   const [sessionModel, setSessionModel] = useState('');
@@ -152,24 +155,20 @@ function useHostLists(api: Api) {
   const [modelContractOf, setModelContract] = useState<ModelContract | null>(null);
   const [controlFields, setControlFields] = useState<Record<string, string>>({});
   const refresh = useCallback(async () => {
-    const [ss, ws, rs, rc, archived, places] = await Promise.all([
+    const [ss, ws, rc, archived, places] = await Promise.all([
       api.holds('Sessions:Read') ? api.request(route('ListSessions')) : [],
       api.holds('Sessions:Read') ? api.request(route('ListWorkspaces')) : { workspaces: [] },
-      api.holds('Configuration:Read') ? api.request(route('ListConfig', { Kind: 'Recipes' satisfies Kind })) : [],
       api.holds('Recipes:Read') ? recipeCatalog(api) : { Items: [] },
       api.holds('Sessions:Read') && supports(api, 'SessionArchive')
         ? api.request(route('ListSessions', {}, { Archived: 'true' }))
         : [],
       devices(api),
     ]);
-    if (!Array.isArray(ss) || !Array.isArray(rs) || !Array.isArray(archived))
-      throw new Failure('Protocol.Invalid', 'Invalid session or recipe list');
+    if (!Array.isArray(ss) || !Array.isArray(archived)) throw new Failure('Protocol.Invalid', 'Invalid session list');
     [...ss, ...archived].forEach((s) => validate('SessionView', s));
     setArchivedSessions(archived as SessionView[]);
-    rs.forEach((r) => validate('AgentRecipe', r));
     setSessions(ss as SessionView[]);
     setListsReady(true);
-    setRecipes(rs as AgentRecipe[]);
     setCatalog(rc.Items);
     const ids = (ws as { Workspaces: string[] }).Workspaces;
     if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string'))
@@ -177,6 +176,7 @@ function useHostLists(api: Api) {
     setWorkspaces(ids);
     const within = places.flatMap((device) => device.Folders);
     setFolders(within);
+    setDeviceIcons(new Map(places.map((device) => [device.Id, device.Icon ?? 'Desktop'] as const)));
     setWorkspace((old) =>
       ids.includes(old) || within.some((folder) => folder.Id === old) ? old : (ids[0] ?? within[0]?.Id ?? ''),
     );
@@ -209,7 +209,7 @@ function useHostLists(api: Api) {
     sessions,
     workspaces,
     folders,
-    recipes,
+    deviceIcons,
     catalog,
     chosenRecipe,
     workspace,
@@ -661,7 +661,7 @@ export function useController(api: Api) {
   const client = useClientState(api);
   const { state, initialize } = client;
   const lists = useHostLists(api);
-  const { sessions, workspaces, recipes, workspace, setWorkspace, recipe, setRecipe, refresh } = lists;
+  const { sessions, workspaces, workspace, setWorkspace, recipe, setRecipe, refresh } = lists;
   const stored = useStoredSession(state);
   const { draft, setDraft, pending, inputPending, inputWithdrawals } = stored;
   useEffect(() => {
@@ -911,6 +911,7 @@ export function useController(api: Api) {
     worktree: lists.worktree,
     setWorktree: lists.setWorktree,
     folders: lists.folders,
+    deviceIcons: lists.deviceIcons,
     approvalMode: lists.approvalMode,
     setApprovalMode: lists.setApprovalMode,
     anonymous: lists.anonymous,
@@ -922,7 +923,6 @@ export function useController(api: Api) {
     setSelected,
     snapshot,
     workspaces,
-    recipes,
     workspace,
     setWorkspace,
     recipe,

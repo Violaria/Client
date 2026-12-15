@@ -55,16 +55,24 @@ pub(crate) fn IoError(Error: impl std::fmt::Display) -> Failure {
 /// remedy and the original fault is the one to report.
 fn Restore() {
     if EnhancedKeys {
-        let _ = execute!(io::stdout(), PopKeyboardEnhancementFlags);
+        if execute!(io::stdout(), PopKeyboardEnhancementFlags).is_err() {
+            crate::Output::Notice("Terminal restoration failed");
+        }
     }
-    let _ = execute!(
+    if execute!(
         io::stdout(),
         DisableBracketedPaste,
         DisableMouseCapture,
         LeaveAlternateScreen,
         Show
-    );
-    let _ = disable_raw_mode();
+    )
+    .is_err()
+    {
+        crate::Output::Notice("Terminal restoration failed");
+    }
+    if disable_raw_mode().is_err() {
+        crate::Output::Notice("Terminal restoration failed");
+    }
 }
 /// Whether the terminal may be asked to tell key combinations apart. A Windows console
 /// always does, and refuses the request.

@@ -25,3 +25,19 @@ test('a new instance needs a name that no instance of its driver has', () => {
   assert.equal(instanceNameProblem('', 'vLLM', saved), 'instanceLabelInvalid');
   assert.equal(instanceNameProblem('x'.repeat(65), 'vLLM', saved), 'instanceLabelInvalid');
 });
+
+test('model brands are labels and preserve instance IDs and operator names', () => {
+  for (const [Driver, badge] of [
+    ['Meta', 'Muse'],
+    ['LMStudio', 'LM Studio'],
+    ['llama.cpp', 'llama.cpp'],
+    ['MLX', 'MLX'],
+    ['SGLang', 'SGLang'],
+  ]) {
+    const item = { Id: id, Revision: 1, Driver, DisplayName: 'Meta' };
+    assert.deepEqual(instanceName(item), { label: 'Meta', badge });
+    assert.equal(instanceNameProblem('Meta', Driver, [item]), 'instanceTaken');
+    assert.equal(instanceText(id, [item]), 'Meta · ' + badge);
+    assert.equal(item.Driver, Driver);
+  }
+});

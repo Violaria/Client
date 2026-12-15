@@ -8,6 +8,7 @@ import type { Translate } from '../../l10n.ts';
 import { displayPrompt, promptDiff } from './promptDiff.ts';
 import type { PromptLine } from './promptDiff.ts';
 import { readPrompt } from './snapshotClient.ts';
+import { Waiting } from '../../app/Placeholder.tsx';
 
 type Props = { api: Api; t: Translate; report: (error: unknown) => void };
 type Comparison = { before: string; after: string; lines: PromptLine[] | null };
@@ -108,11 +109,7 @@ export function PromptComparison({ api, report, reference, t }: Props & { refere
         </label>
         <button disabled={!valid || busy}>{t('promptCompare')}</button>
       </form>
-      {busy && (
-        <p className="late" role="status">
-          {t('loading')}
-        </p>
-      )}
+      {busy && <Waiting t={t} />}
       {failed && <p role="status">{t('promptComparisonUnavailable')}</p>}
       {pair && (
         <section>

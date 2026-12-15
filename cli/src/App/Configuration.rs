@@ -148,14 +148,26 @@ pub async fn Instances(Port: &ClientPort) -> Result<Vec<Value>> {
     Ok(List(Port, "Instances", false)
         .await?
         .as_array()
-        .cloned()
-        .unwrap_or_default())
+        .map_or_else(Default::default, Clone::clone))
+}
+/// Human-facing names only. API documents retain the driver ID.
+pub(crate) fn DriverName(Id: &str) -> &str {
+    match Id {
+        "Meta" => "Muse",
+        "LMStudio" => "LM Studio",
+        _ => Id,
+    }
+}
+fn MatchesDriver(Instance: &Value, Name: &str) -> bool {
+    Instance["Driver"]
+        .as_str()
+        .is_some_and(|Id| Id == Name || DriverName(Id) == Name)
 }
 /// How an instance is written where its driver tells it apart: `Driver/Name`.
 pub fn QualifiedName(Instance: &Value) -> String {
     format!(
         "{}/{}",
-        Instance["Driver"].as_str().unwrap_or_default(),
+        DriverName(crate::Present::OptionalText(&Instance["Driver"])),
         InstanceName(Instance)
     )
 }
@@ -176,12 +188,14 @@ pub fn NamedInstance<'a>(Instances: &'a [Value], Argument: &str) -> Result<&'a V
     let Qualified = Argument.split_once('/').filter(|(Driver, _)| {
         Instances
             .iter()
-            .any(|Instance| Instance["Driver"] == *Driver)
+            .any(|Instance| MatchesDriver(Instance, Driver))
     });
     let Matches: Vec<&Value> = Instances
         .iter()
         .filter(|Instance| match Qualified {
-            Some((Driver, Name)) => Instance["Driver"] == Driver && InstanceName(Instance) == Name,
+            Some((Driver, Name)) => {
+                MatchesDriver(Instance, Driver) && InstanceName(Instance) == Name
+            }
             None => InstanceName(Instance) == Argument,
         })
         .collect();
@@ -425,6 +439,19 @@ mod InstanceNameTests {
             json!({"Id":"7ccbacbc-0000-4000-8000-000000000002","Revision":2,"Driver":"DeepSeek","DisplayName":"Platform"}),
             json!({"Id":"Provider@Platform","Revision":4,"Driver":"Provider"}),
         ]
+    }
+    #[test]
+    fn DisplayNamesAndStableDriverIdsResolveTheSameInstance() {
+        for (Driver, Name) in [("Meta", "Muse"), ("LMStudio", "LM Studio")] {
+            let Instances = [json!({"Id":"id","Driver":Driver,"DisplayName":"Local"})];
+            assert_eq!(QualifiedName(&Instances[0]), format!("{Name}/Local"));
+            for Alias in [Name, Driver] {
+                assert_eq!(
+                    NamedInstance(&Instances, &format!("{Alias}/Local")).unwrap()["Driver"],
+                    Driver
+                );
+            }
+        }
     }
     #[test]
     fn InstancesResolveByIdQualifiedNameAndName() {

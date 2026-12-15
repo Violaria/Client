@@ -208,7 +208,9 @@ impl<R> Drop for DurableSubmission<R> {
         // Explicitly release ownership before close: another thread may have
         // forked a child that still holds this file until exec closes it. An
         // unlock that fails leaves the lock to the close that follows.
-        let _ = self._Lock.unlock();
+        if self._Lock.unlock().is_err() {
+            crate::Diagnostic(format_args!("Submission lock release failed"));
+        }
     }
 }
 fn Storage(Error: impl std::fmt::Display) -> Failure {
@@ -290,7 +292,11 @@ impl<R: SubmissionRequest> DurableSubmission<R> {
             Scope: self.Scope.clone(),
             Session: self.Session.clone(),
             // A submission the caller gives no key gets a fresh one, kept with it.
-            Key: Key.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
+            Key: match Key {
+                Some(Explicit) => Explicit,
+                // Only a new submission needs a generated idempotency key.
+                None => uuid::Uuid::new_v4().to_string(),
+            },
             Request,
             Attempts: 0,
         };

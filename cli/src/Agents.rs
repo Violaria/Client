@@ -83,8 +83,7 @@ pub async fn Execute(
             .try_get_one::<String>(Name)
             .ok()
             .flatten()
-            .cloned()
-            .unwrap_or_default()
+            .map_or_else(Default::default, Clone::clone)
     };
     if matches!(
         Verb,

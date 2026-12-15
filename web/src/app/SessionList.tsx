@@ -9,6 +9,7 @@ import { Icon, Menu } from './Menu.tsx';
 import { SessionRow } from './SessionIndex.tsx';
 import { conversationTitle } from './sessionTitle.ts';
 import type { useController } from './useController.ts';
+import { Vacant, Waiting } from './Placeholder.tsx';
 
 /** The Sessions by the workspace they work in, the way to a new one, and what is seldom needed behind a menu. */
 export function SessionList({
@@ -52,8 +53,8 @@ export function SessionList({
   const projects = new Map<string, SessionView[]>();
   for (const session of sessions)
     projects.set(session.WorkspaceId, [...(projects.get(session.WorkspaceId) ?? []), session]);
-  // The project of the open Session is unfolded; with none open, that of the newest.
-  const current = (sessions.find((session) => session.Id === selected) ?? sessions[0])?.WorkspaceId;
+  // Only the project of the open Session is unfolded.
+  const current = sessions.find((session) => session.Id === selected)?.WorkspaceId;
   return (
     <aside className="sidebar" hidden={hidden} id={id}>
       <div className="section-head">
@@ -102,8 +103,10 @@ export function SessionList({
         </div>
       </div>
       <div className="session-list">
-        {sessions.length === 0 ? (
-          <p className="muted late">{t('emptySessions')}</p>
+        {app.knownSessions === null ? (
+          <Waiting t={t} />
+        ) : sessions.length === 0 ? (
+          <Vacant icon="session" label={t('emptySessions')} />
         ) : (
           [...projects].map(([project, within]) => (
             <details key={`${project}:${project === current}`} className="session-project" open={project === current}>
@@ -112,6 +115,7 @@ export function SessionList({
                   folder={within[0]!.Folder?.Folder}
                   workspace={project}
                   online={within[0]!.Folder?.Online}
+                  icon={app.deviceIcons.get(within[0]!.Folder?.Folder.DeviceId ?? '')}
                   t={t}
                 />
                 <span className="session-count">{within.length}</span>

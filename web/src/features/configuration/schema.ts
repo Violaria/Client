@@ -1,3 +1,4 @@
+import type { ServiceDirectory } from '@armillary/protocol';
 import type { DeviceView, DriverManifest, WorkflowNodeManifest, ResearchCapabilities } from '@armillary/protocol';
 import { configTypes, configDefinitions } from '../../configSchemas.ts';
 import { object, at, referenced } from './editor.ts';
@@ -11,21 +12,31 @@ export interface Schemas {
   root: Schema;
 }
 export interface Catalog {
+  directory?: ServiceDirectory;
   promptLanguageVariants?: boolean;
   configs: Record<Kind, Data[]>;
   /** The newest revision of every gateway route, which a recipe names as its primary model. */
   routes?: Data[];
   /** The newest revision of every gateway policy, which a route names. */
   policies?: Data[];
+  tools?: import('@armillary/protocol').ToolDefinition[];
   drivers: DriverManifest[];
   nodes?: WorkflowNodeManifest[];
   research?: ResearchCapabilities | null;
   /** The devices a recipe can be given. */
   devices?: DeviceView[];
+  phones?: import('@armillary/protocol').PhoneResource[];
 }
 export function base(kind: Kind): Schemas {
   const root = { $defs: configDefinitions };
-  return { root, schema: configDefinitions[configTypes[kind]] as Schema };
+  const schema = configDefinitions[configTypes[kind]] as Schema;
+  // The mode switch and configurationIssues enforce AgentDefinition's tool
+  // conditional. The unmodified contract still governs publication.
+  if (kind === 'Agents' && object(schema)) {
+    const { if: condition, then: limits, ...fields } = schema;
+    return { root, schema: fields };
+  }
+  return { root, schema };
 }
 export function resolve(schema: Schema, root: Schema): Schema {
   const seen = new Set<unknown>();
@@ -79,6 +90,12 @@ export function specialized(kind: Kind, body: Data, catalog: Catalog, path: Path
 /** What a reference field names: a configuration kind, or a gateway route. */
 export type Referenced = Kind | 'Routes' | 'Policies';
 export function reference(kind: Kind, path: Path): Referenced | undefined {
+  if (
+    kind.endsWith('Settings') &&
+    path.length === 2 &&
+    ['SkillBindings', 'CapabilityBindings'].includes(String(path[0]))
+  )
+    return reference('Recipes', path);
   if (kind === 'RecipeFamilies' && path[0] === 'Root') return reference('Recipes', path.slice(1));
   if (kind === 'Bindings' && path.join('/') === 'Recipe/CandidateSelection/Binding') return 'Bindings';
   if (kind === 'Bindings' && path.join('/') === 'Recipe/CandidateSelection/Prompt') return 'Prompts';
@@ -220,6 +237,11 @@ export function initial(schema: Schema, root: Schema, depth = 0): unknown {
 export function initialConfig(kind: Kind): Data {
   const s = base(kind);
   const value = initial(s.schema, s.root) as Data;
+  if (kind === 'Agents') {
+    value.InheritTools = {};
+    value.Tools = [];
+  }
+  if (kind === 'GlobalSettings') value.Id = 'Global';
   if (kind === 'Prompts') value.Content = '';
   value.Parameters = Object.hasOwn(value, 'Parameters') ? {} : value.Parameters;
   if (value.Parameters === undefined) delete value.Parameters;
@@ -288,6 +310,18 @@ export function configurationIssues(kind: Kind, body: Data, catalog: Catalog): P
   function requireRoute(recipe: Data, path: Path) {
     if (!object(recipe.ModelRoute)) errors.push([...path, 'ModelRoute']);
     if (Object.hasOwn(recipe, 'ModelBinding')) errors.push([...path, 'ModelBinding']);
+  }
+  if (kind === 'Agents' && object(body.InheritTools)) {
+    if (!Array.isArray(body.Tools) || body.Tools.length || 'NativeTools' in body || 'SkillAliases' in body)
+      errors.push(['Tools']);
+    const names = body.InheritTools.Exclude;
+    if (
+      Array.isArray(names) &&
+      (names.length > 256 ||
+        new Set(names).size !== names.length ||
+        names.some((name) => typeof name !== 'string' || !/^\S+$/u.test(name) || [...name].length > 128))
+    )
+      errors.push(['InheritTools', 'Exclude']);
   }
   if (kind === 'Recipes' || kind === 'Agents') requireRoute(body, []);
   if (kind === 'RecipeFamilies') {

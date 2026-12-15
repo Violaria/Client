@@ -159,6 +159,7 @@ impl App {
             ("/mcp list", M::McpTitle),
             ("/hooks", M::HookTitle),
             ("/permissions", M::PermissionRuleTitle),
+            ("/phones", M::HandoffTitle),
             ("/research providers", M::ResearchTitle),
             ("/theme", M::TuiTheme),
             ("/color-mode", M::TuiColorMode),

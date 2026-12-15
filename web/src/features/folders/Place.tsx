@@ -1,4 +1,5 @@
-import type { Folder } from '@armillary/protocol';
+import type { DeviceIcon, Folder } from '@armillary/protocol';
+import { deviceIcons } from '../devices/icons.ts';
 import { Icon } from '../../app/Menu.tsx';
 import type { Translate } from '../../l10n.ts';
 
@@ -7,17 +8,20 @@ export function Place({
   folder,
   workspace,
   online,
+  icon,
   t,
 }: {
   /** Absent for a workspace of the Host. */
   folder?: Folder | undefined;
   workspace: string;
   online?: boolean;
+  /** The icon chosen for the device on the device page. */
+  icon?: DeviceIcon | undefined;
   t: Translate;
 }) {
   return (
     <span className="place">
-      <Icon name={folder ? 'device' : 'server'} />
+      <Icon name={folder ? (icon ? deviceIcons[icon].icon : 'device') : 'server'} />
       <span className="place-text">
         <strong>
           {folder?.Device ?? t('hostWorkspace')}

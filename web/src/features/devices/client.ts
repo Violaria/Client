@@ -6,14 +6,16 @@ import type {
   DeviceProgramGrant,
   DeviceUpdate,
   DeviceView,
-  SandboxList,
-  SandboxAction,
-  SandboxControl,
-  SandboxControls,
+  PhoneHandoffView,
+  PhoneScreenFrame,
+  PhoneHandoffRequest,
+  Folder,
+  FolderMode,
+  FolderModeChange,
   TransferList,
   TransferView,
 } from '@armillary/protocol';
-import { supports, type Api } from '../../api.ts';
+import type { Api } from '../../api.ts';
 import { Failure, validate } from '../../protocol.ts';
 import { route } from '../../routes.ts';
 
@@ -55,44 +57,21 @@ export async function deleteFolder(api: Api, device: string, folder: string): Pr
   await api.request(route('DeleteFolder', { DeviceId: device, FolderId: folder }));
 }
 
-/** Explicitly observed guests can never be used as DeviceView targets. */
-export async function listSandboxes(api: Api): Promise<SandboxList['Items']> {
-  if (!supports(api, 'SandboxInventory') || !api.holds('Principals:Read')) return [];
-  const value = await api.request(route('ListSandboxes'));
-  validate('SandboxList', value);
-  return (value as SandboxList).Items;
+/** Mounts a folder read-only or read-write on the Host's side; the device's own mode still applies. */
+export async function setFolderMode(api: Api, device: string, folder: string, mode: FolderMode): Promise<Folder> {
+  const body: FolderModeChange = { Mode: mode };
+  validate('FolderModeChange', body);
+  const value = await api.request(route('SetFolderMode', { DeviceId: device, FolderId: folder }), body);
+  validate('Folder', value);
+  return value as Folder;
 }
 
-export type Command =
-  'RequestSandboxOperation' | 'ApproveSandboxOperation' | 'CancelSandboxOperation' | 'ReconcileSandbox';
-
-export async function listSandboxControls(api: Api): Promise<SandboxControl[]> {
-  if (!supports(api, 'SandboxControl') || !api.holds('Sandboxes:Manage')) return [];
-  const value = await api.request(route('ListSandboxControls'));
-  validate('SandboxControls', value);
-  return (value as SandboxControls).Items;
-}
-
-export async function changeSandbox(
-  api: Api,
-  item: SandboxControl,
-  command: Command,
-  action?: SandboxAction,
-): Promise<SandboxControl | undefined> {
-  const input =
-    command === 'ReconcileSandbox'
-      ? { Generation: item.Generation }
-      : command === 'RequestSandboxOperation'
-        ? { Generation: item.Generation, Action: action }
-        : item.Pending;
-  const value = await api.request(route(command, { SandboxId: item.Id }), input);
-
-  if (command === 'RequestSandboxOperation') {
-    validate('SandboxOperation', value);
-    return;
-  }
-  validate('SandboxControl', value);
-  return value as SandboxControl;
+/** Gives a folder a name, or takes it away with an empty one. */
+export async function renameFolder(api: Api, device: string, folder: string, name: string): Promise<Folder> {
+  const body = name.trim() ? { Name: name.trim() } : {};
+  const value = await api.request(route('NameFolder', { DeviceId: device, FolderId: folder }), body);
+  validate('Folder', value);
+  return value as Folder;
 }
 
 /** A grant stays in the open dialog. Never expose its secret to a URL or failure report. */
@@ -123,4 +102,114 @@ export async function connections(api: Api): Promise<DeviceConnections> {
   const value = await api.request(route('ListDeviceConnections'));
   validate('DeviceConnections', value);
   return value as DeviceConnections;
+}
+
+export async function handoff(api: Api, request: PhoneHandoffRequest): Promise<PhoneHandoffView> {
+  const value = await api.request(route('ControlPhone', { PhoneId: request.PhoneId }), request);
+  validate('PhoneHandoffView', value);
+  const result = value as PhoneHandoffView;
+  if (result.PhoneId !== request.PhoneId) throw new Failure('Protocol.Invalid', 'Mismatched terminal');
+  return result;
+}
+
+// A new connection invalidates the preceding epoch. Recover only by reading,
+// even when the previous operation was interrupted after dispatch.
+export async function inspectControl(api: Api, PhoneId: string, signal: AbortSignal) {
+  for (const delay of [0, 300, 850, 1800]) {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    signal.throwIfAborted();
+    try {
+      return await handoff(api, { PhoneId, Operation: 'Inspect' });
+    } catch (error) {
+      if (error instanceof Failure && (error.code.startsWith('Auth.') || error.code === 'Phone.Denied')) throw error;
+    }
+  }
+  throw new Failure('Connection.Failed', 'Control status unavailable');
+}
+
+// A single user action can require two requests. Only inspection may be retried.
+export async function requestControl(
+  api: Api,
+  PhoneId: string,
+  action: PhoneHandoffRequest['Operation'] | 'Resume',
+  signal: AbortSignal,
+  dispatch: () => void,
+  current?: PhoneHandoffView,
+): Promise<PhoneHandoffView> {
+  const view = action === 'Return' && current ? current : await inspectControl(api, PhoneId, signal);
+  signal.throwIfAborted();
+  const ready = view.State === 'Ready' || view.State === 'Busy';
+  if (
+    action === 'Inspect' ||
+    (action === 'Takeover' && !ready && view.State !== 'Paused') ||
+    (action === 'Pause' && !ready) ||
+    (action === 'Resume' && view.State !== 'Paused') ||
+    (action === 'Return' && (!current || view.State !== 'Human' || view.PhoneId !== PhoneId))
+  )
+    return view;
+  dispatch();
+  try {
+    return await handoff(api, { PhoneId, Operation: action === 'Resume' ? 'Return' : action, Version: view.Version });
+  } catch {
+    return inspectControl(api, PhoneId, signal);
+  }
+}
+
+export async function readScreen(api: Api, PhoneId: string, revision: number, signal: AbortSignal) {
+  const value = await api.request(route('ReadPhoneScreen', { PhoneId }), undefined, {}, { bytes: 700000, signal });
+  validate('PhoneScreenFrame', value);
+  const frame = value as PhoneScreenFrame;
+  if (frame.BindingRevision !== revision) throw new Failure('Phone.Stale', 'Screen binding changed');
+  return 'data:image/jpeg;base64,' + frame.Jpeg;
+}
+
+// Keep at most two frames in flight. A slow earlier reply must not rewind
+// the picture and any failure must discard both outstanding requests.
+export function watchScreen(
+  api: Api,
+  phoneId: string,
+  revision: number,
+  show: (url: string) => void,
+  fail: () => void,
+) {
+  const pending = new AbortController();
+  const { signal } = pending;
+  const interval = 100;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let issued = 0;
+  let shown = 0;
+  let outstanding = 0;
+  let due = 0;
+  function stop() {
+    pending.abort();
+    clearTimeout(timer);
+  }
+  function schedule() {
+    if (signal.aborted || outstanding >= 2 || timer !== undefined) return;
+    timer = setTimeout(next, Math.max(0, due - performance.now()));
+  }
+  async function next() {
+    timer = undefined;
+    if (signal.aborted) return;
+    const sequence = ++issued;
+    outstanding++;
+    due = performance.now() + interval;
+    schedule();
+    try {
+      const frame = await readScreen(api, phoneId, revision, signal);
+      if (!signal.aborted && sequence > shown) {
+        shown = sequence;
+        show(frame);
+      }
+    } catch {
+      if (signal.aborted) return;
+      stop();
+      fail();
+    } finally {
+      outstanding--;
+      schedule();
+    }
+  }
+  void next();
+  return stop;
 }

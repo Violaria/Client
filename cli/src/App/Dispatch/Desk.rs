@@ -129,7 +129,7 @@ pub(crate) async fn Run(
     Turns: &[Turn],
 ) -> Result<Option<Value>> {
     let Failed = |Error: std::io::Error| Failure::New("Folder.Command", Error.to_string());
-    let (Name, Rest) = Line.split_once(char::is_whitespace).unwrap_or((Line, ""));
+    let (Name, Rest) = crate::Present::FirstWord(Line);
     let Rest = Rest.trim();
     let Words: Vec<_> = Rest.split_whitespace().collect();
     let mut Project = Project::Open(Path::new(Path)).map_err(Failed)?;
@@ -157,7 +157,7 @@ pub(crate) async fn Run(
         "/buddy" => json!({"Record":ProjectBuddy::Command(&StateHome()?, &Words).map_err(Failed)?}),
         "/plugin" => json!({"Plugins":ProjectPlugins::Command(&Words).await?}),
         "/ide" if Words.first() == Some(&"Install") => {
-            let Program = Words.get(1).copied().unwrap_or("Code");
+            let Program = Words.get(1).map_or("Code", |Value| *Value);
             ProjectEditor::Install(Server, Program).await?;
             json!({"Installed":Program})
         }
@@ -226,12 +226,12 @@ pub(crate) fn Page(Locale: &Locale, Shown: &Value) -> Text {
         for Turn in Turns {
             Text.Row(vec![
                 Span(format!("/rewind {}", Turn["Count"]), Role::Accent),
-                Plain(format!("  {}", Turn["Text"].as_str().unwrap_or_default())),
+                Plain(format!("  {}", crate::Present::OptionalText(&Turn["Text"]))),
             ]);
             for Path in Turn["Paths"].as_array().into_iter().flatten() {
                 Text.Row(vec![Dim(format!(
                     "  {}",
-                    Path.as_str().unwrap_or_default()
+                    crate::Present::OptionalText(&Path)
                 ))]);
             }
         }

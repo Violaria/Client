@@ -32,6 +32,7 @@ import {
 } from './glance.ts';
 import { useMemory, useArchive } from './useMemory.ts';
 import type { MemoryProps, ArchiveProps } from './useMemory.ts';
+import { Vacant, Waiting } from '../../app/Placeholder.tsx';
 
 const shelfNames = {
   Entries: 'memoryEntries',
@@ -100,9 +101,8 @@ export function Memory(props: MemoryProps) {
 
 function Nothing({ children }: { children: ReactNode }) {
   return (
-    <div className="memory-nothing late">
+    <div className="vacant" role="note" aria-label={String(children)} title={String(children)}>
       <Icon name="memory" />
-      <p>{children}</p>
     </div>
   );
 }
@@ -463,7 +463,7 @@ function Reader({
       </header>
       <div className="memory-text">
         {original === undefined ? (
-          <p className="muted late">{t('loading')}</p>
+          <Waiting t={t} />
         ) : original === null ? (
           <p className="muted">{t('stateUnavailable')}</p>
         ) : call ? (
@@ -582,12 +582,14 @@ function Hits({ part, chosen, open }: { part: Part; chosen?: string; open: (sour
       </div>
     );
   if (!page)
-    return (
+    return queryState?.State === 'Cancelled' ? (
       <p className="muted memory-note" role="status">
-        {queryState?.State === 'Cancelled' ? stateText(t, queryState.State) : t('loading')}
+        {stateText(t, queryState.State)}
       </p>
+    ) : (
+      <Waiting t={t} />
     );
-  if (!page.Items.length) return <p className="muted memory-note">{t('recallNoHits')}</p>;
+  if (!page.Items.length) return <Vacant icon="search" label={t('recallNoHits')} />;
   return (
     <>
       {page.Items.map((hit) => (
@@ -795,7 +797,7 @@ function Archive({ choices, ...props }: ArchiveProps & { choices: ReactNode }) {
             {searching ? (
               <Hits part={part} chosen={chosen} open={setOpened} />
             ) : !sources ? (
-              <p className="muted memory-note late">{t('loading')}</p>
+              <Waiting t={t} />
             ) : (
               <>
                 {listed.map((version) => (
@@ -808,7 +810,7 @@ function Archive({ choices, ...props }: ArchiveProps & { choices: ReactNode }) {
                   />
                 ))}
                 {sources.next && <Further again={sources.next} read={() => void more()} />}
-                {!listed.length && !sources.next && <p className="muted memory-note">{t('recallNone')}</p>}
+                {!listed.length && !sources.next && <Vacant icon="memory" label={t('recallNone')} />}
               </>
             )}
           </div>

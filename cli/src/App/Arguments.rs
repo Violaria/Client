@@ -97,6 +97,9 @@ fn ParameterArgument(Locale: &Locale, Parameter: &Parameter) -> Arg {
     if let Some(Other) = Parameter.Unless {
         Argument = Argument.required_unless_present(Other);
     }
+    if !Parameter.Needs.is_empty() {
+        Argument = Argument.requires(Needed(Parameter));
+    }
     Argument
         .required(Parameter.Required)
         .conflicts_with_all(Parameter.Conflicts)
@@ -107,10 +110,24 @@ fn ParameterArgument(Locale: &Locale, Parameter: &Parameter) -> Arg {
             )
         }))
 }
+/// The group of the parameters one of which `parameter` needs.
+fn Needed(Parameter: &Parameter) -> String {
+    format!("{}Needs", Parameter.Name)
+}
 fn Verb(Locale: &Locale, Command: &CommandSpec) -> Command {
     Command.Parameters.iter().fold(
         Node(Locale, Command.Verb, (Command.Label)()),
-        |Verb, Parameter| Verb.arg(ParameterArgument(Locale, Parameter)),
+        |Verb, Parameter| {
+            let Verb = Verb.arg(ParameterArgument(Locale, Parameter));
+            if Parameter.Needs.is_empty() {
+                return Verb;
+            }
+            Verb.group(
+                clap::ArgGroup::new(Needed(Parameter))
+                    .args(Parameter.Needs)
+                    .multiple(true),
+            )
+        },
     )
 }
 /// The parser of one noun with all of its verbs, as the terminal's text
@@ -197,13 +214,10 @@ pub(super) fn Value<'a>(Matches: &'a ArgMatches, Key: &str) -> Result<&'a str> {
 }
 /// The number an optional argument gives, or the default its command declares.
 pub(super) fn Number(Matches: &ArgMatches, Key: &str, Default: u64) -> Result<u64> {
-    Matches
-        .get_one::<String>(Key)
-        .map(|Text| {
-            Text.parse()
-                .map_err(|_| Failure::New("Argument.Number", Key))
-        })
-        .unwrap_or(Ok(Default))
+    Matches.get_one::<String>(Key).map_or(Ok(Default), |Text| {
+        Text.parse()
+            .map_err(|_| Failure::New("Argument.Number", Key))
+    })
 }
 /// The control values `--control name=value` options give. A value that
 /// reads as a JSON number or boolean is that value; any other value is text.
@@ -255,8 +269,7 @@ pub(super) fn UsageFault(Error: &clap::Error) -> Failure {
     let Message = Rendered
         .lines()
         .next()
-        .map(|Line| Line.trim_start_matches("error: "))
-        .unwrap_or_default();
+        .map_or_else(Default::default, |Line| Line.trim_start_matches("error: "));
     let mut Fault = Failure::New("Argument.Usage", super::Spelling::Message(Message));
     for (Kind, Name) in [
         (ContextKind::InvalidArg, "Argument"),

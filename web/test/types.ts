@@ -25,8 +25,9 @@ supports(host, 'WorkflowWaits');
 supports(host, 'workflowWait');
 
 translator(normalize('en'));
-// @ts-expect-error an unregistered language
 translator('fr');
+// @ts-expect-error an unregistered language
+translator('xx-XX');
 
 export const registeredKind: Kind = 'Recipes';
 // @ts-expect-error an unregistered configuration kind

@@ -49,7 +49,13 @@ impl App {
     pub(super) fn LanguageCommand(&mut self, Words: &[&str]) -> Result<()> {
         let Of = |Name: &str| Languages.iter().position(|Language| *Language == Name);
         match Words {
-            [] => self.Dialog = Dialog::Language(Of(self.Locale.Language).unwrap_or_default()),
+            [] => {
+                self.Dialog = Dialog::Language(match Of(self.Locale.Language) {
+                    Some(Explicit) => Explicit,
+                    // Start at the first option when no selection exists.
+                    None => Default::default(),
+                })
+            }
             [Name] | ["Set", Name] => {
                 let Index = Of(Name)
                     .ok_or_else(|| Failure::New("Terminal.Command", Languages.join(", ")))?;
@@ -102,7 +108,11 @@ impl App {
                 let Index = ColorModes
                     .iter()
                     .position(|Mode| Mode.1 == self.Preferences.ColorMode);
-                self.Dialog = Dialog::ColorMode(Index.unwrap_or_default());
+                self.Dialog = Dialog::ColorMode(match Index {
+                    Some(Explicit) => Explicit,
+                    // Start at the first option when no selection exists.
+                    None => Default::default(),
+                });
             }
             [Name] => {
                 let Index = ColorModes
@@ -262,7 +272,10 @@ impl App {
                 )
                 .Text(
                     self.Locale.T(M::Workspace),
-                    crate::Views::Place(Session).unwrap_or_default(),
+                    match crate::Views::Place(Session) {
+                        Ok(Label) => Label,
+                        Err(Error) => return self.Report(Error),
+                    },
                 );
             if let Some(Model) = Snapshot["ConfigSnapshot"]["Binding"]["Id"].as_str() {
                 Detail.Text(self.Locale.T(M::StatisticsModel), Model);

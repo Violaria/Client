@@ -219,7 +219,7 @@ export function Sidebar({
           >
             {!current && (
               <option value="" disabled>
-                {t('configSelect')}
+                {t('valueNone')}
               </option>
             )}
             {rows.map((row) =>

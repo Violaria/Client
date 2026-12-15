@@ -26,15 +26,15 @@ pub(super) fn SelectedLanguage(Args: &[String], Settings: &Settings) -> String {
         }
     }
     // No language named anywhere selects the registry's default.
-    Settings
-        .Language
-        .clone()
-        .or_else(|| {
-            ["LC_ALL", "LC_MESSAGES", "LANG"]
-                .iter()
-                .find_map(|Key| std::env::var(Key).ok().filter(|Value| !Value.is_empty()))
-        })
-        .unwrap_or_else(|| crate::Registry::DefaultLanguage.into())
+    match Settings.Language.clone().or_else(|| {
+        ["LC_ALL", "LC_MESSAGES", "LANG"]
+            .iter()
+            .find_map(|Key| std::env::var(Key).ok().filter(|Value| !Value.is_empty()))
+    }) {
+        Some(Explicit) => Explicit,
+        // Use the application language when the environment has no preference.
+        None => crate::Registry::DefaultLanguage.into(),
+    }
 }
 
 #[cfg(test)]

@@ -75,8 +75,13 @@ fn Place(Path: &str) -> Outcome<PathBuf> {
 #[serde(deny_unknown_fields)]
 struct ReadArguments {
     Path: String,
-    Offset: Option<u64>,
-    Limit: Option<u64>,
+    #[serde(default)]
+    Offset: u64,
+    #[serde(default = "ReadPage")]
+    Limit: u64,
+}
+fn ReadPage() -> u64 {
+    DefaultReadBytes
 }
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -139,7 +144,7 @@ impl Folder {
         // Windows canonical paths carry a prefix that programs do not expect.
         match Path.strip_prefix(r"\\?\UNC\") {
             Some(Share) => format!(r"\\{Share}"),
-            None => Path.strip_prefix(r"\\?\").unwrap_or(&Path).to_owned(),
+            None => crate::Platform::DisplayPath(&Path).to_owned(),
         }
     }
     fn File(&self, Path: &str) -> Outcome<File> {
@@ -158,8 +163,8 @@ impl Folder {
     }
     fn Read(&self, Call: &ToolCall) -> Outcome<Value> {
         let Asked: ReadArguments = Arguments(Call)?;
-        let Offset = Asked.Offset.unwrap_or(0);
-        let Limit = Asked.Limit.unwrap_or(DefaultReadBytes).min(ReadBytes);
+        let Offset = Asked.Offset;
+        let Limit = Asked.Limit.min(ReadBytes);
         let mut File = self.File(&Asked.Path)?;
         File.seek(SeekFrom::Start(Offset)).map_err(IoFault)?;
         let mut Bytes = Vec::new();
@@ -214,11 +219,18 @@ impl Folder {
         let Asked: InspectArguments = Arguments(Call)?;
         let Text = self.Text(&Asked.Path)?;
         let Version = Version(Text.as_deref());
-        let Sha256 = Text.as_deref().map(|Text| Digest(Text.as_bytes()));
+        // A missing file has neither contents nor digest. An existing empty
+        // file has the SHA-256 of the empty byte sequence.
         let Exists = Text.is_some();
-        let Text = Text.unwrap_or_default();
+        let (Text, Sha256) = match Text {
+            Some(Text) => {
+                let Sha256 = Digest(Text.as_bytes());
+                (Text, Sha256)
+            }
+            None => (String::new(), String::new()),
+        };
         Ok(
-            json!({"Path":Asked.Path,"Exists":Exists,"Size":Text.len().to_string(),"Text":Text,"Version":Version,"Sha256":Sha256.unwrap_or_default()}),
+            json!({"Path":Asked.Path,"Exists":Exists,"Size":Text.len().to_string(),"Text":Text,"Version":Version,"Sha256":Sha256}),
         )
     }
     fn Plan(&self, Call: &ToolCall) -> Outcome<Plan> {
@@ -269,7 +281,7 @@ impl Folder {
             return Err(Fault("File.Limit", "File content exceeds 128 KiB"));
         }
         CheckText(&After)?;
-        let Old = Before.as_deref().unwrap_or_default();
+        let Old = Before.as_ref().map_or("", String::as_str);
         Ok(Plan {
             Preview: FileChangePreview {
                 Diff: UnifiedDiff(&Path, Old, &After, Before.is_some()),
@@ -278,8 +290,7 @@ impl Folder {
                 BeforeVersion: Version(Before.as_deref()),
                 BeforeSha256: Before
                     .as_deref()
-                    .map(|Text| Digest(Text.as_bytes()))
-                    .unwrap_or_default(),
+                    .map_or_else(Default::default, |Text| Digest(Text.as_bytes())),
                 AfterSha256: Digest(After.as_bytes()),
                 BeforeSize: Old.len().to_string(),
                 AfterSize: After.len().to_string(),
@@ -322,7 +333,9 @@ impl Folder {
             if let Err(Error) = self.Store(&Path, Plan.Before.is_some(), &Plan.After) {
                 if let Some(Kept) = Kept {
                     // The change was not made; its own error is the one to report.
-                    let _ = std::fs::remove_file(Kept);
+                    if std::fs::remove_file(Kept).is_err() {
+                        crate::Diagnostic(format_args!("Workspace rollback cleanup failed"));
+                    }
                 }
                 return Err(Error);
             }
@@ -383,7 +396,9 @@ impl Folder {
         })();
         Written.map_err(|Error| {
             // What could not be completed is taken away; the first error is the one to report.
-            let _ = Directory.remove_file(Target);
+            if Directory.remove_file(Target).is_err() {
+                crate::Diagnostic(format_args!("Workspace rollback cleanup failed"));
+            }
             IoFault(Error)
         })
     }

@@ -1,3 +1,4 @@
+import { FrozenLayers } from '../configuration/LayerDetails.tsx';
 import { useEffect, useState } from 'react';
 import type { RunView, SessionSnapshot } from '@armillary/protocol';
 import { Menu } from '../../app/Menu.tsx';
@@ -250,6 +251,7 @@ export function FrozenPage({
       <Controls value={config.Recipe.PinnedControls} label={t('snapshotPinnedControls')} />
       {run && <Controls value={run.Controls} label={t('snapshotRunControls')} />}
       <Controls value={snapshot.Session.Controls} label={t('snapshotSessionControls')} />
+      {config.Settings && <FrozenLayers settings={config.Settings} t={t} />}
       <CompositionGraph snapshot={config} t={t} />
     </>
   );

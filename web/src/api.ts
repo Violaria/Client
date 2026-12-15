@@ -142,10 +142,7 @@ interface Observation {
   onFrame: () => void;
 }
 
-export interface ReadPolicy {
-  bytes: number;
-  signal?: AbortSignal;
-}
+export type ReadPolicy = { bytes: number; signal?: AbortSignal } | { signal: AbortSignal; bytes?: never };
 export async function boundedJson(response: Response, limit: number): Promise<unknown> {
   if (!response.body) throw new Failure('Protocol.Invalid', 'Missing response body');
   const reader = response.body.getReader();
@@ -353,6 +350,8 @@ export class Api {
     try {
       response = await fetch(target.path, {
         method: target.method,
+        // Chromium otherwise queues overlapping frames behind the same HTTP cache entry.
+        cache: target.operation === 'ReadPhoneScreen' ? 'no-store' : undefined,
         headers,
         body: body instanceof Blob ? body : body === undefined ? undefined : JSON.stringify(body),
         credentials: 'same-origin',
@@ -367,7 +366,7 @@ export class Api {
     }
     let value: unknown;
     try {
-      value = read ? await boundedJson(response, read.bytes) : await response.json();
+      value = read?.bytes !== undefined ? await boundedJson(response, read.bytes) : await response.json();
     } catch {
       throw new Failure('Protocol.Invalid', 'Invalid JSON response');
     }

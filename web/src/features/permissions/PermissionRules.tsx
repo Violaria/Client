@@ -5,15 +5,17 @@ import { Icon } from '../../app/Menu.tsx';
 import { Sidebar } from '../../app/Sidebar.tsx';
 import { toast } from '../../app/Toast.tsx';
 import { formatDate, type Translate } from '../../l10n.ts';
-import { folderName } from '../folders/folders.ts';
+import { folderLabel, nameFolder } from '../folders/folders.ts';
 import { Place } from '../folders/Place.tsx';
 import { FormDialog, Segments } from '../inspector/parts.tsx';
 import { addPermissionRule, grants, permissionRules, removePermissionRule, ruleLabel } from './client.ts';
 import { common, ruleIcons, ruleKind, rulesOf, sameRule, type RuleKind } from './rules.ts';
+import { Vacant } from '../../app/Placeholder.tsx';
 
 const kinds = [
   ['command', 'permissionRuleKindCommand'],
   ['path', 'permissionRuleKindPath'],
+  ['recipients', 'permissionRuleKindRecipients'],
   ['readOnly', 'permissionRuleKindReadOnly'],
   ['tool', 'permissionRuleKindTool'],
 ] as const;
@@ -26,6 +28,7 @@ export function PermissionRules({
   workspaces,
   folders,
   first,
+  changed,
 }: {
   api: Api;
   t: Translate;
@@ -34,6 +37,8 @@ export function PermissionRules({
   folders: Folder[];
   /** The Workspace the page opens with. */
   first: string;
+  /** Reloads the folders after one is named. */
+  changed: () => Promise<void>;
 }) {
   const [items, setItems] = useState<PermissionRuleView[]>([]),
     [busy, setBusy] = useState(false),
@@ -68,6 +73,16 @@ export function PermissionRules({
     ...new Set([...workspaces, ...folders.map((folder) => folder.Id), ...items.map((item) => item.WorkspaceId)]),
   ];
   const workspace = chosen ?? (places.includes(first) ? first : places[0]);
+  // The workspaces of the Host form one group, each device's folders another.
+  const devicesOf = [...new Map(folders.map((item) => [item.DeviceId, item.Device])).entries()];
+  const groups = [
+    { key: 'host', label: t('hostWorkspace'), places: places.filter((id) => !folders.some((item) => item.Id === id)) },
+    ...devicesOf.map(([id, name]) => ({
+      key: `device:${id}`,
+      label: name,
+      places: places.filter((place) => folders.some((item) => item.Id === place && item.DeviceId === id)),
+    })),
+  ].filter((group) => group.places.length);
   const folder = folders.find((item) => item.Id === workspace);
   const within = items.filter((item) => item.WorkspaceId === workspace);
   const allowed = grants(api) && !!workspace;
@@ -89,22 +104,43 @@ export function PermissionRules({
         t={t}
         title={t('permissionRuleTitle')}
         refresh={() => void load()}
-        rows={places.map((id) => {
-          const at = folders.find((item) => item.Id === id);
-          const count = items.filter((item) => item.WorkspaceId === id).length;
-          return {
-            key: id,
-            label: at ? folderName(at) : id,
-            ...(count ? { badge: String(count) } : {}),
-            current: id === workspace,
-            select: () => setChosen(id),
-          };
-        })}
+        rows={groups.map((group) => ({
+          key: group.key,
+          label: group.label,
+          items: group.places.map((id) => {
+            const at = folders.find((item) => item.Id === id);
+            const count = items.filter((item) => item.WorkspaceId === id).length;
+            return {
+              key: id,
+              label: at ? folderLabel(at) : id,
+              ...(count ? { badge: String(count) } : {}),
+              current: id === workspace,
+              select: () => setChosen(id),
+            };
+          }),
+        }))}
       />
       <section className="config-editor" aria-busy={busy}>
         {workspace && (
           <header className="rule-head">
-            <Place folder={folder} workspace={workspace} t={t} />
+            <div className="rule-place">
+              {folder ? (
+                <FolderTitle
+                  key={`${folder.Id}:${folder.Name ?? ''}`}
+                  api={api}
+                  t={t}
+                  folder={folder}
+                  saved={async () => {
+                    await changed();
+                    toast(t('workspaceNamed'));
+                  }}
+                  report={report}
+                />
+              ) : (
+                <h2>{workspace}</h2>
+              )}
+              <Place folder={folder} workspace={workspace} t={t} />
+            </div>
             {allowed && (
               <button type="button" className="primary" onClick={() => setAdding(true)}>
                 <Icon name="plus" />
@@ -180,7 +216,7 @@ export function PermissionRules({
             </div>
           </section>
         )}
-        {!busy && !within.length && !offered.length && <p className="muted late">{t('permissionRuleEmpty')}</p>}
+        {!busy && !within.length && !offered.length && <Vacant icon="shield" label={t('permissionRuleEmpty')} />}
       </section>
       {adding && (
         <RuleForm
@@ -226,7 +262,15 @@ function RuleForm({ t, close, add }: { t: Translate; close: () => void; add: (ru
             spellCheck={false}
             value={text}
             aria-label={t('permissionRuleCovers')}
-            placeholder={kind === 'command' ? 'git commit' : kind === 'path' ? 'src/**' : 'Edit'}
+            placeholder={
+              kind === 'command'
+                ? 'git commit'
+                : kind === 'path'
+                  ? 'src/**'
+                  : kind === 'recipients'
+                    ? '*@example.com'
+                    : 'Edit'
+            }
             onChange={(event) => setText(event.target.value)}
           />
         )}
@@ -255,5 +299,57 @@ function RuleForm({ t, close, add }: { t: Translate; close: () => void; add: (ru
         </div>
       </form>
     </FormDialog>
+  );
+}
+
+/** The name of a folder, edited in place; empty gives it back the last part of its path. */
+function FolderTitle({
+  api,
+  t,
+  folder,
+  saved,
+  report,
+}: {
+  api: Api;
+  t: Translate;
+  folder: Folder;
+  saved: () => Promise<void>;
+  report: (error: unknown) => void;
+}) {
+  const [name, setName] = useState(folder.Name ?? '');
+  const [busy, setBusy] = useState(false);
+  const fallback = folder.Path.split(/[\\/]/).filter(Boolean).pop() ?? folder.Path;
+  async function save() {
+    if (busy || name.trim() === (folder.Name ?? '')) return;
+    setBusy(true);
+    try {
+      await nameFolder(api, folder, name);
+      await saved();
+    } catch (error) {
+      report(error);
+      setName(folder.Name ?? '');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <input
+      className="title-input"
+      value={name}
+      placeholder={fallback}
+      maxLength={64}
+      disabled={busy || !api.holds('Sessions:Write')}
+      aria-label={t('workspaceName')}
+      title={t('workspaceName')}
+      onChange={(event) => setName(event.target.value)}
+      onBlur={() => void save()}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur();
+        if (event.key === 'Escape') {
+          setName(folder.Name ?? '');
+          event.currentTarget.blur();
+        }
+      }}
+    />
   );
 }

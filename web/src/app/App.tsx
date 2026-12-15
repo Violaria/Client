@@ -5,6 +5,7 @@ import {
   setMessageMode,
 } from '../features/conversation/approvalMode.ts';
 import { FolderBar, useOnline } from '../features/folders/FolderBar.tsx';
+import { DeviceIcons } from '../features/devices/DeviceMark.tsx';
 import { Icon, Menu } from './Menu.tsx';
 import { Boundary } from './Boundary.tsx';
 import { NewSession, sends } from './NewSession.tsx';
@@ -13,10 +14,13 @@ import { PolarChart } from './PolarChart.tsx';
 import { Navigation } from './Navigation.tsx';
 import { PermissionRules } from '../features/permissions/PermissionRules.tsx';
 import { Knowledge } from '../features/knowledge/Knowledge.tsx';
+import { Mail } from '../features/mail/Mail.tsx';
 import { RunResolutionView } from '../features/permissions/RunResolution.tsx';
 import { grants } from '../features/permissions/client.ts';
 import { Hooks } from '../features/hooks/Hooks.tsx';
+import { Phones } from '../features/devices/Phones.tsx';
 import { Devices } from '../features/devices/Devices.tsx';
+import { Sandboxes } from '../features/sandboxes/Sandboxes.tsx';
 import { Mcp } from '../features/mcp/Mcp.tsx';
 import { Stage } from '../features/stage/Stage.tsx';
 import { Gateway, InstanceStatus } from '../features/gateway/Gateway.tsx';
@@ -55,6 +59,7 @@ import { Select } from './Select.tsx';
 import { Inspector, type InspectorHandle } from '../features/inspector/Inspector.tsx';
 import { StateTag } from '../features/inspector/parts.tsx';
 import type { Page } from '../features/inspector/page.ts';
+import { Waiting } from './Placeholder.tsx';
 type Controller = ReturnType<typeof useController>;
 /** What every part of the page reads: the Host connection and the application controller. */
 interface Part {
@@ -312,7 +317,7 @@ function SessionHeader({
 function SessionContent(props: Session & { positions: ReadingPositions }) {
   const { api, app, snapshot, selected } = props;
   const { t, report, refresh } = app;
-  const online = useOnline(api, snapshot.Session.Folder);
+  const online = useOnline(api, snapshot.Session.Folder, snapshot.Session.Id);
   const scroller = useReadingPosition(selected, props.positions);
   const inspector = useRef<InspectorHandle>(null);
   const [inspecting, setInspecting] = useState(false);
@@ -369,7 +374,6 @@ function Transcript({ api, app, snapshot, selected, open }: Session & { open: (p
   const last = snapshot.Runs.at(-1);
   return (
     <div className="messages" aria-live="polite">
-      {snapshot.Messages.length === 0 && <p className="muted">{t('emptyMessages')}</p>}
       <MessageList
         messages={snapshot.Messages}
         approvals={snapshot.Approvals}
@@ -391,7 +395,7 @@ function Transcript({ api, app, snapshot, selected, open }: Session & { open: (p
       </MessageList>
       {last && last.State !== 'Completed' && (
         <button className="run-event" data-state={last.State} onClick={() => open({ kind: 'run', run: last })}>
-          <span className="tool-mark" aria-hidden="true" />
+          {last.State === 'Running' ? <RunningSky /> : <span className="tool-mark" aria-hidden="true" />}
           <span className="event-label">{t('runLabel', { Run: last.Id.slice(0, 8) })}</span>
           <span className="tool-state">{stateText(t, last.State)}</span>
         </button>
@@ -590,13 +594,30 @@ function Composer({ api, app, snapshot, online }: Session & { online: boolean })
   );
 }
 
+/** A Run going on: a star, the moon and a starry sky in turn. */
+function RunningSky() {
+  return (
+    <svg className="running-sky" viewBox="0 0 20 20" aria-hidden="true">
+      <path className="sky-star" d="M10 3.5l1.6 4.9 4.9 1.6-4.9 1.6L10 16.5l-1.6-4.9L3.5 10l4.9-1.6z" />
+      <path className="sky-moon" d="M12.8 3.8a6.6 6.6 0 1 0 3.4 10.9A5.4 5.4 0 0 1 12.8 3.8z" />
+      <g className="sky-field">
+        <path d="M6 4.5l.7 2 2 .7-2 .7L6 10l-.7-2-2-.7 2-.7z" />
+        <path d="M14 9l.9 2.4 2.4.9-2.4.9L14 15.6l-.9-2.4-2.4-.9 2.4-.9z" />
+        <circle cx="14.5" cy="4.5" r="0.9" />
+        <circle cx="5.5" cy="14.5" r="0.9" />
+        <circle cx="10" cy="11" r="0.6" />
+      </g>
+    </svg>
+  );
+}
+
 /** The selected Session and its loading state. */
 function Conversation({ api, app, positions }: Part & { positions: ReadingPositions }) {
   const { t, selected, snapshot } = app;
   return (
     <main className="conversation">
       {!snapshot || snapshot.Session.Id !== selected ? (
-        <p className="late">{t('loading')}</p>
+        <Waiting t={t} />
       ) : (
         <SessionContent
           positions={positions}
@@ -730,8 +751,18 @@ function SessionDesk({ api, app }: Part) {
 }
 
 /** The page of the chosen tab. */
-function Page({ api, app, editors }: Part & { editors: Editors }) {
-  const { t, tab, setTab, report, refresh, workspaces, recipes, sendContribution, setSelected } = app;
+function Page({
+  api,
+  app,
+  editors,
+  focusPhone,
+  openPermissions,
+}: Part & {
+  editors: Editors;
+  focusPhone: string | undefined;
+  openPermissions: (id: string) => void;
+}) {
+  const { t, tab, setTab, report, refresh, workspaces, sendContribution, setSelected } = app;
   const page = tab;
   return page === 'models' ? (
     <Models api={api} t={t} report={report} />
@@ -739,8 +770,22 @@ function Page({ api, app, editors }: Part & { editors: Editors }) {
     <Access api={api} t={t} report={report} />
   ) : page === 'mcp' ? (
     <Mcp api={api} t={t} report={report} />
+  ) : page === 'phones' ? (
+    <Phones api={api} t={t} openPermissions={openPermissions} />
   ) : page === 'devices' ? (
-    <Devices api={api} t={t} report={report} changed={refresh} />
+    <Devices openPhones={() => setTab('phones')} api={api} t={t} report={report} changed={refresh} />
+  ) : page === 'sandboxes' ? (
+    <Sandboxes
+      api={api}
+      t={t}
+      recipes={app.catalog.map((item) => item.Recipe.Id)}
+      open={(session) => {
+        setSelected(session);
+        setTab('sessions');
+        void refresh().catch(report);
+      }}
+      failed={report}
+    />
   ) : page === 'hooks' ? (
     <Hooks api={api} t={t} report={report} workspaces={workspaces} folders={app.folders} />
   ) : page === 'permissions' ? (
@@ -751,6 +796,7 @@ function Page({ api, app, editors }: Part & { editors: Editors }) {
       workspaces={workspaces}
       folders={app.folders}
       first={app.workspace}
+      changed={refresh}
     />
   ) : page === 'stage' ? (
     <Stage api={api} t={t} report={report} />
@@ -814,7 +860,6 @@ function Page({ api, app, editors }: Part & { editors: Editors }) {
       api={api}
       t={t}
       report={report}
-      recipes={recipes}
       workspaces={workspaces}
       open={(session) => {
         setSelected(session);
@@ -824,11 +869,15 @@ function Page({ api, app, editors }: Part & { editors: Editors }) {
     />
   ) : page === 'knowledge' ? (
     <Knowledge api={api} t={t} report={report} changed={refresh} />
+  ) : page === 'mail' ? (
+    <Mail api={api} t={t} report={report} changed={refresh} />
   ) : page === 'configuration' || page === 'research' ? (
     <Configuration
       key={page}
       api={api}
+      focusPhone={focusPhone}
       editors={editors}
+      workspaces={workspaces}
       recipeChoices={app.catalog.map((item) => item.Recipe.Id)}
       t={t}
       report={report}
@@ -869,78 +918,96 @@ function FailureNotice({ app }: { app: Controller }) {
 export function App({ api }: { api: Api }) {
   const editors = useMemo(() => new Editors(), [api]);
   const app = useController(api);
+  // Page remounts on every tab change. Carry the target only for this visit.
+  const [permissionTarget, setPermissionTarget] = useState<{ id: string; visit: number; api: Api }>();
+  function openPermissions(id: string) {
+    setPermissionTarget({ id, visit: app.visit + 1, api });
+    app.setTab('configuration');
+  }
   const { language, setLanguage, t, authenticated } = app;
   return (
-    <div className={authenticated ? 'shell signed-in' : 'shell'}>
-      <header>
-        <div className="brand">
-          <span className="armillary-mark" aria-hidden="true">
-            <i />
-          </span>
-          <strong>Armillary</strong>
-        </div>
-        {authenticated && (
-          <div className="host-identity" title={t('connected')}>
-            <span className="sr-only">{t('connected')}</span>
-            <span className="host-dot" aria-hidden="true" />
-            <span>{location.host}</span>
-            <small>{api.identity?.Principal.Id}</small>
+    <DeviceIcons.Provider value={app.deviceIcons}>
+      <div className={authenticated ? 'shell signed-in' : 'shell'}>
+        <header>
+          <div className="brand">
+            <span className="armillary-mark" aria-hidden="true">
+              <i />
+            </span>
+            <strong>Armillary</strong>
           </div>
-        )}
-        <label className="language">
-          <span className="sr-only">{t('language')}</span>
-          <Select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
-            {languages.map((choice) => (
-              <option key={choice.tag} value={choice.tag}>
-                {choice.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        {authenticated && (
-          <button className="sign-out" aria-label={t('logout')} title={t('logout')} onClick={() => void app.logout()}>
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M9 3H3v14h6 M7 10h11 M14 6l4 4-4 4" />
-            </svg>
-          </button>
-        )}
-      </header>
-      <FailureNotice app={app} />
-      <Toaster close={t('dismiss')} />
-      <Tooltip />
-      <ConfirmHost cancel={t('confirmCancel')} title={t('confirmTitle')} />
-      {!authenticated ? (
-        app.loginNeeded && <Login api={api} app={app} />
-      ) : (
-        <>
-          <Navigation
-            api={api}
-            tab={app.tab}
-            select={(next) => {
-              app.setTab(next);
-              app.setSelected('');
-            }}
-            t={t}
-          />
-          <div className="desk">
-            <Hosts
+          {authenticated && (
+            <div className="host-identity" title={t('connected')}>
+              <span className="sr-only">{t('connected')}</span>
+              <span className="host-dot" aria-hidden="true" />
+              <span>{location.host}</span>
+              <small>{api.identity?.Principal.Id}</small>
+            </div>
+          )}
+          <label className="language">
+            <span className="sr-only">{t('language')}</span>
+            <Select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
+              {languages.map((choice) => (
+                <option key={choice.tag} value={choice.tag}>
+                  {choice.name}
+                </option>
+              ))}
+            </Select>
+          </label>
+          {authenticated && (
+            <button className="sign-out" aria-label={t('logout')} title={t('logout')} onClick={() => void app.logout()}>
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M9 3H3v14h6 M7 10h11 M14 6l4 4-4 4" />
+              </svg>
+            </button>
+          )}
+        </header>
+        <FailureNotice app={app} />
+        <Toaster close={t('dismiss')} />
+        <Tooltip />
+        <ConfirmHost cancel={t('confirmCancel')} title={t('confirmTitle')} />
+        {!authenticated ? (
+          app.loginNeeded && <Login api={api} app={app} />
+        ) : (
+          <>
+            <Navigation
               api={api}
-              t={t}
-              report={app.report}
-              visible={app.tab === 'hosts'}
-              open={(session) => {
-                app.setSelected(session);
-                app.setTab('sessions');
+              tab={app.tab}
+              select={(next) => {
+                app.setTab(next);
+                app.setSelected('');
               }}
+              t={t}
             />
-            {app.tab !== 'hosts' && (
-              <Boundary key={app.tab} t={t}>
-                <Page api={api} app={app} editors={editors} />
-              </Boundary>
-            )}
-          </div>
-        </>
-      )}
-    </div>
+            <div className="desk">
+              <Hosts
+                api={api}
+                t={t}
+                report={app.report}
+                visible={app.tab === 'hosts'}
+                open={(session) => {
+                  app.setSelected(session);
+                  app.setTab('sessions');
+                }}
+              />
+              {app.tab !== 'hosts' && (
+                <Boundary key={app.tab} t={t}>
+                  <Page
+                    api={api}
+                    app={app}
+                    editors={editors}
+                    openPermissions={openPermissions}
+                    focusPhone={
+                      permissionTarget?.api === api && permissionTarget.visit === app.visit
+                        ? permissionTarget.id
+                        : undefined
+                    }
+                  />
+                </Boundary>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </DeviceIcons.Provider>
   );
 }

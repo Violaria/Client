@@ -1,0 +1,111 @@
+//! Translate verified adapter pages into expiring references. Generic adapters cannot opt into fixture actions.
+use super::*;
+
+pub(super) fn CommandFor(Op: &PhoneOperation, Page: Option<Page>) -> Outcome<Value> {
+    if Op.Package != Lab && Business::Restricted(&Op.Action) {
+        return Err(Deny());
+    }
+    if Op.Action == PhoneAction::Launch {
+        return Ok(json!({"Action":"Launch"}));
+    }
+    let Page = Page
+        .filter(|Page| Page.Package == Op.Package && Page.View.Matches(Op.ObservationId.as_deref()))
+        .ok_or_else(Stale)?;
+    if Business::Restricted(&Op.Action) {
+        if Page.Business.as_ref() != Some(&Op.Action) {
+            return Err(Stale());
+        }
+        if matches!(Op.Action, PhoneAction::OpenChat | PhoneAction::SendMessage) && !Page.Viewed {
+            return Err(Protected());
+        }
+        return Ok(json!({"Action":Op.Action,"Revision":Page.View.Revision}));
+    }
+    if let Some(Kind) = Page.Business
+        && (Kind != PhoneAction::SendMessage || Op.Action != PhoneAction::Input)
+    {
+        return Err(Protected());
+    }
+    let Target = Op
+        .Reference
+        .as_ref()
+        .map(|Id| Page.View.Target(Id))
+        .transpose()?;
+    if !matches!(
+        Op.Action,
+        PhoneAction::Screenshot
+            | PhoneAction::Tap
+            | PhoneAction::Swipe
+            | PhoneAction::Key
+            | PhoneAction::Input
+    ) {
+        return Err(Deny());
+    }
+    Ok(
+        json!({"Action":Op.Action,"Revision":Page.View.Revision,"Target":Target,"Direction":Op.Direction,"Key":Op.Key,"ContentId":Op.ContentId}),
+    )
+}
+
+pub(super) async fn Observe(
+    Transport: &str,
+    Component: &str,
+    Op: &PhoneOperation,
+    Held: &mut Lease,
+    Controls: Option<&Controls::Controls>,
+) -> Outcome<PhoneObservation> {
+    let mut Command = json!({"Action":"Observe"});
+    if let Some(Policy) = Controls {
+        Policy
+            .Prepare(&Op.Package, &mut Command)
+            .map_err(|_| Deny())?;
+    }
+    let Value = InvokeBridge(Transport, Component, &Command).await?;
+    let Revision = Value["Revision"]
+        .as_str()
+        .filter(|Text| Text.len() == 64 && Text.bytes().all(|B| B.is_ascii_hexdigit()))
+        .ok_or_else(Protected)?;
+    let Items = Value["Elements"]
+        .as_array()
+        .filter(|V| V.len() <= ArmillaryProtocol::LimitPhoneElements as usize)
+        .ok_or_else(Deny)?;
+    let mut Page = Page {
+        Package: Op.Package.clone(),
+        Business: None,
+        Viewed: false,
+        View: Observation::New(Revision.into()),
+    };
+    let mut Elements = Vec::new();
+    for (Index, Item) in Items.iter().enumerate() {
+        let Role = Item["Role"].as_str().ok_or_else(Deny)?;
+        if !matches!(Role, "Button" | "Field" | "List" | "Text") {
+            if Op.Package != Lab {
+                return Err(Deny());
+            }
+            let Kind: PhoneAction = serde_json::from_value(json!(Role)).map_err(|_| Deny())?;
+            if Op.Package != Lab || Index != 0 || !Business::Restricted(&Kind) {
+                return Err(Deny());
+            }
+            Page.Business = Some(Kind);
+        }
+        let Enabled = Item["Enabled"].as_bool().ok_or_else(Deny)?;
+        let Reference = Page.View.Bind(Index as u64, Enabled);
+        Elements.push(PhoneElement {
+            Reference,
+            Role: Role.into(),
+            Label: Controls
+                .map(|Policy| Policy.Label(Item))
+                .transpose()
+                .map_err(|_| Deny())?,
+            Enabled,
+        });
+    }
+    let View = PhoneObservation {
+        ObservationId: Page.View.Id.clone(),
+        Generation: Held.Permit.Generation,
+        ConnectionId: Op.ConnectionId.clone(),
+        PhoneId: Op.PhoneId.clone(),
+        Package: Op.Package.clone(),
+        Elements,
+    };
+    Held.Page = Some(Page);
+    Ok(View)
+}

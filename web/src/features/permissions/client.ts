@@ -43,5 +43,7 @@ function covers(rule: PermissionRule, t: Translate): string {
     return [rule.Program, ...(rule.Arguments ?? []).map(quoted), ...(rule.More || !rule.Arguments ? ['…'] : [])].join(
       ' ',
     );
+  if (rule.Recipients)
+    return t('permissionRuleRecipients', { Tool: rule.Tool, Recipients: rule.Recipients.join(', ') });
   return rule.Path ? `${rule.Tool} ${rule.Path}` : t('permissionRuleTool', { Tool: rule.Tool });
 }

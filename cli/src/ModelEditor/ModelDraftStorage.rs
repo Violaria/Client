@@ -126,6 +126,8 @@ impl Drop for Store {
     fn drop(&mut self) {
         // Release explicitly rather than at close, which a forked child can
         // delay. An unlock that fails leaves the lock to the close that follows.
-        let _ = self.Lock.unlock();
+        if self.Lock.unlock().is_err() {
+            crate::Output::Notice("Model draft lock release failed");
+        }
     }
 }

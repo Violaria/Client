@@ -61,7 +61,11 @@ pub fn Canonical(
     Option: fn(&str) -> Option<String>,
 ) -> String {
     let Split = |Text: &str| -> (String, String) {
-        let At = Text.find(char::is_whitespace).unwrap_or(Text.len());
+        let At = match Text.find(char::is_whitespace) {
+            Some(Explicit) => Explicit,
+            // A final word ends at the end of the input.
+            None => Text.len(),
+        };
         (Text[..At].to_owned(), Text[At..].to_owned())
     };
     let (Head, Rest) = Split(Text);
@@ -108,7 +112,9 @@ pub fn Remainder<'a>(Text: &'a str, Words: &[&str]) -> &'a str {
     Words
         .iter()
         .fold(Text, |Rest, Word| {
-            Rest.trim_start().strip_prefix(Word).unwrap_or_default()
+            Rest.trim_start()
+                .strip_prefix(Word)
+                .expect("word was split from this command")
         })
         .trim_start()
 }

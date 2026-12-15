@@ -6,6 +6,7 @@ import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { branchHistory, history } from './client.ts';
 import { randomId } from '../../id.ts';
+import { Vacant, Waiting } from '../../app/Placeholder.tsx';
 
 export function History({
   api,
@@ -91,14 +92,10 @@ export function History({
           }}
         />
       </form>
-      {busy && !page && (
-        <p className="late" role="status">
-          {t('loading')}
-        </p>
-      )}
+      {busy && !page && <Waiting t={t} />}
       {page && (
         <>
-          {page.Items.length === 0 && <p className="inspector-empty">{t('historyEmpty')}</p>}
+          {page.Items.length === 0 && <Vacant icon="text" label={t('historyEmpty')} />}
           <ol>
             {page.Items.map((item) => (
               <li key={item.MessageId} data-role={item.Role}>

@@ -24,6 +24,7 @@ export interface Roster {
   names: Set<string>;
   /** The latest revision of each published capability definition. */
   definitions: Data[];
+  refresh: () => Promise<void>;
   publish: (kind: Kind, body: Data) => Promise<void>;
   /** Publishes a changed binding as the revision after `expected`. */
   update: (kind: Kind, body: Data, expected: number) => Promise<void>;
@@ -37,6 +38,7 @@ const tagNames: Record<string, Key> = {
   Chat: 'modelTagChat',
   Tools: 'modelTagTools',
   Reasoning: 'modelTagReasoning',
+  'Tensor.Infer': 'modelTagTensor',
   'Text.Embedding': 'modelTagEmbedding',
   'Text.Rerank': 'modelTagRerank',
   'Text.Retrieve': 'modelTagRetrieve',
@@ -91,6 +93,7 @@ export function rosterTags(roster: Roster): string[] {
  * reports it does not accept (`reported`, the probe's entry for the model).
  */
 export function suggestedTags(roster: Roster, model: string, reported?: unknown): string[] {
+  if (roster.driver?.Id === 'Armillary') return roster.modelDetails?.[model]?.Contract?.Capabilities ?? [];
   const tags = rosterTags(roster);
   if (roster.modelDetails) return (roster.modelDetails[model]?.Capabilities ?? []).filter((tag) => tags.includes(tag));
   const pointed = named.find(([pattern, capability]) => pattern.test(model) && tags.includes(capability))?.[1];
@@ -143,6 +146,17 @@ export function suggestedName(model: string, taken: Set<string>): string {
   return name;
 }
 
+/** Keep a custom name for a complete replacement. Partial changes need a separate name. */
+export function replacementName(
+  source: Pick<Bound, 'Id' | 'model'>,
+  model: string,
+  taken: Set<string>,
+  complete: boolean,
+): string {
+  if (complete && source.Id !== suggestedName(source.model, new Set())) return source.Id;
+  return suggestedName(model, taken);
+}
+
 /** Model IDs in reading order: letters without case, numbers by value. */
 export const naturalOrder = (a: string, b: string) =>
   a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }) || a.localeCompare(b);
@@ -155,6 +169,24 @@ export function bindingFor(
   name: string,
   tags: string[],
 ): { kind: Kind; body: Data } | { missing: string } {
+  if (roster.driver?.Id === 'Armillary') {
+    const contract = roster.modelDetails?.[model]?.Contract;
+    if (!contract?.Enabled || contract.Model !== model) return { missing: model };
+    return {
+      kind: 'Bindings',
+      body: {
+        Id: name,
+        Revision: 1,
+        Instance: { Id: instance.Id },
+        ProviderModel: model,
+        Capabilities: contract.Capabilities,
+        ContextTokens: contract.ContextTokens,
+        MaxOutputTokens: contract.MaxOutputTokens,
+        Parameters: { Contract: contract },
+        Recipe: { Version: '1', Profile: 'Agent' },
+      },
+    };
+  }
   if (tags.length && !capabilityTag(roster, tags[0]!))
     return {
       kind: 'Bindings',
@@ -177,6 +209,8 @@ export function bindingFor(
   const capability = tags[0]!;
   const definition = roster.definitions.find((item) => item.Id === capability);
   if (!definition) return { missing: capability };
+  const tensor = roster.modelDetails?.[model]?.Tensor;
+  if (roster.driver?.Id === 'Triton' && (!tensor || capability !== 'Tensor.Infer')) return { missing: model };
   return {
     kind: 'CapabilityBindings',
     body: {
@@ -185,7 +219,7 @@ export function bindingFor(
       Capability: { Id: capability },
       Instance: { Id: instance.Id },
       Model: model,
-      Parameters: {},
+      Parameters: capability === 'Tensor.Infer' ? { Contract: tensor } : {},
       // Generated media arrive as base64 in the response; a video takes minutes.
       ...(capability === 'Video.Generate'
         ? { MaxOutputBytes: 2 ** 24, TimeoutSeconds: 900 }

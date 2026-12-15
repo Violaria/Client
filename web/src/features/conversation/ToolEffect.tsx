@@ -1,11 +1,13 @@
+import { phoneActions } from '../devices/phones.ts';
 import type { EffectReceipt, ToolPreview, TransferManifest } from '@armillary/protocol';
 import type { Translate } from '../../l10n.ts';
 import type { Api } from '../../api.ts';
 import { ResearchEvidence } from '../research/Evidence.tsx';
 import { FileChange, FileReceipt } from './FileChange.tsx';
 import { quoted } from '../permissions/client.ts';
-import { Icon } from '../../app/Menu.tsx';
 import { size } from '../devices/names.ts';
+import { MailPreviewView } from './MailView.tsx';
+import { DeviceMark } from '../devices/DeviceMark.tsx';
 
 /** What an approved remote command holds: the device that runs it, its folder and the command. */
 type RemotePlan = { Device: { Id: string; Number: number; Name: string }; Folder?: string; Preview: ToolPreview };
@@ -28,6 +30,7 @@ function TransferPreview({ plan, t }: { plan: TransferPlan; t: Translate }) {
   const end = (label: string, side: TransferEnd) => (
     <>
       <span className="transfer-role">{label}</span>
+      <DeviceMark id={side.Device.Id} />
       <strong>#{side.Device.Number}</strong>
       <span>{side.Device.Name}</span>
       <code>{side.Path}</code>
@@ -63,6 +66,28 @@ function commandLine(program: string, words: readonly string[]) {
 }
 
 export function ToolPreviewView({ preview, t }: { preview: ToolPreview; t: Translate }) {
+  if (preview.Kind === 'Phone')
+    return (
+      <section className="job-preview phone-preview">
+        <p>
+          {t('devicePhonePreview', {
+            Action: t(phoneActions[preview.Phone.Action]),
+            Package: preview.Phone.Package,
+            Phone: preview.Phone.PhoneId,
+          })}
+        </p>
+        {preview.Phone.ReviewId && (
+          <p>
+            {t('reviewId')} <code>{preview.Phone.ReviewId}</code>
+            {['OpenChat', 'SendMessage'].includes(preview.Phone.Action) && <> · {t('reviewBefore')}</>}
+          </p>
+        )}
+        <p>
+          {t('previewDigest')}: <code>{preview.Digest}</code>
+        </p>
+      </section>
+    );
+  if (preview.Kind === 'Mail') return <MailPreviewView mail={preview.Mail} t={t} />;
   if (preview.Kind === 'JobInteraction')
     return (
       <section className="job-preview">
@@ -131,7 +156,7 @@ export function ToolPreviewView({ preview, t }: { preview: ToolPreview; t: Trans
       return (
         <section className="job-preview remote-command">
           <p className="remote-device">
-            <Icon name="device" />
+            <DeviceMark id={remote.Device.Id} />
             <strong>#{remote.Device.Number}</strong>
             <span>{remote.Device.Name}</span>
             {remote.Folder && <code>{remote.Folder}</code>}
@@ -217,6 +242,23 @@ export function ToolReceiptView({
   session?: string;
   report?: (e: unknown) => void;
 }) {
+  if (receipt.Kind === 'Phone') {
+    const plan = receipt.Phone.Preview;
+    return plan.Kind === 'Phone' ? (
+      <section className="job-receipt phone-preview">
+        <p>
+          {t('devicePhoneReceipt')} {t(phoneActions[plan.Phone.Action])} · {plan.Phone.Package} ·{' '}
+          {plan.Phone.PhoneId.slice(0, 8)}
+        </p>
+      </section>
+    ) : null;
+  }
+  if (receipt.Kind === 'Mail')
+    return receipt.Mail.Preview.Kind === 'Mail' ? (
+      <MailPreviewView mail={receipt.Mail.Preview.Mail} t={t} sent />
+    ) : (
+      <ToolPreviewView preview={receipt.Mail.Preview} t={t} />
+    );
   if (receipt.Kind === 'JobInteraction')
     return (
       <section className="job-receipt">

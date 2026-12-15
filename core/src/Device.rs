@@ -2,6 +2,7 @@
 //! allowed, and the connection that runs the calls of a Host in them.
 pub mod Enrollment;
 pub mod Pairing;
+use crate::Phones;
 use crate::Project::FolderWorkspace::{self, Folder, Ledger, Remote};
 use crate::{
     Profile::{ConfigHome, StateHome, StoreKey},
@@ -10,8 +11,7 @@ use crate::{
 };
 use ArmillaryProtocol::{
     DeviceCall, DeviceCallKind, DeviceCapabilities, DeviceJoin, DeviceJoined, DeviceLease,
-    DeviceList, DeviceProgram, DeviceReply, DeviceView, LimitEventIdleMilliseconds,
-    ValidateDocument,
+    DeviceList, DeviceProgram, DeviceReply, DeviceView, FolderMode, ValidateDocument,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -19,7 +19,7 @@ use sha2::Digest;
 use std::{
     collections::{BTreeMap, HashMap},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, PoisonError},
+    sync::{Arc, Mutex},
     time::Duration,
 };
 use tokio::{
@@ -58,14 +58,17 @@ struct DeviceProfile {
     /// The ID each Host assigned this device, by the Host's address.
     #[serde(default, rename = "Hosts")]
     Hosts: BTreeMap<String, String>,
-    /// The folders in which Sessions may read, write and run commands.
+    /// The folders mounted for Sessions, with the mode of each; a plain path
+    /// of an earlier profile is a read-write mount.
     #[serde(default, alias = "folders")]
     #[serde(rename = "Folders")]
-    Folders: Vec<String>,
+    Folders: Vec<Mount>,
     /// The programs remote commands may run, once the operator allows them
     /// on the Host.
     #[serde(default, rename = "Programs")]
     Programs: Vec<DeviceProgram>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    Phones: Vec<Phones::Binding>,
     /// The port on which this device accepts direct transfers; any port
     /// when absent.
     #[serde(default, rename = "TransferPort")]
@@ -77,6 +80,60 @@ struct DeviceProfile {
     /// Whether Sessions and the operator may open shells on this device.
     #[serde(default, rename = "ShellAccess")]
     ShellAccess: bool,
+}
+/// Whether a tool changes the files of its folder or runs a command there.
+fn Changes(Name: &str) -> bool {
+    matches!(Name, "Write" | "Edit" | "NotebookEdit" | "Exec")
+}
+/// A folder mounted for Sessions and how they may use it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(from = "MountRecord")]
+pub struct Mount {
+    #[serde(rename = "Path")]
+    pub Path: String,
+    #[serde(rename = "Mode")]
+    pub Mode: FolderMode,
+}
+/// A mount as profiles keep it: a path alone, as before mounts had modes, or
+/// a path with its mode.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum MountRecord {
+    Path(String),
+    Mount {
+        #[serde(rename = "Path")]
+        Path: String,
+        #[serde(default = "ReadWrite", rename = "Mode")]
+        Mode: FolderMode,
+    },
+}
+fn ReadWrite() -> FolderMode {
+    FolderMode::ReadWrite
+}
+impl From<MountRecord> for Mount {
+    fn from(Record: MountRecord) -> Self {
+        match Record {
+            MountRecord::Path(Path) => Mount {
+                Path,
+                Mode: FolderMode::ReadWrite,
+            },
+            MountRecord::Mount { Path, Mode } => Mount { Path, Mode },
+        }
+    }
+}
+pub(crate) fn CheckLocalAccess(State: &Path) -> Result<()> {
+    for File in ["device.json", "computer.json"] {
+        let Data = match std::fs::read(State.join(File)) {
+            Ok(Data) => Data,
+            Err(E) if E.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(E) => return Err(Fault(E)),
+        };
+        let P: DeviceProfile = serde_json::from_slice(&Data).map_err(Fault)?;
+        if P.ShellAccess || !P.Programs.is_empty() || !P.Folders.is_empty() {
+            return Err(Failure::New("Phone.Denied", "Generic access is enabled"));
+        }
+    }
+    Ok(())
 }
 /// Serialize first registration and allowlist updates across CLI and desktop processes.
 fn WithProfile<T>(
@@ -106,6 +163,7 @@ fn WithProfile<T>(
                 Hosts: BTreeMap::new(),
                 Folders: Vec::new(),
                 Programs: Vec::new(),
+                Phones: Vec::new(),
                 TransferPort: None,
                 Addresses: Vec::new(),
                 ShellAccess: false,
@@ -116,6 +174,11 @@ fn WithProfile<T>(
     };
     let (Result, Changed) = Operation(&mut Record);
     if Created || Changed {
+        Phones::CheckIsolation(
+            State,
+            &Record.Phones,
+            Record.ShellAccess || !Record.Programs.is_empty() || !Record.Folders.is_empty(),
+        )?;
         crate::Durable::ReplaceFile(&Path, &serde_json::to_vec_pretty(&Record).map_err(Fault)?)
             .map_err(Fault)?;
     }
@@ -131,17 +194,79 @@ pub fn IsAllowed(Path: &str) -> Result<bool> {
     AllowedInProfile(&StateHome()?, Path)
 }
 fn AllowedInProfile(State: &Path, Path: &str) -> Result<bool> {
+    Ok(MountIn(State, Path)?.is_some())
+}
+/// The mount at exactly `path`, when the folder is mounted.
+fn MountIn(State: &Path, Path: &str) -> Result<Option<Mount>> {
     WithProfile(State, |Record| {
-        (Record.Folders.iter().any(|Folder| Folder == Path), false)
+        (
+            Record
+                .Folders
+                .iter()
+                .find(|Folder| Folder.Path == Path)
+                .cloned(),
+            false,
+        )
     })
 }
+/// Allows Sessions in a folder, read-write unless it is mounted already.
 pub fn Allow(Path: &str) -> Result<()> {
     WithProfile(&StateHome()?, |Record| {
-        let Changed = !Record.Folders.iter().any(|Folder| Folder == Path);
+        let Changed = !Record.Folders.iter().any(|Folder| Folder.Path == Path);
         if Changed {
-            Record.Folders.push(Path.into());
+            Record.Folders.push(Mount {
+                Path: Path.into(),
+                Mode: FolderMode::ReadWrite,
+            });
         }
         ((), Changed)
+    })
+}
+/// Mounts a folder in `mode`, or changes the mode it is mounted in.
+pub fn MountFolder(Path: &str, Mode: FolderMode) -> Result<()> {
+    WithProfile(&StateHome()?, |Record| {
+        match Record.Folders.iter_mut().find(|Folder| Folder.Path == Path) {
+            Some(Folder) if Folder.Mode == Mode => ((), false),
+            Some(Folder) => {
+                Folder.Mode = Mode;
+                ((), true)
+            }
+            None => {
+                Record.Folders.push(Mount {
+                    Path: Path.into(),
+                    Mode,
+                });
+                ((), true)
+            }
+        }
+    })
+}
+/// Withdraws the allowance of a folder; whether it was mounted.
+pub fn UnmountFolder(Path: &str) -> Result<bool> {
+    WithProfile(&StateHome()?, |Record| {
+        let Before = Record.Folders.len();
+        Record.Folders.retain(|Folder| Folder.Path != Path);
+        let Removed = Record.Folders.len() != Before;
+        (Removed, Removed)
+    })
+}
+/// The folders this device mounts.
+pub fn Mounts() -> Result<Vec<Mount>> {
+    WithProfile(&StateHome()?, |Record| (Record.Folders.clone(), false))
+}
+/// Withdraws the mounts a Host no longer keeps, as when its operator
+/// unmounted them there; the paths withdrawn.
+fn Withdraw(State: &Path, Kept: &[String]) -> Result<Vec<String>> {
+    WithProfile(State, |Record| {
+        let Gone: Vec<String> = Record
+            .Folders
+            .iter()
+            .filter(|Folder| !Kept.contains(&Folder.Path))
+            .map(|Folder| Folder.Path.clone())
+            .collect();
+        Record.Folders.retain(|Folder| Kept.contains(&Folder.Path));
+        let Changed = !Gone.is_empty();
+        (Gone, Changed)
     })
 }
 /// The programs registered for remote commands.
@@ -166,7 +291,7 @@ pub fn Register(Name: &str, Path: &str) -> Result<DeviceProgram> {
     let Shown = Located.to_string_lossy();
     let Program = DeviceProgram {
         Name: Name.into(),
-        Path: Shown.strip_prefix(r"\\?\").unwrap_or(&Shown).to_owned(),
+        Path: crate::Platform::DisplayPath(&Shown).to_owned(),
         Sha256: Remote::ProgramDigest(&Located).map_err(Fault)?,
         Interpreter: crate::DeviceCapabilities::Interprets(&Located),
     };
@@ -251,7 +376,11 @@ pub fn RegisterAddress(Address: &str) -> Result<String> {
 }
 /// Removes a registered address; whether there was one.
 pub fn UnregisterAddress(Address: &str) -> Result<bool> {
-    let Dialed = Dialed(Address).unwrap_or_else(|| Address.trim().into());
+    let Dialed = match Dialed(Address) {
+        Some(Explicit) => Explicit,
+        // A non-dial address is displayed as entered.
+        None => Address.trim().into(),
+    };
     WithProfile(&StateHome()?, |Record| {
         let Before = Record.Addresses.len();
         Record.Addresses.retain(|Kept| *Kept != Dialed);
@@ -287,7 +416,14 @@ pub async fn Join(Operator: &Client, New: bool) -> Result<DeviceView> {
     } else {
         WithProfile(&State, |Record| {
             (
-                Some(Record.Hosts.get(&Server).unwrap_or(&Record.Id).clone()),
+                Some(
+                    (match Record.Hosts.get(&Server) {
+                        Some(Explicit) => Explicit,
+                        // An unnamed host is identified by its device id.
+                        None => &Record.Id,
+                    })
+                    .clone(),
+                ),
                 false,
             )
         })?
@@ -295,11 +431,12 @@ pub async fn Join(Operator: &Client, New: bool) -> Result<DeviceView> {
     if let Some(Id) = Rejoin.as_deref() {
         Enrollment::CheckLegacy(&State, &Server, Id)?;
     }
+    let Meta = Operator.Discover().await.ok();
     let Request = DeviceJoin {
         Name: Name(),
-        Platform: Platform,
+        Platform,
         Rejoin,
-        Capabilities: Capabilities(State.clone()).await.ok(),
+        Capabilities: Some(ForHost(Capabilities(State.clone()).await?, Meta.as_ref())),
     };
     let Value = Operator
         .Json(
@@ -347,40 +484,110 @@ pub async fn Member(Operator: &Client) -> Result<(String, Client)> {
     };
     Ok((Id, Speaker))
 }
-/// Renews the leases of this device. The report of what it has goes with
-/// it when it differs from `sent`, else its digest.
-async fn Renew(Device: &Client, Id: &str, Sent: &Mutex<Option<String>>) -> Result<DeviceView> {
-    let Report = Capabilities(StateHome()?).await.ok();
-    let Digest = Report.as_ref().map(crate::DeviceCapabilities::ReportDigest);
-    let Changed =
-        Digest.is_some() && *Sent.lock().unwrap_or_else(PoisonError::into_inner) != Digest;
-    let Lease = DeviceLease {
-        Platform,
-        Capabilities: Report.filter(|_| Changed),
-        CapabilitiesDigest: Digest.clone(),
-    };
-    let Value = Device
-        .Json(
-            &Operation::RenewDeviceLease.Endpoint(&[("DeviceId", Identifier(Id))])?,
-            Some(json!(Lease)),
-            None,
-            None,
-        )
-        .await?;
-    ValidateDocument("DeviceView", &Value)
-        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-    if Changed {
-        *Sent.lock().unwrap_or_else(PoisonError::into_inner) = Digest;
+/// A report as a Host takes it: an earlier Host does not know the system.
+/// A Host that does not describe itself, as over a dedicated endpoint, gets
+/// the system.
+fn ForHost(
+    mut Report: DeviceCapabilities,
+    Meta: Option<&ArmillaryProtocol::ProtocolMeta>,
+) -> DeviceCapabilities {
+    if Meta.is_some_and(|Meta| !crate::Registry::Feature::DeviceSystems.ProvidedBy(Meta)) {
+        Report.System = None;
     }
-    crate::Wire::Decode(&Value)
+    Report
+}
+/// What one connection has reported to its Host.
+pub(crate) struct Reported {
+    /// The digest of the report the Host holds.
+    Sent: Mutex<Option<String>>,
+    /// Whether the Host takes the system of a device. A Host reached over a
+    /// dedicated endpoint does not describe itself; when it refuses the
+    /// field, the reports of the connection go without it.
+    Systems: std::sync::atomic::AtomicBool,
+}
+impl Reported {
+    pub(crate) async fn For(Device: &Client) -> Self {
+        let Meta = Device.Discover().await.ok();
+        Self {
+            Sent: Mutex::new(None),
+            Systems: std::sync::atomic::AtomicBool::new(
+                Meta.is_none_or(|Meta| crate::Registry::Feature::DeviceSystems.ProvidedBy(&Meta)),
+            ),
+        }
+    }
+}
+/// Renews the leases of this device. The report of what it has goes with
+/// it when it differs from the one the Host holds, else its digest.
+async fn Renew(Device: &Client, Id: &str, Reported: &Reported) -> Result<DeviceView> {
+    use std::sync::atomic::Ordering::Relaxed;
+    let mut Report = Some(Capabilities(StateHome()?).await?);
+    loop {
+        if !Reported.Systems.load(Relaxed)
+            && let Some(Report) = Report.as_mut()
+        {
+            Report.System = None;
+        }
+        let Digest = Report.as_ref().map(crate::DeviceCapabilities::ReportDigest);
+        let Changed = Digest.is_some() && *crate::DeviceStateLock(&Reported.Sent) != Digest;
+        let Lease = DeviceLease {
+            Platform,
+            Capabilities: Report.clone().filter(|_| Changed),
+            CapabilitiesDigest: Digest.clone(),
+        };
+        let Value = match Device
+            .Json(
+                &Operation::RenewDeviceLease.Endpoint(&[("DeviceId", Identifier(Id))])?,
+                Some(json!(Lease)),
+                None,
+                None,
+            )
+            .await
+        {
+            Err(Error)
+                if Error.Code == "Request.Invalid"
+                    && Lease
+                        .Capabilities
+                        .as_ref()
+                        .is_some_and(|Report| Report.System.is_some()) =>
+            {
+                Reported.Systems.store(false, Relaxed);
+                continue;
+            }
+            Outcome => Outcome?,
+        };
+        ValidateDocument("DeviceView", &Value)
+            .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+        if Changed {
+            *crate::DeviceStateLock(&Reported.Sent) = Digest;
+        }
+        return crate::Wire::Decode(&Value);
+    }
 }
 /// The folder at `path` as the Host knows it.
 pub async fn OpenFolder(Client: &Client, Path: &str) -> Result<ArmillaryProtocol::Folder> {
+    let Mode = MountIn(&StateHome()?, Path)?.map_or(FolderMode::ReadWrite, |Mounted| Mounted.Mode);
     let (Id, Device) = Member(Client).await?;
+    let mut Body = json!({ "Path": Path });
+    // An earlier Host keeps every folder read-write and takes no mode.
+    // A Host behind a dedicated endpoint does not describe itself.
+    if Device
+        .Discover()
+        .await
+        .ok()
+        .is_none_or(|Meta| crate::Registry::Feature::FolderMounts.ProvidedBy(&Meta))
+    {
+        Body["Mode"] = serde_json::to_value(&Mode)
+            .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
+    } else if Mode == FolderMode::ReadOnly {
+        return Err(Failure::New(
+            "Workspace.ReadOnly",
+            "The Host keeps no read-only mounts; update the Host first",
+        ));
+    }
     let Value = Device
         .Json(
             &Operation::OpenFolder.Endpoint(&[("DeviceId", Identifier(&Id))])?,
-            Some(json!({ "Path": Path })),
+            Some(Body),
             None,
             None,
         )
@@ -428,6 +635,111 @@ pub async fn ListTransfers(Client: &Client) -> Result<ArmillaryProtocol::Transfe
         .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
     crate::Wire::Decode(&Value)
 }
+/// The path a folder is mounted under: the folder `path` names, or the
+/// directory this process runs in.
+pub fn MountPath(Path: Option<&str>) -> Result<String> {
+    let Named = match Path {
+        Some(Path) => std::path::PathBuf::from(Path),
+        None => std::env::current_dir()
+            .map_err(|Error| Failure::New("Device.Folder", Error.to_string()))?,
+    };
+    Folder::Open(&Named)
+        .map(|Opened| Opened.Path())
+        .map_err(|Error| Failure::New("Device.Folder", format!("{}: {Error}", Named.display())))
+}
+/// Mounts a folder in `mode` here and on the Host, under `name` when one is given.
+pub async fn Mount(
+    Client: &Client,
+    Path: &str,
+    Mode: FolderMode,
+    Name: Option<&str>,
+) -> Result<ArmillaryProtocol::Folder> {
+    let Before = MountIn(&StateHome()?, Path)?;
+    MountFolder(Path, Mode.clone())?;
+    let Opened = match OpenFolder(Client, Path).await {
+        Ok(Opened) => Opened,
+        Err(Error) => {
+            // The device keeps what it had when the Host did not take the mount.
+            match Before {
+                Some(Before) => MountFolder(Path, Before.Mode)?,
+                None => {
+                    UnmountFolder(Path)?;
+                }
+            }
+            return Err(Error);
+        }
+    };
+    let Some(Name) = Name else {
+        return Ok(Opened);
+    };
+    let Value = Client
+        .Json(
+            &Operation::NameFolder.Endpoint(&[
+                ("DeviceId", Identifier(&Opened.DeviceId)),
+                ("FolderId", Identifier(&Opened.Id)),
+            ])?,
+            Some(json!({ "Name": Name })),
+            None,
+            None,
+        )
+        .await?;
+    ValidateDocument("Folder", &Value).map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    crate::Wire::Decode(&Value)
+}
+/// Unmounts a folder on the Host and then here; whether either mounted it.
+/// The device keeps its mount when the Host refuses, as while Sessions work there.
+pub async fn Unmount(Client: &Client, Path: &str) -> Result<bool> {
+    let mut Kept = false;
+    if let Some(Id) = Identity(Client)? {
+        let Found = ListDevices(Client)
+            .await?
+            .Items
+            .into_iter()
+            .filter(|Device| Device.Id == Id)
+            .flat_map(|Device| Device.Folders)
+            .find(|Folder| Folder.Path == Path);
+        if let Some(Found) = Found {
+            Client
+                .Json(
+                    &Operation::DeleteFolder.Endpoint(&[
+                        ("DeviceId", Identifier(&Id)),
+                        ("FolderId", Identifier(&Found.Id)),
+                    ])?,
+                    None,
+                    None,
+                    None,
+                )
+                .await?;
+            Kept = true;
+        }
+    }
+    Ok(UnmountFolder(Path)? || Kept)
+}
+/// Withdraws the mounts of this device that the Host no longer keeps, as when
+/// its operator unmounted them in the console; the paths withdrawn.
+pub async fn Reconcile(Client: &Client, State: &Path) -> Result<Vec<String>> {
+    let Some(Id) = Identity(Client)? else {
+        return Ok(Vec::new());
+    };
+    if Client
+        .Discover()
+        .await
+        .ok()
+        .is_some_and(|Meta| !crate::Registry::Feature::FolderMounts.ProvidedBy(&Meta))
+    {
+        return Ok(Vec::new());
+    }
+    let Devices = ListDevices(Client).await?;
+    let Some(Device) = Devices.Items.iter().find(|Device| Device.Id == Id) else {
+        return Ok(Vec::new());
+    };
+    let Kept: Vec<String> = Device
+        .Folders
+        .iter()
+        .map(|Folder| Folder.Path.clone())
+        .collect();
+    Withdraw(State, &Kept)
+}
 /// Whether the Host keeps the folder at `path` of this device; it forgets
 /// the folders its operator deletes, which are then allowed again.
 pub async fn HostKeeps(Client: &Client, Path: &str) -> Result<bool> {
@@ -457,7 +769,6 @@ pub async fn Rename(Client: &Client, Name: &str) -> Result<ArmillaryProtocol::De
         .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
     crate::Wire::Decode(&Value)
 }
-/// Revokes the credential of a device; it joins again to take part.
 pub async fn Revoke(Client: &Client, Id: &str) -> Result<DeviceView> {
     let Value = Client
         .Json(
@@ -651,7 +962,7 @@ struct Worker {
 }
 impl Worker {
     fn Running(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<Notify>>> {
-        self.Running.lock().unwrap_or_else(PoisonError::into_inner)
+        crate::DeviceStateLock(&self.Running)
     }
     /// Holds one stream of calls until it ends.
     async fn Serve(
@@ -660,48 +971,66 @@ impl Worker {
         Excluded: &watch::Sender<Option<Failure>>,
     ) -> Result<()> {
         let (Id, Device) = Member(&self.Operator).await?;
-        *self.Member.lock().unwrap_or_else(PoisonError::into_inner) =
-            Some((Id.clone(), Device.clone()));
+        *crate::DeviceStateLock(&self.Member) = Some((Id.clone(), Device.clone()));
         // Each connection reports what this device has once in full.
-        let Sent = Arc::new(Mutex::new(None));
-        Renew(&Device, &Id, &Sent).await?;
+        let Reported = Arc::new(Reported::For(&Device).await);
+        Renew(&Device, &Id, &Reported).await?;
+        // Folders the Host's operator unmounted are no longer allowed here.
+        if let Err(Error) = Reconcile(&self.Operator, &self.State).await {
+            crate::Diagnostic(format_args!("Device reconciliation failed: {}", Error.Code));
+        }
         let mut Stream = Device.DeviceCalls(&Id, &Name()).await?;
         Excluded.send_replace(None);
         Online.send_replace(true);
-        let Idle = Duration::from_millis(LimitEventIdleMilliseconds);
-        let mut Decoder = FrameDecoder::default();
+        // A lease can still renew while the inbound stream is blackholed.
+        // Keep a single read deadline alive across every renewal.
+        let Calls = async {
+            let mut Decoder = FrameDecoder::default();
+            while let Some(Chunk) =
+                crate::Ports::StreamChunk(&mut Stream, crate::Ports::StreamIdleLimit).await?
+            {
+                for Frame in Decoder.Push(Chunk.as_ref())? {
+                    ValidateDocument("DeviceCall", &Frame.Data)
+                        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+                    self.Receive(crate::Wire::Decode(&Frame.Data)?);
+                }
+            }
+            Ok(())
+        };
+        tokio::select! {
+            Result = Calls => Result,
+            Result = self.KeepLease(Device, Id, Reported) => Result,
+        }
+    }
+
+    async fn KeepLease(&self, Device: Client, Id: String, Reported: Arc<Reported>) -> Result<()> {
         let mut Beat =
             tokio::time::interval_at(tokio::time::Instant::now() + BeatInterval, BeatInterval);
         loop {
-            tokio::select! {
-                Chunk = tokio::time::timeout(Idle, Stream.chunk()) => {
-                    let Chunk = Chunk
-                        .map_err(|_| Failure::New("Connection.Idle", "The stream is silent"))?
-                        .map_err(|Error| Failure::New("Connection.Stream", Error.to_string()))?;
-                    let Some(Chunk) = Chunk else {
-                        return Ok(());
-                    };
-                    for Frame in Decoder.Push(&Chunk)? {
-                        ValidateDocument("DeviceCall", &Frame.Data)
-                            .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-                        self.Receive(crate::Wire::Decode(&Frame.Data)?);
-                    }
+            Beat.tick().await;
+            let (Operator, State) = (self.Operator.clone(), self.State.clone());
+            tokio::spawn(async move {
+                if let Err(Error) = Reconcile(&Operator, &State).await {
+                    crate::Diagnostic(format_args!("Device reconciliation failed: {}", Error.Code));
                 }
-                _ = Beat.tick() => {
-                    let (Device, Id, Sent) = (Device.clone(), Id.clone(), Sent.clone());
-                    if Device.PairedId().is_some(){
-                        Renew(&Device,&Id,&Sent).await?;
-                        continue;
-                    }
-                    tokio::spawn(async move {
-                        // A Host that did not hear this ends the stream.
-                        let _ = Renew(&Device, &Id, &Sent).await;
-                    });
-                }
+            });
+            if Device.PairedId().is_some() {
+                Renew(&Device, &Id, &Reported).await?;
+                continue;
             }
+            let (Device, Id, Reported) = (Device.clone(), Id.clone(), Reported.clone());
+            tokio::spawn(async move {
+                // A Host that did not hear this ends the stream.
+                if let Err(Error) = Renew(&Device, &Id, &Reported).await {
+                    crate::Diagnostic(format_args!("Device renewal failed: {}", Error.Code));
+                }
+            });
         }
     }
     fn Receive(self: &Arc<Self>, Call: DeviceCall) {
+        if Call.Kind == DeviceCallKind::Phone {
+            return;
+        }
         let mut Running = self.Running();
         if Call.Kind == DeviceCallKind::Cancel {
             if let Some(Cancel) = Running.get(&Call.Id) {
@@ -732,11 +1061,14 @@ impl Worker {
             let Worker = self.clone();
             tokio::spawn(async move {
                 let State = Worker.State.clone();
-                let Allowed = tokio::task::spawn_blocking(move || {
-                    WithProfile(&State, |Record| (Record.ShellAccess, false)).unwrap_or(false)
-                })
-                .await
-                .unwrap_or(false);
+                // Grant shell access only on an explicit, successfully loaded opt-in.
+                let Allowed = matches!(
+                    tokio::task::spawn_blocking(move || {
+                        WithProfile(&State, |Record| (Record.ShellAccess, false))
+                    })
+                    .await,
+                    Ok(Ok(true))
+                );
                 let Reply = crate::DeviceShells::Perform(Call.Call, Allowed).await;
                 Worker.Answer(&Call.Id, &Reply).await;
             });
@@ -823,9 +1155,19 @@ impl Worker {
         let Some(Path) = Request.Path else {
             return Refuse("Request.Invalid", "The call names no folder".into());
         };
-        match AllowedInProfile(&self.State, &Path) {
-            Ok(true) => {}
-            Ok(false) => {
+        match MountIn(&self.State, &Path) {
+            Ok(Some(Mounted)) => {
+                // A read-only mount takes no change and runs no command.
+                if Mounted.Mode == FolderMode::ReadOnly
+                    && Request
+                        .Call
+                        .as_ref()
+                        .is_some_and(|Call| Changes(&Call.Name))
+                {
+                    return Refuse("Workspace.ReadOnly", format!("{Path} is mounted read-only"));
+                }
+            }
+            Ok(None) => {
                 return Refuse(
                     "Workspace.Folder",
                     format!("The operator of this device has not allowed Sessions in {Path}"),
@@ -910,16 +1252,27 @@ impl Worker {
         let Places = match WithProfile(&self.State, |Record| {
             (
                 (
-                    Record.Folders.clone(),
+                    Record
+                        .Folders
+                        .iter()
+                        .map(|Folder| Folder.Path.clone())
+                        .collect::<Vec<_>>(),
+                    Record
+                        .Folders
+                        .iter()
+                        .filter(|Folder| Folder.Mode == FolderMode::ReadOnly)
+                        .map(|Folder| Folder.Path.clone())
+                        .collect::<Vec<_>>(),
                     Record.TransferPort,
                     Record.Addresses.clone(),
                 ),
                 false,
             )
         }) {
-            Ok((Folders, Port, Addresses)) => crate::DeviceTransfers::Places {
+            Ok((Folders, ReadOnly, Port, Addresses)) => crate::DeviceTransfers::Places {
                 State: self.State.clone(),
                 Folders,
+                ReadOnly,
                 Port,
                 Addresses,
             },
@@ -947,18 +1300,14 @@ impl Worker {
                 }
             }
             DeviceCallKind::Run => {
-                let Member = self
-                    .Member
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .clone();
+                let Member = crate::DeviceStateLock(&self.Member).clone();
                 let Some((Device, Speaker)) = Member else {
                     return Refuse("Device.Revoked", "This device has not joined".into());
                 };
                 let (Stop, Stopped) = watch::channel(false);
                 let Watcher = tokio::spawn(async move {
                     Cancel.notified().await;
-                    let _ = Stop.send(true);
+                    Stop.send_replace(true);
                 });
                 let Outcome =
                     crate::DeviceTransfers::Run(&Places, &Speaker, &Device, &Call, Stopped).await;
@@ -977,9 +1326,12 @@ impl Worker {
             return Refuse("Request.Invalid", "The call names no tool".into());
         };
         if let Some(Path) = &Request.Path {
-            match AllowedInProfile(&self.State, Path) {
-                Ok(true) => {}
-                Ok(false) => {
+            match MountIn(&self.State, Path) {
+                Ok(Some(Mounted)) if Mounted.Mode == FolderMode::ReadOnly => {
+                    return Refuse("Workspace.ReadOnly", format!("{Path} is mounted read-only"));
+                }
+                Ok(Some(_)) => {}
+                Ok(None) => {
                     return Refuse(
                         "Workspace.Folder",
                         format!("The operator of this device has not allowed Sessions in {Path}"),
@@ -994,7 +1346,10 @@ impl Worker {
         };
         match Request.Kind {
             DeviceCallKind::Prepare => {
-                let Place = Request.Path.clone().unwrap_or_else(|| "Job".into());
+                let Place = Request
+                    .Path
+                    .as_ref()
+                    .map_or_else(|| "Job".into(), Clone::clone);
                 let Prepared =
                     tokio::task::spawn_blocking(move || Remote::Prepare(&Programs, &Place, &Call))
                         .await;
@@ -1046,11 +1401,7 @@ impl Worker {
         }
     }
     async fn Answer(&self, Id: &str, Reply: &DeviceReply) {
-        let Member = self
-            .Member
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let Member = crate::DeviceStateLock(&self.Member).clone();
         let Some((Device, Speaker)) = Member else {
             return;
         };
@@ -1072,7 +1423,13 @@ impl Worker {
             }
         };
         // A Host that comes back later asks again.
-        let _ = tokio::time::timeout(Answer, Send).await;
+        if tokio::time::timeout(Answer, Send).await.is_err() {
+            crate::Diagnostic(format_args!(
+                "Timed operation exceeded its settlement period at {}:{}",
+                file!(),
+                line!()
+            ));
+        }
     }
 }
 
@@ -1085,7 +1442,10 @@ mod Tests {
         let Workspace = tempfile::tempdir().unwrap();
         let PathName = Workspace.path().to_str().unwrap();
         WithProfile(Profile.path(), |Record| {
-            Record.Folders.push(PathName.to_owned());
+            Record.Folders.push(Mount {
+                Path: PathName.to_owned(),
+                Mode: FolderMode::ReadWrite,
+            });
             ((), true)
         })
         .unwrap();
@@ -1157,6 +1517,73 @@ mod Tests {
         assert_eq!(std::fs::read_to_string(FileName).unwrap(), "later change");
     }
 
+    #[tokio::test]
+    async fn AReadOnlyMountReadsAndRefusesEveryChange() {
+        let Profile = tempfile::tempdir().unwrap();
+        let Workspace = tempfile::tempdir().unwrap();
+        let PathName = Workspace.path().to_str().unwrap();
+        std::fs::write(Workspace.path().join("kept.txt"), "kept").unwrap();
+        std::fs::write(
+            Profile.path().join("device.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "Id": "Pc", "Folders": ["/elsewhere", {"Path": PathName, "Mode": "ReadOnly"}]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            MountIn(Profile.path(), "/elsewhere").unwrap().unwrap().Mode,
+            FolderMode::ReadWrite
+        );
+        let Worker = Worker {
+            Operator: Client::WithKey("http://127.0.0.1:1", "Fixture").unwrap(),
+            Member: Mutex::default(),
+            Ledger: Arc::new(Ledger::Open(Profile.path()).unwrap()),
+            Config: Profile.path().to_owned(),
+            State: Profile.path().to_owned(),
+            Running: Mutex::default(),
+        };
+        let Call = |Name: &str, Arguments: serde_json::Value| -> DeviceCall {
+            serde_json::from_value(serde_json::json!({
+                "Id": format!("call-{Name}"), "Kind": "Prepare", "Path": PathName,
+                "Call": {"Id": "tool-call", "Name": Name, "Arguments": Arguments}
+            }))
+            .unwrap()
+        };
+        for (Name, Arguments) in [
+            (
+                "Write",
+                serde_json::json!({"Path": "new.txt", "ExpectedVersion": "Missing", "Content": "x"}),
+            ),
+            (
+                "Edit",
+                serde_json::json!({"Path": "kept.txt", "OldString": "kept", "NewString": "changed"}),
+            ),
+            ("Exec", serde_json::json!({"Command": "touch new.txt"})),
+        ] {
+            let Reply = Worker
+                .Perform(Call(Name, Arguments), Arc::new(Notify::new()))
+                .await;
+            assert_eq!(
+                Reply.Fault.as_ref().map(|Fault| Fault.Code.as_str()),
+                Some("Workspace.ReadOnly"),
+                "{Name}: {Reply:?}"
+            );
+        }
+        let mut Read = Call("Read", serde_json::json!({"Path": "kept.txt"}));
+        Read.Kind = DeviceCallKind::Invoke;
+        let Reply = Worker.Perform(Read, Arc::new(Notify::new())).await;
+        assert!(
+            Reply.Result.as_ref().is_some_and(|Result| !Result.IsError),
+            "{Reply:?}"
+        );
+        assert!(!Workspace.path().join("new.txt").exists());
+        assert_eq!(
+            std::fs::read_to_string(Workspace.path().join("kept.txt")).unwrap(),
+            "kept"
+        );
+    }
+
     #[test]
     fn ConcurrentClientsKeepTheSameIdentityAndAllAllowedFolders() {
         let State = tempfile::tempdir().unwrap();
@@ -1172,7 +1599,10 @@ mod Tests {
                     let Directory = State.path();
                     Scope.spawn(move || {
                         WithProfile(Directory, |Profile| {
-                            Profile.Folders.push(format!("Folder{Number}"));
+                            Profile.Folders.push(Mount {
+                                Path: format!("Folder{Number}"),
+                                Mode: FolderMode::ReadWrite,
+                            });
                             (Profile.Id.clone(), true)
                         })
                         .unwrap()
@@ -1186,7 +1616,11 @@ mod Tests {
         let Saved: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&PathName).unwrap()).unwrap();
         assert_eq!(Saved["Id"], "OldPc");
-        assert_eq!(Saved["Folders"][0], "Mixed/Folder");
+        // A path of an earlier profile is written back as a read-write mount.
+        assert_eq!(
+            Saved["Folders"][0],
+            serde_json::json!({"Path": "Mixed/Folder", "Mode": "ReadWrite"})
+        );
         assert_eq!(Saved["Folders"].as_array().unwrap().len(), 5);
         assert!(Saved.get("id").is_none());
         std::fs::write(&PathName, br#"{"Id":"a","id":"b","Folders":[]}"#).unwrap();
@@ -1224,7 +1658,7 @@ mod Tests {
         #[cfg(windows)]
         let Shell = std::path::PathBuf::from(std::env::var_os("COMSPEC").unwrap());
         #[cfg(not(windows))]
-        let Shell = Path::new("/bin/sh");
+        let Shell = PathBuf::from("/bin/sh");
         Registered(Profile, "shell", &Shell)
     }
 

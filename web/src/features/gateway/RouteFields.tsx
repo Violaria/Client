@@ -38,8 +38,13 @@ export function RouteFields({ context, root, t }: { context: Context; root: Sche
       ['Candidates'],
       next.map((c, i) => ({ ...c, Priority: i })),
     );
+  const candidateId = (name: string) => {
+    let id = name;
+    for (let i = 2; candidates.some((c) => c.Id === id); i++) id = name.slice(0, 120) + '-' + i;
+    return id;
+  };
   const model = (binding: Data, weight = 1): Candidate => ({
-    Id: String(binding.Id),
+    Id: candidateId(String(binding.Id)),
     Target: { Kind: 'Model', Reference: { Id: String(binding.Id) } },
     Priority: 0,
     Weight: weight,
@@ -64,7 +69,17 @@ export function RouteFields({ context, root, t }: { context: Context; root: Sche
                 aria-label={t('gatewayFieldReference')}
                 onChange={(event) => {
                   const binding = bindings.find((b) => b.Id === event.target.value);
-                  if (binding) write(candidates.map((x, j) => (j === i ? model(binding, x.Weight) : x)));
+                  if (binding)
+                    context.set(
+                      [
+                        'Candidates',
+                        (body.Candidates as Candidate[]).findIndex((row) => row.Id === c.Id),
+                        'Target',
+                        'Reference',
+                        'Id',
+                      ],
+                      binding.Id,
+                    );
                 }}
               >
                 {[

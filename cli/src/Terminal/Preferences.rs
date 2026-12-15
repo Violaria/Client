@@ -56,7 +56,11 @@ impl Preferences {
     }
     /// The colours to draw.
     pub fn Depth(&self) -> Depth {
-        self.ColorMode.unwrap_or_else(Depth::Detected)
+        match self.ColorMode {
+            Some(Explicit) => Explicit,
+            // Automatic colour mode follows terminal detection.
+            None => Depth::Detected(),
+        }
     }
     pub fn Color(&self) -> Option<Color> {
         Some(match self.InputColor.as_deref()? {

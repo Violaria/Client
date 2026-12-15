@@ -1,4 +1,3 @@
-import { SandboxControls } from './SandboxControls.tsx';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   DeviceCapabilities,
@@ -9,13 +8,12 @@ import type {
   DeviceMemoryModule,
   DeviceProgramView,
   DeviceView,
-  SandboxView,
   TransferView,
 } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { confirmAction } from '../../app/Confirm.tsx';
 import { EditorActions } from '../../app/EditorActions.tsx';
-import { Icon, type IconName } from '../../app/Menu.tsx';
+import { Icon, Menu, type IconName } from '../../app/Menu.tsx';
 import { toast } from '../../app/Toast.tsx';
 import { formatDate, type Translate } from '../../l10n.ts';
 import { Failure } from '../../protocol.ts';
@@ -23,12 +21,16 @@ import { devices } from '../folders/folders.ts';
 import { Distance } from '../inspector/parts.tsx';
 
 import { Pairing } from './Pairing.tsx';
+import { Copyable, DialogHead } from './DialogParts.tsx';
+import { DeviceMark } from './DeviceMark.tsx';
+import { Vacant } from '../../app/Placeholder.tsx';
 import {
   connections,
   deleteDevice,
   deleteFolder,
-  listSandboxes,
   listTransfers,
+  renameFolder,
+  setFolderMode,
   revokeDevice,
   setDevicePrograms,
   updateDevice,
@@ -40,19 +42,26 @@ import {
   grouped,
   hardwareName,
   linkSpeed,
-  platformName,
   renameProblem,
   shownOrder,
   size,
 } from './names.ts';
+import { deviceIcons } from './icons.ts';
+import { SystemMark, systemDetails, systemName } from './systems.tsx';
+import { extraCards, galleryProfiles } from './gallery.ts';
+
+const profiles = galleryProfiles(import.meta.env.VITE_DEVICE_GALLERY);
+const readOnly = () => {};
 
 /** The devices of the signed-in principal with their folders: their details, names and icons, and forgetting devices and folders. */
 export function Devices({
+  openPhones,
   api,
   t,
   report,
   changed,
 }: {
+  openPhones?: () => void;
   api: Api;
   t: Translate;
   report: (error: unknown) => void;
@@ -64,7 +73,6 @@ export function Devices({
     [busy, setBusy] = useState(false),
     [shown, setShown] = useState<string>(),
     [transfers, setTransfers] = useState<TransferView[]>([]);
-  const [refresh, setRefresh] = useState(0);
   const [links, setLinks] = useState<{ api: Api; report: DeviceConnections }>();
   const [pairing, setPairing] = useState<Api>();
   const current = useRef(api);
@@ -172,14 +180,39 @@ export function Devices({
       toast(t('folderDeleted', { Path: folder.Path }));
     });
   }
+  async function mountMode(folder: DeviceFolder, readOnly: boolean) {
+    await load(async () => {
+      await setFolderMode(api, folder.DeviceId, folder.Id, readOnly ? 'ReadOnly' : 'ReadWrite');
+      toast(
+        t('folderModeChanged', { Path: folder.Path, Mode: t(readOnly ? 'folderModeReadOnly' : 'folderModeReadWrite') }),
+      );
+    });
+  }
+  async function nameMount(folder: DeviceFolder, name: string) {
+    await load(async () => {
+      const named = await renameFolder(api, folder.DeviceId, folder.Id, name);
+      toast(t('folderRenamed', { Name: named.Name ?? folderName(named.Path) }));
+    });
+  }
+  const [preview, setPreview] = useState<string>();
+  const cards = items ? extraCards(items, profiles) : [];
+  const selectedCard = cards.find((card) => card.Id === preview);
   const shownDevice = items?.find((device) => device.Id === shown);
   return (
     <main className="devices" aria-busy={busy}>
       <header className="devices-head">
         <h1>{t('deviceNoun')}</h1>
+        {openPhones && (
+          <button className="icon-button" onClick={openPhones} aria-label={t('phoneNoun')} title={t('phoneNoun')}>
+            <Icon name="tablet" />
+          </button>
+        )}
         {api.holds('Sessions:Read') && (
           <button
             type="button"
+            className="icon-button"
+            title={t('deviceConnections')}
+            aria-label={t('deviceConnections')}
             disabled={busy}
             onClick={async () => {
               setBusy(true);
@@ -193,11 +226,12 @@ export function Devices({
               }
             }}
           >
-            {t('deviceConnections')}
+            <Icon name="link" />
           </button>
         )}
         {api.holds('Devices:Join') && (
-          <button type="button" disabled={busy || !items} onClick={() => setPairing(api)}>
+          <button type="button" className="head-action" disabled={busy || !items} onClick={() => setPairing(api)}>
+            <Icon name="plus" />
             {t('devicePair')}
           </button>
         )}
@@ -208,15 +242,12 @@ export function Devices({
           aria-label={t('refresh')}
           disabled={busy}
           onClick={() => {
-            setRefresh((count) => count + 1);
             void load();
           }}
         >
           <Icon name="refresh" />
         </button>
       </header>
-      <SandboxInventory api={api} t={t} refresh={refresh} />
-      <SandboxControls api={api} t={t} refresh={refresh} />
       {items && (
         <div className="device-gallery">
           {shownOrder(items).map((device) => (
@@ -234,6 +265,25 @@ export function Devices({
               revoke={() => void revoke(device)}
               allow={(program, allowed) => void allow(device, program, allowed)}
               forgetFolder={(folder) => void forgetFolder(folder)}
+              mountMode={(folder, readOnly) => void mountMode(folder, readOnly)}
+              nameMount={(folder, name) => void nameMount(folder, name)}
+            />
+          ))}
+          {cards.map((device) => (
+            <Card
+              key={device.Id}
+              device={device}
+              transfers={[]}
+              t={t}
+              manages={false}
+              writes={false}
+              open={() => setPreview(device.Id)}
+              forget={readOnly}
+              revoke={readOnly}
+              allow={readOnly}
+              forgetFolder={readOnly}
+              mountMode={readOnly}
+              nameMount={readOnly}
             />
           ))}
           {items.length === 0 && (
@@ -251,6 +301,17 @@ export function Devices({
       {links?.api === api && api.holds('Sessions:Read') && (
         <Connections t={t} data={links.report} items={items ?? []} close={() => setLinks(undefined)} />
       )}
+      {selectedCard && (
+        <DeviceDetails
+          key={selectedCard.Id}
+          device={selectedCard}
+          t={t}
+          writes={false}
+          close={() => setPreview(undefined)}
+          rename={readOnly}
+          choose={readOnly}
+        />
+      )}
       {shownDevice && (
         <DeviceDetails
           key={shownDevice.Id}
@@ -266,57 +327,6 @@ export function Devices({
   );
 }
 
-function SandboxInventory({ api, t, refresh }: { api: Api; t: Translate; refresh: number }) {
-  const identity = api.identity;
-  const [result, setResult] = useState<{ api: Api; identity: Api['identity']; items?: SandboxView[] }>();
-  useEffect(() => {
-    let active = true;
-    let timer: number | undefined;
-    async function read() {
-      try {
-        const items = await listSandboxes(api);
-        if (active && api.identity === identity) setResult({ api, identity, items });
-        if (!items.length) return;
-      } catch {
-        if (active && api.identity === identity) setResult({ api, identity });
-      }
-      if (active && api.identity === identity) timer = window.setTimeout(read, 15000);
-    }
-    void read();
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [api, identity, refresh]);
-  if (result?.api !== api || result.identity !== identity || result.items?.length === 0) return null;
-  if (!result.items) return <p role="status">{t('sandboxUnavailable')}</p>;
-  return (
-    <section className="sandbox-inventory" aria-label={t('sandboxInventory')}>
-      <h2>{t('sandboxInventory')}</h2>
-      {result.items.map((guest) => (
-        <div key={guest.Id} className="sandbox-row">
-          <Icon name="server" />
-          <strong>{guest.Name}</strong>
-          <span>{t('sandboxPrincipal', { Name: guest.PrincipalId })}</span>
-          <span className="sandbox-connection">
-            <i
-              className={`state-dot ${guest.Connection === 'Online' ? 'good' : guest.Connection === 'Inactive' ? 'bad' : ''}`}
-              aria-hidden="true"
-            />
-            {t(
-              guest.Connection === 'Online'
-                ? 'sandboxOnline'
-                : guest.Connection === 'Offline'
-                  ? 'sandboxOffline'
-                  : 'sandboxInactive',
-            )}
-          </span>
-        </div>
-      ))}
-    </section>
-  );
-}
-
 function Card({
   device,
   transfers,
@@ -328,6 +338,8 @@ function Card({
   revoke,
   allow,
   forgetFolder,
+  mountMode,
+  nameMount,
 }: {
   device: DeviceView;
   /** The running transfers this device sends or receives. */
@@ -342,7 +354,12 @@ function Card({
   revoke: () => void;
   allow: (program: DeviceProgramView, allowed: boolean) => void;
   forgetFolder: (folder: DeviceFolder) => void;
+  /** Mounts a folder read-only or read-write on the Host's side. */
+  mountMode: (folder: DeviceFolder, readOnly: boolean) => void;
+  nameMount: (folder: DeviceFolder, name: string) => void;
 }) {
+  /** The folder whose name is being edited. */
+  const [naming, setNaming] = useState<string | null>(null);
   const active = device.Membership === 'Active';
   const state = t(
     device.Membership === 'Revoked'
@@ -382,8 +399,17 @@ function Card({
             <span className="device-number" title={t('deviceNumber')}>
               #{device.Number}
             </span>
-            <span>{platformName(device.Platform)}</span>
+            <span className="device-system" title={systemDetails(device.Capabilities?.System, device.Platform)}>
+              <SystemMark system={device.Capabilities?.System} platform={device.Platform} />
+              <span>{systemName(device.Capabilities?.System, device.Platform)}</span>
+            </span>
             <Distance instant={device.SeenAt} label={t('deviceSeen')} />
+            {device.Jobs > 0 && (
+              <span className="device-jobs" title={`${t('deviceSpecJobs')} · ${device.Jobs}`}>
+                <Icon name="run" />
+                {device.Jobs}
+              </span>
+            )}
             <button
               type="button"
               className="device-id"
@@ -414,25 +440,9 @@ function Card({
           />
         )}
       </header>
-      {(capabilities || device.Jobs > 0) && (
-        <ul className="device-specs">
-          {capabilities && <ComputeRows capabilities={capabilities} t={t} />}
-          {capabilities?.ShellAccess && (
-            <li>
-              <Icon name="task" />
-              <span>{t('deviceSpecShell')}</span>
-              <span>{t('deviceSpecShellAllowed')}</span>
-            </li>
-          )}
-          {device.Jobs > 0 && (
-            <li className="device-jobs">
-              <Icon name="run" />
-              <span>{t('deviceSpecJobs')}</span>
-              <span>{device.Jobs}</span>
-            </li>
-          )}
-        </ul>
-      )}
+      <ul className="device-specs">
+        <ComputeRows capabilities={capabilities} t={t} />
+      </ul>
       {transfers.length > 0 && (
         <ul className="device-moves">
           {transfers.map((transfer) => (
@@ -440,61 +450,153 @@ function Card({
           ))}
         </ul>
       )}
-      {device.Programs.length > 0 && (
-        <ul className="device-folders device-programs">
-          {device.Programs.map((program) => (
-            <li key={program.Name}>
-              <Icon name="task" />
-              <span className="device-program-name">{program.Name}</span>
-              <code title={`${program.Path}\n${program.Sha256}`}>{program.Path}</code>
-              {program.Interpreter && (
-                <span className="device-program-kind" title={t('deviceProgramInterpreterHint')}>
-                  {t('deviceProgramInterpreter')}
-                </span>
-              )}
-              <input
-                type="checkbox"
-                role="switch"
-                checked={program.Allowed}
-                disabled={!writes}
-                title={t(program.Allowed ? 'deviceProgramAllowed' : 'deviceProgramNotAllowed')}
-                aria-label={`${t('deviceProgramAllow')} ${program.Name}`}
-                onChange={(event) => allow(program, event.target.checked)}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-      {device.Folders.length > 0 && (
-        <ul className="device-folders">
-          {device.Folders.map((folder) => (
-            <li key={folder.Id}>
-              <Icon name="folder" />
-              <code title={folder.Path}>{folder.Path}</code>
-              {folder.Sessions > 0 && (
-                <span className="device-sessions" title={t('folderSessions', { Count: folder.Sessions })}>
-                  <Icon name="session" />
-                  {folder.Sessions}
-                </span>
-              )}
-              {manages && (
-                <button
-                  type="button"
-                  className="icon-button danger"
-                  title={t('folderDelete')}
-                  aria-label={`${t('folderDelete')} ${folder.Path}`}
-                  disabled={!writes}
-                  onClick={() => forgetFolder(folder)}
-                >
-                  <Icon name="trash" />
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="device-reach">
+        <span
+          className={`reach-tile${capabilities?.ShellAccess ? ' on' : ''}`}
+          title={`${t('deviceSpecShell')} · ${t(capabilities?.ShellAccess ? 'deviceSpecShellAllowed' : 'deviceProgramNotAllowed')}`}
+        >
+          <Icon name="terminal" />
+          <span>{t('deviceSpecShell')}</span>
+          <b>{t(capabilities?.ShellAccess ? 'deviceSpecShellAllowed' : 'deviceProgramNotAllowed')}</b>
+        </span>
+        <Menu
+          panel
+          className="reach-tile"
+          label={t('deviceReachPrograms')}
+          disabled={device.Programs.length === 0}
+          content={
+            <ul className="reach-list">
+              {device.Programs.map((program) => (
+                <li key={program.Name}>
+                  <Icon name="run" />
+                  <span className="reach-name">
+                    <strong>{program.Name}</strong>
+                    <code title={`${program.Path}\n${program.Sha256}`}>{program.Path}</code>
+                  </span>
+                  {program.Interpreter && (
+                    <span className="device-program-kind" title={t('deviceProgramInterpreterHint')}>
+                      {t('deviceProgramInterpreter')}
+                    </span>
+                  )}
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={program.Allowed}
+                    disabled={!writes}
+                    title={t(program.Allowed ? 'deviceProgramAllowed' : 'deviceProgramNotAllowed')}
+                    aria-label={`${t('deviceProgramAllow')} ${program.Name}`}
+                    onChange={(event) => allow(program, event.target.checked)}
+                  />
+                </li>
+              ))}
+            </ul>
+          }
+        >
+          <Icon name="run" />
+          <span>{t('deviceReachPrograms')}</span>
+          <b>
+            {device.Programs.length === 0
+              ? '—'
+              : `${device.Programs.filter((program) => program.Allowed).length}/${device.Programs.length}`}
+          </b>
+        </Menu>
+        <Menu
+          panel
+          className="reach-tile"
+          label={t('deviceReachWorkspaces')}
+          disabled={device.Folders.length === 0}
+          content={
+            <ul className="reach-list">
+              {device.Folders.map((folder) => (
+                <li key={folder.Id} className={folder.Mode === 'ReadOnly' ? 'read-only' : undefined}>
+                  <Icon name={folder.Mode === 'ReadOnly' ? 'lock' : 'folder'} />
+                  <span className="reach-name">
+                    {naming === folder.Id ? (
+                      <input
+                        className="reach-rename"
+                        autoFocus
+                        defaultValue={folder.Name ?? ''}
+                        placeholder={folderName(folder.Path)}
+                        aria-label={`${t('folderRename')} ${folder.Path}`}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Escape') setNaming(null);
+                          if (event.key !== 'Enter') return;
+                          setNaming(null);
+                          nameMount(folder, event.currentTarget.value);
+                        }}
+                        onBlur={() => setNaming(null)}
+                      />
+                    ) : (
+                      <strong>{folder.Name ?? folderName(folder.Path)}</strong>
+                    )}
+                    <code title={folder.Path}>{folder.Path}</code>
+                  </span>
+                  {folder.Mode === 'ReadOnly' && <span className="mount-mode">{t('folderModeReadOnly')}</span>}
+                  {folder.Sessions > 0 && (
+                    <span className="device-sessions" title={t('folderSessions', { Count: folder.Sessions })}>
+                      <Icon name="session" />
+                      {folder.Sessions}
+                    </span>
+                  )}
+                  {manages && (
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={folder.Mode === 'ReadOnly'}
+                      disabled={!writes || folder.DeviceMode === 'ReadOnly'}
+                      title={t(folder.DeviceMode === 'ReadOnly' ? 'folderModeDeviceLocked' : 'folderReadOnlySwitch')}
+                      aria-label={`${t('folderReadOnlySwitch')} ${folder.Path}`}
+                      onChange={(event) => mountMode(folder, event.target.checked)}
+                    />
+                  )}
+                  {manages && (
+                    <button
+                      type="button"
+                      className="icon-button"
+                      title={t('folderRename')}
+                      aria-label={`${t('folderRename')} ${folder.Path}`}
+                      disabled={!writes}
+                      onClick={() => setNaming(folder.Id)}
+                    >
+                      <Icon name="write" />
+                    </button>
+                  )}
+                  {manages && (
+                    <button
+                      type="button"
+                      className="icon-button"
+                      title={t('folderDelete')}
+                      aria-label={`${t('folderDelete')} ${folder.Path}`}
+                      disabled={!writes}
+                      onClick={() => forgetFolder(folder)}
+                    >
+                      <Icon name="eject" />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          }
+        >
+          <Icon name="folder" />
+          <span>{t('deviceReachWorkspaces')}</span>
+          <b>
+            {device.Folders.length === 0 ? '—' : device.Folders.length}
+            {device.Folders.some((folder) => folder.Mode === 'ReadOnly') && (
+              <span className="reach-lock" title={t('folderModeReadOnly')}>
+                <Icon name="lock" />
+              </span>
+            )}
+          </b>
+        </Menu>
+      </div>
     </article>
   );
+}
+
+/** The last part of a folder's path, as its name until one is given. */
+function folderName(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 }
 
 /** A running transfer on the card of one of its ends: what moves, to or from which device, and how far. */
@@ -558,65 +660,44 @@ function gibibytes(bytes: number): string {
   return `${Math.round(bytes / 1_073_741_824)} GiB`;
 }
 
-/** The icon and the name of each kind of device. */
-const deviceIcons: Record<DeviceIcon, { icon: IconName; label: Parameters<Translate>[0] }> = {
-  Desktop: { icon: 'desktop', label: 'deviceIconDesktop' },
-  Workstation: { icon: 'tower', label: 'deviceIconWorkstation' },
-  Laptop: { icon: 'laptop', label: 'deviceIconLaptop' },
-  Tablet: { icon: 'tablet', label: 'deviceIconTablet' },
-  Server: { icon: 'server', label: 'deviceIconServer' },
-  Cloud: { icon: 'cloud', label: 'deviceIconCloud' },
-  MiniPc: { icon: 'minipc', label: 'deviceIconMiniPc' },
-  SingleBoard: { icon: 'board', label: 'deviceIconSingleBoard' },
-  Nas: { icon: 'nas', label: 'deviceIconNas' },
-  Router: { icon: 'router', label: 'deviceIconRouter' },
-  VirtualMachine: { icon: 'virtual', label: 'deviceIconVirtualMachine' },
-  Container: { icon: 'container', label: 'deviceIconContainer' },
-};
-
 /** The processors, memory and GPUs of a device, as rows of its card; processors and GPUs of one model share a row. */
-function ComputeRows({ capabilities, t }: { capabilities: DeviceCapabilities; t: Translate }) {
-  const processors = capabilities.Processors ?? [];
+function ComputeRows({ capabilities, t }: { capabilities: DeviceCapabilities | undefined; t: Translate }) {
+  // Each kind has one row, so cards stand at one height; further models are counted on the first.
+  const processors = grouped(capabilities?.Processors ?? [], (cpu) => `${cpu.Model}\t${cpu.Cores}\t${cpu.Threads}`);
+  const gpus = grouped(capabilities?.Gpus ?? [], (gpu) => `${gpu.Model}\t${gpu.MemoryBytes}`);
+  const more = (count: number) => (count > 1 ? ` +${count - 1}` : '');
+  const cpu = processors[0];
+  const gpu = gpus[0];
+  const cores = processors.reduce((sum, { item, count }) => sum + (item.Cores ?? 0) * count, 0);
+  const threads = processors.reduce((sum, { item, count }) => sum + (item.Threads ?? 0) * count, 0);
+  const video = gpus.reduce((sum, { item, count }) => sum + (item.MemoryBytes ?? 0) * count, 0);
   return (
     <>
-      {processors.length > 0
-        ? grouped(processors, (cpu) => `${cpu.Model}\t${cpu.Cores}\t${cpu.Threads}`).map(({ item: cpu, count }) => (
-            <li key={`cpu${cpu.Model}${cpu.Cores}`}>
-              <Icon name="chip" />
-              <span title={cpu.Model}>{counted(hardwareName(cpu.Model), count)}</span>
-              <span>
-                {cpu.Cores !== undefined && cpu.Threads !== undefined
-                  ? t('deviceSpecCoresThreads', {
-                      Cores: String(cpu.Cores * count),
-                      Threads: String(cpu.Threads * count),
-                    })
-                  : capabilities.Cpus !== undefined
-                    ? t('deviceSpecThreads', { Count: capabilities.Cpus })
-                    : ''}
-              </span>
-            </li>
-          ))
-        : capabilities.Cpus !== undefined && (
-            <li>
-              <Icon name="chip" />
-              <span>{t('deviceSpecCpu')}</span>
-              <span>{t('deviceSpecThreads', { Count: capabilities.Cpus })}</span>
-            </li>
-          )}
-      {capabilities.MemoryBytes !== undefined && (
-        <li>
-          <Icon name="ram" />
-          <span>{memoryName(capabilities.Memory) ?? t('deviceSpecMemory')}</span>
-          <span>{gibibytes(capabilities.MemoryBytes)}</span>
-        </li>
-      )}
-      {grouped(capabilities.Gpus, (gpu) => `${gpu.Model}\t${gpu.MemoryBytes}`).map(({ item: gpu, count }) => (
-        <li key={`gpu${gpu.Model}${gpu.MemoryBytes}`}>
-          <Icon name="gpu" />
-          <span title={gpu.Model}>{counted(hardwareName(gpu.Model), count)}</span>
-          <span>{gpu.MemoryBytes !== undefined ? gibibytes(gpu.MemoryBytes) : ''}</span>
-        </li>
-      ))}
+      <li>
+        <Icon name="chip" />
+        <span title={processors.map(({ item }) => item.Model).join('\n')}>
+          {cpu ? counted(hardwareName(cpu.item.Model), cpu.count) + more(processors.length) : t('deviceSpecCpu')}
+        </span>
+        <span>
+          {cores > 0 && threads > 0
+            ? t('deviceSpecCoresThreads', { Cores: String(cores), Threads: String(threads) })
+            : capabilities?.Cpus !== undefined
+              ? t('deviceSpecThreads', { Count: capabilities.Cpus })
+              : '—'}
+        </span>
+      </li>
+      <li>
+        <Icon name="ram" />
+        <span>{memoryName(capabilities?.Memory) ?? t('deviceSpecMemory')}</span>
+        <span>{capabilities?.MemoryBytes !== undefined ? gibibytes(capabilities.MemoryBytes) : '—'}</span>
+      </li>
+      <li className={gpu ? undefined : 'absent'}>
+        <Icon name="gpu" />
+        <span title={gpus.map(({ item }) => item.Model).join('\n')}>
+          {gpu ? counted(hardwareName(gpu.item.Model), gpu.count) + more(gpus.length) : t('deviceSpecGpu')}
+        </span>
+        <span>{video > 0 ? gibibytes(video) : '—'}</span>
+      </li>
     </>
   );
 }
@@ -648,6 +729,24 @@ function DeviceDetails({
     else setDraft(device.Name);
   };
   const facts: [string, ReactNode][] = [];
+  const system = capabilities?.System;
+  if (system && (system.Build || system.Base || system.Kernel))
+    facts.push([
+      t('deviceSpecSystem'),
+      <div key="system" className="device-spec">
+        <SystemMark system={system} platform={device.Platform} />
+        <span>
+          {systemName(system, device.Platform)}
+          {system.Base && <small>{t('deviceSystemBase', { Base: system.Base })}</small>}
+        </span>
+        <span>{system.Build ?? ''}</span>
+        {system.Kernel && (
+          <code>
+            <span>{t('deviceSystemKernel', { Kernel: system.Kernel })}</span>
+          </code>
+        )}
+      </div>,
+    ]);
   if (capabilities) {
     const processors = capabilities.Processors ?? [];
     for (const { item: cpu, count } of grouped(processors, (cpu) => `${cpu.Model}\t${cpu.Cores}\t${cpu.Threads}`))
@@ -755,7 +854,10 @@ function DeviceDetails({
       </header>
       <p className="device-details-meta">
         <span>#{device.Number}</span>
-        <span>{platformName(device.Platform)}</span>
+        <span className="device-system">
+          <SystemMark system={capabilities?.System} platform={device.Platform} />
+          <span>{systemName(capabilities?.System, device.Platform)}</span>
+        </span>
         <button
           type="button"
           className="device-id"
@@ -853,50 +955,58 @@ function Connections({
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
   return (
-    <dialog
-      ref={dialog}
-      className="branch-dialog access-dialog device-pair"
-      aria-label={t('deviceConnections')}
-      onClose={close}
-    >
-      <h3>{t('deviceConnections')}</h3>
-      <p>
-        {t('devicePairHost')} <code>{data.HostId}</code>
-      </p>
-      {data.Bind ? (
-        <>
-          <p>{t('deviceListener', { Address: data.Bind })}</p>
-          {data.Items.length === 0 && <p>{t('deviceNoLinks')}</p>}
+    <dialog ref={dialog} className="device-dialog" aria-label={t('deviceConnections')} onClose={close}>
+      <DialogHead icon="link" title={t('deviceConnections')} t={t} close={() => dialog.current?.close()} />
+      <dl className="device-facts">
+        <div>
+          <dt>{t('devicePairHost')}</dt>
+          <dd>
+            <Copyable text={data.HostId} t={t} />
+          </dd>
+        </div>
+        {data.Bind && (
+          <div>
+            <dt>{t('deviceListenerLabel')}</dt>
+            <dd>
+              <code>{data.Bind}</code>
+            </dd>
+          </div>
+        )}
+      </dl>
+      {!data.Bind ? (
+        <p className="device-dialog-note">{t('devicePairDisabled')}</p>
+      ) : data.Items.length === 0 ? (
+        <Vacant icon="link" label={t('deviceNoLinks')} />
+      ) : (
+        <ul className="device-links">
           {data.Items.map((link) => {
             const d = items.find((item) => item.Id === link.DeviceId);
             return (
-              <p key={link.DeviceId}>
-                {t('deviceObserved', {
-                  Device: d ? '#' + d.Number + ' ' + d.Name : link.DeviceId,
-                  Carrier: link.Carrier === 'Tcp' ? 'TCP' : 'WebSocket',
-                  Tls: link.TlsVersion,
-                  Group: link.KeyExchange,
-                })}
-              </p>
+              <li key={link.DeviceId}>
+                <DeviceMark id={link.DeviceId} />
+                <strong>{d ? `#${d.Number} ${d.Name}` : link.DeviceId}</strong>
+                <span className="device-link-tags">
+                  <span>{link.Carrier === 'Tcp' ? 'TCP' : 'WebSocket'}</span>
+                  <span>TLS {link.TlsVersion}</span>
+                  <span>{link.KeyExchange}</span>
+                  <span className="good" title={t('deviceDualSignedHint')}>
+                    <Icon name="shield" />
+                    {t('deviceDualSigned')}
+                  </span>
+                </span>
+              </li>
             );
           })}
-          <p>{t('deviceConnectionScope')}</p>
-          <details>
-            <summary>{t('deviceFromEndpoint')}</summary>
-            <p>{t('deviceSwitchHelp')}</p>
-            <code>arml device verify --endpoint NEW --trust-file host.json</code>
-            <br />
-            <code>arml device connect --endpoint NEW --from-endpoint OLD --trust-file host.json</code>
-          </details>
-        </>
-      ) : (
-        <p>{t('devicePairDisabled')}</p>
+        </ul>
       )}
-      <div className="actions">
-        <button type="button" className="quiet" onClick={close}>
-          {t('dismiss')}
-        </button>
-      </div>
+      {data.Bind && (
+        <details className="device-switch">
+          <summary>{t('deviceFromEndpoint')}</summary>
+          <p className="device-dialog-note">{t('deviceSwitchHelp')}</p>
+          <Copyable block text="arml device verify --endpoint NEW --trust-file host.json" t={t} />
+          <Copyable block text="arml device connect --endpoint NEW --from-endpoint OLD --trust-file host.json" t={t} />
+        </details>
+      )}
     </dialog>
   );
 }

@@ -7,7 +7,7 @@ use ArmillaryProtocol::Event;
 use serde_json::Value;
 use std::time::Duration;
 pub enum Update {
-    Event(Event),
+    Event(Box<Event>),
     Snapshot(Value),
     Reconnecting,
 }
@@ -22,12 +22,8 @@ const ResetLimit: u32 = 3;
 
 /// Delay before the next attempt after `failures` consecutive connection failures.
 pub fn ReconnectDelay(Failures: u32) -> Duration {
-    ReconnectInitial
-        .checked_mul(
-            // Saturates: a factor past the limit yields the limit below.
-            1u32.checked_shl(Failures.saturating_sub(1))
-                .unwrap_or(u32::MAX),
-        )
+    1u32.checked_shl(Failures.saturating_sub(1))
+        .and_then(|Factor| ReconnectInitial.checked_mul(Factor))
         .map_or(ReconnectLimit, |Delay| Delay.min(ReconnectLimit))
 }
 pub struct Observer {
@@ -75,7 +71,7 @@ impl Observer {
                     Ok(true) => {
                         self.Failures = 0;
                         self.Resets = 0;
-                        return Ok(Update::Event(Event));
+                        return Ok(Update::Event(Box::new(Event)));
                     }
                     Ok(false) => continue,
                     Err(Error) => Error,

@@ -206,6 +206,23 @@ pub async fn Execute(Port: &ClientPort, Noun: &ArgMatches) -> Result<Value> {
     Send(Port, GatewayCommand { Operation, Input }).await
 }
 /// `Name · Driver` of each instance by ID, as the last gateway command found them.
+async fn InferenceServices(Port: &ClientPort) -> Result<Vec<Value>> {
+    let Data = Port
+        .Request(Command::Host(crate::Ports::HostCommand::Services))
+        .await?;
+    ArmillaryProtocol::ValidateDocument("ServiceDirectory", &Data)
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    let Directory: ArmillaryProtocol::ServiceDirectory = serde_json::from_value(Data)
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
+    Ok(Directory
+        .LanguageModels
+        .Items
+        .into_iter()
+        .chain(Directory.SpecializedInference.Items)
+        .map(|Item| json!(Item))
+        .collect())
+}
+
 static InstanceLabels: std::sync::Mutex<BTreeMap<String, String>> =
     std::sync::Mutex::new(BTreeMap::new());
 /// How a view shows an instance reference: its name and driver, then its ID and revision.
@@ -221,7 +238,7 @@ pub(crate) fn InstanceLabel(Reference: &Value) -> Option<String> {
 /// resolved first, at its newest revision unless one is given; the instances'
 /// names are kept for the views of the result.
 pub async fn Send(Port: &ClientPort, mut Command: GatewayCommand) -> Result<Value> {
-    use crate::App::Configuration::{InstanceName, Instances, NamedInstance};
+    use crate::App::Configuration::{DriverName, InstanceName, NamedInstance};
     let Named =
         Command.Input["Instance"]["Id"].is_string() || Command.Input["InstanceId"].is_string();
     let Shows = Named
@@ -230,7 +247,7 @@ pub async fn Send(Port: &ClientPort, mut Command: GatewayCommand) -> Result<Valu
             GatewayOperation::UsageQuery | GatewayOperation::HealthRead
         );
     if Shows {
-        let Listed = Instances(Port).await;
+        let Listed = InferenceServices(Port).await;
         let Instances = match Listed {
             Ok(Instances) => Instances,
             Err(Error) if Named => return Err(Error),
@@ -245,7 +262,7 @@ pub async fn Send(Port: &ClientPort, mut Command: GatewayCommand) -> Result<Valu
                         format!(
                             "{} · {}",
                             InstanceName(Instance),
-                            Instance["Driver"].as_str().unwrap_or_default()
+                            DriverName(crate::Present::OptionalText(&Instance["Driver"]))
                         ),
                     ))
                 })
@@ -319,13 +336,17 @@ pub fn ReadSecret(Path: Option<&str>, Stdin: bool, Locale: &Locale) -> Result<St
             fn drop(&mut self) {
                 // Best effort while leaving hidden input: a terminal that
                 // cannot leave raw mode has no other way to be restored here.
-                let _ = crossterm::terminal::disable_raw_mode();
+                if crossterm::terminal::disable_raw_mode().is_err() {
+                    crate::Output::Notice("Terminal restoration failed");
+                }
                 crate::Output::Notice("");
             }
         }
         crate::Output::Prompt(format_args!("{}: ", Locale.T(M::GatewaySecretPrompt)));
         // A prompt that cannot be flushed only appears late; the input is still read.
-        let _ = std::io::stderr().flush();
+        if std::io::stderr().flush().is_err() {
+            crate::Output::Notice("Terminal restoration failed");
+        }
         crossterm::terminal::enable_raw_mode()
             .map_err(|_| Failure::New("Secret.Input", "Hidden input unavailable"))?;
         let _Raw = Raw;

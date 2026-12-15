@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bindingFor, rosterTags, suggestedTags, toggledTags } from '../src/features/configuration/roster.ts';
+import {
+  bindingFor,
+  replacementName,
+  rosterTags,
+  suggestedTags,
+  toggledTags,
+} from '../src/features/configuration/roster.ts';
 
 const manifest = (id, capabilities, models = false) => ({
   Id: id,
@@ -108,4 +114,31 @@ test('Seed model discovery keeps native IDs, capabilities and limits on the sele
   assert.equal(model.ProviderModel, chat);
   assert.equal(model.ContextTokens, 16000);
   assert.equal(model.MaxOutputTokens, 4000);
+});
+
+test('model replacements follow the model name or preserve a custom name only for a full change', () => {
+  const source = { Id: 'GPT-6.2-Astra', model: 'gpt-6.2-astra' };
+  const custom = { ...source, Id: 'Primary' };
+  const names = new Set([source.Id, custom.Id]);
+  assert.equal(replacementName(source, 'gpt-6.3-astra', names, true), 'GPT-6.3-Astra');
+  assert.equal(replacementName(custom, 'gpt-6.3-astra', names, true), 'Primary');
+  assert.equal(replacementName(custom, 'gpt-6.3-astra', names, false), 'GPT-6.3-Astra');
+  names.add('GPT-6.3-Astra');
+  assert.equal(replacementName(source, 'gpt-6.3-astra', names, true), 'GPT-6.3-Astra-2');
+});
+
+test('Triton copies the probed tensor contract to the binding and refuses missing metadata', () => {
+  const tags = ['Tensor.Infer'],
+    driver = manifest('Triton', tags);
+  const tensor = {
+    Inputs: [{ Name: 'x', Datatype: 'FP32', Shape: [-1, 3, 224, 224] }],
+    Outputs: [{ Name: 'result', Datatype: 'FP32', Shape: [-1, 1000] }],
+  };
+  const service = { ...roster, driver, definitions: [{ Id: tags[0], Revision: 1 }] };
+  assert.deepEqual(bindingFor(service, instance, 'classifier', 'DenseNet', tags), { missing: 'classifier' });
+  service.modelDetails = { classifier: { Tensor: tensor, Capabilities: tags } };
+  const bound = bindingFor(service, instance, 'classifier', 'DenseNet', suggestedTags(service, 'classifier'));
+  assert.equal(bound.kind, 'CapabilityBindings');
+  assert.deepEqual(bound.body.Parameters, { Contract: tensor });
+  assert.equal(bound.body.Capability.Id, tags[0]);
 });

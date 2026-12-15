@@ -1,3 +1,4 @@
+import { services, connections } from '../configuration/services.ts';
 import type { DriverCatalog, DriverManifest } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import { supports } from '../../api.ts';
@@ -43,7 +44,8 @@ const bindingsOf = (bindings: Data[], capability: string) =>
   bindings.filter((binding) => object(binding.Capability) && binding.Capability.Id === capability);
 
 export async function loadKnowledge(api: Api): Promise<Knowledge> {
-  const [catalog, instances, bindings, capabilities, families, policies] = await Promise.all([
+  const [directory, catalog, instances, bindings, capabilities, families, policies] = await Promise.all([
+    services(api),
     api.request(route('ListDrivers')),
     listed(api, 'Instances'),
     listed(api, 'CapabilityBindings'),
@@ -52,11 +54,12 @@ export async function loadKnowledge(api: Api): Promise<Knowledge> {
     listAll(api, 'InstancePolicies'),
   ]);
   validate('DriverCatalog', catalog);
-  const drivers = (catalog as DriverCatalog).Items.filter((driver) => driver.Capabilities.includes(RETRIEVAL));
-  const serving = new Set(drivers.map((driver) => driver.Id));
+  const drivers = (catalog as DriverCatalog).Items.filter((driver) =>
+    directory.KnowledgeSources.Drivers.includes(driver.Id),
+  );
   return {
     drivers,
-    services: instances.filter((instance) => serving.has(String(instance.Driver))),
+    services: connections(directory.KnowledgeSources, instances),
     bases: bindingsOf(bindings, RETRIEVAL),
     families,
     embeddings: bindingsOf(bindings, 'Text.Embedding'),
@@ -132,7 +135,7 @@ export async function addService(
     DisplayName: service.displayName,
     Driver: service.driver,
     Endpoint: service.endpoint,
-    ResourceGroup: service.id,
+    ResourceGroup: `${service.driver}@${service.displayName}`,
     MaxConcurrency: 4,
     Parameters: {},
   });
@@ -199,27 +202,6 @@ export function collections(probe: unknown): Collection[] {
     name: String(item.Name ?? ''),
     ...(typeof item.Documents === 'number' ? { documents: item.Documents } : {}),
     ...(typeof item.Kind === 'string' ? { kind: item.Kind } : {}),
-  }));
-}
-/** A repository the Host copies from a service of code. */
-export interface Repository {
-  folder: string;
-  commit: string;
-  files: number;
-  skipped: number;
-  synced: string;
-}
-export function repositories(probe: unknown): Repository[] {
-  const observation = object(probe) ? probe.Observation : undefined;
-  const items = object(observation) && Array.isArray(observation.Repositories) ? observation.Repositories : [];
-  return items.filter(object).map((item) => ({
-    folder: String(item.Folder),
-    commit: String(item.Commit ?? ''),
-    files: Number(item.Files ?? 0),
-    skipped: object(item.Skipped)
-      ? Object.values(item.Skipped).reduce<number>((sum, count) => sum + Number(count), 0)
-      : 0,
-    synced: String(item.Synced ?? ''),
   }));
 }
 /** The index the Host keeps of a base of notes. */

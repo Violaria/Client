@@ -10,7 +10,7 @@ export interface Form {
   expected: string;
   recipe: string;
   workspace: string;
-  schedule: 'Cron' | 'Event';
+  schedule: 'Cron' | 'Event' | 'Mail';
   expression: string;
   timezone: string;
   fold: string;
@@ -20,6 +20,9 @@ export interface Form {
   jitter: string;
   name: string;
   schema: string;
+  mailbox: string;
+  mailFrom: string;
+  mailSubject: string;
   action: 'Prompt' | 'Workflow';
   input: string;
   workflow: string;
@@ -45,6 +48,9 @@ export function blank(): Form {
     jitter: '0',
     name: 'Ready',
     schema: '{}',
+    mailbox: '',
+    mailFrom: '',
+    mailSubject: '',
     action: 'Prompt',
     input: '',
     workflow: '',
@@ -76,7 +82,9 @@ export function form(view: TriggerView): Form {
           grace: String(s.GraceSeconds),
           jitter: String(s.JitterSeconds),
         }
-      : { name: s.Name, schema: JSON.stringify(s.PayloadSchema, null, 2) }),
+      : s.Kind === 'Mail'
+        ? { mailbox: s.Mailbox.Id, mailFrom: s.From ?? '', mailSubject: s.Subject ?? '' }
+        : { name: s.Name, schema: JSON.stringify(s.PayloadSchema, null, 2) }),
     action: a.Kind,
     ...(a.Kind === 'Prompt'
       ? { input: a.Input }
@@ -123,7 +131,14 @@ export function definition(f: Form): TriggerDefinition {
             GraceSeconds: number(f.grace),
             JitterSeconds: number(f.jitter),
           }
-        : { Kind: 'Event', Name: f.name, PayloadSchema: parse(f.schema) },
+        : f.schedule === 'Mail'
+          ? {
+              Kind: 'Mail',
+              Mailbox: { Id: f.mailbox },
+              ...(f.mailFrom.trim() && { From: f.mailFrom.trim() }),
+              ...(f.mailSubject.trim() && { Subject: f.mailSubject.trim() }),
+            }
+          : { Kind: 'Event', Name: f.name, PayloadSchema: parse(f.schema) },
     Action:
       f.action === 'Prompt'
         ? { Kind: 'Prompt', Input: f.input, EventPayload: f.eventPayload }

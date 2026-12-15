@@ -2,6 +2,7 @@ import { Icon } from '../../app/Menu.tsx';
 import { useState } from 'react';
 import type { ResearchCapabilities } from '@armillary/protocol';
 import type { Translate } from '../../l10n.ts';
+import { Vacant } from '../../app/Placeholder.tsx';
 
 export function ResearchCatalog({
   catalog,
@@ -91,7 +92,7 @@ export function ResearchCatalog({
                 ))}
               </ul>
             ) : (
-              <p className="muted">{t('researchEmptyEgress')}</p>
+              <Vacant icon="globe" label={t('researchEmptyEgress')} />
             )}
           </section>
           <section className="overview-block">

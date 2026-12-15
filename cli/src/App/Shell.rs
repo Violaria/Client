@@ -66,7 +66,17 @@ async fn Chosen(Client: &Client, Reference: Option<&str>) -> Result<DeviceView> 
             }
             None => Some(&View.Id) == Id.as_ref(),
         })
-        .ok_or_else(|| Failure::New("Device.NotFound", Reference.unwrap_or("").to_owned()))
+        .ok_or_else(|| {
+            Failure::New(
+                "Device.NotFound",
+                (match Reference {
+                    Some(Explicit) => Explicit,
+                    // An unqualified reference has no prefix.
+                    None => "",
+                })
+                .to_owned(),
+            )
+        })
 }
 
 /// Lists the shells of one device, or of every device that allows them.
@@ -183,7 +193,9 @@ fn Bytes(Key: &KeyEvent) -> Vec<u8> {
 struct Raw;
 impl Drop for Raw {
     fn drop(&mut self) {
-        let _ = crossterm::terminal::disable_raw_mode();
+        if crossterm::terminal::disable_raw_mode().is_err() {
+            crate::Output::Notice("Terminal restoration failed");
+        }
     }
 }
 
@@ -273,13 +285,13 @@ pub(super) async fn Open(
         format!("Cli:{Tag}:{Count}")
     };
     // A new shell takes this terminal's size; an attached one too.
-    let _ = Operate(
+    Operate(
         Client,
         &Device,
         &Shell,
         json!({"Kind": "Resize", "Key": Key(), "Size": Size()}),
     )
-    .await;
+    .await?;
     let Reading = async {
         let mut After = "0".to_owned();
         loop {
@@ -292,11 +304,14 @@ pub(super) async fn Open(
             .await
             {
                 Ok(View) => {
-                    let Bytes = STANDARD.decode(&View.Data).unwrap_or_default();
+                    let Bytes = STANDARD.decode(&View.Data).map_err(|_| {
+                        Failure::New("Protocol.Invalid", "Malformed terminal output")
+                    })?;
                     if !Bytes.is_empty() {
                         let mut Out = std::io::stdout().lock();
-                        let _ = Out.write_all(&Bytes);
-                        let _ = Out.flush();
+                        Out.write_all(&Bytes)
+                            .and_then(|()| Out.flush())
+                            .map_err(|Error| Failure::New("Shell.Output", Error.to_string()))?;
                     }
                     let Moved = View.NextCursor != After;
                     After = View.NextCursor.clone();
@@ -330,8 +345,8 @@ pub(super) async fn Open(
                         if Escaped {
                             Escaped = false;
                             match Pressed.code {
-                                KeyCode::Char('q') => return Leaving::Detached,
-                                KeyCode::Char('k') => return Leaving::Stopped,
+                                KeyCode::Char('q') => return Ok(Leaving::Detached),
+                                KeyCode::Char('k') => return Ok(Leaving::Stopped),
                                 _ => {
                                     Sent.push(0x1d);
                                     Sent.extend(Bytes);
@@ -345,33 +360,33 @@ pub(super) async fn Open(
                     }
                     Ok(Event::Paste(Text)) => Sent.extend(Text.into_bytes()),
                     Ok(Event::Resize(Columns, Rows)) => {
-                        let _ = Operate(
+                        Operate(
                             Client,
                             &Device,
                             &Shell,
                             json!({"Kind": "Resize", "Key": Key(),
                                    "Size": {"Rows": Rows.clamp(1, 500), "Columns": Columns.clamp(1, 500)}}),
                         )
-                        .await;
+                        .await?;
                     }
                     _ => {}
                 }
             }
             for Piece in Sent.chunks(4096) {
-                let _ = Operate(
+                Operate(
                     Client,
                     &Device,
                     &Shell,
                     json!({"Kind": "Input", "Key": Key(), "Data": STANDARD.encode(Piece)}),
                 )
-                .await;
+                .await?;
             }
         }
-        Leaving::Detached
+        Ok::<_, Failure>(Leaving::Detached)
     };
     let Outcome = tokio::select! {
         Ended = Reading => Ok(Ended),
-        Left = Typing => Err(Left),
+        Left = Typing => Err(Left?),
     };
     drop(Guard);
     println!();

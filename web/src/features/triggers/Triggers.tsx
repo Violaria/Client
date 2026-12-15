@@ -8,6 +8,10 @@ import { expiryInput, expiryValue } from './state.ts';
 import type { Form } from './state.ts';
 import { Select } from '../../app/Select.tsx';
 import { confirmAction } from '../../app/Confirm.tsx';
+import { useEffect, useState } from 'react';
+import { listed, revisions } from '../configuration/publishing.ts';
+import { isMailbox } from '../configuration/mail.ts';
+import { Vacant } from '../../app/Placeholder.tsx';
 
 /** Longest delivery key the page accepts. */
 const EVENT_KEY_LENGTH = 128;
@@ -69,8 +73,14 @@ function DefinitionForm({
   blocked,
   recipes,
   workspaces,
-}: Shared & { recipes: AgentRecipe[]; workspaces: string[] }) {
+  mailboxes,
+}: Shared & { recipes: AgentRecipe[]; workspaces: string[]; mailboxes: string[] }) {
   const draft = triggers.draft;
+  // The mailboxes the chosen recipe uses, or all of them before one is chosen.
+  const bound = recipes
+    .filter((recipe) => recipe.Id === draft.recipe)
+    .flatMap((recipe) => Object.values(recipe.CapabilityBindings ?? {}).map((ref) => ref.Id));
+  const offered = draft.recipe ? mailboxes.filter((box) => bound.includes(box)) : mailboxes;
   function text(key: keyof Form, label: string, multiline = false) {
     const value = String(draft[key]);
     return (
@@ -131,6 +141,9 @@ function DefinitionForm({
           {select('schedule', t('triggerSchedule'), [
             ['Cron', t('triggerCron')],
             ['Event', t('triggerEventKind')],
+            ...(mailboxes.length || draft.schedule === 'Mail'
+              ? [['Mail', t('triggerMailKind')] as [string, string]]
+              : []),
           ])}
         </div>
         {draft.schedule === 'Cron' ? (
@@ -161,6 +174,18 @@ function DefinitionForm({
             ])}
             {text('grace', t('triggerGrace'))}
             {text('jitter', t('triggerJitter'))}
+          </div>
+        ) : draft.schedule === 'Mail' ? (
+          <div className="trigger-grid">
+            {select('mailbox', t('mailTitle'), [
+              ['', '—'],
+              ...(draft.mailbox && !offered.includes(draft.mailbox) ? [draft.mailbox] : []).map(
+                (box) => [box, box] as [string, string],
+              ),
+              ...offered.map((box) => [box, box] as [string, string]),
+            ])}
+            {text('mailFrom', t('triggerMailFrom'))}
+            {text('mailSubject', t('triggerMailSubject'))}
           </div>
         ) : (
           <>
@@ -299,7 +324,7 @@ function FireHistory({ t, triggers, blocked, open }: Shared & { open: (session: 
   return (
     <section>
       <h2>{t('triggerHistory')}</h2>
-      {triggers.history.Items.length === 0 && <p>{t('triggerEmpty')}</p>}
+      {triggers.history.Items.length === 0 && <Vacant icon="bolt" label={t('triggerEmpty')} />}
       {triggers.history.Items.map((fire) => (
         <article className="approval" key={fire.Id}>
           <h3>{stateText(t, fire.State)}</h3>
@@ -350,17 +375,31 @@ export function Triggers({
   t,
   report,
   open,
-  recipes,
   workspaces,
 }: {
   api: Api;
   t: Translate;
   report: (error: unknown) => void;
   open: (session: string) => void;
-  recipes: AgentRecipe[];
   workspaces: string[];
 }) {
   const triggers = useTriggers(api, report);
+  const [recipes, setRecipes] = useState<AgentRecipe[]>([]);
+  const [mailboxes, setMailboxes] = useState<string[]>([]);
+  useEffect(() => {
+    if (!api.holds('Configuration:Read')) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void revisions(api, 'Recipes', signal)
+      .then((items) => !signal.aborted && setRecipes(items as unknown as AgentRecipe[]))
+      .catch((error) => !signal.aborted && report(error));
+    void listed(api, 'CapabilityBindings', signal)
+      .then(
+        (bindings) => !signal.aborted && setMailboxes(bindings.filter(isMailbox).map((binding) => String(binding.Id))),
+      )
+      .catch((error) => !signal.aborted && report(error));
+    return () => controller.abort();
+  }, [api, report]);
   const blocked = triggers.busy || !!triggers.book?.pending;
   const shared: Shared = { t, triggers, blocked };
   if (!triggers.supported)
@@ -404,7 +443,7 @@ export function Triggers({
           </aside>
         )}
         {triggers.current && <TriggerState {...shared} current={triggers.current} />}
-        <DefinitionForm {...shared} recipes={recipes} workspaces={workspaces} />
+        <DefinitionForm {...shared} recipes={recipes} workspaces={workspaces} mailboxes={mailboxes} />
         {triggers.preview && <SchedulePreview t={t} preview={triggers.preview} />}
         {triggers.current?.Definition.Schedule.Kind === 'Event' && (
           <EventDelivery {...shared} current={triggers.current} />

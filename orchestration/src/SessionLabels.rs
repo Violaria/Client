@@ -52,7 +52,11 @@ pub async fn Rename(Client: &ClientPort, Session: String, Name: Option<String>) 
         Session,
         SessionLabels {
             Name: Some(Name),
-            Tags: View.Tags.unwrap_or_default(),
+            Tags: match View.Tags {
+                Some(Explicit) => Explicit,
+                // An untagged session starts with an empty tag list.
+                None => Default::default(),
+            },
         },
     )
     .await
@@ -61,7 +65,11 @@ pub async fn Rename(Client: &ClientPort, Session: String, Name: Option<String>) 
 /// removes all.
 pub async fn Tag(Client: &ClientPort, Session: String, Tags: Vec<String>) -> Result<Value> {
     let (View, _) = Snapshot(Client, &Session).await?;
-    let mut Held = View.Tags.unwrap_or_default();
+    let mut Held = match View.Tags {
+        Some(Explicit) => Explicit,
+        // An untagged session starts with an empty tag list.
+        None => Default::default(),
+    };
     if Tags.is_empty() {
         Held.clear();
     }
@@ -132,7 +140,11 @@ async fn Propose(Client: &ClientPort, View: &SessionView, Config: &Value) -> Res
         Some(Model) => Ask(Client, Model, Spoken.join("\n")).await.ok(),
         None => None,
     };
-    Ok(Proposed.filter(|Name| !Name.is_empty()).unwrap_or(First))
+    Ok(match Proposed.filter(|Name| !Name.is_empty()) {
+        Some(Explicit) => Explicit,
+        // Use the first line when no title was proposed.
+        None => First,
+    })
 }
 async fn Ask(Client: &ClientPort, Model: &str, Conversation: String) -> Result<String> {
     let Request: ModelCallRequest = Decode(&json!({

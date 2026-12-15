@@ -110,7 +110,7 @@ pub(super) fn Search(Folder: &Dir, Call: &ToolCall) -> Outcome<Value> {
             .build();
         Some(Built.map_err(|Error| Pattern(&Error))?)
     };
-    let Path: PathBuf = Place(Asked.Path.as_deref().unwrap_or("."))?
+    let Path: PathBuf = Place(Asked.Path.as_ref().map_or(".", String::as_str))?
         .components()
         .filter(|Part| matches!(Part, std::path::Component::Normal(_)))
         .collect();
@@ -122,11 +122,25 @@ pub(super) fn Search(Folder: &Dir, Call: &ToolCall) -> Outcome<Value> {
         Mode: if Files {
             "Files".into()
         } else {
-            Asked.OutputMode.unwrap_or_else(|| "Content".into())
+            match Asked.OutputMode {
+                Some(Explicit) => Explicit,
+                // Grep returns matching lines unless a different output was requested.
+                None => "Content".into(),
+            }
         },
         Hidden: Asked.IncludeHidden,
         Everything: Asked.IncludeIgnored,
-        Limit: Asked.Limit.unwrap_or(if Files { 100 } else { 250 }),
+        Limit: match Asked.Limit {
+            Some(Explicit) => Explicit,
+            // File listing and content search have separate result limits.
+            None => {
+                if Files {
+                    100
+                } else {
+                    250
+                }
+            }
+        },
         Offset: Asked.Offset,
         Context: Asked.Context,
         Started: Instant::now(),

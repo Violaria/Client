@@ -6,6 +6,7 @@ import { ToolPreviewView, ToolReceiptView } from '../conversation/ToolEffect.tsx
 import { grants } from '../permissions/client.ts';
 import { Approval } from '../conversation/Views.tsx';
 import { useActivity } from './useActivity.ts';
+import { Waiting } from '../../app/Placeholder.tsx';
 export function Activity({
   api,
   session,
@@ -42,7 +43,7 @@ export function Activity({
             </button>
           </div>
           {!c.page ? (
-            <p className="late">{t('loading')}</p>
+            <Waiting t={t} />
           ) : (
             <>
               <p>

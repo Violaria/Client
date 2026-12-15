@@ -29,16 +29,15 @@ import {
   loadKnowledge,
   noteIndexes,
   refOf,
-  repositories,
   exactOf,
   saveBase,
   saveService,
   type Collection,
   type Knowledge as Loaded,
   type NoteIndex,
-  type Repository,
 } from './client.ts';
 import { confirmAction } from '../../app/Confirm.tsx';
+import { Vacant, Waiting } from '../../app/Placeholder.tsx';
 
 interface Props {
   api: Api;
@@ -72,13 +71,11 @@ const keyNotes = {
   Elasticsearch: 'knowledgeElasticsearchKey',
   Confluence: 'knowledgeConfluenceKey',
   Notion: 'knowledgeNotionKey',
-  GitLab: 'knowledgeGitLabKey',
 } as const;
 /** What a test of a service found. */
 interface Found {
   collections: Collection[];
   indexes: NoteIndex[];
-  repositories: Repository[];
 }
 /** The parameter that names the parts of a service a base searches, by the service's driver. */
 const scopes: Record<string, string> = {
@@ -144,7 +141,6 @@ export function Knowledge({ api, t, report, changed }: Props & { changed: () => 
         [service]: {
           collections: collections(result),
           indexes: noteIndexes(result),
-          repositories: repositories(result),
         },
       })),
     [],
@@ -221,13 +217,12 @@ export function Knowledge({ api, t, report, changed }: Props & { changed: () => 
           knowledge={knowledge}
           service={service}
           busy={busy}
-          found={found[String(service.Id)]}
           observe={observe}
           change={change}
         />
       ) : (
         <section className="config-editor">
-          <p className="muted">{t('knowledgeEmpty')}</p>
+          <Vacant icon="file" label={t('knowledgeEmpty')} />
         </section>
       )}
       {knowledge && adding && (
@@ -345,17 +340,7 @@ interface EditorProps extends Props {
   change: (act: () => Promise<unknown>, next?: Selection | null) => Promise<boolean>;
 }
 
-function ServiceEditor({
-  api,
-  t,
-  report,
-  knowledge,
-  service,
-  busy,
-  found,
-  observe,
-  change,
-}: EditorProps & { found: Found | undefined }) {
+function ServiceEditor({ api, t, report, knowledge, service, busy, observe, change }: EditorProps) {
   const [draft, setDraft] = useState<Data>(service);
   const { label, badge } = instanceName(service);
   const id = String(service.Id);
@@ -446,25 +431,6 @@ function ServiceEditor({
         />
       </div>
       {driver in keyNotes && <p className="muted">{t(keyNotes[driver as keyof typeof keyNotes])}</p>}
-      {driver === GITLAB && !!found?.repositories.length && (
-        <section className="overview-block">
-          <h3>{t('knowledgeRepositories')}</h3>
-          <ul className="knowledge-repositories">
-            {found.repositories.map((repository) => (
-              <li key={repository.folder}>
-                <span>{repository.folder}</span>
-                <small className="muted">
-                  {t('knowledgeRepository', {
-                    Commit: repository.commit.slice(0, 8) || '—',
-                    Files: String(repository.files),
-                    Skipped: String(repository.skipped),
-                  })}
-                </small>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </section>
   );
 }
@@ -835,7 +801,7 @@ function startingParameters(driver: string, knowledge: Loaded): Data {
 }
 
 /** A set of names, each switched on or off. */
-function Choices({
+export function Choices({
   t,
   title,
   busy,
@@ -872,7 +838,7 @@ function Choices({
         )}
       </h3>
       {busy ? (
-        <p className="muted late">{t('loading')}</p>
+        <Waiting t={t} />
       ) : failed ? (
         <p className="muted">{t('knowledgeListFailed')}</p>
       ) : (
@@ -912,7 +878,7 @@ function Choices({
   );
 }
 
-function TextField({
+export function TextField({
   label,
   value,
   placeholder,
