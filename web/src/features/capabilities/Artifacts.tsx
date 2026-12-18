@@ -67,7 +67,7 @@ function Preview({
     setOpen(false);
   }
   const image = IMAGES.includes(artifact.MediaType);
-  const audio = artifact.MediaType === 'audio/wav';
+  const audio = artifact.MediaType === 'audio/wav' || artifact.MediaType === 'audio/mpeg';
   const video = artifact.MediaType === 'video/mp4';
   const shown = image || audio || video;
   const { url, failed } = useArtifactUrl(api, session, artifact, shown, report);

@@ -34,6 +34,7 @@ import { ConfirmHost, confirmAction } from './Confirm.tsx';
 import { Hosts } from '../features/hosts/Hosts.tsx';
 import { Editors } from '../features/configuration/editor.ts';
 import { Inputs } from '../features/conversation/Inputs.tsx';
+import { VoiceBar } from '../features/voice/Voice.tsx';
 import { Candidates } from '../features/conversation/Candidates.tsx';
 import { Api, supports } from '../api.ts';
 import { useController } from './useController.ts';
@@ -321,6 +322,9 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
   const scroller = useReadingPosition(selected, props.positions);
   const inspector = useRef<InspectorHandle>(null);
   const [inspecting, setInspecting] = useState(false);
+  const [talking, setTalking] = useState(false);
+  const voiceable =
+    snapshot.Session.State === 'Active' && api.holds('Configuration:Read') && api.holds('Gateway:Read') && !talking;
   const files = useMemo(() => changedFiles(snapshot.Messages), [snapshot.Messages]);
   return (
     <>
@@ -350,7 +354,8 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
         <Decisions {...props} />
         {snapshot.Session.Folder && <FolderBar folder={snapshot.Session.Folder.Folder} online={online} t={t} />}
         <ChangesBar files={files} t={t} open={() => inspector.current?.open('changes')} />
-        <Composer {...props} online={online} />
+        {talking && <VoiceBar api={api} session={selected} t={t} report={report} close={() => setTalking(false)} />}
+        <Composer {...props} online={online} talk={voiceable ? () => setTalking(true) : undefined} />
       </div>
       <Inspector
         ref={inspector}
@@ -372,10 +377,15 @@ function Transcript({ api, app, snapshot, selected, open }: Session & { open: (p
   // Streamed text goes on with the turn when its last message is not the person's.
   const going = (snapshot.Messages.at(-1)?.Role ?? 'User') !== 'User';
   const last = snapshot.Runs.at(-1);
+  const cuts = useMemo(
+    () => new Map((snapshot.VoiceCuts ?? []).map((cut) => [cut.MessageId, cut])),
+    [snapshot.VoiceCuts],
+  );
   return (
     <div className="messages" aria-live="polite">
       <MessageList
         messages={snapshot.Messages}
+        cuts={cuts}
         approvals={snapshot.Approvals}
         speaker={speaker}
         inspect={(message, blocks) => open({ kind: 'message', message: { ...message, Blocks: blocks } })}
@@ -470,7 +480,7 @@ function ConversationActions({ api, app, snapshot }: Session) {
     </>
   );
 }
-function Composer({ api, app, snapshot, online }: Session & { online: boolean }) {
+function Composer({ api, app, snapshot, online, talk }: Session & { online: boolean; talk?: () => void }) {
   const {
     inputPending,
     inputPriority,
@@ -572,6 +582,17 @@ function Composer({ api, app, snapshot, online }: Session & { online: boolean })
               <option value="Later">{t('inputLater')}</option>
               <option value="Now">{t('inputNow')}</option>
             </Select>
+          )}
+          {talk && !draft.trim() && (
+            <button
+              type="button"
+              className="icon-button quiet"
+              aria-label={t('voiceConversation')}
+              title={t('voiceConversation')}
+              onClick={talk}
+            >
+              <Icon name="mic" />
+            </button>
           )}
           {active && !draft.trim() ? (
             <button

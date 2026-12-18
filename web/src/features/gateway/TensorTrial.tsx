@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
-import type { TensorSpec, TensorContract, SessionView } from '@armillary/protocol';
-import { trialSessions, infer, type Draft } from './tensorClient.ts';
+import { useState } from 'react';
+import type { TensorSpec, TensorContract } from '@armillary/protocol';
+import { infer, type Draft } from './tensorClient.ts';
+import { TrialSession, useTrialSessions } from './Trials.tsx';
 import type { Translate } from '../../l10n.ts';
-import { place } from '../folders/folders.ts';
-import { errorText, formatDate } from '../../l10n.ts';
+import { errorText } from '../../l10n.ts';
 import { Failure, validate } from '../../protocol.ts';
 import type { Api } from '../../api.ts';
 import { FormDialog } from '../inspector/parts.tsx';
@@ -165,8 +165,6 @@ export function TensorTrial({
   contract: TensorContract;
   close: () => void;
 }) {
-  const [sessions, setSessions] = useState<SessionView[]>([]);
-  const [session, setSession] = useState('');
   const [drafts, setDrafts] = useState(() => contract.Inputs.map(initial));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -177,17 +175,10 @@ export function TensorTrial({
         ? e.code === 'Tensor.Input' && e.rejected
           ? e.message
           : errorText(t, e, e.message)
-        : t('tensorFailed'),
+        : t('trialFailed'),
     );
   }
-  useEffect(() => {
-    trialSessions(api)
-      .then((active) => {
-        setSessions(active);
-        if (!active.length) setError(t('tensorNoSession'));
-      })
-      .catch(failed);
-  }, [api]);
+  const { sessions, session, setSession } = useTrialSessions(api, t, failed);
   async function run() {
     setBusy(true);
     setError('');
@@ -211,26 +202,15 @@ export function TensorTrial({
         }}
       >
         <fieldset disabled={busy}>
-          <label>
-            {t('tensorSession')}
-            <select
-              required
-              value={session}
-              onChange={(e) => {
-                setSession(e.target.value);
-                setResults([]);
-              }}
-            >
-              <option value="" disabled>
-                {t('tensorSelect')}
-              </option>
-              {sessions.map((s) => (
-                <option key={s.Id} value={s.Id}>
-                  {s.Name || s.Recipe.Id} · {place(s)} · {formatDate(s.CreatedAt, true)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <TrialSession
+            t={t}
+            sessions={sessions}
+            session={session}
+            choose={(id) => {
+              setSession(id);
+              setResults([]);
+            }}
+          />
           {drafts.map((draft, i) => (
             <Input
               key={draft.spec.Name}
@@ -266,7 +246,7 @@ export function TensorTrial({
             {t('dismiss')}
           </button>
           <button className="primary" disabled={busy || !session}>
-            {t(busy ? 'tensorRunning' : 'tensorRun')}
+            {t(busy ? 'trialRunning' : 'trialRun')}
           </button>
         </div>
       </form>

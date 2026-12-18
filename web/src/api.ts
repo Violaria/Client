@@ -142,7 +142,14 @@ interface Observation {
   onFrame: () => void;
 }
 
-export type ReadPolicy = { bytes: number; signal?: AbortSignal } | { signal: AbortSignal; bytes?: never };
+/**
+ * How a response is read: its byte limit, a signal that stops it, or how long the request may wait when the operation
+ * runs longer than ordinary requests.
+ */
+export type ReadPolicy =
+  | { bytes: number; signal?: AbortSignal; wait?: never }
+  | { signal: AbortSignal; bytes?: never; wait?: never }
+  | { wait: number; bytes?: never; signal?: never };
 export async function boundedJson(response: Response, limit: number): Promise<unknown> {
   if (!response.body) throw new Failure('Protocol.Invalid', 'Missing response body');
   const reader = response.body.getReader();
@@ -355,7 +362,10 @@ export class Api {
         headers,
         body: body instanceof Blob ? body : body === undefined ? undefined : JSON.stringify(body),
         credentials: 'same-origin',
-        signal: AbortSignal.any([AbortSignal.timeout(REQUEST_TIMEOUT_MS), ...(read?.signal ? [read.signal] : [])]),
+        signal: AbortSignal.any([
+          AbortSignal.timeout(read?.wait ?? REQUEST_TIMEOUT_MS),
+          ...(read?.signal ? [read.signal] : []),
+        ]),
       });
     } catch {
       throw new Failure('Connection.Failed', 'Could not reach server');

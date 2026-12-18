@@ -50,6 +50,8 @@ const tagNames: Record<string, Key> = {
   'Image.Render': 'modelTagRender',
   'Image.Generate': 'modelTagGenerate',
   'Video.Generate': 'modelTagVideo',
+  'Audio.Generate': 'modelTagAudioGenerate',
+  'Text.Decide': 'modelTagDecide',
   ImageInput: 'modelTagImageInput',
   DocumentInput: 'modelTagDocumentInput',
   AudioInput: 'modelTagAudioInput',
@@ -66,7 +68,7 @@ export const servesModels = (driver: DriverManifest) => !!driver.ModelRecipes;
 
 // Names that mark a model for embedding, ranking, speech, images or moderation rather than conversation.
 const special =
-  /embed|rerank|whisper|asr|tts|speech|realtime|audio|transcri|dall-?e|image|omni|veo|sora|video|moderation|ocr|vision-only/i;
+  /embed|rerank|whisper|asr|tts|speech|realtime|audio|transcri|dall-?e|image|omni|veo|sora|video|moderation|ocr|vision-only|lyria|music/i;
 // The capability a special model name points to.
 const named: [RegExp, string][] = [
   [/ocr/i, 'Vision.Ocr'],
@@ -76,6 +78,7 @@ const named: [RegExp, string][] = [
   [/tts|speech|realtime/i, 'Audio.Synthesize'],
   [/image|dall-?e/i, 'Image.Generate'],
   [/omni|veo|sora|video/i, 'Video.Generate'],
+  [/lyria|music/i, 'Audio.Generate'],
 ];
 
 /** A tag served by a capability binding: a published capability, or any tag of a driver that binds no models. */

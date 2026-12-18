@@ -64,6 +64,15 @@ export interface Snapshot {
   TaskMemo?: TaskMemo;
   ConfigSnapshot: SessionSnapshot;
   Settings?: SessionSettings;
+  /** Spoken replies the user cut short, each on its Run's last assistant message. */
+  VoiceCuts?: VoiceCut[];
+}
+export interface VoiceCut {
+  MessageId: string;
+  RunId: string;
+  Turn: number;
+  HeardMilliseconds: number;
+  HeardText: string;
 }
 const cursorPattern = /^(0|[1-9][0-9]*)$/;
 export function validateSnapshot(value: unknown, session?: string): Snapshot {

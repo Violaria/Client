@@ -16,6 +16,7 @@ export function useArtifacts(api: Api, session: string, report: (error: unknown)
         'image/png': '.png',
         'image/jpeg': '.jpg',
         'audio/wav': '.wav',
+        'audio/mpeg': '.mp3',
         'video/mp4': '.mp4',
       };
       a.download = `${ref.Id}${extensions[ref.MediaType] ?? '.bin'}`;

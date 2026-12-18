@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { Menu } from '../../app/Menu.tsx';
 import type { Api } from '../../api.ts';
+import type { VoiceCut } from '../../protocol.ts';
 import { Artifacts, Attachments } from '../capabilities/Artifacts.tsx';
 import { ruleLabel, type RuleScope } from '../permissions/client.ts';
 import type { Message, ApprovalView, ContentBlock, ToolDefinition, ToolResult } from '@armillary/protocol';
@@ -122,6 +123,7 @@ export function MessageView({
   session,
   report,
   automatic,
+  cut,
 }: {
   message: Message;
   inspect?: (blocks: ContentBlock[]) => void;
@@ -141,6 +143,8 @@ export function MessageView({
   report: (error: unknown) => void;
   /** Calls the Session's approval mode approved. */
   automatic?: ReadonlySet<string>;
+  /** Where the user cut this spoken reply short. */
+  cut?: VoiceCut;
 }) {
   const artifacts = bare ? [] : madeBy(message);
   // A result already shown on the row of its call.
@@ -236,6 +240,11 @@ export function MessageView({
           </details>
         ),
       )}
+      {cut && (
+        <p className="message-voice-cut" title={cut.HeardText}>
+          {t('voiceCut', { Seconds: (cut.HeardMilliseconds / 1000).toFixed(1) })}
+        </p>
+      )}
       {message.Role === 'User' ? (
         <Attachments api={api} session={session} items={artifacts} t={t} report={report} />
       ) : (
@@ -278,9 +287,15 @@ export function MessageList({
   approvals,
   inspect,
   children,
+  cuts,
   ...shared
-}: Omit<Parameters<typeof MessageView>[0], 'message' | 'inspect' | 'calls' | 'continued' | 'bare' | 'automatic'> & {
+}: Omit<
+  Parameters<typeof MessageView>[0],
+  'message' | 'inspect' | 'calls' | 'continued' | 'bare' | 'automatic' | 'cut'
+> & {
   messages: readonly Message[];
+  /** Spoken replies cut short, by assistant message. */
+  cuts?: ReadonlyMap<string, VoiceCut>;
   /** Text of the last turn that is still streaming. */
   children?: ReactNode;
   approvals: readonly ApprovalView[];
@@ -303,6 +318,7 @@ export function MessageList({
                 message={message}
                 calls={calls}
                 automatic={automatic}
+                cut={cuts?.get(message.Id)}
                 continued={index > 0}
                 bare={answer}
                 inspect={inspect && ((blocks) => inspect(message, blocks))}

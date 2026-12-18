@@ -18,6 +18,7 @@ import { FormDialog, Segments } from '../inspector/parts.tsx';
 import { toast } from '../../app/Toast.tsx';
 import { gatewayCatalog, listAll, routing, type Routing } from './routing.ts';
 import { TensorTrial, TensorFields, contractOf } from './TensorTrial.tsx';
+import { DecisionTrial, MusicTrial, trialOf } from './Trials.tsx';
 import { ModelChange } from './ModelChange.tsx';
 import { GatewayForm } from './GatewayForm.tsx';
 import type { Catalog } from '../configuration/schema.ts';
@@ -269,6 +270,7 @@ function BoundRow({
   discovered,
 }: Props & { priced: boolean | undefined; discovered: string[]; item: Bound; roster: Roster; routes: Routing }) {
   const tensor = contractOf(item);
+  const tried = trialOf(item);
   const [trial, setTrial] = useState(false);
   const [changing, setChanging] = useState(false),
     [editing, setEditing] = useState(false),
@@ -314,13 +316,13 @@ function BoundRow({
         ))}
       </span>
       <div className="BoundActions">
-        {tensor &&
+        {(tensor || tried) &&
           api.holds('Sessions:Read') &&
           api.holds('Sessions:Write') &&
           api.holds('Configuration:Write') &&
           api.holds('Gateway:Read') && (
             <button type="button" className="quiet" disabled={busy} onClick={() => setTrial(true)}>
-              {t('tensorTrial')}
+              {t(tensor ? 'tensorTrial' : tried === 'Decisions' ? 'decisionTrial' : 'musicTrial')}
             </button>
           )}
         {item.kind === 'Bindings' &&
@@ -355,6 +357,8 @@ function BoundRow({
       </div>
       {tensor && <TensorFields contract={tensor} t={t} />}
       {trial && tensor && <TensorTrial t={t} api={api} item={item} contract={tensor} close={() => setTrial(false)} />}
+      {trial && tried === 'Decisions' && <DecisionTrial t={t} api={api} item={item} close={() => setTrial(false)} />}
+      {trial && tried === 'Music' && <MusicTrial t={t} api={api} item={item} close={() => setTrial(false)} />}
       {changing && (
         <ModelChange
           api={api}

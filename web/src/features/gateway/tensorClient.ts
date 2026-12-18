@@ -1,24 +1,19 @@
 /** Session-backed tensor trials use the standard artifact reader and gateway dispatch. */
 import {
   ProtocolLimits,
-  type SessionView,
   type TensorSpec,
   type TensorData,
   type TensorContract,
+  type TensorOutput,
   type ArtifactRef,
-  type TensorTrialResult,
 } from '@armillary/protocol';
 import type { Translate } from '../../l10n.ts';
 import { Failure, validate, ownedBySession } from '../../protocol.ts';
 import { route } from '../../routes.ts';
 import type { Api } from '../../api.ts';
 import type { Bound } from '../configuration/roster.ts';
-import { operationId } from './client.ts';
 import { checkBytes, picture, preview, lines, type Scale } from './tensor.ts';
-export async function trialSessions(api: Api) {
-  const sessions = (await api.request(route('ListSessions'))) as SessionView[];
-  return sessions.filter((s) => s.State === 'Active' && !s.Archived);
-}
+import { trial } from './trialClient.ts';
 export type Draft = {
   spec: TensorSpec;
   mode: string;
@@ -68,15 +63,12 @@ export async function infer(
     Inputs.push({ ...spec, ArtifactId: ref.Id });
   }
   const Input = { Inputs, Outputs: contract.Outputs.map((o) => o.Name) };
-  const result = (await api.request(route('TrialTensor', { SessionId }), {
-    Binding: { Id: item.Id, Revision: item.Revision },
-    Input,
-    OperationId: operationId(),
-  })) as TensorTrialResult;
-  validate('TensorTrialResult', result);
+  const result = await trial(api, SessionId, item, Input);
+  validate('TensorOutput', result.Data);
+  const outputs = (result.Data as TensorOutput).Outputs;
   const rows = [];
   for (const spec of contract.Outputs) {
-    const output = result.Outputs.find((v) => v.Name === spec.Name);
+    const output = outputs.find((v) => v.Name === spec.Name);
     const ref = result.Artifacts.find((v) => v.Id === output?.ArtifactId);
     if (
       !ref ||
