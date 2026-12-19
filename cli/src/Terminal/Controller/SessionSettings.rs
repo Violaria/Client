@@ -54,7 +54,7 @@ pub(crate) fn ValueText(Value: &Value) -> String {
         Value::String(Text) => Text.clone(),
         Value::Array(Items) => Items
             .iter()
-            .map(|Item| format!("{:?}", crate::Present::OptionalText(&Item)))
+            .map(|Item| format!("{:?}", crate::Present::OptionalText(Item)))
             .collect::<Vec<_>>()
             .join(" "),
         Other => Other.to_string(),

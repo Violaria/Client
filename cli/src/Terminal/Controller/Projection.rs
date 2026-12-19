@@ -89,7 +89,7 @@ impl SessionProjection {
             ArmillaryClientOrchestration::Conversation::FromSnapshot(Snapshot, Session)?;
         Ok((
             Self {
-                State: State,
+                State,
                 ResearchProgress: BTreeMap::new(),
                 Dirty: true,
                 Transcript: Document::default(),

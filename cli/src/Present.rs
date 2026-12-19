@@ -574,6 +574,19 @@ fn Fields(Text: &mut Text, Value: &Value, Depth: usize) {
     }
 }
 
+pub(crate) fn OptionalText(Field: &serde_json::Value) -> &str {
+    Field.as_str().unwrap_or_default()
+}
+pub(crate) fn LabelOr<'a>(Field: &'a serde_json::Value, Absent: &'a str) -> &'a str {
+    Field.as_str().unwrap_or(Absent)
+}
+pub(crate) fn ShownCount(Field: &serde_json::Value) -> u64 {
+    Field.as_u64().unwrap_or(0)
+}
+pub(crate) fn FirstWord(Line: &str) -> (&str, &str) {
+    Line.split_once(char::is_whitespace).unwrap_or((Line, ""))
+}
+
 #[cfg(test)]
 mod Tests {
     use super::*;
@@ -708,17 +721,4 @@ mod Tests {
             ]
         );
     }
-}
-
-pub(crate) fn OptionalText(Field: &serde_json::Value) -> &str {
-    Field.as_str().unwrap_or_default()
-}
-pub(crate) fn LabelOr<'a>(Field: &'a serde_json::Value, Absent: &'a str) -> &'a str {
-    Field.as_str().unwrap_or(Absent)
-}
-pub(crate) fn ShownCount(Field: &serde_json::Value) -> u64 {
-    Field.as_u64().unwrap_or(0)
-}
-pub(crate) fn FirstWord(Line: &str) -> (&str, &str) {
-    Line.split_once(char::is_whitespace).unwrap_or((Line, ""))
 }

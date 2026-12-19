@@ -70,7 +70,7 @@ fn Titled(Session: &Value) -> Result<Row> {
         Row.push(Plain(format!("  {Name}")));
     }
     for Tag in Session["Tags"].as_array().into_iter().flatten() {
-        Row.push(Dim(format!(" #{}", crate::Present::OptionalText(&Tag))));
+        Row.push(Dim(format!(" #{}", crate::Present::OptionalText(Tag))));
     }
     Ok(Row)
 }
@@ -241,7 +241,7 @@ pub fn TaskMemo(Locale: &Locale, Memo: &Value) -> Text {
         Shown.Heading(Locale.T(M::TaskMemoQuotes));
         for Quote in &Quotes {
             for Line in crate::Present::OptionalText(&Quote["Text"]).lines() {
-                Shown.Row(vec![Dim("│ "), Plain(Line.to_owned())]);
+                Shown.Row(vec![Dim("│ "), Plain(Line)]);
             }
             if Quote["Truncated"] == true {
                 let Message = crate::Present::OptionalText(&Quote["MessageId"]);
@@ -253,7 +253,7 @@ pub fn TaskMemo(Locale: &Locale, Memo: &Value) -> Text {
         if let Some(Text) = Memo[Key].as_str().filter(|Text| !Text.is_empty()) {
             Shown.Heading(Locale.T(Heading));
             for Line in Text.lines() {
-                Shown.Row(vec![Plain(Line.to_owned())]);
+                Shown.Row(vec![Plain(Line)]);
             }
         }
     }
@@ -672,6 +672,84 @@ pub fn Response(
     })
 }
 
+pub(crate) fn HandoffState(State: &str) -> M<'static> {
+    match State {
+        "Ready" => M::StateIdle,
+        "Busy" => M::DevicePhoneBusy,
+        "Paused" => M::HandoffPaused,
+        "Human" => M::HandoffHuman,
+        "Local" => M::HandoffLocal,
+        "Review" => M::HandoffReview,
+        "Returned" => M::HandoffReturned,
+        _ => M::HandoffLost,
+    }
+}
+
+pub(crate) fn PhoneReview(Locale: &Locale, View: &ArmillaryProtocol::PhoneReview) -> Vec<String> {
+    let mut Lines = Vec::new();
+    let mut Add = |Label: M<'static>, Value: Option<&str>| {
+        let Value = Value.map_or_else(|| Locale.T(M::ReviewMissing), str::to_owned);
+        Lines.push(format!("{}  {Value}", Locale.T(Label)));
+    };
+    Add(M::ReviewId, Some(&View.ReviewId));
+    match View.Kind.as_str() {
+        "OpenChat" | "SendMessage" => {
+            Add(M::ReviewAccount, View.Account.as_deref());
+            Add(M::ReviewRecipient, View.Recipient.as_deref());
+            Add(M::ReviewContactId, View.ContactId.as_deref());
+            if View.Kind == "SendMessage" {
+                Add(M::ReviewBody, View.Body.as_deref());
+            }
+            Lines.push(Locale.T(if View.Kind == "OpenChat" {
+                M::PhoneOpenChat
+            } else {
+                M::PhoneSendMessage
+            }));
+        }
+        "Checkout" | "Bill" => {
+            if View.Kind == "Checkout" {
+                Add(M::ReviewMerchant, View.Merchant.as_deref());
+                Add(M::ReviewItems, View.Items.as_deref());
+                Add(M::ReviewDiscount, View.Discount.as_deref());
+                Add(M::ReviewDelivery, View.Delivery.as_deref());
+                Add(M::ReviewAddressTail, View.AddressTail.as_deref());
+            } else {
+                Add(M::ReviewInstitution, View.Institution.as_deref());
+                Add(M::ReviewAccountTail, View.AccountTail.as_deref());
+                Add(M::ReviewPeriod, View.Period.as_deref());
+            }
+            Add(M::ReviewAmount, View.Amount.as_deref());
+            Lines.push(Locale.T(M::ReviewManual));
+        }
+        _ => {}
+    }
+    Lines
+}
+
+pub(crate) fn PhoneApp(Locale: &Locale, App: &ArmillaryProtocol::PhoneApplication) -> String {
+    use ArmillaryProtocol::PhoneAction::*;
+    let Actions = App
+        .Actions
+        .iter()
+        .map(|Action| {
+            Locale.T(match Action {
+                Launch => M::PhoneLaunch,
+                Observe => M::PhoneObserve,
+                Tap => M::PhoneTap,
+                Swipe => M::PhoneSwipe,
+                Input => M::PhoneInput,
+                Key => M::PhoneKey,
+                Screenshot => M::PhoneScreenshot,
+                OpenChat => M::PhoneOpenChat,
+                SendMessage => M::PhoneSendMessage,
+                Checkout => M::PhoneCheckout,
+                Bill => M::PhoneBill,
+            })
+        })
+        .collect::<Vec<_>>();
+    format!("{} · {}", App.Package, Actions.join(" / "))
+}
+
 #[cfg(test)]
 mod Tests {
     use super::*;
@@ -757,82 +835,4 @@ mod Tests {
             "{\n  \"Id\": \"a\",\n  \"Revision\": 1\n}"
         );
     }
-}
-
-pub(crate) fn HandoffState(State: &str) -> M<'static> {
-    match State {
-        "Ready" => M::StateIdle,
-        "Busy" => M::DevicePhoneBusy,
-        "Paused" => M::HandoffPaused,
-        "Human" => M::HandoffHuman,
-        "Local" => M::HandoffLocal,
-        "Review" => M::HandoffReview,
-        "Returned" => M::HandoffReturned,
-        _ => M::HandoffLost,
-    }
-}
-
-pub(crate) fn PhoneReview(Locale: &Locale, View: &ArmillaryProtocol::PhoneReview) -> Vec<String> {
-    let mut Lines = Vec::new();
-    let mut Add = |Label: M<'static>, Value: Option<&str>| {
-        let Value = Value.map_or_else(|| Locale.T(M::ReviewMissing), str::to_owned);
-        Lines.push(format!("{}  {Value}", Locale.T(Label)));
-    };
-    Add(M::ReviewId, Some(&View.ReviewId));
-    match View.Kind.as_str() {
-        "OpenChat" | "SendMessage" => {
-            Add(M::ReviewAccount, View.Account.as_deref());
-            Add(M::ReviewRecipient, View.Recipient.as_deref());
-            Add(M::ReviewContactId, View.ContactId.as_deref());
-            if View.Kind == "SendMessage" {
-                Add(M::ReviewBody, View.Body.as_deref());
-            }
-            Lines.push(Locale.T(if View.Kind == "OpenChat" {
-                M::PhoneOpenChat
-            } else {
-                M::PhoneSendMessage
-            }));
-        }
-        "Checkout" | "Bill" => {
-            if View.Kind == "Checkout" {
-                Add(M::ReviewMerchant, View.Merchant.as_deref());
-                Add(M::ReviewItems, View.Items.as_deref());
-                Add(M::ReviewDiscount, View.Discount.as_deref());
-                Add(M::ReviewDelivery, View.Delivery.as_deref());
-                Add(M::ReviewAddressTail, View.AddressTail.as_deref());
-            } else {
-                Add(M::ReviewInstitution, View.Institution.as_deref());
-                Add(M::ReviewAccountTail, View.AccountTail.as_deref());
-                Add(M::ReviewPeriod, View.Period.as_deref());
-            }
-            Add(M::ReviewAmount, View.Amount.as_deref());
-            Lines.push(Locale.T(M::ReviewManual));
-        }
-        _ => {}
-    }
-    Lines
-}
-
-pub(crate) fn PhoneApp(Locale: &Locale, App: &ArmillaryProtocol::PhoneApplication) -> String {
-    use ArmillaryProtocol::PhoneAction::*;
-    let Actions = App
-        .Actions
-        .iter()
-        .map(|Action| {
-            Locale.T(match Action {
-                Launch => M::PhoneLaunch,
-                Observe => M::PhoneObserve,
-                Tap => M::PhoneTap,
-                Swipe => M::PhoneSwipe,
-                Input => M::PhoneInput,
-                Key => M::PhoneKey,
-                Screenshot => M::PhoneScreenshot,
-                OpenChat => M::PhoneOpenChat,
-                SendMessage => M::PhoneSendMessage,
-                Checkout => M::PhoneCheckout,
-                Bill => M::PhoneBill,
-            })
-        })
-        .collect::<Vec<_>>();
-    format!("{} · {}", App.Package, Actions.join(" / "))
 }

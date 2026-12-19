@@ -225,9 +225,9 @@ async fn Edit(
             let mut Body = Get(Port, &Kind, &Id, Revision).await?["Value"].clone();
             Body["Revision"] = json!(Revision.checked_add(1).ok_or_else(|| Fail("Input"))?);
             let Draft = Draft {
-                Kind: Kind,
+                Kind,
                 Expected: Revision,
-                Body: Body,
+                Body,
                 Pending: false,
                 Published: false,
             };
@@ -242,9 +242,9 @@ async fn Edit(
                 .and_then(|Revision| Revision.checked_sub(1))
                 .ok_or_else(|| Fail("Input"))?;
             let Draft = Draft {
-                Kind: Kind,
-                Expected: Expected,
-                Body: Body,
+                Kind,
+                Expected,
+                Body,
                 Pending: false,
                 Published: false,
             };

@@ -54,10 +54,8 @@ pub(crate) fn IoError(Error: impl std::fmt::Display) -> Failure {
 /// also from the panic hook, where a terminal that refuses has no further
 /// remedy and the original fault is the one to report.
 fn Restore() {
-    if EnhancedKeys {
-        if execute!(io::stdout(), PopKeyboardEnhancementFlags).is_err() {
-            crate::Output::Notice("Terminal restoration failed");
-        }
+    if EnhancedKeys && execute!(io::stdout(), PopKeyboardEnhancementFlags).is_err() {
+        crate::Output::Notice("Terminal restoration failed");
     }
     if execute!(
         io::stdout(),

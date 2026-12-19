@@ -423,104 +423,7 @@ fn Content(App: &App, Limit: usize) -> (String, String, Result<Body>) {
         | Dialog::DraftKinds
         | Dialog::DraftObjects
         | Dialog::NewRecipe
-        | Dialog::NewWorkspace(_) => {
-            let (Title, Choices, Selected) = match &App.Dialog {
-                Dialog::Menu => {
-                    let Choices = App.Choices();
-                    let Selected = App.MenuIndex(Choices.len());
-                    (
-                        format!("{} · {}", Locale.T(M::Commands), Safe(&App.MenuQuery)),
-                        Choices
-                            .into_iter()
-                            .map(|C| format!("{}  {}", C.Label, C.Command))
-                            .collect::<Vec<_>>(),
-                        Selected,
-                    )
-                }
-                Dialog::Theme(Index) => (
-                    Locale.T(M::TuiTheme),
-                    super::Theme::Theme::All
-                        .iter()
-                        .map(|Theme| Theme.Label(Locale))
-                        .collect(),
-                    *Index,
-                ),
-                Dialog::Language(Index) => (
-                    Locale.T(M::Language),
-                    crate::Registry::LanguageNames
-                        .iter()
-                        .map(|Name| (*Name).to_owned())
-                        .collect(),
-                    *Index,
-                ),
-                Dialog::ColorMode(Index) => (
-                    Locale.T(M::TuiColorMode),
-                    [
-                        M::TuiColorModeAuto,
-                        M::TuiColorModeFull,
-                        M::TuiColorModeIndexed,
-                    ]
-                    .map(|Mode| Locale.T(Mode))
-                    .into(),
-                    *Index,
-                ),
-                Dialog::DraftKinds => (
-                    Locale.T(M::RecipeEditorTitle),
-                    crate::ModelEditor::KindNameTable
-                        .iter()
-                        .map(|Kind| Kind.to_string())
-                        .chain(std::iter::once(Locale.T(M::RecipeEditorShow)))
-                        .collect(),
-                    App.Selected,
-                ),
-                Dialog::DraftObjects => (
-                    Locale.T(M::ConfigSelect),
-                    App.DraftObjects.iter().map(|R| R.Id.clone()).collect(),
-                    App.Selected,
-                ),
-                Dialog::NewRecipe => (
-                    Locale.T(M::Recipe),
-                    App.CreationRecipes.iter().map(|R| R.Id.clone()).collect(),
-                    App.Selected,
-                ),
-                _ => (
-                    Locale.T(M::Workspace),
-                    App.CreationWorkspaces.clone(),
-                    App.Selected,
-                ),
-            };
-            let mut Body = Body::default();
-            for (I, Option) in Choices.iter().enumerate() {
-                Body.Rows.Row(Present::Cut(
-                    &[
-                        Plain(if I == Selected {
-                            SelectedMark
-                        } else {
-                            Unselected
-                        }),
-                        Shown(Option, Role::Plain),
-                    ],
-                    Limit,
-                ));
-            }
-            if Choices.is_empty() {
-                Body.Rows.Row(vec![Dim(if App.Busy() {
-                    Locale.T(M::Loading)
-                } else {
-                    Locale.T(M::TuiNoMatches)
-                })]);
-            }
-            Body.Focus = Some(Selected);
-            (
-                Title,
-                Keys(match App.Dialog {
-                    Dialog::Menu => M::TuiMenuKeys,
-                    Dialog::Theme(_) | Dialog::ColorMode(_) => M::TuiThemeKeys,
-                    _ => M::TuiSelectKeys,
-                }),
-                Ok(Body),
-            )
-        }
+        | Dialog::NewWorkspace(_) => ChoiceDialog(App, Limit),
         Dialog::Phones(Panel) => (
             Locale.T(M::HandoffTitle),
             Keys(M::HandoffKeys),
@@ -642,6 +545,107 @@ fn Content(App: &App, Limit: usize) -> (String, String, Result<Body>) {
             )
         }
     }
+}
+/// The title, the keys and the body of a dialog that lists choices.
+fn ChoiceDialog(App: &App, Limit: usize) -> (String, String, Result<Body>) {
+    let Locale = &App.Locale;
+    let Keys = |Phrase: M<'_>| Locale.T(Phrase);
+    let (Title, Choices, Selected) = match &App.Dialog {
+        Dialog::Menu => {
+            let Choices = App.Choices();
+            let Selected = App.MenuIndex(Choices.len());
+            (
+                format!("{} · {}", Locale.T(M::Commands), Safe(&App.MenuQuery)),
+                Choices
+                    .into_iter()
+                    .map(|C| format!("{}  {}", C.Label, C.Command))
+                    .collect::<Vec<_>>(),
+                Selected,
+            )
+        }
+        Dialog::Theme(Index) => (
+            Locale.T(M::TuiTheme),
+            super::Theme::Theme::All
+                .iter()
+                .map(|Theme| Theme.Label(Locale))
+                .collect(),
+            *Index,
+        ),
+        Dialog::Language(Index) => (
+            Locale.T(M::Language),
+            crate::Registry::LanguageNames
+                .iter()
+                .map(|Name| (*Name).to_owned())
+                .collect(),
+            *Index,
+        ),
+        Dialog::ColorMode(Index) => (
+            Locale.T(M::TuiColorMode),
+            [
+                M::TuiColorModeAuto,
+                M::TuiColorModeFull,
+                M::TuiColorModeIndexed,
+            ]
+            .map(|Mode| Locale.T(Mode))
+            .into(),
+            *Index,
+        ),
+        Dialog::DraftKinds => (
+            Locale.T(M::RecipeEditorTitle),
+            crate::ModelEditor::KindNameTable
+                .iter()
+                .map(|Kind| Kind.to_string())
+                .chain(std::iter::once(Locale.T(M::RecipeEditorShow)))
+                .collect(),
+            App.Selected,
+        ),
+        Dialog::DraftObjects => (
+            Locale.T(M::ConfigSelect),
+            App.DraftObjects.iter().map(|R| R.Id.clone()).collect(),
+            App.Selected,
+        ),
+        Dialog::NewRecipe => (
+            Locale.T(M::Recipe),
+            App.CreationRecipes.iter().map(|R| R.Id.clone()).collect(),
+            App.Selected,
+        ),
+        _ => (
+            Locale.T(M::Workspace),
+            App.CreationWorkspaces.clone(),
+            App.Selected,
+        ),
+    };
+    let mut Body = Body::default();
+    for (I, Option) in Choices.iter().enumerate() {
+        Body.Rows.Row(Present::Cut(
+            &[
+                Plain(if I == Selected {
+                    SelectedMark
+                } else {
+                    Unselected
+                }),
+                Shown(Option, Role::Plain),
+            ],
+            Limit,
+        ));
+    }
+    if Choices.is_empty() {
+        Body.Rows.Row(vec![Dim(if App.Busy() {
+            Locale.T(M::Loading)
+        } else {
+            Locale.T(M::TuiNoMatches)
+        })]);
+    }
+    Body.Focus = Some(Selected);
+    (
+        Title,
+        Keys(match App.Dialog {
+            Dialog::Menu => M::TuiMenuKeys,
+            Dialog::Theme(_) | Dialog::ColorMode(_) => M::TuiThemeKeys,
+            _ => M::TuiSelectKeys,
+        }),
+        Ok(Body),
+    )
 }
 /// Title and text of a dialog that shows a module's shared view.
 fn ModuleText(App: &App, Dialog: &Dialog, Limit: usize) -> (String, Result<Text>) {
@@ -1118,7 +1122,7 @@ fn SettingsDialog(App: &App, Limit: usize) -> (String, String, Result<Body>) {
                     Plain(Unselected)
                 },
                 Shown(
-                    &format!("{Label}{}", " ".repeat(Padding)),
+                    format!("{Label}{}", " ".repeat(Padding)),
                     if Chosen { Role::Strong } else { Role::Plain },
                 ),
                 Shown(Value, Role),

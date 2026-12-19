@@ -633,31 +633,7 @@ impl App {
     }
     fn Reply(&mut self, Reply: Reply) -> Result<()> {
         let Result = Reply.Result;
-        if matches!(
-            Reply.Request,
-            Request::Submit(..)
-                | Request::Input(InputRequest::Sent(..))
-                | Request::CronCreated(..)
-                | Request::AgentChanged(..)
-                | Request::Candidate(CandidateRequest::Changed(..))
-        ) {
-            self.Submitting = false;
-        }
-        if matches!(Reply.Request, Request::ModelEditor) {
-            self.ModelEditorBusy = false;
-        }
-        if matches!(Reply.Request, Request::Research(_)) {
-            self.ResearchBusy = false;
-        }
-        if matches!(Reply.Request, Request::Mcp) {
-            self.McpBusy = false;
-        }
-        if matches!(Reply.Request, Request::Usage) {
-            self.UsageBusy = false;
-        }
-        if matches!(Reply.Request, Request::Gateway | Request::GatewaySecret) {
-            self.GatewayBusy = false;
-        }
+        self.ClearBusy(&Reply.Request);
         if let Request::Input(InputRequest::Withdrawn(Session, Id)) = &Reply.Request
             && self.Session.as_deref() == Some(Session)
             && Result.as_ref().is_err_and(|Error| {
@@ -677,13 +653,7 @@ impl App {
         | Request::AgentChanged(Session, _) = &Reply.Request
             && self.Session.as_deref() == Some(Session)
         {
-            self.Pending = self.CandidatePending(Session)?
-                || self.AgentPending(Session)?
-                || self.CronPending(Session)?
-                || self.InputPending(Session)?
-                || Submission::Open(&StateDirectory()?, &self.Scope, Session)?
-                    .Pending()?
-                    .is_some();
+            self.Pending = self.SessionPending(Session)?;
         }
         if let Request::Submit(Owner, Original) = &Reply.Request {
             if self.Session.as_ref() != Some(Owner) {
@@ -691,13 +661,7 @@ impl App {
                 return Ok(());
             }
             if let Some(Session) = &self.Session {
-                self.Pending = self.CandidatePending(Session)?
-                    || self.AgentPending(Session)?
-                    || self.CronPending(Session)?
-                    || self.InputPending(Session)?
-                    || Submission::Open(&StateDirectory()?, &self.Scope, Session)?
-                        .Pending()?
-                        .is_some();
+                self.Pending = self.SessionPending(Session)?;
             }
             if Result.is_ok() && self.Editor.Buffer.Text == *Original {
                 self.Editor.Replace(String::new());
@@ -712,15 +676,7 @@ impl App {
             }
             Request::Terminal(Request) => self.TerminalReply(Request, Result)?,
             Request::Candidate(Request) => self.CandidateReply(Request, Result)?,
-            Request::Research(Session) => {
-                let Value = Result?;
-                if self.Session == Session && matches!(self.Dialog, Dialog::Research) {
-                    let View: crate::Research::View = serde_json::from_value(Value)
-                        .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
-                    self.ResearchView = Some(View);
-                    self.Notice = self.Locale.T(M::ResearchTitle);
-                }
-            }
+            Request::Research(Session) => self.ResearchReply(Session, Result?)?,
             Request::Mcp => {
                 let Value = Result?;
                 crate::Mcp::Validate(&Value)?;
@@ -769,44 +725,9 @@ impl App {
             | Request::Job(_, _, _)
             | Request::JobChanged(_, _)
             | Request::Activity(_, _, _, _, _)) => self.TaskReply(Request, Result?)?,
-            Request::Sessions => {
-                let Value = Result?;
-                let Sessions = Value
-                    .as_array()
-                    .ok_or_else(|| Failure::New("Protocol.Invalid", "Invalid session list"))?;
-                let mut Rows = Vec::new();
-                for Session in Sessions {
-                    if let (Some(Id), Some(Name)) =
-                        (Session["Id"].as_str(), Session["Name"].as_str())
-                    {
-                        self.Titles.insert(Id.into(), Name.into());
-                    }
-                    ValidateDocument("SessionView", Session)
-                        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-                    Rows.push(SessionRow {
-                        Id: crate::Wire::Text(Session, "Id")?.into(),
-                        View: Session.clone(),
-                    });
-                }
-                if let Some(Folder) = &self.Folder {
-                    // The Sessions of this folder stand first.
-                    Rows.sort_by_key(|Row| Row.View["WorkspaceId"] != Folder.Id);
-                }
-                self.Sessions = Rows;
-                self.Selected = self.Selected.min(self.Sessions.len().saturating_sub(1));
-            }
+            Request::Sessions => self.SessionsReply(&Result?)?,
             Request::Selected(Epoch, Id) if Epoch == self.SelectionEpoch => {
-                self.Selecting = false;
-                let Value = Result?;
-                ValidateSnapshot(&Value, &Id)?;
-                self.SetSnapshot(Value)?;
-                self.Notice.clear();
-                if self.CreatedSession.take().as_ref() == Some(&Id)
-                    && let Some(Message) = self.FirstMessage.take()
-                {
-                    self.Editor.Replace(Message);
-                    self.Submit(false)?;
-                }
+                self.SelectedReply(&Id, Result)?
             }
             Request::Selected(_, _) => {}
             Request::Snapshot(Id) if self.Session.as_ref() != Some(&Id) => {}
@@ -853,36 +774,7 @@ impl App {
                     self.CreationWorkspaces = Workspaces;
                 }
             }
-            Request::Labelled => {
-                let View = Result?;
-                let Id = crate::Wire::Text(&View, "Id")?;
-                match View["Name"].as_str() {
-                    Some(Name) => {
-                        self.Titles.insert(Id.into(), Name.into());
-                    }
-                    None => {
-                        self.Titles.remove(Id);
-                    }
-                }
-                let Directory = View["Worktree"]["Name"]
-                    .as_str()
-                    .map_or_else(|| View["WorkspaceId"].as_str(), Some);
-                let Tags: Vec<_> = View["Tags"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_str)
-                    .map(|Tag| format!("#{Tag}"))
-                    .collect();
-                let Named = self.Titles.get(Id).map(String::as_str);
-                self.Notice = Named
-                    .into_iter()
-                    .chain(Tags.iter().map(String::as_str))
-                    .chain(Directory)
-                    .collect::<Vec<_>>()
-                    .join(" · ");
-                self.RefreshSnapshot();
-            }
+            Request::Labelled => self.LabelledReply(&Result?)?,
             Request::Fork => {
                 let Reply = Result?;
                 let Id = crate::Wire::Text(&Reply, "Session")?;
@@ -911,45 +803,10 @@ impl App {
             }
             Request::CompactionWindow(Model, Tokens) => {
                 Result?;
-                let Saved = match Tokens {
-                    Some(Tokens) => self.Locale.T(M::AutocompactSaved {
-                        Model: &Model,
-                        Window: &crate::CompactionWindow::Label(Tokens),
-                    }),
-                    None => self.Locale.T(M::AutocompactCleared { Model: &Model }),
-                };
-                self.Notice = match crate::CompactionWindow::Pin() {
-                    Some(Pin) => format!(
-                        "{Saved} {}",
-                        self.Locale.T(M::AutocompactOverridden {
-                            Window: &crate::CompactionWindow::Label(Pin.Tokens),
-                            Source: &self
-                                .Locale
-                                .T(crate::CompactionWindow::PinMessage(&Pin.Source)),
-                        })
-                    ),
-                    None => Saved,
-                };
+                self.CompactionWindowSaved(&Model, Tokens);
             }
-            Request::Settings(Session) => {
-                let Value = Result?;
-                ArmillaryProtocol::ValidateDocument("SessionSettingsView", &Value)
-                    .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
-                if self.Session.as_deref() == Some(&Session)
-                    && matches!(self.Dialog, Dialog::Settings)
-                {
-                    self.SettingsView = Some(Value);
-                }
-            }
-            Request::SettingsSaved(Session) => {
-                let Value = Result?;
-                if self.Session.as_deref() == Some(&Session)
-                    && matches!(self.Dialog, Dialog::Settings)
-                {
-                    self.SettingsView = Some(Value);
-                }
-                self.Notice = self.Locale.T(M::SessionSettingsSaved);
-            }
+            Request::Settings(Session) => self.SettingsReply(&Session, Result?)?,
+            Request::SettingsSaved(Session) => self.SettingsSavedReply(&Session, Result?),
             Request::ApprovalMode(Session, Mode) => {
                 ValidateDocument("SessionApprovalMode", &Result?)
                     .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
@@ -976,6 +833,163 @@ impl App {
             }
         }
         Ok(())
+    }
+    /// Clears the busy flag of the panel that sent the request.
+    fn ClearBusy(&mut self, Request: &Request) {
+        if matches!(
+            Request,
+            Request::Submit(..)
+                | Request::Input(InputRequest::Sent(..))
+                | Request::CronCreated(..)
+                | Request::AgentChanged(..)
+                | Request::Candidate(CandidateRequest::Changed(..))
+        ) {
+            self.Submitting = false;
+        }
+        if matches!(Request, Request::ModelEditor) {
+            self.ModelEditorBusy = false;
+        }
+        if matches!(Request, Request::Research(_)) {
+            self.ResearchBusy = false;
+        }
+        if matches!(Request, Request::Mcp) {
+            self.McpBusy = false;
+        }
+        if matches!(Request, Request::Usage) {
+            self.UsageBusy = false;
+        }
+        if matches!(Request, Request::Gateway | Request::GatewaySecret) {
+            self.GatewayBusy = false;
+        }
+    }
+    /// Whether the Session still has something waiting to be sent.
+    fn SessionPending(&self, Session: &str) -> Result<bool> {
+        Ok(self.CandidatePending(Session)?
+            || self.AgentPending(Session)?
+            || self.CronPending(Session)?
+            || self.InputPending(Session)?
+            || Submission::Open(&StateDirectory()?, &self.Scope, Session)?
+                .Pending()?
+                .is_some())
+    }
+    /// Shows a Session's research view while the research dialog is open.
+    fn ResearchReply(&mut self, Session: Option<String>, Value: Value) -> Result<()> {
+        if self.Session == Session && matches!(self.Dialog, Dialog::Research) {
+            let View: crate::Research::View = serde_json::from_value(Value)
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error.to_string()))?;
+            self.ResearchView = Some(View);
+            self.Notice = self.Locale.T(M::ResearchTitle);
+        }
+        Ok(())
+    }
+    /// Replaces the Session list and records the names it carries.
+    fn SessionsReply(&mut self, Value: &Value) -> Result<()> {
+        let Sessions = Value
+            .as_array()
+            .ok_or_else(|| Failure::New("Protocol.Invalid", "Invalid session list"))?;
+        let mut Rows = Vec::new();
+        for Session in Sessions {
+            if let (Some(Id), Some(Name)) = (Session["Id"].as_str(), Session["Name"].as_str()) {
+                self.Titles.insert(Id.into(), Name.into());
+            }
+            ValidateDocument("SessionView", Session)
+                .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+            Rows.push(SessionRow {
+                Id: crate::Wire::Text(Session, "Id")?.into(),
+                View: Session.clone(),
+            });
+        }
+        if let Some(Folder) = &self.Folder {
+            // The Sessions of this folder stand first.
+            Rows.sort_by_key(|Row| Row.View["WorkspaceId"] != Folder.Id);
+        }
+        self.Sessions = Rows;
+        self.Selected = self.Selected.min(self.Sessions.len().saturating_sub(1));
+        Ok(())
+    }
+    /// Shows the selected Session and sends the first message of one just created.
+    fn SelectedReply(&mut self, Id: &str, Result: Result<Value>) -> Result<()> {
+        self.Selecting = false;
+        let Value = Result?;
+        ValidateSnapshot(&Value, Id)?;
+        self.SetSnapshot(Value)?;
+        self.Notice.clear();
+        if self.CreatedSession.take().as_deref() == Some(Id)
+            && let Some(Message) = self.FirstMessage.take()
+        {
+            self.Editor.Replace(Message);
+            self.Submit(false)?;
+        }
+        Ok(())
+    }
+    /// Records a Session's new name and labels and shows them.
+    fn LabelledReply(&mut self, View: &Value) -> Result<()> {
+        let Id = crate::Wire::Text(View, "Id")?;
+        match View["Name"].as_str() {
+            Some(Name) => {
+                self.Titles.insert(Id.into(), Name.into());
+            }
+            None => {
+                self.Titles.remove(Id);
+            }
+        }
+        let Directory = View["Worktree"]["Name"]
+            .as_str()
+            .map_or_else(|| View["WorkspaceId"].as_str(), Some);
+        let Tags: Vec<_> = View["Tags"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(|Tag| format!("#{Tag}"))
+            .collect();
+        let Named = self.Titles.get(Id).map(String::as_str);
+        self.Notice = Named
+            .into_iter()
+            .chain(Tags.iter().map(String::as_str))
+            .chain(Directory)
+            .collect::<Vec<_>>()
+            .join(" · ");
+        self.RefreshSnapshot();
+        Ok(())
+    }
+    /// Reports a saved or cleared compaction window and any pin over it.
+    fn CompactionWindowSaved(&mut self, Model: &str, Tokens: Option<u64>) {
+        let Saved = match Tokens {
+            Some(Tokens) => self.Locale.T(M::AutocompactSaved {
+                Model,
+                Window: &crate::CompactionWindow::Label(Tokens),
+            }),
+            None => self.Locale.T(M::AutocompactCleared { Model }),
+        };
+        self.Notice = match crate::CompactionWindow::Pin() {
+            Some(Pin) => format!(
+                "{Saved} {}",
+                self.Locale.T(M::AutocompactOverridden {
+                    Window: &crate::CompactionWindow::Label(Pin.Tokens),
+                    Source: &self
+                        .Locale
+                        .T(crate::CompactionWindow::PinMessage(&Pin.Source)),
+                })
+            ),
+            None => Saved,
+        };
+    }
+    /// Shows a Session's settings while the settings dialog is open.
+    fn SettingsReply(&mut self, Session: &str, Value: Value) -> Result<()> {
+        ArmillaryProtocol::ValidateDocument("SessionSettingsView", &Value)
+            .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+        if self.Session.as_deref() == Some(Session) && matches!(self.Dialog, Dialog::Settings) {
+            self.SettingsView = Some(Value);
+        }
+        Ok(())
+    }
+    /// Shows a Session's saved settings and reports the save.
+    fn SettingsSavedReply(&mut self, Session: &str, Value: Value) {
+        if self.Session.as_deref() == Some(Session) && matches!(self.Dialog, Dialog::Settings) {
+            self.SettingsView = Some(Value);
+        }
+        self.Notice = self.Locale.T(M::SessionSettingsSaved);
     }
     /// What the interface shows when it opens. A named Session shows in the
     /// pane showing it, else in the focused one. Without one the interface

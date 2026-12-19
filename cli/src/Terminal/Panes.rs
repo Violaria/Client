@@ -65,10 +65,10 @@ fn Age(Stamp: &str, Locale: &Locale) -> Option<String> {
     let Amount = |Count: i64| Count.to_string();
     Some(match Minutes {
         ..1 => Locale.T(M::AgoNow),
-        ..60 => Locale.T(M::AgoMinutes {
+        1..60 => Locale.T(M::AgoMinutes {
             Amount: &Amount(Minutes),
         }),
-        ..1440 => Locale.T(M::AgoHours {
+        60..1440 => Locale.T(M::AgoHours {
             Amount: &Amount(Minutes / 60),
         }),
         _ => Locale.T(M::AgoDays {

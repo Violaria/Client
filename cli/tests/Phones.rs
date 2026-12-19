@@ -68,7 +68,7 @@ fn EnrollmentTargetsOneTransportAndRemovalInvalidatesItsIdentity() {
     assert_eq!(Profile()["Phones"].as_array().unwrap().len(), 1);
     Invoke(Root, "return", "Test", false);
     for Action in ["Pause", "Takeover", "Return"] {
-        let Command = format!("{}", Action.to_lowercase());
+        let Command = Action.to_lowercase().to_string();
         assert_eq!(
             Invoke(Root, &Command, "Test", true),
             json!({"Name":"Test","Operation":Action})

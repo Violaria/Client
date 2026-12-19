@@ -252,7 +252,7 @@ pub fn Preview(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
 fn HostCommand(Command: &Value, Locale: &Locale) -> Result<String> {
     let mut Line = vec![Text(Command, "Program")?.to_owned()];
     for Argument in Command["Arguments"].as_array().into_iter().flatten() {
-        let Argument = crate::Present::OptionalText(&Argument);
+        let Argument = crate::Present::OptionalText(Argument);
         Line.push(
             if Argument.is_empty() || Argument.contains(char::is_whitespace) {
                 format!("'{Argument}'")

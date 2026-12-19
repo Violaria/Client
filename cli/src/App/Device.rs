@@ -319,7 +319,7 @@ pub(super) async fn Execute(
     if Operation == DeviceOperation::AddProgram {
         let Name = super::Arguments::Value(Arguments, "Name")?;
         let Path = super::Arguments::Value(Arguments, "Path")?;
-        let Program = Device::Register(&Name, &Path)?;
+        let Program = Device::Register(Name, Path)?;
         if JsonMode {
             Output::Line(json!(Program));
         } else {
@@ -332,10 +332,10 @@ pub(super) async fn Execute(
     }
     if Operation == DeviceOperation::RemoveProgram {
         let Name = super::Arguments::Value(Arguments, "Name")?;
-        if !Device::Unregister(&Name)? {
+        if !Device::Unregister(Name)? {
             return Err(Failure::New("Execution.NotFound", Name));
         }
-        Output::Line(Locale.T(M::DeviceProgramRemoved { Name: &Name }));
+        Output::Line(Locale.T(M::DeviceProgramRemoved { Name }));
         return Ok(());
     }
     if Operation == DeviceOperation::TransferPort {
@@ -429,76 +429,10 @@ async fn Manage(
     JsonMode: bool,
 ) -> Result<()> {
     if Operation == DeviceOperation::Programs {
-        let Programs = Device::Programs()?;
-        // Whether the Host allows each, when it can be asked.
-        let Allowed = match Client::New(Server, KeyFile).await {
-            Ok(Client) => {
-                let Id = Device::Identity(&Client).ok().flatten();
-                Device::ListDevices(&Client)
-                    .await
-                    .ok()
-                    .and_then(|List| {
-                        List.Items
-                            .into_iter()
-                            .find(|View| Some(&View.Id) == Id.as_ref())
-                    })
-                    .map(|View| View.Programs)
-            }
-            Err(_) => None,
-        };
-        if JsonMode {
-            Output::Line(json!({"Programs": Programs, "Host": Allowed}));
-            return Ok(());
-        }
-        let mut Text = Text::default();
-        for Program in &Programs {
-            let State = Allowed.as_ref().map(|Listed| {
-                Listed.iter().any(|Entry| {
-                    Entry.Name == Program.Name && Entry.Sha256 == Program.Sha256 && Entry.Allowed
-                })
-            });
-            let mut Row = vec![
-                Span(&Program.Name, Role::Strong),
-                Plain(format!("  {}", Program.Path)),
-                Dim(format!("  {:.12}", Program.Sha256)),
-            ];
-            if Program.Interpreter {
-                Row.push(Dim(format!("  {}", Locale.T(M::DeviceProgramInterpreter))));
-            }
-            match State {
-                Some(true) => Row.push(Span(
-                    format!("  {}", Locale.T(M::DeviceProgramAllowed)),
-                    Role::Good,
-                )),
-                Some(false) => Row.push(Dim(format!("  {}", Locale.T(M::DeviceProgramNotAllowed)))),
-                None => {}
-            }
-            Text.Row(Row);
-        }
-        if Programs.is_empty() {
-            Text.Row(vec![Dim(Locale.T(M::ListEmpty))]);
-        }
-        Output::Show(&Text);
-        return Ok(());
+        return ShowPrograms(Locale, Server, KeyFile, JsonMode).await;
     }
     if Operation == DeviceOperation::Mounts {
-        let Mounts = Device::Mounts()?;
-        if JsonMode {
-            Output::Line(json!(Mounts));
-            return Ok(());
-        }
-        let mut Text = Text::default();
-        for Mounted in &Mounts {
-            Text.Row(vec![
-                Span(&Mounted.Path, Role::Strong),
-                Dim(format!("  {}", ModeName(Locale, &Mounted.Mode))),
-            ]);
-        }
-        if Mounts.is_empty() {
-            Text.Row(vec![Dim(Locale.T(M::ListEmpty))]);
-        }
-        Output::Show(&Text);
-        return Ok(());
+        return ShowMounts(Locale, JsonMode);
     }
     let Client = Client::New(Server, KeyFile).await?;
     let Given = |Key: &str| Arguments.get_one::<String>(Key).map(String::as_str);
@@ -592,112 +526,16 @@ async fn Manage(
             }
             Ok(())
         }
-        DeviceOperation::PhoneList => {
-            let List = ArmillaryClientCore::Phones::PhoneList(&Client).await?;
-            if JsonMode {
-                Output::Line(json!(List));
-                return Ok(());
-            }
-            if !List.Enabled {
-                Output::Line(Locale.T(M::PhoneDisabled));
-            }
-            for R in List.Items {
-                ShowPhone(Locale, &R);
-            }
-            if List.Candidates.is_empty() && List.Manage {
-                Output::Line(Locale.T(M::PhoneNoCandidates));
-            }
-            for C in List.Candidates {
-                Output::Line(format!("{} · {} · {}", C.Name, C.NodeName, C.Token));
-                for App in &C.Applications {
-                    Output::Line(crate::Views::PhoneApp(Locale, App));
-                }
-            }
-            Ok(())
-        }
+        DeviceOperation::PhoneList => ShowPhoneList(&Client, Locale, JsonMode).await,
         DeviceOperation::PhoneGet
         | DeviceOperation::PhoneClaim
         | DeviceOperation::PhoneRebind
         | DeviceOperation::PhoneRetire => {
-            let Read = |Key| super::Arguments::Value(Arguments, Key);
-            let View = if Operation == DeviceOperation::PhoneGet {
-                ArmillaryClientCore::Phones::PhoneGet(&Client, &Read("PhoneId")?).await?
-            } else {
-                let RequestId = Read("RequestId")?.to_owned();
-                if Operation == DeviceOperation::PhoneClaim {
-                    ArmillaryClientCore::Phones::PhoneClaim(
-                        &Client,
-                        &ArmillaryProtocol::PhoneClaim {
-                            RequestId,
-                            Token: Read("Token")?.into(),
-                        },
-                    )
-                    .await?
-                } else {
-                    let BindingRevision = Read("Revision")?
-                        .parse()
-                        .map_err(|_| Failure::New("Phone.Invalid", Locale.T(M::PhoneRevision)))?;
-                    let Id = Read("PhoneId")?;
-                    if Operation == DeviceOperation::PhoneRetire {
-                        ArmillaryClientCore::Phones::PhoneRetire(
-                            &Client,
-                            &Id,
-                            &ArmillaryProtocol::PhoneRetire {
-                                RequestId,
-                                BindingRevision,
-                            },
-                        )
-                        .await?
-                    } else {
-                        ArmillaryClientCore::Phones::PhoneRebind(
-                            &Client,
-                            &Id,
-                            &ArmillaryProtocol::PhoneRebind {
-                                RequestId,
-                                BindingRevision,
-                                Token: Read("Token")?.into(),
-                            },
-                        )
-                        .await?
-                    }
-                }
-            };
-            if JsonMode {
-                Output::Line(json!(View))
-            } else {
-                ShowPhone(Locale, &View)
-            }
-            Ok(())
+            ChangePhone(&Client, Operation, Arguments, Locale, JsonMode).await
         }
-        DeviceOperation::PhoneControl => {
-            let Action = super::Arguments::Value(Arguments, "Operation")?;
-            let Operation = ["Inspect", "Pause", "Takeover", "Return"]
-                .into_iter()
-                .find(|Op| Op.eq_ignore_ascii_case(&Action))
-                .ok_or_else(|| Failure::New("Phone.Invalid", Locale.T(M::HandoffAction)))?;
-            let Request = ArmillaryProtocol::PhoneHandoffRequest {
-                PhoneId: super::Arguments::Value(Arguments, "PhoneId")?.into(),
-                Operation: Operation.into(),
-                Version: Given("Version").map(str::to_owned),
-            };
-            let View =
-                ArmillaryClientCore::Phones::PhoneControl(&Client, &Request.PhoneId, &Request)
-                    .await?;
-            if JsonMode {
-                Output::Line(json!(View));
-            } else {
-                Output::Line(Locale.T(crate::Views::HandoffState(&View.State)));
-                if let Some(Review) = &View.Preview {
-                    for Line in crate::Views::PhoneReview(Locale, Review) {
-                        Output::Line(Line);
-                    }
-                }
-                Output::Line(View.Version);
-            }
-            Ok(())
-        }
+        DeviceOperation::PhoneControl => ControlPhone(&Client, Arguments, Locale, JsonMode).await,
         DeviceOperation::Revoke => {
-            let Found = Named(&Client, &super::Arguments::Value(Arguments, "Device")?).await?;
+            let Found = Named(&Client, super::Arguments::Value(Arguments, "Device")?).await?;
             let View = Device::Revoke(&Client, &Found.Id).await?;
             if JsonMode {
                 Output::Line(json!(View));
@@ -713,7 +551,7 @@ async fn Manage(
         DeviceOperation::Transfers => ShowTransfers(&Client, Locale, JsonMode).await,
         DeviceOperation::Rename => {
             let Name = super::Arguments::Value(Arguments, "Name")?;
-            let View = Device::Rename(&Client, &Name).await?;
+            let View = Device::Rename(&Client, Name).await?;
             if JsonMode {
                 Output::Line(json!(View));
             } else {
@@ -722,7 +560,7 @@ async fn Manage(
             Ok(())
         }
         DeviceOperation::Forget => {
-            let Found = Named(&Client, &super::Arguments::Value(Arguments, "Device")?).await?;
+            let Found = Named(&Client, super::Arguments::Value(Arguments, "Device")?).await?;
             Device::Forget(&Client, &Found.Id).await?;
             Output::Line(Locale.T(M::DeviceForgotten { Name: &Found.Name }));
             Ok(())
@@ -747,6 +585,202 @@ async fn Manage(
         | DeviceOperation::PhoneServe
         | DeviceOperation::Mounts => Ok(()),
     }
+}
+
+/// Lists the programs this device offers and whether the Host allows each.
+async fn ShowPrograms(Locale: &Locale, Server: &str, KeyFile: &Path, JsonMode: bool) -> Result<()> {
+    let Programs = Device::Programs()?;
+    // Whether the Host allows each, when it can be asked.
+    let Allowed = match Client::New(Server, KeyFile).await {
+        Ok(Client) => {
+            let Id = Device::Identity(&Client).ok().flatten();
+            Device::ListDevices(&Client)
+                .await
+                .ok()
+                .and_then(|List| {
+                    List.Items
+                        .into_iter()
+                        .find(|View| Some(&View.Id) == Id.as_ref())
+                })
+                .map(|View| View.Programs)
+        }
+        Err(_) => None,
+    };
+    if JsonMode {
+        Output::Line(json!({"Programs": Programs, "Host": Allowed}));
+        return Ok(());
+    }
+    let mut Text = Text::default();
+    for Program in &Programs {
+        let State = Allowed.as_ref().map(|Listed| {
+            Listed.iter().any(|Entry| {
+                Entry.Name == Program.Name && Entry.Sha256 == Program.Sha256 && Entry.Allowed
+            })
+        });
+        let mut Row = vec![
+            Span(&Program.Name, Role::Strong),
+            Plain(format!("  {}", Program.Path)),
+            Dim(format!("  {:.12}", Program.Sha256)),
+        ];
+        if Program.Interpreter {
+            Row.push(Dim(format!("  {}", Locale.T(M::DeviceProgramInterpreter))));
+        }
+        match State {
+            Some(true) => Row.push(Span(
+                format!("  {}", Locale.T(M::DeviceProgramAllowed)),
+                Role::Good,
+            )),
+            Some(false) => Row.push(Dim(format!("  {}", Locale.T(M::DeviceProgramNotAllowed)))),
+            None => {}
+        }
+        Text.Row(Row);
+    }
+    if Programs.is_empty() {
+        Text.Row(vec![Dim(Locale.T(M::ListEmpty))]);
+    }
+    Output::Show(&Text);
+    Ok(())
+}
+
+/// Lists the folders this device has mounted.
+fn ShowMounts(Locale: &Locale, JsonMode: bool) -> Result<()> {
+    let Mounts = Device::Mounts()?;
+    if JsonMode {
+        Output::Line(json!(Mounts));
+        return Ok(());
+    }
+    let mut Text = Text::default();
+    for Mounted in &Mounts {
+        Text.Row(vec![
+            Span(&Mounted.Path, Role::Strong),
+            Dim(format!("  {}", ModeName(Locale, &Mounted.Mode))),
+        ]);
+    }
+    if Mounts.is_empty() {
+        Text.Row(vec![Dim(Locale.T(M::ListEmpty))]);
+    }
+    Output::Show(&Text);
+    Ok(())
+}
+
+/// Lists the phones bound to this device and the candidates it can claim.
+async fn ShowPhoneList(Client: &Client, Locale: &Locale, JsonMode: bool) -> Result<()> {
+    let List = ArmillaryClientCore::Phones::PhoneList(Client).await?;
+    if JsonMode {
+        Output::Line(json!(List));
+        return Ok(());
+    }
+    if !List.Enabled {
+        Output::Line(Locale.T(M::PhoneDisabled));
+    }
+    for R in List.Items {
+        ShowPhone(Locale, &R);
+    }
+    if List.Candidates.is_empty() && List.Manage {
+        Output::Line(Locale.T(M::PhoneNoCandidates));
+    }
+    for C in List.Candidates {
+        Output::Line(format!("{} · {} · {}", C.Name, C.NodeName, C.Token));
+        for App in &C.Applications {
+            Output::Line(crate::Views::PhoneApp(Locale, App));
+        }
+    }
+    Ok(())
+}
+
+/// Shows, claims, rebinds or retires one phone and prints its view.
+async fn ChangePhone(
+    Client: &Client,
+    Operation: DeviceOperation,
+    Arguments: &ArgMatches,
+    Locale: &Locale,
+    JsonMode: bool,
+) -> Result<()> {
+    let Read = |Key| super::Arguments::Value(Arguments, Key);
+    let View = if Operation == DeviceOperation::PhoneGet {
+        ArmillaryClientCore::Phones::PhoneGet(Client, Read("PhoneId")?).await?
+    } else {
+        let RequestId = Read("RequestId")?.to_owned();
+        if Operation == DeviceOperation::PhoneClaim {
+            ArmillaryClientCore::Phones::PhoneClaim(
+                Client,
+                &ArmillaryProtocol::PhoneClaim {
+                    RequestId,
+                    Token: Read("Token")?.into(),
+                },
+            )
+            .await?
+        } else {
+            let BindingRevision = Read("Revision")?
+                .parse()
+                .map_err(|_| Failure::New("Phone.Invalid", Locale.T(M::PhoneRevision)))?;
+            let Id = Read("PhoneId")?;
+            if Operation == DeviceOperation::PhoneRetire {
+                ArmillaryClientCore::Phones::PhoneRetire(
+                    Client,
+                    Id,
+                    &ArmillaryProtocol::PhoneRetire {
+                        RequestId,
+                        BindingRevision,
+                    },
+                )
+                .await?
+            } else {
+                ArmillaryClientCore::Phones::PhoneRebind(
+                    Client,
+                    Id,
+                    &ArmillaryProtocol::PhoneRebind {
+                        RequestId,
+                        BindingRevision,
+                        Token: Read("Token")?.into(),
+                    },
+                )
+                .await?
+            }
+        }
+    };
+    if JsonMode {
+        Output::Line(json!(View))
+    } else {
+        ShowPhone(Locale, &View)
+    }
+    Ok(())
+}
+
+/// Sends one handoff operation to a phone and prints its state.
+async fn ControlPhone(
+    Client: &Client,
+    Arguments: &ArgMatches,
+    Locale: &Locale,
+    JsonMode: bool,
+) -> Result<()> {
+    let Action = super::Arguments::Value(Arguments, "Operation")?;
+    let Operation = ["Inspect", "Pause", "Takeover", "Return"]
+        .into_iter()
+        .find(|Op| Op.eq_ignore_ascii_case(Action))
+        .ok_or_else(|| Failure::New("Phone.Invalid", Locale.T(M::HandoffAction)))?;
+    let Request = ArmillaryProtocol::PhoneHandoffRequest {
+        PhoneId: super::Arguments::Value(Arguments, "PhoneId")?.into(),
+        Operation: Operation.into(),
+        Version: Arguments
+            .get_one::<String>("Version")
+            .map(String::as_str)
+            .map(str::to_owned),
+    };
+    let View =
+        ArmillaryClientCore::Phones::PhoneControl(Client, &Request.PhoneId, &Request).await?;
+    if JsonMode {
+        Output::Line(json!(View));
+    } else {
+        Output::Line(Locale.T(crate::Views::HandoffState(&View.State)));
+        if let Some(Review) = &View.Preview {
+            for Line in crate::Views::PhoneReview(Locale, Review) {
+                Output::Line(Line);
+            }
+        }
+        Output::Line(View.Version);
+    }
+    Ok(())
 }
 
 async fn ShowSandboxes(Client: &Client, Locale: &Locale, JsonMode: bool) -> Result<()> {
@@ -1137,10 +1171,7 @@ fn Counted(Name: &str, Count: u64) -> String {
     }
 }
 /// Items that are the same, each with how many there are, in the order they first appear.
-fn Grouped<'Items, Item>(
-    Items: &'Items [Item],
-    Key: impl Fn(&Item) -> String,
-) -> Vec<(&'Items Item, u64)> {
+fn Grouped<Item>(Items: &[Item], Key: impl Fn(&Item) -> String) -> Vec<(&Item, u64)> {
     let mut Groups: Vec<(String, &Item, u64)> = vec![];
     for Item in Items {
         let Named = Key(Item);

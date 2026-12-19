@@ -231,7 +231,7 @@ pub(crate) fn Page(Locale: &Locale, Shown: &Value) -> Text {
             for Path in Turn["Paths"].as_array().into_iter().flatten() {
                 Text.Row(vec![Dim(format!(
                     "  {}",
-                    crate::Present::OptionalText(&Path)
+                    crate::Present::OptionalText(Path)
                 ))]);
             }
         }

@@ -174,7 +174,7 @@ impl Statistics {
             .iter()
             .map(|(Name, Calls)| (Name, *Calls))
             .collect();
-        Models.sort_by(|A, B| B.1.cmp(&A.1));
+        Models.sort_by_key(|Model| std::cmp::Reverse(Model.1));
         Models
     }
     /// One column for each week and one row for each weekday, from Monday.

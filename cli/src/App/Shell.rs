@@ -389,7 +389,7 @@ pub(super) async fn Open(
         Left = Typing => Err(Left?),
     };
     drop(Guard);
-    println!();
+    Output::Line("");
     match Outcome {
         Ok(Ok(View)) => {
             Output::Line(match View.ExitCode {
