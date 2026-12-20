@@ -27,7 +27,8 @@ import { Vacant } from '../../app/Placeholder.tsx';
 import {
   connections,
   deleteDevice,
-  deleteFolder,
+  unmountFolder,
+  mountFolder,
   listTransfers,
   renameFolder,
   setFolderMode,
@@ -172,12 +173,18 @@ export function Devices({
       );
     });
   }
-  async function forgetFolder(folder: DeviceFolder) {
-    const question = t('folderDeleteConfirm', { Path: folder.Path, Device: folder.Device });
+  async function unmount(folder: DeviceFolder) {
+    const question = t('folderDeleteConfirm', { Path: folder.Path, Device: folder.Device, Count: folder.Sessions });
     if (!(await confirmAction(question, t('folderDelete')))) return;
     await load(async () => {
-      await deleteFolder(api, folder.DeviceId, folder.Id);
+      await unmountFolder(api, folder.DeviceId, folder.Id);
       toast(t('folderDeleted', { Path: folder.Path }));
+    });
+  }
+  async function mount(folder: DeviceFolder) {
+    await load(async () => {
+      await mountFolder(api, folder.DeviceId, folder.Id);
+      toast(t('folderMounted', { Path: folder.Path }));
     });
   }
   async function mountMode(folder: DeviceFolder, readOnly: boolean) {
@@ -264,7 +271,8 @@ export function Devices({
               forget={() => void forget(device)}
               revoke={() => void revoke(device)}
               allow={(program, allowed) => void allow(device, program, allowed)}
-              forgetFolder={(folder) => void forgetFolder(folder)}
+              unmount={(folder) => void unmount(folder)}
+              mount={(folder) => void mount(folder)}
               mountMode={(folder, readOnly) => void mountMode(folder, readOnly)}
               nameMount={(folder, name) => void nameMount(folder, name)}
             />
@@ -281,7 +289,8 @@ export function Devices({
               forget={readOnly}
               revoke={readOnly}
               allow={readOnly}
-              forgetFolder={readOnly}
+              unmount={readOnly}
+              mount={readOnly}
               mountMode={readOnly}
               nameMount={readOnly}
             />
@@ -337,7 +346,8 @@ function Card({
   forget,
   revoke,
   allow,
-  forgetFolder,
+  unmount,
+  mount,
   mountMode,
   nameMount,
 }: {
@@ -353,7 +363,8 @@ function Card({
   forget: () => void;
   revoke: () => void;
   allow: (program: DeviceProgramView, allowed: boolean) => void;
-  forgetFolder: (folder: DeviceFolder) => void;
+  unmount: (folder: DeviceFolder) => void;
+  mount: (folder: DeviceFolder) => void;
   /** Mounts a folder read-only or read-write on the Host's side. */
   mountMode: (folder: DeviceFolder, readOnly: boolean) => void;
   nameMount: (folder: DeviceFolder, name: string) => void;
@@ -508,8 +519,11 @@ function Card({
           content={
             <ul className="reach-list">
               {device.Folders.map((folder) => (
-                <li key={folder.Id} className={folder.Mode === 'ReadOnly' ? 'read-only' : undefined}>
-                  <Icon name={folder.Mode === 'ReadOnly' ? 'lock' : 'folder'} />
+                <li
+                  key={folder.Id}
+                  className={folder.Unmounted ? 'unmounted' : folder.Mode === 'ReadOnly' ? 'read-only' : undefined}
+                >
+                  <Icon name={folder.Mode === 'ReadOnly' && !folder.Unmounted ? 'lock' : 'folder'} />
                   <span className="reach-name">
                     {naming === folder.Id ? (
                       <input
@@ -531,14 +545,18 @@ function Card({
                     )}
                     <code title={folder.Path}>{folder.Path}</code>
                   </span>
-                  {folder.Mode === 'ReadOnly' && <span className="mount-mode">{t('folderModeReadOnly')}</span>}
+                  {folder.Unmounted ? (
+                    <span className="mount-mode">{t('folderUnmounted')}</span>
+                  ) : (
+                    folder.Mode === 'ReadOnly' && <span className="mount-mode">{t('folderModeReadOnly')}</span>
+                  )}
                   {folder.Sessions > 0 && (
                     <span className="device-sessions" title={t('folderSessions', { Count: folder.Sessions })}>
                       <Icon name="session" />
                       {folder.Sessions}
                     </span>
                   )}
-                  {manages && (
+                  {manages && !folder.Unmounted && (
                     <input
                       type="checkbox"
                       role="switch"
@@ -561,18 +579,30 @@ function Card({
                       <Icon name="write" />
                     </button>
                   )}
-                  {manages && (
-                    <button
-                      type="button"
-                      className="icon-button"
-                      title={t('folderDelete')}
-                      aria-label={`${t('folderDelete')} ${folder.Path}`}
-                      disabled={!writes}
-                      onClick={() => forgetFolder(folder)}
-                    >
-                      <Icon name="eject" />
-                    </button>
-                  )}
+                  {manages &&
+                    (folder.Unmounted ? (
+                      <button
+                        type="button"
+                        className="icon-button"
+                        title={t('folderMount')}
+                        aria-label={`${t('folderMount')} ${folder.Path}`}
+                        disabled={!writes}
+                        onClick={() => mount(folder)}
+                      >
+                        <Icon name="plug" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="icon-button"
+                        title={t('folderDelete')}
+                        aria-label={`${t('folderDelete')} ${folder.Path}`}
+                        disabled={!writes}
+                        onClick={() => unmount(folder)}
+                      >
+                        <Icon name="eject" />
+                      </button>
+                    ))}
                 </li>
               ))}
             </ul>

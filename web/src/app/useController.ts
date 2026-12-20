@@ -5,6 +5,7 @@ import type { RefObject } from 'react';
 import { ProtocolHeaders } from '@armillary/protocol';
 import type {
   ApprovalMode,
+  DeviceView,
   RunRequest,
   Folder,
   SessionView,
@@ -141,6 +142,8 @@ function useHostLists(api: Api) {
   const [catalog, setCatalog] = useState<RecipeContract[]>([]);
   /** The folders of the principal's devices. */
   const [folders, setFolders] = useState<Folder[]>([]);
+  /** The principal's devices, with or without folders. */
+  const [deviceList, setDeviceList] = useState<DeviceView[]>([]);
   /** The icon chosen for each device on the device page. */
   const [deviceIcons, setDeviceIcons] = useState<ReadonlyMap<string, DeviceIcon>>(new Map());
   const [workspace, setWorkspace] = useState('');
@@ -174,8 +177,10 @@ function useHostLists(api: Api) {
     if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string'))
       throw new Failure('Protocol.Invalid', 'Invalid workspace list');
     setWorkspaces(ids);
-    const within = places.flatMap((device) => device.Folders);
+    // An unmounted folder and its Sessions are away until it is mounted again.
+    const within = places.flatMap((device) => device.Folders).filter((folder) => !folder.Unmounted);
     setFolders(within);
+    setDeviceList(places);
     setDeviceIcons(new Map(places.map((device) => [device.Id, device.Icon ?? 'Desktop'] as const)));
     setWorkspace((old) =>
       ids.includes(old) || within.some((folder) => folder.Id === old) ? old : (ids[0] ?? within[0]?.Id ?? ''),
@@ -209,6 +214,7 @@ function useHostLists(api: Api) {
     sessions,
     workspaces,
     folders,
+    deviceList,
     deviceIcons,
     catalog,
     chosenRecipe,
@@ -280,6 +286,8 @@ function useSessionStream(
   stored: Pick<Stored, 'sync' | 'restore'>,
   refresh: () => Promise<void>,
   report: Report,
+  /** The selected Session is gone: deleted, or its folder unmounted. */
+  lost: () => void,
 ) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const current = useRef<Snapshot | null>(null);
@@ -367,14 +375,17 @@ function useSessionStream(
       .catch((e) => {
         if (controller.signal.aborted) return;
         // Closing an anonymous Session deletes it; its stream ends without a fault.
-        if (e instanceof Failure && e.code === 'Session.NotFound' && current.current?.Session.Anonymous) return;
+        if (e instanceof Failure && e.code === 'Session.NotFound') {
+          if (!current.current?.Session.Anonymous) lost();
+          return;
+        }
         report(e);
       });
     return () => {
       controller.abort();
       window.removeEventListener('storage', onStorage);
     };
-  }, [authenticated, selected, loadSnapshot, refresh, report]);
+  }, [authenticated, selected, loadSnapshot, refresh, report, lost]);
   return { snapshot, selectedRef, partial, recovering, jobRevision, loadSnapshot };
 }
 
@@ -678,7 +689,11 @@ export function useController(api: Api) {
       });
   }, [refresh, report]);
   const sessionReadable = authenticated && api.holds('Sessions:Read');
-  const stream = useSessionStream(api, sessionReadable, selected, stored, refresh, report);
+  const lost = useCallback(() => {
+    setSelected('');
+    refresh().catch(report);
+  }, [setSelected, refresh, report]);
+  const stream = useSessionStream(api, sessionReadable, selected, stored, refresh, report, lost);
   const { snapshot, selectedRef, partial, recovering, jobRevision, loadSnapshot } = stream;
   // An anonymous Session is closed, and with that deleted, once the console
   // leaves it; a closed browser leaves it to the Host's one-hour lease.
@@ -911,6 +926,7 @@ export function useController(api: Api) {
     worktree: lists.worktree,
     setWorktree: lists.setWorktree,
     folders: lists.folders,
+    deviceList: lists.deviceList,
     deviceIcons: lists.deviceIcons,
     approvalMode: lists.approvalMode,
     setApprovalMode: lists.setApprovalMode,

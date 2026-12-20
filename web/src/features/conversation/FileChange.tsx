@@ -73,3 +73,50 @@ export function FileReceipt({ receipt, t }: { receipt: EffectReceipt; t: Transla
     </section>
   );
 }
+
+/** The files one patch changes, each with its own lines, approved together. */
+export function PatchChange({ preview, t }: { preview: ToolPreview; t: Translate }) {
+  if (preview.Kind !== 'Patch') return null;
+  const sections = splitDiff(preview.Patch.Diff);
+  return (
+    <section className="file-change patch-change" aria-label={t('fileChange')}>
+      {preview.Patch.Changes.map((change, index) => {
+        const diff = sections.get(change.Path) ?? '';
+        return (
+          <div key={`${change.Path}:${index}`} className="patch-file">
+            <h4>
+              <code>{change.MoveTo ? `${change.Path} → ${change.MoveTo}` : change.Path}</code>
+              {change.Operation === 'Delete' ? (
+                <span className="diff-remove">{t('patchDeleted')}</span>
+              ) : (
+                <LineCounts {...counted(diff)} />
+              )}
+            </h4>
+            {diff && <FileDiff diff={diff} t={t} />}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+/** The sections of a combined diff by the path each starts with. */
+function splitDiff(diff: string) {
+  const sections = new Map<string, string>();
+  let path = '';
+  let lines: string[] = [];
+  const flush = () => {
+    if (path) sections.set(path, lines.join('\n'));
+  };
+  for (const line of diff.split('\n')) {
+    const start = /^--- (?:a\/)?(.+)$/.exec(line);
+    if (start && start[1] !== '/dev/null') {
+      flush();
+      path = start[1]!;
+      lines = [];
+    }
+    lines.push(line);
+  }
+  flush();
+  return sections;
+}

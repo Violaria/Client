@@ -2,6 +2,7 @@
 //! the arguments and results of the Host's tools of the same names.
 mod Command;
 mod History;
+pub mod Processes;
 pub mod Remote;
 #[cfg(target_os = "linux")]
 mod SandboxExport;
@@ -30,6 +31,22 @@ use std::{
 const FileBytes: usize = 131_072;
 const ReadBytes: u64 = 65_536;
 const DefaultReadBytes: u64 = 32_768;
+/// The largest image Read returns; the reply that carries it stays below the
+/// Host's device reply limit.
+const ImageBytes: u64 = 5 * 1024 * 1024;
+
+/// The media type of an image a model can view, by its leading bytes.
+fn ImageType(Head: &[u8]) -> Option<&'static str> {
+    if Head.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if Head.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("image/jpeg")
+    } else if Head.len() >= 12 && &Head[..4] == b"RIFF" && &Head[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else {
+        None
+    }
+}
 
 pub(crate) type Outcome<T> = Result<T, DeviceFault>;
 
@@ -92,14 +109,14 @@ struct InspectArguments {
 #[serde(deny_unknown_fields)]
 struct WriteArguments {
     Path: String,
-    ExpectedVersion: String,
+    ExpectedVersion: Option<String>,
     Content: String,
 }
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct EditArguments {
     Path: String,
-    ExpectedVersion: String,
+    ExpectedVersion: Option<String>,
     OldText: String,
     NewText: String,
     #[serde(default)]
@@ -109,7 +126,7 @@ struct EditArguments {
 #[derive(serde::Deserialize)]
 struct NotebookArguments {
     Path: String,
-    ExpectedVersion: String,
+    ExpectedVersion: Option<String>,
 }
 
 struct Plan {
@@ -140,7 +157,11 @@ impl Folder {
     }
     /// The path that names this folder to the Host.
     pub fn Path(&self) -> String {
-        let Path = self.Root.to_string_lossy();
+        Self::Display(&self.Root)
+    }
+    /// A canonical folder path as the Host and the operator see it.
+    pub(crate) fn Display(Root: &Path) -> String {
+        let Path = Root.to_string_lossy();
         // Windows canonical paths carry a prefix that programs do not expect.
         match Path.strip_prefix(r"\\?\UNC\") {
             Some(Share) => format!(r"\\{Share}"),
@@ -166,6 +187,16 @@ impl Folder {
         let Offset = Asked.Offset;
         let Limit = Asked.Limit.min(ReadBytes);
         let mut File = self.File(&Asked.Path)?;
+        if Offset == 0 {
+            let mut Head = Vec::new();
+            (&mut File)
+                .take(12)
+                .read_to_end(&mut Head)
+                .map_err(IoFault)?;
+            if let Some(MediaType) = ImageType(&Head) {
+                return Self::Image(&Asked.Path, File, MediaType);
+            }
+        }
         File.seek(SeekFrom::Start(Offset)).map_err(IoFault)?;
         let mut Bytes = Vec::new();
         File.take(Limit + 1)
@@ -187,6 +218,24 @@ impl Folder {
             )
         })?;
         Ok(json!({"Path":Asked.Path,"Offset":Offset,"Text":Text,"Truncated":Truncated}))
+    }
+    /// An image file whole, for the Host to pass to a model that views images.
+    fn Image(Path: &str, mut File: File, MediaType: &str) -> Outcome<Value> {
+        use base64::Engine;
+        File.seek(SeekFrom::Start(0)).map_err(IoFault)?;
+        let mut Bytes = Vec::new();
+        File.take(ImageBytes + 1)
+            .read_to_end(&mut Bytes)
+            .map_err(IoFault)?;
+        if Bytes.len() as u64 > ImageBytes {
+            return Err(Fault("File.Limit", "Image exceeds 5 MiB"));
+        }
+        Ok(json!({
+            "Path": Path,
+            "MediaType": MediaType,
+            "Size": Bytes.len().to_string(),
+            "Image": base64::engine::general_purpose::STANDARD.encode(&Bytes),
+        }))
     }
     /// The text of a file to change, or nothing when there is none.
     fn Text(&self, Path: &str) -> Outcome<Option<String>> {
@@ -237,7 +286,7 @@ impl Folder {
         let (Path, Before, After, Operation) = if Call.Name == "Write" {
             let Asked: WriteArguments = Arguments(Call)?;
             let Before = self.Text(&Asked.Path)?;
-            if Version(Before.as_deref()) != Asked.ExpectedVersion {
+            if Stale(Before.as_deref(), Asked.ExpectedVersion.as_deref()) {
                 return Err(Conflict());
             }
             let Operation = if Before.is_some() {
@@ -249,7 +298,7 @@ impl Folder {
         } else if Call.Name == "NotebookEdit" {
             let Asked: NotebookArguments = Arguments(Call)?;
             let Before = self.Text(&Asked.Path)?.ok_or_else(Conflict)?;
-            if Version(Some(&Before)) != Asked.ExpectedVersion {
+            if Stale(Some(&Before), Asked.ExpectedVersion.as_deref()) {
                 return Err(Conflict());
             }
             let After =
@@ -259,7 +308,7 @@ impl Folder {
         } else {
             let Asked: EditArguments = Arguments(Call)?;
             let Before = self.Text(&Asked.Path)?.ok_or_else(Conflict)?;
-            if Version(Some(&Before)) != Asked.ExpectedVersion {
+            if Stale(Some(&Before), Asked.ExpectedVersion.as_deref()) {
                 return Err(Conflict());
             }
             let Count = match Asked.OldText.as_str() {
@@ -305,6 +354,7 @@ impl Folder {
             "Write" | "Edit" | "NotebookEdit" => {
                 self.Plan(Call).map(|Plan| BuildFilePreview(Plan.Preview))
             }
+            "ApplyPatch" => self.PatchPlan(Call).map(|(_, Preview)| Preview),
             _ => Err(Fault("Tool.Unknown", "This tool has no preview")),
         }
     }
@@ -325,7 +375,7 @@ impl Folder {
                         &Call.Id,
                         &Plan.Preview.Path,
                         Plan.Before.as_deref(),
-                        &Plan.After,
+                        Some(&Plan.After),
                     )
                 })
                 .transpose()
@@ -355,6 +405,121 @@ impl Folder {
             .into(),
         );
         Ok(Result)
+    }
+    /// The files a patch changes and its preview, as the folder is now.
+    fn PatchPlan(
+        &self,
+        Call: &ToolCall,
+    ) -> Outcome<(Vec<ArmillaryKernel::Patch::PlannedFile>, ToolPreview)> {
+        let Input = Call.Arguments["Input"]
+            .as_str()
+            .ok_or_else(|| Fault("Tool.InvalidArguments", "ApplyPatch requires Input"))?;
+        let mut Failed = None;
+        let Planned = ArmillaryKernel::Patch::Plan(Input, |Path| {
+            self.Text(Path).map_err(|Error| {
+                let Kernel = ArmillaryKernel::Fault::New(&Error.Code, Error.Message.clone());
+                Failed = Some(Error);
+                Kernel
+            })
+        });
+        match (Planned, Failed) {
+            (Ok(Planned), _) => {
+                for File in &Planned.0 {
+                    if let Some(After) = &File.After {
+                        if After.len() > FileBytes {
+                            return Err(Fault("File.Limit", "File content exceeds 128 KiB"));
+                        }
+                        CheckText(After)?;
+                    }
+                }
+                Ok(Planned)
+            }
+            (Err(_), Some(Error)) => Err(Error),
+            (Err(Error), None) => Err(Fault(&Error.Code, Error.Message)),
+        }
+    }
+    /// Applies an approved patch: every file, or none when one fails.
+    fn Patch(&self, Call: &ToolCall, Preview: &ToolPreview) -> Outcome<ToolResult> {
+        let (Files, Planned) = self.PatchPlan(Call)?;
+        if &Planned != Preview {
+            return Err(Conflict());
+        }
+        let mut Done: Vec<&ArmillaryKernel::Patch::PlannedFile> = Vec::new();
+        let mut Failure = None;
+        for File in &Files {
+            if let Err(Error) = self.PatchFile(Call, File) {
+                Failure = Some(Error);
+                break;
+            }
+            Done.push(File);
+        }
+        if let Some(Error) = Failure {
+            // What was written is taken back, newest first.
+            for File in Done.into_iter().rev() {
+                let Back = ArmillaryKernel::Patch::PlannedFile {
+                    Path: File.Path.clone(),
+                    Before: File.After.clone(),
+                    After: File.Before.clone(),
+                };
+                if self.PatchFile(Call, &Back).is_err() {
+                    crate::Diagnostic(format_args!("Patch rollback failed"));
+                }
+            }
+            return Err(Error);
+        }
+        let Outcomes: Vec<ArmillaryProtocol::PatchFileOutcome> = Files
+            .iter()
+            .map(|File| ArmillaryProtocol::PatchFileOutcome {
+                Path: File.Path.clone(),
+                Outcome: match (&File.Before, &File.After) {
+                    (None, _) => "Created",
+                    (_, None) => "Deleted",
+                    _ => "Edited",
+                }
+                .into(),
+                AfterVersion: File.After.as_deref().map(|Text| Digest(Text.as_bytes())),
+            })
+            .collect();
+        let mut Result = Answer(Call, json!({ "Files": Outcomes }));
+        Result.Receipt = Some(ArmillaryProtocol::EffectReceipt::Patch(
+            ArmillaryProtocol::PatchEffectReceipt {
+                Kind: "Patch".into(),
+                Patch: ArmillaryProtocol::PatchReceipt {
+                    Preview: Preview.clone(),
+                    Files: Outcomes,
+                },
+            },
+        ));
+        Ok(Result)
+    }
+    fn PatchFile(
+        &self,
+        Call: &ToolCall,
+        File: &ArmillaryKernel::Patch::PlannedFile,
+    ) -> Outcome<()> {
+        let Path = Place(&File.Path)?;
+        if let Some(History) = &self.History {
+            History
+                .Keep(
+                    &Call.Id,
+                    &File.Path,
+                    File.Before.as_deref(),
+                    File.After.as_deref(),
+                )
+                .map_err(IoFault)?;
+        }
+        match &File.After {
+            Some(After) => {
+                if let Some(Parent) = Path
+                    .parent()
+                    .filter(|Parent| !Parent.as_os_str().is_empty())
+                {
+                    self.Directory.create_dir_all(Parent).map_err(IoFault)?;
+                }
+                self.Store(&Path, File.Before.is_some(), After)
+            }
+            None => self.Directory.remove_file(&Path).map_err(IoFault),
+        }
     }
     /// Writes a file whole: a new one only where there is none.
     fn Store(&self, Path: &Path, Exists: bool, Text: &str) -> Outcome<()> {
@@ -411,6 +576,7 @@ impl Folder {
     ) -> DeviceReply {
         let Outcome = match (Call.Name.as_str(), Preview) {
             ("Exec", Some(Preview)) => Command::Run(&self.Root, &Call, &Preview, Cancelled).await,
+            ("Process", None) => Processes::Call(&Call).await,
             (Name @ ("Read" | "InspectFile" | "Glob" | "Grep"), None) => {
                 let Name = Name.to_owned();
                 self.Blocking(move |Folder| {
@@ -427,13 +593,17 @@ impl Folder {
                 self.Blocking(move |Folder| Folder.Change(&Call, &Preview))
                     .await
             }
+            ("ApplyPatch", Some(Preview)) => {
+                self.Blocking(move |Folder| Folder.Patch(&Call, &Preview))
+                    .await
+            }
             ("WebBrowser", None) => {
                 Desk(&Call, crate::Project::Desktop::Read(&Call.Arguments).await)
             }
             ("PushNotification", None) => {
                 Desk(&Call, crate::Project::Desktop::Told(&Call.Arguments).await)
             }
-            ("Exec" | "Write" | "Edit" | "NotebookEdit", None) => Err(Fault(
+            ("Exec" | "Write" | "Edit" | "NotebookEdit" | "ApplyPatch", None) => Err(Fault(
                 "Tool.PreviewRequired",
                 "A change requires its approved preview",
             )),
@@ -482,6 +652,11 @@ pub fn Answer(Call: &ToolCall, Content: Value) -> ToolResult {
         Artifacts: vec![],
         Receipt: None,
     }
+}
+/// Whether a change was asked against another version than the file has.
+/// Without an expected version the approved preview pins the file.
+fn Stale(Text: Option<&str>, Expected: Option<&str>) -> bool {
+    Expected.is_some_and(|Expected| Expected != Version(Text))
 }
 fn Version(Text: Option<&str>) -> String {
     Text.map_or_else(|| "Missing".into(), |Text| Digest(Text.as_bytes()))

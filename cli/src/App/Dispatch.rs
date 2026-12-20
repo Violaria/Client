@@ -6,6 +6,7 @@ pub(crate) mod Desk;
 mod Jobs;
 mod ProjectBuddy;
 pub(crate) mod ProjectEditor;
+mod ProjectImport;
 pub(super) mod ProjectPlugins;
 pub(super) mod ProjectServe;
 pub(super) mod ProjectTasks;

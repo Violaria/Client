@@ -4,9 +4,10 @@ use crate::Present::{self, Detail, Text};
 use crate::Registry::Languages;
 use crate::Terminal::{
     Keys,
-    Preferences::{ColorModes, Colors, Preferences, StatusLine},
+    Preferences::{ColorModes, Colors, Preferences, StatusLine, TitleItems},
     Vim::Vim,
 };
+use ArmillaryClientOrchestration::Slash::Same;
 
 impl App {
     /// Keeps changed preferences and takes them over.
@@ -149,6 +150,150 @@ impl App {
         self.StatusLine = StatusLine::default();
         Ok(())
     }
+    /// `/title ITEM...` or `/title off`; without items, the choices.
+    pub(super) fn TitleCommand(&mut self, Rest: &str) -> Result<()> {
+        let Words: Vec<_> = Rest.split_whitespace().collect();
+        if Words.is_empty() {
+            let Presets: [&[&str]; 6] = [
+                &["Session"],
+                &["Session", "State"],
+                &["Folder", "Session"],
+                &["Folder", "State"],
+                &["Session", "Folder", "State"],
+                &[],
+            ];
+            let Rows = Presets
+                .iter()
+                .map(|Items| {
+                    let Chosen = self
+                        .Preferences
+                        .Title
+                        .iter()
+                        .map(String::as_str)
+                        .eq(Items.iter().copied());
+                    let Label = if Items.is_empty() {
+                        self.Locale.T(M::TitleOff)
+                    } else {
+                        self.TitleLabel(Items)
+                    };
+                    let Mark = if Chosen { " ✓" } else { "" };
+                    let Command = if Items.is_empty() {
+                        "/title Off".to_owned()
+                    } else {
+                        format!("/title {}", Items.join(" "))
+                    };
+                    (format!("{Label}{Mark}"), Command)
+                })
+                .collect();
+            self.Dialog = Dialog::Picker(Box::new(Picker {
+                Title: self.Locale.T(M::TitleCommand),
+                Rows,
+                Index: 0,
+            }));
+            self.DialogScroll = 0;
+            return Ok(());
+        }
+        let Usage = || {
+            Failure::New(
+                "Terminal.Command",
+                format!("Usage: /title [off | {}...]", TitleItems.join(" | ")),
+            )
+        };
+        let Items = if matches!(Words.as_slice(), [Word] if Same(Word, "Off")) {
+            Vec::new()
+        } else {
+            let mut Items = Vec::new();
+            for Word in &Words {
+                let Item = TitleItems
+                    .iter()
+                    .find(|Item| Same(Item, Word))
+                    .ok_or_else(Usage)?;
+                if !Items.iter().any(|Known: &String| Known == Item) {
+                    Items.push((*Item).to_owned());
+                }
+            }
+            Items
+        };
+        self.Notice = if Items.is_empty() {
+            self.Locale.T(M::TitleOff)
+        } else {
+            self.TitleLabel(&Items.iter().map(String::as_str).collect::<Vec<_>>())
+        };
+        self.Prefer(Preferences {
+            Title: Items,
+            ..self.Preferences.clone()
+        })
+    }
+    /// The names of title items, as the choices of `/title` show them.
+    fn TitleLabel(&self, Items: &[&str]) -> String {
+        Items
+            .iter()
+            .map(|Item| {
+                self.Locale.T(match *Item {
+                    "Session" => M::TitleSession,
+                    "Folder" => M::TitleFolder,
+                    "State" => M::TitleState,
+                    _ => M::TitleHost,
+                })
+            })
+            .collect::<Vec<_>>()
+            .join(" · ")
+    }
+    /// The terminal window title the preferences ask for, when they ask for one.
+    pub(super) fn WindowTitle(&self) -> Option<String> {
+        if self.Preferences.Title.is_empty() {
+            return None;
+        }
+        let Snapshot = self.Snapshot();
+        let Parts: Vec<String> = self
+            .Preferences
+            .Title
+            .iter()
+            .filter_map(|Item| match Item.as_str() {
+                "Session" => {
+                    let Session = self.Session.as_deref()?;
+                    Some(
+                        self.Titles
+                            .get(Session)
+                            .cloned()
+                            .or_else(|| {
+                                Snapshot
+                                    .and_then(|Snapshot| Snapshot["Session"]["Name"].as_str())
+                                    .map(str::to_owned)
+                            })
+                            .unwrap_or_else(|| crate::Present::ShortId(Session).to_owned()),
+                    )
+                }
+                "Folder" => match &self.Folder {
+                    Some(Folder) => {
+                        Some(std::path::Path::new(&Folder.Path).file_name().map_or_else(
+                            || Folder.Path.clone(),
+                            |Name| Name.to_string_lossy().into_owned(),
+                        ))
+                    }
+                    None => Snapshot
+                        .and_then(|Snapshot| Snapshot["Session"]["WorkspaceId"].as_str())
+                        .map(str::to_owned),
+                },
+                "State" => {
+                    self.Session.as_ref()?;
+                    Some(
+                        match self.ActiveRun().and_then(|Run| Run["State"].as_str()) {
+                            Some(State) => self.Locale.State(State),
+                            None => self.Locale.T(M::TuiIdle),
+                        },
+                    )
+                }
+                _ => Some(self.Host.clone()),
+            })
+            .map(|Part| Part.chars().filter(|Letter| !Letter.is_control()).collect())
+            .collect();
+        Some(if Parts.is_empty() {
+            "Armillary".to_owned()
+        } else {
+            Parts.join(" · ")
+        })
+    }
     /// `/keybindings`: the key map file, written with the present keys when there is none.
     pub(super) fn KeysCommand(&mut self) -> Result<()> {
         let Path = crate::Terminal::KeysPath(&self.Directory);
@@ -202,7 +347,7 @@ impl App {
         self.OpenPage(Line.to_owned(), Text, None);
         Ok(())
     }
-    fn OpenPage(&mut self, Title: String, Text: Text, Told: Option<u64>) {
+    pub(super) fn OpenPage(&mut self, Title: String, Text: Text, Told: Option<u64>) {
         self.Page = Some(Page { Title, Text, Told });
         self.Dialog = Dialog::Page;
         self.DialogScroll = 0;

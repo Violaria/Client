@@ -3,7 +3,7 @@ import type { EffectReceipt, ToolPreview, TransferManifest } from '@armillary/pr
 import type { Translate } from '../../l10n.ts';
 import type { Api } from '../../api.ts';
 import { ResearchEvidence } from '../research/Evidence.tsx';
-import { FileChange, FileReceipt } from './FileChange.tsx';
+import { FileChange, FileReceipt, PatchChange } from './FileChange.tsx';
 import { quoted } from '../permissions/client.ts';
 import { size } from '../devices/names.ts';
 import { MailPreviewView } from './MailView.tsx';
@@ -146,6 +146,7 @@ export function ToolPreviewView({ preview, t }: { preview: ToolPreview; t: Trans
       </section>
     );
   if (preview.Kind === 'FileChange') return <FileChange preview={preview} t={t} />;
+  if (preview.Kind === 'Patch') return <PatchChange preview={preview} t={t} />;
   if (preview.Kind === 'Job' && preview.Job.Kind === 'Transfer') {
     const plan = transferPlan(preview.Job.Prepared);
     if (plan) return <TransferPreview plan={plan} t={t} />;
@@ -309,6 +310,26 @@ export function ToolReceiptView({
       </section>
     );
   if (receipt.Kind === 'FileChange') return <FileReceipt receipt={receipt} t={t} />;
+  if (receipt.Kind === 'Patch')
+    return (
+      <section className="file-receipt">
+        <h4>{t('fileReceipt')}</h4>
+        <ul>
+          {receipt.Patch.Files.map((file) => (
+            <li key={file.Path}>
+              <code>{file.Path}</code> ·{' '}
+              {t(
+                file.Outcome === 'Created'
+                  ? 'patchCreated'
+                  : file.Outcome === 'Deleted'
+                    ? 'patchDeleted'
+                    : 'patchEdited',
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
   if (receipt.Kind === 'JobSubmission')
     return (
       <section className="job-receipt">
@@ -323,8 +344,16 @@ export function ToolReceiptView({
     <section className="command-receipt" aria-label={t('commandReceipt')}>
       <h4>{t('commandReceipt')}</h4>
       <p>
-        {t('commandExit')}: <code>{c.ExitCode ?? '∅'}</code> · {t('commandSignal')}: <code>{c.Signal ?? '∅'}</code> ·{' '}
-        {t('commandDuration')}: <code>{c.DurationMs}</code>
+        {c.Process ? (
+          <>
+            {t('processId')}: <code>{c.Process}</code> · {t('processRunning')}
+          </>
+        ) : (
+          <>
+            {t('commandExit')}: <code>{c.ExitCode ?? '∅'}</code> · {t('commandSignal')}: <code>{c.Signal ?? '∅'}</code>
+          </>
+        )}{' '}
+        · {t('commandDuration')}: <code>{c.DurationMs}</code>
       </p>
       <p>
         {t('commandStdout')}

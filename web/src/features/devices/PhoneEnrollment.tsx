@@ -3,6 +3,7 @@ import type { PhoneCandidate, PhoneNode, PhoneScanResult, PhoneSelection } from 
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { Icon } from '../../app/Menu.tsx';
+import { Select } from '../../app/Select.tsx';
 import { Failure } from '../../protocol.ts';
 import { registerPhone, scanPhones } from './phoneDirectory.ts';
 
@@ -117,8 +118,9 @@ export function PhoneEnrollment({
         <>
           <div className="phone-pick">
             <Icon name="device" />
-            <select
+            <Select
               aria-label={t('phoneNode')}
+              className="phone-node"
               disabled={busy}
               value={selected?.Device ?? ''}
               onChange={(e) => void search(e.target.value)}
@@ -131,7 +133,7 @@ export function PhoneEnrollment({
                   {n.Name}
                 </option>
               ))}
-            </select>
+            </Select>
             <button
               type="button"
               className="icon-button"
@@ -182,6 +184,7 @@ export function PhoneEnrollment({
             <div className="phone-pick">
               <input
                 aria-label={t('phoneName')}
+                placeholder={t('phoneName')}
                 required
                 maxLength={80}
                 disabled={busy}

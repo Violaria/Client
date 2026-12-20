@@ -3,7 +3,7 @@
 use super::{
     ProjectBuddy,
     ProjectEditor::{self, Editor},
-    ProjectPlugins,
+    ProjectImport, ProjectPlugins,
 };
 use crate::{
     App::State::{ConfigHome, StateHome},
@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 /// The commands, as the interface suggests them.
-pub(crate) const Commands: [(&str, M<'static>); 12] = [
+pub(crate) const Commands: [(&str, M<'static>); 13] = [
     ("/diff", M::DeskDifference),
     ("/rewind", M::DeskRewind),
     ("/files", M::DeskFiles),
@@ -26,6 +26,7 @@ pub(crate) const Commands: [(&str, M<'static>); 12] = [
     ("/pr_comments", M::DeskComments),
     ("/init", M::DeskInstructions),
     ("/init-verifiers", M::DeskVerifiers),
+    ("/import", M::DeskImport),
     ("/plugin", M::DeskPlugins),
     ("/ide", M::DeskEditors),
     ("/torch", M::DeskTorch),
@@ -156,6 +157,7 @@ pub(crate) async fn Run(
         "/torch" => json!({"Record":Project.Torch().await.map_err(Failed)?}),
         "/buddy" => json!({"Record":ProjectBuddy::Command(&StateHome()?, &Words).map_err(Failed)?}),
         "/plugin" => json!({"Plugins":ProjectPlugins::Command(&Words).await?}),
+        "/import" => ProjectImport::Command(&Project.Root, &Words)?,
         "/ide" if Words.first() == Some(&"Install") => {
             let Program = Words.get(1).map_or("Code", |Value| *Value);
             ProjectEditor::Install(Server, Program).await?;
@@ -244,6 +246,8 @@ pub(crate) fn Page(Locale: &Locale, Shown: &Value) -> Text {
         for Path in Restored.iter().filter_map(Value::as_str) {
             Text.Row(vec![Dim(format!("  {Path}"))]);
         }
+    } else if let Some(Rows) = Shown["Import"].as_array() {
+        Text = ProjectImport::Shown(Locale, Rows);
     } else if Shown["Plugins"].is_array() {
         Text = ProjectPlugins::Shown(Locale, &Shown["Plugins"]);
     } else {

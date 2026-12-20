@@ -1,4 +1,11 @@
-import type { SandboxAction, SandboxControl, SandboxControls, SandboxList, SessionView } from '@armillary/protocol';
+import type {
+  SandboxAction,
+  SandboxControl,
+  SandboxControls,
+  SandboxList,
+  SandboxOperation,
+  SessionView,
+} from '@armillary/protocol';
 import { supports, type Api } from '../../api.ts';
 import { validate } from '../../protocol.ts';
 import { route } from '../../routes.ts';
@@ -10,9 +17,6 @@ export async function listSandboxes(api: Api): Promise<SandboxList['Items']> {
   validate('SandboxList', value);
   return (value as SandboxList).Items;
 }
-
-export type Command =
-  'RequestSandboxOperation' | 'ApproveSandboxOperation' | 'CancelSandboxOperation' | 'ReconcileSandbox';
 
 export async function listSandboxControls(api: Api): Promise<SandboxControl[]> {
   if (!supports(api, 'SandboxControl') || !api.holds('Sandboxes:Manage')) return [];
@@ -31,24 +35,28 @@ export async function openSandboxSession(api: Api, item: SandboxControl, recipe:
   return (value as SessionView).Id;
 }
 
-export async function changeSandbox(
-  api: Api,
-  item: SandboxControl,
-  command: Command,
-  action?: SandboxAction,
-): Promise<SandboxControl | undefined> {
-  const input =
-    command === 'ReconcileSandbox'
-      ? { Generation: item.Generation }
-      : command === 'RequestSandboxOperation'
-        ? { Generation: item.Generation, Action: action }
-        : item.Pending;
-  const value = await api.request(route(command, { SandboxId: item.Id }), input);
+/** Requests an action on a sandbox; the operation waits for approval unless policy approved it. */
+export async function requestSandbox(api: Api, item: SandboxControl, action: SandboxAction): Promise<SandboxOperation> {
+  const value = await api.request(route('RequestSandboxOperation', { SandboxId: item.Id }), {
+    Generation: item.Generation,
+    Action: action,
+  });
+  validate('SandboxOperation', value);
+  return value as SandboxOperation;
+}
 
-  if (command === 'RequestSandboxOperation') {
-    validate('SandboxOperation', value);
-    return;
-  }
+export async function approveSandbox(api: Api, operation: SandboxOperation): Promise<void> {
+  const value = await api.request(route('ApproveSandboxOperation', { SandboxId: operation.SandboxId }), operation);
   validate('SandboxControl', value);
-  return value as SandboxControl;
+}
+
+export async function cancelSandbox(api: Api, sandbox: string, operation: SandboxOperation): Promise<void> {
+  const value = await api.request(route('CancelSandboxOperation', { SandboxId: sandbox }), operation);
+  validate('SandboxControl', value);
+}
+
+/** Asks the guest's manager again how the last dispatched operation ended. */
+export async function reconcileSandbox(api: Api, item: SandboxControl): Promise<void> {
+  const value = await api.request(route('ReconcileSandbox', { SandboxId: item.Id }), { Generation: item.Generation });
+  validate('SandboxControl', value);
 }

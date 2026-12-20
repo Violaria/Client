@@ -14,8 +14,10 @@ mod Menu;
 mod ModelEditor;
 mod PermissionRules;
 mod Phones;
+mod Processes;
 mod Projection;
 mod Research;
+mod SessionCommands;
 mod SessionSettings;
 mod Setup;
 pub(crate) use SessionSettings::{ControlName, SettingsRow, ValueText};
@@ -113,7 +115,14 @@ enum Request {
     Statistics(Option<i32>),
     Tools,
     Create,
-    Fork,
+    /// A fork of the selected Session; the fork is opened when the flag is set.
+    Fork(bool),
+    /// The controls of a Session's model, for the model choices of `/model`.
+    ModelChoices(String),
+    /// A Session was archived.
+    Archived(String),
+    /// A Session was deleted.
+    Deleted(String),
     /// The name, tags or worktree of a Session changed.
     Labelled,
     Submit(String, String),
@@ -183,10 +192,20 @@ pub(crate) enum Dialog {
     Resolution,
     PermissionRules,
     Close,
+    /// Asks before deleting the selected Session.
+    Delete,
+    /// Choices a command offers; each runs its own command.
+    Picker(Box<Picker>),
     /// The worktrees of `App::worktreeWorkspace`.
     Worktrees,
     /// Asks before removing a worktree whose work removal discards.
     WorktreeRemove(Box<ArmillaryProtocol::WorktreeView>),
+}
+/// Choices a command offers: each row is a label and the command it runs.
+pub(crate) struct Picker {
+    pub Title: String,
+    pub Rows: Vec<(String, String)>,
+    pub Index: usize,
 }
 /// Text a command opened.
 pub(crate) struct Page {
@@ -357,6 +376,8 @@ pub(crate) struct App {
     pub(super) Update: Option<crate::App::Updates>,
     /// Reports the state of the interface to herdr inside one of its panes.
     pub(super) Herdr: Option<super::Herdr::Reporter>,
+    /// The terminal window title last written.
+    TitleShown: Option<String>,
     Jobs: JoinSet<Reply>,
     PasteUntil: Option<Instant>,
     pub InputWidth: usize,
@@ -533,6 +554,7 @@ impl App {
             Update: None,
             LastSession: None,
             Herdr: None,
+            TitleShown: None,
             Jobs: JoinSet::new(),
             PasteUntil: None,
             InputWidth: 80,
@@ -731,6 +753,13 @@ impl App {
             }
             Request::Selected(_, _) => {}
             Request::Snapshot(Id) if self.Session.as_ref() != Some(&Id) => {}
+            Request::Snapshot(Id) | Request::Follow(Id, _)
+                if Result
+                    .as_ref()
+                    .is_err_and(|Error| Error.Code == "Session.NotFound") =>
+            {
+                self.Vanished(&Id)?
+            }
             Request::Snapshot(Id) => {
                 // A refresh updates the conversation in place, including a background pane.
                 self.Admit(Result?, &Id)?;
@@ -775,13 +804,29 @@ impl App {
                 }
             }
             Request::Labelled => self.LabelledReply(&Result?)?,
-            Request::Fork => {
+            Request::Fork(Open) => {
                 let Reply = Result?;
                 let Id = crate::Wire::Text(&Reply, "Session")?;
                 self.Notice = match Reply.get("PromptError").and_then(Value::as_str) {
                     Some(Code) => self.Locale.T(M::ForkPromptError { Id, Code }),
+                    None if Open => {
+                        self.ChooseSession(Id.to_owned());
+                        String::new()
+                    }
                     None => self.Locale.T(M::ForkCreated { Id }),
                 };
+            }
+            Request::ModelChoices(Session) => self.ModelChoices(&Session, Result?)?,
+            Request::Archived(Session) => {
+                Result?;
+                self.Notice = self.Locale.T(M::SessionArchived {
+                    Id: crate::Present::ShortId(&Session),
+                });
+                self.RefreshSnapshot();
+            }
+            Request::Deleted(Session) => {
+                Result?;
+                self.Deleted(&Session)?;
             }
             Request::Create => {
                 self.Creating = false;
@@ -1010,6 +1055,20 @@ impl App {
             self.Workbench.Show(crate::Workbench::View::Attention);
         }
     }
+    /// Writes the terminal window title where it changed.
+    fn ShowTitle(&mut self) -> Result<()> {
+        let Title = self.WindowTitle();
+        if Title == self.TitleShown {
+            return Ok(());
+        }
+        match Title.as_deref() {
+            Some(Title) => WriteTitle(Title)?,
+            // An empty title clears the one written before.
+            None => WriteTitle("")?,
+        }
+        self.TitleShown = Title;
+        Ok(())
+    }
     /// Tells herdr the state of the interface where it changed.
     fn TellHerdr(&mut self) -> Result<()> {
         if self.Herdr.is_none() {
@@ -1049,6 +1108,7 @@ impl App {
             }
             Terminal.draw(|Frame| Draw(Frame, self)).map_err(IoError)?;
             Frames.Present()?;
+            self.ShowTitle()?;
             tokio::select! {
                 _=Tick.tick()=>{self.Tick=self.Tick.wrapping_add(1);self.TellUpdate();if self.Tick.is_multiple_of(10){self.RefreshTasks();self.RefreshInputs();self.RefreshCrons();self.RefreshAgents();self.RefreshCandidates();self.RefreshStatusLine();}self.WorkbenchTick();self.RefreshTerminal();self.AskPerson();}
                 Event=Events.next()=>match Event {
@@ -1065,6 +1125,9 @@ impl App {
         self.LayoutChanged = true;
         self.SaveLayout()?;
         self.Persist()?;
+        if self.TitleShown.take().is_some() {
+            WriteTitle("")?;
+        }
         if let Some(Herdr) = &mut self.Herdr {
             Herdr.Release()?;
         }
@@ -1097,4 +1160,8 @@ impl App {
             Language: self.Locale.Language.into(),
         })
     }
+}
+/// Sets the terminal window title; an empty title returns it to the terminal.
+fn WriteTitle(Title: &str) -> Result<()> {
+    crossterm::execute!(std::io::stdout(), crossterm::terminal::SetTitle(Title)).map_err(IoError)
 }

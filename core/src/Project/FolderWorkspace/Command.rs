@@ -62,6 +62,9 @@ pub(super) async fn Run(
         }
     }
     Configure(&mut Command);
+    if Call.Arguments["Background"] == true {
+        return Background(Root, Call, Preview, Command).await;
+    }
     let Started = Instant::now();
     let mut Child = Command
         .spawn()
@@ -99,6 +102,7 @@ pub(super) async fn Run(
         Preview: Preview.clone(),
         ExitCode: Status.code().map(|Code| u64::from(Code as u32)),
         Signal,
+        Process: None,
         Stdout: Out.0,
         Stderr: ErrorOutput.0,
         StdoutTruncated: Out.1,
@@ -111,6 +115,64 @@ pub(super) async fn Run(
     }
     let mut Result = Answer(Call, Content);
     Result.IsError = !Status.success();
+    Result.Receipt = Some(Receipt.into());
+    Ok(Result)
+}
+/// Seconds a background command runs before its first answer, unless asked.
+const YieldDefault: u64 = 10;
+const YieldLimit: u64 = 60;
+/// Starts the command in the background and answers with its first output.
+async fn Background(
+    Root: &Path,
+    Call: &ToolCall,
+    Preview: &ToolPreview,
+    mut Command: Command,
+) -> Outcome<ToolResult> {
+    let ToolPreview::Command(Approved) = Preview else {
+        return Err(Fault("Tool.InvalidPreview", "Exec needs a command preview"));
+    };
+    let Spec = &Approved.Command;
+    Command.stdin(Stdio::piped());
+    let Started = Instant::now();
+    let Child = Command
+        .spawn()
+        .map_err(|Error| Fault("Exec.Spawn", format!("{}: {Error}", Spec.Program)))?;
+    let Text = Call.Arguments["Command"]
+        .as_str()
+        .ok_or_else(|| Fault("Tool.InvalidArguments", "Exec needs Command"))?;
+    let Id = super::Processes::Adopt(
+        &super::Folder::Display(Root),
+        Text,
+        Child,
+        Spec.TimeoutSeconds,
+    )?;
+    let Yield = match Call.Arguments["YieldSeconds"].as_u64() {
+        Some(Seconds) => Seconds.min(YieldLimit),
+        None => YieldDefault,
+    };
+    let Content = super::Processes::Read(&Id, Duration::from_secs(Yield)).await?;
+    let Output = Content["Output"]
+        .as_str()
+        .ok_or_else(|| Fault("Process.Invalid", "The process table gave no output"))?
+        .to_owned();
+    let Signal = Content["Signal"].as_u64();
+    let ExitCode = Content["ExitCode"]
+        .as_i64()
+        .filter(|_| Signal.is_none())
+        .map(|Code| u64::from(Code as u32));
+    let Receipt = CommandReceipt {
+        Preview: Preview.clone(),
+        ExitCode,
+        Signal,
+        // Still running, or ended without a status this device could read.
+        Process: (ExitCode.is_none() && Signal.is_none()).then(|| Id.clone()),
+        Stdout: Output,
+        Stderr: String::new(),
+        StdoutTruncated: false,
+        StderrTruncated: false,
+        DurationMs: Started.elapsed().as_millis().to_string(),
+    };
+    let mut Result = Answer(Call, Content);
     Result.Receipt = Some(Receipt.into());
     Ok(Result)
 }

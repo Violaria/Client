@@ -2571,6 +2571,11 @@ deviceRenamed = 这台设备已改名为 { $Name }
 deviceNameTakenError = 另一台设备已使用此名称。
 folderInUseError = 此文件夹中仍有会话，请先删除这些会话或将其移到其他文件夹。
 hostWorkspace = 服务端
+deviceSwitch = 切换设备
+patchCreated = 新建
+patchEdited = 修改
+patchDeleted = 删除
+deviceNoWorkspaces = 这台设备没有挂载工作区。
 deviceOnline = 在线
 deviceOffline = 设备离线
 deviceOfflineWork = 设备离线，文件与命令暂不可用
@@ -2804,7 +2809,13 @@ transferReplace = 覆盖 SHA-256 为 { $Sha256 } 的文件
 permissionRuleDevice = 规则适用的设备：#编号、名称、ID 或 *
 permissionRuleOnDevice = { $Rule }（设备 { $Device }）
 folderDelete = 卸载工作区
-folderDeleteConfirm = 卸载 { $Device } 上的工作区 { $Path }？文件保留在设备上，设备上的挂载一并撤除。
+folderDeleteConfirm = 卸载 { $Device } 上的工作区 { $Path }？{ $Count ->
+    [0] 文件保留在设备上。
+   *[other] 文件保留在设备上，其中的 { $Count } 个会话随工作区保留，重新挂载后恢复。
+}
+folderMount = 挂载工作区
+folderMounted = 已挂载工作区 { $Path }
+folderUnmounted = 已卸载
 folderDeleted = 已卸载工作区 { $Path }
 folderSessions = { $Count } 个会话
 inputWhenOnline = 设备上线后再做
@@ -2900,6 +2911,31 @@ sandboxReconciling = 核对中
 sandboxDestroyed = 已销毁
 sandboxResident = 常驻，跨会话保留
 sandboxExclusive = 会话独享
+sandboxResidentShort = 常驻
+sandboxActing = { $Action ->
+    [Create] 正在创建
+    [Start] 正在启动
+    [Stop] 正在停机
+    [Reset] 正在重置
+   *[Destroy] 正在销毁
+    }
+sandboxUnsettled = { $Action ->
+    [Create] 创建结果未确认
+    [Start] 启动结果未确认
+    [Stop] 停机结果未确认
+    [Reset] 重置结果未确认
+   *[Destroy] 销毁结果未确认
+    }
+sandboxAwaiting = { $Action ->
+    [Create] 创建待批准
+    [Start] 启动待批准
+    [Stop] 停机待批准
+    [Reset] 重置待批准
+   *[Destroy] 销毁待批准
+    }
+sandboxResetConfirm = 重置 { $Name }？磁盘上的改动将永久删除。
+sandboxDestroyConfirm = 销毁 { $Name }？它的磁盘将永久删除。
+sandboxRequery = 重新查询
 sandboxControlHelp = 查看或操作托管沙箱
 sandboxVerb = list、create、start、stop、reset、destroy、approve、cancel、reconcile 或 session
 sandboxTarget = 沙箱标识
@@ -3056,6 +3092,11 @@ phoneReview = 结果待核对，禁止重发
 phoneSuccess = 上次操作已确认
 phoneDanger = 请确认是同一台移动终端。原连接将永久关闭，需重新授权。
 phoneRetireHint = 解除绑定后，现有授权将失效。历史记录会保留，再次接入需重新登记。
+phoneRebindConfirm = 把 { $Old } 换接到 { $New }？原连接将永久关闭，需重新授权。
+phoneRetireConfirm = 解除 { $Name } 的绑定？现有授权将失效，再次接入需重新登记。
+phoneStateFrozen = 换接冻结
+phoneStateReview = 结果待核对
+phoneStateLocal = 在节点处理中
 phoneChangeLost = 未收到回执，请先核对
 phoneConvert = 转换旧授权
 phoneConvertNote = 仅转换原节点上仍有效的初始绑定，保留原有设备限制。无法核对的授权不会自动转移。
@@ -3160,3 +3201,48 @@ voiceHearing = 检测到说话
 voicePlaying = 正在播放回复
 voiceIncomplete = 语音设置的每个步骤都需要选择绑定。
 voiceCut = 在 { $Seconds } 秒处被打断
+modelCommand = 切换模型或推理强度
+modelTitle = 模型
+modelTitleCurrent = 模型 · { $Model }
+modelChoiceRoute = { $Model } · 新建会话
+modelChoiceEffort = 推理强度：{ $Value }
+modelChoiceEffortDefault = 推理强度：模型默认值
+modelNoChoices = 此会话没有可选的其他模型或推理强度。
+reviewChanges = 审查未提交的改动
+sideConversation = 从当前对话开启旁支对话
+recapCommand = 概述目前的对话
+goalCommand = 设定或查看任务目标
+goalTitle = 任务目标
+sessionArchive = 归档会话
+sessionArchived = 会话 { $Id } 已归档
+sessionDelete = 删除会话
+sessionDeleted = 会话 { $Id } 已删除
+tuiDeleteKeys = 永久删除此会话？y：确认 · Esc：返回
+tuiDeleteOpenKeys = 关闭此会话并结束其中的工作，然后永久删除？y：确认 · Esc：返回
+tuiPickerKeys = ↑/↓：选择 · Enter：应用 · Esc：返回
+titleCommand = 窗口标题
+titleSession = 会话名称
+titleFolder = 文件夹
+titleState = 运行状态
+titleHost = Host
+titleOff = 终端自身的标题
+processesTitle = 后台进程
+processesEmpty = 没有后台进程记录。
+processId = ID
+processState = 状态
+processStarted = 启动时间
+processCommand = 命令
+processFolder = 文件夹
+processRunning = 运行中
+processExited = 已退出（{ $Code }）
+processUnknown = 此文件夹没有后台进程 { $Id } 的记录。
+processesNoneRunning = 没有运行中的后台进程。
+processesStopRequested = 已请求停止的后台进程：{ $Count }
+stopProcesses = 停止后台进程
+deskImport = 导入 其他智能体工具的设置
+importNothing = 此文件夹没有 其他智能体工具的设置。
+importNative = 直接读取
+importImported = 已导入
+importPresent = 目标已存在
+importReady = 待导入
+importApply = 导入标为待导入的条目

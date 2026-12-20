@@ -244,7 +244,9 @@ impl App {
             return Ok(false);
         }
         let Text = &crate::App::Spelling::Slash(Text);
-        if self.CandidateTextCommand(Text)?
+        if self.SessionTextCommand(Text)?
+            || self.ProcessTextCommand(Text)?
+            || self.CandidateTextCommand(Text)?
             || self.ResearchTextCommand(Text)?
             || self.McpTextCommand(Text)?
             || self.ModelEditorCommand(Text)?
@@ -504,7 +506,7 @@ impl App {
                 Handled::Clear
             }
             SessionAction::Fork(Prompt) => {
-                self.ForkSession(Prompt)?;
+                self.ForkSession(Prompt, false)?;
                 Handled::Clear
             }
             SessionAction::Rename(Name) => {
@@ -927,6 +929,7 @@ impl App {
                         | Dialog::Dialogue(_)
                         | Dialog::Resolution
                         | Dialog::Close
+                        | Dialog::Delete
                         | Dialog::WorktreeRemove(_)
                         | Dialog::CancelJob(_)
                 )
@@ -1132,6 +1135,34 @@ impl App {
                     self.Spawn(Request::Operation, Command);
                     self.Dialog = Dialog::None;
                 }
+            }
+            Dialog::Picker(Picker) => {
+                let Last = Picker.Rows.len().saturating_sub(1);
+                match Code {
+                    KeyCode::Up => {
+                        let Index = Picker.Index.saturating_sub(1);
+                        self.PickerIndex(Index);
+                    }
+                    KeyCode::Down => {
+                        let Index = (Picker.Index + 1).min(Last);
+                        self.PickerIndex(Index);
+                    }
+                    KeyCode::Enter if self.Jobs.is_empty() => {
+                        if let Some((_, Command)) = Picker.Rows.get(Picker.Index) {
+                            let Command = Command.clone();
+                            self.Dialog = Dialog::None;
+                            self.FromMenu = true;
+                            let Result = self.CommandText(&Command);
+                            self.FromMenu = false;
+                            Result?;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Dialog::Delete if self.Jobs.is_empty() && Code == KeyCode::Char('y') => {
+                self.Dialog = Dialog::None;
+                self.DeleteSession()?;
             }
             Dialog::Close if self.Jobs.is_empty() && Code == KeyCode::Char('y') => {
                 if let Some(Session) = &self.Session {

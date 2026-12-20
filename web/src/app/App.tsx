@@ -792,7 +792,7 @@ function Page({
   ) : page === 'mcp' ? (
     <Mcp api={api} t={t} report={report} />
   ) : page === 'phones' ? (
-    <Phones api={api} t={t} openPermissions={openPermissions} />
+    <Phones api={api} t={t} openPermissions={openPermissions} report={report} />
   ) : page === 'devices' ? (
     <Devices openPhones={() => setTab('phones')} api={api} t={t} report={report} changed={refresh} />
   ) : page === 'sandboxes' ? (

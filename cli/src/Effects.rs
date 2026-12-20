@@ -229,6 +229,33 @@ pub fn Preview(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
                 .join("\n")
         )));
     }
+    if Value["Kind"] == "Patch" {
+        let Patch = &Value["Patch"];
+        let Files: Vec<String> = Patch["Changes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|Change| {
+                let Path = crate::Present::OptionalText(&Change["Path"]);
+                match Change["MoveTo"].as_str() {
+                    Some(Target) => format!("{Path} → {Target}"),
+                    None => format!(
+                        "{Path} · {}",
+                        crate::Present::OptionalText(&Change["Operation"])
+                    ),
+                }
+            })
+            .collect();
+        return Ok(Some(format!(
+            "{}: {}\n{}: {}\n{}\n{}",
+            Locale.T(M::FileChange),
+            Files.join(", "),
+            Locale.T(M::PreviewDigest),
+            Text(Value, "Digest")?,
+            Locale.T(M::FileDiff),
+            Text(Patch, "Diff")?
+        )));
+    }
     if Value["Kind"] != "FileChange" {
         return Ok(None);
     }
@@ -338,15 +365,50 @@ pub fn Receipt(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
             Text(&Value["JobSubmission"], "JobId")?
         )));
     }
+    if Value["Kind"] == "Patch" {
+        let Files: Vec<String> = Value["Patch"]["Files"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|File| {
+                let Outcome = match File["Outcome"].as_str() {
+                    Some("Created") => M::PatchCreated,
+                    Some("Deleted") => M::PatchDeleted,
+                    _ => M::PatchEdited,
+                };
+                format!(
+                    "{} · {}",
+                    crate::Present::OptionalText(&File["Path"]),
+                    Locale.T(Outcome)
+                )
+            })
+            .collect();
+        return Ok(Some(format!(
+            "{}\n{}",
+            Locale.T(M::FileReceipt),
+            Files.join("\n")
+        )));
+    }
     if Value["Kind"] == "Command" {
         let Command = &Value["Command"];
+        let Status = match Command["Process"].as_str() {
+            Some(Process) => format!(
+                "{}: {Process} · {}",
+                Locale.T(M::ProcessId),
+                Locale.T(M::ProcessRunning)
+            ),
+            None => format!(
+                "{}: {}\n{}: {}",
+                Locale.T(M::CommandExit),
+                Command["ExitCode"],
+                Locale.T(M::CommandSignal),
+                Command["Signal"]
+            ),
+        };
         return Ok(Some(format!(
-            "{}\n{}: {}\n{}: {}\n{}: {}\n{}{}\n{}\n{}{}\n{}\n{}",
+            "{}\n{}\n{}: {}\n{}{}\n{}\n{}{}\n{}\n{}",
             Locale.T(M::CommandReceipt),
-            Locale.T(M::CommandExit),
-            Command["ExitCode"],
-            Locale.T(M::CommandSignal),
-            Command["Signal"],
+            Status,
             Locale.T(M::CommandDuration),
             Text(Command, "DurationMs")?,
             Locale.T(M::CommandStdout),

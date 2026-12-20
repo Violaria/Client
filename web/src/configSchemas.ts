@@ -2709,22 +2709,22 @@ export const configDefinitions: Record<string, unknown> = {
       "MaxTurns": {
         "type": "integer",
         "minimum": 1,
-        "maximum": 32
+        "maximum": 512
       },
       "MaxOutputTokens": {
         "type": "integer",
         "minimum": 1,
-        "maximum": 131072
+        "maximum": 1048576
       },
       "TimeoutSeconds": {
         "type": "integer",
         "minimum": 1,
-        "maximum": 3600
+        "maximum": 14400
       },
       "MaxTokensPerTurn": {
         "type": "integer",
         "minimum": 1,
-        "maximum": 16384
+        "maximum": 65536
       }
     },
     "required": [

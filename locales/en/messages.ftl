@@ -2571,6 +2571,11 @@ deviceRenamed = This device is now named { $Name }
 deviceNameTakenError = Another device already has this name.
 folderInUseError = Sessions still work in this folder. Delete them or move them to another folder first.
 hostWorkspace = Server
+deviceSwitch = Switch device
+patchCreated = Created
+patchEdited = Edited
+patchDeleted = Deleted
+deviceNoWorkspaces = No workspace is mounted on this device.
 deviceOnline = Online
 deviceOffline = Device offline
 deviceOfflineWork = Device offline; files and commands are unavailable
@@ -2804,7 +2809,14 @@ transferReplace = Replaces the file whose SHA-256 is { $Sha256 }
 permissionRuleDevice = Device the rule applies to: #number, name, ID or *
 permissionRuleOnDevice = { $Rule } (device { $Device })
 folderDelete = Unmount workspace
-folderDeleteConfirm = Unmount the workspace { $Path } on { $Device }? Its files stay on the device, and the device withdraws the mount.
+folderDeleteConfirm = Unmount the workspace { $Path } on { $Device }? { $Count ->
+    [0] Its files stay on the device.
+    [one] Its files stay on the device; its Session is kept and returns when the workspace is mounted again.
+   *[other] Its files stay on the device; its { $Count } Sessions are kept and return when the workspace is mounted again.
+}
+folderMount = Mount workspace
+folderMounted = Workspace { $Path } mounted
+folderUnmounted = Unmounted
 folderDeleted = Workspace { $Path } unmounted
 folderSessions = Sessions: { $Count }
 inputWhenOnline = When the device is online
@@ -2900,6 +2912,31 @@ sandboxReconciling = Checking receipt
 sandboxDestroyed = Destroyed
 sandboxResident = Resident, shared across sessions
 sandboxExclusive = Exclusive session
+sandboxResidentShort = Resident
+sandboxActing = { $Action ->
+    [Create] Creating
+    [Start] Starting
+    [Stop] Stopping
+    [Reset] Resetting
+   *[Destroy] Destroying
+    }
+sandboxUnsettled = { $Action ->
+    [Create] Creation unconfirmed
+    [Start] Start unconfirmed
+    [Stop] Stop unconfirmed
+    [Reset] Reset unconfirmed
+   *[Destroy] Destruction unconfirmed
+    }
+sandboxAwaiting = { $Action ->
+    [Create] Creation awaits approval
+    [Start] Start awaits approval
+    [Stop] Stop awaits approval
+    [Reset] Reset awaits approval
+   *[Destroy] Destruction awaits approval
+    }
+sandboxResetConfirm = Reset { $Name }? Changes on its disk are deleted permanently.
+sandboxDestroyConfirm = Destroy { $Name }? Its disk is deleted permanently.
+sandboxRequery = Check again
 sandboxControlHelp = Inspect or operate a managed sandbox
 sandboxVerb = list, create, start, stop, reset, destroy, approve, cancel, reconcile or session
 sandboxTarget = Sandbox ID
@@ -3056,6 +3093,11 @@ phoneReview = Result Unconfirmed. Do Not Retry.
 phoneSuccess = Last operation confirmed
 phoneDanger = Confirm the Same Mobile Device. The Old Connection Will Close Permanently. Renew Its Grants.
 phoneRetireHint = Existing permissions will expire. History will be kept. Reconnect by registering again.
+phoneRebindConfirm = Move { $Old } to { $New }? The old connection closes for good and needs authorization again.
+phoneRetireConfirm = Unbind { $Name }? Its current authorizations stop working; connecting it again needs a new registration.
+phoneStateFrozen = Rebinding frozen
+phoneStateReview = Result to check
+phoneStateLocal = Handled on the node
 phoneChangeLost = No Receipt. Check Before Resuming.
 phoneConvert = Convert Legacy Grants
 phoneConvertNote = Only original bindings on the same node can be converted. Device restrictions remain unchanged. Unverified grants will not transfer.
@@ -3160,3 +3202,48 @@ voiceHearing = Speech detected
 voicePlaying = Playing the reply
 voiceIncomplete = Voice settings need a binding for each step.
 voiceCut = Interrupted after { $Seconds } s
+modelCommand = Switch the model or reasoning effort
+modelTitle = Model
+modelTitleCurrent = Model · { $Model }
+modelChoiceRoute = { $Model } · new session
+modelChoiceEffort = Reasoning effort: { $Value }
+modelChoiceEffortDefault = Reasoning effort: model default
+modelNoChoices = This session has no other model or reasoning effort to choose.
+reviewChanges = Review the uncommitted changes
+sideConversation = Start a side conversation from this one
+recapCommand = Summarize the conversation so far
+goalCommand = Set or show the task goal
+goalTitle = Task goal
+sessionArchive = Archive the session
+sessionArchived = Session { $Id } is archived
+sessionDelete = Delete the session
+sessionDeleted = Session { $Id } is deleted
+tuiDeleteKeys = Delete this session permanently? y: confirm · Esc: back
+tuiDeleteOpenKeys = Close this session, ending its work, and delete it permanently? y: confirm · Esc: back
+tuiPickerKeys = ↑/↓: select · Enter: apply · Esc: back
+titleCommand = Window title
+titleSession = Session name
+titleFolder = Folder
+titleState = Run state
+titleHost = Host
+titleOff = Terminal's own title
+processesTitle = Background processes
+processesEmpty = No background processes are recorded.
+processId = ID
+processState = State
+processStarted = Started
+processCommand = Command
+processFolder = Folder
+processRunning = Running
+processExited = Exited ({ $Code })
+processUnknown = Background process { $Id } is not recorded in this folder.
+processesNoneRunning = No background process is running.
+processesStopRequested = Background processes asked to stop: { $Count }
+stopProcesses = Stop background processes
+deskImport = Import the setup of other agent tools
+importNothing = This folder has no setup of other agent tools.
+importNative = Read directly
+importImported = Imported
+importPresent = Target exists
+importReady = To import
+importApply = Import the entries marked to import

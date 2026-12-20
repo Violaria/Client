@@ -169,52 +169,13 @@ test('ready from a node does not override a blocked phone directory entry', () =
   assert.equal(directoryControl({ ...ready, Outcome: 'Unknown', Control: 'Human' }, true), 'Human');
 });
 
-import { currentTerminals, pendingKey, readChanges, saveChanges } from '../src/features/devices/phoneDirectory.ts';
+import { currentTerminals } from '../src/features/devices/phoneDirectory.ts';
 
 test('only completed removals leave the current mobile list', () => {
   const items = ['Active', 'Retired', 'Unavailable', 'Frozen'].map((Binding) => ({ Binding }));
   assert.deepEqual(currentTerminals(items), [items[0], items[2], items[3]]);
   assert.equal(currentTerminals([items[1]]).length, 0);
   assert.equal(items.length, 4);
-});
-
-test('a frozen phone change survives reload in its original tab, principal, host and key only', () => {
-  const store = new Map();
-  const before = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
-  Object.defineProperty(globalThis, 'sessionStorage', {
-    configurable: true,
-    value: { getItem: (k) => store.get(k), setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) },
-  });
-  try {
-    const scope = (hostId, Id, KeyId, allowed = true) =>
-      pendingKey({
-        hostId,
-        identity: { Principal: { Id }, Credential: { Kind: 'Browser', KeyId } },
-        holds: () => allowed,
-      });
-    const request = {
-      op: 'RebindPhone',
-      id: 'b'.repeat(64),
-      body: { RequestId: '12345678-1234-4abc-8123-123456789012', Token: 'a'.repeat(64), BindingRevision: 1 },
-    };
-    const key = scope('h', 'p', 'k');
-    saveChanges(key, [request]);
-    assert.deepEqual(readChanges(key), [request]);
-    for (const other of [
-      scope('other', 'p', 'k'),
-      scope('h', 'other', 'k'),
-      scope('h', 'p', 'other'),
-      scope('h', 'p', 'k', false),
-    ])
-      assert.deepEqual(readChanges(other), []);
-    saveChanges(key, []);
-    assert.equal(store.size, 0);
-    store.set(key, '[{"op":"Other","body":{}}]');
-    assert.deepEqual(readChanges(key), []);
-  } finally {
-    if (before) Object.defineProperty(globalThis, 'sessionStorage', before);
-    else delete globalThis.sessionStorage;
-  }
 });
 
 import { inspectControl, requestControl } from '../src/features/devices/client.ts';

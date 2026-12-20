@@ -13,6 +13,8 @@ use std::{
 };
 use tokio::sync::oneshot;
 
+/// The items the terminal window title can show.
+pub const TitleItems: [&str; 4] = ["Session", "Folder", "State", "Host"];
 pub const Colors: [&str; 7] = [
     "Default", "red", "green", "yellow", "blue", "magenta", "cyan",
 ];
@@ -36,6 +38,10 @@ pub struct Preferences {
     /// The command whose output is the last line.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub StatusLine: Option<String>,
+    /// What the terminal window title shows, items of `TitleItems` in order;
+    /// empty leaves the title to the terminal.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub Title: Vec<String>,
 }
 impl Preferences {
     fn Path(Directory: &Path) -> PathBuf {
@@ -133,6 +139,7 @@ mod Tests {
             Vim: true,
             InputColor: Some("cyan".into()),
             StatusLine: Some("Date".into()),
+            Title: vec!["Session".into(), "State".into()],
         };
         Saved.Save(Directory.path()).unwrap();
         let Read = Preferences::Load(Directory.path()).unwrap();

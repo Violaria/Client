@@ -17,7 +17,8 @@ struct Change {
     CallId: String,
     Path: String,
     Before: Option<String>,
-    After: String,
+    /// Absent when the change deleted the file.
+    After: Option<String>,
 }
 
 /// The changes of one folder, each in a file named by its time.
@@ -49,7 +50,7 @@ impl History {
         Call: &str,
         Path: &str,
         Before: Option<&str>,
-        After: &str,
+        After: Option<&str>,
     ) -> io::Result<PathBuf> {
         crate::Platform::CreateDirectories(&self.Directory)?;
         let Records = self.Records()?;
@@ -70,7 +71,7 @@ impl History {
             CallId: Call.into(),
             Path: Path.into(),
             Before: Before.map(Into::into),
-            After: After.into(),
+            After: After.map(Into::into),
         };
         std::fs::write(&Place, serde_json::to_vec(&Change)?)?;
         Ok(Place)
@@ -96,7 +97,7 @@ impl Folder {
         }
         let Failed = |Fault: ArmillaryProtocol::DeviceFault| io::Error::other(Fault.Message);
         for (Path, After) in &Last {
-            if self.Text(Path).map_err(Failed)?.as_ref() != Some(After) {
+            if self.Text(Path).map_err(Failed)? != *After {
                 return Err(io::Error::other(format!(
                     "{Path} has changed since the conversation wrote it"
                 )));

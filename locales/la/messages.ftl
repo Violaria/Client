@@ -2571,6 +2571,11 @@ deviceRenamed = Haec machina nunc { $Name } appellatur
 deviceNameTakenError = Alia machina hoc nomen iam habet.
 folderInUseError = Sessiones in hoc directorio adhuc laborant. Eas prius dele aut in aliud directorium move.
 hostWorkspace = Minister
+deviceSwitch = Machinam mutare
+patchCreated = Creatum
+patchEdited = Mutatum
+patchDeleted = Deletum
+deviceNoWorkspaces = In hac machina nullum spatium adiunctum est.
 deviceOnline = Conexa
 deviceOffline = Machina disiuncta
 deviceOfflineWork = Machina disiuncta; tabulae mandataque nunc desunt
@@ -2804,7 +2809,14 @@ transferReplace = Documentum cuius SHA-256 est { $Sha256 } substituit
 permissionRuleDevice = Machina ad quam regula pertinet: #numerus, nomen, ID vel *
 permissionRuleOnDevice = { $Rule } (machina { $Device })
 folderDelete = Spatium dimittere
-folderDeleteConfirm = Spatium { $Path } in { $Device } dimittere? Fasciculi in machina manent, et machina plicam quoque demittit.
+folderDeleteConfirm = Spatium { $Path } in { $Device } dimittere? { $Count ->
+    [0] Fasciculi in machina manent.
+    [one] Fasciculi in machina manent; colloquium servatur et redit cum spatium iterum adiungitur.
+   *[other] Fasciculi in machina manent; { $Count } colloquia servantur et redeunt cum spatium iterum adiungitur.
+}
+folderMount = Spatium adiungere
+folderMounted = Spatium { $Path } adiunctum est
+folderUnmounted = Dimissum
 folderDeleted = Spatium { $Path } dimissum est
 folderSessions = Sessiones: { $Count }
 inputWhenOnline = Cum machina conexa erit
@@ -2900,6 +2912,31 @@ sandboxReconciling = Recognoscitur
 sandboxDestroyed = Deleta
 sandboxResident = Permanens, inter sessiones communis
 sandboxExclusive = Uni sessioni reservata
+sandboxResidentShort = Permanens
+sandboxActing = { $Action ->
+    [Create] Creatur
+    [Start] Accenditur
+    [Stop] Sistitur
+    [Reset] Instauratur
+   *[Destroy] Deletur
+    }
+sandboxUnsettled = { $Action ->
+    [Create] Creatio incerta
+    [Start] Accensio incerta
+    [Stop] Sistendi exitus incertus
+    [Reset] Instauratio incerta
+   *[Destroy] Deletio incerta
+    }
+sandboxAwaiting = { $Action ->
+    [Create] Creatio approbationem exspectat
+    [Start] Accensio approbationem exspectat
+    [Stop] Sistendi mandatum approbationem exspectat
+    [Reset] Instauratio approbationem exspectat
+   *[Destroy] Deletio approbationem exspectat
+    }
+sandboxResetConfirm = Instaurarene { $Name }? Mutationes in disco eius in perpetuum delebuntur.
+sandboxDestroyConfirm = Delerene { $Name }? Discus eius in perpetuum delebitur.
+sandboxRequery = Iterum inquire
 sandboxControlHelp = Machinam segregatam administratam inspice aut tracta
 sandboxVerb = list, create, start, stop, reset, destroy, approve, cancel, reconcile vel session
 sandboxTarget = Signum machinae
@@ -3056,6 +3093,11 @@ phoneReview = Exitus incertus. Actionem ne repete.
 phoneSuccess = Actio confirmata
 phoneDanger = Idem terminale mobile esse confirma. Nexus pristinus occludetur. Facultates renovandae sunt.
 phoneRetireHint = Permissa cessabunt. Historia servabitur. Ad coniungendum denuo inscribe.
+phoneRebindConfirm = Transferturne { $Old } ad { $New }? Conexio vetus in perpetuum clauditur et iterum auctoritatem requirit.
+phoneRetireConfirm = Solvisne { $Name }? Auctoritates eius irritae fient; ut iterum conectatur, nova inscriptio requiritur.
+phoneStateFrozen = Translatio congelata
+phoneStateReview = Exitus recognoscendus
+phoneStateLocal = In nodo tractatur
 phoneChangeLost = Confirmatio deest. Antequam pergas, inspice.
 phoneConvert = Facultates Veteres Converte
 phoneConvertNote = Soli nexus pristini in eodem nodo convertuntur. Fines instrumentorum servantur.
@@ -3160,3 +3202,48 @@ voiceHearing = Vox deprehensa
 voicePlaying = Responsum sonat
 voiceIncomplete = Quisque gradus optionum vocis nexum requirit.
 voiceCut = Interruptum post { $Seconds } s
+modelCommand = Exemplar aut vim ratiocinandi mutare
+modelTitle = Exemplar
+modelTitleCurrent = Exemplar · { $Model }
+modelChoiceRoute = { $Model } · sessio nova
+modelChoiceEffort = Vis ratiocinandi: { $Value }
+modelChoiceEffortDefault = Vis ratiocinandi: exemplaris praefinita
+modelNoChoices = Haec sessio nullum aliud exemplar neque vim ratiocinandi eligendam habet.
+reviewChanges = Mutationes nondum commissas recensere
+sideConversation = Colloquium laterale ex hoc incipere
+recapCommand = Colloquium adhuc habitum summatim referre
+goalCommand = Finem operis statuere aut ostendere
+goalTitle = Finis operis
+sessionArchive = Sessionem in archivum condere
+sessionArchived = Sessio { $Id } in archivum condita est
+sessionDelete = Sessionem delere
+sessionDeleted = Sessio { $Id } deleta est
+tuiDeleteKeys = Sessionem in perpetuum delere? y: confirmare · Esc: redire
+tuiDeleteOpenKeys = Sessionem occludere, opere eius finito, et in perpetuum delere? y: confirmare · Esc: redire
+tuiPickerKeys = ↑/↓: eligere · Enter: adhibere · Esc: redire
+titleCommand = Titulus fenestrae
+titleSession = Nomen sessionis
+titleFolder = Directorium
+titleState = Status cursus
+titleHost = Host
+titleOff = Titulus terminalis proprius
+processesTitle = Processus in recessu
+processesEmpty = Nulli processus in recessu notati sunt.
+processId = ID
+processState = Status
+processStarted = Inceptum
+processCommand = Iussum
+processFolder = Directorium
+processRunning = Currit
+processExited = Finitus ({ $Code })
+processUnknown = Processus in recessu { $Id } in hoc directorio notatus non est.
+processesNoneRunning = Nullus processus in recessu currit.
+processesStopRequested = Processus in recessu sistere iussi: { $Count }
+stopProcesses = Processus in recessu sistere
+deskImport = Instituta aliorum instrumentorum importare
+importNothing = Hoc directorium instituta aliorum instrumentorum non habet.
+importNative = Directe legitur
+importImported = Importatum
+importPresent = Destinatio iam exstat
+importReady = Importandum
+importApply = Ea quae importanda notata sunt importare

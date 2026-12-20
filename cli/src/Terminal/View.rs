@@ -423,7 +423,8 @@ fn Content(App: &App, Limit: usize) -> (String, String, Result<Body>) {
         | Dialog::DraftKinds
         | Dialog::DraftObjects
         | Dialog::NewRecipe
-        | Dialog::NewWorkspace(_) => ChoiceDialog(App, Limit),
+        | Dialog::NewWorkspace(_)
+        | Dialog::Picker(_) => ChoiceDialog(App, Limit),
         Dialog::Phones(Panel) => (
             Locale.T(M::HandoffTitle),
             Keys(M::HandoffKeys),
@@ -483,6 +484,22 @@ fn Content(App: &App, Limit: usize) -> (String, String, Result<Body>) {
         Dialog::Close => (
             Locale.T(M::Close),
             Keys(M::TuiCloseKeys),
+            Ok(CloseBody(App)),
+        ),
+        Dialog::Delete => (
+            Locale.T(M::SessionDelete),
+            Keys(
+                if App.Snapshot().is_some_and(|Snapshot| {
+                    !matches!(
+                        Snapshot["Session"]["State"].as_str(),
+                        Some("Closed" | "Closing")
+                    )
+                }) {
+                    M::TuiDeleteOpenKeys
+                } else {
+                    M::TuiDeleteKeys
+                },
+            ),
             Ok(CloseBody(App)),
         ),
         Dialog::Worktrees => (
@@ -604,6 +621,11 @@ fn ChoiceDialog(App: &App, Limit: usize) -> (String, String, Result<Body>) {
             App.DraftObjects.iter().map(|R| R.Id.clone()).collect(),
             App.Selected,
         ),
+        Dialog::Picker(Picker) => (
+            Picker.Title.clone(),
+            Picker.Rows.iter().map(|Row| Row.0.clone()).collect(),
+            Picker.Index,
+        ),
         Dialog::NewRecipe => (
             Locale.T(M::Recipe),
             App.CreationRecipes.iter().map(|R| R.Id.clone()).collect(),
@@ -642,6 +664,7 @@ fn ChoiceDialog(App: &App, Limit: usize) -> (String, String, Result<Body>) {
         Keys(match App.Dialog {
             Dialog::Menu => M::TuiMenuKeys,
             Dialog::Theme(_) | Dialog::ColorMode(_) => M::TuiThemeKeys,
+            Dialog::Picker(_) => M::TuiPickerKeys,
             _ => M::TuiSelectKeys,
         }),
         Ok(Body),

@@ -4,28 +4,32 @@ import type { PhoneDirectory, PhoneResource, PhoneCandidate } from '@armillary/p
 import { supports, type Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { confirmAction } from '../../app/Confirm.tsx';
+import { Vacant } from '../../app/Placeholder.tsx';
 import { phoneStates, phoneActions, directoryControl } from './phones.ts';
 import { Icon, Menu } from '../../app/Menu.tsx';
 import { Copyable, DialogHead } from './DialogParts.tsx';
 import { Handoff, type HandoffMenu } from './Handoff.tsx';
-import { directory, change, pendingKey, readChanges, saveChanges, type Change } from './phoneDirectory.ts';
+import { directory, change, type Change } from './phoneDirectory.ts';
 import { PhoneEnrollment } from './PhoneEnrollment.tsx';
 import './phoneDirectory.css';
 
-export function Phones({ api, t, openPermissions }: { api: Api; t: Translate; openPermissions: (id: string) => void }) {
+export function Phones({
+  api,
+  t,
+  openPermissions,
+  report,
+}: {
+  api: Api;
+  t: Translate;
+  openPermissions: (id: string) => void;
+  /** Tells of a request that failed. */
+  report: (error: unknown) => void;
+}) {
   const [source, setSource] = useState<{ api: Api; data?: PhoneDirectory; failed?: boolean }>();
-  const scope = pendingKey(api);
-  const [pending, setPending] = useState<{ scope?: string; items: Change[] }>();
-  const [expired, setExpired] = useState<Api>();
   const [enrolling, setEnrolling] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [target, setTarget] = useState('');
   const seq = useRef(0);
   const data = source?.api === api ? source.data : undefined;
-  const retries = pending && pending.scope === scope ? pending.items : [];
-  useEffect(() => {
-    setPending({ scope, items: readChanges(scope) });
-  }, [scope]);
   const unavailable = !supports(api, 'PhoneResources')
     ? 'phoneUpgrade'
     : !api.holds('Phones:Read')
@@ -50,56 +54,34 @@ export function Phones({ api, t, openPermissions }: { api: Api; t: Translate; op
       seq.current++;
     };
   }, [api, unavailable]);
-  async function submit(request: Change, details?: string) {
+  /** Sends one change, then reads the directory again; a failure is told in a toast. */
+  async function submit(request: Change, question?: string) {
     if (busy) return;
+    if (question && !(await confirmAction(question, t(label(request))))) return;
     setBusy(true);
     try {
-      const label =
-        request.op === 'ClaimPhone' ? 'phoneClaim' : request.op === 'RebindPhone' ? 'phoneRebind' : 'phoneRetire';
-      if (details && !(await confirmAction(details, t(label)))) return;
-      setExpired(undefined);
-      // Only preflight a new confirmation. A retry must keep its reserved token and request ID.
-      if (details && 'Token' in request.body) {
-        const token = request.body.Token;
-        const fresh = await load();
-        if (!fresh) return;
-        if (!fresh.Candidates.some((c) => c.Token === token)) {
-          setExpired(api);
-          return;
-        }
-      }
-      const rest = retries.filter((r) => r.body.RequestId !== request.body.RequestId);
-      const waiting = [...rest, request];
-      saveChanges(scope, waiting);
-      try {
-        await change(api, request);
-        saveChanges(scope, rest);
-        setPending({ scope, items: rest });
-        setTarget('');
-      } catch {
-        setPending({ scope, items: waiting });
-      }
-      await load();
+      await change(api, request);
+    } catch (error) {
+      report(error);
     } finally {
+      await load();
       setBusy(false);
     }
   }
-  const current = data?.Items.find((r) => r.Phone.PhoneId === target && r.Binding === 'Active');
-  function connect(c: PhoneCandidate) {
-    const body = { RequestId: randomId(), Token: c.Token };
-    const next: Change = current
-      ? { op: 'RebindPhone', id: current.Phone.PhoneId, body: { ...body, BindingRevision: current.BindingRevision } }
-      : { op: 'ClaimPhone', body };
-    const description = [
-      current && t('phoneDanger'),
-      current && current.Phone.Name + ' · ' + current.NodeName + ' · ' + current.Phone.PhoneId.slice(0, 12) + ' →',
-      c.Name + ' · ' + c.NodeName,
-      ...c.Applications.map((a) => a.Package + ' · ' + a.Actions.map((action) => t(phoneActions[action])).join(', ')),
-    ]
-      .filter(Boolean)
-      .join(' ');
-    void submit(next, description);
+  /** Claims a candidate as a new terminal, or as the next connection of `replaced`. */
+  function connect(candidate: PhoneCandidate, replaced?: PhoneResource) {
+    const body = { RequestId: randomId(), Token: candidate.Token };
+    if (!replaced) return void submit({ op: 'ClaimPhone', body });
+    void submit(
+      {
+        op: 'RebindPhone',
+        id: replaced.Phone.PhoneId,
+        body: { ...body, BindingRevision: replaced.BindingRevision },
+      },
+      t('phoneRebindConfirm', { Old: replaced.Phone.Name, New: candidate.Name }),
+    );
   }
+  const active = data?.Items.filter((r) => r.Binding === 'Active') ?? [];
   const empty = data && !data.Items.length && !data.Candidates.length;
   return (
     <main className="phone-directory" aria-busy={busy}>
@@ -108,11 +90,6 @@ export function Phones({ api, t, openPermissions }: { api: Api; t: Translate; op
           {t('phoneNoun')}
           {data && data.Items.length > 1 && <span className="phone-count">{data.Items.length}</span>}
         </h1>
-        {data && !data.Manage && (
-          <span className="phone-flag" role="img" aria-label={t('phoneReadOnly')} title={t('phoneReadOnly')}>
-            <Icon name="eye" />
-          </span>
-        )}
         {data && !data.Enabled && (
           <span className="phone-flag inactive" role="img" aria-label={t('phoneDisabled')} title={t('phoneDisabled')}>
             <Icon name="agent" />
@@ -141,16 +118,8 @@ export function Phones({ api, t, openPermissions }: { api: Api; t: Translate; op
           </button>
         )}
       </header>
-      {unavailable === 'phoneDenied' ? (
-        <details className="phone-locked">
-          <summary>
-            <Icon name="lock" />
-            {t('phoneDenied')}
-          </summary>
-          <code>Phones:Read · Grants.Phones</code>
-        </details>
-      ) : unavailable ? (
-        <p role="status">{t(unavailable)}</p>
+      {unavailable ? (
+        <Vacant icon={unavailable === 'phoneDenied' ? 'lock' : 'device'} label={t(unavailable)} />
       ) : source?.api === api && source.failed ? (
         <p role="alert" className="phone-alert">
           {t('phoneError')}
@@ -160,28 +129,9 @@ export function Phones({ api, t, openPermissions }: { api: Api; t: Translate; op
           <Icon name="clock" />
         </div>
       ) : null}
-      {!unavailable && (
-        <div role="status">
-          {expired === api && (
-            <p>
-              {t('phoneCandidates')} · {t('stateExpired')}
-            </p>
-          )}
-          {retries.map((retry) => (
-            <p key={retry.body.RequestId}>
-              {t(retry.op === 'ClaimPhone' ? 'phoneClaim' : retry.op === 'RebindPhone' ? 'phoneRebind' : 'phoneRetire')}{' '}
-              · {'id' in retry ? retry.id.slice(0, 12) : retry.body.RequestId.slice(0, 8)} · {t('phoneChangeLost')}{' '}
-              <button disabled={busy} onClick={() => void submit(retry)}>
-                {t('phoneResume')}
-              </button>
-            </p>
-          ))}
-        </div>
-      )}
       {data?.Manage &&
         (enrolling ? (
           <PhoneEnrollment
-            key={scope}
             api={api}
             t={t}
             nodes={data.Nodes ?? []}
@@ -220,7 +170,7 @@ export function Phones({ api, t, openPermissions }: { api: Api; t: Translate; op
                     id: r.Phone.PhoneId,
                     body: { RequestId: randomId(), BindingRevision: r.BindingRevision },
                   },
-                  r.Phone.Name + ' · ' + r.NodeName + ' — ' + t('phoneRetireHint'),
+                  t('phoneRetireConfirm', { Name: r.Phone.Name }),
                 )
               }
             />
@@ -229,26 +179,7 @@ export function Phones({ api, t, openPermissions }: { api: Api; t: Translate; op
       )}
       {!!data?.Candidates.length && (
         <section>
-          <div className="phone-awaiting">
-            <h2>{t('phoneCandidates')}</h2>
-            {data.Items.some((r) => r.Binding === 'Active') && (
-              <label>
-                <Icon name="link" />
-                <select
-                  aria-label={t('phoneRebind')}
-                  value={current?.Phone.PhoneId ?? ''}
-                  onChange={(e) => setTarget(e.currentTarget.value)}
-                >
-                  <option value="">{t('configNew')}</option>
-                  {data.Items.filter((r) => r.Binding === 'Active').map((r) => (
-                    <option key={r.Phone.PhoneId} value={r.Phone.PhoneId}>
-                      {r.Phone.Name} · {r.NodeName} · {r.Phone.PhoneId.slice(0, 8)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </div>
+          <h2 className="phone-awaiting">{t('phoneCandidates')}</h2>
           <div className="phone-grid">
             {data.Candidates.map((c) => (
               <article className="phone-record" key={c.Token}>
@@ -256,8 +187,21 @@ export function Phones({ api, t, openPermissions }: { api: Api; t: Translate; op
                   <Icon name={c.Kind === 'Usb' ? 'plug' : 'virtual'} />
                   <CandidateInfo c={c} t={t} />
                   <button disabled={busy} onClick={() => connect(c)}>
-                    {t(current ? 'phoneRebind' : 'phoneClaim')}
+                    {t('phoneClaim')}
                   </button>
+                  {active.length > 0 && (
+                    <Menu
+                      label={t('phoneRebind')}
+                      icon="link"
+                      disabled={busy}
+                      content={active.map((r) => (
+                        <button type="button" key={r.Phone.PhoneId} onClick={() => connect(c, r)}>
+                          <Icon name={r.Phone.Kind === 'Usb' ? 'plug' : 'virtual'} />
+                          {r.Phone.Name} · {r.NodeName}
+                        </button>
+                      ))}
+                    />
+                  )}
                 </div>
               </article>
             ))}
@@ -266,6 +210,10 @@ export function Phones({ api, t, openPermissions }: { api: Api; t: Translate; op
       )}
     </main>
   );
+}
+
+function label(request: Change) {
+  return request.op === 'ClaimPhone' ? 'phoneClaim' : request.op === 'RebindPhone' ? 'phoneRebind' : 'phoneRetire';
 }
 
 function CandidateInfo({ c, t }: { c: PhoneCandidate; t: Translate }) {
@@ -308,6 +256,14 @@ function Apps({ candidate, t }: { candidate: Pick<PhoneCandidate, 'Applications'
   );
 }
 
+/** What needs a person on a terminal: a short state and the reason on hover. */
+function attention(r: PhoneResource, control: string | undefined) {
+  if (r.Binding === 'Frozen') return ['phoneStateFrozen', 'phoneFrozen'] as const;
+  if (r.Outcome === 'Unknown' || r.Outcome === 'Pending') return ['phoneStateReview', 'phoneReview'] as const;
+  if (control === 'Review') return ['phoneStateReview', 'handoffReview'] as const;
+  if (control === 'Local') return ['phoneStateLocal', 'handoffLocal'] as const;
+}
+
 function Terminal({
   r,
   api,
@@ -338,19 +294,22 @@ function Terminal({
   const human = control === 'Human' || (p.State === 'Human' && !['Paused', 'Review', 'Local'].includes(control ?? ''));
   const review = r.Outcome === 'Unknown' || r.Outcome === 'Pending';
   const receiptOnly = online && review && data.Control && !canControl;
-  const state = !active
-    ? 'stateUnavailable'
-    : control === 'Paused'
-      ? 'statePaused'
-      : control === 'Human'
-        ? 'devicePhoneHuman'
-        : control === 'Busy'
-          ? 'devicePhoneBusy'
-          : phoneStates[p.State];
-
+  const needs = attention(r, control);
+  const state = needs
+    ? needs[0]
+    : !active
+      ? 'stateUnavailable'
+      : control === 'Paused'
+        ? 'statePaused'
+        : control === 'Human'
+          ? 'devicePhoneHuman'
+          : control === 'Busy'
+            ? 'devicePhoneBusy'
+            : phoneStates[p.State];
   const kind = p.Kind === 'Usb' ? 'USB' : t('phoneEmulator');
-  const good = state === 'deviceOnline' && !review;
-  const label = t(state);
+  const good = state === 'deviceOnline';
+  const text = t(state);
+  const reason = needs ? t(needs[1]) : text;
   return (
     <article className="mobile-unit">
       <div className="mobile-row">
@@ -358,7 +317,7 @@ function Terminal({
           type="button"
           className="info-row mobile-identity"
           onClick={show}
-          aria-label={[p.Name, kind, r.NodeName, label, t('phoneInfo')].join(' · ')}
+          aria-label={[p.Name, kind, r.NodeName, reason, t('phoneInfo')].join(' · ')}
         >
           <span className="mobile-kind" title={kind}>
             <Icon name={p.Kind === 'Usb' ? 'plug' : 'virtual'} />
@@ -369,10 +328,10 @@ function Terminal({
                 {p.Name}
               </strong>
               {good ? (
-                <span role="img" className="state-dot good" title={label} aria-label={label} />
+                <span role="img" className="state-dot good" title={text} aria-label={text} />
               ) : (
-                <span className="mobile-status" role="status">
-                  {label}
+                <span className={needs ? 'mobile-status' : 'mobile-status quiet'} role="status" title={reason}>
+                  {text}
                 </span>
               )}
             </span>
@@ -380,28 +339,15 @@ function Terminal({
           </span>
         </button>
         <div className="mobile-tools">
-          {p.Applications.length > 0 && (
-            <button
-              type="button"
-              className="chip mobile-access"
-              title={t('phoneApps')}
-              aria-label={t('phoneApps')}
-              onClick={show}
-            >
-              <Icon name="parts" />
-              {p.Applications.length}
-            </button>
-          )}
           {active && api.holds('Configuration:Read') && (
             <button
               type="button"
-              className="chip mobile-access"
+              className="icon-button"
               title={t('recipePhones')}
               aria-label={t('recipePhones')}
               onClick={() => openPermissions(p.PhoneId)}
             >
               <Icon name="shield" />
-              <span>{t('phonePermissions')}</span>
             </button>
           )}
           {online && (r.CanWatch || canControl || receiptOnly) && (
@@ -429,22 +375,11 @@ function Terminal({
                   <Icon name="details" />
                   {t('phoneInfo')}
                 </button>
-                {canControl && !human && (
-                  <>
-                    <button type="button" onClick={() => menu.current?.open('Inspect')}>
-                      <Icon name="link" />
-                      {t('status')}
-                    </button>
-                    {control !== 'Local' && control !== 'Review' && (
-                      <button
-                        type="button"
-                        onClick={() => menu.current?.open(control === 'Paused' ? 'Resume' : 'Pause')}
-                      >
-                        <Icon name={control === 'Paused' ? 'run' : 'pause'} />
-                        {t(control === 'Paused' ? 'handoffResume' : 'handoffPause')}
-                      </button>
-                    )}
-                  </>
+                {canControl && !human && control !== 'Local' && control !== 'Review' && (
+                  <button type="button" onClick={() => menu.current?.open(control === 'Paused' ? 'Resume' : 'Pause')}>
+                    <Icon name={control === 'Paused' ? 'run' : 'pause'} />
+                    {t(control === 'Paused' ? 'handoffResume' : 'handoffPause')}
+                  </button>
                 )}
                 {data.Manage && (
                   <>
@@ -460,13 +395,6 @@ function Terminal({
           />
         )}
       </div>
-      {r.Binding === 'Frozen' && <p className="phone-alert">{t('phoneFrozen')}</p>}
-      {review ? (
-        <p className="phone-alert">{t('phoneReview')}</p>
-      ) : (
-        control === 'Review' && <p className="phone-alert">{t('handoffReview')}</p>
-      )}
-      {control === 'Local' && <p className="phone-alert">{t('handoffLocal')}</p>}
 
       <dialog
         ref={dialog}
@@ -483,26 +411,20 @@ function Terminal({
           close={() => dialog.current?.close()}
         />
         <div className="mobile-summary">
-          <span>{kind}</span>
-          <span className="phone-state">
-            <i className={good ? 'state-dot good' : 'state-dot'} />
-            {label}
-          </span>
-        </div>
-        <div className="mobile-summary">
           <span className="mobile-source">
             <Icon name="server" />
-            {r.NodeName}
+            {r.NodeName} · {kind}
           </span>
-          <span>
-            {t('phoneRevision')} {r.BindingRevision}
+          <span className="phone-state" title={reason}>
+            <i className={good ? 'state-dot good' : 'state-dot'} />
+            {text}
           </span>
         </div>
+        {needs && <p className="phone-alert">{reason}</p>}
         <div className="mobile-identifier">
           <span>{t('phoneIdentifier')}</span>
           <Copyable text={p.PhoneId} block t={t} />
         </div>
-        {r.Outcome === 'Confirmed' && <span>{t('phoneSuccess')}</span>}
         {!!p.Applications.length && <Apps candidate={p} t={t} />}
       </dialog>
     </article>

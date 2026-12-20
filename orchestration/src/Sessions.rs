@@ -118,6 +118,42 @@ pub fn Create(Request: SessionCreate) -> Command {
 pub fn Lifecycle(Session: String, Action: String) -> Command {
     Command::Session(SessionCommand::Lifecycle { Session, Action })
 }
+/// Archives, restores or deletes a Session.
+pub fn File(Session: String, Action: &str) -> Command {
+    Command::Session(SessionCommand::File {
+        Session,
+        Action: Action.into(),
+    })
+}
+/// Deletes a Session for good. An open Session is closed first, which ends
+/// its work; closing an anonymous Session deletes it.
+pub async fn Delete(Client: &ClientPort, Session: String) -> Result<Value> {
+    let Snapshot = Client
+        .Request(Command::Session(SessionCommand::Snapshot(Session.clone())))
+        .await?;
+    let mut State = Snapshot["Session"]["State"].clone();
+    if State != "Closed" {
+        if State != "Closing" {
+            let View = Client
+                .Request(Lifecycle(Session.clone(), "Close".into()))
+                .await?;
+            State = View["State"].clone();
+        }
+        if Snapshot["Session"]["Anonymous"] == true {
+            return Ok(json!({ "Session": Session }));
+        }
+        let Deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        while State == "Closing" && std::time::Instant::now() < Deadline {
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            State = Client
+                .Request(Command::Session(SessionCommand::Snapshot(Session.clone())))
+                .await?["Session"]["State"]
+                .clone();
+        }
+    }
+    Client.Request(File(Session.clone(), "Delete")).await?;
+    Ok(json!({ "Session": Session }))
+}
 pub async fn Fork(Client: &ClientPort, Parent: String, Prompt: String) -> Result<Value> {
     let Request = if Prompt.is_empty() {
         None

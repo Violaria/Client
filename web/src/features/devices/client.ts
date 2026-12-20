@@ -52,9 +52,16 @@ export async function deleteDevice(api: Api, id: string): Promise<void> {
   await api.request(route('DeleteDevice', { DeviceId: id }));
 }
 
-/** Forgets folder `folder` of device `device`. */
-export async function deleteFolder(api: Api, device: string, folder: string): Promise<void> {
-  await api.request(route('DeleteFolder', { DeviceId: device, FolderId: folder }));
+/** Unmounts folder `folder` of device `device`; its Sessions are away until it is mounted again. */
+export async function unmountFolder(api: Api, device: string, folder: string): Promise<void> {
+  await api.request(route('UnmountFolder', { DeviceId: device, FolderId: folder }));
+}
+
+/** Mounts an unmounted folder again; its Sessions return. */
+export async function mountFolder(api: Api, device: string, folder: string): Promise<Folder> {
+  const value = await api.request(route('MountFolder', { DeviceId: device, FolderId: folder }));
+  validate('Folder', value);
+  return value as Folder;
 }
 
 /** Mounts a folder read-only or read-write on the Host's side; the device's own mode still applies. */

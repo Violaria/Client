@@ -4,7 +4,6 @@ import type { PhoneReview } from '@armillary/protocol';
 import { phoneActions } from './phones.ts';
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
-import { confirmAction } from '../../app/Confirm.tsx';
 import { Icon } from '../../app/Menu.tsx';
 import { LiveScreen } from './LiveScreen.tsx';
 import { DialogHead } from './DialogParts.tsx';
@@ -96,14 +95,6 @@ export function Handoff({
     let sent = false;
     try {
       if (!background) setBusy(true);
-      if (action === 'Return' || action === 'Resume') {
-        const label = t(action === 'Resume' ? 'handoffResume' : 'handoffReturn');
-        if (!(await confirmAction(t('handoffConfirm'), label))) {
-          if (action === 'Resume' && !view) dialog.current?.close();
-          return;
-        }
-      }
-      if (task.signal.aborted) return;
       const next = await requestControl(
         api,
         phone.PhoneId,

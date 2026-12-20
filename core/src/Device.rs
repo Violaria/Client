@@ -63,6 +63,10 @@ struct DeviceProfile {
     #[serde(default, alias = "folders")]
     #[serde(rename = "Folders")]
     Folders: Vec<Mount>,
+    /// The folders unmounted on the Host that keeps them with their
+    /// Sessions; mounted here again when the Host mounts them again.
+    #[serde(default, rename = "Unmounted", skip_serializing_if = "Vec::is_empty")]
+    Unmounted: Vec<Mount>,
     /// The programs remote commands may run, once the operator allows them
     /// on the Host.
     #[serde(default, rename = "Programs")]
@@ -83,7 +87,10 @@ struct DeviceProfile {
 }
 /// Whether a tool changes the files of its folder or runs a command there.
 fn Changes(Name: &str) -> bool {
-    matches!(Name, "Write" | "Edit" | "NotebookEdit" | "Exec")
+    matches!(
+        Name,
+        "Write" | "Edit" | "NotebookEdit" | "ApplyPatch" | "Exec"
+    )
 }
 /// A folder mounted for Sessions and how they may use it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -162,6 +169,7 @@ fn WithProfile<T>(
                 Id: uuid::Uuid::new_v4().to_string(),
                 Hosts: BTreeMap::new(),
                 Folders: Vec::new(),
+                Unmounted: Vec::new(),
                 Programs: Vec::new(),
                 Phones: Vec::new(),
                 TransferPort: None,
@@ -225,6 +233,7 @@ pub fn Allow(Path: &str) -> Result<()> {
 /// Mounts a folder in `mode`, or changes the mode it is mounted in.
 pub fn MountFolder(Path: &str, Mode: FolderMode) -> Result<()> {
     WithProfile(&StateHome()?, |Record| {
+        Record.Unmounted.retain(|Folder| Folder.Path != Path);
         match Record.Folders.iter_mut().find(|Folder| Folder.Path == Path) {
             Some(Folder) if Folder.Mode == Mode => ((), false),
             Some(Folder) => {
@@ -250,22 +259,44 @@ pub fn UnmountFolder(Path: &str) -> Result<bool> {
         (Removed, Removed)
     })
 }
+/// Unmounts a folder here and remembers it, so that the Host may mount it
+/// again; whether it was mounted.
+fn SetAside(Path: &str) -> Result<bool> {
+    WithProfile(&StateHome()?, |Record| {
+        let Some(At) = Record.Folders.iter().position(|Folder| Folder.Path == Path) else {
+            return (false, false);
+        };
+        let Folder = Record.Folders.remove(At);
+        Record.Unmounted.retain(|Kept| Kept.Path != Path);
+        Record.Unmounted.push(Folder);
+        (true, true)
+    })
+}
 /// The folders this device mounts.
 pub fn Mounts() -> Result<Vec<Mount>> {
     WithProfile(&StateHome()?, |Record| (Record.Folders.clone(), false))
 }
-/// Withdraws the mounts a Host no longer keeps, as when its operator
-/// unmounted them there; the paths withdrawn.
-fn Withdraw(State: &Path, Kept: &[String]) -> Result<Vec<String>> {
+/// The folders unmounted on the Host, which keeps them with their Sessions.
+pub fn Unmounted() -> Result<Vec<Mount>> {
+    WithProfile(&StateHome()?, |Record| (Record.Unmounted.clone(), false))
+}
+/// Follows the Host: a mount it unmounted is set aside, one it mounted again
+/// returns, and one it forgot is withdrawn; the paths withdrawn or set aside.
+fn Withdraw(State: &Path, Mounted: &[String], Unmounted: &[String]) -> Result<Vec<String>> {
     WithProfile(State, |Record| {
-        let Gone: Vec<String> = Record
-            .Folders
-            .iter()
-            .filter(|Folder| !Kept.contains(&Folder.Path))
-            .map(|Folder| Folder.Path.clone())
-            .collect();
-        Record.Folders.retain(|Folder| Kept.contains(&Folder.Path));
-        let Changed = !Gone.is_empty();
+        let Before = (Record.Folders.clone(), Record.Unmounted.clone());
+        let (Kept, Away): (Vec<Mount>, Vec<Mount>) = std::mem::take(&mut Record.Folders)
+            .into_iter()
+            .partition(|Folder| Mounted.contains(&Folder.Path));
+        let Gone: Vec<String> = Away.iter().map(|Folder| Folder.Path.clone()).collect();
+        let (Back, Aside): (Vec<Mount>, Vec<Mount>) = std::mem::take(&mut Record.Unmounted)
+            .into_iter()
+            .chain(Away)
+            .filter(|Folder| Mounted.contains(&Folder.Path) || Unmounted.contains(&Folder.Path))
+            .partition(|Folder| Mounted.contains(&Folder.Path));
+        Record.Folders = Kept.into_iter().chain(Back).collect();
+        Record.Unmounted = Aside;
+        let Changed = (&Record.Folders, &Record.Unmounted) != (&Before.0, &Before.1);
         (Gone, Changed)
     })
 }
@@ -687,7 +718,8 @@ pub async fn Mount(
     crate::Wire::Decode(&Value)
 }
 /// Unmounts a folder on the Host and then here; whether either mounted it.
-/// The device keeps its mount when the Host refuses, as while Sessions work there.
+/// The Host keeps the folder with its Sessions, and may mount it again. The
+/// device keeps its mount when the Host refuses, as while Sessions run there.
 pub async fn Unmount(Client: &Client, Path: &str) -> Result<bool> {
     let mut Kept = false;
     if let Some(Id) = Identity(Client)? {
@@ -697,11 +729,11 @@ pub async fn Unmount(Client: &Client, Path: &str) -> Result<bool> {
             .into_iter()
             .filter(|Device| Device.Id == Id)
             .flat_map(|Device| Device.Folders)
-            .find(|Folder| Folder.Path == Path);
+            .find(|Folder| Folder.Path == Path && Folder.Unmounted.is_none());
         if let Some(Found) = Found {
             Client
                 .Json(
-                    &Operation::DeleteFolder.Endpoint(&[
+                    &Operation::UnmountFolder.Endpoint(&[
                         ("DeviceId", Identifier(&Id)),
                         ("FolderId", Identifier(&Found.Id)),
                     ])?,
@@ -713,7 +745,7 @@ pub async fn Unmount(Client: &Client, Path: &str) -> Result<bool> {
             Kept = true;
         }
     }
-    Ok(UnmountFolder(Path)? || Kept)
+    Ok(SetAside(Path)? || Kept)
 }
 /// Withdraws the mounts of this device that the Host no longer keeps, as when
 /// its operator unmounted them in the console; the paths withdrawn.
@@ -733,12 +765,17 @@ pub async fn Reconcile(Client: &Client, State: &Path) -> Result<Vec<String>> {
     let Some(Device) = Devices.Items.iter().find(|Device| Device.Id == Id) else {
         return Ok(Vec::new());
     };
-    let Kept: Vec<String> = Device
+    let (Unmounted, Mounted): (Vec<_>, Vec<_>) = Device
         .Folders
         .iter()
-        .map(|Folder| Folder.Path.clone())
-        .collect();
-    Withdraw(State, &Kept)
+        .partition(|Folder| Folder.Unmounted == Some(true));
+    let Paths = |Folders: Vec<&ArmillaryProtocol::DeviceFolder>| -> Vec<String> {
+        Folders
+            .into_iter()
+            .map(|Folder| Folder.Path.clone())
+            .collect()
+    };
+    Withdraw(State, &Paths(Mounted), &Paths(Unmounted))
 }
 /// Whether the Host keeps the folder at `path` of this device; it forgets
 /// the folders its operator deletes, which are then allowed again.
@@ -752,7 +789,7 @@ pub async fn HostKeeps(Client: &Client, Path: &str) -> Result<bool> {
         .iter()
         .filter(|Device| Device.Id == Id)
         .flat_map(|Device| &Device.Folders)
-        .any(|Folder| Folder.Path == Path))
+        .any(|Folder| Folder.Path == Path && Folder.Unmounted.is_none()))
 }
 /// Gives this device another name on the Host.
 pub async fn Rename(Client: &Client, Name: &str) -> Result<ArmillaryProtocol::DeviceView> {
@@ -972,6 +1009,8 @@ impl Worker {
     ) -> Result<()> {
         let (Id, Device) = Member(&self.Operator).await?;
         *crate::DeviceStateLock(&self.Member) = Some((Id.clone(), Device.clone()));
+        // The terminal's stop requests for background commands.
+        crate::Project::FolderWorkspace::Processes::Watch();
         // Each connection reports what this device has once in full.
         let Reported = Arc::new(Reported::For(&Device).await);
         Renew(&Device, &Id, &Reported).await?;

@@ -645,8 +645,9 @@ async fn ShowPrograms(Locale: &Locale, Server: &str, KeyFile: &Path, JsonMode: b
 /// Lists the folders this device has mounted.
 fn ShowMounts(Locale: &Locale, JsonMode: bool) -> Result<()> {
     let Mounts = Device::Mounts()?;
+    let Unmounted = Device::Unmounted()?;
     if JsonMode {
-        Output::Line(json!(Mounts));
+        Output::Line(json!({"Mounted": Mounts, "Unmounted": Unmounted}));
         return Ok(());
     }
     let mut Text = Text::default();
@@ -656,7 +657,13 @@ fn ShowMounts(Locale: &Locale, JsonMode: bool) -> Result<()> {
             Dim(format!("  {}", ModeName(Locale, &Mounted.Mode))),
         ]);
     }
-    if Mounts.is_empty() {
+    for Away in &Unmounted {
+        Text.Row(vec![
+            Dim(Away.Path.clone()),
+            Dim(format!("  {}", Locale.T(M::FolderUnmounted))),
+        ]);
+    }
+    if Mounts.is_empty() && Unmounted.is_empty() {
         Text.Row(vec![Dim(Locale.T(M::ListEmpty))]);
     }
     Output::Show(&Text);

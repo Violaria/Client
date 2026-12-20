@@ -1,6 +1,6 @@
 # Armillary Client
 
-[Armillary 总览](https://github.com/Violaria/Armillary/blob/main/README.md) · [协议](https://github.com/Violaria/Protocol/blob/main/README.md) · [内核](https://github.com/Violaria/Kernel/blob/main/README.md) · [服务端](https://github.com/Violaria/Server/blob/main/README.md)
+[Armillary 总览](https://gitlab.rothmary.com/Armillary/Armillary/-/blob/main/README.md) · [协议](https://gitlab.rothmary.com/Armillary/Protocol/-/blob/main/README.md) · [内核](https://gitlab.rothmary.com/Armillary/Kernel/-/blob/main/README.md) · [服务端](https://gitlab.rothmary.com/Armillary/Server/-/blob/main/README.md)
 
 **Client 同时提供操作界面和执行节点。** 作为操作端，它向 Armillarium 提交输入、展示事件和处理审批。作为执行端，它在工作区所在的机器上核验权限、运行程序、读写文件并保存回执。两种角色可以分布在不同机器。
 
@@ -17,7 +17,7 @@
 
 ### 网页控制台
 
-![网页会话右侧同时显示上下文用量、当前配方、模型和工作区](images/readme/inspector.png)
+![网页会话右侧同时显示上下文用量、当前配方、模型和工作区](docs/images/readme/inspector.png)
 
 分析基准数据时，展开右侧的会话详情即可核对当前模型、工作区和上下文余量，无须离开对话。
 
@@ -28,33 +28,31 @@
   - 已提交但尚未确认的请求单独保存。刷新或重试时沿用原请求标识，避免把后续编辑当作原任务重新提交。
 - **资源管理**　实例页列出模型目录及连接状态，配方页展示组件关系，网关页提供用量统计与单次调用记录，设备页管理文件夹、程序和终端。配置编辑器提供表单与结构化视图。窄屏布局支持面板切换，控件说明兼容鼠标悬停与键盘聚焦。
 
-![工具调用详情列出 Read 参数和 benchmark.csv 原文](images/readme/receipt.png)
+![工具调用详情列出 Read 参数和 benchmark.csv 原文](docs/images/readme/receipt.png)
 
 点开「读取文件」，右侧显示传给工具的路径和返回的 CSV 行。对照左侧的结论，可以直接核算吞吐量的增幅。
 
 ### 终端与编辑器
 
-![交互终端续接同一会话，显示文件读取回执和推理基准分析结果](images/readme/terminal.png)
+![交互终端续接同一会话，显示文件读取回执和推理基准分析结果](docs/images/readme/terminal.png)
 
 <details>
 <summary>查看会话切换、上下文计量与自动压缩</summary>
 
-![通过 /session list 切换工作区内的会话](images/readme/sessions.png)
+![通过 /session list 切换工作区内的会话](docs/images/readme/sessions.png)
 
-![通过 /session context 查看本次请求的输入用量与剩余额度](images/readme/context.png)
+![通过 /session context 查看本次请求的输入用量与剩余额度](docs/images/readme/context.png)
 
-![通过 /autocompact 110k 设置下次运行使用的压缩窗口](images/readme/compression.png)
+![通过 /autocompact 110k 设置下次运行使用的压缩窗口](docs/images/readme/compression.png)
 
 </details>
 
 <details>
 <summary>查看模型参数与会话审批模式</summary>
 
-![通过 /settings 修改会话模型与采样参数](images/readme/settings.png)
+![通过 /settings 修改会话模型与采样参数](docs/images/readme/settings.png)
 
-![演示会话切换为全部批准模式](images/readme/approval.png)
-
-图中的 `/approve all` 用于演示审批状态。该模式仍受服务端授权和设备本机权限约束。
+![演示会话切换为全部批准模式](docs/images/readme/approval.png)
 
 </details>
 
@@ -72,14 +70,14 @@
 
 #### 星空时钟与虚拟伙伴
 
-![交互终端大厅中的星空时钟、会话动态和快捷键](images/readme/lobby.png)
+![交互终端大厅中的星空时钟、会话动态和快捷键](docs/images/readme/lobby.png)
 
 在终端大厅查看最近的会话动态，按 `F2` 切换会话。
 
 - **星空时钟**　终端大厅及空白会话根据观测地点和当前时刻绘制地平线以上的天空。恒星与银河的位置随恒星时变化。太阳高度决定天空亮度与晨昏效果，月亮按实际方位和月相呈现。像素前景按时段和节日切换，显示状态可独立设置。
 - **虚拟伙伴**　操作者可为伙伴命名，互动记录与问候设置跨项目保留。
 
-![网页星空舞台按时段选择终端大厅中的像素景物](images/readme/sky.png)
+![网页星空舞台按时段选择终端大厅中的像素景物](docs/images/readme/sky.png)
 
 在网页端切换到「夜晚」，选择这个时段允许出现的景物。
 
@@ -96,7 +94,7 @@
 
 - **草稿**　按服务实例、会话和标签页隔离。切换连接时保留未发送编辑。
 - **等待确认**　保留原始内容和提交标识。重试同一请求时沿用该标识，后续编辑另行提交。
-- **已受理**　按已确认的事件游标续读。历史事件无法补齐时重新获取会话快照，保留本地草稿。关闭一个视图不会终止服务端任务。
+- **已受理**　按已确认的事件游标续读。历史事件无法补齐时重新获取会话快照，保留本地草稿。
 
 从 [SessionProjection.rs](core/src/SessionProjection.rs) 可查看事件如何更新会话视图。若另一个客户端已经处理某项审批，本端应以服务端返回的决定为准。
 
@@ -118,18 +116,115 @@
   - 工作区设备离线时，会话仍可对话。操作者可将新消息设为设备上线后再处理。
   - 允许等待的任务显示目标设备和等待期限。重连后系统查询原任务的执行状态，未经授权不得改派其他设备。
 
+#### Android 移动终端
+
+Android 接入默认关闭。普通安装无需 ADB。需要接入时，在运行 Armillarium 的 Unix 主机上安装 ADB，配置服务端的 `PhoneConnectors`，为连接服务指定可独立读写的状态目录。以下示例使用接入标识 `Local`，由同一系统账号运行服务端和连接进程。
+
+```bash
+install -d -m 700 "$HOME/.local/run/armillary"
+arml phone serve Local "$HOME/.local/run/armillary/mobile.sock"
+```
+
+管理员在「移动终端」选择「接入移动终端」或加号，选择节点。只有一个可用节点时直接扫描。选中已授权的 USB 真机或模拟器，填写名称并确认。调试目标和身份摘要保留在节点，连接变化或选择过期后需要重新扫描。若中途断线，刷新目录核对待确认项。网页接入只登记终端，应用清单初始为空。操作权限受节点本地适配能力与配方授权共同限制。在终端详情打开「移动终端权限」，选择配方后编辑已提供的应用动作。
+
+**命令行登记**　在节点上以运行移动连接的系统账号检查 `adb devices -l`，确认目标唯一且状态为 `device`。首次连接真机需由机主在手机上授权 USB 调试。
+
+在节点私有目录写入 `phone.json`，将 `Device` 设为服务端配置的接入标识，将 `Target` 换成 ADB 清单中对应的一项。真机的 `Kind` 为 `Usb`。应用包和动作分别列举。
+
+```json
+{
+  "Device": "Local",
+  "Name": "TestPhone",
+  "Kind": "Emulator",
+  "Target": "emulator-5554",
+  "Applications": [{"Package": "org.example.test", "Actions": ["Observe"]}]
+}
+```
+
+```bash
+arml phone add phone.json
+```
+
+运行中的连接进程会自动读取登记。序列号、调试地址和身份校验材料保存在节点本机。打开网页「移动终端」，核对候选的接入节点、名称、应用与动作后确认。候选最多有效五分钟。
+
+也可以通过 CLI 管理。在清单中找到 `Candidates[].Token`。每次变更生成新的 UUID，保留原请求以便在连接中断后核实结果。
+
+```bash
+arml --json phone list
+arml --json phone claim TOKEN REQUEST_UUID
+arml --json phone get PHONE_ID
+arml --json phone control PHONE_ID Inspect
+```
+
+Host 配置 `Jobs.ListPhonesDescription`，配方的 `Permissions.AllowedTools` 包含 `ListPhones` 后，Agent 可以查询获准的手机。配方「移动终端」单独勾选应用和动作，或在配方中写入下列字段。使用清单返回的 `Phone.PhoneId` 和 `BindingRevision`，把示例 ID 换成实际值。
+
+```json
+{
+  "Devices": [],
+  "Phones": [{
+    "PhoneId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "BindingRevision": 1,
+    "Applications": [{"Package": "org.example.test", "Actions": ["Observe"]}]
+  }]
+}
+```
+
+`Devices: []` 禁止常规设备能力。省略 Devices 会保留旧版的常规设备默认权限。旧配方只能继续使用原节点和初始绑定，编辑时先在手机页预览转换结果。要清空独立授权，显式写入 `Phones: []`。受理时的凭据范围、当前主体授权、会话快照、当前配方和节点策略共同限制执行。
+
+换接前让原节点保持在线，确认工作已结束、没有人工占用和待核对结果。在新节点上登记后，选中原手机和新候选，确认是同一目标，再执行 `arml --json phone rebind PHONE_ID REVISION TOKEN REQUEST_UUID`。须重新授权新修订。要永久关闭当前接入，先执行 `arml --json phone retire PHONE_ID REVISION REQUEST_UUID`，确认成功后在节点上执行 `arml phone remove TestPhone`。切勿先删除旧登记。无法核验原节点时保持冻结。结果未明时使用 Inspect 核对，不重新执行原动作。
+
+#### 可选的 Android 应用适配
+
+应用提供方可以为自己的应用提供配套的 Android instrumentation 桥。节点启用应用操作后不得同时提供 Shell、程序或目录挂载。没有配套桥的应用可以配置[通用控件桥](https://gitlab.rothmary.com/Armillary/Client/-/blob/main/android/controls/README.md)。未配置适配器的应用只出现在清单中。可对照[时钟页签示例](https://gitlab.rothmary.com/Armillary/Client/-/blob/main/android/controls/README.md#只授权时钟页签切换)核对本机策略和配方授权。[隔离测试应用](https://gitlab.rothmary.com/Armillary/Client/-/blob/main/android/README.md)另有独立的合成业务示例。
+
+- 复用已有模拟器时选择 `Shared: true`。保留原网络和 scrcpy。以下单应用示例使用固定应用和配套桥，限启动、观察、点按、滑动、预置输入和按键。应用桥须验证前台和界面状态，按键仅发往目标应用。
+- 无其他写入入口的专用测试设备可以选择 `Isolated: true`，适用于模拟器或 USB 测试设备。两种模式互斥。
+
+1. 在 Android 主用户下安装已审核的应用和配套桥。两者各为单个 APK。应用包名例如 `org.example.counter`，对应桥组件固定为 `org.example.counter.armillary/.Bridge`，桥以自身为 instrumentation 的目标。操作者从可信构建产物取得两个文件的 SHA-256，例如运行 `sha256sum counter.apk bridge.apk`。
+2. 在上面的登记文件中把 Applications 改为仅含该应用和获准的动作，添加以下字段。两个摘要都要替换为实际的 64 位小写十六进制值。RemoteHandoff 仅在需要远程接管时打开。升级 APK 后须重新核验、重新登记并授权新 ID。
+
+```json
+{
+  "Shared": true,
+  "RemoteHandoff": true,
+  "Adapter": {
+    "ApplicationSha256": "<应用 APK 摘要>",
+    "BridgeSha256": "<配套桥 APK 摘要>"
+  },
+  "Applications": [{"Package": "org.example.counter", "Actions": ["Launch", "Observe", "Tap"]}]
+}
+```
+
+3. 登记并连接后，在 Host 的 `Jobs.PhoneDescriptions` 为所需工具提供说明，例如 `{"PhoneLaunch":"启动计数器","PhoneObserve":"查看允许的控件","PhoneTap":"按计数按钮"}`。在新会话的配方中授权对应工具名、PhoneId、绑定修订、应用和动作。先观察，再使用本次返回的引用。网页「移动终端」或终端 `/phones` 可暂停、接管和交还。
+4. 只启用已实现、已审核的动作。配套桥只接收 Launch、Observe、Tap、Swipe、Input 和 Key 的授权子集。通用桥的局部截图另需授权。
+
+桥开发者须实现与源码 `android/bridge/Bridge.java` 一致的受限请求格式。参数 Request 是十六进制编码的 UTF-8 JSON，Reply 为 Base64 编码的 UTF-8 JSON，成功结束码为 -1。Observe 返回 64 位十六进制 Revision 和 Elements 数组，每项包含 Role（Button、Field、List 或 Text）和布尔值 Enabled。模型只收到结构与短期引用。节点将引用还原为从零起算的 Target 序号，派发时带上 Revision。桥须在执行前核对当前前台、签名、页面、控件及动作，拒绝未知页面、敏感字段、业务提交和失效引用。Input 的 ContentId 只指向本地一次性内容。动作结果为 JSON 字符串 Done、Stale、Protected 或 Unknown。
+
+#### 移动终端结果核对
+
+1. 遇到结果待核对，先在网页查询状态或执行 `arml phone control PHONE_ID Inspect`，只查询原回执。原回执已确定时无需再次操作。无远程接管权限的节点只允许获授权的操作者核对未决回执。
+2. 执行端仍显示待核对时，停止占用该终端的任务，在移动连接所在机器上使用同一系统账号和状态目录，运行 `arml phone review NAME`。按显示的完整调用编号核对目标、原任务和应用记录。只有确切知道结果才能继续，证据不足时保留阻断。
+3. 确认已执行用 `arml phone reconcile NAME CALL_ID applied`，确认未执行用 `arml phone reconcile NAME CALL_ID not-applied`。两者只登记结果。核对成功会使旧连接和控件引用失效。编号不符、终端仍忙、已有相反回执时拒绝。
+4. 连接重新上报后再查询状态，让 Host 读取原编号的结果。仍有任务级待核对项时按原任务核对。重新观察后才能继续，不要直接重复操作、删除本地文件或解除绑定。
+
+#### 挂载权限与卸载
+
+工作区在设备端和服务端分别记录只读或读写权限。任一侧设为只读，实际挂载即为只读。只读会话不提供写入、编辑、笔记本修改或命令执行工具，接收文件写入也受同一限制。
+
+在管理端卸载后，设备同步撤销本机挂载。工作区仍被会话占用时，卸载返回 `Folder.InUse`，设备保留原挂载。
+
 #### 设备卡片与硬件详情
 
 - **设备卡片**　显示在线状态、处理器、内存、GPU、终端权限与运行中的任务。名称和图标可区分工作站、集群、云主机、HTPC、NAS、堡垒机、交换机、虚拟机和容器等设备。
 - **硬件详情**　列出磁盘、网络地址、链路速率和硬件上报时间。内存信息包含总容量，以及设备能够报告的 DDR 代际、模组类型、条数与运行速率。
 
-![七台实际设备与六种示例节点同屏，逐台显示 CPU、内存、显卡和授权情况](images/readme/devices.png)
+![七台实际设备与六种示例节点同屏，逐台显示 CPU、内存、显卡和授权情况](docs/images/readme/devices.png)
 
-第 1–7 台来自实际部署。第 1 台使用别名，设备标识、路径和程序清单已替换。第 8–13 台采用下表的示例配置，核心数和线程数均按单机合计。
+第 8–13 台采用下表的示例配置，核心数和线程数均按单机合计。
 
-![Prism 详情中展开的处理器、内存和显卡信息](images/readme/hardware.png)
+![Prism 详情中展开的处理器、内存和显卡信息](docs/images/readme/hardware.png)
 
-点开 Prism 就能逐项核对硬件。要判断任务能否执行，还须检查相应程序与工作区的授权。
+点开 Prism 就能逐项核对硬件。
 
 | 演示设备 | 单机配置 | 参考 |
 | --- | --- | --- |
@@ -142,13 +237,13 @@
 
 HTPC 按塔式整机的处理器和主板共同支持的上限扩容，原机标配 64 GB。堡垒机按高密度远程会话接入场景选型，普通 SSH 跳板机可按实际并发量缩减配置。
 
-GPU 一栏按设备上报的显存求和。这里采用单卡 [B300 的 275,040 MiB](https://inference-sim.github.io/blis-catalog/latest/reference/hardware/) 和 [H200 的 143,771 MiB](https://documentation.nokia.com/cgi-bin/dbaccessfilename.cgi/3HE21918AAAATQZZA_V1_AI-DC%20Nokia%20Validated%20Design%20-%20NVIDIA.pdf#page=45) 作为示例读数。八卡合计值不能直接用作单卡分配上限。Spark 的 CPU 与 GPU 共用统一内存，不重复计入独立显存。
+GPU 一栏按设备上报的显存求和。这里采用单卡 [B300 的 275,040 MiB](https://inference-sim.github.io/blis-catalog/latest/reference/hardware/) 和 [H200 的 143,771 MiB](https://documentation.nokia.com/cgi-bin/dbaccessfilename.cgi/3HE21918AAAATQZZA_V1_AI-DC%20Nokia%20Validated%20Design%20-%20NVIDIA.pdf#page=45) 作为示例读数。Spark 的 CPU 与 GPU 共用统一内存，不重复计入独立显存。
 
-![CPU 节点逐项授权 srun 和 mpirun，并限制解释器](images/readme/programs.png)
+![CPU 节点逐项授权 srun 和 mpirun，并限制解释器](docs/images/readme/programs.png)
 
-**程序授权**　展开示例计算节点的程序列表。允许提交作业和启动 MPI 进程，并不会同时开放 Python 解释器。
+**程序授权**　展开示例计算节点的程序列表。允许提交作业和启动 MPI 进程。
 
-![在计算节点查看 training、benchmark 和 reports 的独立工作区入口](images/readme/folders.png)
+![在计算节点查看 training、benchmark 和 reports 的独立工作区入口](docs/images/readme/folders.png)
 
 **工作区范围**　同一台机器可以分别登记训练、基准和报告目录，便于把会话限定在对应项目。
 
@@ -170,11 +265,11 @@ GPU 一栏按设备上报的显存求和。这里采用单卡 [B300 的 275,040 
 | FRP 透传 | `vps.example:28643` | 内网侧主动连到 VPS，VPS 通过隧道转发 TCP |
 | HTTPS 反向代理 | `wss://devices.example` | 代理处理 WebSocket 升级，直接回源或经 FRP 回源 |
 
-设备入口决定节点如何连接 Armillarium。[模型请求的网络出口](https://github.com/Violaria/Armillary/blob/main/README.md#跨设备推理与网络出口)取决于发起请求的服务器。若工作站上的程序自行调用外部 API，该流量遵循工作站的网络策略。
+设备入口决定节点如何连接 Armillarium。[模型请求的网络出口](https://gitlab.rothmary.com/Armillary/Armillary/-/blob/main/README.md#跨设备推理与网络出口)取决于发起请求的服务器。若工作站上的程序自行调用外部 API，该流量遵循工作站的网络策略。
 
 #### 首次配对
 
-![选择新增设备或已有设备，再生成一次性配对码](images/readme/pair.png)
+![选择新增设备或已有设备，再生成一次性配对码](docs/images/readme/pair.png)
 
 先选「新设备」或要重新配对的已有设备。图中尚未签发配对码。
 
@@ -186,13 +281,13 @@ arml device join --endpoint 192.168.10.100:8643 --trust-file host.json --pairing
 arml device connect --endpoint 192.168.10.100:8643
 ```
 
-先核验入口，再兑换一次性授权，最后建立持续连接。设备端不需要管理密钥。若兑换结果不明，应先在管理端核对登记状态。握手与凭据的使用范围见[设备协议](https://github.com/Violaria/Protocol/blob/main/README.md#身份核验与一次性配对)。
+先核验入口，再兑换一次性授权，最后建立持续连接。设备端不需要管理密钥。若兑换结果不明，应先在管理端核对登记状态。握手与凭据的使用范围见[设备协议](https://gitlab.rothmary.com/Armillary/Protocol/-/blob/main/README.md#身份核验与一次性配对)。
 
 #### 地址切换与断线恢复
 
-![设备专用入口显示 TCP 和 WebSocket 连接、TLS 版本、密钥交换与地址迁移命令](images/readme/connections.png)
+![设备专用入口显示 TCP 和 WebSocket 连接、TLS 版本、密钥交换与地址迁移命令](docs/images/readme/connections.png)
 
-这是示例连接列表。上方显示设备专用监听地址，逐行可查承载方式、TLS 版本和密钥交换算法。展开底部说明可查看换址命令。
+上方显示设备专用监听地址，逐行可查承载方式、TLS 版本和密钥交换算法。展开底部说明可查看换址命令。
 
 设备身份由服务实例和设备标识共同确定，与接入地址分开保存。
 
@@ -228,7 +323,7 @@ arml device connect --endpoint wss://devices.example \
 
 - [Project](core/src/Project) 管理本机项目和目录操作。
 - [DeviceTransfers.rs](core/src/DeviceTransfers.rs) 处理设备侧传输。
-- [Kernel 的执行规则](https://github.com/Violaria/Kernel/blob/main/README.md#工具派发与结果校验)说明重放请求与回执不匹配时如何处理。
+- [Kernel 的执行规则](https://gitlab.rothmary.com/Armillary/Kernel/-/blob/main/README.md#工具派发与结果校验)说明重放请求与回执不匹配时如何处理。
 
 ## 构建与验证
 
@@ -243,6 +338,24 @@ npm test
 npm run build
 ```
 
-[package.json](package.json) 定义语言资源、配置表单、校验器和网页构建步骤。网页静态资源随 Armillarium 发行，源码与前端测试保留在 Client 仓库。跨仓组装见[集成说明](https://github.com/Violaria/Armillary/blob/main/README.md#运行平台与源码组织)。
+[package.json](package.json) 定义语言资源、配置表单、校验器和网页构建步骤。网页静态资源随 Armillarium 发行，源码与前端测试保留在 Client 仓库。跨仓组装见[集成说明](https://gitlab.rothmary.com/Armillary/Armillary/-/blob/main/README.md#运行平台与源码组织)。
 
-这份公开源码快照仅包含筛选后的实现与资料。
+## 历史参考
+
+[原英文工程说明](https://gitlab.rothmary.com/Armillary/Client/-/blob/main/REFERENCE.md)保留早期版本的命令、配置与验收记录。
+
+### 交互环境
+
+移动终端与浏览器共用执行端的独占、观察有效期、动作核对和人工接管机制。浏览器是独立安装的可选 MCP 服务。见[部署和接管](https://gitlab.rothmary.com/Armillary/Client/-/blob/main/docs/interaction.md)。
+
+### 只读观看 Android
+
+在与 Host 同机的 Unix 节点上安装 Python 3.11+、Pillow 10+ 和 adb。以节点账户建立仅自己可访问的目录，在移动连接的状态目录中，从 `armillary/phones.json` 选择对应终端的 `Registration`，运行以下命令。
+
+```sh
+install -d -m 700 "$XDG_RUNTIME_DIR/armillary-screen"
+python3 tools/androidScreen.py --profile "${XDG_STATE_HOME:-$HOME/.local/state}/armillary/phones.json" \
+  --registration "$REGISTRATION" --socket "$XDG_RUNTIME_DIR/armillary-screen/android.sock"
+```
+
+将套接字绝对路径填入 Host 的 `PhoneWatches`。采集器只在有观看请求时核对目标身份并截取画面，每秒最多启动十次采集，最多同时处理两帧。网页点眼睛图标即可观看。在列表或观看窗口点「接管」即可操作。暂停、恢复和状态查询在「⋯」菜单中。

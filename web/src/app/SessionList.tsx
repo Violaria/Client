@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AttentionItem, SessionView } from '@armillary/protocol';
+import type { AttentionItem, Folder, SessionView } from '@armillary/protocol';
 import { supports, type Api } from '../api.ts';
 import { Worktrees } from '../features/worktrees/Worktrees.tsx';
 import { sessionActivity } from '../features/workbench/activity.ts';
@@ -50,15 +50,80 @@ export function SessionList({
       choose={choose}
     />
   );
-  const projects = new Map<string, SessionView[]>();
-  for (const session of sessions)
-    projects.set(session.WorkspaceId, [...(projects.get(session.WorkspaceId) ?? []), session]);
+  // The devices, the Host first, and the workspaces of each: those with Sessions first, newest first.
+  type Device = { folder?: Folder; name?: string; online?: boolean; projects: Map<string, SessionView[]> };
+  const devices = new Map<string, Device>([['', { projects: new Map() }]]);
+  for (const known of app.deviceList)
+    if (known.Membership === 'Active')
+      devices.set(known.Id, { name: known.Name, online: known.Online, projects: new Map() });
+  const entry = (key: string, folder?: Folder) => {
+    const found: Device = devices.get(key) ?? { folder, projects: new Map() };
+    found.folder ??= folder;
+    devices.set(key, found);
+    return found;
+  };
+  for (const session of sessions) {
+    const found = entry(deviceOf(session), session.Folder?.Folder);
+    found.online ??= session.Folder?.Online;
+    found.projects.set(session.WorkspaceId, [...(found.projects.get(session.WorkspaceId) ?? []), session]);
+  }
+  if (!archived) {
+    for (const id of app.workspaces) entry('').projects.set(id, entry('').projects.get(id) ?? []);
+    for (const folder of app.folders) {
+      const found = entry(folder.DeviceId, folder);
+      found.projects.set(folder.Id, found.projects.get(folder.Id) ?? []);
+    }
+  }
+  if (devices.get('')?.projects.size === 0) devices.delete('');
+  const open = sessions.find((session) => session.Id === selected);
+  const [chosen, setChosen] = useState<string>();
+  // The list follows the device of the open Session until another device is chosen.
+  useEffect(() => setChosen(undefined), [open && deviceOf(open)]);
+  const device =
+    (chosen !== undefined && devices.has(chosen) ? chosen : undefined) ??
+    (open ? deviceOf(open) : undefined) ??
+    devices.keys().next().value;
+  const shown = device === undefined ? undefined : devices.get(device);
   // Only the project of the open Session is unfolded.
-  const current = sessions.find((session) => session.Id === selected)?.WorkspaceId;
+  const current = open?.WorkspaceId;
+  const glyph = (key: string, found: Device) => (
+    <Place
+      folder={found.folder}
+      device={found.name}
+      workspace={found.projects.keys().next().value ?? ''}
+      online={found.online}
+      icon={app.deviceIcons.get(key)}
+      t={t}
+      deviceOnly
+    />
+  );
+  /** A new Session works in the unfolded workspace of the device shown, or in its first. */
+  const create = () => {
+    const target =
+      current !== undefined && shown?.projects.has(current) ? current : shown?.projects.keys().next().value;
+    if (target) app.setWorkspace(target);
+    choose('');
+  };
   return (
     <aside className="sidebar" hidden={hidden} id={id}>
       <div className="section-head">
-        <h2>{archived ? t('archivedSessions') : t('sessions')}</h2>
+        {shown ? (
+          <Menu
+            className="device-switch"
+            label={t('deviceSwitch')}
+            content={[...devices].map(([key, entry]) => (
+              <button key={key} aria-current={key === device} onClick={() => setChosen(key)}>
+                {glyph(key, entry)}
+              </button>
+            ))}
+          >
+            {glyph(device!, shown)}
+            <Icon name="expand" />
+          </Menu>
+        ) : (
+          <h2>{t('sessions')}</h2>
+        )}
+        {archived && <span className="sidebar-mode">{t('archivedSessions')}</span>}
         <div className="head-actions">
           {api.holds('Sessions:Write') && (
             <button
@@ -66,7 +131,8 @@ export function SessionList({
               className="icon-button"
               aria-label={t('conversationNew')}
               title={t('conversationNew')}
-              onClick={() => choose('')}
+              disabled={shown?.projects.size === 0}
+              onClick={create}
             >
               <Icon name="write" />
             </button>
@@ -105,20 +171,40 @@ export function SessionList({
       <div className="session-list">
         {app.knownSessions === null ? (
           <Waiting t={t} />
-        ) : sessions.length === 0 ? (
+        ) : !shown ? (
           <Vacant icon="session" label={t('emptySessions')} />
+        ) : shown.projects.size === 0 ? (
+          <Vacant icon="folder" label={t('deviceNoWorkspaces')} />
         ) : (
-          [...projects].map(([project, within]) => (
-            <details key={`${project}:${project === current}`} className="session-project" open={project === current}>
-              <summary title={place(within[0]!)}>
-                <Place
-                  folder={within[0]!.Folder?.Folder}
-                  workspace={project}
-                  online={within[0]!.Folder?.Online}
-                  icon={app.deviceIcons.get(within[0]!.Folder?.Folder.DeviceId ?? '')}
-                  t={t}
-                />
+          [...(shown?.projects ?? [])].map(([project, within]) => (
+            <details
+              key={`${project}:${project === current}`}
+              className="session-project"
+              open={within.length > 0 && (project === current || shown?.projects.size === 1)}
+            >
+              <summary title={within[0] ? place(within[0]) : project}>
+                <Icon name="folder" />
+                <code className="project-path">
+                  {app.folders.find((folder) => folder.Id === project)?.Path ??
+                    within[0]?.Folder?.Folder.Path ??
+                    project}
+                </code>
                 <span className="session-count">{within.length}</span>
+                {api.holds('Sessions:Write') && (
+                  <button
+                    type="button"
+                    className="icon-button project-new"
+                    aria-label={t('conversationNew')}
+                    title={t('conversationNew')}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      app.setWorkspace(project);
+                      choose('');
+                    }}
+                  >
+                    <Icon name="write" />
+                  </button>
+                )}
               </summary>
               {within.map(row)}
             </details>
@@ -132,6 +218,11 @@ export function SessionList({
       )}
     </aside>
   );
+}
+
+/** The device a Session works on; Sessions of the Host share one key. */
+function deviceOf(session: SessionView) {
+  return session.Folder?.Folder.DeviceId ?? '';
 }
 
 function WorktreeDialog({
