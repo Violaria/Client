@@ -156,7 +156,9 @@ export function replacementName(
   taken: Set<string>,
   complete: boolean,
 ): string {
-  if (complete && source.Id !== suggestedName(source.model, new Set())) return source.Id;
+  // A name written by hand stays; a name spelled from the old model follows the new one.
+  const spelling = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (complete && spelling(source.Id) !== spelling(suggestedName(source.model, new Set()))) return source.Id;
   return suggestedName(model, taken);
 }
 

@@ -38,6 +38,7 @@ impl App {
         self.Dialog = Dialog::NewRecipe;
         self.Selected = 0;
         self.CreationRecipes.clear();
+        self.CreationFaces.clear();
         self.CreationWorkspaces.clear();
         self.CreationEpoch = self.CreationEpoch.wrapping_add(1);
         let Epoch = self.CreationEpoch;
@@ -342,9 +343,18 @@ async fn CreationCatalog(Client: &ClientPort) -> Result<Value> {
                 })))
                 .await?,
         )?;
-        Recipes.extend(Page.Items.into_iter().map(|Entry| RecipeSelection {
-            Id: Entry.Recipe.Id,
-            Revision: (!Named).then_some(Entry.Recipe.Revision),
+        Recipes.extend(Page.Items.into_iter().map(|Entry| {
+            let Display = Entry.Display.as_ref();
+            (
+                RecipeSelection {
+                    Id: Entry.Recipe.Id,
+                    Revision: (!Named).then_some(Entry.Recipe.Revision),
+                },
+                super::RecipeFace {
+                    Color: Display.and_then(|Display| Display.Color.clone()),
+                    Description: Display.and_then(|Display| Display.Description.clone()),
+                },
+            )
         }));
         let Some(Next) = Page.Next else {
             break;

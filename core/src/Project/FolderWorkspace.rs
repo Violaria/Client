@@ -58,10 +58,22 @@ pub fn Fault(Code: &str, Message: impl Into<String>) -> DeviceFault {
     }
 }
 /// The instructions and skills of a folder; `config` holds the operator's own skills.
-pub fn Context(Path: &Path, Config: &Path) -> io::Result<FolderContext> {
+pub fn Context(
+    Path: &Path,
+    Config: &Path,
+    Request: Option<&ArmillaryProtocol::ProjectFileRequest>,
+) -> io::Result<FolderContext> {
     let mut Project = crate::Project::Project::Open(Path)?;
     Project.LoadSkills(Config);
-    let Instructions = Project.Instructions().trim().to_owned();
+    let Instructions = match Request {
+        Some(Request) => Project.Instructions(&Request.Names, Request.Ancestors == Some(true)),
+        None => Project.Instructions(
+            &crate::Project::Prompts::DefaultInstructions.map(String::from),
+            true,
+        ),
+    }
+    .trim()
+    .to_owned();
     let Skills = Project.Library.Definitions();
     Ok(FolderContext {
         // The Host keeps 256 Ki characters.

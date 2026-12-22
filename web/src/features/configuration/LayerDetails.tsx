@@ -6,6 +6,7 @@ import { Fact, Group } from '../inspector/parts.tsx';
 import { at, object } from './editor.ts';
 import type { Context } from './Fields.tsx';
 import { newest } from './schema.ts';
+import { promptSource } from '../agents/frozenComposition.ts';
 import { destinations, reach, sources, exclusions } from './layers.ts';
 
 function level(t: Translate, name: string) {
@@ -50,7 +51,7 @@ export function FrozenLayers({ settings, t }: { settings: SettingsSnapshot; t: T
         </Fact>
       ))}
       {settings.Instructions.map(({ Level, Prompt }, i) => (
-        <Fact key={i} label={t('layerInstructions') + ' · ' + Prompt.Reference.Id}>
+        <Fact key={i} label={t('layerInstructions') + ' · ' + promptSource(Prompt)}>
           {level(t, Level)}
         </Fact>
       ))}

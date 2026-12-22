@@ -8,6 +8,8 @@ export interface SidebarItem {
   label: string;
   /** A short mark after the label, such as an instance's driver. */
   badge?: string;
+  /** A picture before the label, such as a Recipe's avatar. */
+  lead?: ReactNode;
   current: boolean;
   select: () => void;
 }
@@ -22,6 +24,7 @@ export interface SidebarGroup {
   key: string;
   label: string;
   badge?: string;
+  lead?: ReactNode;
   items: SidebarItem[];
   add?: SidebarAdd;
 }
@@ -57,9 +60,10 @@ function IconButton({ path, label, disabled, select }: SidebarAdd & { path: stri
     </button>
   );
 }
-function Label({ label, badge }: { label: string; badge?: string }) {
+function Label({ label, badge, lead }: { label: string; badge?: string; lead?: ReactNode }) {
   return (
     <>
+      {lead}
       <span className="side-index-label">{label}</span>
       {badge && <span className="side-index-badge">{badge}</span>}
     </>

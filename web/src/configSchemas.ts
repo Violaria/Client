@@ -842,6 +842,20 @@ export const configDefinitions: Record<string, unknown> = {
       },
       "Without": {
         "$ref": "#/$defs/SettingsExclusions"
+      },
+      "Display": {
+        "$ref": "#/$defs/RecipeDisplay"
+      },
+      "ProjectFiles": {
+        "description": "The project files the settings levels choose, set by the Host when a Session's configuration is frozen: false turns them off, an object names the files and whether ancestors are read.",
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "$ref": "#/$defs/ProjectFileRequest"
+          }
+        ]
       }
     },
     "required": [
@@ -880,6 +894,14 @@ export const configDefinitions: Record<string, unknown> = {
       },
       "Reference": {
         "$ref": "#/$defs/PromptRef"
+      },
+      "Parts": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 16,
+        "items": {
+          "$ref": "#/$defs/PromptPart"
+        }
       }
     },
     "required": [
@@ -907,6 +929,27 @@ export const configDefinitions: Record<string, unknown> = {
             ]
           }
         }
+      },
+      {
+        "if": {
+          "properties": {
+            "Mode": {
+              "const": "Compose"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "Parts"
+          ]
+        },
+        "else": {
+          "not": {
+            "required": [
+              "Parts"
+            ]
+          }
+        }
       }
     ]
   },
@@ -914,8 +957,74 @@ export const configDefinitions: Record<string, unknown> = {
     "type": "string",
     "enum": [
       "None",
-      "Reference"
+      "Reference",
+      "Compose"
     ]
+  },
+  "PromptPart": {
+    "type": "object",
+    "properties": {
+      "Prompt": {
+        "$ref": "#/$defs/PromptRef"
+      },
+      "Document": {
+        "$ref": "#/$defs/PromptDocumentRef"
+      }
+    },
+    "required": [],
+    "additionalProperties": false,
+    "oneOf": [
+      {
+        "required": [
+          "Prompt"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "Document"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "required": [
+          "Document"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "Prompt"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "PromptDocumentRef": {
+    "type": "object",
+    "description": "A file of a knowledge base that can read files. Naming the base binds nothing to the Recipe.",
+    "properties": {
+      "Base": {
+        "$ref": "#/$defs/ConfigRef",
+        "description": "A CapabilityBindings configuration of Text.Retrieve."
+      },
+      "Path": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024,
+        "pattern": "^[^/\\\\\\x00-\\x1f][^\\\\\\x00-\\x1f]*$",
+        "description": "Relative, separated by /, without . or .. segments."
+      }
+    },
+    "required": [
+      "Base",
+      "Path"
+    ],
+    "additionalProperties": false
   },
   "PermissionPolicy": {
     "type": "object",
@@ -1183,6 +1292,9 @@ export const configDefinitions: Record<string, unknown> = {
       },
       "Knowledge": {
         "$ref": "#/$defs/KnowledgeRecallPolicy"
+      },
+      "Reflection": {
+        "$ref": "#/$defs/MemoryReflectionPolicy"
       }
     },
     "required": [
@@ -1471,6 +1583,44 @@ export const configDefinitions: Record<string, unknown> = {
     ],
     "additionalProperties": false
   },
+  "MemoryReflectionPolicy": {
+    "type": "object",
+    "description": "After a Run that shows one of Signals, the Host runs Recipe once on a digest of that Run to keep what it teaches in memory.",
+    "properties": {
+      "Recipe": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160,
+        "description": "The Recipe that reflects, by name."
+      },
+      "Signals": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/MemoryReflectionSignal"
+        },
+        "minItems": 1,
+        "maxItems": 7,
+        "uniqueItems": true
+      }
+    },
+    "required": [
+      "Recipe",
+      "Signals"
+    ],
+    "additionalProperties": false
+  },
+  "MemoryReflectionSignal": {
+    "type": "string",
+    "enum": [
+      "ToolFailed",
+      "ApprovalDenied",
+      "OutcomeUnknown",
+      "Reconciled",
+      "RunFailed",
+      "RunInterrupted",
+      "RunCompleted"
+    ]
+  },
   "GatewayModelRouteBinding": {
     "type": "object",
     "additionalProperties": false,
@@ -1728,6 +1878,79 @@ export const configDefinitions: Record<string, unknown> = {
     },
     "additionalProperties": false,
     "required": []
+  },
+  "RecipeDisplay": {
+    "type": "object",
+    "description": "How clients present a Recipe.",
+    "properties": {
+      "Description": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 280
+      },
+      "Color": {
+        "type": "string",
+        "pattern": "^#[0-9A-Fa-f]{6}$"
+      },
+      "Avatar": {
+        "$ref": "#/$defs/RecipeAvatar"
+      }
+    },
+    "additionalProperties": false,
+    "required": []
+  },
+  "RecipeAvatar": {
+    "type": "object",
+    "description": "An image of at most 64 KiB, checked against its media type by its bytes.",
+    "properties": {
+      "MediaType": {
+        "type": "string",
+        "enum": [
+          "image/png",
+          "image/webp",
+          "image/jpeg"
+        ]
+      },
+      "Data": {
+        "type": "string",
+        "minLength": 4,
+        "maxLength": 87384,
+        "contentEncoding": "base64",
+        "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+      }
+    },
+    "required": [
+      "MediaType",
+      "Data"
+    ],
+    "additionalProperties": false
+  },
+  "ProjectFileRequest": {
+    "type": "object",
+    "description": "Which instruction files a workspace supplies.",
+    "properties": {
+      "Names": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 8,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[^/\\\\\\x00-\\x1f\\x7f]+$"
+        },
+        "description": "File names read in this order."
+      },
+      "Ancestors": {
+        "type": "boolean",
+        "description": "Read the names in the ancestor folders too, outermost first, up to the nearest repository root, or else up to and excluding the user's home folder and the filesystem root."
+      }
+    },
+    "required": [
+      "Names"
+    ],
+    "additionalProperties": false
   },
   "WorkflowDefinition": {
     "type": "object",
@@ -3294,6 +3517,9 @@ export const configDefinitions: Record<string, unknown> = {
       },
       "Without": {
         "$ref": "#/$defs/SettingsExclusions"
+      },
+      "Display": {
+        "$ref": "#/$defs/RecipeDisplay"
       }
     },
     "required": [
@@ -3465,7 +3691,15 @@ export const configDefinitions: Record<string, unknown> = {
         "$ref": "#/$defs/SettingsPermissions"
       },
       "ProjectFiles": {
-        "type": "boolean"
+        "description": "false turns project files off, true reads the default names, an object chooses names and ancestors.",
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "$ref": "#/$defs/ProjectFileRequest"
+          }
+        ]
       }
     },
     "additionalProperties": false,

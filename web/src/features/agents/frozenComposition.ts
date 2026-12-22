@@ -31,6 +31,14 @@ export function frozenVersion(reference: Frozen): string {
   return reference.Revision === undefined ? reference.Id : `${reference.Id}@${reference.Revision}`;
 }
 
+/** Where a frozen prompt comes from: the Prompt it references, or its parts in order. */
+export function promptSource(prompt: PromptSnapshot): string {
+  if (prompt.Reference) return frozenVersion(prompt.Reference);
+  return (prompt.Parts ?? [])
+    .map((part) => (part.Prompt ? frozenVersion(part.Prompt) : (part.Document?.Path ?? '')))
+    .join(' + ');
+}
+
 /** A reference of a snapshot's configurations with the revision the snapshot recorded for it. */
 export function frozen(snapshot: SessionSnapshot, kind: string, reference: ConfigRef): Frozen {
   return { Id: reference.Id, Revision: snapshot.ConfigurationRevisions?.[kind]?.[reference.Id] };

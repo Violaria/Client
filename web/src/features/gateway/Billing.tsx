@@ -24,7 +24,8 @@ import { driverName } from '../configuration/instanceName.ts';
 import './priceBook.css';
 export type Props = { api: Api; t: Translate; report: (e: unknown) => void };
 
-export function useCoverage(api: Api, id: string, driver: string | undefined) {
+/** Whether a model of the instance has input and output prices; read again when `round` changes, as after a model change. */
+export function useCoverage(api: Api, id: string, driver: string | undefined, round?: unknown) {
   const [status, set] = useState<((model: string) => boolean) | undefined>();
   useEffect(() => {
     let live = true;
@@ -51,7 +52,7 @@ export function useCoverage(api: Api, id: string, driver: string | undefined) {
     return () => {
       live = false;
     };
-  }, [api, id, driver]);
+  }, [api, id, driver, round]);
   return status;
 }
 

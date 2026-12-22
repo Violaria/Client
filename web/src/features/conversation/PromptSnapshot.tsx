@@ -2,13 +2,14 @@ import { Icon } from '../../app/Menu.tsx';
 import { Select } from '../../app/Select.tsx';
 import { Fold } from '../inspector/parts.tsx';
 import { useEffect, useState } from 'react';
-import type { PromptDefinition, PromptSnapshot } from '@armillary/protocol';
+import type { PromptDefinition, PromptSnapshot, PromptVersionRef } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { displayPrompt, promptDiff } from './promptDiff.ts';
 import type { PromptLine } from './promptDiff.ts';
 import { readPrompt } from './snapshotClient.ts';
 import { Waiting } from '../../app/Placeholder.tsx';
+import { frozenVersion, promptSource } from '../agents/frozenComposition.ts';
 
 type Props = { api: Api; t: Translate; report: (error: unknown) => void };
 type Comparison = { before: string; after: string; lines: PromptLine[] | null };
@@ -43,7 +44,7 @@ function ComparisonView({ value, t }: { value: Comparison; t: Translate }) {
   );
 }
 
-export function PromptComparison({ api, report, reference, t }: Props & { reference: PromptSnapshot['Reference'] }) {
+export function PromptComparison({ api, report, reference, t }: Props & { reference: PromptVersionRef }) {
   const [revision, setRevision] = useState(String(reference.Revision));
   const [requested, setRequested] = useState<number>();
   const [pair, setPair] = useState<[PromptDefinition, PromptDefinition]>();
@@ -141,25 +142,50 @@ export function PromptComparison({ api, report, reference, t }: Props & { refere
 }
 
 export function FrozenPrompt({ api, t, report, purpose, prompt }: Props & { purpose: string; prompt: PromptSnapshot }) {
-  const { Reference: reference } = prompt;
+  const { Reference: reference, Parts: parts } = prompt;
+  const compare = (reference: PromptVersionRef) =>
+    api.holds('Configuration:Read') && (
+      <Fold label={t('promptCompare')}>
+        <PromptComparison key={JSON.stringify(reference)} api={api} t={t} report={report} reference={reference} />
+      </Fold>
+    );
   return (
     <details className="frozen-prompt" name="frozen-prompt">
       <summary>
         <span className="info-text">
           <span className="info-title">{purpose}</span>
-          <small>
-            {reference.Id}@{reference.Revision}
-          </small>
+          <small>{promptSource(prompt)}</small>
         </span>
-        {reference.Language && <span className="tag">{reference.Language}</span>}
+        {reference?.Language && <span className="tag">{reference.Language}</span>}
+        {parts && <span className="tag">{t('promptComposed')}</span>}
         <Icon name="next" />
       </summary>
-      <pre>{displayPrompt(prompt.Content)}</pre>
-      {api.holds('Configuration:Read') && (
-        <Fold label={t('promptCompare')}>
-          <PromptComparison key={JSON.stringify(reference)} api={api} t={t} report={report} reference={reference} />
-        </Fold>
+      {parts && (
+        <ol className="prompt-parts">
+          {parts.map((part, index) =>
+            part.Prompt ? (
+              <li key={index}>
+                <Icon name="text" />
+                <code>{frozenVersion(part.Prompt)}</code>
+                {part.Prompt.Language && <span className="tag">{part.Prompt.Language}</span>}
+                {compare(part.Prompt)}
+              </li>
+            ) : (
+              part.Document && (
+                <li key={index}>
+                  <Icon name="memory" />
+                  <code>
+                    {part.Document.Base.Id} · {part.Document.Path}
+                  </code>
+                  <small title={part.Document.Sha256}>{part.Document.Sha256.slice(0, 12)}</small>
+                </li>
+              )
+            ),
+          )}
+        </ol>
       )}
+      <pre>{displayPrompt(prompt.Content)}</pre>
+      {reference && compare(reference)}
     </details>
   );
 }

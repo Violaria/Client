@@ -114,6 +114,7 @@ export function MessageView({
   inspect,
   expanded = false,
   speaker,
+  face,
   calls,
   continued = false,
   bare = false,
@@ -130,6 +131,8 @@ export function MessageView({
   expanded?: boolean;
   /** Who wrote an assistant message: the recipe of the session. */
   speaker?: string;
+  /** The speaker's avatar. */
+  face?: ReactNode;
   /** Pairs each call with its result; without it calls and results show on separate rows. */
   calls?: ToolResults;
   /** The message goes on with the turn above it. */
@@ -160,7 +163,12 @@ export function MessageView({
     message.Role === 'User' ? t('roleUser') : message.Role === 'Tool' ? t('roleTool') : (speaker ?? t('roleAssistant'));
   return (
     <article className={`message ${message.Role.toLowerCase()}${continued ? ' continued' : ''}`}>
-      {visible.length > 0 && !continued && <h3>{heading}</h3>}
+      {visible.length > 0 && !continued && (
+        <h3>
+          {message.Role === 'Assistant' && face}
+          {heading}
+        </h3>
+      )}
       {message.Source && <p className="muted">{sourceLabel(message.Source, t)}</p>}
       {message.Skill && (
         <details>

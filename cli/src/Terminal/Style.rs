@@ -36,6 +36,12 @@ pub(super) fn Style(Role: Role) -> Style {
         Role::Good => Plain.fg(Palette.Good),
         Role::Warn => Plain.fg(Palette.Warn),
         Role::Bad => Plain.fg(Palette.Bad),
+        Role::Colour(Rgb) => Plain.fg(match crate::Present::Depth::Current() {
+            crate::Present::Depth::Full => ratatui::style::Color::Rgb(Rgb[0], Rgb[1], Rgb[2]),
+            crate::Present::Depth::Indexed => {
+                ratatui::style::Color::Indexed(crate::Present::CubeEntry(Rgb))
+            }
+        }),
     }
 }
 /// A row as a styled line; control characters that reached it are replaced.

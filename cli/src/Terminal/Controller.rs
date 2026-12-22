@@ -25,6 +25,12 @@ mod Tasks;
 mod TerminalJob;
 use TerminalJob::TerminalReply;
 mod Workbench;
+/// How the picker shows a Recipe.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct RecipeFace {
+    pub Color: Option<String>,
+    pub Description: Option<String>,
+}
 use super::{
     Editor::Editor,
     IoError,
@@ -290,6 +296,7 @@ pub(crate) struct App {
     pub MenuSelection: Option<usize>,
     pub HideSuggestions: bool,
     pub CreationRecipes: Vec<RecipeSelection>,
+    pub CreationFaces: Vec<RecipeFace>,
     pub CreationWorkspaces: Vec<String>,
     pub DraftObjects: Vec<VersionRef>,
     pub DraftKind: Option<usize>,
@@ -482,6 +489,7 @@ impl App {
             MenuSelection: None,
             HideSuggestions: false,
             CreationRecipes: Vec::new(),
+            CreationFaces: Vec::new(),
             CreationWorkspaces: Vec::new(),
             DraftObjects: Vec::new(),
             DraftKind: None,
@@ -798,8 +806,9 @@ impl App {
             }
             Request::CreationCatalog(Epoch) => {
                 if Epoch == self.CreationEpoch && matches!(self.Dialog, Dialog::NewRecipe) {
-                    let (Recipes, Workspaces) = crate::Wire::Decode(&Result?)?;
-                    self.CreationRecipes = Recipes;
+                    let (Recipes, Workspaces): (Vec<(RecipeSelection, RecipeFace)>, _) =
+                        crate::Wire::Decode(&Result?)?;
+                    (self.CreationRecipes, self.CreationFaces) = Recipes.into_iter().unzip();
                     self.CreationWorkspaces = Workspaces;
                 }
             }

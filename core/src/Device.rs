@@ -1216,8 +1216,9 @@ impl Worker {
         }
         if Request.Kind == DeviceCallKind::Describe {
             let Config = self.Config.clone();
+            let Project = Request.Project.clone();
             let Described = tokio::task::spawn_blocking(move || {
-                FolderWorkspace::Context(Path::new(&Path), &Config)
+                FolderWorkspace::Context(Path::new(&Path), &Config, Project.as_ref())
             });
             return match Described.await {
                 Ok(Ok(Context)) => DeviceReply {
@@ -1521,6 +1522,7 @@ mod Tests {
         assert_eq!(std::fs::read_to_string(&FileName).unwrap(), "Approved");
         std::fs::write(&FileName, "later change").unwrap();
         let Recall = |Id: &str| DeviceCall {
+            Project: None,
             Id: Id.into(),
             Kind: DeviceCallKind::Recall,
             Path: None,

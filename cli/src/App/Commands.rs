@@ -291,6 +291,7 @@ pub enum CatalogOperation {
     ConfigList,
     ConfigGet,
     ConfigPublish,
+    ConfigDelete,
     ConfigPublication,
     SkillList,
     CapabilityList,
@@ -1798,6 +1799,13 @@ pub const Commands: &[CommandSpec] = &[
         || M::ConfigPublish,
         &[Kind, File],
         Operation::Catalog(CatalogOperation::ConfigPublish),
+    ),
+    Command(
+        "Config",
+        "Delete",
+        || M::ConfigDeleteCommand,
+        &[Kind, Identifier],
+        Operation::Catalog(CatalogOperation::ConfigDelete),
     ),
     Command(
         "Driver",

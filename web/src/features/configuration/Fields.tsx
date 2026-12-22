@@ -226,22 +226,6 @@ const gatewayLabels = {
   Consumer: 'gatewayFieldConsumer',
   Route: 'gatewayFieldRoute',
 } as const;
-/** The prompts a recipe can supply, each read by one part of the Host. */
-const PROMPT_SLOTS = {
-  System: 'recipeFieldSystem',
-  Compact: 'recipeFieldCompact',
-  CompactChunk: 'recipeFieldCompactChunk',
-  Memory: 'recipePromptMemory',
-  SourceMemory: 'recipePromptSourceMemory',
-} as const;
-/** The part of a path inside one recipe: the path itself, or what follows a family's root or one of its branches. */
-function recipeLocal(kind: Kind | undefined, path: Path): Path | undefined {
-  if (kind === 'Recipes') return path;
-  if (kind !== 'RecipeFamilies') return undefined;
-  if (path[0] === 'Root') return path.slice(1);
-  if (path[0] === 'Branches' && path.length > 1) return path.slice(2);
-  return undefined;
-}
 /** The alias a recipe gives a capability binding: its name with a lower-case first letter. */
 const capabilityAlias = (id: string) => {
   const name = id.replace(/[^A-Za-z0-9_-]/g, '-').replace(/^[^A-Za-z]+/, '');
@@ -256,6 +240,9 @@ function freeAlias(id: string, taken: Data) {
 }
 const recipeLabels = {
   Agents: 'agents',
+  Reflection: 'recipeFieldReflection',
+  Recipe: 'recipeFieldReflectionRecipe',
+  Signals: 'recipeFieldSignals',
   Prompts: 'recipeFieldPrompts',
   CapabilityBindings: 'recipeFieldCapabilities',
   Routes: 'recipeFieldSelectableRoutes',
@@ -338,6 +325,13 @@ const recipeValues = {
   Omit: 'recipeValueOmit',
   Full: 'recipeValueFull',
   Window: 'recipeValueWindow',
+  ToolFailed: 'recipeValueToolFailed',
+  ApprovalDenied: 'recipeValueApprovalDenied',
+  OutcomeUnknown: 'recipeValueOutcomeUnknown',
+  Reconciled: 'recipeValueReconciled',
+  RunFailed: 'recipeValueRunFailed',
+  RunInterrupted: 'recipeValueRunInterrupted',
+  RunCompleted: 'recipeValueRunCompleted',
 } as const;
 export function fieldLabel(key: string, t: Translate, kind?: Kind | 'gateway'): string {
   if (kind === 'RecipeFamilies') {
@@ -400,8 +394,30 @@ interface Resolved {
 /** Longest key the page accepts for a new map entry. */
 const KEY_LENGTH = 128;
 
+/** Marks a field a branch sets itself; choosing it restores the inherited value. */
+export function OverrideMark({ context, path }: { context: Context; path: Path }) {
+  const { override, t } = context;
+  if (!override?.at(path)) return null;
+  return (
+    <button
+      type="button"
+      className="override-mark"
+      title={t('recipeInherit')}
+      onClick={(event) => {
+        event.preventDefault();
+        override.inherit(path);
+      }}
+    >
+      {t('recipeOverridden')}
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M4 6h6a3 3 0 0 1 0 6H7M4 6l2.5-2.5M4 6l2.5 2.5" />
+      </svg>
+    </button>
+  );
+}
+
 /** A list of short names edited as removable tags; Enter adds the typed name. */
-function StringList({
+export function StringList({
   context,
   path,
   label,
@@ -771,6 +787,29 @@ function ShapeFields({
         }
       />
     );
+  // A set of named values is switched on and off as chips.
+  const named = object(itemSchema) && Array.isArray(itemSchema.enum) ? (itemSchema.enum as unknown[]) : undefined;
+  if (
+    type === 'array' &&
+    Array.isArray(value) &&
+    descriptor.uniqueItems === true &&
+    named?.every((item) => typeof item === 'string')
+  )
+    return (
+      <StringList
+        context={context}
+        path={path}
+        label={label}
+        value={value as string[]}
+        choices={(named as string[]).map((item) => ({
+          value: item,
+          label:
+            (context.kind === 'Recipes' || context.kind === 'RecipeFamilies') && Object.hasOwn(recipeValues, item)
+              ? t(recipeValues[item as keyof typeof recipeValues])
+              : item,
+        }))}
+      />
+    );
   if (type === 'array' && Array.isArray(value))
     return (
       <fieldset className="config-group" data-field={path.join('/')} data-depth={Math.min(depth, 2)}>
@@ -817,7 +856,9 @@ function ShapeFields({
             <option key={i} value={JSON.stringify(v)}>
               {path.at(-1) === 'Calendar' && v === 'Month'
                 ? t('gatewayMonth')
-                : context.kind === 'Recipes' && typeof v === 'string' && Object.hasOwn(recipeValues, v)
+                : (context.kind === 'Recipes' || context.kind === 'RecipeFamilies') &&
+                    typeof v === 'string' &&
+                    Object.hasOwn(recipeValues, v)
                   ? t(recipeValues[v as keyof typeof recipeValues])
                   : String(v)}
             </option>
@@ -832,6 +873,37 @@ function ShapeFields({
         {label}
       </label>
     );
+  if (
+    type === 'string' &&
+    typeof value === 'string' &&
+    path.at(-2) === 'Reflection' &&
+    path.at(-1) === 'Recipe' &&
+    (context.kind === 'Recipes' || context.kind === 'RecipeFamilies')
+  ) {
+    const { Recipes = [], RecipeFamilies = [] } = context.catalog.configs;
+    const recipes = [
+      ...new Set([
+        ...RecipeFamilies.flatMap((family) => [
+          String(family.Id),
+          ...(object(family.Branches) ? Object.keys(family.Branches).map((branch) => `${family.Id}@${branch}`) : []),
+        ]),
+        ...Recipes.map((recipe) => String(recipe.Id)),
+      ]),
+    ].sort();
+    return (
+      <label className="config-field" data-field={path.join('/')}>
+        {label}
+        <Select value={value} aria-invalid={invalid} onChange={(event) => context.set(path, event.target.value)}>
+          {!recipes.includes(value) && <option value={value}>{value}</option>}
+          {recipes.map((recipe) => (
+            <option key={recipe} value={recipe}>
+              {recipe}
+            </option>
+          ))}
+        </Select>
+      </label>
+    );
+  }
   if (type === 'string' && typeof value === 'string')
     return (
       <label className="config-field" data-field={path.join('/')}>
@@ -1114,49 +1186,18 @@ export function Fields({
     ) : (
       labelOf(String(last ?? ''), t, context.kind)
     );
-  const override = typeof last !== 'number' && path.length > 0 && context.override?.at(path) ? context.override : null;
-  const label: ReactNode = override ? (
-    <span className="field-name">
-      {name}
-      <button
-        type="button"
-        className="override-mark"
-        title={t('recipeInherit')}
-        onClick={(event) => {
-          event.preventDefault();
-          override.inherit(path);
-        }}
-      >
-        {t('recipeOverridden')}
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M4 6h6a3 3 0 0 1 0 6H7M4 6l2.5-2.5M4 6l2.5 2.5" />
-        </svg>
-      </button>
-    </span>
-  ) : (
-    name
-  );
+  const label: ReactNode =
+    typeof last !== 'number' && path.length > 0 && context.override?.at(path) ? (
+      <span className="field-name">
+        {name}
+        <OverrideMark context={context} path={path} />
+      </span>
+    ) : (
+      name
+    );
   const invalid = context.errors.some((error) => equal(error, path));
   const ref = reference(context.kind, path);
   const driver = context.kind === 'Instances' && path.length === 1 && path[0] === 'Driver';
-  const local = recipeLocal(context.kind, path);
-  if (local?.length === 1 && local[0] === 'Prompts') {
-    const current = object(value) ? value : {};
-    const slots = [
-      ...Object.keys(PROMPT_SLOTS),
-      ...Object.keys(current).filter((k) => !Object.hasOwn(PROMPT_SLOTS, k)),
-    ];
-    return (
-      <fieldset className="config-group" data-field="prompts" data-depth={Math.min(depth, 2)}>
-        <legend>{label}</legend>
-        <div className="prompt-slots">
-          {slots.map((slot) => (
-            <Fields key={slot} context={context} path={[...path, slot]} schema={{}} root={root} depth={depth + 1} />
-          ))}
-        </div>
-      </fieldset>
-    );
-  }
   if (context.kind === 'Recipes' && path.length === 1 && path[0] === 'CapabilityBindings') {
     const current = object(value) ? value : {};
     const bindings = newest(context.catalog.configs.CapabilityBindings ?? []);
@@ -1209,19 +1250,14 @@ export function Fields({
       </div>
     );
   }
-  if (
-    (local?.length === 2 && local[0] === 'Prompts') ||
-    (context.kind === 'Agents' && path.length === 1 && ['Prompt', 'SourceMemoryPrompt'].includes(String(last)))
-  ) {
+  if (context.kind === 'Agents' && path.length === 1 && ['Prompt', 'SourceMemoryPrompt'].includes(String(last))) {
     const options = newest(context.catalog.configs.Prompts);
-    const slot = PROMPT_SLOTS[local?.[1] as keyof typeof PROMPT_SLOTS];
-    const title = slot ? t(slot) : label;
     const none = object(value) && value.Mode === 'None' && Object.keys(value).length === 1;
     const chosen = object(value) && value.Mode === 'Reference' && object(value.Reference) ? value.Reference : undefined;
     return (
       <div className="config-field" data-field={path.join('/')}>
         <label>
-          {title}
+          {label}
           <Select
             value={none ? 'none' : chosen ? String(chosen.Id) : ''}
             aria-invalid={invalid}

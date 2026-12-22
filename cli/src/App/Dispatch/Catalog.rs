@@ -42,6 +42,9 @@ pub(super) async fn Execute(
             )
             .await?
         }
+        CatalogOperation::ConfigDelete => {
+            Configuration::Delete(Client, &Kind(Invocation)?, Invocation.Text("Id")?).await?
+        }
         CatalogOperation::ConfigPublication if Invocation.Command.Verb == "Pending" => {
             Configuration::Pending(Invocation.SubmissionScope)?
         }

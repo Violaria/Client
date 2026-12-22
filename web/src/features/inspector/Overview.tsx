@@ -6,7 +6,7 @@ import type { Api } from '../../api.ts';
 import { supports } from '../../api.ts';
 import { formatDate, type Translate } from '../../l10n.ts';
 import type { Snapshot } from '../../protocol.ts';
-import { frozenVersion } from '../agents/frozenComposition.ts';
+import { frozenVersion, promptSource } from '../agents/frozenComposition.ts';
 import { CompositionGraph } from '../agents/CompositionGraph.tsx';
 import { instanceText } from '../configuration/instanceName.ts';
 import { Controls, frozenPrompts } from '../conversation/ConfigurationSnapshot.tsx';
@@ -229,7 +229,7 @@ export function FrozenPage({
       <div className="frozen-prompts">
         {frozenPrompts(config).map(([purpose, prompt]) => (
           <FrozenPrompt
-            key={`${purpose}/${frozenVersion(prompt.Reference)}/${prompt.Sha256}`}
+            key={`${purpose}/${promptSource(prompt)}/${prompt.Sha256}`}
             api={api}
             purpose={purpose}
             prompt={prompt}

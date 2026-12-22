@@ -399,6 +399,16 @@ export class Api {
     return reference;
   }
 
+  /** The avatar image of a Recipe. */
+  async recipeAvatar(recipe: string): Promise<Blob> {
+    const response = await fetch(route('GetRecipeAvatar', { Recipe: recipe }).path, {
+      headers: { [ProtocolHeader]: CurrentProtocolVersion },
+      credentials: 'same-origin',
+    });
+    if (!response.ok) throw responseFailure(await response.json(), response.status);
+    return response.blob();
+  }
+
   async artifact(session: string, ref: ArtifactRef): Promise<Blob> {
     validate('ArtifactRef', ref);
     if (!ownedBySession(ref, session) || BigInt(ref.Size) > BigInt(ProtocolLimits.ArtifactBytes)) {

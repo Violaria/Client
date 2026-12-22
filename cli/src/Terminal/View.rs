@@ -638,18 +638,27 @@ fn ChoiceDialog(App: &App, Limit: usize) -> (String, String, Result<Body>) {
         ),
     };
     let mut Body = Body::default();
+    let Faces = matches!(App.Dialog, Dialog::NewRecipe).then_some(&App.CreationFaces);
     for (I, Option) in Choices.iter().enumerate() {
-        Body.Rows.Row(Present::Cut(
-            &[
-                Plain(if I == Selected {
-                    SelectedMark
-                } else {
-                    Unselected
-                }),
-                Shown(Option, Role::Plain),
-            ],
-            Limit,
-        ));
+        let mut Row = vec![Plain(if I == Selected {
+            SelectedMark
+        } else {
+            Unselected
+        })];
+        let Face = Faces.and_then(|Faces| Faces.get(I));
+        if let Some(Face) = Face {
+            let Mark = Face
+                .Color
+                .as_deref()
+                .and_then(Present::HexColour)
+                .map_or(Role::Dim, Role::Colour);
+            Row.push(Span("● ", Mark));
+        }
+        Row.push(Shown(Option, Role::Plain));
+        if let Some(Description) = Face.and_then(|Face| Face.Description.as_deref()) {
+            Row.push(Span(format!("  {Description}"), Role::Dim));
+        }
+        Body.Rows.Row(Present::Cut(&Row, Limit));
     }
     if Choices.is_empty() {
         Body.Rows.Row(vec![Dim(if App.Busy() {

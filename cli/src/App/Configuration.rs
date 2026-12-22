@@ -218,6 +218,34 @@ pub fn NamedInstance<'a>(Instances: &'a [Value], Argument: &str) -> Result<&'a V
         }
     }
 }
+/// Deletes a configuration at the revision read just before.
+pub async fn Delete(Port: &ClientPort, Kind: &str, Id: &str) -> Result<Value> {
+    if GatewayKind(Kind) {
+        return Err(Failure::New(
+            "Argument.Kind",
+            "Gateway configurations are deleted with the gateway command",
+        ));
+    }
+    let Current = Get(Port, Kind, Id, None).await?;
+    let Expected = Current["Revision"]
+        .as_u64()
+        .ok_or_else(|| Failure::New("Protocol.Invalid", "Configuration requires a revision"))?;
+    // An instance is named by its display name and deleted by its ID.
+    let Id = Current["Id"]
+        .as_str()
+        .ok_or_else(|| Failure::New("Protocol.Invalid", "Configuration requires an ID"))?;
+    let Deletion = Port
+        .Request(Command::Config(ConfigCommand::Delete {
+            Kind: Kind.into(),
+            Id: Id.into(),
+            Expected,
+        }))
+        .await?;
+    ArmillaryProtocol::ValidateDocument("ConfigDeletion", &Deletion)
+        .map_err(|Error| Failure::New("Protocol.Invalid", Error))?;
+    Ok(Deletion)
+}
+
 pub async fn Get(Port: &ClientPort, Kind: &str, Id: &str, Revision: Option<u64>) -> Result<Value> {
     if Kind == "Instances" {
         let Instances = Instances(Port).await?;

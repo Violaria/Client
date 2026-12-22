@@ -96,12 +96,14 @@ function Comparison({
       <div className="ChangeFlow">
         <div>
           <small>{instance(source.Instance.Id)}</small>
-          <strong title={source.ProviderModel}>{inPlace ? source.ProviderModel : source.Id}</strong>
+          <strong>{source.ProviderModel}</strong>
+          <code>{source.Id}</code>
         </div>
         <span aria-hidden="true">→</span>
         <div>
           <small>{instance(target.Instance.Id)}</small>
-          <strong title={target.ProviderModel}>{inPlace ? target.ProviderModel : target.Id}</strong>
+          <strong>{target.ProviderModel}</strong>
+          <code>{target.Id}</code>
         </div>
       </div>
       <div className="ChangeFacts">
@@ -132,10 +134,14 @@ function Comparison({
       </div>
       {!!result.Impact.length && (
         <dl className="ChangeReferences" id={referencesId} hidden={!references}>
-          {result.Impact.map((r) => (
-            <div key={r.Kind + r.Reference.Id}>
-              <dt>{labels[r.Kind] ?? r.Kind}</dt>
-              <dd>{r.Reference.Id}</dd>
+          {[...new Set(result.Impact.map((r) => r.Kind))].map((kind) => (
+            <div key={kind}>
+              <dt>{labels[kind] ?? kind}</dt>
+              <dd>
+                {result.Impact.filter((r) => r.Kind === kind).map((r) => (
+                  <span key={r.Reference.Id}>{r.Reference.Id}</span>
+                ))}
+              </dd>
             </div>
           ))}
         </dl>
@@ -148,11 +154,6 @@ function Comparison({
         <p className="RateWarning">{t('gatewayChangeInstance', { Name: instance(target.Instance.Id) })}</p>
       )}
       <div className="ChangeMore" id={detailsId} hidden={!details}>
-        <div className="ChangePair">
-          <span>{t('fieldProviderModel')}</span>
-          <span>{source.ProviderModel}</span>
-          <strong>{target.ProviderModel}</strong>
-        </div>
         {shared.length > 0 && <small>{t('changeSame')}</small>}
         {shared}
         {request.ProviderModel && !inPlace && (
@@ -173,7 +174,7 @@ export function ModelChange({ api, item, roster, discovered, t, report, close }:
   const routes = (newest(catalog.routes ?? []) as unknown as GatewayRoute[]).filter((route) =>
     route.Candidates.some((c) => c.Target.Kind === 'Model' && c.Target.Reference.Id === source.Id),
   );
-  const [selected, setSelected] = useState<string[]>(() => (routes.length === 1 ? [routes[0]!.Id] : []));
+  const [selected, setSelected] = useState<string[]>(() => routes.map((r) => r.Id));
   const [key, setKey] = useState(''),
     [name, setName] = useState<string>(),
     [filter, setFilter] = useState('');
@@ -183,13 +184,12 @@ export function ModelChange({ api, item, roster, discovered, t, report, close }:
     [error, setError] = useState('');
   const choices = [
     ...bindings
-      .filter((b) => b.Id !== item.Id)
+      .filter((b) => b.Id !== item.Id && b.Instance.Id === source.Instance.Id)
       .map((b) => ({
         key: 'binding/' + b.Id,
         model: b.ProviderModel,
         id: b.Id,
-        instance: instance(b.Instance.Id),
-        label: instance(b.Instance.Id) + ' · ' + b.Id + ' · ' + b.ProviderModel,
+        label: b.Id + ' · ' + b.ProviderModel,
       })),
     ...discovered
       .filter(
@@ -201,8 +201,7 @@ export function ModelChange({ api, item, roster, discovered, t, report, close }:
         key: 'new/' + model,
         model,
         id: '',
-        instance: instance(source.Instance.Id),
-        label: instance(source.Instance.Id) + ' · ' + model,
+        label: model,
       })),
   ].sort((a, b) => naturalOrder(a.model, b.model));
   const choice = choices.find((c) => c.key === key);
@@ -336,12 +335,28 @@ export function ModelChange({ api, item, roster, discovered, t, report, close }:
             <div className="ChangeFlow">
               <div>
                 <small>{instance(source.Instance.Id)}</small>
-                <strong>{inPlace ? source.ProviderModel : source.Id}</strong>
+                <strong>{source.ProviderModel}</strong>
+                <code>{source.Id}</code>
               </div>
               <span aria-hidden="true">→</span>
               <div>
-                <small>{choice?.id ? choice.instance : t('gatewayChangeTarget')}</small>
-                <strong>{inPlace ? choice?.model : target || t('gatewayChangePick')}</strong>
+                <small>{choice ? instance(source.Instance.Id) : t('gatewayChangeTarget')}</small>
+                <strong>{choice ? choice.model : t('gatewayChangePick')}</strong>
+                {choice?.id && <code>{choice.id}</code>}
+                {choice && !choice.id && (
+                  <input
+                    className="ChangeName"
+                    aria-label={t('gatewayBindingName')}
+                    title={t('gatewayBindingName')}
+                    disabled={busy}
+                    value={name ?? proposed}
+                    maxLength={128}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setError('');
+                    }}
+                  />
+                )}
               </div>
             </div>
             <div className="ChangeChoices">
@@ -379,56 +394,43 @@ export function ModelChange({ api, item, roster, discovered, t, report, close }:
                       {c.key === key && <span aria-hidden="true">✓ </span>}
                       {c.id || c.model}
                     </span>
-                    <small>{c.instance}</small>
+                    <small>{c.id ? c.model : t('gatewayChangeNew')}</small>
                   </button>
                 ))}
               </div>
             </div>
-            {choice && !choice.id && (
-              <details className="ChangeMore" open={!!taken || !target}>
-                <summary>
-                  <Icon name="write" />
-                  {t('changeName')}
-                </summary>
-                <input
-                  aria-label={t('gatewayBindingName')}
-                  disabled={busy}
-                  value={name ?? proposed}
-                  maxLength={128}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    setError('');
-                  }}
-                />
-              </details>
-            )}
             <div className="ChangeRoutes">
-              <strong>{t('gatewayChangeRoutes')}</strong>
-              {routes.map((route) => {
-                const candidate = route.Candidates.find(
-                  (c) => c.Target.Kind === 'Model' && c.Target.Reference.Id === source.Id,
-                )!;
-                return (
-                  <label className="check" key={route.Id}>
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(route.Id)}
-                      disabled={busy || (!selected.includes(route.Id) && selected.length >= 128)}
-                      onChange={(e) => {
-                        setSelected(
-                          e.target.checked ? [...selected, route.Id] : selected.filter((id) => id !== route.Id),
-                        );
+              <small>{t('gatewayRoutes')}</small>
+              <div className="chip-choices" role="group" aria-label={t('gatewayRoutes')}>
+                {routes.map((route) => {
+                  const candidate = route.Candidates.find(
+                    (c) => c.Target.Kind === 'Model' && c.Target.Reference.Id === source.Id,
+                  )!;
+                  const rank = [...new Set(route.Candidates.map((c) => c.Priority))]
+                    .sort((a, b) => a - b)
+                    .indexOf(candidate.Priority);
+                  const on = selected.includes(route.Id);
+                  return (
+                    <button
+                      type="button"
+                      className="chip-choice"
+                      key={route.Id}
+                      aria-pressed={on}
+                      disabled={busy || (!on && selected.length >= 128)}
+                      onClick={() => {
+                        setSelected(on ? selected.filter((id) => id !== route.Id) : [...selected, route.Id]);
                         setError('');
                       }}
-                    />
-                    <span>
-                      {route.Id} · {t('gatewayFieldPriority')} {candidate.Priority} · {t('gatewayFieldWeight')}{' '}
-                      {candidate.Weight}
-                      {!route.Enabled ? ' · ' + t('stateDisabled') : ''}
-                    </span>
-                  </label>
-                );
-              })}
+                    >
+                      {route.Id}
+                      <small>
+                        {rank === 0 ? t('gatewayChangeFirst') : t('gatewayChangeFallback', { Rank: String(rank + 1) })}
+                        {!route.Enabled ? ' · ' + t('stateDisabled') : ''}
+                      </small>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             {(duplicate || taken) && (
               <p role="alert">{t(duplicate ? 'gatewayChangeDuplicate' : 'gatewayChangeTaken')}</p>

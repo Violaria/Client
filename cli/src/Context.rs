@@ -59,12 +59,28 @@ pub fn Details(Snapshot: &Value, Locale: &Locale) -> Result<String> {
             Text.push_str(&format!(
                 "\n{} · {}  —  {}",
                 Locale.T(M::LayerInstructions),
-                Entry.Prompt.Reference.Id,
+                Source(&Entry.Prompt),
                 Level(&Entry.Level, Locale)
             ));
         }
     }
     Ok(Text)
+}
+/// Where a prompt comes from: the Prompt it references, or its parts in order.
+fn Source(Prompt: &ArmillaryProtocol::PromptSnapshot) -> String {
+    match (&Prompt.Reference, &Prompt.Parts) {
+        (Some(Reference), _) => Reference.Id.clone(),
+        (None, Some(Parts)) => Parts
+            .iter()
+            .filter_map(|Part| match (&Part.Prompt, &Part.Document) {
+                (Some(Prompt), _) => Some(Prompt.Id.clone()),
+                (None, Some(Document)) => Some(Document.Path.clone()),
+                (None, None) => None,
+            })
+            .collect::<Vec<_>>()
+            .join(" + "),
+        (None, None) => String::new(),
+    }
 }
 /// The text of a `ContextMeasurement`.
 pub fn Format(Value: &Value, Locale: &Locale) -> Result<Option<String>> {

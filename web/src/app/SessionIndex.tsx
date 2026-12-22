@@ -4,6 +4,7 @@ import type { Api } from '../api.ts';
 import { formatDate, stateText, type Translate } from '../l10n.ts';
 import { place } from '../features/folders/folders.ts';
 import { useSessionTitle } from './sessionTitle.ts';
+import type { ReactNode } from 'react';
 
 const narrow = '(max-width: 800px)';
 function subscribe(changed: () => void) {
@@ -22,9 +23,12 @@ export function SessionRow({
   currentTitle,
   t,
   choose,
+  face,
 }: {
   api: Api;
   session: SessionView;
+  /** The avatar of the Session's Recipe. */
+  face?: ReactNode;
   selected: boolean;
   /** What the Session reports that the person has not seen. */
   mark?: AttentionKind;
@@ -48,6 +52,7 @@ export function SessionRow({
       title={name + ' · ' + place(session) + ' · ' + session.Id + ' · ' + formatDate(session.CreatedAt)}
     >
       <strong>
+        {face}
         {mark && (
           <i className="session-mark" data-kind={mark} role="img" aria-label={t('attentionKind', { Kind: mark })} />
         )}

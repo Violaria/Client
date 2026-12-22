@@ -19,6 +19,21 @@ pub enum Depth {
 /// The accent colour in 24-bit colour and its entry in the 256-colour palette.
 pub const AccentColour: [u8; 3] = [210, 179, 119];
 pub const AccentEntry: u8 = 179;
+/// A `#rrggbb` colour.
+pub fn HexColour(Text: &str) -> Option<[u8; 3]> {
+    let Digits = Text.strip_prefix('#').filter(|Digits| Digits.len() == 6)?;
+    let Channel = |At: usize| u8::from_str_radix(Digits.get(At..At + 2)?, 16).ok();
+    Some([Channel(0)?, Channel(2)?, Channel(4)?])
+}
+/// The nearest entry of the 256-colour palette's colour cube.
+pub fn CubeEntry([R, G, B]: [u8; 3]) -> u8 {
+    let Step = |Channel: u8| match Channel {
+        0..48 => 0,
+        48..115 => 1,
+        Channel => (Channel - 35) / 40,
+    };
+    16 + 36 * Step(R) + 6 * Step(G) + Step(B)
+}
 impl Depth {
     /// The depth of a terminal, by the variables it sets: 24-bit colour, unless it is
     /// one known to lack it.
@@ -76,6 +91,8 @@ pub enum Role {
     Good,
     Warn,
     Bad,
+    /// A colour that names its object, such as a Recipe's.
+    Colour([u8; 3]),
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Span {

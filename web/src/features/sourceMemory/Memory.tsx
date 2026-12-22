@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MemoryOperations } from '@armillary/protocol';
 import type {
+  MemoryEntryKind,
+  MemoryEntryState,
   MemoryEvidenceSnippet,
   MemorySourceActor,
   MemorySourceDocument,
@@ -10,7 +12,7 @@ import type {
 import { supports } from '../../api.ts';
 import { CodeEditor } from '../../app/CodeEditor.tsx';
 import { confirmAction } from '../../app/Confirm.tsx';
-import { Icon, Menu } from '../../app/Menu.tsx';
+import { Icon, Menu, type IconName } from '../../app/Menu.tsx';
 import { Select } from '../../app/Select.tsx';
 import { toast } from '../../app/Toast.tsx';
 import { stateText } from '../../l10n.ts';
@@ -33,6 +35,20 @@ import {
 import { useMemory, useArchive } from './useMemory.ts';
 import type { MemoryProps, ArchiveProps } from './useMemory.ts';
 import { Vacant, Waiting } from '../../app/Placeholder.tsx';
+
+/** Which entries the Entries shelf lists. */
+type EntryFilter = 'All' | 'Lesson' | 'Review';
+const entryFilterNames = {
+  Lesson: 'memoryLessons',
+  Review: 'memoryReview',
+} as const satisfies Record<Exclude<EntryFilter, 'All'>, string>;
+function entryShown(filter: EntryFilter, state?: MemoryEntryState) {
+  return filter === 'All' || (filter === 'Lesson' ? state?.Kind === 'Lesson' : !!state?.Review);
+}
+/** An entry's date as the console shows it. */
+function day(time?: string) {
+  return time ? new Date(time).toLocaleDateString() : '';
+}
 
 const shelfNames = {
   Entries: 'memoryEntries',
@@ -315,7 +331,19 @@ function SourceRow({
   const original = useOriginal(part, version.Source, row);
   const of = { Kind: version.Provenance.Kind, Actor: version.Actor };
   const shown = original ? glance(part.t, of, original.Content) : { icon: sourceIcon(of), title: '', text: '' };
-  return <Row reference={row} {...shown} title={shown.title || sourceName(version)} chosen={chosen} open={open} />;
+  const entry = version.Entry;
+  return (
+    <Row
+      reference={row}
+      {...shown}
+      icon={entry?.Review ? 'review' : entry?.Kind === 'Lesson' ? 'lesson' : shown.icon}
+      title={shown.title || sourceName(version)}
+      chosen={chosen}
+      open={open}
+      entry={entry}
+      t={part.t}
+    />
+  );
 }
 function HitRow({
   t,
@@ -337,14 +365,19 @@ function Row({
   text,
   chosen,
   open,
+  entry,
+  t,
 }: {
   reference?: React.Ref<HTMLButtonElement>;
-  icon: ReturnType<typeof sourceIcon>;
+  icon: IconName;
   title: string;
   text: string;
   chosen: boolean;
   open: () => void;
+  entry?: MemoryEntryState;
+  t?: ArchiveProps['t'];
 }) {
+  const verified = entry && (entry.Held > 0 || entry.Failed > 0);
   return (
     <button
       ref={reference}
@@ -352,6 +385,7 @@ function Row({
       className="memory-row"
       aria-current={chosen || undefined}
       data-icon={icon}
+      data-review={entry?.Review || undefined}
       onClick={open}
     >
       <Icon name={icon} />
@@ -359,6 +393,15 @@ function Row({
         {title && <strong>{title}</strong>}
         {text && <span>{text}</span>}
       </span>
+      {verified && t && (
+        <small
+          className="entry-standing"
+          title={t('memoryStanding', { Held: String(entry.Held), Failed: String(entry.Failed) })}
+        >
+          <b>✓{entry.Held}</b>
+          {entry.Failed > 0 && <b data-failed>✗{entry.Failed}</b>}
+        </small>
+      )}
     </button>
   );
 }
@@ -409,7 +452,7 @@ function Reader({
     .map((id) => sessions.find(({ Id }) => Id === id))
     .filter((found) => !!found);
   const name =
-    (kind === 'CuratedNote' && t('memoryEntry')) ||
+    (kind === 'CuratedNote' && t(listed?.Entry?.Kind === 'Lesson' ? 'memoryLesson' : 'memoryEntry')) ||
     call?.name ||
     (told && noticeName(t, told)) ||
     (version &&
@@ -428,7 +471,13 @@ function Reader({
           <Icon name="back" />
         </button>
         {version && kind && original && (
-          <Icon name={glance(t, { Kind: kind, Actor: version.Actor }, original.Content).icon} />
+          <Icon
+            name={
+              listed?.Entry?.Kind === 'Lesson'
+                ? 'lesson'
+                : glance(t, { Kind: kind, Actor: version.Actor }, original.Content).icon
+            }
+          />
         )}
         <h2>{name}</h2>
         {version && kind === 'CuratedNote' && original && (
@@ -478,6 +527,7 @@ function Reader({
         ) : (
           <Markdown text={original.Content} />
         )}
+        {listed?.Entry && <EntryFacts t={t} state={listed.Entry} />}
         {version && (
           <footer>
             {spokenIn.length > 0 && (
@@ -505,6 +555,30 @@ function Reader({
         )}
       </div>
     </article>
+  );
+}
+
+/** What an entry is and how well it held. */
+function EntryFacts({ t, state }: { t: ArchiveProps['t']; state: MemoryEntryState }) {
+  return (
+    <Group>
+      <Fact label={t('memoryEntryKind')}>
+        {t(state.Kind === 'Lesson' ? 'memoryLesson' : 'memoryFact')}
+        {state.Review && <em className="entry-review"> · {t('memoryReview')}</em>}
+      </Fact>
+      {state.Tools && state.Tools.length > 0 && (
+        <Fact label={t('memoryEntryTools')}>
+          {state.Tools.map((tool) => (
+            <code key={tool}>{tool}</code>
+          ))}
+        </Fact>
+      )}
+      <Fact label={t('memoryEntryWritten')}>{day(state.CreatedAt)}</Fact>
+      <Fact label={t('memoryEntryVerified')}>
+        {state.VerifiedAt ? day(state.VerifiedAt) : '—'} ·{' '}
+        {t('memoryStanding', { Held: String(state.Held), Failed: String(state.Failed) })}
+      </Fact>
+    </Group>
   );
 }
 
@@ -613,12 +687,32 @@ function EntryEditor({
   initial,
   replaces,
   close,
-}: Part & { initial: string; replaces?: MemorySourceRef; close: (written?: MemorySourceRef) => void }) {
+  state,
+}: Part & {
+  initial: string;
+  replaces?: MemorySourceRef;
+  state?: MemoryEntryState;
+  close: (written?: MemorySourceRef) => void;
+}) {
   const [text, setText] = useState(initial);
+  const [kind, setKind] = useState<MemoryEntryKind>(state?.Kind ?? 'Fact');
+  const [tools, setTools] = useState((state?.Tools ?? []).join(', '));
   const content = text.trim();
   const bytes = new TextEncoder().encode(content).length;
+  const named = [...new Set(tools.split(/[,\s]+/).filter(Boolean))].slice(0, 8);
+  const unchanged =
+    content === initial.trim() && kind === (state?.Kind ?? 'Fact') && named.join() === (state?.Tools ?? []).join();
   return (
     <>
+      <Segments
+        label={t('memoryEntryKind')}
+        items={[
+          ['Fact', t('memoryFact')],
+          ['Lesson', t('memoryLesson')],
+        ]}
+        value={kind}
+        choose={setKind}
+      />
       <label>
         {t('memoryEntry')}
         <textarea
@@ -632,6 +726,17 @@ function EntryEditor({
       <p className="muted" data-failed={bytes > 2048 || undefined}>
         {bytes.toLocaleString()} / 2,048 B
       </p>
+      {kind === 'Lesson' && (
+        <label>
+          {t('memoryEntryTools')}
+          <input
+            value={tools}
+            placeholder="Shell, ApplyPatch"
+            onChange={(event) => setTools(event.target.value)}
+            disabled={archive.disabled}
+          />
+        </label>
+      )}
       <footer>
         <button type="button" className="quiet" onClick={() => close()}>
           {t('confirmCancel')}
@@ -639,8 +744,12 @@ function EntryEditor({
         <button
           type="button"
           className="primary"
-          disabled={archive.disabled || !content || bytes > 2048 || content === initial.trim()}
-          onClick={() => void archive.writeEntry(content, replaces).then((written) => written && close(written))}
+          disabled={archive.disabled || !content || bytes > 2048 || unchanged}
+          onClick={() =>
+            void archive
+              .writeEntry(content, replaces, { Kind: kind, ...(kind === 'Lesson' && named.length && { Tools: named }) })
+              .then((written) => written && close(written))
+          }
         >
           {t('save')}
         </button>
@@ -724,9 +833,10 @@ function Archive({ choices, ...props }: ArchiveProps & { choices: ReactNode }) {
   const { busy, pending, retry, receipt, mutate, disabled, sources, more, queryState, page } = archive;
   const part: Part = { t, report, archive };
   const [shelf, setShelf] = useState<Shelf>('Entries');
+  const [filter, setFilter] = useState<EntryFilter>('All');
   const [opened, setOpened] = useState<MemorySourceRef>();
   const [dialog, setDialog] = useState<'import' | 'transfer' | 'advanced'>();
-  const [entry, setEntry] = useState<{ initial: string; replaces?: MemorySourceRef }>();
+  const [entry, setEntry] = useState<{ initial: string; replaces?: MemorySourceRef; state?: MemoryEntryState }>();
   const close = () => setDialog(undefined);
   const adds = shelf === 'Entries' ? t('memoryEntryNew') : t('sourceMemoryImport');
   useEffect(() => {
@@ -742,7 +852,10 @@ function Archive({ choices, ...props }: ArchiveProps & { choices: ReactNode }) {
   }, [receipt]);
   const searching = !!queryState || !!page;
   const listed = (sources?.items ?? []).filter(
-    (version) => version.State === 'Active' && onShelf(shelf, version.Provenance.Kind),
+    (version) =>
+      version.State === 'Active' &&
+      onShelf(shelf, version.Provenance.Kind) &&
+      (shelf !== 'Entries' || entryShown(filter, version.Entry)),
   );
   const chosen = opened && sourceKey(opened);
   return (
@@ -786,12 +899,31 @@ function Archive({ choices, ...props }: ArchiveProps & { choices: ReactNode }) {
         <section className="memory-index" aria-label={t('recallTitle')}>
           <SearchField {...part} left={() => setOpened(undefined)} />
           {!searching && (
-            <Segments
-              label={t('recallTitle')}
-              items={shelves.map((name) => [name, t(shelfNames[name])] as const)}
-              value={shelf}
-              choose={setShelf}
-            />
+            <div className="memory-shelves">
+              <Segments
+                label={t('recallTitle')}
+                items={shelves.map((name) => [name, t(shelfNames[name])] as const)}
+                value={shelf}
+                choose={setShelf}
+              />
+              {shelf === 'Entries' && (
+                <span className="entry-filters">
+                  {(['Lesson', 'Review'] as const).map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      className="icon-button"
+                      aria-pressed={filter === name}
+                      aria-label={t(entryFilterNames[name])}
+                      title={t(entryFilterNames[name])}
+                      onClick={() => setFilter(filter === name ? 'All' : name)}
+                    >
+                      <Icon name={name === 'Lesson' ? 'lesson' : 'review'} />
+                    </button>
+                  ))}
+                </span>
+              )}
+            </div>
           )}
           <div className="memory-rows" key={searching ? 'search' : shelf}>
             {searching ? (
@@ -824,7 +956,13 @@ function Archive({ choices, ...props }: ArchiveProps & { choices: ReactNode }) {
             openSession={openSession}
             back={() => setOpened(undefined)}
             removed={() => setOpened(undefined)}
-            revise={(content) => setEntry({ initial: content, replaces: opened })}
+            revise={(content) =>
+              setEntry({
+                initial: content,
+                replaces: opened,
+                state: sources?.items.find((item) => item.Source.SourceId === opened.SourceId)?.Entry,
+              })
+            }
           />
         ) : (
           <Nothing>{t('recallPick')}</Nothing>
@@ -841,6 +979,7 @@ function Archive({ choices, ...props }: ArchiveProps & { choices: ReactNode }) {
             {...part}
             initial={entry.initial}
             replaces={entry.replaces}
+            state={entry.state}
             close={(written) => {
               setEntry(undefined);
               if (written) setOpened(written);

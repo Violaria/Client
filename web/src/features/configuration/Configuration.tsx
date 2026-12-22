@@ -1,3 +1,4 @@
+import { ProjectFiles } from './PromptSlots.tsx';
 import { PromptHistory } from './PromptHistory.tsx';
 import { PromptBodies } from './PromptLanguages.tsx';
 import { inferenceGroups, connections } from './services.ts';
@@ -36,6 +37,7 @@ import { boundRecipe } from './layers.ts';
 import { GlobalReach } from './LayerDetails.tsx';
 import { Fields } from './Fields.tsx';
 import { ModelRecipeGuide } from './ModelRecipe.tsx';
+import { RecipeAppearance } from './RecipeAppearance.tsx';
 import { RecipeEditor } from './RecipeEditor.tsx';
 import { CompositionMap } from './CompositionMap.tsx';
 import { catalogPin } from './model.ts';
@@ -49,6 +51,28 @@ import { confirmAction } from '../../app/Confirm.tsx';
 import { InstanceGallery } from '../gateway/InstanceGallery.tsx';
 import { Segments } from '../inspector/parts.tsx';
 import { EditorActions } from '../../app/EditorActions.tsx';
+import type { CSSProperties } from 'react';
+
+/** A family's avatar from its root's display: the picture, or its initial on its colour. */
+function FamilyAvatar({ family, branch }: { family: Data; branch?: string }) {
+  const root = object(family.Root) && object(family.Root.Display) ? family.Root.Display : {};
+  const member =
+    branch && object(family.Branches) && object(family.Branches[branch]) ? family.Branches[branch] : undefined;
+  const display = { ...root, ...(member && object(member.Display) ? member.Display : {}) };
+  const avatar = object(display.Avatar) ? display.Avatar : undefined;
+  const style = {
+    '--recipe-color': typeof display.Color === 'string' ? display.Color : 'var(--muted)',
+  } as CSSProperties;
+  return (
+    <span className="recipe-avatar" style={style} aria-hidden="true">
+      {avatar ? (
+        <img src={`data:${String(avatar.MediaType)};base64,${String(avatar.Data)}`} alt="" />
+      ) : (
+        String(family.Id).slice(0, 1).toUpperCase()
+      )}
+    </span>
+  );
+}
 import { Vacant, Waiting } from '../../app/Placeholder.tsx';
 /** The configuration kinds of web research, in the order they reference each other. */
 export const researchKinds = ['ResearchScopes', 'SearchInstances', 'SearchRecipes'] as const satisfies readonly Kind[];
@@ -327,6 +351,7 @@ export function Configuration({
       rows.push({
         key: `${String(item.Id)}\u0000family`,
         label: String(item.Id),
+        lead: <FamilyAvatar family={shown} />,
         add: {
           label: t('recipeNewBranchTitle', { Family: String(item.Id) }),
           select: () => {
@@ -337,6 +362,7 @@ export function Configuration({
         items: members(shown).map((m) => ({
           key: m.label,
           label: memberName(m.name),
+          lead: <FamilyAvatar family={shown} branch={m.name === ROOT ? undefined : m.name} />,
           ...(m.name === ROOT ? { badge: t('recipeFamilyRoot') } : {}),
           current: open && member === m.name,
           select: () => openMember(item, m.name),
@@ -718,6 +744,13 @@ export function Configuration({
             <>
               <header className="editor-head">
                 <div className="editor-title">
+                  {memberContext && (
+                    <RecipeAppearance
+                      key={`${c.key}@${member}`}
+                      context={memberContext}
+                      name={String(c.body?.Id ?? '')}
+                    />
+                  )}
                   <h2>
                     {family && c.body
                       ? String(c.body.Id ?? '')
@@ -971,7 +1004,7 @@ export function Configuration({
                                 c.kind === 'GlobalSettings'
                                   ? ['Id', 'ProjectFiles', 'Without']
                                   : c.kind === 'WorkspaceSettings'
-                                    ? ['Id']
+                                    ? ['Id', 'ProjectFiles']
                                     : c.kind === 'UserSettings'
                                       ? ['Permissions', 'ProjectFiles']
                                       : c.kind === 'Prompts'
@@ -1003,6 +1036,7 @@ export function Configuration({
                                     ))}
                                   </Select>
                                 </label>
+                                <ProjectFiles context={context} />
                                 {fields}
                               </>
                             );

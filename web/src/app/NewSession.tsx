@@ -8,6 +8,7 @@ import { Icon, Menu } from './Menu.tsx';
 import { Select } from './Select.tsx';
 import type { ApprovalMode } from '@armillary/protocol';
 import type { useController } from './useController.ts';
+import { RecipePicker } from '../features/recipes/RecipeFace.tsx';
 
 /** Enter sends and Shift+Enter breaks the line, but not where Enter belongs to an input method or to a touch keyboard. */
 export function sends(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -28,16 +29,6 @@ function Options({ api, app }: { api: Api; app: Controller }) {
   const inFolder = folders.some((folder) => folder.Id === app.workspace);
   return (
     <div className="create-form">
-      <label>
-        {t('recipe')}
-        <Select value={app.recipe} onChange={(event) => app.setRecipe(event.target.value)}>
-          {app.catalog.map(({ Recipe: recipe }) => (
-            <option key={recipe.Id} value={recipe.Id}>
-              {recipe.Id}
-            </option>
-          ))}
-        </Select>
-      </label>
       {chosenRecipe && chosenRecipe.SelectableModels.length > 0 && (
         <label>
           {t('conversationModel')}
@@ -136,60 +127,73 @@ export function NewSession({ api, app }: { api: Api; app: Controller }) {
     ...(app.approvalMode === 'Ask' ? [] : [t(approvalModeName[app.approvalMode])]),
   ];
   return (
-    <form
-      className={attaching.dragging ? 'composer new-session dragging' : 'composer new-session'}
-      {...attaching.dropping}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (ready)
-          void app.begin(
-            text,
-            files.map(({ file }) => file),
-          );
-      }}
-    >
-      <AttachedFiles
-        t={t}
-        files={files.map(({ file, preview }, index) => ({
-          id: String(index),
-          name: file.name,
-          mediaType: file.type,
-          preview,
-        }))}
-        remove={(id) => setFiles(files.filter((_, index) => String(index) !== id))}
-      />
-      <textarea
-        onPaste={attaching.onPaste}
-        autoFocus
-        aria-label={t('message')}
-        placeholder={t('message')}
-        rows={2}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (!sends(event)) return;
+    <>
+      <form
+        className={attaching.dragging ? 'composer new-session dragging' : 'composer new-session'}
+        {...attaching.dropping}
+        onSubmit={(event) => {
           event.preventDefault();
-          if (ready) event.currentTarget.form?.requestSubmit();
+          if (ready)
+            void app.begin(
+              text,
+              files.map(({ file }) => file),
+            );
         }}
-      />
-      <div className="composer-row">
-        <FilePicker picker={attaching.picker} picked={attaching.picked} />
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t('attachFile')}
-          title={t('attachFile')}
-          onClick={attaching.pick}
-        >
-          <Icon name="plus" />
-        </button>
-        <Menu panel label={t('options')} content={<Options api={api} app={app} />}>
-          <span>{[app.recipe, ...marks].join(' · ')}</span>
-        </Menu>
-        <button className="icon-button primary" disabled={!ready} aria-label={t('send')} title={t('send')}>
-          <Icon name="send" />
-        </button>
-      </div>
-    </form>
+      >
+        <AttachedFiles
+          t={t}
+          files={files.map(({ file, preview }, index) => ({
+            id: String(index),
+            name: file.name,
+            mediaType: file.type,
+            preview,
+          }))}
+          remove={(id) => setFiles(files.filter((_, index) => String(index) !== id))}
+        />
+        <textarea
+          onPaste={attaching.onPaste}
+          autoFocus
+          aria-label={t('message')}
+          placeholder={t('message')}
+          rows={2}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (!sends(event)) return;
+            event.preventDefault();
+            if (ready) event.currentTarget.form?.requestSubmit();
+          }}
+        />
+        <div className="composer-row">
+          <FilePicker picker={attaching.picker} picked={attaching.picked} />
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={t('attachFile')}
+            title={t('attachFile')}
+            onClick={attaching.pick}
+          >
+            <Icon name="plus" />
+          </button>
+          <RecipePicker
+            api={api}
+            catalog={app.catalog}
+            chosen={app.recipe}
+            choose={app.setRecipe}
+            label={t('recipe')}
+          />
+          {marks.length ? (
+            <Menu panel label={t('options')} content={<Options api={api} app={app} />}>
+              <span>{marks.join(' · ')}</span>
+            </Menu>
+          ) : (
+            <Menu panel icon="tune" label={t('options')} content={<Options api={api} app={app} />} />
+          )}
+          <button className="icon-button primary" disabled={!ready} aria-label={t('send')} title={t('send')}>
+            <Icon name="send" />
+          </button>
+        </div>
+      </form>
+    </>
   );
 }

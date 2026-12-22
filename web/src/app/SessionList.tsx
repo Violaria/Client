@@ -7,6 +7,7 @@ import { place } from '../features/folders/folders.ts';
 import { Place } from '../features/folders/Place.tsx';
 import { Icon, Menu } from './Menu.tsx';
 import { SessionRow } from './SessionIndex.tsx';
+import { RecipeAvatar, contractOf } from '../features/recipes/RecipeFace.tsx';
 import { conversationTitle } from './sessionTitle.ts';
 import type { useController } from './useController.ts';
 import { Vacant, Waiting } from './Placeholder.tsx';
@@ -33,10 +34,10 @@ export function SessionList({
   const { t, selected, workspace } = app;
   const [archived, setArchived] = useState(false);
   const [trees, setTrees] = useState(false);
-  // The newest first.
-  const sessions = [...(archived ? app.archivedSessions : app.sessions)].sort((left, right) =>
-    right.CreatedAt.localeCompare(left.CreatedAt),
-  );
+  // The newest first. A reflection that has ended is read on the memory page.
+  const sessions = [...(archived ? app.archivedSessions : app.sessions)]
+    .filter((session) => !(session.State === 'Closed' && session.Tags?.includes('Reflection')))
+    .sort((left, right) => right.CreatedAt.localeCompare(left.CreatedAt));
   const marks = new Map(sessionActivity(activity).map((item) => [item.Subject.SessionId, item.Kind]));
   const row = (session: SessionView) => (
     <SessionRow
@@ -48,6 +49,7 @@ export function SessionList({
       currentTitle={session.Name ?? (app.snapshot?.Session.Id === session.Id ? conversationTitle(app.snapshot) : '')}
       t={t}
       choose={choose}
+      face={<RecipeAvatar api={api} name={session.Recipe.Id} contract={contractOf(app.catalog, session.Recipe.Id)} />}
     />
   );
   // The devices, the Host first, and the workspaces of each: those with Sessions first, newest first.

@@ -5374,7 +5374,7 @@ header.memory-head {
 }
 .memory-row {
   display: grid;
-  grid-template-columns: 1.1rem minmax(0, 1fr);
+  grid-template-columns: 1.1rem minmax(0, 1fr) auto;
   gap: 0.75rem;
   width: 100%;
   min-height: 2.6rem;
@@ -5405,8 +5405,53 @@ header.memory-head {
 .memory-row[data-icon='task'] > .icon {
   color: var(--run);
 }
+.memory-row[data-icon='lesson'] > .icon {
+  color: var(--wait);
+}
+.memory-row[data-review] > .icon {
+  color: var(--bad);
+}
 .memory-row > span {
   min-width: 0;
+}
+.memory-shelves {
+  display: flex;
+  margin: 0 0.8rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.entry-filters {
+  display: flex;
+  gap: 0.15rem;
+}
+.entry-filters .icon-button[aria-pressed='true'] {
+  background: var(--tint-accent);
+  color: var(--accent-bright);
+}
+.entry-standing {
+  display: flex;
+  gap: 0.35rem;
+  align-self: center;
+  color: var(--good);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+.entry-standing b {
+  font-weight: 500;
+}
+.entry-standing b[data-failed] {
+  color: var(--bad);
+}
+.memory-text > .info-group {
+  margin-top: 0.9rem;
+}
+.memory-text .entry-review {
+  color: var(--bad);
+  font-style: normal;
+}
+.memory-text .info-fact code + code {
+  margin-inline-start: 0.35rem;
 }
 .memory-row strong {
   display: block;
@@ -6724,14 +6769,6 @@ dialog.memory-dialog[open] {
 }
 .model-roster .gateway-form {
   margin: 0.5rem 0 1rem;
-}
-
-/* The prompt slots of a recipe, side by side. */
-.prompt-slots {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 0.75rem 1rem;
 }
 
 /* Routes a Session may switch the primary model to, beside its instance. */
@@ -10083,34 +10120,6 @@ dialog.confirm-dialog::backdrop {
   padding: 0 1.1rem;
   border-radius: 10px;
 }
-.recipe-part .prompt-slots {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-}
-.recipe-part .prompt-slots > .config-field {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 13rem;
-  align-items: center;
-  gap: 1rem;
-  margin: 0;
-  padding: 0.6rem 0;
-}
-.recipe-part .prompt-slots > .config-field + .config-field {
-  border-top: 1px solid var(--line);
-}
-.recipe-part .prompt-slots > .config-field > label {
-  display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr);
-  align-items: center;
-  margin: 0;
-}
-.recipe-part .prompt-slots > .config-field > label + label {
-  grid-template-columns: minmax(0, 1fr);
-  font-size: 0;
-}
-.recipe-part .prompt-slots .select-trigger {
-  font-size: 0.88rem;
-}
 .chip-groups {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -11784,17 +11793,43 @@ button.device-mark:hover {
 }
 .ModelChange .ChangeRoutes {
   display: grid;
-  gap: 0.4rem;
-  max-height: 11rem;
-  overflow: auto;
+  gap: 0.45rem;
 }
-.ModelChange .ChangeRoutes label {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
+.ModelChange .ChangeRoutes > small {
+  color: var(--muted);
 }
-.ModelChange .ChangeRoutes input {
-  flex-shrink: 0;
+.ModelChange .ChangeRoutes .chip-choice {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+.ModelChange .ChangeRoutes .chip-choice small {
+  color: var(--faint);
+  font-size: 0.75rem;
+}
+.ModelChange .ChangeRoutes .chip-choice[aria-pressed='true'] small {
+  color: var(--muted);
+}
+.ChangeFlow code {
+  font-size: 0.75rem;
+  color: var(--faint);
+}
+.ModelChange .ChangeFlow .ChangeName {
+  justify-self: end;
+  width: min(100%, 16rem);
+  min-height: 0;
+  padding: 0.1rem 0.3rem;
+  border: 0;
+  border-bottom: 1px dashed var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 0.78rem var(--mono, monospace);
+  text-align: end;
+}
+.ModelChange .ChangeFlow .ChangeName:focus {
+  border-bottom-color: var(--accent);
+  outline: none;
 }
 .ModelChange :is(.ChangeFlow, .ChangePair, .RateRow) {
   display: grid;
@@ -11845,7 +11880,7 @@ button.device-mark:hover {
   grid-template-columns: minmax(0, 1fr);
 }
 .ChangeList {
-  max-height: 15rem;
+  max-height: 17rem;
   overflow: auto;
 }
 .ModelChange .ChangeList button {
@@ -11872,16 +11907,6 @@ button.device-mark:hover {
   border-color: var(--accent);
   color: var(--accent-bright);
   background: var(--well);
-}
-.ModelChange .ChangeRoutes label {
-  justify-content: space-between;
-}
-.ChangeRoutes input {
-  order: 1;
-}
-.ChangeRoutes span {
-  font-size: 0.82rem;
-  color: var(--muted);
 }
 .ChangeFacts,
 .RateHeader,
@@ -11951,6 +11976,17 @@ button.device-mark:hover {
   display: grid;
   grid-template-columns: subgrid;
   grid-column: 1/-1;
+  align-items: baseline;
+}
+.ChangeReferences dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.4rem;
+}
+.ChangeReferences dd span {
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.4rem;
+  background: var(--well);
 }
 .ChangeReferences,
 .ModelChange .ChangeMore:not(details) {
@@ -12758,4 +12794,406 @@ dialog.device-dialog[open] {
 .reach-list > li.unmounted > .icon,
 .reach-list > li.unmounted > .reach-name {
   opacity: 0.55;
+}
+
+/* Recipes as faces: avatar, cards and the strip of a new Session. */
+.recipe-avatar {
+  --recipe-color: var(--muted);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--recipe-color) 22%, var(--well));
+  box-shadow: inset 0 0 0 1.5px var(--recipe-color);
+  color: var(--recipe-color);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.recipe-avatar.large {
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: 1.1rem;
+}
+.recipe-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.composer-row .recipe-picker {
+  flex: none;
+  white-space: nowrap;
+  gap: 0.4rem;
+  padding: 0 0.55rem 0 0.2rem;
+  border-color: transparent;
+  background: none;
+  color: var(--ink);
+  font-weight: 500;
+}
+.composer-row > .chip:not(.recipe-picker) {
+  min-width: 0;
+}
+.composer-row > .chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.composer-row .recipe-picker:hover {
+  background: var(--hover);
+}
+.composer-row .recipe-picker .icon {
+  width: 0.85rem;
+  color: var(--faint);
+}
+.menu-box:not(.panel) > .recipe-option {
+  --recipe-color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: min(20rem, calc(100vw - 2rem));
+  padding: 0.4rem 0.6rem;
+}
+.menu-box:not(.panel) > .recipe-option.member {
+  padding-inline-start: 2.2rem;
+}
+.recipe-option > span {
+  display: grid;
+  min-width: 0;
+}
+.recipe-option strong {
+  font-weight: 500;
+}
+.recipe-option small {
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-box:not(.panel) > .recipe-option[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--recipe-color) 14%, transparent);
+}
+.prompt-parts {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.4rem 0;
+  padding-inline-start: 1.2rem;
+}
+.prompt-parts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.prompt-parts small {
+  color: var(--faint);
+  font-family: var(--mono);
+}
+.side-index-member .recipe-avatar,
+.session strong .recipe-avatar {
+  width: 1.15rem;
+  height: 1.15rem;
+  font-size: 0.62rem;
+}
+.session strong .recipe-avatar {
+  margin-inline-end: 0.4rem;
+  vertical-align: -0.22em;
+}
+.message > h3:has(.recipe-avatar) {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.message > h3 .recipe-avatar {
+  width: 1.25rem;
+  height: 1.25rem;
+  font-size: 0.66rem;
+}
+.color-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.color-swatch {
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--swatch);
+  cursor: pointer;
+}
+.color-swatch[aria-checked='true'] {
+  box-shadow:
+    0 0 0 2px var(--raised),
+    0 0 0 4px var(--swatch);
+}
+.color-hex {
+  flex: 1;
+  width: 5.6rem;
+  min-width: 0;
+  min-height: 2rem;
+  margin: 0 0 0 0.35rem;
+  padding: 0 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+}
+/* The prompts of a recipe: what each is made of, one text to a line. */
+.prompt-slots {
+  display: grid;
+}
+.prompt-slot {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: 0.6rem 1.2rem;
+  padding: 1rem 0;
+}
+.prompt-slot:first-child {
+  padding-top: 0;
+}
+.prompt-slot + .prompt-slot {
+  border-top: 1px solid var(--line);
+}
+.prompt-slot > h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+  min-height: 2.6rem;
+  margin: 0;
+  align-self: start;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.prompt-slot-body {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.prompt-part-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--well);
+  list-style: none;
+}
+.prompt-part-list[data-invalid] {
+  box-shadow: inset 0 0 0 1px var(--bad);
+}
+.prompt-part {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr) 10.5rem 6.4rem;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.6rem;
+  padding: 0 0.35rem 0 0.8rem;
+}
+.prompt-part + .prompt-part {
+  border-top: 1px solid var(--line);
+}
+.prompt-part > .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  color: var(--faint);
+}
+.prompt-part > span > :is(.select-trigger, input) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+.prompt-part-kind > .select-trigger.select-trigger {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+.prompt-part > span > :is(.select-trigger, input):is(:hover, :focus, [aria-expanded='true']) {
+  background: var(--hover);
+}
+.prompt-part > span > [aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1px var(--bad);
+}
+.prompt-part > :is(.prompt-part-name, .prompt-part-kind) {
+  min-width: 0;
+}
+.prompt-part-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.prompt-slot .config-tags {
+  display: block;
+  margin: 0;
+}
+.prompt-part-actions .icon-button {
+  width: 2rem;
+  min-width: 0;
+  height: 2rem;
+  min-height: 0;
+  color: var(--faint);
+}
+.prompt-part-actions .icon-button:hover:not(:disabled) {
+  color: var(--ink);
+}
+.prompt-part-actions .icon-button:disabled {
+  opacity: 0.3;
+}
+.prompt-part-actions .turned svg {
+  transform: rotate(90deg);
+}
+.prompt-slot-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  min-height: 2.6rem;
+}
+.prompt-part-list + .prompt-slot-foot {
+  min-height: 0;
+}
+.project-default {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  color: var(--faint);
+  font-size: 0.84rem;
+}
+.prompt-slot-foot > code,
+.project-default > code {
+  padding: 0;
+  background: none;
+  color: var(--faint);
+  font-size: 0.8rem;
+}
+.chip.prompt-part-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2rem;
+  min-height: 0;
+  padding: 0 0.7rem 0 0.5rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+.chip.prompt-part-add:hover {
+  background: var(--hover);
+}
+.prompt-part-add .icon {
+  width: 1rem;
+  height: 1rem;
+}
+.prompt-slot-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+@media (max-width: 760px) {
+  .prompt-slot {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
+  }
+  .prompt-slot > h3 {
+    min-height: 2rem;
+  }
+  .prompt-part {
+    grid-template-columns: 1.1rem minmax(0, 1fr) auto;
+    gap: 0 0.5rem;
+    padding-block: 0.3rem;
+  }
+  .prompt-part-kind {
+    grid-area: 2 / 2;
+  }
+  .prompt-part-actions {
+    grid-area: 1 / 3 / span 2;
+  }
+}
+/* The avatar beside a recipe's name opens its appearance. */
+.chip.recipe-face-button {
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.chip.recipe-face-button:hover {
+  box-shadow: 0 0 0 3px var(--hover);
+}
+.recipe-face-button .recipe-avatar {
+  display: grid;
+  align-content: center;
+}
+.recipe-appearance {
+  display: grid;
+  gap: 0.9rem;
+}
+.recipe-appearance-face {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.recipe-appearance-face > div {
+  display: grid;
+  justify-items: start;
+  gap: 0.3rem;
+}
+.recipe-appearance-face .quiet {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.recipe-appearance-face .quiet:hover {
+  color: var(--ink);
+}
+.recipe-appearance textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 0.88rem;
+  margin: 0;
+  resize: vertical;
+}
+.recipe-avatar.huge {
+  position: relative;
+  width: 4rem;
+  height: 4rem;
+  margin: 0;
+  font-size: 1.7rem;
+  cursor: pointer;
+}
+.recipe-avatar-upload {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000000a0;
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.recipe-avatar.huge:is(:hover, :focus-within) .recipe-avatar-upload {
+  opacity: 1;
 }

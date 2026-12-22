@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import type { SessionSnapshot } from '@armillary/protocol';
 import type { Translate } from '../../l10n.ts';
 import { displayPrompt } from '../conversation/promptDiff.ts';
-import { frozenComposition, frozenVersion } from './frozenComposition.ts';
+import { frozenComposition, frozenVersion, promptSource } from './frozenComposition.ts';
 import type { FrozenAgent } from './frozenComposition.ts';
 
 type Props = { t: Translate };
@@ -65,11 +65,14 @@ function BindingNodes({ agent, t }: { agent: FrozenAgent } & Props) {
           {binding.Mode === 'None' ? (
             <p>{t('snapshotNoPrompt')}</p>
           ) : (
-            binding.Reference && (
-              <p>
-                <code>{saved ? frozenVersion(saved.Reference) : binding.Reference.Id}</code>
-              </p>
-            )
+            <p>
+              <code>
+                {saved
+                  ? promptSource(saved)
+                  : (binding.Reference?.Id ??
+                    (binding.Parts ?? []).map((part) => part.Prompt?.Id ?? part.Document?.Path).join(' + '))}
+              </code>
+            </p>
           )}
           {saved && (
             <p>

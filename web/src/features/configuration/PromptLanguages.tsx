@@ -224,18 +224,23 @@ export function promptSelection(prompt: Data, current?: Data) {
   return { Id: prompt.Id, ...(language ? { Language: language } : {}) };
 }
 
-export function PromptLanguageChoice({ context, path, reference }: { context: Context; path: Path; reference?: Data }) {
-  if (!reference) return null;
+/** The languages of the Prompt a reference names, and the one it takes. */
+export function promptLanguages(prompts: Data[], reference: Data) {
   // A reference names its prompt by ID and follows its newest revision.
-  const prompt = context.catalog.configs.Prompts.filter((p) => p.Id === reference.Id).reduce<Data | undefined>(
-    (a, p) => (!a || Number(p.Revision) > Number(a.Revision) ? p : a),
-    undefined,
-  );
+  const prompt = prompts
+    .filter((p) => p.Id === reference.Id)
+    .reduce<Data | undefined>((a, p) => (!a || Number(p.Revision) > Number(a.Revision) ? p : a), undefined);
   const tags = object(prompt?.Variants) ? Object.keys(prompt.Variants) : [];
   // A reference without a language takes the prompt's only language.
   const language =
     tags.find((tag) => tag.toLowerCase() === String(reference.Language ?? '').toLowerCase()) ??
     (reference.Language === undefined && tags.length === 1 ? tags[0] : undefined);
+  return { tags, language };
+}
+
+export function PromptLanguageChoice({ context, path, reference }: { context: Context; path: Path; reference?: Data }) {
+  if (!reference) return null;
+  const { tags, language } = promptLanguages(context.catalog.configs.Prompts, reference);
   return (
     <>
       {tags.length > 0 && (

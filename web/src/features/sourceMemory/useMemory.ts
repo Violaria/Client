@@ -4,6 +4,7 @@ import type {
   MemoryArchiveAccess,
   MemoryArchiveDefinition,
   MemoryCaptureList,
+  MemoryEntryKind,
   MemoryEntryResult,
   MemoryGenerationList,
   MemoryQueryPage,
@@ -404,12 +405,17 @@ export function useArchive({ client, access, archive, report }: ArchiveProps) {
     }
   }
   /** Writes a memory entry, replacing `replaces` when given; the written entry, or null when it failed. */
-  async function writeEntry(content: string, replaces?: MemorySourceRef) {
+  async function writeEntry(
+    content: string,
+    replaces?: MemorySourceRef,
+    state?: { Kind: MemoryEntryKind; Tools?: string[] },
+  ) {
     try {
       const result = (await mutate('Entries/Write', {
         OperationId: randomId(),
         Entry: {
           Content: content,
+          ...state,
           ...(replaces && { Replaces: { Entry: replaces.SourceId, ExpectedRevision: replaces.Revision } }),
         },
       })) as MemoryEntryResult;

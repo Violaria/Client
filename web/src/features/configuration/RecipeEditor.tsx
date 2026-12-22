@@ -9,6 +9,7 @@ import { RecipeDevices } from './RecipeDevices.tsx';
 import { RecipePeers } from './RecipePeers.tsx';
 import { RecipeSources } from './LayerDetails.tsx';
 import { RecipeTools } from './RecipeTools.tsx';
+import { PromptSlots } from './PromptSlots.tsx';
 import { resolve, type Schema, type Schemas } from './schema.ts';
 
 /** The parts of a recipe, each of which fills the editor by itself. */
@@ -21,7 +22,13 @@ const SECTIONS = [
     full: 'mapModel',
     fields: ['ModelRoute', 'ModelSelection', 'PinnedControls'],
   },
-  { key: 'prompts', icon: 'text', label: 'recipeFieldPrompts', full: 'recipeFieldPrompts', fields: ['Prompts'] },
+  {
+    key: 'prompts',
+    icon: 'text',
+    label: 'recipeFieldPrompts',
+    full: 'recipeFieldPrompts',
+    fields: ['Prompts'],
+  },
   { key: 'tools', icon: 'task', label: 'mapTools', full: 'mapTools', fields: ['Permissions'] },
   {
     key: 'capabilities',
@@ -84,7 +91,12 @@ function summary(section: Section['key'], recipe: Data): string {
   const parts: Record<Section['key'], string[]> = {
     map: [],
     model: id(['ModelRoute', 'Id']),
-    prompts: id(['Prompts', 'System', 'Reference', 'Id']),
+    prompts: [
+      ...id(['Prompts', 'System', 'Reference', 'Id']),
+      ...list(['Prompts', 'System', 'Parts']).flatMap((part) => [
+        ...[at(part, ['Prompt', 'Id']), at(part, ['Document', 'Path'])].filter((name) => typeof name === 'string'),
+      ]),
+    ],
     tools: [String(list(['Permissions', 'AllowedTools']).length)],
     capabilities: [String(named(recipe.CapabilityBindings).length || '')],
     skills: [String(named(recipe.SkillBindings).length || '')],
@@ -195,6 +207,8 @@ export function RecipeEditor({
           <RecipeTools context={context} />
         ) : section.key === 'phones' ? (
           <RecipePhones context={context} focusPhone={focusPhone} />
+        ) : section.key === 'prompts' ? (
+          <PromptSlots context={context} />
         ) : section.key === 'devices' ? (
           <RecipeDevices context={context} />
         ) : section.key === 'peers' ? (
@@ -211,7 +225,7 @@ export function RecipeEditor({
     </div>
   );
 }
-const HIDDEN = new Set(['Without', 'Id', 'Revision', 'ModelBindings', 'ModelRoutes']);
+const HIDDEN = new Set(['Without', 'Display', 'Id', 'Revision', 'ModelBindings', 'ModelRoutes']);
 
 /** The schema with a choice between optional fields left to the Host, so that the form shows them all. */
 function plain(root: Schema): Schema {

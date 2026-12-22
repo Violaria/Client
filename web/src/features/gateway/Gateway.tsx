@@ -80,7 +80,7 @@ export function InstanceStatus({
     [fault, setFault] = useState(''),
     [picking, setPicking] = useState(false),
     [filter, setFilter] = useState('');
-  const coverage = useCoverage(api, instance.Id, roster?.driver?.Id);
+  const coverage = useCoverage(api, instance.Id, roster?.driver?.Id, roster?.catalog);
   const picker = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (picking) picker.current?.showModal();

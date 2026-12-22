@@ -60,6 +60,7 @@ import { Select } from './Select.tsx';
 import { Inspector, type InspectorHandle } from '../features/inspector/Inspector.tsx';
 import { StateTag } from '../features/inspector/parts.tsx';
 import type { Page } from '../features/inspector/page.ts';
+import { RecipeAvatar, contractOf } from '../features/recipes/RecipeFace.tsx';
 import { Waiting } from './Placeholder.tsx';
 type Controller = ReturnType<typeof useController>;
 /** What every part of the page reads: the Host connection and the application controller. */
@@ -374,6 +375,7 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
 function Transcript({ api, app, snapshot, selected, open }: Session & { open: (page: Page) => void }) {
   const { t, partial, report } = app;
   const speaker = snapshot.Session.Recipe.Id;
+  const face = <RecipeAvatar api={api} name={speaker} contract={contractOf(app.catalog, speaker)} />;
   // Streamed text goes on with the turn when its last message is not the person's.
   const going = (snapshot.Messages.at(-1)?.Role ?? 'User') !== 'User';
   const last = snapshot.Runs.at(-1);
@@ -388,6 +390,7 @@ function Transcript({ api, app, snapshot, selected, open }: Session & { open: (p
         cuts={cuts}
         approvals={snapshot.Approvals}
         speaker={speaker}
+        face={face}
         inspect={(message, blocks) => open({ kind: 'message', message: { ...message, Blocks: blocks } })}
         tools={snapshot.ConfigSnapshot.ToolDefinitions}
         t={t}
@@ -397,7 +400,12 @@ function Transcript({ api, app, snapshot, selected, open }: Session & { open: (p
       >
         {Object.entries(partial).map(([id, value]) => (
           <article className={`message assistant streaming${going ? ' continued' : ''}`} key={id}>
-            {!going && <h3>{speaker}</h3>}
+            {!going && (
+              <h3>
+                {face}
+                {speaker}
+              </h3>
+            )}
             {value.reasoning && <Reasoning text={value.reasoning} t={t} />}
             <Markdown text={value.text} />
           </article>

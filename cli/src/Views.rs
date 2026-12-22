@@ -461,13 +461,33 @@ pub fn Page(
             Table
         }
         ("Recipe", _) => {
-            let mut Table =
-                Header(Locale, [M::ColumnRecipe, M::ColumnModels, M::ColumnTools]).Flexible(2);
+            let mut Table = Header(
+                Locale,
+                [
+                    M::ColumnRecipe,
+                    M::ColumnDescription,
+                    M::ColumnModels,
+                    M::ColumnTools,
+                ],
+            )
+            .Flexible(1);
             for Item in Entries {
+                let Display = &Item["Display"];
+                let Mark = Display["Color"]
+                    .as_str()
+                    .and_then(crate::Present::HexColour)
+                    .map_or(Role::Dim, Role::Colour);
                 Table.Push(vec![
-                    vec![Span(Text(&Item["Recipe"], "Id")?, Role::Strong)],
+                    vec![
+                        Span("● ", Mark),
+                        Span(Text(&Item["Recipe"], "Id")?, Role::Strong),
+                    ],
+                    match Display["Description"].as_str() {
+                        Some(Description) => Cell(Description),
+                        None => EmptyValue(Locale),
+                    },
                     Cell(Words(Items(Item, "SelectableModels")?)),
-                    Cell(Words(Items(Item, "Tools")?)),
+                    Cell(Items(Item, "Tools")?.len().to_string()),
                 ]);
             }
             Table

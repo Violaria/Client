@@ -14,7 +14,7 @@ mod Files;
 pub mod FolderWorkspace;
 mod Notebook;
 pub mod ProjectPlugins;
-mod Prompts;
+pub(crate) mod Prompts;
 mod Receipt;
 mod Search;
 use crate::Platform::Shell;

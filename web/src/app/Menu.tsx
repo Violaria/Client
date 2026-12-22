@@ -74,6 +74,8 @@ const icons = {
   text: 'M4 5h12 M4 8.5h12 M4 12h12 M4 15.5h7',
   parts: 'M10 3v4 M5 13v-3h10v3 M8 3h4v4H8z M3 13h4v4H3z M13 13h4v4h-4z M10 7v3',
   memory: 'M4 4h5a2 2 0 0 1 1 .5A2 2 0 0 1 11 4h5v12h-5a2 2 0 0 0-1 .5 2 2 0 0 0-1-.5H4z M10 4.5v12',
+  lesson: 'M10 3a5 5 0 0 0-3 9.1V14h6v-1.9A5 5 0 0 0 10 3z M8 16.5h4',
+  review: 'M5.5 17V3.5 M5.5 4h9l-2 3 2 3h-9',
   spark: 'M10 3l1.6 5.4L17 10l-5.4 1.6L10 17l-1.6-5.4L3 10l5.4-1.6z',
   person: 'M10 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M4 16.5c.5-2.8 3-4.3 6-4.3s5.5 1.5 6 4.3',
   trash: 'M4 6h12 M8 6V4h4v2 M5.5 6l.8 10.5h7.4L14.5 6',
@@ -133,8 +135,19 @@ export function Menu({
       style.right = right ? `${Math.max(8, innerWidth - at.right)}px` : 'auto';
       style.maxHeight = `${(low ? at.top : innerHeight - at.bottom) - 20}px`;
     };
+    // Once its width is known, it moves back inside the window.
+    const fit = (event: Event) => {
+      if ((event as ToggleEvent).newState !== 'open') return;
+      const over = opened.getBoundingClientRect().right - (innerWidth - 8);
+      if (over > 0 && opened.style.left !== 'auto')
+        opened.style.left = `${Math.max(8, parseFloat(opened.style.left) - over)}px`;
+    };
     opened.addEventListener('beforetoggle', place);
-    return () => opened.removeEventListener('beforetoggle', place);
+    opened.addEventListener('toggle', fit);
+    return () => {
+      opened.removeEventListener('beforetoggle', place);
+      opened.removeEventListener('toggle', fit);
+    };
   }, []);
   return (
     <>

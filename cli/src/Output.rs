@@ -71,6 +71,8 @@ fn Rendition(Role: Role, Depth: Depth) -> String {
         (Role::Good, _) => "32".into(),
         (Role::Warn, _) => "33".into(),
         (Role::Bad, _) => "31".into(),
+        (Role::Colour([R, G, B]), Depth::Full) => format!("38;2;{R};{G};{B}"),
+        (Role::Colour(Rgb), Depth::Indexed) => format!("38;5;{}", crate::Present::CubeEntry(Rgb)),
     }
 }
 /// One row as terminal text. Span text is filtered; style comes from the
