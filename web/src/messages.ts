@@ -1014,6 +1014,11 @@ export interface MessageArgs {
   'recipePromptMemory': {  };
   'recipePromptSourceMemory': {  };
   'recipePromptUnset': {  };
+  'recipePromptPreview': {  };
+  'recipePromptPreviewView': {  };
+  'recipePromptPreviewRendered': {  };
+  'recipePromptPreviewSource': {  };
+  'recipePromptPreviewLength': { Count: number };
   'gatewayFieldKind': {  };
   'gatewayFieldReference': {  };
   'gatewayFieldEnabled': {  };
@@ -1089,7 +1094,6 @@ export interface MessageArgs {
   'mapToolsSchedule': {  };
   'mapToolsWeb': {  };
   'mapToolsOther': {  };
-  'mapWindow': {  };
   'mapWindowDay': {  };
   'mapWindowWeek': {  };
   'mapWindowMonth': {  };

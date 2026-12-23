@@ -12,7 +12,7 @@ import type { Kind, Data, Path, Buffer, Draft, Position } from './editor.ts';
 import { base, initialConfig, configurationIssues } from './schema.ts';
 import type { Catalog } from './schema.ts';
 import { ProtocolHeaders } from '@armillary/protocol';
-import type { ConfigDeletion, WorkflowCheckResult } from '@armillary/protocol';
+import type { ConfigDeletion, PromptDocumentList, PromptPreview, WorkflowCheckResult } from '@armillary/protocol';
 import { kinds, loadCatalog } from './catalog.ts';
 export { kinds };
 export const kindLabels = {
@@ -301,6 +301,18 @@ export function useConfiguration(
       const expected = candidateBase(candidate, revisions);
       if (mounted.current)
         store?.select('Workflows', { ...candidate.Definition }, expected, JSON.stringify([session, messageId]));
+    },
+    /** The text a prompt binding renders now, and each of its parts. */
+    previewPrompt: async (purpose: string, binding: Data) => {
+      const result = await api.request(route('PreviewPrompt'), { Purpose: purpose, Binding: binding });
+      validate('PromptPreview', result);
+      return result as PromptPreview;
+    },
+    /** The files of a knowledge base that a document part may name. */
+    promptDocuments: async (base: string) => {
+      const result = await api.request(route('ListPromptDocuments'), { Base: { Id: base } });
+      validate('PromptDocumentList', result);
+      return (result as PromptDocumentList).Paths;
     },
     inspectDraft: async (draft: Draft, sessionId?: string) => {
       const result = await api.request(route('CheckWorkflow'), {

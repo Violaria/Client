@@ -21,8 +21,8 @@ import {
   type ToolGroup,
 } from './composition.ts';
 
-const WINDOWS = { day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000 } as const;
-type Span = keyof typeof WINDOWS;
+/** The period the map counts gateway calls over. */
+const WINDOW = 7 * 86_400_000;
 const kindKeys = {
   model: 'mapModel',
   capability: 'mapCapability',
@@ -46,18 +46,17 @@ const groupKeys = {
   Web: 'mapToolsWeb',
   Other: 'mapToolsOther',
 } as const satisfies Record<ToolGroup, string>;
-const windowKeys = { day: 'mapWindowDay', week: 'mapWindowWeek', month: 'mapWindowMonth' } as const;
 
 type Health = 'reachable' | 'unreachable' | 'untested';
 
 /** Gateway calls per target in the window, and whether the read stopped at its limit. */
-function useCalls(api: Api, span: Span) {
+function useCalls(api: Api) {
   const [calls, setCalls] = useState<Awaited<ReturnType<typeof mapUsage>> | null>(null);
   useEffect(() => {
     if (!supports(api, 'ModelGatewayManagement')) return;
     const controller = new AbortController();
     setCalls(null);
-    void mapUsage(api, WINDOWS[span], controller.signal).then(
+    void mapUsage(api, WINDOW, controller.signal).then(
       (value) => {
         if (!controller.signal.aborted) setCalls(value);
       },
@@ -66,7 +65,7 @@ function useCalls(api: Api, span: Span) {
       },
     );
     return () => controller.abort();
-  }, [api, span]);
+  }, [api]);
   return calls;
 }
 
@@ -164,8 +163,7 @@ export function CompositionMap({
   configs: Configs;
   open: (ref: Reference) => void;
 }) {
-  const [span, setSpan] = useState<Span>('week'),
-    [focus, setFocus] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
   const map = useMemo(() => compose(recipe, configs), [recipe, configs]);
   const instances = map.shelves.flatMap((s) => s.instances);
   const savedInstances = (configs.Instances ?? []) as Data[];
@@ -182,12 +180,13 @@ export function CompositionMap({
   const svg = useRef<SVGSVGElement>(null);
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const drag = useRef<{ x: number; y: number; from: typeof view; moved: boolean } | null>(null);
-  const calls = useCalls(api, span);
+  const calls = useCalls(api);
   const health = useHealth(api, instances);
   const count = (target?: Target) => (target && calls ? (calls.counts.get(targetKey(target)) ?? 0) : 0);
   const callText = (target?: Target) =>
     target && calls
       ? [
+          t('mapWindowWeek'),
           t(calls.partial ? 'mapCallsAtLeast' : 'mapCalls', { Count: count(target) }),
           formatted(calls.totals.get(targetKey(target)) ?? new Map(), t('billingGap')),
         ]
@@ -367,8 +366,9 @@ export function CompositionMap({
   useEffect(() => {
     const element = svg.current;
     if (!element) return;
-    // The wheel zooms around the pointer; the page does not scroll under the map.
+    // Ctrl with the wheel zooms around the pointer; the wheel alone scrolls the page.
     const wheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
       const box = element.getBoundingClientRect();
       const scale = W / box.width;
@@ -633,13 +633,6 @@ export function CompositionMap({
             <span key={i}>{part}</span>
           ))}
         </p>
-        <div className="actions config-mode" role="group" aria-label={t('mapWindow')}>
-          {(Object.keys(WINDOWS) as Span[]).map((w) => (
-            <button key={w} type="button" aria-pressed={span === w} onClick={() => setSpan(w)}>
-              {t(windowKeys[w])}
-            </button>
-          ))}
-        </div>
       </div>
     </section>
   );

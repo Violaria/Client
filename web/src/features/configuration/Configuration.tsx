@@ -189,6 +189,8 @@ export function Configuration({
               (view) => (object(view.ModelCapabilities) ? view.ModelCapabilities : undefined),
               () => undefined,
             ),
+          previewPrompt: c.previewPrompt,
+          promptDocuments: c.promptDocuments,
           // Editing aliases of a model layer pins the parameter catalog they are written against.
           set: (path: Path, value: unknown) => {
             const pin = c.body && c.catalog ? catalogPin(c.kind, c.body, c.catalog, path) : undefined;

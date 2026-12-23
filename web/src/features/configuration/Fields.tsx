@@ -373,6 +373,10 @@ export interface Context {
   override?: { at: (path: Path) => boolean; inherit: (path: Path) => void };
   /** The provider tools and media the last probe of an instance reported per model, when the page can read it. */
   probed?: (instance: Data) => Promise<Data | undefined>;
+  /** The text a prompt binding renders now, and each of its parts. */
+  previewPrompt?: (purpose: string, binding: Data) => Promise<import('@armillary/protocol').PromptPreview>;
+  /** The files of a knowledge base that a document part of a prompt may name. */
+  promptDocuments?: (base: string) => Promise<string[]>;
 }
 /** A field resolved against its schema: what the editors of every shape read. */
 interface Resolved {
