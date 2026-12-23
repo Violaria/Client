@@ -19,7 +19,25 @@ export const saveHook = (api: Api, hook: HookDefinition, current?: HookDefinitio
   publish(api, 'Hooks', hook as unknown as Data, current as unknown as Data | undefined);
 export const deleteHook = (api: Api, hook: HookDefinition) => remove(api, 'Hooks', hook as unknown as Data);
 
-/** The seconds a hook of `event` may take. */
-export const timeLimit = (event: HookEvent): number =>
-  event === 'PreToolUse' ? 10 : event === 'PostToolUse' ? 60 : event === 'Stop' ? 300 : 3;
+/** The seconds a hook of `event` may take; a check, which asks a model, may take a minute. */
+export const timeLimit = (event: HookEvent, check = false): number =>
+  check ? 60 : event === 'PreToolUse' ? 10 : event === 'PostToolUse' ? 60 : event === 'Stop' ? 300 : 3;
+
+/** The `Text.Decide` bindings a check may ask, and the Recipes and branches a hook may name. */
+export async function hookChoices(api: Api): Promise<{ decisions: string[]; recipes: string[] }> {
+  const [bindings, families] = await Promise.all([
+    listed(api, 'CapabilityBindings'),
+    supports(api, 'NamedRecipeBranches') ? listed(api, 'RecipeFamilies') : [],
+  ]);
+  const decisions = bindings
+    .filter((binding) => (binding.Capability as { Id?: string } | undefined)?.Id === 'Text.Decide')
+    .map((binding) => String(binding.Id));
+  const recipes = families.flatMap((family) => [
+    String(family.Id),
+    ...Object.keys((family.Branches as Record<string, unknown> | undefined) ?? {}).map(
+      (branch) => `${String(family.Id)}@${branch}`,
+    ),
+  ]);
+  return { decisions, recipes };
+}
 export const toolEvent = (event: HookEvent): boolean => event === 'PreToolUse' || event === 'PostToolUse';

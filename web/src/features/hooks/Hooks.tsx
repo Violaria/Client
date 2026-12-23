@@ -7,7 +7,7 @@ import { Icon, type IconName } from '../../app/Menu.tsx';
 import { toast } from '../../app/Toast.tsx';
 import type { Translate } from '../../l10n.ts';
 import { folderName } from '../folders/folders.ts';
-import { definitions, deleteHook, hooks, saveHook, timeLimit } from './client.ts';
+import { definitions, deleteHook, hookChoices, hooks, saveHook, timeLimit } from './client.ts';
 import { HookForm } from './HookForm.tsx';
 import { templates } from './templates.ts';
 
@@ -52,6 +52,7 @@ export function Hooks({
   const [views, setViews] = useState<HookView[]>([]),
     [own, setOwn] = useState<HookDefinition[]>([]),
     [busy, setBusy] = useState(false),
+    [choices, setChoices] = useState<{ decisions: string[]; recipes: string[] }>({ decisions: [], recipes: [] }),
     // The hook in the form, and the revision it replaces.
     [open, setOpen] = useState<{ hook: HookDefinition; saved?: HookDefinition }>();
   const current = useRef(api);
@@ -65,10 +66,11 @@ export function Hooks({
           await change?.();
           done = true;
         } finally {
-          const [list, published] = await Promise.all([hooks(api), definitions(api)]);
+          const [list, published, offered] = await Promise.all([hooks(api), definitions(api), hookChoices(api)]);
           if (current.current === api) {
             setViews(list.Items);
             setOwn(published);
+            setChoices(offered);
           }
         }
       } catch (error) {
@@ -90,7 +92,10 @@ export function Hooks({
   const names = new Set([...views.map((view) => view.Hook), ...own.map((hook) => hook.Id)]);
   const shown: Shown[] = [
     ...views.filter((view) => view.Plugin).map((view) => ({ view })),
-    ...own.map((hook) => ({ own: hook, view: { ...hook, Hook: hook.Id, Version: String(hook.Revision) } })),
+    ...own.map((hook) => ({
+      own: hook,
+      view: { ...hook, Hook: hook.Id, Version: String(hook.Revision), Check: !!hook.Check },
+    })),
   ];
   const offered = templates(t).filter((template) => !names.has(t(template.key)));
   const place = (id: string) => {
@@ -198,6 +203,8 @@ export function Hooks({
           saved={!!open.saved}
           taken={names}
           places={[...new Set([...workspaces, ...folders.map((folder) => folder.Id)])]}
+          decisions={choices.decisions}
+          recipes={choices.recipes}
           place={place}
           close={() => setOpen(undefined)}
           save={(hook) => {
@@ -274,6 +281,18 @@ function Card({
           <Icon name="folder" />
           {at}
         </span>
+        {view.Recipes && (
+          <span title={t('hookRecipes')}>
+            <Icon name="person" />
+            {view.Recipes.join(' · ')}
+          </span>
+        )}
+        {(own?.Check ?? view.Check) && (
+          <span title={t('hookCheck')}>
+            <Icon name="shield" />
+            {own?.Check ? t('hookRuleCount', { Count: own.Check.Rules.length }) : t('hookCheck')}
+          </span>
+        )}
         <span title={t('commandTimeout')}>
           <Icon name="clock" />
           {view.TimeoutSeconds}s

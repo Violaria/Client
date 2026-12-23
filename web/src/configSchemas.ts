@@ -3550,7 +3550,7 @@ export const configDefinitions: Record<string, unknown> = {
   },
   "HookDefinition": {
     "type": "object",
-    "description": "A hook published as configuration. Its script reads one HookInput on standard input and prints nothing or one HookOutput. Without `Tools` it applies to every tool, without `Workspaces` to every Workspace.",
+    "description": "A hook published as configuration. Its script reads one HookInput on standard input and prints nothing or one HookOutput; a `Check` asks a decision model instead. Without `Tools` it applies to every tool, without `Workspaces` to every Workspace, without `Recipes` to every Recipe. `Recent` is how many earlier results of the execution it reads.",
     "properties": {
       "Id": {
         "type": "string",
@@ -3587,8 +3587,22 @@ export const configDefinitions: Record<string, unknown> = {
         "minItems": 1,
         "maxItems": 128
       },
+      "Recipes": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "minItems": 1,
+        "maxItems": 64,
+        "uniqueItems": true
+      },
       "Script": {
         "$ref": "#/$defs/HookScript"
+      },
+      "Check": {
+        "$ref": "#/$defs/HookCheck"
       },
       "ReadsWorkspace": {
         "type": "boolean"
@@ -3597,6 +3611,11 @@ export const configDefinitions: Record<string, unknown> = {
         "type": "integer",
         "minimum": 1,
         "maximum": 300
+      },
+      "Recent": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 8
       }
     },
     "required": [
@@ -3604,11 +3623,32 @@ export const configDefinitions: Record<string, unknown> = {
       "Revision",
       "Enabled",
       "Event",
-      "Script",
       "ReadsWorkspace",
       "TimeoutSeconds"
     ],
-    "additionalProperties": false
+    "additionalProperties": false,
+    "oneOf": [
+      {
+        "required": [
+          "Script"
+        ],
+        "not": {
+          "required": [
+            "Check"
+          ]
+        }
+      },
+      {
+        "required": [
+          "Check"
+        ],
+        "not": {
+          "required": [
+            "Script"
+          ]
+        }
+      }
+    ]
   },
   "HookEvent": {
     "type": "string",
@@ -3645,6 +3685,66 @@ export const configDefinitions: Record<string, unknown> = {
     "enum": [
       "Python",
       "Shell"
+    ]
+  },
+  "HookCheck": {
+    "type": "object",
+    "description": "A judge instead of a script: the `Text.Decide` binding asked, per rule, whether the pending call breaks it. The first rule at or above `Threshold` decides.",
+    "properties": {
+      "Binding": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "Rules": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 16,
+        "items": {
+          "$ref": "#/$defs/HookCheckRule"
+        }
+      },
+      "Threshold": {
+        "type": "number",
+        "minimum": 0.05,
+        "maximum": 0.95
+      },
+      "Decision": {
+        "$ref": "#/$defs/HookCheckDecision"
+      }
+    },
+    "required": [
+      "Binding",
+      "Rules",
+      "Decision"
+    ],
+    "additionalProperties": false
+  },
+  "HookCheckRule": {
+    "type": "object",
+    "description": "A rule a check asks the decision model about: whether the pending action breaks it.",
+    "properties": {
+      "Name": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+      },
+      "Text": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      }
+    },
+    "required": [
+      "Name",
+      "Text"
+    ],
+    "additionalProperties": false
+  },
+  "HookCheckDecision": {
+    "type": "string",
+    "enum": [
+      "Deny",
+      "Ask"
     ]
   },
   "SettingsLayer": {
