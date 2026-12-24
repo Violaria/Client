@@ -260,17 +260,50 @@ fn MemoryModules() -> Option<DeviceMemory> {
     MemoryOfModules(&Modules)
 }
 
-/// NVIDIA GPUs, by their driver's tool: the model and memory in MiB.
+/// NVIDIA GPUs, by their driver's tool: the model and memory in MiB. Where
+/// the tool cannot open the devices, as in a sandbox, the driver's own
+/// description on Linux still names each model.
 fn Gpus() -> Vec<DeviceGpu> {
-    let Some(Listed) = Output(
+    if let Some(Listed) = Output(
         "nvidia-smi",
         &[
             "--query-gpu=name,memory.total",
             "--format=csv,noheader,nounits",
         ],
-    ) else {
+    ) {
+        let Listed = GpusOfSmi(&Listed);
+        if !Listed.is_empty() {
+            return Listed;
+        }
+    }
+    if !cfg!(target_os = "linux") {
+        return vec![];
+    }
+    let Ok(Entries) = std::fs::read_dir("/proc/driver/nvidia/gpus") else {
         return vec![];
     };
+    let mut Described: Vec<String> = Entries
+        .filter_map(|Entry| std::fs::read_to_string(Entry.ok()?.path().join("information")).ok())
+        .collect();
+    Described.sort();
+    Described
+        .iter()
+        .filter_map(|Text| GpuOfInformation(Text))
+        .take(GpuCount)
+        .collect()
+}
+
+/// A GPU from the driver's description: its `Model:` line.
+pub fn GpuOfInformation(Text: &str) -> Option<DeviceGpu> {
+    let Model = Clip(Text.lines().find_map(|Line| Line.strip_prefix("Model:"))?);
+    (!Model.is_empty()).then_some(DeviceGpu {
+        Model,
+        MemoryBytes: None,
+    })
+}
+
+/// The GPUs `nvidia-smi` lists, one `name, memory` line each.
+fn GpusOfSmi(Listed: &str) -> Vec<DeviceGpu> {
     Listed
         .lines()
         .filter_map(|Line| {
@@ -892,6 +925,16 @@ pub fn Interprets(Path: &std::path::Path) -> bool {
 
 #[cfg(test)]
 mod Tests {
+    #[test]
+    fn TheDriverDescriptionNamesAGpu() {
+        let Gpu =
+            super::GpuOfInformation("Model: \t\t NVIDIA GeForce RTX 3090 Ti\nIRQ:   \t\t 274\n")
+                .unwrap();
+        assert_eq!(Gpu.Model, "NVIDIA GeForce RTX 3090 Ti");
+        assert_eq!(Gpu.MemoryBytes, None);
+        assert!(super::GpuOfInformation("IRQ: 274\n").is_none());
+    }
+
     use super::*;
     #[test]
     fn LinuxSystemsAreNamedWithTheirVersionAndBase() {
