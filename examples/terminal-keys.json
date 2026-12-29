@@ -10,7 +10,7 @@
   "Retry": ["Alt+R"],
   "Follow": ["F10"],
   "Reasoning": ["F4"],
-  "Workbench": ["Ctrl+B"],
+  "Workbench": ["Ctrl+G"],
   "Newline": ["Shift+Enter", "Ctrl+Enter", "F9"],
   "Menu": ["F3"],
   "Inputs": ["F8"]

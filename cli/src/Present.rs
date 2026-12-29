@@ -91,6 +91,8 @@ pub enum Role {
     Good,
     Warn,
     Bad,
+    /// Work under way.
+    Run,
     /// A colour that names its object, such as a Recipe's.
     Colour([u8; 3]),
 }

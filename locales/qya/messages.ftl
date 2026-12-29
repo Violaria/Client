@@ -8,6 +8,8 @@ help = Á tana sáma
 version = Á tana i vinya canta
 languageName = Quenya
 language = Lambë
+theme = Theme
+themeSystem = Follow system
 server = Núrëo nómë
 keyFile = Parma i latyávëo (yallumë ~/.config/armillary/key)
 jsonOutput = Á tecë JSON voronda ú tulquiëo i istar
@@ -163,7 +165,6 @@ tuiHint = F1 Sáma · F2 Yomenier · F6 Lávier · F7 Móti
 tuiNewline = Vinya téma
 tuiNoMatches = Lá ëar vélar
 tuiDraftBusy = Sina yomenië ná pantaina mi hyana sambë. Á cilë hyana yomenië.
-tuiSessionKeys = ↑/↓ Cilë · Enter Panta · n Vinya yomenië · Esc Nanwenë
 tuiMenuKeys = Á tecë cestien · ↑/↓ Cilë · Enter Panta · Esc Nanwenë
 tuiConfirmKeys = y Tanca hautalë · Esc Nanwenë
 tuiDraftKeys = v Tyasta · g Cena yessatextë · Esc Nanwenë
@@ -200,7 +201,7 @@ tuiIdle = Manwa
 tuiObservationStopped = Tirië hautanë. /session select ID entulya sa.
 tuiPrivateState = I parmasambë yessatextëo ar lúmequentava lá ná martya hya hyana sambë harya sa.
 herdrReportError = Mentië i násiëo na herdr mistanë. Mentië hautanë sina carien.
-tuiEmptyHelp = F2 Entulya yomenië · F2 ar tá n Onta yomenië
+tuiEmptyHelp = F2 Entulya yomenië · F2 ar tá Ctrl+N Onta yomenië
 tuiReturnHelp = Á yuhta /session select . nanwenien na i métima cilina yomenië.
 tuiHistory = Lúmequenta i quetiëo
 tuiTools = Tengwi i tammava
@@ -1626,7 +1627,6 @@ logout = Á etlelya
 sessionModelDefault = Sanya
 workbenchPrefixKey = Latyávi mótasarno (yesta)
 workbenchPrefix = Mótasarna · á nirë latyávë · F1 tana té
-workbenchKeys = Apa yesta · % perya ara · " perya or ar nu · pilindi hya hjkl lelya imbë sambir · HJKL vista alta · x holta sambë · c vinya lassë · & holta lassë · n/p vista lassi · 1–9 cilë lassë · z seru lassë · Z entulya i mettima serina lassë · C vinya nórë · X holta nórë · N/P vista nóri · t tiritecelë · g yuhtië i Andova · s cilina yomenië · a tiriramba (↑/↓ cilë, Enter lelya)
 workbenchLayoutError = I varyaina canta mótasarno úhentima. Cumna mótasarna pantana.
 workbenchLoading = Hentala…
 workbenchSettled = Serina { $Count }
@@ -1653,6 +1653,7 @@ viewKind = { $Kind ->
     [AgentExecution] Carië pityamálova
     [Job] Mótë
     [GatewayUsage] Yuhtië i Andova
+    [Host] Host
    *[Attention] Cardar yomenieron
     }
 workbenchToolbar = Mótasarna

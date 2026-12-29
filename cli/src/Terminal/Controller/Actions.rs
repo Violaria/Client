@@ -435,8 +435,7 @@ impl App {
     fn SessionAction(&mut self, Text: &str, Action: SessionAction<'_>) -> Result<Handled> {
         Ok(match Action {
             SessionAction::SessionList => {
-                self.Dialog = Dialog::Sessions;
-                self.Spawn(Request::Sessions, Command::Session(SessionCommand::List));
+                self.OpenSessions();
                 Handled::Clear
             }
             SessionAction::Context => {
@@ -501,7 +500,7 @@ impl App {
             }
             SessionAction::Split(Direction) => {
                 self.Workbench
-                    .Split(Direction, crate::Workbench::View::Attention);
+                    .Split(Direction, crate::Workbench::View::Lobby);
                 self.WorkbenchChanged()?;
                 Handled::Clear
             }
@@ -939,6 +938,8 @@ impl App {
             }
             if matches!(self.Dialog, Dialog::Menu) {
                 self.MenuKey(Key)?;
+            } else if matches!(self.Dialog, Dialog::Sessions) {
+                self.SessionsKey(Key)?;
             } else if Key.modifiers.is_empty()
                 || (Key.modifiers == KeyModifiers::SHIFT
                     && matches!(self.Dialog, Dialog::Dialogue(_)))
@@ -964,7 +965,7 @@ impl App {
         self.Persist()?;
         Ok(false)
     }
-    fn DialogKey(&mut self, Code: KeyCode) -> Result<()> {
+    pub(super) fn DialogKey(&mut self, Code: KeyCode) -> Result<()> {
         if Code == KeyCode::PageUp {
             self.DialogScroll = self.DialogScroll.saturating_sub(10);
             return Ok(());
@@ -1086,25 +1087,6 @@ impl App {
                     self.Dialog = Dialog::Worktrees;
                 }
             }
-            Dialog::Sessions => match Code {
-                KeyCode::Char('n') => self.OpenCreation(),
-                KeyCode::Up => self.Selected = self.Selected.saturating_sub(1),
-                KeyCode::Down => {
-                    self.Selected = (self.Selected + 1).min(self.Sessions.len().saturating_sub(1))
-                }
-                // Opening a Session acts on the list as shown, whatever else is in flight.
-                KeyCode::Enter => {
-                    if let Some(Id) = self
-                        .Sessions
-                        .get(self.Selected)
-                        .map(|Session| Session.Id.clone())
-                    {
-                        self.ChooseSession(Id);
-                        self.Dialog = Dialog::None;
-                    }
-                }
-                _ => {}
-            },
             Dialog::Resolution => match Code {
                 KeyCode::Char('u') => self.Resolve("Unknown", None),
                 KeyCode::Char('a') => self.Resolve("Applied", None),
@@ -1199,6 +1181,14 @@ impl App {
                 } else if !self.OpenResolution() {
                     self.Notice = self.Locale.T(M::TuiNoApproval);
                 }
+            }
+            // The Host overview in the focused pane scrolls from its top.
+            KeyCode::PageUp | KeyCode::PageDown if self.OverviewFocused() => {
+                self.OverviewScroll = if Code == KeyCode::PageDown {
+                    self.OverviewScroll.saturating_add(10)
+                } else {
+                    self.OverviewScroll.saturating_sub(10)
+                };
             }
             KeyCode::PageUp => {
                 self.Scroll = self

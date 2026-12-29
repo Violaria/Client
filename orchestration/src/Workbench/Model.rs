@@ -1,10 +1,10 @@
 // Adapted from herdr-app `src/model.rs` at commit a547b16 (https://github.com/herdrdev/herdr-app),
 // Copyright the herdr authors, licensed under the Apache License, Version 2.0
 // (http://www.apache.org/licenses/LICENSE-2.0). Modified for Armillary: spaces, tabs,
-// settling, selection and the attention rollup follow herdr-app; a pane shows an
-// Armillary view instead of a terminal, the split tree is herdr's `layout.rs`, attention
-// comes from Protocol attention items instead of OSC 7501 reports, and closing anything
-// closes views only. The register in docs/migration/Herdr代码复用.md lists the changes
+// settling, selection and the attention rollup follow herdr-app; a space belongs to a
+// workspace of the Host, a pane shows an Armillary view instead of a terminal, the split
+// tree is herdr's `layout.rs`, attention comes from Protocol attention items instead of
+// OSC 7501 reports, and closing anything closes views only. The register in docs/migration/Herdr代码复用.md lists the changes
 // and their tests.
 //! The workbench: spaces, each with tabs, each with panes in a split tree, and
 //! the view each pane shows. Pure data; the terminal and the page drive it.
@@ -30,10 +30,12 @@ pub enum View {
     },
     /// A job's output.
     Job { Session: String, Job: String },
-    /// The attention list.
-    Attention,
+    /// The lobby: the sky clock and how to open a Session.
+    Lobby,
     /// Gateway usage.
     GatewayUsage,
+    /// The Host overview: its readings, devices, Sessions, instances and usage.
+    Host,
 }
 impl View {
     /// The Session the view belongs to.
@@ -43,7 +45,7 @@ impl View {
             | Self::Run { Session, .. }
             | Self::AgentExecution { Session, .. }
             | Self::Job { Session, .. } => Some(Session),
-            Self::Attention | Self::GatewayUsage => None,
+            Self::Lobby | Self::GatewayUsage | Self::Host => None,
         }
     }
     /// Whether the view shows an attention item's subject: its own object, or
@@ -57,14 +59,14 @@ impl View {
                 Subject.ExecutionId.as_deref() == Some(Execution.as_str())
             }
             Self::Job { Job, .. } => Subject.JobId.as_deref() == Some(Job.as_str()),
-            Self::Attention | Self::GatewayUsage => false,
+            Self::Lobby | Self::GatewayUsage | Self::Host => false,
         }
     }
     /// The view that shows an item's subject when no pane does: its Run, job or
-    /// execution, else its Session's conversation, else the attention list.
+    /// execution, else its Session's conversation, else the lobby.
     pub fn Of(Subject: &AttentionSubject) -> Self {
         let Some(Session) = Subject.SessionId.clone() else {
-            return Self::Attention;
+            return Self::Lobby;
         };
         if let Some(Job) = &Subject.JobId {
             return Self::Job {
@@ -122,11 +124,14 @@ impl Tab {
     }
 }
 
-/// A place to work: its tabs and the selected one.
+/// A place to work: the workspace it belongs to, its tabs and the selected one.
 #[derive(Debug)]
 pub struct Space {
     pub Id: String,
     pub Name: String,
+    /// The Host's workspace. Only a fresh workbench's first space has none,
+    /// until a Session opens in it.
+    pub Workspace: Option<String>,
     pub Tabs: Vec<Tab>,
     pub Active: Option<String>,
 }
@@ -143,6 +148,14 @@ impl Space {
     }
 }
 
+/// How the sidebar is drawn, as the person chose: expanded or collapsed and
+/// its width. Without a choice the terminal's width decides.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SidebarLayout {
+    pub Expanded: Option<bool>,
+    pub Width: Option<u16>,
+}
+
 #[derive(Debug)]
 pub struct Workbench {
     pub Spaces: Vec<Space>,
@@ -150,21 +163,23 @@ pub struct Workbench {
     pub Active: Option<String>,
     /// The number the next new space or tab id takes.
     pub Next: u64,
+    pub Sidebar: SidebarLayout,
 }
 impl Default for Workbench {
     fn default() -> Self {
-        Self::New(View::Attention)
+        Self::New(View::Lobby)
     }
 }
 impl Workbench {
-    /// One space with one tab showing `view`.
+    /// One space of no workspace with one tab showing `view`.
     pub fn New(View: View) -> Self {
         let mut Workbench = Self {
             Spaces: Vec::new(),
             Active: None,
             Next: 1,
+            Sidebar: SidebarLayout::default(),
         };
-        Workbench.AddSpace(View);
+        Workbench.AddSpace(None, View);
         Workbench
     }
     fn FreshId(&mut self, Prefix: &str) -> String {
@@ -203,19 +218,78 @@ impl Workbench {
     pub fn FocusedView(&self) -> Option<&View> {
         self.ActiveTab()?.FocusedView()
     }
-    /// Adds a space with one tab showing `view` and selects it.
-    pub fn AddSpace(&mut self, View: View) -> String {
+    /// Adds a space of a workspace with one tab showing `view` and selects it.
+    pub fn AddSpace(&mut self, Workspace: Option<String>, View: View) -> String {
         let Id = self.FreshId("s");
         let TabId = self.FreshId("t");
-        let Name = (self.Spaces.len() + 1).to_string();
+        // A space of no workspace is named by its place.
+        let Name = match &Workspace {
+            Some(Workspace) => Workspace.clone(),
+            None => (self.Spaces.len() + 1).to_string(),
+        };
         self.Spaces.push(Space {
             Id: Id.clone(),
             Name,
+            Workspace,
             Tabs: vec![Tab::New(TabId.clone(), "1".into(), View)],
             Active: Some(TabId),
         });
         self.Active = Some(Id.clone());
         Id
+    }
+    /// The space of a workspace.
+    pub fn SpaceOf(&self, Workspace: &str) -> Option<&Space> {
+        self.Spaces
+            .iter()
+            .find(|Space| Space.Workspace.as_deref() == Some(Workspace))
+    }
+    /// Selects the space of a workspace. Without one, the selected space takes the
+    /// workspace when it belongs to none and shows only the lobby; otherwise a new
+    /// space shows the lobby.
+    pub fn SelectWorkspace(&mut self, Workspace: &str) {
+        if let Some(Id) = self.SpaceOf(Workspace).map(|Space| Space.Id.clone()) {
+            self.Active = Some(Id);
+            return;
+        }
+        if let Some(Space) = self.ActiveSpaceMut()
+            && Space.Workspace.is_none()
+            && Space
+                .Tabs
+                .iter()
+                .all(|Tab| Tab.Views.values().all(|Shown| *Shown == View::Lobby))
+        {
+            Space.Workspace = Some(Workspace.into());
+            Space.Name = Workspace.into();
+            return;
+        }
+        self.AddSpace(Some(Workspace.into()), View::Lobby);
+    }
+    /// The selected space takes a workspace when it belongs to none and no
+    /// other space belongs to the workspace.
+    pub fn Bind(&mut self, Workspace: &str) {
+        if self.SpaceOf(Workspace).is_some() {
+            return;
+        }
+        if let Some(Space) = self.ActiveSpaceMut()
+            && Space.Workspace.is_none()
+        {
+            Space.Workspace = Some(Workspace.into());
+            Space.Name = Workspace.into();
+        }
+    }
+    /// Shows a view of a workspace: focuses a pane already showing it, else
+    /// shows it in the focused pane of the workspace's space.
+    pub fn Open(&mut self, Workspace: &str, View: View) {
+        if self
+            .Tabs()
+            .any(|Tab| Tab.Views.values().any(|Shown| *Shown == View))
+        {
+            self.Reveal(View);
+            self.Bind(Workspace);
+            return;
+        }
+        self.SelectWorkspace(Workspace);
+        self.Show(View);
     }
     /// Adds a tab showing `view` to the selected space and selects it.
     pub fn AddTab(&mut self, View: View) -> Option<String> {
@@ -264,7 +338,7 @@ impl Workbench {
         Some(Pane)
     }
     /// Closes the focused pane; the last pane closes its tab, the last tab its
-    /// space, and the last space leaves a fresh one showing attention. Only the
+    /// space, and the last space leaves a fresh one showing the lobby. Only the
     /// view closes: no Session, Run, execution or job is touched.
     pub fn ClosePane(&mut self) {
         let Some(Tab) = self.ActiveTabMut() else {
@@ -303,7 +377,8 @@ impl Workbench {
             self.CloseSpace(&SpaceId);
         }
     }
-    /// Closes a space. Without spaces left, a fresh one shows attention.
+    /// Closes a space; its workspace stays on the Host. Without spaces left, a
+    /// fresh one shows the lobby.
     pub fn CloseSpace(&mut self, Id: &str) {
         let Some(Index) = self.Spaces.iter().position(|Space| Space.Id == Id) else {
             return;
@@ -311,7 +386,7 @@ impl Workbench {
         let WasActive = self.ActiveSpace().is_some_and(|Space| Space.Id == Id);
         self.Spaces.remove(Index);
         if self.Spaces.is_empty() {
-            self.AddSpace(View::Attention);
+            self.AddSpace(None, View::Lobby);
         } else if WasActive {
             self.Active = self
                 .Spaces

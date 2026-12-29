@@ -4,7 +4,9 @@ mod Business;
 mod Operator;
 mod Review;
 pub use Review::{Decision, Reconcile, Review};
+mod Interrupt;
 mod Pages;
+mod Visual;
 use super::*;
 use crate::Interaction::{Barrier, ChangeLocked, Observation, Pending, Permit};
 use ArmillaryProtocol::{
@@ -53,6 +55,7 @@ struct Lease {
     Page: Option<Page>,
 }
 struct Page {
+    Visual: Option<Value>,
     Package: String,
     Business: Option<PhoneAction>,
     Viewed: bool,
@@ -389,10 +392,28 @@ async fn Perform(
         TestBridge.to_string()
     };
     let Controls = Selected.and_then(|A| A.Controls.as_ref());
+    let Guard = Interrupt::Guard {
+        Base: &Base,
+        Registration: &Request.Registration,
+        Policy: Controls,
+    };
     let Held = Current.as_mut().ok_or_else(Stale)?;
     if Op.Action == PhoneAction::Observe {
         Held.Page = None;
-        let Page = Observe(&TransportId, &Component, Op, Held, Controls).await?;
+        if Op.Locate.is_some() {
+            let Result = Visual::Read(&TransportId, &Component, Op, Held, &Guard).await?;
+            CheckStop(&Base)?;
+            Fresh(Request)?;
+            Resolve(State, Node, Request)?;
+            if !crate::DeviceStateLock(&Tracker.Links)
+                .get(&Request.Registration)
+                .is_some_and(|Entry| Entry.Id == Request.ConnectionId)
+            {
+                return Err(Stale());
+            }
+            return Ok(Reply(Ok(Answer(Call, Result))));
+        }
+        let Page = Observe(&TransportId, &Component, Op, Held, &Guard).await?;
         CheckStop(&Base)?;
         Fresh(Request)?;
         return Ok(Reply(Ok(Answer(
@@ -400,20 +421,27 @@ async fn Perform(
             json!({"Applied":false,"Verified":true,"Observation":Page}),
         ))));
     }
-    let mut Command = CommandFor(Op, Held.Page.take())?;
-    if let Some(Policy) = Controls {
-        Policy
-            .Prepare(&Op.Package, &mut Command)
-            .map_err(|_| Deny())?;
-    }
+    let Page = Held.Page.take();
+    let mut Command = if Op.Gesture.is_some()
+        || (Op.Action == PhoneAction::Key && Page.as_ref().is_some_and(|P| P.Visual.is_some()))
+    {
+        Visual::Command(Op, Page, Controls)?
+    } else {
+        let mut Command = CommandFor(Op, Page)?;
+        if let Some(Policy) = Controls {
+            Policy
+                .Prepare(&Op.Package, &mut Command)
+                .map_err(|_| Deny())?;
+        }
+        Command
+    };
+    Guard.Prepare(&mut Command);
     let Transaction = matches!(Op.Action, PhoneAction::Checkout | PhoneAction::Bill);
     // Never wait for an operator while holding the device slot.
     let _Operator = Transaction.then(|| Lock(&Base, "operator")).transpose()?;
     if Op.Action == PhoneAction::Screenshot {
         // A crop is a one-shot read. Never cache it in the effect ledger.
-        let Frame = InvokeBridge(&TransportId, &Component, &Command)
-            .await
-            .map_err(|_| Protected())?;
+        let Frame = Guard.Read(&TransportId, &Component, &Command).await?;
         if Frame == "Stale" {
             return Err(Stale());
         }
@@ -445,9 +473,14 @@ async fn Perform(
         let Result = if Transaction {
             Business::Pause(&Base, Op, &Request.Registration, &TransportId, &Command).await
         } else {
-            InvokeBridge(&TransportId, &Component, &Command).await
+            InvokeBridge(&TransportId, &Component, &Command)
+                .await
+                .and_then(|Reply| Guard.Inspect(Reply))
         };
         match Result {
+            Err(Error) if matches!(Error.Code.as_str(), "Phone.Verification" | "Phone.Loading") => {
+                Reply(Err(Error))
+            }
             Ok(Value) if Value == "Done" => {
                 Reply(Ok(Answer(Call, json!({"Applied":true,"Verified":true}))))
             }

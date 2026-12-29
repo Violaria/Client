@@ -3,7 +3,8 @@ use super::*;
 pub(crate) struct Choice {
     pub Command: String,
     pub Label: String,
-    Skill: bool,
+    /// A skill takes its arguments in the input.
+    pub Skill: bool,
 }
 
 impl App {
@@ -28,6 +29,8 @@ impl App {
         });
     }
     pub(super) fn OpenSessions(&mut self) {
+        self.JumpScope = JumpScope::All;
+        self.SessionQuery.clear();
         self.Dialog = Dialog::Sessions;
         self.DialogScroll = 0;
         self.Spawn(Request::Sessions, Command::Session(SessionCommand::List));
@@ -74,20 +77,7 @@ impl App {
                     }),
                 };
                 if let Some((Recipe, WorkspaceId)) = Place {
-                    self.Creating = true;
-                    self.Dialog = Dialog::None;
-                    self.Spawn(
-                        Request::Create,
-                        ArmillaryClientOrchestration::Sessions::Create(SessionCreate {
-                            Recipe,
-                            WorkspaceId,
-                            Model: None,
-                            Controls: None,
-                            Worktree: None,
-                            ApprovalMode: crate::ApprovalMode::ForNew(),
-                            Anonymous: crate::ApprovalMode::Anonymous(),
-                        }),
-                    );
+                    self.CreateSession(Recipe, WorkspaceId);
                 } else {
                     self.Dialog = Dialog::NewWorkspace(self.CreationRecipes[self.Selected].clone());
                     self.Selected = 0;
@@ -98,6 +88,43 @@ impl App {
         Ok(())
     }
 
+    /// Makes a Session of a Recipe in a workspace and opens it once it exists.
+    fn CreateSession(&mut self, Recipe: RecipeSelection, WorkspaceId: String) {
+        self.Creating = true;
+        self.Dialog = Dialog::None;
+        self.Spawn(
+            Request::Create,
+            ArmillaryClientOrchestration::Sessions::Create(SessionCreate {
+                Recipe,
+                WorkspaceId,
+                Model: None,
+                Controls: None,
+                Worktree: None,
+                ApprovalMode: crate::ApprovalMode::ForNew(),
+                Anonymous: crate::ApprovalMode::Anonymous(),
+            }),
+        );
+    }
+    /// Makes a Session of a Recipe: in the folder the interface was started
+    /// in, else in the workspace chosen next.
+    pub(super) fn CreateWith(&mut self, Recipe: RecipeSelection) {
+        if let Some(Folder) = self.Folder.as_ref().map(|Folder| Folder.Id.clone()) {
+            return self.CreateSession(Recipe, Folder);
+        }
+        self.FirstMessage = None;
+        self.Dialog = Dialog::NewWorkspace(Recipe);
+        self.Selected = 0;
+        self.CreationWorkspaces.clear();
+        self.CreationEpoch = self.CreationEpoch.wrapping_add(1);
+        let Epoch = self.CreationEpoch;
+        let Client = self.Client.clone();
+        self.Jobs.spawn(async move {
+            Reply {
+                Request: Request::CreationCatalog(Epoch),
+                Result: CreationCatalog(&Client).await,
+            }
+        });
+    }
     pub(super) fn ConsumeCommand(&mut self, Text: &str) -> Result<()> {
         if !self.FromMenu && self.Editor.Buffer.Text.trim() == Text {
             self.Editor.Replace(String::new());
@@ -135,6 +162,10 @@ impl App {
         } else {
             &self.Editor.Buffer.Text
         };
+        self.ChoicesFor(Query)
+    }
+    /// The commands whose command or label contains the query, a leading slash aside.
+    pub(crate) fn ChoicesFor(&self, Query: &str) -> Vec<Choice> {
         let Query = Query.trim_start_matches('/').to_lowercase();
         let mut Choices = Vec::new();
         let mut Add = |Command: &str, Label: String, Skill| {
@@ -327,12 +358,10 @@ impl App {
     }
 }
 
-async fn CreationCatalog(Client: &ClientPort) -> Result<Value> {
-    let Workspaces = Client
-        .Request(Command::Host(HostCommand::Workspaces))
-        .await?;
-    let Workspaces: Vec<String> = crate::Wire::Decode(&Workspaces["Workspaces"])?;
-    let Named = crate::Registry::Feature::NamedRecipeBranches.ProvidedBy(&Client.Discover().await?);
+/// Every Recipe of the Host, page by page.
+pub(super) async fn AllRecipes(
+    Client: &ClientPort,
+) -> Result<Vec<ArmillaryProtocol::RecipeContract>> {
     let mut Recipes = Vec::new();
     let mut After: Option<String> = None;
     loop {
@@ -343,19 +372,7 @@ async fn CreationCatalog(Client: &ClientPort) -> Result<Value> {
                 })))
                 .await?,
         )?;
-        Recipes.extend(Page.Items.into_iter().map(|Entry| {
-            let Display = Entry.Display.as_ref();
-            (
-                RecipeSelection {
-                    Id: Entry.Recipe.Id,
-                    Revision: (!Named).then_some(Entry.Recipe.Revision),
-                },
-                super::RecipeFace {
-                    Color: Display.and_then(|Display| Display.Color.clone()),
-                    Description: Display.and_then(|Display| Display.Description.clone()),
-                },
-            )
-        }));
+        Recipes.extend(Page.Items);
         let Some(Next) = Page.Next else {
             break;
         };
@@ -367,5 +384,31 @@ async fn CreationCatalog(Client: &ClientPort) -> Result<Value> {
         }
         After = Some(Next);
     }
+    Ok(Recipes)
+}
+
+async fn CreationCatalog(Client: &ClientPort) -> Result<Value> {
+    let Workspaces = Client
+        .Request(Command::Host(HostCommand::Workspaces))
+        .await?;
+    let Workspaces: Vec<String> = crate::Wire::Decode(&Workspaces["Workspaces"])?;
+    let Named = crate::Registry::Feature::NamedRecipeBranches.ProvidedBy(&Client.Discover().await?);
+    let Recipes: Vec<_> = AllRecipes(Client)
+        .await?
+        .into_iter()
+        .map(|Entry| {
+            let Display = Entry.Display.as_ref();
+            (
+                RecipeSelection {
+                    Id: Entry.Recipe.Id.clone(),
+                    Revision: (!Named).then_some(Entry.Recipe.Revision),
+                },
+                super::RecipeFace {
+                    Color: Display.and_then(|Display| Display.Color.clone()),
+                    Description: Display.and_then(|Display| Display.Description.clone()),
+                },
+            )
+        })
+        .collect();
     Ok(json!((Recipes, Workspaces)))
 }

@@ -8,6 +8,8 @@ help = Afficher l'aide
 version = Afficher la version
 languageName = Français
 language = Langue
+theme = Thème
+themeSystem = Suivre le système
 server = Adresse du serveur
 keyFile = Fichier de clé (par défaut ~/.config/armillary/key)
 jsonOutput = Imprimer JSON stable sans traduire les données
@@ -163,7 +165,6 @@ tuiHint = F1 Aide · F2 Sessions · F6 Approbations · F7 Tâches
 tuiNewline = Nouvelle ligne
 tuiNoMatches = Aucun résultat
 tuiDraftBusy = Cette session est ouverte dans un autre terminal. Sélectionnez une autre session.
-tuiSessionKeys = ↑/↓ Sélectionner · Enter Ouvrir · n Nouvelle Session · Esc Retour
 tuiMenuKeys = Tapez pour rechercher · ↑/↓ Sélectionner · Enter Ouvrir · Esc Retour
 tuiConfirmKeys = y Confirmer l'annulation · Esc Retour
 tuiDraftKeys = v Valider · g Voir le brouillon · Esc Retour
@@ -200,7 +201,7 @@ tuiIdle = Prêt
 tuiObservationStopped = Observation arrêtée ; /session select ID la recharge.
 tuiPrivateState = Le stockage des brouillons/historique est indisponible ou occupé par un autre terminal.
 herdrReportError = L'envoi de l'état de l'interface à herdr a échoué. Le signalement est arrêté pour cette exécution.
-tuiEmptyHelp = F2 Poursuivre une Session · F2 Puis n Créer une Session
+tuiEmptyHelp = F2 Poursuivre une Session · F2 Puis Ctrl+N Créer une Session
 tuiReturnHelp = Utilisez /session select . pour revenir à la session sélectionnée en dernier.
 tuiHistory = Historique de conversation
 tuiTools = Détails des outils
@@ -1626,7 +1627,6 @@ logout = Se déconnecter
 sessionModelDefault = Par défaut
 workbenchPrefixKey = Touches de l'espace de travail (préfixe)
 workbenchPrefix = Poste de travail : appuyez sur une touche · F1 les liste
-workbenchKeys = Après le préfixe : % diviser côte à côte · " diviser haut et bas · flèches ou hjkl pour naviguer entre les panneaux · HJKL redimensionner · x fermer un panneau · c nouvel onglet · & fermer l'onglet · n/p changer d'onglets · 1–9 choisir un onglet · z valider l'onglet · Z ramener le dernier onglet validé · C nouvel espace · X fermer l'espace · N/P basculer entre les espaces · t liste d'attention · g utilisation de la passerelle · s session sélectionnée · barre latérale d'attention (↑/↓ sélectionner, Enter sauter)
 workbenchLayoutError = La mise en page enregistrée de l'espace de travail est illisible ; un espace de travail vide a été ouvert à sa place.
 workbenchLoading = Lecture…
 workbenchSettled = Ancré : { $Count }
@@ -1653,6 +1653,7 @@ viewKind = { $Kind ->
     [AgentExecution] Exécution sous-agent
     [Job] Tâche
     [GatewayUsage] Utilisation passerelle
+    [Host] Vue d'ensemble du Host
    *[Attention] Activité des sessions
     }
 workbenchToolbar = Atelier

@@ -8,6 +8,8 @@ help = نمایش راهنما
 version = نمایش نسخه
 languageName = فارسی
 language = زبان
+theme = پوسته
+themeSystem = پیروی از سیستم
 server = آدرس سرور
 keyFile = فایل کلید (پیش‌فرض ~/.config/armillary/key)
 jsonOutput = خروجی پایدار JSON بدون ترجمه داده‌ها چاپ شود
@@ -163,7 +165,6 @@ tuiHint = کمک F1 · نشست‌ها F2 · تأییدیه‌ها F6 · کار�
 tuiNewline = خط جدید
 tuiNoMatches = بدون نتیجه
 tuiDraftBusy = این نشست در ترمینال دیگری باز است. نشست دیگری را انتخاب کنید.
-tuiSessionKeys = انتخاب ↑/↓ · باز کردن Enter · نشست جدید n · بازگشت Esc
 tuiMenuKeys = برای جستجو تایپ کنید · ↑/↓ انتخاب · Enter باز کردن · Esc بازگشت
 tuiConfirmKeys = تأیید لغو y · بازگشت Esc
 tuiDraftKeys = اعتبارسنجی v · مشاهده پیش‌نویس g · بازگشت Esc
@@ -200,7 +201,7 @@ tuiIdle = آماده
 tuiObservationStopped = رصد متوقف شد؛ /session select ID آن را بارگیری مجدد می‌کند.
 tuiPrivateState = ذخیره پیش‌نویس/تاریخچه در دسترس نیست یا توسط ترمینال دیگری نگهداری می‌شود.
 herdrReportError = گزارش وضعیت رابط به herdr ناموفق بود. گزارش‌دهی برای این اجرا متوقف شده است.
-tuiEmptyHelp = ادامهٔ یک نشست F2 · سپس ایجاد یک نشست F2 n
+tuiEmptyHelp = ادامهٔ یک نشست F2 · سپس ایجاد یک نشست F2 Ctrl+N
 tuiReturnHelp = از /session select . برای بازگشت به آخرین نشست انتخاب‌شده استفاده کنید.
 tuiHistory = تاریخچهٔ مکالمه
 tuiTools = جزئیات ابزار
@@ -1626,7 +1627,6 @@ logout = خروج
 sessionModelDefault = پیش‌فرض
 workbenchPrefixKey = کلیدهای کارگاه (پیشوند)
 workbenchPrefix = کارگاه: یک کلید فشار دهید · F1 آن‌ها را فهرست می‌کند
-workbenchKeys = پس از پیشوند: % تقسیم کنار هم · " تقسیم بالا و پایین · کلیدهای جهت‌دار یا hjkl جابجایی بین پنل‌ها · HJKL تغییر اندازه · x بستن پنل · c تب جدید · & بستن تب · n/p جابجایی تب‌ها · 1–9 انتخاب تب · z تثبیت تب · Z بازگرداندن آخرین تب تثبیت‌شده · C فضای کاری جدید · X بستن فضای کاری · N/P جابجایی فضاهای کاری · t لیست توجهات · g مصرف دروازه · s نشست انتخاب‌شده · a نوار کناری توجهات (↑/↓ انتخاب، Enter پرش)
 workbenchLayoutError = چیدمان ذخیره‌شده کارگاه ناخوانا است؛ کارگاه خالی جایگزین آن شد.
 workbenchLoading = در حال خواندن…
 workbenchSettled = تثبیت‌شده: { $Count }
@@ -1653,6 +1653,7 @@ viewKind = { $Kind ->
     [AgentExecution] اجرای زیر-عامل
     [Job] وظیفه
     [GatewayUsage] استفاده از دروازه
+    [Host] نمای کلی میزبان
    *[Attention] فعالیت نشست‌ها
     }
 workbenchToolbar = میز کار

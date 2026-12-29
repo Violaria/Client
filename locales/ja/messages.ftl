@@ -8,6 +8,8 @@ help = ヘルプを表示
 version = バージョンを表示
 languageName = 日本語
 language = 言語
+theme = テーマ
+themeSystem = システムに合わせる
 server = サーバーアドレス
 keyFile = キーファイル（デフォルト ~/.config/armillary/key）
 jsonOutput = データを変換せずに安定したJSONを出力
@@ -163,7 +165,23 @@ tuiHint = F1 ヘルプ · F2 セッション · F6 承認 · F7 ジョブ
 tuiNewline = 改行
 tuiNoMatches = 一致なし
 tuiDraftBusy = このセッションは別のターミナルで開かれています。別のセッションを選択してください。
-tuiSessionKeys = ↑/↓ 選択 · Enter 開く · n 新しいセッション · Esc 戻る
+tuiSessionKeys = ↑/↓ 選択 · Enter 開く · 入力して検索、/ で始めるとコマンド · Tab 表示切替：すべて、セッション、各状態、ワークスペース、Recipe、コマンド · Ctrl+N 新規セッション · Esc 戻る
+jumpTitle = ジャンプ
+jumpScope = { $Scope ->
+    [Sessions] セッション
+    [Workspaces] ワークスペース
+    [Recipes] Recipe
+    [Commands] コマンド
+   *[All] すべて
+    }
+jumpNewSession = 新規セッション
+sidebarApproved = 承認しました
+sidebarDenied = 拒否しました
+sidebarApprovalKeys = a 承認 · d 拒否 · Enter 開く
+sidebarAnswerKeys = Enter セッションを開いて回答
+statusContext = コンテキスト { $Percent }%
+statusToday = 本日 { $Amount }
+statusBudget = 今月残り { $Amount }
 tuiMenuKeys = 検索を入力 · ↑/↓ 選択 · Enter 開く · Esc 戻る
 tuiConfirmKeys = y キャンセル確認 · Esc 戻る
 tuiDraftKeys = v 検証 · g 下書き表示 · Esc 戻る
@@ -200,7 +218,7 @@ tuiIdle = 準備完了
 tuiObservationStopped = 観測が停止しました。/session select ID で再読み込みします。
 tuiPrivateState = 下書き/履歴ストレージが利用できないか、別のターミナルによって保持されています。
 herdrReportError = herdrへのインターフェース状態の報告に失敗しました。今回の実行では報告が停止しています。
-tuiEmptyHelp = F2 セッションを継続 · F2 次に n セッションを作成
+tuiEmptyHelp = F2 セッションを継続 · F2 次に Ctrl+N セッションを作成
 tuiReturnHelp = 最後に選択したセッションに戻るには /session select . を使用してください。
 tuiHistory = 会話履歴
 tuiTools = ツールの詳細
@@ -1627,7 +1645,7 @@ logout = サインアウト
 sessionModelDefault = デフォルト
 workbenchPrefixKey = ワークベンチキー（プレフィックス）
 workbenchPrefix = ワークベンチ: キーを押す · F1 で一覧を表示
-workbenchKeys = プレフィックス後: %で左右に分割 · "で上下に分割 · 矢印キーまたはhjklでペイン間を移動 · HJKLでリサイズ · x でペインを閉じる · c で新しいタブ · &でタブを閉じる · n/p でタブを切り替え · 1–9でタブを選択 · z でタブを確定 · Z で最後に確定したタブを戻す · C で新しいスペースを作成 · X でスペースを閉じる · N/P でスペースを切り替え · t でアテンションリスト · g でゲートウェイの使用状況 · s で選択中のセッション · a で通知サイドバー (↑/↓で選択, Enterでジャンプ)
+workbenchKeys = プレフィックス後: %で左右に分割 · "で上下に分割 · 矢印キーまたはhjklでペイン間を移動 · HJKLでリサイズ · x でペインを閉じる · c で新しいタブ · &でタブを閉じる · n/p でタブを切り替え · 1–9でタブを選択 · z でタブをしまう · Z で最後にしまったタブを戻す · X でスペースを閉じる · N/P でスペースを切り替え · w でサイドバーを選択 (↑/↓ または j/k, Enterで開く, a/dで承認に応答) · b でサイドバーを折りたたむ・広げる · g でセッション・ワークスペース・Recipe・コマンドへジャンプ · u でゲートウェイの使用状況 · o で Host 概要 · s で選択中のセッション
 workbenchLayoutError = 保存されたワークベンチレイアウトが読み込めませんでした。代わりに空のワークベンチが開かれました。
 workbenchLoading = 読み込み中…
 workbenchSettled = 確定済み：{ $Count }
@@ -1654,6 +1672,7 @@ viewKind = { $Kind ->
     [AgentExecution] サブエージェント実行
     [Job] ジョブ
     [GatewayUsage] ゲートウェイ使用状況
+    [Host] Host 概要
    *[Attention] セッションの動き
     }
 workbenchToolbar = ワークベンチ

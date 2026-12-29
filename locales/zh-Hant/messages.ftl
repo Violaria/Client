@@ -8,6 +8,8 @@ help = 顯示說明
 version = 顯示版本
 languageName = 繁體中文
 language = 語言
+theme = 主題
+themeSystem = 跟隨系統
 server = 伺服器位址
 keyFile = 金鑰檔案（預設 ~/.config/armillary/key）
 jsonOutput = 列印穩定的 JSON，不轉換資料
@@ -163,7 +165,23 @@ tuiHint = F1 說明 · F2 工作階段 · F6 核准 · F7 任務
 tuiNewline = 換行
 tuiNoMatches = 無符合專案
 tuiDraftBusy = 此工作階段已在其他終端機中開啟。請選取其他工作階段。
-tuiSessionKeys = ↑/↓ 選取 · Enter 開啟 · n 新工作階段 · Esc 返回
+tuiSessionKeys = ↑/↓ 選擇 · Enter 開啟 · 輸入文字搜尋，以 / 開頭查指令 · Tab 切換顯示：全部、工作階段、各狀態、工作區、Recipe、指令 · Ctrl+N 新增工作階段 · Esc 返回
+jumpTitle = 跳轉
+jumpScope = { $Scope ->
+    [Sessions] 工作階段
+    [Workspaces] 工作區
+    [Recipes] Recipe
+    [Commands] 指令
+   *[All] 全部
+    }
+jumpNewSession = 新增工作階段
+sidebarApproved = 已核准
+sidebarDenied = 已拒絕
+sidebarApprovalKeys = a 核准 · d 拒絕 · Enter 開啟
+sidebarAnswerKeys = Enter 開啟工作階段作答
+statusContext = 上下文 { $Percent }%
+statusToday = 今日 { $Amount }
+statusBudget = 本月剩餘 { $Amount }
 tuiMenuKeys = 輸入以搜尋 · ↑/↓ 選取 · Enter 開啟 · Esc 返回
 tuiConfirmKeys = y 確認取消 · Esc 返回
 tuiDraftKeys = v 驗證 · g 檢視草稿 · Esc 返回
@@ -200,7 +218,7 @@ tuiIdle = 就緒
 tuiObservationStopped = 觀測已停止；/session select ID 重新載入。
 tuiPrivateState = 草稿/歷史記錄儲存空間不可用或由其他終端機佔用。
 herdrReportError = 向 herdr 回報介面狀態失敗。本次執行的回報已停止。
-tuiEmptyHelp = F2 繼續工作階段 · F2 然後 n 建立工作階段
+tuiEmptyHelp = F2 繼續工作階段 · F2 然後 Ctrl+N 建立工作階段
 tuiReturnHelp = 使用 /session select . 返回上次選取的工作階段。
 tuiHistory = 對話歷史記錄
 tuiTools = 工具詳細資訊
@@ -1636,7 +1654,7 @@ logout = 登出
 sessionModelDefault = 預設
 workbenchPrefixKey = 工作區金鑰（字首）
 workbenchPrefix = 工作臺：按鍵 · F1 列出它們
-workbenchKeys = 字首之後：% 左右分割 · " 上下分割 · 方向鍵或 hjkl 在窗格間移動 · HJKL 調整大小 · x 關閉窗格 · c 新分頁 · & 關閉分頁 · n/p 切換分頁 · 1–9 選取 分頁 · z 固定分頁 · Z 恢復上一個固定的分頁 · C 新空間 · X 關閉空間 · N/P 切換空間 · t 注意清單 · g 閘道用量 · s 選定工作階段 · a 注意側邊欄 (↑/↓ 選取, Enter 跳轉)
+workbenchKeys = 字首之後：% 左右分割 · " 上下分割 · 方向鍵或 hjkl 在窗格間移動 · HJKL 調整大小 · x 關閉窗格 · c 新分頁 · & 關閉分頁 · n/p 切換分頁 · 1–9 選取分頁 · z 收起分頁 · Z 取回最近收起的分頁 · X 關閉空間 · N/P 切換空間 · w 在側欄中選取（↑/↓ 或 j/k，Enter 開啟，a/d 處理核准） · b 摺疊或展開側欄 · g 跳至工作階段、工作區、Recipe 或指令 · u 閘道用量 · o Host 總覽 · s 選定工作階段
 workbenchLayoutError = 儲存的工作區版面配置無法讀取；已開啟空白的取代它。
 workbenchLoading = 讀取中…
 workbenchSettled = 已固定：{ $Count }
@@ -1663,6 +1681,7 @@ viewKind = { $Kind ->
     [AgentExecution] 子代理程式執行
     [Job] 工作
     [GatewayUsage] 閘道器使用量
+    [Host] Host 總覽
    *[Attention] 工作階段動態
     }
 workbenchToolbar = 工作臺

@@ -137,7 +137,7 @@ impl Keys {
                 .collect();
             // Earlier key files could assign these newly introduced shortcuts to other actions.
             // An explicit assignment takes precedence over a newly introduced default.
-            for Action in ["Newline", "Menu", "Inputs", "Clear", "Follow"] {
+            for Action in ["Newline", "Menu", "Inputs", "Clear", "Follow", "Workbench"] {
                 if !Overrides.contains_key(Action) {
                     let Assigned = Overrides.values().flatten();
                     Defaults

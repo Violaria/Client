@@ -80,6 +80,9 @@ pub async fn Gather(Client: &ClientPort, From: u64, Until: u64) -> Result<Statis
     Ok(Statistics)
 }
 /// The number of a usage quantity; amounts other than whole numbers are not token counts.
+pub(crate) fn AttemptTokens(View: &GatewayAttemptView, Metric: &str) -> Result<u64> {
+    Tokens(View, Metric)
+}
 fn Tokens(View: &GatewayAttemptView, Metric: &str) -> Result<u64> {
     let Some(Usage) = &View.Attempt.Usage else {
         return Ok(0);

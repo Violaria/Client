@@ -57,9 +57,19 @@ impl App {
             || self.CronPending(Id)?
             || self.AgentPending(Id)?
             || self.CandidatePending(Id)?;
+        // The Session shows in the space of its workspace.
+        let Workspace = self
+            .Projection(Id)
+            .and_then(|Projection| Projection.State.Snapshot()["Session"]["WorkspaceId"].as_str())
+            .map(String::from);
+        let View = crate::Workbench::View::Session { Session: Id.into() };
         if self.Viewing() != Some(Id) {
-            self.Workbench
-                .Reveal(crate::Workbench::View::Session { Session: Id.into() });
+            match &Workspace {
+                Some(Workspace) => self.Workbench.Open(Workspace, View),
+                None => self.Workbench.Reveal(View),
+            }
+        } else if let Some(Workspace) = &Workspace {
+            self.Workbench.Bind(Workspace);
         }
         self.WorkbenchChanged()
     }
@@ -67,7 +77,13 @@ impl App {
     pub(in crate::Terminal) fn Rebuild(&mut self) -> Result<()> {
         for Follower in self.Followers.values_mut() {
             if let Some(Projection) = &mut Follower.Projection {
-                Projection.Rebuild(&self.Locale, &self.Tools, self.Details, self.Web.as_deref())?;
+                Projection.Rebuild(
+                    &self.Locale,
+                    &self.Tools,
+                    self.Details,
+                    self.Web.as_deref(),
+                    &self.RecipeColours,
+                )?;
             }
         }
         Ok(())
@@ -180,6 +196,7 @@ impl SessionProjection {
         Tools: &ToolCatalog,
         Details: bool,
         Web: Option<&str>,
+        Colours: &BTreeMap<String, [u8; 3]>,
     ) -> Result<()> {
         if !self.Dirty {
             return Ok(());
@@ -190,10 +207,12 @@ impl SessionProjection {
         {
             let Snapshot = self.State.Snapshot();
             let Work = ToolWork::Of(Snapshot, Locale, Tools, Details);
-            let Speaker = Shown(
-                crate::Wire::Text(&Snapshot["Session"]["Recipe"], "Id")?,
-                Role::Strong,
-            );
+            // The replying persona, in its Recipe's colour.
+            let Recipe = crate::Wire::Text(&Snapshot["Session"]["Recipe"], "Id")?;
+            let Speaker = match super::Workbench::ByRecipe(Colours, Recipe) {
+                Some(Colour) => Shown(format!("◆ {Recipe}"), Role::Colour(*Colour)),
+                None => Shown(Recipe, Role::Strong),
+            };
             let mut Last = None;
             let mut Made = Made::Of(Snapshot, Web);
             for Message in Snapshot["Messages"].as_array().into_iter().flatten() {

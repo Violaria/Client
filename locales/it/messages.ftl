@@ -8,6 +8,8 @@ help = Mostra aiuto
 version = Mostra versione
 languageName = Italiano
 language = Lingua
+theme = Tema
+themeSystem = Segui il sistema
 server = Indirizzo server
 keyFile = File chiave (predefinito ~/.config/armillary/key)
 jsonOutput = Stampa JSON stabile senza tradurre i dati
@@ -163,7 +165,6 @@ tuiHint = F1 Aiuto · F2 Sessioni · F6 Approvazioni · F7 Lavori
 tuiNewline = Nuova riga
 tuiNoMatches = Nessuna corrispondenza
 tuiDraftBusy = Questa sessione è aperta in un altro terminale. Seleziona un'altra sessione.
-tuiSessionKeys = ↑/↓ Seleziona · Enter Apri · n Nuova sessione · Esc Indietro
 tuiMenuKeys = Digita per cercare · ↑/↓ Seleziona · Enter Apri · Esc Indietro
 tuiConfirmKeys = y Conferma annullamento · Esc Indietro
 tuiDraftKeys = v Convalida · g Visualizza bozza · Esc Indietro
@@ -200,7 +201,7 @@ tuiIdle = Pronto
 tuiObservationStopped = Osservazione arrestata; /session select ID la ricarica.
 tuiPrivateState = L'archiviazione delle bozze/cronologia non è disponibile o è detenuta da un altro terminale.
 herdrReportError = Segnalazione dello stato dell'interfaccia a herdr fallita. La segnalazione è stata interrotta per questa esecuzione.
-tuiEmptyHelp = F2 Continua una sessione · F2 Quindi n Crea una sessione
+tuiEmptyHelp = F2 Continua una sessione · F2 Quindi Ctrl+N Crea una sessione
 tuiReturnHelp = Usa /session select . per tornare alla sessione selezionata per ultima.
 tuiHistory = Cronologia conversazione
 tuiTools = Dettagli strumento
@@ -1626,7 +1627,6 @@ logout = Esci
 sessionModelDefault = Predefinito
 workbenchPrefixKey = Chiavi della workstation (prefisso)
 workbenchPrefix = Banco di lavoro: premi un tasto · F1 li elenca
-workbenchKeys = Dopo il prefisso: % divisi lateralmente · " divisi verticalmente · frecce o hjkl per spostarsi tra i pannelli · HJKL per ridimensionare · x per chiudere un pannello · c per nuova scheda · & per chiudere una scheda · n/p per cambiare scheda · 1–9 per selezionare una scheda · z per stabilire una scheda · Z per ripristinare l'ultima scheda stabilita · C per nuovo spazio · X per chiudere uno spazio · N/P per cambiare spazi · t elenco di attenzione · g utilizzo del gateway · s sessione selezionata · a barra laterale di attenzione (↑/↓ per selezionare, Enter per saltare)
 workbenchLayoutError = Il layout salvato della workstation non è leggibile; è stata aperta una workstation vuota al suo posto.
 workbenchLoading = Lettura…
 workbenchSettled = Stabilito: { $Count }
@@ -1653,6 +1653,7 @@ viewKind = { $Kind ->
     [AgentExecution] Esecuzione sott-agente
     [Job] Lavoro
     [GatewayUsage] Utilizzo Gateway
+    [Host] Panoramica Host
    *[Attention] Attività delle sessioni
     }
 workbenchToolbar = Banco di lavoro

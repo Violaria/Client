@@ -75,6 +75,8 @@ mod Tests {
             Reference: None,
             ContentId: None,
             Direction: None,
+            Gesture: None,
+            Locate: None,
             Key: None,
         };
         let Page = |Viewed| {
@@ -86,6 +88,7 @@ mod Tests {
                     Until: Instant::now() + Duration::from_secs(1),
                     Targets: HashMap::new(),
                 },
+                Visual: None,
                 Business: Some(PhoneAction::SendMessage),
                 Viewed,
             })

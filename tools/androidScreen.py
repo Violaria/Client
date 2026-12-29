@@ -1,4 +1,4 @@
-"""On-demand Android display for a co-located Armillarium. One JPEG per connection."""
+"""On-demand Android display for a co-located Armillarium. Shared video or one-shot capture."""
 
 import argparse
 import asyncio
@@ -8,6 +8,9 @@ import json
 import os
 from pathlib import Path
 import re
+import struct
+from base64 import b64encode
+from urllib.parse import urlencode
 import subprocess
 import time
 
@@ -76,20 +79,167 @@ def encode(png):
             return output.getvalue()
 
 
-async def serve(args):
-    path = args.socket
+async def verified(args):
+    entry = await asyncio.to_thread(lookup, args.profile, args.registration)
+    target = entry['Configuration']['Target']
+    rows = [line.split() for line in (await adb('devices', '-l')).decode().splitlines()]
+    (row,) = [fields for fields in rows if fields[:2] == [target, 'device']]
+    (transport,) = [field[13:] for field in row if re.fullmatch(r'transport_id:[0-9]+', field)]
+    identity = (await adb('-t', transport, 'exec-out', 'settings get secure android_id')).strip()
+    if not re.fullmatch(b'[0-9a-fA-F]{16}', identity) or hashlib.sha256(identity).hexdigest() != entry['Identity']:
+        raise ValueError()
+    return entry, transport
+
+
+class Video:
+    """One decoder per phone. Readers skip frames and never back up the decoder."""
+
+    def __init__(self, args):
+        self.args = args
+        self.worker = self.latest = self.binding = None
+        self.changed = asyncio.Event()
+        self.until = 0
+        self.lock = asyncio.Lock()
+
+    async def next(self, binding):
+        async with self.lock:
+            if self.worker and not self.worker.done() and self.binding != binding:
+                raise ValueError()
+            self.until = time.monotonic() + 5
+            if not self.worker or self.worker.done():
+                self.binding = binding
+                self.worker = asyncio.create_task(self.run(binding))
+        start = time.monotonic()
+        async with asyncio.timeout(3):
+            while self.binding == binding and not self.worker.done():
+                if self.latest and self.latest[0] >= start:
+                    return self.latest[1]
+                await self.changed.wait()
+        raise ValueError()
+
+    def signal(self):
+        self.changed.set()
+        self.changed = asyncio.Event()
+
+    async def decode(self, pipe):
+        data = bytearray()
+        while chunk := await pipe.read(65536):
+            data.extend(chunk)
+            if len(data) > 1024 * 1024:
+                raise ValueError()
+            while (end := data.find(b'\xff\xd9')) >= 0:
+                frame = bytes(data[:end + 2])
+                del data[:end + 2]
+                if frame.startswith(b'\xff\xd8') and len(frame) <= 512 * 1024:
+                    self.latest = time.monotonic(), frame
+                    self.signal()
+
+    async def run(self, binding):
+        import websocket
+        target = binding[0]['Configuration']['Target']
+        url = 'ws://127.0.0.1:%d/?' % self.args.video_port + urlencode(
+            dict(action='proxy-adb', remote='tcp:8886', udid=target))
+        ws = process = reader = None
+        try:
+            ws = await asyncio.to_thread(websocket.create_connection, url, timeout=2,
+                                          http_no_proxy=['127.0.0.1'], redirect_limit=0)
+            await asyncio.to_thread(ws.recv)
+            # scrcpy video parameters only. Input travels through the attested bridge.
+            await asyncio.to_thread(ws.send_binary, struct.pack(
+                '>Biibhhhhhhbbiii', 101, 3500000, 15, 1, 720, 1600, 0, 0, 0, 0, 0, -1, 0, 0, 0))
+            process = await asyncio.create_subprocess_exec(
+                'ffmpeg', '-nostdin', '-loglevel', 'error', '-threads', '1', '-flags', 'low_delay',
+                '-probesize', '32', '-analyzeduration', '0', '-f', 'h264', '-i', 'pipe:0', '-an',
+                '-fps_mode', 'passthrough', '-threads', '1', '-q:v', '6', '-vcodec', 'mjpeg',
+                '-flush_packets', '1', '-f', 'image2pipe', 'pipe:1',
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            reader = asyncio.create_task(self.decode(process.stdout))
+            check = time.monotonic()
+            while time.monotonic() < self.until and not reader.done():
+                message = await asyncio.to_thread(ws.recv)
+                if not message:
+                    break
+                if time.monotonic() >= check:
+                    if await verified(self.args) != binding:
+                        break
+                    check = time.monotonic() + 1
+                if isinstance(message, bytes) and message.startswith(b'\0\0\0\1'):
+                    process.stdin.write(message)
+                    await asyncio.wait_for(process.stdin.drain(), 1)
+        except (OSError, ValueError, KeyError, TypeError, websocket.WebSocketException):
+            pass
+        finally:
+            self.latest = None
+            self.binding = None
+            self.signal()
+            if ws:
+                ws.shutdown()
+            if process:
+                process.stdin.close()
+                if process.returncode is None:
+                    process.kill()
+                await asyncio.gather(reader, process.wait(), return_exceptions=True)
+
+    async def frame(self):
+        binding = await verified(self.args)
+        result = await self.next(binding)
+        if binding == await verified(self.args):
+            return result
+
+    async def subscribe(self, reader, writer):
+        binding = await verified(self.args)
+        request = json.loads(await asyncio.wait_for(reader.readline(), 1))
+        if request == {'Mode': 'Stream'}:
+            while not reader.at_eof():
+                frame = await self.next(binding)
+                writer.write(struct.pack('>I', len(frame)) + frame)
+                await asyncio.wait_for(writer.drain(), 1)
+        elif request['Mode'] == 'Frame' and request['Transport'] == binding[1]:
+            frame = await self.next(binding)
+            data = await asyncio.to_thread(crop, frame, request['Area'])
+            if binding == await verified(self.args):
+                writer.write(data)
+                await asyncio.wait_for(writer.drain(), 1)
+
+
+def crop(frame, area):
+    with Image.open(io.BytesIO(frame), formats=['JPEG']) as image:
+        if image.width * image.height > 4000000:
+            raise ValueError()
+        x, y, r, b = [area[k] for k in ('Left', 'Top', 'Right', 'Bottom')]
+        if not (0 <= x < r <= 1000 and 0 <= y < b <= 1000):
+            raise ValueError()
+        region = image.crop((image.width*x//1000, image.height*y//1000,
+                             image.width*r//1000, image.height*b//1000))
+        output = io.BytesIO()
+        region.save(output, 'JPEG', quality=85)
+        if output.tell() > 512 * 1024:
+            raise ValueError()
+        sample = region.convert('L').resize((48, 96), Image.Resampling.BOX)
+        return json.dumps(dict(Frame=b64encode(output.getvalue()).decode(),
+                               Sample=b64encode(sample.tobytes()).decode(),
+                               Width=image.width, Height=image.height)).encode()
+
+
+def prepare(path):
     directory = path.parent.stat()
     if directory.st_uid != os.getuid() or directory.st_mode & 0o077:
         raise PermissionError('Use a private socket directory')
     if path.is_socket() and path.lstat().st_uid == os.getuid():
         path.unlink()
+
+
+async def serve(args):
+    path = args.socket
+    prepare(path)
+    video = Video(args) if args.video_port else None
     active = []
     clients = 0
     next_capture = 0
 
     async def shared_frame(start):
         await asyncio.sleep(max(0, start - time.monotonic()))
-        return await capture(args.profile, args.registration)
+        return await video.frame() if video else await capture(args.profile, args.registration)
 
     def request():
         nonlocal next_capture
@@ -105,12 +255,14 @@ async def serve(args):
         task.add_done_callback(active.remove)
         return task
 
-    async def send(_reader, writer):
+    async def send(reader, writer, live=False):
         nonlocal clients
         clients += 1
         try:
             if clients > 16:
                 return
+            if live:
+                return await video.subscribe(reader, writer)
             frame = await request()
             if frame:
                 writer.write(frame)
@@ -122,7 +274,13 @@ async def serve(args):
             writer.close()
 
     async with await asyncio.start_unix_server(send, path=path, limit=1024) as server:
-        await server.serve_forever()
+        if video:
+            prepare(args.feed)
+            async with await asyncio.start_unix_server(
+                    lambda r, w: send(r, w, True), path=args.feed, limit=1024):
+                await server.serve_forever()
+        else:
+            await server.serve_forever()
 
 
 if __name__ == '__main__':
@@ -131,4 +289,9 @@ if __name__ == '__main__':
     parser.add_argument('--profile', type=Path, required=True)
     parser.add_argument('--registration', required=True)
     os.umask(0o177)
-    asyncio.run(serve(parser.parse_args()))
+    parser.add_argument('--video-port', type=int)
+    parser.add_argument('--feed', type=Path)
+    args = parser.parse_args()
+    if bool(args.video_port) != bool(args.feed) or args.socket == args.feed:
+        parser.error('Video needs a separate private feed socket')
+    asyncio.run(serve(args))

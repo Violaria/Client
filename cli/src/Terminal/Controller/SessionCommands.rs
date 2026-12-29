@@ -238,7 +238,7 @@ impl App {
         });
         Ok(())
     }
-    /// After a deletion the pane that showed the Session lists what asks for attention.
+    /// After a deletion the pane that showed the Session shows the lobby.
     pub(super) fn Deleted(&mut self, Session: &str) -> Result<()> {
         self.Notice = self.Locale.T(M::SessionDeleted {
             Id: crate::Present::ShortId(Session),
@@ -260,7 +260,7 @@ impl App {
             self.LastSession = None;
         }
         if self.Viewing() == Some(Session) {
-            self.Workbench.Show(crate::Workbench::View::Attention);
+            self.Workbench.Show(crate::Workbench::View::Lobby);
         }
         self.WorkbenchChanged()
     }

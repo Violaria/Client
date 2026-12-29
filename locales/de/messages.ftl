@@ -8,6 +8,8 @@ help = Hilfe anzeigen
 version = Versionsnummer anzeigen
 languageName = Deutsch
 language = Sprache
+theme = Farbschema
+themeSystem = Wie System
 server = Serveradresse
 keyFile = Schlüsseldatei (Standard ~/.config/armillary/key)
 jsonOutput = Stabiles JSON ausgeben, ohne Daten zu übersetzen
@@ -163,7 +165,6 @@ tuiHint = F1 Hilfe · F2 Sitzungen · F6 Genehmigungen · F7 Jobs
 tuiNewline = Neue Zeile
 tuiNoMatches = Keine Übereinstimmungen
 tuiDraftBusy = Diese Sitzung ist in einem anderen Terminal geöffnet. Wählen Sie eine andere Sitzung.
-tuiSessionKeys = ↑/↓ Auswählen · Enter Öffnen · n Neue Sitzung · Esc Zurück
 tuiMenuKeys = Tippen zur Suche · ↑/↓ Auswählen · Enter Öffnen · Esc Zurück
 tuiConfirmKeys = y Abbruch bestätigen · Esc Zurück
 tuiDraftKeys = v Validieren · g Entwurf anzeigen · Esc Zurück
@@ -200,7 +201,7 @@ tuiIdle = Bereit
 tuiObservationStopped = Beobachtung gestoppt; /session select ID lädt sie neu.
 tuiPrivateState = Speicher für Entwurf/Historie ist nicht verfügbar oder wird von einem anderen Terminal gehalten.
 herdrReportError = Das Melden des Schnittstellenstatus an herdr fehlgeschlagen. Die Meldung wurde für diese Ausführung gestoppt.
-tuiEmptyHelp = F2 Eine Sitzung fortsetzen · F2 Dann n Eine Sitzung erstellen
+tuiEmptyHelp = F2 Eine Sitzung fortsetzen · F2 Dann Ctrl+N Eine Sitzung erstellen
 tuiReturnHelp = Verwenden Sie /session select ., um zur zuletzt ausgewählten Sitzung zurückzukehren.
 tuiHistory = Gesprächshistorie
 tuiTools = Tool-Details
@@ -1626,7 +1627,6 @@ logout = Abmelden
 sessionModelDefault = Standard
 workbenchPrefixKey = Workbench-Schlüssel (Präfix)
 workbenchPrefix = Arbeitsbereich: Drücken Sie eine Taste · F1 listet sie auf
-workbenchKeys = Nach dem Präfix: % Seitenansichten nebeneinander aufteilen · " oben und unten aufteilen · Pfeiltasten oder hjkl zum Wechseln zwischen Bereichen · HJKL Größe ändern · x Bereich schließen · c neues Tab · & Tab schließen · n/p Tabs wechseln · 1–9 Tab auswählen · z Tab fixieren · Z letztes fixiertes Tab wiederherstellen · C neuen Space erstellen · X Space schließen · N/P Spaces wechseln · t Aufmerksamkeitsliste · g Gateway-Nutzung · s ausgewählte Sitzung · a Aufmerksamkeits-Seitenleiste (↑/↓ auswählen, Enter springen)
 workbenchLayoutError = Das gespeicherte Workbench-Layout ist unlesbar; an seiner Stelle wurde eine leere Workbench geöffnet.
 workbenchLoading = Lesen…
 workbenchSettled = Festgelegt: { $Count }
@@ -1653,6 +1653,7 @@ viewKind = { $Kind ->
     [AgentExecution] Sub-Agent-Ausführung
     [Job] Job
     [GatewayUsage] Gateway-Nutzung
+    [Host] Host-Übersicht
    *[Attention] Sitzungsaktivität
     }
 workbenchToolbar = Arbeitsfläche

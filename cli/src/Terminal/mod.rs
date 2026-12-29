@@ -1,13 +1,16 @@
 //! Explicit full-screen client. Models and tools remain behind ClientPort.
+mod Avatar;
 mod Controller;
 pub mod Editor;
 mod Frames;
 mod Herdr;
 pub mod Keys;
 mod Markdown;
+mod Overview;
 pub(crate) use Markdown::Render as RenderMarkdown;
 mod Panes;
 mod Preferences;
+mod Sidebar;
 mod SkyClock;
 pub use SkyClock::SystemClock;
 pub mod Store;

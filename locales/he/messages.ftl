@@ -8,6 +8,8 @@ help = הצג עזרה
 version = הצג גרסה
 languageName = עברית
 language = שפה
+theme = ערכת נושא
+themeSystem = לפי המערכת
 server = כתובת שרת
 keyFile = קובץ מפתח (ברירת מחדל ~/.config/armillary/key)
 jsonOutput = הדפס JSON יציב ללא תרגום נתונים
@@ -163,7 +165,6 @@ tuiHint = F1 עזרה · F2 הפעלות · F6 אישורים · F7 משימות
 tuiNewline = שורה חדשה
 tuiNoMatches = אין התאמות
 tuiDraftBusy = מושבים זה פתוח במסוף אחר. בחר מושב אחר.
-tuiSessionKeys = ↑/↓ בחירה · Enter פתיחה · n הפעלה חדשה · Esc חזרה
 tuiMenuKeys = הקלד לחיפוש · ↑/↓ בחירה · Enter פתיחה · Esc חזרה
 tuiConfirmKeys = y אישור ביטול · Esc חזרה
 tuiDraftKeys = v אימות · g צפייה בטיוטה · Esc חזרה
@@ -200,7 +201,7 @@ tuiIdle = מוכן
 tuiObservationStopped = התצפית הופסקה; /session select ID טוען אותה מחדש.
 tuiPrivateState = אחסון טיוטה/היסטוריה אינו זמין או נתפס על ידי מסוף אחר.
 herdrReportError = דיווח מצב הממשק ל-herdr נכשל. הדיווח הופסק להרצה זו.
-tuiEmptyHelp = F2 המשכו הפעלה · F2 ואז n צרו הפעלה
+tuiEmptyHelp = F2 המשכו הפעלה · F2 ואז Ctrl+N צרו הפעלה
 tuiReturnHelp = השתמש ב-/session select . כדי לחזור להפעלה שנבחרה לאחרונה.
 tuiHistory = היסטוריית שיחה
 tuiTools = פרטי כלי
@@ -1626,7 +1627,6 @@ logout = התנתק
 sessionModelDefault = ברירת מחדל
 workbenchPrefixKey = מקדימים במעבד העבודה (prefix)
 workbenchPrefix = סביבת עבודה: לחץ על מקש · F1 מציג אותם
-workbenchKeys = לאחר הקידומת: % פיצול צדדים זה לזה · " פיצול למעלה ולמטה · חצים או hjkl מעבר בין פאנלים · HJKL שינוי גודל · x סגירת פאנל · c כרטיסייה חדשה · & סגירת כרטיסייה · n/p החלפת כרטיסיות · 1–9 בחירת כרטיסייה · z יישור כרטיסייה · Z החזרת הכרטיסייה המיושרת האחרונה · C מרחב חדש · X סגירת מרחב · N/P החלפת מרחבים · t רשימת תשומת לב · g שימוש בגייטווי · s הפעלה נבחרת · a סרגל צד של תשומת לב (↑/↓ בחירה, Enter קפיצה)
 workbenchLayoutError = פריסת מעבד העבודה השמורה לא ניתנת לקריאה; נפתח מעבד עבודה ריק במקומה.
 workbenchLoading = קורא…
 workbenchSettled = אושר: { $Count }
@@ -1653,6 +1653,7 @@ viewKind = { $Kind ->
     [AgentExecution] הרצת סוכן משנה
     [Job] משימה
     [GatewayUsage] שימוש בשער
+    [Host] סקירת Host
    *[Attention] פעילות בהפעלות
     }
 workbenchToolbar = סביבת עבודה

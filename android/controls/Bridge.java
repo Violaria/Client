@@ -23,15 +23,22 @@ import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-// One invocation, one pinned application. No network, clipboard, input
-// coordinates or ongoing accessibility grant. Selectors come from the operator.
+// One invocation, one pinned application. Visual input is confined to
+// operator-defined viewports. No network, clipboard or persistent grant.
 public final class Bridge extends Instrumentation {
     private JSONObject Request;
     private UiAutomation UI;
-    private boolean Issued;
+    boolean Issued;
+    private Interruption Guard;
     private String Package;
     private String Activity;
     private JSONArray Rules;
+    private JSONArray Profiles;
+    private boolean Reading;
+    private int Area=-1;
+    private Rect Viewport;
+    private Target Located;
+    private AccessibilityNodeInfo Field;
 
     private static void Require(boolean Condition) {
         if (!Condition) throw new SecurityException();
@@ -46,6 +53,11 @@ public final class Bridge extends Instrumentation {
                 Bytes[I]=(byte)Integer.parseInt(Hex.substring(2*I,2*I+2),16);
             Request = new JSONObject(new String(Bytes, StandardCharsets.UTF_8));
             Package = Request.getString("Package");
+            if (Request.has("Visual")) {
+                Require(Request.getJSONArray("Visual").length()<=16);
+                start();
+                return;
+            }
             Activity = Request.getString("Activity");
             Rules = Request.getJSONArray("Elements");
             Require(Rules.length()>0 && Rules.length()<=64);
@@ -64,7 +76,10 @@ public final class Bridge extends Instrumentation {
                 | AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
             UI.setServiceInfo(Info);
             SystemClock.sleep(120);
-            Result = Execute();
+            if (Request.has("Prompts")) Guard=new Interruption(UI,Package,Request.getJSONObject("Prompts"));
+            Result=Guard==null?Execute():Guard.Execute(this);
+        } catch (Interruption.Stop Signal) {
+            Result=Issued?"VerificationUnknown":Signal.Status;
         } catch (Exception Error) {
             Result = Issued ? "Unknown" : "Protected";
         }
@@ -76,10 +91,10 @@ public final class Bridge extends Instrumentation {
 
     // Accessibility alone cannot attest FLAG_SECURE. Fail closed on unknown
     // window-manager formats, secondary displays and multiple window matches.
-    private String Window() throws Exception {
+    private String Dump(String Command) throws Exception {
         ByteArrayOutputStream Buffer = new ByteArrayOutputStream();
         try (InputStream Stream = new ParcelFileDescriptor.AutoCloseInputStream(
-                UI.executeShellCommand("dumpsys window windows"))) {
+                UI.executeShellCommand(Command))) {
             byte[] Chunk = new byte[4096];
             int N;
             while ((N=Stream.read(Chunk))>0) {
@@ -87,9 +102,25 @@ public final class Bridge extends Instrumentation {
                 Buffer.write(Chunk,0,N);
             }
         }
+        return Buffer.toString("UTF-8");
+    }
+
+    private String Focus() throws Exception {
+        String Label="mCurrentFocus=Window{";
+        String Result=null;
+        for (String Line:Dump("dumpsys window displays").split("\n")) {
+            if (!Line.trim().startsWith(Label)) continue;
+            Require(Result==null);
+            Result=Line.trim().substring("mCurrentFocus=".length());
+        }
+        Require(Result!=null);
+        return Result;
+    }
+
+    private String Window() throws Exception {
         String Match = " u0 "+Package+"/"+Activity+"}:";
         String Token = null;
-        for (String Section:Buffer.toString("UTF-8").split("  Window #")) {
+        for (String Section:Dump("dumpsys window windows").split("  Window #")) {
             int End=Section.indexOf('\n');
             if (End<0 || !Section.substring(0,End).endsWith(Match)) continue;
             Require(Token==null && Section.contains("mDisplayId=0 ")
@@ -103,6 +134,7 @@ public final class Bridge extends Instrumentation {
     }
 
     private final class Page {
+        final Readouts Values=new Readouts();
         final ArrayList<AccessibilityNodeInfo> Nodes = new ArrayList<>();
         final JSONArray Elements = new JSONArray();
         final ArrayList<Rect> Overlays=new ArrayList<>();
@@ -113,7 +145,8 @@ public final class Bridge extends Instrumentation {
 
         Page() throws Exception {
             Hash = MessageDigest.getInstance("SHA-256");
-            Hash.update(Window().getBytes(StandardCharsets.UTF_8));
+            String Token=Window();
+            Hash.update(Token.getBytes(StandardCharsets.UTF_8));
             AccessibilityNodeInfo Root = UI.getRootInActiveWindow();
             Require(Root!=null && Package.contentEquals(Root.getPackageName()));
             int Apps=0;
@@ -139,16 +172,92 @@ public final class Bridge extends Instrumentation {
                 }
             }
             Require(Apps==1);
+            if (Area>=0) {
+                AccessibilityNodeInfo Focused=UI.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                Require(Focused==null || !Focused.isPassword());
+            }
             Visit(Root,0);
-            Require(!Nodes.isEmpty());
+            if (Area>=0) {
+                Require(Token.equals(Focus()+":"));
+                // Accessibility window IDs are transient across instrumentation sessions.
+                Located.Bind(Hash);
+                Hash.update(Viewport.toShortString().getBytes(StandardCharsets.UTF_8));
+            } else if (Reading) {
+                Require(Token.equals(Focus()+":") && Token.equals(Window()));
+                boolean Matched=false;
+                for (int I=0;I<Profiles.length();I++) {
+                    JSONObject Profile=Profiles.getJSONObject(I);
+                    if (Activity.equals(Profile.getString("Activity")) && Values.Project(Profile,I,Elements)) {
+                        Require(!Matched);
+                        Hash.update(new JSONArray().put(Activity).put(I).put(Profile.getJSONArray("Anchors"))
+                            .toString().getBytes(StandardCharsets.UTF_8));
+                        Matched=true;
+                    }
+                }
+                Require(Matched && Elements.length()>0);
+            } else Require(!Nodes.isEmpty());
             StringBuilder Id=new StringBuilder();
             for (byte B:Hash.digest()) Id.append(String.format(Locale.ROOT,"%02x",B & 255));
             Revision=Id.toString();
         }
 
+        // A declared icon may be the only child of its clickable container.
+        // Never promote a dynamic readout or search for a clickable ancestor.
+        void Button(AccessibilityNodeInfo Node, String Id, Rect Bounds, String Text, String Description) throws Exception {
+            if (Id==null) return;
+            for (int I=0; I<Rules.length(); I++) {
+                JSONObject Rule=Rules.getJSONObject(I);
+                if (!Activity.equals(Rule.optString("Activity")) ||
+                    !(Package+":id/"+Rule.getString("Id")).equals(Id)) continue;
+                Require(Seen.add(I) && Rule.getString("Role").equals("Button"));
+                String Caption=Rule.getString("Caption");
+                Require(Caption.equals(Text) || Caption.equals(Description));
+                AccessibilityNodeInfo Target=Node;
+                Rect Area=new Rect(Bounds);
+                if (Rule.has("ParentId")) {
+                    Target=Node.getParent();
+                    Require(Target!=null && Target.getChildCount()==1 && !Node.isClickable()
+                        && Target.getWindowId()==Node.getWindowId() && Package.contentEquals(Target.getPackageName())
+                        && (Package+":id/"+Rule.getString("ParentId")).equals(Target.getViewIdResourceName()));
+                    Target.getBoundsInScreen(Area);
+                    Require(Area.contains(Bounds) && Area.width()<=Bounds.width()*2 && Area.height()<=Bounds.height()*2);
+                }
+                Require(!Target.isLongClickable() && !Target.isPassword() && !Target.isEditable()
+                    && Target.isVisibleToUser() && Target.isClickable());
+                for (Rect R:Overlays) Require(!Rect.intersects(R,Area));
+                Hash.update(new JSONArray().put(I).put(Id).put(Caption).put(Bounds.toShortString())
+                    .put(Target.getViewIdResourceName()).put(Area.toShortString()).put(Target.isEnabled())
+                    .put(Target.isSelected()).put(Target.isChecked()).put(Node.isEnabled()).put(Node.isSelected())
+                    .put(Node.isChecked()).put(Target.getClassName()).put(Node.getClassName())
+                    .toString().getBytes(StandardCharsets.UTF_8));
+                Nodes.add(Target);
+                Elements.put(new JSONObject().put("Index",I).put("Role","Button")
+                    .put("Enabled",Node.isEnabled() && Target.isEnabled()));
+            }
+        }
+
         void Visit(AccessibilityNodeInfo Node, int Depth) throws Exception {
-            Require(Node!=null && ++Count<=512 && Depth<=32 && !Node.isPassword()
+            if (Guard!=null) Guard.CheckField(Node);
+            Require(Node!=null && ++Count<=(Reading || Area>=0?2048:512) && Depth<=(Reading || Area>=0?64:32) && !Node.isPassword()
                 && Package.contentEquals(Node.getPackageName()));
+            if (Area>=0) {
+                Rect Bounds=new Rect();
+                Node.getBoundsInScreen(Bounds);
+                if (Depth>0 && (!Node.isVisibleToUser() || !Rect.intersects(Bounds,Viewport))) return;
+                Located.Consider(Node,Bounds);
+                if (Node.isEditable() && Node.isEnabled()) {
+                    if (Viewport.contains(Bounds) && Request.getString("Action").equals("Input")) {
+                        int[] XY=Visual.Point(Viewport,Request.getJSONObject("Gesture").getJSONObject("Point"));
+                        if (Bounds.contains(XY[0],XY[1])) {
+                            Require(Field==null);
+                            Field=Node;
+                        }
+                    }
+                }
+                for (int I=0; I<Node.getChildCount(); I++) Visit(Node.getChild(I),Depth+1);
+                return;
+            }
+            if (Reading && !Node.isVisibleToUser()) return;
             String Id=Node.getViewIdResourceName();
             Rect Bounds=new Rect();
             Node.getBoundsInScreen(Bounds);
@@ -160,11 +269,26 @@ public final class Bridge extends Instrumentation {
                 .put(Node.isClickable()).put(Node.isEditable()).put(Node.isScrollable())
                 .put(Node.isFocused()).put(Node.isSelected()).put(Node.isChecked())
                 .put(Node.getChildCount()).put(Text).toString();
-            Hash.update(Key.getBytes(StandardCharsets.UTF_8));
+            // Readouts carry no actions. Unrelated live text must not expire fixed navigation
+            // controls. Their revision covers the window, matched page and all targets instead.
+            if (!Reading) Hash.update(Key.getBytes(StandardCharsets.UTF_8));
+            if (Reading) {
+                Require(!Node.isEditable());
+                if (Node.isVisibleToUser() && !Bounds.isEmpty()) {
+                    boolean Visible=true;
+                    for (Rect R:Overlays) if (Rect.intersects(R,Bounds)) Visible=false;
+                    if (Visible) {
+                        Button(Node,Id,Bounds,Text,Description);
+                        Values.Add(Id,Text.isEmpty()?Description:Text,Bounds);
+                    }
+                }
+                for (int I=0; I<Node.getChildCount(); I++) Visit(Node.getChild(I),Depth+1);
+                return;
+            }
             boolean Field=false;
             for (int I=0; I<Rules.length(); I++) {
                 JSONObject Rule=Rules.getJSONObject(I);
-                if (!(Package+":id/"+Rule.getString("Id")).equals(Id)) continue;
+                if (Rule.has("Activity") || !(Package+":id/"+Rule.getString("Id")).equals(Id)) continue;
                 Require(Seen.add(I));
                 if (!Node.isVisibleToUser() || Bounds.isEmpty()) continue;
                 for (Rect R:Overlays) Require(!Rect.intersects(R,Bounds));
@@ -208,8 +332,93 @@ public final class Bridge extends Instrumentation {
         return new JSONObject().put("Pixels",Base64.encodeToString(Bytes, Base64.NO_WRAP));
     }
 
-    private Object Execute() throws Exception {
+    private void SelectActivity() throws Exception {
+        Activity=Request.getString("Activity");
+        Reading=false;
+        if (Profiles!=null) {
+            String Foreground=Focus();
+            for (int I=0; I<Profiles.length();I++) {
+                String Candidate=Profiles.getJSONObject(I).getString("Activity");
+                if (Foreground.endsWith(" u0 "+Package+"/"+Candidate+"}")) {
+                    Activity=Candidate;
+                    Reading=true;
+                    break;
+                }
+            }
+            Require(Reading || Foreground.endsWith(" u0 "+Package+"/"+Activity+"}"));
+        }
+    }
+
+    private Object Screen() throws Exception {
+        String Token=Focus();
+        JSONArray Areas=Request.getJSONArray("Visual");
+        for (int I=0; I<Areas.length(); I++) {
+            String Name=Areas.getJSONObject(I).getString("Activity");
+            if (Token.endsWith(" u0 "+Package+"/"+Name+"}")) {
+                Require(Area<0);
+                Activity=Name;
+                Area=I;
+            }
+        }
+        Require(Area>=0);
+        JSONObject Bounds=Areas.getJSONObject(Area);
+        android.graphics.Point Real=new android.graphics.Point();
+        ((android.view.WindowManager)getContext().getSystemService("window")).getDefaultDisplay().getRealSize(Real);
+        Viewport=Visual.Region(Bounds,Real.x,Real.y);
+        Located=new Target(Request.optString("LabelDigest",""),Viewport);
+        Page Current=new Page();
+        for (Rect Overlay:Current.Overlays) Require(!Rect.intersects(Overlay,Viewport));
         String Action=Request.getString("Action");
+        if (Action.equals("Observe"))
+            return new JSONObject().put("Revision",Current.Revision).put("Area",Area).put("ControlPoint",Located.Position());
+        JSONObject Check=Request.getJSONObject("Check");
+        if (Check.getInt("Area")!=Area || !Current.Revision.equals(Request.getString("Revision"))) return "Stale";
+        JSONObject G=Request.optJSONObject("Gesture");
+        int[] Start=G==null?null:Visual.Point(Viewport,G.getJSONObject("Point"));
+        int[] End=Action.equals("Swipe")?Visual.Point(Viewport,G.getJSONObject("End")):null;
+        if (Action.equals("Tap")) Located.Validate(G);
+        int[] Before=Visual.Colors(UI,Viewport);
+        if (!Visual.Matches(UI,Viewport,Check,Start,Real) || !Token.equals(Focus()) || !(Token+":").equals(Window()))
+            return "Stale";
+        if (Guard!=null) Guard.Check(true);
+        if (Action.equals("Input")) {
+            String Text=G.getString("Text");
+            Require(Field!=null && Field.refresh() && Field.isEditable() && !Field.isPassword()
+                && Field.isVisibleToUser() && Text.length()<=128 && !Text.isEmpty());
+            Bundle Args=new Bundle();
+            Args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,Text);
+            Issued=true;
+            Require(Field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,Args));
+            Require(Field.refresh() && Text.contentEquals(Field.getText()));
+            return "Done";
+        }
+        if (Action.equals("Key")) {
+            Require(Request.getString("Key").equals("Back"));
+            Issued=true;
+            Require(UI.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK));
+        } else {
+            Require(Action.equals("Tap") || Action.equals("Swipe"));
+            int Duration=G.optInt("HoldMs",End==null?70:360);
+            Require(Duration>=50 && Duration<=1500);
+            Issued=true;
+            Visual.Touch(UI,Start,End,Duration);
+        }
+        // A tab transition can settle after the touch has returned. Only
+        // observe while waiting. Never dispatch a second gesture.
+        long Until=SystemClock.elapsedRealtime()+1600;
+        do {
+            SystemClock.sleep(240);
+            if (!Token.equals(Focus()) || Visual.Changed(Before,Visual.Colors(UI,Viewport))) return "Done";
+        } while (SystemClock.elapsedRealtime()<Until);
+        return "Unknown";
+    }
+
+    Object Execute() throws Exception {
+        if (Request.has("Visual")) return Screen();
+        String Action=Request.getString("Action");
+        Profiles=Request.optJSONArray("Readouts");
+        if (Profiles!=null) Require((Action.equals("Observe") || Action.equals("Tap")) && Profiles.length()<=8);
+        SelectActivity();
         HashSet<String> Ids=new HashSet<>();
         for (int I=0; I<Rules.length(); I++) Require(Ids.add(Rules.getJSONObject(I).getString("Id")));
         if (Action.equals("Launch")) {
@@ -240,6 +449,8 @@ public final class Bridge extends Instrumentation {
             }
             Action="Tap";
         }
+        Require(Index>=0 && Index<Current.Nodes.size());
+        if (Profiles!=null) Require(Reading);
         AccessibilityNodeInfo Node=Current.Nodes.get(Index);
         JSONObject Element=Current.Elements.getJSONObject(Index);
         JSONObject Rule=Rules.getJSONObject(Element.getInt("Index"));
@@ -270,9 +481,24 @@ public final class Bridge extends Instrumentation {
         Page Fresh=new Page();
         if (!Current.Revision.equals(Fresh.Revision)) return "Stale";
         Node=Fresh.Nodes.get(Index);
+        if (Guard!=null) Guard.Check(true);
         Issued=true;
         Require(Node.performAction(Operation,Arguments));
         SystemClock.sleep(180);
+        if (Profiles!=null) {
+            // Navigation may briefly overlap two windows. Only observe again, never tap twice.
+            long Until=SystemClock.elapsedRealtime()+2500;
+            do {
+                try {
+                    SelectActivity();
+                    if (Reading && !new Page().Revision.equals(Fresh.Revision)) return "Done";
+                } catch (SecurityException Unsettled) {
+                    // A transition has no verifiable result yet.
+                }
+                SystemClock.sleep(160);
+            } while (SystemClock.elapsedRealtime()<Until);
+            return "Unknown";
+        }
         Page After=new Page();
         if (Action.equals("Input")) {
             Require(Node.refresh() && Request.getString("Input").contentEquals(Node.getText()));

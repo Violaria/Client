@@ -172,10 +172,8 @@ async fn TheLobbyListsWhatAsksForAttentionUnderTheSky() {
         &mut App,
         serde_json::json!([{"Id":"m1","Role":"User","Blocks":[{"Kind":"Text","Text":"read it"}]}]),
     );
-    App.Workbench.Split(
-        crate::Workbench::Split::Direction::Horizontal,
-        View::Attention,
-    );
+    App.Workbench
+        .Split(crate::Workbench::Split::Direction::Horizontal, View::Lobby);
     let Split = Drawn(&mut App, 110, 35);
     assert_eq!(Horizon(&Split), None);
     let Listed = Rows(&Split)

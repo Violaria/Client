@@ -47,6 +47,14 @@ impl App {
                     self.MenuSelection = None;
                 }
             }
+            Dialog::Sessions => {
+                if self.SessionQuery.len() + Text.len() <= 256
+                    && !Text.chars().any(char::is_control)
+                {
+                    self.SessionQuery.push_str(Text);
+                    self.Selected = 0;
+                }
+            }
             Dialog::None => {
                 self.MenuSelection = None;
                 self.HideSuggestions = true;
@@ -63,6 +71,14 @@ impl App {
     fn Mouse(&mut self, Mouse: crossterm::event::MouseEvent) -> Result<()> {
         match Mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => self.Click(Mouse.column, Mouse.row)?,
+            MouseEventKind::Drag(MouseButton::Left) => self.Drag(Mouse.column),
+            MouseEventKind::Up(MouseButton::Left) => self.Release(),
+            MouseEventKind::ScrollUp if self.OverviewFocused() => {
+                self.OverviewScroll = self.OverviewScroll.saturating_sub(3)
+            }
+            MouseEventKind::ScrollDown if self.OverviewFocused() => {
+                self.OverviewScroll = self.OverviewScroll.saturating_add(3)
+            }
             MouseEventKind::ScrollUp => self.Scroll = self.Scroll.saturating_add(3),
             MouseEventKind::ScrollDown => self.Scroll = self.Scroll.saturating_sub(3),
             _ => {}

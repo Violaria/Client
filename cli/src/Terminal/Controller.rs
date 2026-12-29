@@ -9,6 +9,8 @@ mod Export;
 mod Fork;
 mod Gateway;
 mod Inputs;
+mod Jump;
+pub(crate) use Jump::{JumpEntry, JumpScope};
 mod Mcp;
 mod Menu;
 mod ModelEditor;
@@ -16,6 +18,8 @@ mod PermissionRules;
 mod Phones;
 mod Processes;
 mod Projection;
+mod Reading;
+pub(crate) use Reading::{NeedsAnswers, Readings};
 mod Research;
 mod SessionCommands;
 mod SessionSettings;
@@ -30,6 +34,15 @@ mod Workbench;
 pub struct RecipeFace {
     pub Color: Option<String>,
     pub Description: Option<String>,
+}
+/// A Recipe of the Host as the jump list and the persona card show it.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct RecipeCard {
+    pub Selection: RecipeSelection,
+    pub Color: Option<String>,
+    pub Description: Option<String>,
+    /// The SHA-256 of its avatar.
+    pub Avatar: Option<String>,
 }
 use super::{
     Editor::Editor,
@@ -99,6 +112,24 @@ enum Request {
     CronCreated(String, String),
     Capabilities(String),
     Sessions,
+    /// The Session list the sidebar reads.
+    Listing,
+    /// The server's workspaces the sidebar lists.
+    Workspaces,
+    /// The colours of the Recipes, for the sidebar and the Session list.
+    Recipes,
+    /// A Recipe's avatar with its digest, decoded unless reading it failed.
+    Avatar(String, String, Option<Box<super::Avatar::Picture>>),
+    /// The snapshot of a Session the sidebar shows an approval of, with the approval.
+    Peek(String, String),
+    /// Today's gateway usage.
+    Today,
+    /// The monthly budgets.
+    Budgets,
+    /// The Host's readings.
+    Health,
+    /// The model instances and their status.
+    Instances,
     CreationCatalog(u64),
     DraftObjects(u64),
     Tasks(String, u64),
@@ -280,8 +311,40 @@ pub(crate) struct App {
     AttentionEvents: mpsc::Receiver<Result<Option<AttentionEvent>>>,
     AttentionSender: mpsc::Sender<Result<Option<AttentionEvent>>>,
     pub Notices: crate::Workbench::Notification::Notices,
-    /// The selected sidebar item while the sidebar holds the selection.
+    /// The selected sidebar row while the sidebar holds the selection: the
+    /// workspaces' rows first, then the Sessions'.
     pub Sidebar: Option<usize>,
+    /// The server's workspaces, as last read.
+    pub ServerWorkspaces: Vec<String>,
+    /// The colour each Recipe is shown in, as last read.
+    pub RecipeColours: std::collections::BTreeMap<String, [u8; 3]>,
+    /// The Host's Recipes, as last read.
+    pub RecipeCards: Vec<RecipeCard>,
+    /// Each Recipe's avatar by its digest; none while it is read or when it could not be.
+    pub Avatars: BTreeMap<String, (String, Option<std::rc::Rc<super::Avatar::Picture>>)>,
+    /// The pending approval the sidebar shows, with its Session.
+    pub Peeked: Option<(String, Value)>,
+    /// The approval whose Session was last read for the sidebar.
+    PeekAsked: Option<String>,
+    /// What the overview and the status line show of the Host.
+    pub Readings: Readings,
+    /// The lines the Host overview of the focused pane is scrolled down by.
+    pub OverviewScroll: usize,
+    /// The Sessions the sidebar knows, as last read; apart from the rows of the
+    /// Session list, so a refresh never moves its selection.
+    pub Listing: Vec<Value>,
+    ListingDue: Option<Instant>,
+    ListingBusy: bool,
+    ListingFailed: bool,
+    /// The sidebar's rows as last drawn, each with its index, for the mouse.
+    pub SidebarHits: Vec<(Rect, usize)>,
+    /// The sidebar as last drawn; a drag of its right column sets its width.
+    pub SidebarArea: Option<Rect>,
+    Dragging: bool,
+    /// What the jump list shows.
+    pub JumpScope: JumpScope,
+    /// The words the Session list is narrowed to.
+    pub SessionQuery: String,
     pub Page: Option<Page>,
     pub UsageView: Option<Value>,
     UsageBusy: bool,
@@ -476,6 +539,23 @@ impl App {
             AttentionSender,
             Notices: Default::default(),
             Sidebar: None,
+            ServerWorkspaces: Vec::new(),
+            RecipeColours: std::collections::BTreeMap::new(),
+            RecipeCards: Vec::new(),
+            Avatars: BTreeMap::new(),
+            Peeked: None,
+            PeekAsked: None,
+            Readings: Readings::default(),
+            OverviewScroll: 0,
+            Listing: Vec::new(),
+            ListingDue: None,
+            ListingBusy: false,
+            ListingFailed: false,
+            SidebarHits: Vec::new(),
+            SidebarArea: None,
+            Dragging: false,
+            JumpScope: JumpScope::All,
+            SessionQuery: String::new(),
             Page: None,
             UsageView: None,
             UsageBusy: false,
@@ -756,6 +836,17 @@ impl App {
             | Request::JobChanged(_, _)
             | Request::Activity(_, _, _, _, _)) => self.TaskReply(Request, Result?)?,
             Request::Sessions => self.SessionsReply(&Result?)?,
+            Request::Listing => self.Listed(Result),
+            Request::Workspaces => self.WorkspacesListed(Result),
+            Request::Recipes => self.RecipesListed(Result),
+            Request::Avatar(Recipe, Digest, Picture) => {
+                self.AvatarRead(Recipe, Digest, Picture, Result)
+            }
+            Request::Peek(Session, Approval) => self.PeekRead(&Session, &Approval, Result),
+            Request
+            @ (Request::Today | Request::Budgets | Request::Health | Request::Instances) => {
+                self.ReadingReply(Request, Result)
+            }
             Request::Selected(Epoch, Id) if Epoch == self.SelectionEpoch => {
                 self.SelectedReply(&Id, Result)?
             }
@@ -805,7 +896,9 @@ impl App {
                 }
             }
             Request::CreationCatalog(Epoch) => {
-                if Epoch == self.CreationEpoch && matches!(self.Dialog, Dialog::NewRecipe) {
+                if Epoch == self.CreationEpoch
+                    && matches!(self.Dialog, Dialog::NewRecipe | Dialog::NewWorkspace(_))
+                {
                     let (Recipes, Workspaces): (Vec<(RecipeSelection, RecipeFace)>, _) =
                         crate::Wire::Decode(&Result?)?;
                     (self.CreationRecipes, self.CreationFaces) = Recipes.into_iter().unzip();
@@ -1061,7 +1154,7 @@ impl App {
         } else if let Some(Shown) = self.Viewing().map(str::to_owned) {
             // The Session the interface was left in is the one to return to.
             self.LastSession = Some(Shown);
-            self.Workbench.Show(crate::Workbench::View::Attention);
+            self.Workbench.Show(crate::Workbench::View::Lobby);
         }
     }
     /// Writes the terminal window title where it changed.
@@ -1100,6 +1193,9 @@ impl App {
             self.Report(Fault);
         }
         self.ListAttention(None);
+        self.ListWorkspaces();
+        self.ListRecipes();
+        self.ListSessions();
         self.Enter(Session);
         if Session.is_none() && self.Folder.is_some() {
             self.OpenCreation();
@@ -1119,7 +1215,7 @@ impl App {
             Frames.Present()?;
             self.ShowTitle()?;
             tokio::select! {
-                _=Tick.tick()=>{self.Tick=self.Tick.wrapping_add(1);self.TellUpdate();if self.Tick.is_multiple_of(10){self.RefreshTasks();self.RefreshInputs();self.RefreshCrons();self.RefreshAgents();self.RefreshCandidates();self.RefreshStatusLine();}self.WorkbenchTick();self.RefreshTerminal();self.AskPerson();}
+                _=Tick.tick()=>{self.Tick=self.Tick.wrapping_add(1);self.TellUpdate();if self.Tick.is_multiple_of(10){self.RefreshTasks();self.RefreshInputs();self.RefreshCrons();self.RefreshAgents();self.RefreshCandidates();self.RefreshStatusLine();}self.WorkbenchTick();self.ReadingsTick();self.PeekTick();self.RefreshTerminal();self.AskPerson();}
                 Event=Events.next()=>match Event {
                     Some(Ok(Event))=>if self.Receive(Event,&mut Events){break},
                     Some(Err(Error))=>return Err(IoError(Error)),None=>break,

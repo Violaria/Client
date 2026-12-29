@@ -1,17 +1,26 @@
-//! The workbench as this device keeps it: spaces, tabs, splits, views, focus
-//! and settled tabs, written whole and atomically. A layout that cannot be
-//! read is a fault the caller reports before starting with a fresh workbench.
+//! The workbench as this device keeps it: spaces and their workspaces, tabs,
+//! splits, views, focus, settled tabs and the sidebar, written whole and
+//! atomically. A layout that cannot be read is a fault the caller reports before
+//! starting with a fresh workbench; a layout of the first version, whose spaces
+//! belong to no workspace, gives way to a fresh workbench.
 use super::Split::Direction;
 use super::{
-    Model::{Space, Tab, View, Workbench},
+    Model::{SidebarLayout, Space, Tab, View, Workbench},
     Split::{Node, PaneId, TileLayout},
 };
 use ArmillaryClientCore::Transport::{Failure, Result};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::Path};
 
-const Version: u32 = 1;
+const Version: u32 = 2;
+/// The version whose spaces belong to no workspace.
+const Unbound: u32 = 1;
 
+/// The version of a saved layout, read before the rest.
+#[derive(Deserialize)]
+struct Versioned {
+    Version: u32,
+}
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Saved {
@@ -19,12 +28,18 @@ struct Saved {
     Spaces: Vec<SavedSpace>,
     Active: Option<String>,
     Next: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    SidebarExpanded: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    SidebarWidth: Option<u16>,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SavedSpace {
     Id: String,
     Name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    Workspace: Option<String>,
     Active: Option<String>,
     Tabs: Vec<SavedTab>,
 }
@@ -119,12 +134,15 @@ pub fn Encode(Workbench: &Workbench) -> Result<Vec<u8>> {
         Version,
         Active: Workbench.Active.clone(),
         Next: Workbench.Next,
+        SidebarExpanded: Workbench.Sidebar.Expanded,
+        SidebarWidth: Workbench.Sidebar.Width,
         Spaces: Workbench
             .Spaces
             .iter()
             .map(|Space| SavedSpace {
                 Id: Space.Id.clone(),
                 Name: Space.Name.clone(),
+                Workspace: Space.Workspace.clone(),
                 Active: Space.Active.clone(),
                 Tabs: Space
                     .Tabs
@@ -149,8 +167,13 @@ pub fn Encode(Workbench: &Workbench) -> Result<Vec<u8>> {
         .map_err(|Error| Failure::New("Terminal.Layout", Error.to_string()))
 }
 /// A saved workbench, checked whole: every pane has a view, focus and
-/// selections name what exists.
-pub fn Decode(Bytes: &[u8]) -> Result<Workbench> {
+/// selections name what exists. A layout of the first version is none.
+pub fn Decode(Bytes: &[u8]) -> Result<Option<Workbench>> {
+    let Versioned: Versioned =
+        serde_json::from_slice(Bytes).map_err(|Error| Invalid(&Error.to_string()))?;
+    if Versioned.Version == Unbound {
+        return Ok(None);
+    }
     let Saved: Saved =
         serde_json::from_slice(Bytes).map_err(|Error| Invalid(&Error.to_string()))?;
     if Saved.Version != Version {
@@ -193,9 +216,17 @@ pub fn Decode(Bytes: &[u8]) -> Result<Workbench> {
         {
             return Err(Invalid("a space selects a missing tab"));
         }
+        if Space.Workspace.is_some()
+            && Spaces
+                .iter()
+                .any(|Known: &super::Model::Space| Known.Workspace == Space.Workspace)
+        {
+            return Err(Invalid("two spaces belong to one workspace"));
+        }
         Spaces.push(Space {
             Id: Space.Id,
             Name: Space.Name,
+            Workspace: Space.Workspace,
             Tabs,
             Active: Space.Active,
         });
@@ -207,16 +238,20 @@ pub fn Decode(Bytes: &[u8]) -> Result<Workbench> {
     {
         return Err(Invalid("the selected space is missing"));
     }
-    Ok(Workbench {
+    Ok(Some(Workbench {
         Spaces,
         Active: Saved.Active,
         Next: Saved.Next,
-    })
+        Sidebar: SidebarLayout {
+            Expanded: Saved.SidebarExpanded,
+            Width: Saved.SidebarWidth,
+        },
+    }))
 }
 /// The saved workbench at `path`, or none when nothing was saved.
 pub fn Load(Path: &Path) -> Result<Option<Workbench>> {
     match std::fs::read(Path) {
-        Ok(Bytes) => Decode(&Bytes).map(Some),
+        Ok(Bytes) => Decode(&Bytes),
         Err(Error) if Error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(Error) => Err(Failure::New("Terminal.Layout", Error.to_string())),
     }

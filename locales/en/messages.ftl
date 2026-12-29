@@ -8,6 +8,8 @@ help = Show help
 version = Show version
 languageName = English
 language = Language
+theme = Theme
+themeSystem = Follow system
 server = Server address
 keyFile = Key file (default ~/.config/armillary/key)
 jsonOutput = Print stable JSON without translating data
@@ -163,7 +165,33 @@ tuiHint = F1 Help · F2 Sessions · F6 Approvals · F7 Jobs
 tuiNewline = New Line
 tuiNoMatches = No Matches
 tuiDraftBusy = This Session Is Open in Another Terminal. Select Another Session.
-tuiSessionKeys = ↑/↓ Select · Enter Open · n New Session · Esc Back
+tuiSessionKeys = ↑/↓ Select · Enter Open · type to search, start with / for commands · Tab Shows: all, Sessions, each state, workspaces, Recipes, commands · Ctrl+N New Session · Esc Back
+jumpTitle = Jump
+jumpScope = { $Scope ->
+    [Sessions] Sessions
+    [Workspaces] Workspaces
+    [Recipes] Recipes
+    [Commands] Commands
+   *[All] All
+    }
+jumpNewSession = New Session
+sidebarApproved = Approved
+sidebarDenied = Denied
+sidebarApprovalKeys = a Approve · d Deny · Enter Open
+sidebarAnswerKeys = Enter Open to answer
+statusContext = Context { $Percent }%
+statusToday = Today { $Amount }
+statusBudget = { $Amount } left this month
+overviewDevices = Devices
+overviewInstances = Model instances
+overviewUsage = Gateway today
+overviewToday = { $Calls } calls · input { $Input } · output { $Output }
+overviewBudgets = Monthly budgets
+overviewBudget = { $Name }: { $Used } of { $Limit } used, { $Remaining } left
+overviewWorkspaces = { $Count ->
+    [one] 1 workspace
+   *[other] { $Count } workspaces
+    }
 tuiMenuKeys = Type to Search · ↑/↓ Select · Enter Open · Esc Back
 tuiConfirmKeys = y Confirm Cancellation · Esc Back
 tuiDraftKeys = v Validate · g View Draft · Esc Back
@@ -200,7 +228,7 @@ tuiIdle = Ready
 tuiObservationStopped = Observation stopped; /session select ID reloads it.
 tuiPrivateState = Draft/history storage is unavailable or held by another terminal.
 herdrReportError = Reporting the interface state to herdr failed. Reporting has stopped for this run.
-tuiEmptyHelp = F2 Continue a Session · F2 Then n Create a Session
+tuiEmptyHelp = F2 Continue a Session · F2 Then Ctrl+N Create a Session
 tuiReturnHelp = Use /session select . to return to the session selected last.
 tuiHistory = Conversation history
 tuiTools = Tool details
@@ -1637,7 +1665,7 @@ logout = Sign out
 sessionModelDefault = Default
 workbenchPrefixKey = Workbench keys (prefix)
 workbenchPrefix = Workbench: press a key · F1 lists them
-workbenchKeys = After the prefix: % split side by side · " split top and bottom · arrows or hjkl move between panes · HJKL resize · x close pane · c new tab · & close tab · n/p switch tabs · 1–9 pick a tab · z settle tab · Z bring back the last settled tab · C new space · X close space · N/P switch spaces · t attention list · g gateway usage · s selected session · a attention sidebar (↑/↓ select, Enter jump)
+workbenchKeys = After the prefix: % split side by side · " split top and bottom · arrows or hjkl move between panes · HJKL resize · x close pane · c new tab · & close tab · n/p switch tabs · 1–9 pick a tab · z settle tab · Z bring back the last settled tab · X close space · N/P switch spaces · w select in the sidebar (↑/↓ or j/k, Enter open, a/d answer an approval) · b collapse or expand the sidebar · g jump to a Session, workspace, Recipe or command · u gateway usage · o Host overview · s selected session
 workbenchLayoutError = The saved workbench layout is unreadable; an empty workbench opened in its place.
 workbenchLoading = Reading…
 workbenchSettled = Settled: { $Count }
@@ -1664,6 +1692,7 @@ viewKind = { $Kind ->
     [AgentExecution] Sub-agent execution
     [Job] Job
     [GatewayUsage] Gateway usage
+    [Host] Host overview
    *[Attention] Attention
     }
 workbenchToolbar = Workbench

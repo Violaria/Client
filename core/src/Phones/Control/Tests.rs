@@ -154,6 +154,7 @@ fn RejectStaleDeadlinesPagesAndUnobservedTargets() {
     .unwrap();
     let View = || Page {
         Package: Lab.into(),
+        Visual: None,
         Business: None,
         Viewed: false,
         View: Observation {
@@ -187,4 +188,73 @@ fn RejectStaleDeadlinesPagesAndUnobservedTargets() {
     );
     Action.Reference = Some("foreign".into());
     assert!(CommandFor(&Action, Some(View())).is_err());
+}
+
+#[test]
+fn VisualGesturesRequireASeparateFreshObservation() {
+    let mut Action: PhoneOperation = serde_json::from_value(json!({
+        "Action":"Tap","PhoneId":"one","Package":"example.app","Generation":1,
+        "ConnectionId":"current","ObservationId":"page","Gesture":{"Point":{"X":10,"Y":50}}
+    }))
+    .unwrap();
+    let Policy: Controls::Controls = serde_json::from_value(json!({
+        "Activity":"example.Main","Elements":[],
+        "Display":{"Socket":std::env::temp_dir().join("screen.sock"),"Areas":[
+            {"Activity":"example.Main","Top":50,"Bottom":950,"Left":0,"Right":1000}]}
+    }))
+    .unwrap();
+    let View = |Visual| {
+        Some(Page {
+            Package: "example.app".into(),
+            Business: None,
+            Viewed: false,
+            Visual,
+            View: Observation {
+                Id: "page".into(),
+                Revision: "digest".into(),
+                Until: Instant::now() + Duration::from_secs(5),
+                Targets: HashMap::new(),
+            },
+        })
+    };
+    let Screen = || View(Some(json!({"Area":0})));
+    assert!(Visual::Command(&Action, View(None), Some(&Policy)).is_err());
+    assert!(Visual::Command(&Action, Screen(), None).is_err());
+    assert!(CommandFor(&Action, Screen()).is_err());
+    assert_eq!(
+        Visual::Command(&Action, Screen(), Some(&Policy)).unwrap()["Gesture"]["Point"]["Y"],
+        50
+    );
+    Action.ObservationId = Some("old".into());
+    assert!(Visual::Command(&Action, Screen(), Some(&Policy)).is_err());
+}
+
+#[test]
+fn ControlPointCannotBeRedirected() {
+    let mut Action: PhoneOperation = serde_json::from_value(json!({
+        "Action":"Tap","PhoneId":"one","Package":"example.app","Generation":1,
+        "ConnectionId":"current","Gesture":{"Point":{"X":120,"Y":240}}
+    }))
+    .unwrap();
+    let Policy: Controls::Controls = serde_json::from_value(json!({
+        "Activity":"example.Main","Elements":[],
+        "Display":{"Socket":std::env::temp_dir().join("screen.sock"),"Areas":[
+            {"Activity":"example.Main","Top":50,"Bottom":950,"Left":0,"Right":1000}]}
+    }))
+    .unwrap();
+    let View = Observation::New("revision".into());
+    Action.ObservationId = Some(View.Id.clone());
+    let Page = Page {
+        Package: Action.Package.clone(),
+        Business: None,
+        Viewed: false,
+        View,
+        Visual: Some(json!({"Area":0,"ControlPoint":{"X":121,"Y":240}})),
+    };
+    assert_eq!(
+        Visual::Command(&Action, Some(Page), Some(&Policy))
+            .unwrap_err()
+            .Code,
+        "Phone.Stale"
+    );
 }

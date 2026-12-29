@@ -17,6 +17,14 @@ pub(super) fn WithPalette(Palette: Palette, Draw: impl FnOnce()) {
     Draw();
     CurrentPalette.set(Previous);
 }
+/// The background of the palette in true colour; a dark ground when the
+/// terminal decides it.
+pub(super) fn Ground() -> [u8; 3] {
+    match CurrentPalette.get().Background {
+        ratatui::style::Color::Rgb(R, G, B) => [R, G, B],
+        _ => [24, 24, 28],
+    }
+}
 pub(super) fn Style(Role: Role) -> Style {
     let Palette = CurrentPalette.get();
     let Plain = Style::default().fg(Palette.Text).bg(Palette.Background);
@@ -36,6 +44,7 @@ pub(super) fn Style(Role: Role) -> Style {
         Role::Good => Plain.fg(Palette.Good),
         Role::Warn => Plain.fg(Palette.Warn),
         Role::Bad => Plain.fg(Palette.Bad),
+        Role::Run => Plain.fg(Palette.Run),
         Role::Colour(Rgb) => Plain.fg(match crate::Present::Depth::Current() {
             crate::Present::Depth::Full => ratatui::style::Color::Rgb(Rgb[0], Rgb[1], Rgb[2]),
             crate::Present::Depth::Indexed => {

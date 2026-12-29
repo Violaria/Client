@@ -30,18 +30,60 @@
   --wait: #f2a65a;
   --bad: #ff7b7b;
   --link: #8fb4ff;
-  --metal: var(--sheet);
-  --case-shadow: 0 1px 0 #ffffff08 inset, 0 10px 30px #00000040;
+  --violet: #b89cff;
+  --cyan: #5fc8d8;
+  --rose: #e58fb4;
+  /* Bases the tints, backdrops and shadows mix from; a light theme weakens its shadows. */
+  --tint-base: #aabeeb;
+  --scrim-base: #02050e;
+  --shadow-base: #000;
+  --shadow-k: 1;
+  /* Instruments: dark themes use their own colours, a light theme keeps a dark glass. */
   --glass: #070c1c;
+  --glass-ink: var(--ink);
+  --glass-muted: var(--muted);
+  --glass-well: #070c1c;
+  --glass-sheet: var(--sheet);
+  --glass-line: var(--line);
+  --glass-hover: var(--hover);
+  --glass-accent: var(--accent);
+  --glass-good: var(--good);
+  --glass-bad: #ff9b9b;
+  --glass-link: var(--link);
+  --glass-scheme: dark;
+  --glass-inset: inset 2px 4px 10px #07181199;
+  /* The polar star chart: rims, scales, graticule, ecliptic and stars by magnitude. */
+  --chart-rim-outer: #806b57;
+  --chart-rim-inner: #45566c;
+  --chart-rim: #9a8162;
+  --chart-tick: #d7ad7b;
+  --chart-tick-minor: #696b6d;
+  --chart-label: #b9bbb9;
+  --chart-grid: #2b4057;
+  --chart-parallel: #31475c;
+  --chart-ecliptic: #a48157;
+  --chart-star-bright: #fff2d2;
+  --chart-star: #ced9ed;
+  --chart-star-faint: #94a8c4;
+  --chart-cross: #c6bba3;
+  /* A Recipe's own colour is drawn toward the ink by this much, so light themes keep it legible. */
+  --recipe-deepen: 0%;
+  /* The person's own messages: a raised card on dark pages, a wash of the accent on light ones. */
+  --user-bubble: var(--raised);
+  --user-bubble-line: var(--line-strong);
+  --metal: var(--sheet);
+  --case-shadow:
+    0 1px 0 color-mix(in srgb, var(--tint-base) 3%, transparent) inset,
+    0 10px 30px color-mix(in srgb, var(--shadow-base) calc(25% * var(--shadow-k)), transparent);
   --glass-rim: var(--line);
-  --lift: 0 18px 48px #00000080;
-  --tint: #aabeeb17;
-  --tint-strong: #aabeeb2b;
-  --tint-good: #5fd3a61a;
-  --tint-run: #7fa8ff1a;
-  --tint-wait: #f2a65a1f;
-  --tint-bad: #ff7b7b1f;
-  --tint-accent: #e0bb6324;
+  --lift: 0 18px 48px color-mix(in srgb, var(--shadow-base) calc(50% * var(--shadow-k)), transparent);
+  --tint: color-mix(in srgb, var(--tint-base) 9%, transparent);
+  --tint-strong: color-mix(in srgb, var(--tint-base) 17%, transparent);
+  --tint-good: color-mix(in srgb, var(--good) 10%, transparent);
+  --tint-run: color-mix(in srgb, var(--run) 10%, transparent);
+  --tint-wait: color-mix(in srgb, var(--wait) 12%, transparent);
+  --tint-bad: color-mix(in srgb, var(--bad) 12%, transparent);
+  --tint-accent: color-mix(in srgb, var(--accent) 14%, transparent);
   --mono: 'JetBrains Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
   /* The fonts of the script the interface language is written in, after the Latin ones. */
   --script: 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei';
@@ -53,6 +95,221 @@
   font-synthesis: none;
   font-weight: 400;
   line-height: 1.55;
+}
+
+/* Themes. Each sets the base colours; tints, backdrops and shadows follow from them. */
+/* Armillary by day: navy ink and brass on warm chart paper, the instruments printed like a star atlas. */
+:root[data-theme='armillary-daylight'] {
+  color-scheme: light;
+  --ink: #18253d;
+  --muted: #4c576b;
+  --faint: #6b7383;
+  --canvas: #f2efe8;
+  --sheet: #fbf9f5;
+  --raised: #fefdfb;
+  --well: #f5f2ec;
+  --hover: #ece7de;
+  --line: #e1dcd2;
+  --line-strong: #cec8bc;
+  --accent: #8a5c16;
+  --accent-bright: #74490c;
+  --on-accent: #fffbf4;
+  --good: #1a7349;
+  --run: #3265af;
+  --wait: #a05400;
+  --bad: #ba312c;
+  --link: #295ca5;
+  --violet: #724aab;
+  --cyan: #02738a;
+  --rose: #aa4673;
+  --tint-base: #5a4a2c;
+  --scrim-base: #2a2418;
+  --shadow-base: #4a3a1e;
+  --shadow-k: 0.32;
+  --recipe-deepen: 42%;
+  --user-bubble: color-mix(in srgb, var(--accent) 9%, var(--sheet));
+  --user-bubble-line: transparent;
+  --glass: #f8f4ec;
+  --glass-ink: var(--ink);
+  --glass-muted: var(--muted);
+  --glass-well: #f3eee4;
+  --glass-sheet: var(--sheet);
+  --glass-line: var(--line);
+  --glass-hover: var(--hover);
+  --glass-accent: var(--accent);
+  --glass-good: var(--good);
+  --glass-bad: var(--bad);
+  --glass-link: var(--link);
+  --glass-scheme: light;
+  --glass-inset: inset 0 1px 3px color-mix(in srgb, #4a3a1e 8%, transparent);
+  --chart-rim-outer: #b89a6a;
+  --chart-rim-inner: #c9cfdb;
+  --chart-rim: #8a6a3a;
+  --chart-tick: #8a5c16;
+  --chart-tick-minor: #b9b2a4;
+  --chart-label: #5d6679;
+  --chart-grid: #e2ddd2;
+  --chart-parallel: #dcd6ca;
+  --chart-ecliptic: #b07a2a;
+  --chart-star-bright: #14203a;
+  --chart-star: #33415e;
+  --chart-star-faint: #7c869b;
+  --chart-cross: #8a5c16;
+}
+/* Twilight: the sky after sunset, from deep plum overhead to a rose and apricot horizon. */
+:root[data-theme='twilight'] {
+  color-scheme: dark;
+  --ink: #f6e9ee;
+  --muted: #dcc3cf;
+  --faint: #b394a5;
+  --canvas: #24172a;
+  --sheet: #2e1d33;
+  --raised: #3a2540;
+  --well: #22152a;
+  --hover: #43294a;
+  --line: #4b3051;
+  --line-strong: #603d66;
+  --accent: #f6a982;
+  --accent-bright: #ffc3a3;
+  --on-accent: #2a1408;
+  --good: #8fd6a8;
+  --run: #aebcff;
+  --wait: #f4c870;
+  --bad: #ff9a9a;
+  --link: #f9b9c8;
+  --violet: #d0abf5;
+  --cyan: #93d4e4;
+  --rose: #f39fb0;
+  --tint-base: #f3d6e0;
+  --scrim-base: #120a16;
+  --shadow-base: #0c0510;
+  --glass: #1e1224;
+  --glass-well: #1e1224;
+  --glass-bad: #ff9a9a;
+  --user-bubble: color-mix(in srgb, #f6a982 12%, #3a2540);
+  --user-bubble-line: transparent;
+  --sky: linear-gradient(180deg, #1c1224 0%, #24172a 55%, #3a1f33 82%, #5a2a38 100%);
+  --chart-rim-outer: #c98a7a;
+  --chart-rim-inner: #4f3355;
+  --chart-rim: #f6a982;
+  --chart-tick: #f4c870;
+  --chart-tick-minor: #6a4a6e;
+  --chart-label: #e3bfcf;
+  --chart-grid: #3e2744;
+  --chart-parallel: #3a2440;
+  --chart-ecliptic: #f39fb0;
+  --chart-star-bright: #fff1e2;
+  --chart-star: #f2d9e2;
+  --chart-star-faint: #b98fa8;
+  --chart-cross: #f4c870;
+}
+/* Aurora: a deep blue-green polar night under curtains of green, teal and violet light. */
+:root[data-theme='aurora'] {
+  color-scheme: dark;
+  --ink: #e4f7f3;
+  --muted: #b0d9d1;
+  --faint: #7eaba3;
+  --canvas: #061a1f;
+  --sheet: #0b252b;
+  --raised: #10313a;
+  --well: #05151a;
+  --hover: #143c46;
+  --line: #1a4450;
+  --line-strong: #255a69;
+  --accent: #5ee3b0;
+  --accent-bright: #8ff0c9;
+  --on-accent: #032419;
+  --good: #b5e36b;
+  --run: #82bcff;
+  --wait: #f5c26b;
+  --bad: #ff98aa;
+  --link: #7fdcff;
+  --violet: #c8acf0;
+  --cyan: #5fd8e8;
+  --rose: #f5b5d8;
+  --tint-base: #bdeee4;
+  --scrim-base: #020b0d;
+  --shadow-base: #000;
+  --glass: #04141a;
+  --glass-well: #04141a;
+  --glass-bad: #ff98aa;
+  --user-bubble: var(--raised);
+  --user-bubble-line: var(--line-strong);
+  --sky:
+    radial-gradient(60rem 16rem at 30% -6%, color-mix(in srgb, #5ee3b0 12%, transparent), transparent 70%),
+    linear-gradient(180deg, #08222a, #061a1f 60%);
+  --chart-rim-outer: #c8acf0;
+  --chart-rim-inner: #1f4d58;
+  --chart-rim: #5ee3b0;
+  --chart-tick: #5fd8e8;
+  --chart-tick-minor: #2b5e69;
+  --chart-label: #9fd9cd;
+  --chart-grid: #133a43;
+  --chart-parallel: #12363f;
+  --chart-ecliptic: #f5b5d8;
+  --chart-star-bright: #f2fffb;
+  --chart-star: #c9efe6;
+  --chart-star-faint: #6fb8a8;
+  --chart-cross: #5ee3b0;
+}
+/* Dawn: first light, lavender overhead fading to peach and pale gold; frosted white panels. */
+:root[data-theme='dawn'] {
+  color-scheme: light;
+  --ink: #3d2533;
+  --muted: #674656;
+  --faint: #86697a;
+  --canvas: #f8e8e4;
+  --sheet: #fffaf8;
+  --raised: #ffffff;
+  --well: #fbf0ee;
+  --hover: #f6e3e1;
+  --line: #efd6d3;
+  --line-strong: #e1bdb9;
+  --accent: #a63f28;
+  --accent-bright: #8c321e;
+  --on-accent: #fff8f4;
+  --good: #2b7549;
+  --run: #3c5fb0;
+  --wait: #9c5206;
+  --bad: #b82c3b;
+  --link: #8a3f9e;
+  --violet: #7647bd;
+  --cyan: #1c7483;
+  --rose: #ad3f78;
+  --tint-base: #6b3a4e;
+  --scrim-base: #3d2533;
+  --shadow-base: #8a4a5e;
+  --shadow-k: 0.3;
+  --recipe-deepen: 42%;
+  --glass: #fdf3f1;
+  --glass-ink: var(--ink);
+  --glass-muted: var(--muted);
+  --glass-well: #fbeeeb;
+  --glass-sheet: var(--sheet);
+  --glass-line: var(--line);
+  --glass-hover: var(--hover);
+  --glass-accent: var(--accent);
+  --glass-good: var(--good);
+  --glass-bad: var(--bad);
+  --glass-link: var(--link);
+  --glass-scheme: light;
+  --glass-inset: none;
+  --user-bubble: color-mix(in srgb, #b84a33 10%, #fffaf8);
+  --user-bubble-line: transparent;
+  --sky: linear-gradient(180deg, #efe6ee 0%, #f6e9e6 50%, #f9e6da 100%);
+  --chart-rim-outer: #e0a99a;
+  --chart-rim-inner: #e8d2db;
+  --chart-rim: #a63f28;
+  --chart-tick: #a63f28;
+  --chart-tick-minor: #d7b9bf;
+  --chart-label: #7a5a69;
+  --chart-grid: #f0dde0;
+  --chart-parallel: #eed8dc;
+  --chart-ecliptic: #d78a3a;
+  --chart-star-bright: #3d2533;
+  --chart-star: #5c3e4d;
+  --chart-star-faint: #a98a99;
+  --chart-cross: #a63f28;
 }
 /* Han characters take the forms of the language. */
 :root:lang(zh-Hant) {
@@ -89,15 +346,6 @@ button:hover {
 button:disabled {
   opacity: 0.45;
   cursor: default;
-}
-button.primary {
-  background: linear-gradient(#edb782, #cf8956);
-  border-color: #996c49;
-  color: #302018;
-  box-shadow:
-    inset 0 1px #ffe0b9,
-    0 2px #926b4c;
-  font-weight: 650;
 }
 button.chosen {
   border-color: var(--accent);
@@ -898,7 +1146,7 @@ summary:focus-visible {
 }
 .context-measurement {
   padding: 0.75rem 1rem;
-  border: 1px solid var(--border, #444);
+  border: 1px solid var(--border);
   border-radius: 0.5rem;
   margin: 0.75rem 0;
 }
@@ -915,10 +1163,10 @@ summary:focus-visible {
   gap: 0.5rem;
 }
 .prompt-line-added {
-  background: rgb(40 150 100 / 15%);
+  background: var(--tint-good);
 }
 .prompt-line-removed {
-  background: rgb(196 66 66 / 15%);
+  background: var(--tint-bad);
 }
 .prompt-comparison-pair {
   display: grid;
@@ -982,7 +1230,7 @@ nav button {
 .gateway-candidates th,
 .gateway-candidates td {
   padding: 0.4rem;
-  border-bottom: 1px solid var(--border, #777);
+  border-bottom: 1px solid var(--border);
   text-align: start;
   vertical-align: top;
   overflow-wrap: anywhere;
@@ -1023,8 +1271,10 @@ nav button {
   max-width: 100%;
   max-height: 65vh;
   overflow: auto;
-  color: #d8e0ee;
-  background: var(--glass);
+  /* A terminal is a screen: it stays dark in every theme, like the emulator inside it. */
+  color-scheme: dark;
+  color: #d9dee8;
+  background: #11151b;
   padding: 0.5rem;
 }
 .terminal-job textarea {
@@ -1342,7 +1592,7 @@ nav button {
   box-shadow: var(--lift);
 }
 .host-add-dialog::backdrop {
-  background: #02050ecc;
+  background: color-mix(in srgb, var(--scrim-base) 80%, transparent);
 }
 .host-connect {
   display: grid;
@@ -1539,8 +1789,13 @@ nav button {
 .language {
   margin-inline-start: auto;
 }
-.host-identity + .language {
+.host-identity + .language,
+.theme-button ~ .language,
+.host-identity ~ .theme-button {
   margin-inline-start: 0;
+}
+.theme-button {
+  margin-inline-start: auto;
 }
 .language :is(select, .select-trigger),
 .sign-out {
@@ -1927,7 +2182,7 @@ h2 {
   box-shadow: var(--lift);
 }
 .figure-inspector::backdrop {
-  background: #02050ecc;
+  background: color-mix(in srgb, var(--scrim-base) 80%, transparent);
 }
 .figure-inspector .section-head {
   margin-bottom: 1rem;
@@ -1944,36 +2199,19 @@ h2 {
 /* The live monitoring panes and instrument displays use the glass palette. */
 .messages:not(.conversation-scroll .messages),
 .login-chart,
-.health-indicators,
-.terminal-screen {
-  color-scheme: dark;
-  --ink: #e9edf6;
-  --muted: #a3aecb;
-  --well: #070c1c;
-  --sheet: #111a35;
-  --line: #26325a;
-  --hover: #1c2850;
-  --accent: #e0bb63;
-  --good: #5fd3a6;
-  --bad: #ff9b9b;
-  --link: #8fb4ff;
+.health-indicators {
+  color-scheme: var(--glass-scheme);
+  --ink: var(--glass-ink);
+  --muted: var(--glass-muted);
+  --well: var(--glass-well);
+  --sheet: var(--glass-sheet);
+  --line: var(--glass-line);
+  --hover: var(--glass-hover);
+  --accent: var(--glass-accent);
+  --good: var(--glass-good);
+  --bad: var(--glass-bad);
+  --link: var(--glass-link);
   color: var(--ink);
-}
-.shell > header {
-  box-shadow:
-    inset 0 1px #f8f7ee,
-    inset 0 -1px #a5aa99;
-}
-.host-dot {
-  box-shadow:
-    0 0 0 2px #657162,
-    inset 0 1px #a7dfb8;
-  background: #548669;
-}
-.rail {
-  box-shadow:
-    inset 0 1px #edeedf,
-    0 2px 4px #39433533;
 }
 input,
 textarea,
@@ -2040,7 +2278,7 @@ textarea,
   border: 5px solid;
   border-color: var(--glass-rim);
   border-radius: 12px;
-  box-shadow: inset 2px 4px 10px #07181199;
+  box-shadow: var(--glass-inset);
 }
 .login {
   padding: clamp(7px, 1.2vw, 16px);
@@ -2195,8 +2433,8 @@ textarea,
   height: 0.55rem;
   border-radius: 50%;
   box-shadow:
-    inset 0 1px #ffffff80,
-    0 0 0 2px #111e18;
+    inset 0 1px color-mix(in srgb, #fff 50%, transparent),
+    0 0 0 2px color-mix(in srgb, var(--good) 18%, var(--glass));
 }
 .stage-cast {
   border: 4px solid;
@@ -2273,8 +2511,8 @@ button:enabled:active:not(.session) {
   border-radius: 50%;
   background: var(--wait);
   box-shadow:
-    inset 0 1px #ffe5a9,
-    0 0 0 2px #736548;
+    inset 0 1px color-mix(in srgb, var(--wait) 40%, white),
+    0 0 0 2px color-mix(in srgb, var(--wait) 45%, black);
 }
 .tool-decision .actions {
   margin-top: 0.75rem;
@@ -2732,7 +2970,7 @@ button:enabled:active:not(.session) {
   min-width: 9rem;
   padding: 0.35rem;
   display: grid;
-  box-shadow: 0 0.4rem 1.2rem #0003;
+  box-shadow: 0 0.4rem 1.2rem color-mix(in srgb, var(--shadow-base) calc(20% * var(--shadow-k)), transparent);
 }
 .session-actions-menu button {
   text-align: start;
@@ -2897,7 +3135,7 @@ html {
   scrollbar-color: var(--line-strong) transparent;
 }
 ::selection {
-  background: #e0bb6355;
+  background: color-mix(in srgb, var(--accent) 33%, transparent);
 }
 h1,
 h2,
@@ -2911,7 +3149,7 @@ h3 {
   font-weight: 600;
 }
 code {
-  color: #b9c4e0;
+  color: color-mix(in srgb, var(--ink) 75%, var(--muted));
   font-family: var(--mono);
 }
 pre {
@@ -2970,7 +3208,7 @@ textarea,
 input:hover,
 textarea:hover,
 :is(select, .select-trigger):hover {
-  border-color: #44558a;
+  border-color: color-mix(in srgb, var(--line-strong) 75%, var(--ink));
 }
 input:focus,
 textarea:focus,
@@ -3003,7 +3241,7 @@ input[type='checkbox'] {
   margin: 0;
   border: 0;
   border-radius: 99px;
-  background: #2a365c;
+  background: var(--hover);
   position: relative;
   cursor: pointer;
   vertical-align: middle;
@@ -3158,7 +3396,7 @@ dialog {
   box-shadow: var(--lift);
 }
 dialog::backdrop {
-  background: #02050ecc;
+  background: color-mix(in srgb, var(--scrim-base) 80%, transparent);
 }
 :popover-open {
   background: var(--raised);
@@ -3169,7 +3407,7 @@ dialog::backdrop {
 }
 .error {
   background: var(--tint-bad);
-  border: 1px solid #ff7b7b55;
+  border: 1px solid color-mix(in srgb, var(--bad) 33%, transparent);
   color: var(--ink);
   border-radius: 12px;
 }
@@ -3180,7 +3418,7 @@ dialog::backdrop {
 .approval,
 .tool-decision {
   background: var(--tint-wait);
-  border: 1px solid #f2a65a55;
+  border: 1px solid color-mix(in srgb, var(--wait) 33%, transparent);
   border-radius: 12px;
 }
 .tool-decision > h3 {
@@ -3196,7 +3434,7 @@ dialog::backdrop {
   background: var(--canvas);
 }
 .shell > header {
-  background: linear-gradient(#0d1530, var(--canvas));
+  background: linear-gradient(color-mix(in srgb, var(--sheet) 40%, var(--canvas)), var(--canvas));
   border-bottom: 1px solid var(--line);
   box-shadow: none;
   min-height: 3.5rem;
@@ -3230,6 +3468,33 @@ dialog::backdrop {
 }
 .sign-out {
   color: var(--muted);
+}
+.theme-button {
+  color: var(--muted);
+}
+.theme-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.theme-choice[aria-pressed='true'] {
+  color: var(--accent);
+}
+.theme-swatch {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+}
+.theme-swatch i {
+  width: 0.8rem;
+  height: 1.1rem;
+}
+.map-glow-inner {
+  stop-color: color-mix(in srgb, var(--violet) 12%, var(--sheet));
+}
+.map-glow-outer {
+  stop-color: var(--sheet);
 }
 .rail {
   background: var(--canvas);
@@ -3335,8 +3600,8 @@ dialog::backdrop {
   border: 0;
 }
 .conversation-scroll .messages .message.user {
-  background: var(--raised);
-  border: 1px solid var(--line-strong);
+  background: var(--user-bubble);
+  border: 1px solid var(--user-bubble-line);
   border-radius: 16px 16px 4px 16px;
 }
 .conversation-scroll .message > h3,
@@ -3367,7 +3632,7 @@ dialog::backdrop {
   color: var(--ink);
   border: 1px solid var(--line-strong);
   border-radius: 16px;
-  box-shadow: 0 14px 34px #0000004d;
+  box-shadow: 0 14px 34px color-mix(in srgb, var(--shadow-base) calc(30% * var(--shadow-k)), transparent);
 }
 .composer textarea,
 .conversation .composer textarea {
@@ -3388,28 +3653,28 @@ dialog::backdrop {
   border: 1px solid var(--line);
   border-radius: 14px;
   background:
-    radial-gradient(#aabeeb17 1px, transparent 1px) 0 0 / 22px 22px,
+    radial-gradient(color-mix(in srgb, var(--tint-base) 9%, transparent) 1px, transparent 1px) 0 0 / 22px 22px,
     var(--glass);
 }
 .workflow-board svg {
-  color: #8fa0cc80;
+  color: color-mix(in srgb, var(--muted) 50%, transparent);
 }
 .workflow-board .workflow-node {
   background: var(--raised);
   border: 1px solid var(--line-strong);
   border-radius: 12px;
-  box-shadow: 0 8px 20px #00000040;
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--shadow-base) calc(25% * var(--shadow-k)), transparent);
   color: var(--ink);
   text-align: start;
 }
 .workflow-board .workflow-node:hover {
-  border-color: #4a5c94;
+  border-color: color-mix(in srgb, var(--line-strong) 70%, var(--ink));
 }
 .workflow-node[aria-pressed='true'] {
   border-color: var(--accent);
   box-shadow:
-    0 0 0 3px #e0bb632e,
-    0 8px 20px #00000040;
+    0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent),
+    0 8px 20px color-mix(in srgb, var(--shadow-base) calc(25% * var(--shadow-k)), transparent);
 }
 .workflow-node small {
   color: var(--faint);
@@ -3483,7 +3748,7 @@ dialog::backdrop {
   color: var(--ink);
   border: 1px solid var(--line-strong);
   border-radius: 12px;
-  box-shadow: 0 18px 44px #00000080;
+  box-shadow: 0 18px 44px color-mix(in srgb, var(--shadow-base) calc(50% * var(--shadow-k)), transparent);
   font-size: 0.92rem;
 }
 .select-list > li[role='option'] {
@@ -3596,7 +3861,7 @@ label:has(> input[type='checkbox']) {
   height: 1.4rem;
   padding: 0 0.5rem;
   border-radius: 99px;
-  background: #aabeeb14;
+  background: color-mix(in srgb, var(--tint-base) 8%, transparent);
   color: var(--muted);
   font-size: 0.74rem;
   font-weight: 500;
@@ -3666,7 +3931,7 @@ label:has(> input[type='checkbox']) {
 button.danger {
   background: transparent;
   color: var(--bad);
-  border-color: #ff7b7b59;
+  border-color: color-mix(in srgb, var(--bad) 35%, transparent);
 }
 button.danger:hover {
   background: var(--tint-bad);
@@ -3710,7 +3975,7 @@ button.danger:hover {
 }
 
 .workflow-board svg {
-  color: #8fa0cc;
+  color: var(--muted);
 }
 .workflow-board svg path.edge {
   stroke-width: 1.5;
@@ -3833,7 +4098,7 @@ button.quiet:hover {
   color: var(--bad);
 }
 .config-pending {
-  border-color: #f2a65a66;
+  border-color: color-mix(in srgb, var(--wait) 40%, transparent);
   background: var(--tint-wait);
   border-radius: 12px;
 }
@@ -4001,7 +4266,7 @@ textarea {
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: var(--raised);
-  box-shadow: 0 10px 28px #00000080;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--shadow-base) calc(50% * var(--shadow-k)), transparent);
   color: var(--ink);
   font-size: 0.76rem;
   line-height: 1.45;
@@ -4029,7 +4294,7 @@ textarea {
   border: 1px solid var(--line-strong);
   border-inline-start: 3px solid var(--good);
   border-radius: 12px;
-  box-shadow: 0 16px 40px #00000080;
+  box-shadow: 0 16px 40px color-mix(in srgb, var(--shadow-base) calc(50% * var(--shadow-k)), transparent);
   animation: toast-in 0.18s ease-out;
 }
 .toast > svg {
@@ -4225,11 +4490,11 @@ textarea {
 }
 .banner.wait {
   background: var(--tint-wait);
-  border-color: #f2a65a55;
+  border-color: color-mix(in srgb, var(--wait) 33%, transparent);
 }
 .banner.bad {
   background: var(--tint-bad);
-  border-color: #ff7b7b55;
+  border-color: color-mix(in srgb, var(--bad) 33%, transparent);
 }
 .pending-line,
 .check-result {
@@ -4334,7 +4599,7 @@ textarea {
   z-index: 2;
   margin: 0;
   padding: 0.35rem 0.4rem 0.35rem 0.8rem;
-  background: #111a35eb;
+  background: color-mix(in srgb, var(--sheet) 92%, transparent);
   backdrop-filter: blur(8px);
   border: 1px solid var(--line-strong);
   border-radius: 12px;
@@ -4368,28 +4633,28 @@ textarea {
   border-radius: 9px;
   font-weight: 700;
   font-size: 0.95rem;
-  background: #e0bb6326;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
   color: var(--accent-bright);
 }
 .node-icon[data-hue='1'] {
-  background: #7fa8ff26;
-  color: #a9c3ff;
+  background: color-mix(in srgb, var(--run) 15%, transparent);
+  color: color-mix(in srgb, var(--run) 70%, var(--ink));
 }
 .node-icon[data-hue='2'] {
-  background: #5fd3a626;
-  color: #8ee6c2;
+  background: color-mix(in srgb, var(--good) 15%, transparent);
+  color: color-mix(in srgb, var(--good) 70%, var(--ink));
 }
 .node-icon[data-hue='3'] {
-  background: #b89cff26;
-  color: #d0bdff;
+  background: color-mix(in srgb, var(--violet) 15%, transparent);
+  color: color-mix(in srgb, var(--violet) 70%, var(--ink));
 }
 .node-icon[data-hue='4'] {
-  background: #f2a65a26;
-  color: #f7c48f;
+  background: color-mix(in srgb, var(--wait) 15%, transparent);
+  color: color-mix(in srgb, var(--wait) 70%, var(--ink));
 }
 .node-icon[data-hue='5'] {
-  background: #5fc8d826;
-  color: #93dde8;
+  background: color-mix(in srgb, var(--cyan) 15%, transparent);
+  color: color-mix(in srgb, var(--cyan) 70%, var(--ink));
 }
 .workflow-node strong,
 .workflow-node small {
@@ -4410,7 +4675,7 @@ textarea {
   margin-top: -5px;
   border-radius: 50%;
   background: var(--glass);
-  border: 2px solid #8fa0cc;
+  border: 2px solid var(--muted);
 }
 .workflow-board .workflow-node::before {
   inset-inline-start: -6px;
@@ -6323,10 +6588,10 @@ dialog.memory-dialog[open] {
   background: var(--raised);
   color: var(--ink);
   padding: 1.1rem 1.2rem;
-  box-shadow: 0 18px 48px #0008;
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--shadow-base) calc(53% * var(--shadow-k)), transparent);
 }
 .branch-dialog::backdrop {
-  background: #0009;
+  background: color-mix(in srgb, var(--shadow-base) calc(60% * var(--shadow-k)), transparent);
 }
 .branch-dialog h3 {
   margin: 0 0 0.8rem;
@@ -6425,7 +6690,7 @@ dialog.memory-dialog[open] {
   height: 1.35rem;
   padding: 0 0.5rem;
   border-radius: 99px;
-  background: #aabeeb14;
+  background: color-mix(in srgb, var(--tint-base) 8%, transparent);
   color: var(--muted);
   font-size: 0.78rem;
 }
@@ -6476,7 +6741,7 @@ dialog.memory-dialog[open] {
 .model-tags button[aria-pressed='true'] {
   border-color: var(--accent);
   color: var(--accent);
-  background: #e6c06a14;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 .model-tags button:disabled[aria-pressed='true'] {
   opacity: 1;
@@ -6492,7 +6757,7 @@ dialog.memory-dialog[open] {
   margin: 0 0 20px;
   padding: 14px 16px 10px;
   border-radius: var(--panel-radius);
-  background: radial-gradient(ellipse at 50% 0%, #1a2550 0%, var(--well) 70%);
+  background: radial-gradient(ellipse at 50% 0%, var(--hover) 0%, var(--well) 70%);
   box-shadow: var(--case-shadow);
 }
 .composition-map svg {
@@ -6521,7 +6786,7 @@ dialog.memory-dialog[open] {
   opacity: 0.18;
 }
 .map-arm {
-  fill: #c9d3ea;
+  fill: color-mix(in srgb, var(--ink) 80%, var(--muted));
   opacity: 0.5;
 }
 .map-limb:hover .map-arm,
@@ -6893,7 +7158,7 @@ dialog.memory-dialog[open] {
   background: var(--raised);
   border: 1px solid var(--line-strong);
   border-radius: 10px;
-  box-shadow: 0 16px 40px #00000080;
+  box-shadow: 0 16px 40px color-mix(in srgb, var(--shadow-base) calc(50% * var(--shadow-k)), transparent);
 }
 .slash-menu button {
   display: grid;
@@ -7566,7 +7831,7 @@ dialog.artifact-full {
   background: var(--raised);
   border: 1px solid var(--line-strong);
   border-radius: 12px;
-  box-shadow: 0 18px 44px #00000080;
+  box-shadow: 0 18px 44px color-mix(in srgb, var(--shadow-base) calc(50% * var(--shadow-k)), transparent);
 }
 .menu-box:not(.panel) > button {
   padding: 0.5rem 0.75rem;
@@ -8469,13 +8734,13 @@ dialog.confirm-dialog {
   border-inline-start: 3px solid var(--wait);
   border-radius: 12px;
   background: var(--raised);
-  box-shadow: 0 16px 40px #00000080;
+  box-shadow: 0 16px 40px color-mix(in srgb, var(--shadow-base) calc(50% * var(--shadow-k)), transparent);
 }
 dialog.confirm-dialog[open] {
   animation: toast-in 0.18s ease-out;
 }
 dialog.confirm-dialog::backdrop {
-  background: #02050e99;
+  background: color-mix(in srgb, var(--scrim-base) 60%, transparent);
 }
 .confirm-body {
   display: grid;
@@ -8528,10 +8793,10 @@ dialog.confirm-dialog::backdrop {
   color: var(--ink);
   border: 0;
   border-inline-start: 1px solid var(--line);
-  box-shadow: -12px 0 40px #00000066;
+  box-shadow: -12px 0 40px color-mix(in srgb, var(--shadow-base) calc(40% * var(--shadow-k)), transparent);
 }
 .session-inspector::backdrop {
-  background: #02050e99;
+  background: color-mix(in srgb, var(--scrim-base) 60%, transparent);
 }
 .session-inspector [hidden] {
   display: none;
@@ -8676,10 +8941,10 @@ dialog.confirm-dialog::backdrop {
 .info-rows {
   overflow: hidden;
   border-radius: 12px;
-  background: #aabeeb0d;
+  background: color-mix(in srgb, var(--tint-base) 5%, transparent);
 }
 .info-rows > * + * {
-  border-top: 1px solid #aabeeb12;
+  border-top: 1px solid color-mix(in srgb, var(--tint-base) 7%, transparent);
 }
 .info-row {
   display: flex;
@@ -8695,7 +8960,7 @@ dialog.confirm-dialog::backdrop {
   font-weight: 400;
 }
 .info-rows > .info-row + .info-row {
-  border-top: 1px solid #aabeeb12;
+  border-top: 1px solid color-mix(in srgb, var(--tint-base) 7%, transparent);
 }
 .info-row:hover {
   background: var(--tint);
@@ -8950,19 +9215,19 @@ dialog.confirm-dialog::backdrop {
   background: var(--ink);
 }
 [data-part='system'] {
-  --part: #8fb4ff;
+  --part: var(--link);
 }
 [data-part='messages'] {
-  --part: #5fd3a6;
+  --part: var(--good);
 }
 [data-part='exchange'] {
-  --part: #b39bff;
+  --part: var(--violet);
 }
 [data-part='tools'] {
-  --part: #e58fb4;
+  --part: var(--rose);
 }
 [data-part='reserved'] {
-  --part: #46568a;
+  --part: var(--line-strong);
 }
 .context-bar > span {
   background: var(--part);
@@ -9048,7 +9313,7 @@ dialog.confirm-dialog::backdrop {
 .agent-inbox > article {
   padding: 0.6rem 0.8rem;
   border-radius: 12px;
-  background: #aabeeb0d;
+  background: color-mix(in srgb, var(--tint-base) 5%, transparent);
 }
 .agent-inbox .part-head {
   display: flex;
@@ -9118,13 +9383,13 @@ dialog.confirm-dialog::backdrop {
   display: grid;
   overflow: hidden;
   border-radius: 12px;
-  background: #aabeeb0d;
+  background: color-mix(in srgb, var(--tint-base) 5%, transparent);
 }
 .inspector-body > .frozen-prompts {
   gap: 0;
 }
 .frozen-prompt + .frozen-prompt {
-  border-top: 1px solid #aabeeb12;
+  border-top: 1px solid color-mix(in srgb, var(--tint-base) 7%, transparent);
 }
 .frozen-prompt > summary {
   gap: 0.7rem;
@@ -9190,14 +9455,14 @@ dialog.confirm-dialog::backdrop {
 .agent-graph-bindings {
   overflow: hidden;
   border-radius: 12px;
-  background: #aabeeb0d;
+  background: color-mix(in srgb, var(--tint-base) 5%, transparent);
 }
 .agent-graph-bindings > details {
   padding: 0.25rem 0.8rem;
   font-size: 0.86rem;
 }
 .agent-graph-bindings > details + details {
-  border-top: 1px solid #aabeeb12;
+  border-top: 1px solid color-mix(in srgb, var(--tint-base) 7%, transparent);
 }
 .agent-graph-bindings > details[open] {
   padding-bottom: 0.7rem;
@@ -9239,7 +9504,7 @@ dialog.confirm-dialog::backdrop {
   border-radius: 12px;
 }
 .session-history li[data-role='User'] {
-  background: #aabeeb0d;
+  background: color-mix(in srgb, var(--tint-base) 5%, transparent);
 }
 .session-history li > .part-head {
   display: flex;
@@ -9421,7 +9686,7 @@ dialog.confirm-dialog::backdrop {
   padding: 0.1rem 0.3rem 0.1rem 0.9rem;
   min-height: 2.2rem;
   border-radius: 10px;
-  background: #aabeeb0d;
+  background: color-mix(in srgb, var(--tint-base) 5%, transparent);
   font-size: 0.86rem;
 }
 .input-queue li > p {
@@ -12858,9 +13123,10 @@ dialog.device-dialog[open] {
   height: 1.5rem;
   border-radius: 50%;
   overflow: hidden;
+  --recipe-shown: color-mix(in oklab, var(--recipe-color), var(--ink) var(--recipe-deepen));
   background: color-mix(in srgb, var(--recipe-color) 22%, var(--well));
-  box-shadow: inset 0 0 0 1.5px var(--recipe-color);
-  color: var(--recipe-color);
+  box-shadow: inset 0 0 0 1.5px var(--recipe-shown);
+  color: var(--recipe-shown);
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
@@ -13316,4 +13582,53 @@ dialog.device-dialog[open] {
 }
 .recipe-avatar.huge:is(:hover, :focus-within) .recipe-avatar-upload {
   opacity: 1;
+}
+
+/* Theme characters. Beyond its colours each theme has its own sky and surface: Armillary is
+   night glass and Armillary Daylight a printed atlas (above). Twilight, Aurora and Dawn show the
+   sky of their hour around solid panels; inside, one accent marks what is current and hairlines
+   do the rest. */
+:root:is([data-theme='twilight'], [data-theme='aurora'], [data-theme='dawn']) .shell {
+  background: var(--sky);
+  background-attachment: fixed;
+}
+:root:is([data-theme='twilight'], [data-theme='aurora'], [data-theme='dawn']) :is(header, .rail) {
+  background: transparent;
+  border-bottom-color: transparent;
+}
+:root:is([data-theme='twilight'], [data-theme='aurora'], [data-theme='dawn'])
+  :is(.desk > main:not(.hosts, .stage), .sidebar:not(.session-desk .sidebar), .login) {
+  background: var(--sheet);
+  border-color: var(--line);
+  box-shadow: 0 24px 60px -32px var(--shadow-base);
+}
+:root:is([data-theme='twilight'], [data-theme='aurora'], [data-theme='dawn']) .nav-group [aria-current='page'] {
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: inset 0 -2px var(--accent);
+}
+:root:is([data-theme='twilight'], [data-theme='aurora'], [data-theme='dawn']) .nav-group [aria-current='page'] svg {
+  stroke: var(--accent);
+}
+:root:is([data-theme='twilight'], [data-theme='aurora'], [data-theme='dawn']) .model-card {
+  background: var(--raised);
+  border-color: var(--line);
+}
+:root:is([data-theme='twilight'], [data-theme='aurora'], [data-theme='dawn']) .model-card:hover {
+  border-color: var(--line-strong);
+}
+:root:is([data-theme='twilight'], [data-theme='aurora'], [data-theme='dawn']) .mcp-mark {
+  background: var(--well);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root:is([data-theme='twilight'], [data-theme='aurora'], [data-theme='dawn'])
+  .session-list
+  .session:is([aria-current], .chosen) {
+  background: var(--hover);
+  border-color: transparent;
+  box-shadow: inset 2px 0 var(--accent);
+}
+:root:is([data-theme='twilight'], [data-theme='aurora'], [data-theme='dawn']) .session-desk .session-home {
+  background: var(--sheet);
 }

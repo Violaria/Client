@@ -112,6 +112,18 @@ pub(super) fn Frame(Title: String, Focused: bool) -> Block<'static> {
         .borders(Borders::ALL)
         .border_style(Look)
 }
+/// A bordered box whose title has spans of its own, as `Frame` draws it.
+pub(super) fn FrameWith(Title: Vec<ratatui::text::Span<'static>>, Focused: bool) -> Block<'static> {
+    let Look = Style(if Focused { Role::Accent } else { Role::Dim });
+    let mut Spans = vec![ratatui::text::Span::styled(" ", Look)];
+    Spans.extend(Title);
+    Spans.push(ratatui::text::Span::styled(" ", Look));
+    Block::default()
+        .style(Style(Role::Plain))
+        .title(Line::from(Spans))
+        .borders(Borders::ALL)
+        .border_style(Look)
+}
 pub(super) fn Panel(Title: String) -> Block<'static> {
     Frame(Title, true)
 }
@@ -211,6 +223,88 @@ fn Status(App: &App) -> Option<Line<'static>> {
     };
     Some(Line(&[Notice]))
 }
+/// An amount of money with its currency, to the cent.
+pub(super) fn Money(Amount: f64, Currency: &str) -> String {
+    format!("{Amount:.2} {Currency}")
+}
+/// The last line without a status line command: the selected Session's model
+/// and context share, today's gateway cost and the budget left this month,
+/// then the key hint at the right where it fits.
+fn BuiltInStatus(App: &App, Width: usize) -> Line<'static> {
+    let Locale = &App.Locale;
+    let mut Items: Vec<Vec<Span>> = Vec::new();
+    if let Some(Snapshot) = App.Snapshot() {
+        let Measured = &Snapshot["ContextMeasurement"];
+        let Model = Measured["Binding"]["Id"]
+            .as_str()
+            .or_else(|| Snapshot["Session"]["Model"].as_str());
+        if let Some(Model) = Model {
+            Items.push(vec![Shown(Model, Role::Plain)]);
+        }
+        if let (Some(Input), Some(Window)) = (
+            Measured["InputTokens"].as_u64(),
+            Measured["EffectiveContextTokens"]
+                .as_u64()
+                .filter(|Window| *Window > 0),
+        ) {
+            let Percent = Input * 100 / Window;
+            let Role = if Measured["Fits"] == false {
+                Role::Bad
+            } else if Percent >= 80 {
+                Role::Warn
+            } else {
+                Role::Dim
+            };
+            Items.push(vec![Span(
+                Locale.T(M::StatusContext {
+                    Percent: &Percent.to_string(),
+                }),
+                Role,
+            )]);
+        }
+    }
+    if let Some(Ok(Today)) = &App.Readings.Today {
+        let Spent: Vec<String> = Today
+            .Costs
+            .iter()
+            .map(|(Currency, Amount)| Money(*Amount, Currency))
+            .collect();
+        if !Spent.is_empty() {
+            Items.push(vec![Dim(Locale.T(M::StatusToday {
+                Amount: &Spent.join(" + "),
+            }))]);
+        }
+    }
+    if let Some(Ok(Budgets)) = &App.Readings.Budgets
+        && let Some(Budget) = Budgets.first()
+    {
+        let Left = Budget.Remaining / Budget.Amount.max(f64::MIN_POSITIVE);
+        let Role = if Left < 0.1 { Role::Warn } else { Role::Dim };
+        Items.push(vec![Span(
+            Locale.T(M::StatusBudget {
+                Amount: &Money(Budget.Remaining, &Budget.Currency),
+            }),
+            Role,
+        )]);
+    }
+    let mut Row = Vec::new();
+    for (Index, Item) in Items.into_iter().enumerate() {
+        if Index > 0 {
+            Row.push(Dim(" · "));
+        }
+        Row.extend(Item);
+    }
+    let Hint = Dim(Locale.T(M::TuiHint));
+    let Taken = Present::Width(&Row);
+    let HintWidth = Present::Width(std::slice::from_ref(&Hint));
+    if Row.is_empty() {
+        Row.push(Hint);
+    } else if Taken + HintWidth + 2 <= Width {
+        Row.push(Plain(" ".repeat(Width - Taken - HintWidth)));
+        Row.push(Hint);
+    }
+    Line(&Present::Cut(&Row, Width))
+}
 pub(crate) fn Draw(Frame: &mut Frame, App: &mut App) {
     let Theme = match App.Dialog {
         Dialog::Theme(Index) => super::Theme::Theme::All[Index],
@@ -225,7 +319,10 @@ pub(crate) fn Draw(Frame: &mut Frame, App: &mut App) {
             None => crate::Present::Depth::Detected(),
         };
     }
-    super::Style::WithPalette(Theme.Palette(App.Depth), || DrawWorkbench(Frame, App));
+    let Altitude = crate::Sky::Scene::SunAltitude((App.Clock)(), &App.Location);
+    super::Style::WithPalette(Theme.PaletteAt(App.Depth, Altitude), || {
+        DrawWorkbench(Frame, App)
+    });
     App.Depth = Kept;
 }
 fn DrawWorkbench(Frame: &mut Frame, App: &mut App) {
@@ -287,14 +384,12 @@ fn DrawWorkbench(Frame: &mut Frame, App: &mut App) {
             EditorArea.y + (Row - Start) as u16,
         ));
     }
-    Frame.render_widget(
-        Paragraph::new(Line(&[if App.Preferences.StatusLine.is_some() {
-            Shown(&App.StatusLine.Text, Role::Dim)
-        } else {
-            Dim(App.Locale.T(M::TuiHint))
-        }])),
-        Regions[4],
-    );
+    let Last = if App.Preferences.StatusLine.is_some() {
+        Line(&[Shown(&App.StatusLine.Text, Role::Dim)])
+    } else {
+        BuiltInStatus(App, Regions[4].width as usize)
+    };
+    Frame.render_widget(Paragraph::new(Last), Regions[4]);
     if !Writing {
         Dialog(Frame, App, Area);
     } else if App.Suggesting() {
@@ -404,6 +499,157 @@ impl Body {
         Body
     }
 }
+/// The jump list: under a heading for each kind when everything is shown,
+/// one row per entry with its mark, its name and what tells it apart.
+fn JumpBody(App: &App, Limit: usize) -> Body {
+    use super::Controller::{JumpEntry, JumpScope};
+    let Locale = &App.Locale;
+    let Entries = App.JumpEntries();
+    let mut Body = Body::default();
+    if Entries.is_empty() {
+        let Empty = if App.JumpScope != JumpScope::All || !App.SessionQuery.is_empty() {
+            M::ListEmpty
+        } else {
+            M::TuiEmptyHelp
+        };
+        Body.Rows.Row(vec![Dim(Locale.T(Empty))]);
+        return Body;
+    }
+    let Grouped = App.JumpScope == JumpScope::All;
+    let mut Kind = None;
+    for (Index, Entry) in Entries.iter().enumerate() {
+        if Grouped && Kind != Some(Entry.Kind()) {
+            Kind = Some(Entry.Kind());
+            if Index > 0 {
+                Body.Rows.Blank();
+            }
+            Body.Rows.Row(vec![Span(
+                Locale.T(M::JumpScope {
+                    Scope: Entry.Kind().Code(),
+                }),
+                Role::Strong,
+            )]);
+        }
+        let Chosen = Index == App.Selected;
+        let mut Row = vec![if Chosen {
+            Span(SelectedMark, Role::Accent)
+        } else {
+            Plain(Unselected)
+        }];
+        let Name = |Role: Role| {
+            if Chosen && Role == Role::Plain {
+                Role::Strong
+            } else {
+                Role
+            }
+        };
+        let mut End = None;
+        match Entry {
+            JumpEntry::Session(Session) => {
+                let State = App.SessionState(Session);
+                Row.push(match super::Sidebar::MarkSpan(State) {
+                    Some(Mark) => Mark,
+                    None => Plain(" "),
+                });
+                Row.push(Plain(" "));
+                let Recipe = Session.View["Recipe"]["Id"].as_str();
+                let Title = match App.Titles.get(&Session.Id) {
+                    Some(Title) => Safe(Title),
+                    None => Present::ShortId(&Session.Id).to_owned(),
+                };
+                let Role = match App.RecipeColour(Recipe) {
+                    Some(Colour) => Role::Colour(Colour),
+                    None => Name(Role::Plain),
+                };
+                let Place = crate::Views::Place(&Session.View).ok();
+                let Detail: Vec<String> = Recipe
+                    .map(Safe)
+                    .into_iter()
+                    .chain(Place.map(Safe))
+                    .collect();
+                let Detail =
+                    (!Detail.is_empty()).then(|| Dim(format!(" · {}", Detail.join(" · "))));
+                End = Session.View["CreatedAt"]
+                    .as_str()
+                    .and_then(|Created| super::Panes::Age(Created, Locale));
+                // A long title gives way to what tells the Session apart.
+                let Room = Limit
+                    .saturating_sub(Present::Width(&Row))
+                    .saturating_sub(
+                        Detail
+                            .as_ref()
+                            .map_or(0, |Detail| Present::Width(std::slice::from_ref(Detail))),
+                    )
+                    .saturating_sub(
+                        End.as_ref()
+                            .map_or(0, |End| Present::Width(&[Plain(End)]) + 2),
+                    )
+                    .max(16);
+                Row.extend(Present::Cut(&[Span(Title, Role)], Room));
+                Row.extend(Detail);
+            }
+            JumpEntry::Workspace(Place) => {
+                Row.push(Plain("  "));
+                Row.push(Span(
+                    Safe(&Place.Name),
+                    if Place.Online {
+                        Name(Role::Plain)
+                    } else {
+                        Role::Dim
+                    },
+                ));
+                let Device = match &Place.Device {
+                    Some(Device) => Safe(Device),
+                    None => Locale.T(M::HostWorkspace),
+                };
+                Row.push(Dim(format!(" · {Device}")));
+                if !Place.Online {
+                    Row.push(Dim(format!(" · {}", Locale.T(M::DeviceOffline))));
+                }
+            }
+            JumpEntry::Recipe(Card) => {
+                let Colour = Card.Color.as_deref().and_then(Present::HexColour);
+                Row.push(match Colour {
+                    Some(Colour) => Span("◆", Role::Colour(Colour)),
+                    None => Dim("◆"),
+                });
+                Row.push(Plain(" "));
+                Row.push(Span(
+                    Safe(&Card.Selection.Id),
+                    match Colour {
+                        Some(Colour) => Role::Colour(Colour),
+                        None => Name(Role::Plain),
+                    },
+                ));
+                if let Some(Description) = &Card.Description {
+                    Row.push(Dim(format!(" · {}", Safe(Description))));
+                }
+                End = Some(Locale.T(M::JumpNewSession));
+            }
+            JumpEntry::Command(Choice) => {
+                Row.push(Plain("  "));
+                Row.push(Span(Safe(&Choice.Command), Role::Accent));
+                if !Choice.Label.is_empty() {
+                    Row.push(Plain("  "));
+                    Row.push(Span(Safe(&Choice.Label), Name(Role::Plain)));
+                }
+            }
+        }
+        // The end stands at the right while the row keeps room for its name.
+        if let Some(End) = End {
+            let (Taken, EndWidth) = (Present::Width(&Row), Present::Width(&[Plain(&End)]));
+            if Taken + EndWidth + 2 <= Limit {
+                Row.push(Plain(" ".repeat(Limit - Taken - EndWidth)));
+                Row.push(Dim(End));
+            }
+        }
+        if Chosen {
+            Body.Focus = Some(Body.Rows.Rows.len());
+        }
+        Body.Rows.Row(Present::Cut(&Row, Limit));
+    }
+    Body
+}
 /// The title, the keys and the body of the open dialog.
 fn Content(App: &App, Limit: usize) -> (String, String, Result<Body>) {
     let Locale = &App.Locale;
@@ -430,12 +676,26 @@ fn Content(App: &App, Limit: usize) -> (String, String, Result<Body>) {
             Keys(M::HandoffKeys),
             Ok(Body::Plain(&Panel.Text(Locale))),
         ),
-        Dialog::Sessions => (
-            Locale.T(M::Sessions),
-            Keys(M::TuiSessionKeys),
-            crate::Views::SessionTable(Locale, App.Sessions.iter().map(|Session| &Session.View))
-                .map(|Table| Body::List(&Table, App.Selected, Limit, Locale.T(M::TuiEmptyHelp))),
-        ),
+        Dialog::Sessions => {
+            use super::Controller::JumpScope;
+            // The title tells what is shown and the words typed.
+            let mut Title = vec![Locale.T(M::JumpTitle)];
+            match App.JumpScope {
+                JumpScope::All => {}
+                JumpScope::Sessions(Some(Chosen)) => {
+                    Title.push(Locale.State(super::Sidebar::StateCode(Chosen)))
+                }
+                Scope => Title.push(Locale.T(M::JumpScope {
+                    Scope: Scope.Code(),
+                })),
+            }
+            Title.extend((!App.SessionQuery.is_empty()).then(|| Safe(&App.SessionQuery)));
+            (
+                Title.join(" · "),
+                Keys(M::TuiSessionKeys),
+                Ok(JumpBody(App, Limit)),
+            )
+        }
         Dialog::Tasks => (
             Locale.T(M::Jobs),
             Keys(M::JobListKeys),
@@ -1281,10 +1541,8 @@ mod Tests {
                 .Transcript
                 .Set(Text::Lines(&"A long model answer\n".repeat(200)));
             // A second pane shows the attention list beside the conversation.
-            App.Workbench.Split(
-                crate::Workbench::Split::Direction::Horizontal,
-                View::Attention,
-            );
+            App.Workbench
+                .Split(crate::Workbench::Split::Direction::Horizontal, View::Lobby);
             for (Width, Height) in [(100, 35), (30, 14), (8, 5), (120, 40)] {
                 let mut Terminal = Terminal::new(TestBackend::new(Width, Height)).unwrap();
                 Terminal.draw(|Frame| Draw(Frame, &mut App)).unwrap();
@@ -1477,10 +1735,10 @@ mod Tests {
                 assert_eq!(App.Theme, Theme::Terminal);
             }
         }
-        Theme::Nord.Save(&Temp.path().join("en")).unwrap();
+        Theme::Aurora.Save(&Temp.path().join("en")).unwrap();
         drop(App);
         let App = Fixture("en", Temp.path(), serde_json::json!([])).await;
-        assert_eq!(App.Theme, Theme::Nord);
+        assert_eq!(App.Theme, Theme::Aurora);
     }
     #[tokio::test]
     async fn UserBackgroundReachesBothEdgesAndStopsAtTheSeparator() {

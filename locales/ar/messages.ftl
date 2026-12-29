@@ -8,6 +8,8 @@ help = عرض المساعدة
 version = عرض الإصدار
 languageName = العربية
 language = اللغة
+theme = السمة
+themeSystem = اتباع النظام
 server = عنوان الخادم
 keyFile = ملف المفتاح (الافتراضي ~/.config/armillary/key)
 jsonOutput = طباعة JSON مستقر دون ترجمة البيانات
@@ -163,7 +165,6 @@ tuiHint = المساعدة F1 · الجلسات F2 · الموافقات F6 · �
 tuiNewline = سطر جديد
 tuiNoMatches = لا توجد تطابقات
 tuiDraftBusy = هذه الجلسة مفتوحة في طرفية أخرى. حدد جلسة أخرى.
-tuiSessionKeys = تحديد ↑/↓ · فتح Enter · جلسة جديدة n · رجوع Esc
 tuiMenuKeys = اكتب للبحث · ↑/↓ تحديد · Enter فتح · Esc رجوع
 tuiConfirmKeys = تأكيد الإلغاء y · رجوع Esc
 tuiDraftKeys = التحقق من الصحة v · عرض المسودة g · رجوع Esc
@@ -200,7 +201,7 @@ tuiIdle = جاهز
 tuiObservationStopped = توقف الرصد؛ يعيد تحميله /session select ID.
 tuiPrivateState = تخزين المسودة/السجل غير متاح أو محتجز بواسطة طرفية أخرى.
 herdrReportError = فشل الإبلاغ عن حالة واجهة المستخدم إلى herdr. توقف الإبلاغ لهذا التشغيل.
-tuiEmptyHelp = متابعة جلسة F2 · ثم إنشاء جلسة F2 n
+tuiEmptyHelp = متابعة جلسة F2 · ثم إنشاء جلسة F2 Ctrl+N
 tuiReturnHelp = استخدم /session select . للعودة إلى الجلسة المحددة آخر مرة.
 tuiHistory = سجل المحادثة
 tuiTools = تفاصيل الأدوات
@@ -1626,7 +1627,6 @@ logout = تسجيل الخروج
 sessionModelDefault = الافتراضي
 workbenchPrefixKey = مفاتيح بيئة العمل (بادئة)
 workbenchPrefix = لوحة العمل: اضغط مفتاحًا · يعرض F1 القائمة
-workbenchKeys = بعد البادئة: % تقسيم جانبيًا · " تقسيم علوي وسفلي · الأسهم أو hjkl التنقل بين الألواح · HJKL تغيير الحجم · x إغلاق اللوح · c تبويب جديد · & إغلاق التبويب · n/p التبديل بين التبويبات · 1–9 اختيار تبويب · z تثبيت التبويب · Z استعادة آخر تبويب تم تثبيته · C مساحة جديدة · X إغلاق المساحة · N/P التبديل بين المساحات · t قائمة الانتباه · g استخدام البوابة · s الجلسة المحددة · a شريط الجانبي للانتباه (↑/↓ تحديد، Enter القفز)
 workbenchLayoutError = تخطيط بيئة العمل المحفوظ غير مقروء؛ تم فتح بيئة عمل فارغة مكانه.
 workbenchLoading = جارٍ القراءة…
 workbenchSettled = مثبت: { $Count }
@@ -1653,6 +1653,7 @@ viewKind = { $Kind ->
     [AgentExecution] تنفيذ وكيل فرعي
     [Job] مهمة
     [GatewayUsage] استخدام البوابة
+    [Host] نظرة عامة على المضيف
    *[Attention] نشاط الجلسات
     }
 workbenchToolbar = لوحة العمل

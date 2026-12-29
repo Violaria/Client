@@ -4,6 +4,7 @@ import {
   setApprovalMode,
   setMessageMode,
 } from '../features/conversation/approvalMode.ts';
+import { ThemeMenu } from './ThemeMenu.tsx';
 import { FolderBar, useOnline } from '../features/folders/FolderBar.tsx';
 import { DeviceIcons } from '../features/devices/DeviceMark.tsx';
 import { Icon, Menu } from './Menu.tsx';
@@ -972,6 +973,7 @@ export function App({ api }: { api: Api }) {
               <small>{api.identity?.Principal.Id}</small>
             </div>
           )}
+          <ThemeMenu label={t('theme')} system={t('themeSystem')} />
           <label className="language">
             <span className="sr-only">{t('language')}</span>
             <Select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>

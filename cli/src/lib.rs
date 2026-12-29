@@ -13,6 +13,7 @@ pub use ArmillaryClientCore::Durable;
 pub mod Effects;
 pub mod Gateway;
 pub mod Hooks;
+pub mod HostReadings;
 pub mod Inputs;
 pub mod Mcp;
 pub mod Messages;

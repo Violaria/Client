@@ -8,6 +8,8 @@ help = सहायतां दर्शयतु
 version = संस्करणं दर्शयतु
 languageName = संस्कृतम्
 language = भाषा
+theme = Theme
+themeSystem = Follow system
 server = सर्वरपत्तम्
 keyFile = मूलफलम् (स्वयमेव ~/.config/armillary/key)
 jsonOutput = स्थिरं JSON प्रिणवतु, न तु आँकडानि अनुवादयतु
@@ -163,7 +165,6 @@ tuiHint = F1 सहायता · F2 सत्राणि · F6 अनुम�
 tuiNewline = नवीनः पङ्क्तिः
 tuiNoMatches = न कोऽपि मिलनम्
 tuiDraftBusy = एतत् सत्रम् अन्यत्र टर्मिनले उद्घाटितम् अस्ति। अन्यत् सत्रं चिनोतु।
-tuiSessionKeys = ↑/↓ चयनः · Enter उद्घाटनम् · n नूतनं सत्रम् · Esc पश्चात्
 tuiMenuKeys = अन्वेषणाय लिखतु · ↑/↓ चिनोतु · Enter उद्घाटयतु · Esc पश्चात्
 tuiConfirmKeys = y रद्दस्य पुष्टिः · Esc पश्चात्
 tuiDraftKeys = v प्रमाणितम् · g ड्राफ्टं द्रष्टुम् · Esc पश्चात्
@@ -200,7 +201,7 @@ tuiIdle = सन्नद्धम्
 tuiObservationStopped = निरीक्षणं स्थगितम्; /session select ID तत् पुनः लोडयति।
 tuiPrivateState = खातुकाल-इतिहास-संग्रहः अनुपलब्धः वा अन्येन टर्मिनलेन धृतः वा।
 herdrReportError = अन्तराफलस्य अवस्थां herdr इत्यस्मै रिपोर्ट् कर्तु असफलम्। एतत् निष्पादनं रिपोर्ट् स्तब्धम्।
-tuiEmptyHelp = F2 सत्रं निरन्तरं कुर्वन्तु · F2 ततः n सत्रं निर्मातुम्
+tuiEmptyHelp = F2 सत्रं निरन्तरं कुर्वन्तु · F2 ततः Ctrl+N सत्रं निर्मातुम्
 tuiReturnHelp = अन्तिमं चयनितं सत्रं प्राप्नुवन्तु /session select . उपयोगेन।
 tuiHistory = संवाद-इतिहासः
 tuiTools = औजार-विस्तारः
@@ -1626,7 +1627,6 @@ logout = प्रस्थानम्
 sessionModelDefault = पूर्वनिर्धारितम्
 workbenchPrefixKey = कार्यमञ्चकुञ्चिकाः (पूर्वसङ्केतः)
 workbenchPrefix = कार्यमञ्चः: किमपि कुञ्चिकं दबात · F1 तेषां सूचीं दर्शयति
-workbenchKeys = पूर्वसङ्केतानन्तरम्: % पार्श्वे एकत्र · " ऊर्ध्वं अधश्च विभजति · तीक्ष्णाः वा hjkl पैन्यानां मध्ये गच्छन्ति · HJKL परिमाणम् · x पैनं बन्दयति · c नवीनं ट्याबम् · & ट्याबं बन्दयति · n/p ट्याबान् परिवर्तयति · 1–9 ट्याबं चिनोति · z ट्याबं स्थापयति · Z अन्तिमं स्थापितं ट्याबं पुनः आनयति · C नवीनं स्थानम् · X स्थानं बन्दयति · N/P स्थानानि परिवर्तयति · t ध्यानसूची · g गेटवेउपयोगः · s चयनितं सत्रम् · a ध्यानपार्श्वपटलम् (↑/↓ चिनोति, Enter लङ्घयति)
 workbenchLayoutError = संग्रहीतं कार्यमञ्चविन्यासं पठितुं न शक्यते; तस्य स्थाने रिक्तं कार्यमञ्चं उद्घाटितम्।
 workbenchLoading = पठ्यते…
 workbenchSettled = स्थापितम्: { $Count }
@@ -1653,6 +1653,7 @@ viewKind = { $Kind ->
     [AgentExecution] उप-एजेन्ट निष्पादनम्
     [Job] कार्यम्
     [GatewayUsage] गेटवे उपयोगः
+    [Host] Host अवलोकनम्
    *[Attention] सत्रक्रियाः
     }
 workbenchToolbar = कार्यमञ्चः

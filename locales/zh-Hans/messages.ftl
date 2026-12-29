@@ -8,6 +8,8 @@ help = 显示帮助
 version = 显示版本
 languageName = 简体中文
 language = 界面语言
+theme = 主题
+themeSystem = 跟随系统
 server = 服务端地址
 keyFile = Key 文件（默认 ~/.config/armillary/key）
 jsonOutput = 输出稳定的 JSON，不翻译数据
@@ -163,7 +165,30 @@ tuiHint = F1 帮助 · F2 会话 · F6 审批 · F7 任务
 tuiNewline = 换行
 tuiNoMatches = 未找到可选项。
 tuiDraftBusy = 该会话已在另一终端打开。请选择其他会话。
-tuiSessionKeys = ↑/↓ 选择 · Enter 打开 · n 新建会话 · Esc 返回
+tuiSessionKeys = ↑/↓ 选择 · Enter 打开 · 输入文字搜索，以 / 开头查命令 · Tab 切换显示：全部、会话、各状态、工作区、Recipe、命令 · Ctrl+N 新建会话 · Esc 返回
+jumpTitle = 跳转
+jumpScope = { $Scope ->
+    [Sessions] 会话
+    [Workspaces] 工作区
+    [Recipes] Recipe
+    [Commands] 命令
+   *[All] 全部
+    }
+jumpNewSession = 新建会话
+sidebarApproved = 已批准
+sidebarDenied = 已拒绝
+sidebarApprovalKeys = a 批准 · d 拒绝 · Enter 打开
+sidebarAnswerKeys = Enter 打开会话作答
+statusContext = 上下文 { $Percent }%
+statusToday = 今日 { $Amount }
+statusBudget = 本月剩余 { $Amount }
+overviewDevices = 设备
+overviewInstances = 模型实例
+overviewUsage = 今日网关
+overviewToday = { $Calls } 次调用 · 输入 { $Input } · 输出 { $Output }
+overviewBudgets = 每月预算
+overviewBudget = { $Name }：已用 { $Used } / { $Limit }，剩余 { $Remaining }
+overviewWorkspaces = { $Count } 个工作区
 tuiMenuKeys = 输入搜索 · ↑/↓ 选择 · Enter 打开 · Esc 返回
 tuiConfirmKeys = y 确认取消任务 · Esc 返回
 tuiDraftKeys = v 检查 · g 查看草稿 · Esc 返回
@@ -200,7 +225,7 @@ tuiIdle = 就绪
 tuiObservationStopped = 观察已停止，可用 /session select ID 重新加载。
 tuiPrivateState = 草稿／历史存储不可用，或另一终端正在编辑此会话。
 herdrReportError = 向 herdr 上报界面状态失败，本次运行已停止上报。
-tuiEmptyHelp = F2 继续会话 · F2 后按 n 新建会话
+tuiEmptyHelp = F2 继续会话 · F2 后按 Ctrl+N 新建会话
 tuiReturnHelp = 使用 /session select . 返回上次选择的会话。
 tuiHistory = 会话历史
 tuiTools = 工具详情
@@ -1637,7 +1662,7 @@ logout = 退出登录
 sessionModelDefault = 默认
 workbenchPrefixKey = 工作台按键（前缀）
 workbenchPrefix = 工作台：请按一个键 · F1 列出全部
-workbenchKeys = 前缀之后：% 左右分屏 · " 上下分屏 · 方向键或 hjkl 切换面板 · HJKL 调整大小 · x 关闭面板 · c 新标签 · & 关闭标签 · n/p 切换标签 · 1–9 选择标签 · z 收起标签 · Z 取回最近收起的标签 · C 新空间 · X 关闭空间 · N/P 切换空间 · t 会话动态 · g 网关用量 · s 当前会话 · a 会话动态侧栏（↑/↓ 选择，Enter 跳转）
+workbenchKeys = 前缀之后：% 左右分屏 · " 上下分屏 · 方向键或 hjkl 切换面板 · HJKL 调整大小 · x 关闭面板 · c 新标签 · & 关闭标签 · n/p 切换标签 · 1–9 选择标签 · z 收起标签 · Z 取回最近收起的标签 · X 关闭空间 · N/P 切换空间 · w 在侧栏中选择（↑/↓ 或 j/k，Enter 打开，a/d 处理审批） · b 折叠或展开侧栏 · g 跳转到会话、工作区、Recipe 或命令 · u 网关用量 · o Host 总览 · s 当前会话
 workbenchLayoutError = 保存的工作台布局无法读取，已打开空工作台。
 workbenchLoading = 读取中…
 workbenchSettled = 已收起：{ $Count }
@@ -1664,6 +1689,7 @@ viewKind = { $Kind ->
     [AgentExecution] Subagent 执行
     [Job] 任务
     [GatewayUsage] 网关用量
+    [Host] Host 总览
    *[Attention] 会话动态
     }
 workbenchToolbar = 工作台

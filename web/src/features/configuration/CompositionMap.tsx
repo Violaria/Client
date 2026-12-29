@@ -434,8 +434,8 @@ export function CompositionMap({
       >
         <defs>
           <radialGradient id="map-body" cx="50%" cy="30%" r="75%">
-            <stop offset="0%" stopColor="#2a2a3c" />
-            <stop offset="100%" stopColor="#141c38" />
+            <stop offset="0%" className="map-glow-inner" />
+            <stop offset="100%" className="map-glow-outer" />
           </radialGradient>
         </defs>
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>

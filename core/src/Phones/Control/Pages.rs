@@ -11,6 +11,9 @@ pub(super) fn CommandFor(Op: &PhoneOperation, Page: Option<Page>) -> Outcome<Val
     let Page = Page
         .filter(|Page| Page.Package == Op.Package && Page.View.Matches(Op.ObservationId.as_deref()))
         .ok_or_else(Stale)?;
+    if Page.Visual.is_some() || Op.Gesture.is_some() {
+        return Err(Deny());
+    }
     if Business::Restricted(&Op.Action) {
         if Page.Business.as_ref() != Some(&Op.Action) {
             return Err(Stale());
@@ -50,15 +53,17 @@ pub(super) async fn Observe(
     Component: &str,
     Op: &PhoneOperation,
     Held: &mut Lease,
-    Controls: Option<&Controls::Controls>,
+    Guard: &Interrupt::Guard<'_>,
 ) -> Outcome<PhoneObservation> {
+    let Controls = Guard.Policy;
     let mut Command = json!({"Action":"Observe"});
     if let Some(Policy) = Controls {
         Policy
             .Prepare(&Op.Package, &mut Command)
             .map_err(|_| Deny())?;
     }
-    let Value = InvokeBridge(Transport, Component, &Command).await?;
+    Guard.Prepare(&mut Command);
+    let Value = Guard.Read(Transport, Component, &Command).await?;
     let Revision = Value["Revision"]
         .as_str()
         .filter(|Text| Text.len() == 64 && Text.bytes().all(|B| B.is_ascii_hexdigit()))
@@ -69,6 +74,7 @@ pub(super) async fn Observe(
         .ok_or_else(Deny)?;
     let mut Page = Page {
         Package: Op.Package.clone(),
+        Visual: None,
         Business: None,
         Viewed: false,
         View: Observation::New(Revision.into()),
@@ -76,6 +82,19 @@ pub(super) async fn Observe(
     let mut Elements = Vec::new();
     for (Index, Item) in Items.iter().enumerate() {
         let Role = Item["Role"].as_str().ok_or_else(Deny)?;
+        if Role == "Readout" {
+            let (Role, Text) = Controls
+                .ok_or_else(Deny)?
+                .Readout(Item)
+                .map_err(|_| Deny())?;
+            Elements.push(PhoneElement {
+                Reference: Uuid::new_v4().to_string(),
+                Role,
+                Label: Some(Text),
+                Enabled: false,
+            });
+            continue;
+        }
         if !matches!(Role, "Button" | "Field" | "List" | "Text") {
             if Op.Package != Lab {
                 return Err(Deny());

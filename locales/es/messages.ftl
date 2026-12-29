@@ -8,6 +8,8 @@ help = Mostrar ayuda
 version = Mostrar versión
 languageName = Español
 language = Idioma
+theme = Tema
+themeSystem = Seguir al sistema
 server = Dirección del servidor
 keyFile = Archivo de clave (predeterminado ~/.config/armillary/key)
 jsonOutput = Imprimir JSON estable sin traducir los datos
@@ -163,7 +165,6 @@ tuiHint = F1 Ayuda · F2 Sesiones · F6 Aprobaciones · F7 Tareas
 tuiNewline = Nueva línea
 tuiNoMatches = Sin coincidencias
 tuiDraftBusy = Esta sesión está abierta en otro terminal. Seleccione otra sesión.
-tuiSessionKeys = ↑/↓ Seleccionar · Enter Abrir · n Nueva Sesión · Esc Volver
 tuiMenuKeys = Escriba para buscar · ↑/↓ Seleccionar · Enter Abrir · Esc Volver
 tuiConfirmKeys = y Confirmar cancelación · Esc Volver
 tuiDraftKeys = v Validar · g Ver borrador · Esc Volver
@@ -200,7 +201,7 @@ tuiIdle = Listo
 tuiObservationStopped = Observación detenida; /session select ID la recarga.
 tuiPrivateState = El almacenamiento de borradores/historial no está disponible o está en uso por otro terminal.
 herdrReportError = Falló al informar el estado de la interfaz a herdr. La información se ha detenido para esta ejecución.
-tuiEmptyHelp = F2 Continuar una sesión · F2 Luego n Crear una sesión
+tuiEmptyHelp = F2 Continuar una sesión · F2 Luego Ctrl+N Crear una sesión
 tuiReturnHelp = Usa /session select . para volver a la sesión seleccionada por última vez.
 tuiHistory = Historial de conversación
 tuiTools = Detalles de herramientas
@@ -1626,7 +1627,6 @@ logout = Cerrar sesión
 sessionModelDefault = Predeterminado
 workbenchPrefixKey = Teclas del área de trabajo (prefijo)
 workbenchPrefix = Banco de trabajo: presione una tecla · F1 los lista
-workbenchKeys = Después del prefijo: % dividir paneles lado lado · " dividir arriba y abajo · flechas o hjkl mover entre paneles · HJKL redimensionar · x cerrar panel · c nueva pestaña · & cerrar pestaña · n/p cambiar pestañas · 1–9 seleccionar una pestaña · z asentar pestaña · Z volver a la última pestaña asentada · C nuevo espacio · X cerrar espacio · N/P cambiar espacios · t lista de atención · g uso de puerta de enlace · s sesión seleccionada · a barra lateral de atención (↑/↓ seleccionar, Enter saltar)
 workbenchLayoutError = La disposición guardada del área de trabajo es ilegible; se abrió un área de trabajo vacía en su lugar.
 workbenchLoading = Leyendo…
 workbenchSettled = Asentado: { $Count }
@@ -1653,6 +1653,7 @@ viewKind = { $Kind ->
     [AgentExecution] Ejecución de sub-agente
     [Job] Tarea
     [GatewayUsage] Uso de puerta de enlace
+    [Host] Resumen del Host
    *[Attention] Actividad de las sesiones
     }
 workbenchToolbar = Banco de trabajo

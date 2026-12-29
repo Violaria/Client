@@ -48,7 +48,7 @@ fn ClosingPanesTabsAndSpacesOnlyClosesViews() {
     // The last pane closes its tab and space; a fresh space shows attention.
     Workbench.ClosePane();
     assert_eq!(Workbench.Spaces.len(), 1);
-    assert_eq!(Workbench.FocusedView(), Some(&View::Attention));
+    assert_eq!(Workbench.FocusedView(), Some(&View::Lobby));
 }
 
 #[test]
@@ -85,7 +85,7 @@ fn JumpingFocusesThePaneShowingTheSubjectElseOpensOne() {
         Session: "B".into(),
         Run: "R".into(),
     });
-    Workbench.AddTab(View::Attention);
+    Workbench.AddTab(View::Lobby);
     let Approval = Item(
         "Approval",
         json!({"Kind":"Approval","SessionId":"B","ApprovalId":"p","RunId":"R"}),
@@ -138,9 +138,7 @@ fn ASavedWorkbenchReturnsAsItWasAndAnUnusableOneIsAFault() {
     // A new pane of the restored layout takes an id no pane holds.
     let mut Restored = Restored;
     Restored.SelectTab(&Restored.Spaces[0].Tabs[0].Id.clone());
-    let Pane = Restored
-        .Split(Direction::Horizontal, View::Attention)
-        .unwrap();
+    let Pane = Restored.Split(Direction::Horizontal, View::Lobby).unwrap();
     assert_eq!(Restored.ActiveTab().unwrap().Views.len(), 3);
     assert!(Pane.Raw() > 2);
 
@@ -209,7 +207,7 @@ fn Play(Case: &Value) -> Workbench {
                 Workbench.AddTab(View(&Step["View"]));
             }
             "AddSpace" => {
-                Workbench.AddSpace(View(&Step["View"]));
+                Workbench.AddSpace(None, View(&Step["View"]));
             }
             "CycleTab" => Workbench.CycleTab(Step["Offset"].as_i64().unwrap() as isize),
             "CycleSpace" => Workbench.CycleSpace(Step["Offset"].as_i64().unwrap() as isize),

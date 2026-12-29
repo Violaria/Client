@@ -80,6 +80,17 @@ pub fn SessionTable<'a>(
     Locale: &Locale,
     Sessions: impl IntoIterator<Item = &'a Value>,
 ) -> Result<Table> {
+    SessionTableMarked(
+        Locale,
+        Sessions.into_iter().map(|Session| (Session, None, None)),
+    )
+}
+/// The Sessions of a Host as a table, each led by its mark when it has one,
+/// its Recipe in the Recipe's colour when one is known.
+pub fn SessionTableMarked<'a>(
+    Locale: &Locale,
+    Sessions: impl IntoIterator<Item = (&'a Value, Option<Span>, Option<[u8; 3]>)>,
+) -> Result<Table> {
     let mut Table = Header(
         Locale,
         [
@@ -91,13 +102,20 @@ pub fn SessionTable<'a>(
             M::ColumnCreated,
         ],
     );
-    for Session in Sessions {
+    for (Session, Mark, Colour) in Sessions {
+        let mut Title = Titled(Session)?;
+        if let Some(Mark) = Mark {
+            Title.splice(0..0, [Mark, Plain(" ")]);
+        }
         Table.Push(vec![
-            Titled(Session)?,
+            Title,
             State(Locale, Text(Session, "State")?),
             Cell(&Place(Session)?),
             Worktree(Locale, Session)?,
-            Cell(Text(&Session["Recipe"], "Id")?),
+            match Colour {
+                Some(Colour) => vec![Span(Text(&Session["Recipe"], "Id")?, Role::Colour(Colour))],
+                None => Cell(Text(&Session["Recipe"], "Id")?),
+            },
             vec![Dim(Date(Text(Session, "CreatedAt")?)?)],
         ]);
     }

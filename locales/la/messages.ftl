@@ -8,6 +8,8 @@ help = Auxilium ostendere
 version = Versionem ostendere
 languageName = Latina
 language = Lingua interfaciei
+theme = Color
+themeSystem = Ut systema
 server = Inscriptio ministri
 keyFile = Fasciculus clavis (praefinitus ~/.config/armillary/key)
 jsonOutput = JSON stabile reddere sine interpretatione datorum
@@ -163,7 +165,33 @@ tuiHint = F1 Auxilium · F2 Sessiones · F6 Approbationes · F7 Opera
 tuiNewline = Nova Linea
 tuiNoMatches = Nulla Congruentia
 tuiDraftBusy = Sessio in Alio Terminali Aperta Est. Aliam Sessionem Elige.
-tuiSessionKeys = ↑/↓ Elige · Enter Aperi · n Nova Sessio · Esc Redi
+tuiSessionKeys = ↑/↓ Elige · Enter Aperi · scribe ut quaeras, a / incipe pro mandatis · Tab Ostende: omnia, sessiones, singulos status, spatia, Recipes, mandata · Ctrl+N Nova sessio · Esc Redi
+jumpTitle = Salta
+jumpScope = { $Scope ->
+    [Sessions] Sessiones
+    [Workspaces] Spatia
+    [Recipes] Recipes
+    [Commands] Mandata
+   *[All] Omnia
+    }
+jumpNewSession = Nova sessio
+sidebarApproved = Probatum
+sidebarDenied = Negatum
+sidebarApprovalKeys = a Proba · d Nega · Enter Aperi
+sidebarAnswerKeys = Enter Aperi ut respondeas
+statusContext = Contextus { $Percent }%
+statusToday = Hodie { $Amount }
+statusBudget = Reliquum mensis { $Amount }
+overviewDevices = Machinae
+overviewInstances = Instantiae exemplarium
+overviewUsage = Porta hodie
+overviewToday = { $Calls } vocationes · intus { $Input } · foras { $Output }
+overviewBudgets = Pecuniae menstruae
+overviewBudget = { $Name }: { $Used } ex { $Limit } consumpta, { $Remaining } reliqua
+overviewWorkspaces = { $Count ->
+    [one] 1 spatium
+   *[other] { $Count } spatia
+    }
 tuiMenuKeys = Scribe ut Quaeras · ↑/↓ Elige · Enter Aperi · Esc Redi
 tuiConfirmKeys = y Abolitionem Confirma · Esc Redi
 tuiDraftKeys = v Proba · g Adumbrationem Inspice · Esc Redi
@@ -200,7 +228,7 @@ tuiIdle = Paratum
 tuiObservationStopped = Observatio cessavit; /session select ID eam iterum aperit.
 tuiPrivateState = Repositorium adumbrationis vel historiae non praesto est aut ab alio terminali tenetur.
 herdrReportError = Status interfaciei ad herdr nuntiari non potuit. Nuntiatio in hoc cursu desiit.
-tuiEmptyHelp = F2 Sessionem Continua · F2 Deinde n Sessionem Crea
+tuiEmptyHelp = F2 Sessionem Continua · F2 Deinde Ctrl+N Sessionem Crea
 tuiReturnHelp = Utere /session select . ut ad sessionem novissime electam redeas.
 tuiHistory = Historia colloquii
 tuiTools = Instrumentorum singula
@@ -1637,7 +1665,7 @@ logout = Exi
 sessionModelDefault = Defaltum
 workbenchPrefixKey = Claves mensae laboris (praefixum)
 workbenchPrefix = Mensa laboris: preme clavem · F1 eas enumerat
-workbenchKeys = Post praefixum: % iuxta divide · " supra et infra divide · sagittae vel hjkl inter partes moventur · HJKL magnitudinem mutant · x partem occlude · c nova tabula · & tabulam occlude · n/p tabulas muta · 1–9 tabulam elige · z tabulam repone · Z ultimam repositam revoca · C novum spatium · X spatium occlude · N/P spatia muta · t index animadvertendorum · g usus portae · s sessio electa · a latus animadvertendorum (↑/↓ elige, Enter salta)
+workbenchKeys = Post praefixum: % iuxta divide · " supra et infra divide · sagittae vel hjkl inter partes moventur · HJKL magnitudinem mutant · x partem occlude · c nova tabula · & tabulam occlude · n/p tabulas muta · 1–9 tabulam elige · z tabulam repone · Z ultimam repositam revoca · X spatium occlude · N/P spatia muta · w in latere elige (↑/↓ vel j/k, Enter aperi, a/d ad petitionem responde) · b latus contrahe vel explica · g ad sessionem, spatium, Recipe vel mandatum salta · u usus portae · o conspectus Hospitis · s sessio electa
 workbenchLayoutError = Dispositio mensae servata legi non potest; mensa vacua pro ea aperta est.
 workbenchLoading = Legitur…
 workbenchSettled = Reposita: { $Count }
@@ -1664,6 +1692,7 @@ viewKind = { $Kind ->
     [AgentExecution] Exsecutio agentis subordinati
     [Job] Opus
     [GatewayUsage] Usus portae
+    [Host] Conspectus Hospitis
    *[Attention] Animadvertenda
     }
 workbenchToolbar = Mensa laboris

@@ -44,7 +44,7 @@
       ],
       "Expected": {
         "Saved": {
-          "Version": 1,
+          "Version": 2,
           "Spaces": [
             {
               "Id": "s1",
@@ -100,7 +100,7 @@
         {
           "Op": "AddTab",
           "View": {
-            "Kind": "Attention"
+            "Kind": "Lobby"
           }
         },
         {
@@ -144,7 +144,7 @@
       ],
       "Expected": {
         "Saved": {
-          "Version": 1,
+          "Version": 2,
           "Spaces": [
             {
               "Id": "s7",
@@ -161,7 +161,7 @@
                   },
                   "Views": {
                     "1": {
-                      "Kind": "Attention"
+                      "Kind": "Lobby"
                     }
                   }
                 }
@@ -172,7 +172,7 @@
           "Next": 9
         },
         "Focused": {
-          "Kind": "Attention"
+          "Kind": "Lobby"
         },
         "Listed": [
           "t8"
@@ -196,7 +196,7 @@
         {
           "Op": "AddTab",
           "View": {
-            "Kind": "Attention"
+            "Kind": "Lobby"
           }
         },
         {
@@ -257,7 +257,7 @@
       ],
       "Expected": {
         "Saved": {
-          "Version": 1,
+          "Version": 2,
           "Spaces": [
             {
               "Id": "s1",
@@ -304,7 +304,7 @@
                   },
                   "Views": {
                     "1": {
-                      "Kind": "Attention"
+                      "Kind": "Lobby"
                     }
                   }
                 }
@@ -315,7 +315,7 @@
           "Next": 5
         },
         "Focused": {
-          "Kind": "Attention"
+          "Kind": "Lobby"
         },
         "Listed": [
           "t3",
@@ -333,7 +333,7 @@
         {
           "Op": "AddTab",
           "View": {
-            "Kind": "Attention"
+            "Kind": "Lobby"
           }
         },
         {
@@ -377,7 +377,7 @@
       ],
       "Expected": {
         "Saved": {
-          "Version": 1,
+          "Version": 2,
           "Spaces": [
             {
               "Id": "s1",
@@ -423,7 +423,7 @@
                   },
                   "Views": {
                     "1": {
-                      "Kind": "Attention"
+                      "Kind": "Lobby"
                     },
                     "2": {
                       "Kind": "Job",

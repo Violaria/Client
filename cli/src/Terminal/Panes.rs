@@ -1,5 +1,5 @@
-//! Draws the workbench: the tab bar, the panes of the selected tab and the
-//! attention sidebar.
+//! Draws the workbench: the sidebar, the tab bar and the panes of the
+//! selected tab.
 use crate::Workbench::Split::Rect as BoundsRect;
 pub(super) fn Bounds(Area: Rect) -> BoundsRect {
     BoundsRect::New(Area.x, Area.y, Area.width, Area.height)
@@ -15,10 +15,10 @@ use super::{
 use crate::{
     Locale,
     Messages::Message as M,
-    Present::{self, Dim, Role},
+    Present::{self, Role},
     Views::AttentionMark,
     Wire::OptionalText,
-    Workbench::{View, Workbench},
+    Workbench::View,
 };
 use ArmillaryProtocol::{AttentionItem, AttentionKind};
 use ratatui::{
@@ -30,9 +30,8 @@ use ratatui::{
 };
 use unicode_width::UnicodeWidthStr;
 
-/// Wide enough for the sidebar beside the panes without asking for it.
-const SidebarFrom: u16 = 110;
-const SidebarWidth: u16 = 36;
+/// The width a notice takes in the tab bar.
+const NoticeWidth: usize = 36;
 
 fn KindName(Kind: &AttentionKind) -> &'static str {
     match Kind {
@@ -59,7 +58,7 @@ pub(super) fn ItemText(Item: &AttentionItem, Locale: &Locale) -> String {
     Safe(Parts.join(" · "))
 }
 /// How long ago something happened, in the largest whole unit.
-fn Age(Stamp: &str, Locale: &Locale) -> Option<String> {
+pub(super) fn Age(Stamp: &str, Locale: &Locale) -> Option<String> {
     let At = time::OffsetDateTime::parse(Stamp, &time::format_description::well_known::Rfc3339);
     let Minutes = (time::OffsetDateTime::now_utc() - At.ok()?).whole_minutes();
     let Amount = |Count: i64| Count.to_string();
@@ -106,9 +105,7 @@ pub(super) fn ItemLine(
     let Age = Age(&Item.CreatedAt, &App.Locale).map_or_else(String::new, |Age| format!(" {Age}"));
     let About = format!(" {About}");
     // The mark is one column wide.
-    let Room = Width.map_or(SidebarWidth as usize, |Width| {
-        Width.saturating_sub(1 + Age.width())
-    });
+    let Room = Width.map_or(NoticeWidth, |Width| Width.saturating_sub(1 + Age.width()));
     let mut Text = String::new();
     for Span in Present::Cut(&[Present::Plain(&About)], Room) {
         Text.push_str(&Span.Text);
@@ -132,8 +129,9 @@ fn ViewName(View: &View) -> &'static str {
         View::Run { .. } => "Run",
         View::AgentExecution { .. } => "AgentExecution",
         View::Job { .. } => "Job",
-        View::Attention => "Attention",
+        View::Lobby => "Lobby",
         View::GatewayUsage => "GatewayUsage",
+        View::Host => "Host",
     }
 }
 fn ViewTitle(App: &App, View: &View) -> String {
@@ -147,7 +145,7 @@ fn ViewTitle(App: &App, View: &View) -> String {
             Agent, Execution, ..
         } => format!("{Agent} · {Execution}"),
         View::Job { Job, .. } => Job.clone(),
-        View::Attention | View::GatewayUsage => return Kind,
+        View::Lobby | View::GatewayUsage | View::Host => return Kind,
     };
     let Stopped = match View.BoundSession() {
         Some(Session) if App.Stopped(Session) => {
@@ -159,39 +157,28 @@ fn ViewTitle(App: &App, View: &View) -> String {
 }
 
 pub(super) fn Draw(Frame: &mut Frame, App: &mut App, Area: Rect) {
-    let Views: Vec<View> = App
-        .Workbench
-        .ActiveTab()
-        .into_iter()
-        .flat_map(|Tab| Tab.Views.values().cloned())
-        .collect();
-    // The attention list is shown once: a tab that shows it has no sidebar beside it.
-    let Listed = Views.iter().any(|View| matches!(View, View::Attention));
-    let Sidebar = !Listed && (Area.width >= SidebarFrom || App.Sidebar.is_some());
-    let [Bar, Content] = Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).areas(Area);
-    TabBar(Frame, App, Bar);
-    let (Panes, Side) = if Sidebar && Area.width > SidebarWidth + 10 {
-        let [Main, Side] =
-            Layout::horizontal([Constraint::Min(10), Constraint::Length(SidebarWidth)])
-                .areas(Content);
-        (Main, Some(Side))
+    let Columns = super::Sidebar::Columns(App.Workbench.Sidebar, Area.width);
+    let [Side, Main] =
+        Layout::horizontal([Constraint::Length(Columns), Constraint::Min(1)]).areas(Area);
+    if Columns > 0 {
+        super::Sidebar::Draw(Frame, App, Side);
     } else {
-        (Content, None)
-    };
-    App.PaneArea = Panes;
-    if App.Session.is_none() && Views.len() == 1 && Listed {
-        // No Session is selected and the attention view is alone: the lobby has the pane area.
-        Lobby(Frame, App, Panes, true);
-        return;
+        App.SidebarArea = None;
+        App.SidebarHits.clear();
     }
+    let [Bar, Panes] = Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).areas(Main);
+    TabBar(Frame, App, Bar);
+    App.PaneArea = Panes;
     let Some(Tab) = App.Workbench.ActiveTab() else {
         // No tab is open: the sky clock has the pane area.
         super::SkyClock::Draw(Frame, App, Panes);
-        if let Some(Side) = Side {
-            AttentionPanel(Frame, App, Side);
-        }
         return;
     };
+    if Tab.Views.len() == 1 && Tab.Views.values().all(|View| *View == View::Lobby) {
+        // The lobby alone in its tab has the pane area.
+        Lobby(Frame, App, Panes, true);
+        return;
+    }
     let Shown: Vec<_> = Tab
         .Layout
         .Panes(Bounds(Panes))
@@ -207,25 +194,11 @@ pub(super) fn Draw(Frame: &mut Frame, App: &mut App, Area: Rect) {
     for (Rect, Focused, View) in Shown {
         Pane(Frame, App, Rect, Focused, &View);
     }
-    if let Some(Side) = Side {
-        AttentionPanel(Frame, App, Side);
-    }
 }
 fn TabBar(Frame: &mut Frame, App: &App, Area: Rect) {
     let Workbench = &App.Workbench;
     let mut Spans = Vec::new();
-    if let Some(Space) = Workbench.ActiveSpace() {
-        let Position = Workbench
-            .Spaces
-            .iter()
-            .position(|Known| Known.Id == Space.Id)
-            .expect("The active space is listed")
-            + 1;
-        Spans.push(Span::styled(
-            format!("◆{Position}/{} ", Workbench.Spaces.len()),
-            Style(Role::Accent),
-        ));
-    }
+    let (_, Sessions) = App.SidebarRows();
     let Active = Workbench.ActiveTab().map(|Tab| Tab.Id.clone());
     for (Index, Tab) in Workbench.ListedTabs().into_iter().enumerate() {
         let Style = if Active.as_deref() == Some(Tab.Id.as_str()) {
@@ -237,8 +210,15 @@ fn TabBar(Frame: &mut Frame, App: &App, Area: Rect) {
             format!(" {}:{} ", Index + 1, Safe(&Tab.Name)),
             Style,
         ));
-        if let Some(Kind) = Workbench::Rollup(Tab, &App.Attention) {
-            Spans.push(Mark(&Kind));
+        // The tab takes the most urgent state of the Sessions it shows.
+        if let Some(State) = Sessions
+            .iter()
+            .filter(|Row| Tab.Sessions().any(|Shown| Shown == Row.Session))
+            .map(|Row| Row.State)
+            .max()
+            .filter(|State| *State != crate::Workbench::Sidebar::State::Idle)
+        {
+            Spans.push(super::Sidebar::Mark(State));
         }
     }
     let Settled = Workbench.Tabs().filter(|Tab| Tab.Settled.is_some()).count();
@@ -262,79 +242,22 @@ fn TabBar(Frame: &mut Frame, App: &App, Area: Rect) {
     }
     Frame.render_widget(Paragraph::new(Line::from(Spans)), Area);
 }
-fn AttentionLines(App: &App, Height: usize, Width: usize) -> Vec<Line<'static>> {
-    if App.Attention.is_empty() {
-        return vec![Line(&[Dim(App.Locale.T(M::AttentionClear))])];
-    }
-    // The selection stays in sight.
-    let Skip = App
-        .Sidebar
-        .map_or(0, |Selected| (Selected + 1).saturating_sub(Height));
-    App.Activity()
-        .into_iter()
-        .enumerate()
-        .skip(Skip)
-        .take(Height)
-        .map(|(Index, Item)| ItemLine(Item, App, App.Sidebar == Some(Index), Some(Width)))
-        .collect()
-}
-fn AttentionPanel(Frame: &mut Frame, App: &App, Area: Rect) {
-    let Block = Bordered(App.Locale.T(M::AttentionTitle), App.Sidebar.is_some());
-    let Inner = Block.inner(Area);
-    Frame.render_widget(Block, Area);
-    Frame.render_widget(
-        Paragraph::new(AttentionLines(
-            App,
-            Inner.height as usize,
-            Inner.width as usize,
-        )),
-        Inner,
-    );
-}
-/// The lobby, where no Session is selected: the sky clock at the top, under it
-/// what asks for attention and how to open a Session. Alone in its tab it has
-/// the pane area and names its list; in a pane the frame names it.
+/// The lobby: the sky clock at the top, under it how to open a Session and
+/// how to return to the one selected last. Alone in its tab, the text stands
+/// one column in, as the frame of a pane would set it.
 fn Lobby(Frame: &mut Frame, App: &mut App, Area: Rect, Alone: bool) {
-    let Heading = usize::from(Alone);
-    // How to open a Session, and how to return to the one selected last.
-    let Help = 1 + usize::from(App.LastSession.is_some());
-    // The list has the rows it needs, the sky the rest and a line between them. A long list
-    // leaves the sky its least height and shows the rows that remain.
-    let Needed = Heading + App.Activity().len().max(1) + 1 + Help;
-    let Spared = (Area.height as usize).saturating_sub(super::SkyClock::RowsLeast as usize + 1);
-    let Taken = if Spared >= Heading + 2 + Help {
-        Needed.min(Spared)
-    } else {
-        Needed
-    };
+    let mut Lines = vec![Line::from(App.Locale.T(M::TuiEmptyHelp))];
+    if App.LastSession.is_some() {
+        Lines.push(Line::from(App.Locale.T(M::TuiReturnHelp)));
+    }
     let Above = Rect {
         height: Area
             .height
-            .saturating_sub(Taken.min(Area.height as usize) as u16 + 1),
+            .saturating_sub(Lines.len().min(Area.height as usize) as u16 + 1),
         ..Area
     };
     let Sky = super::SkyClock::Draw(Frame, App, Above);
     let Text = Below(Area, usize::from(Sky + u16::from(Sky > 0)));
-    let mut Lines = Vec::new();
-    if Alone {
-        Lines.push(Line(&[Present::Span(
-            App.Locale.T(M::AttentionTitle),
-            Role::Strong,
-        )]));
-    }
-    Lines.extend(AttentionLines(
-        App,
-        (Text.height as usize)
-            .saturating_sub(Heading + 1 + Help)
-            .max(1),
-        (Text.width as usize).saturating_sub(usize::from(Alone)),
-    ));
-    Lines.push(Line::default());
-    Lines.push(Line::from(App.Locale.T(M::TuiEmptyHelp)));
-    if App.LastSession.is_some() {
-        Lines.push(Line::from(App.Locale.T(M::TuiReturnHelp)));
-    }
-    // Alone, the text stands one column in, as the frame of a pane would set it.
     let Margin = u16::from(Alone).min(Text.width);
     let Inner = Rect {
         x: Text.x + Margin,
@@ -417,19 +340,130 @@ fn Below(Area: Rect, Lines: usize) -> Rect {
         ..Area
     }
 }
+/// The Recipe of a Session as far as known: from its snapshot, else from the Session list.
+fn RecipeOf<'a>(App: &'a App, Session: &str) -> Option<&'a str> {
+    match App.Projection(Session) {
+        Some(Projection) => Projection.State.Snapshot()["Session"]["Recipe"]["Id"].as_str(),
+        None => App
+            .Listing
+            .iter()
+            .find(|Listed| Listed["Id"] == Session)
+            .and_then(|Listed| Listed["Recipe"]["Id"].as_str()),
+    }
+}
+/// The frame of a pane. A Session's conversation is titled by its Recipe in
+/// the Recipe's colour, then what it is about.
+fn PaneFrame(App: &App, View: &View, Focused: bool) -> ratatui::widgets::Block<'static> {
+    let View::Session { Session } = View else {
+        return Bordered(ViewTitle(App, View), Focused);
+    };
+    let Look = Style(if Focused { Role::Accent } else { Role::Dim }).add_modifier(Modifier::BOLD);
+    let mut Title = Vec::new();
+    if let Some(Recipe) = RecipeOf(App, Session) {
+        let Role = match App.RecipeColour(Some(Recipe)) {
+            Some(Colour) => Role::Colour(Colour),
+            None => Role::Strong,
+        };
+        Title.push(Span::styled(
+            Safe(Recipe),
+            Style(Role).add_modifier(Modifier::BOLD),
+        ));
+        Title.push(Span::styled(" · ", Look));
+    }
+    let About = match App.Titles.get(Session) {
+        Some(About) => Safe(About),
+        None => Present::ShortId(Session).to_owned(),
+    };
+    Title.push(Span::styled(About, Look));
+    if App.Stopped(Session) {
+        Title.push(Span::styled(
+            format!(" · {}", App.Locale.T(M::WorkbenchStopped)),
+            Look,
+        ));
+    }
+    super::View::FrameWith(Title, Focused)
+}
+/// The persona of an empty conversation under the sky: the Recipe's avatar
+/// in half-block pixels, else a block of its colour, beside its name and
+/// description. Returns the rows it took.
+fn PersonaCard(Frame: &mut Frame, App: &App, Area: Rect, Recipe: &str) -> u16 {
+    let Rows: u16 = if Area.height >= 8 { 8 } else { 4 };
+    if Area.height < Rows || Area.width < Rows * 2 + 12 {
+        return 0;
+    }
+    let Columns = Rows * 2;
+    let Picture = Rect {
+        width: Columns,
+        height: Rows,
+        ..Area
+    };
+    let Colour = App.RecipeColour(Some(Recipe));
+    match (App.AvatarOf(Recipe), Colour) {
+        (Some(Avatar), _) => Avatar.Draw(
+            Frame.buffer_mut(),
+            Picture,
+            super::Style::Ground(),
+            App.Depth,
+        ),
+        (None, Some(Colour)) => {
+            let Block = ratatui::widgets::Block::default().style(Style(Role::Colour(Colour)));
+            let Fill: Vec<Line<'static>> = (0..Rows / 2)
+                .map(|_| {
+                    Line::from(Span::styled(
+                        "█".repeat(Columns as usize / 2),
+                        Style(Role::Colour(Colour)),
+                    ))
+                })
+                .collect();
+            let Small = Rect {
+                width: Columns / 2,
+                height: Rows / 2,
+                ..Picture
+            };
+            Frame.render_widget(Paragraph::new(Fill).block(Block), Small);
+        }
+        (None, None) => {}
+    }
+    let Beside = Rect {
+        x: Area.x + Columns + 2,
+        width: Area.width - Columns - 2,
+        height: Rows,
+        ..Area
+    };
+    let Name = match Colour {
+        Some(Colour) => Style(Role::Colour(Colour)),
+        None => Style(Role::Strong),
+    }
+    .add_modifier(Modifier::BOLD);
+    let mut Lines = vec![Line::from(Span::styled(Safe(Recipe), Name))];
+    if let Some(Description) = App
+        .RecipeCard(Recipe)
+        .and_then(|Card| Card.Description.as_deref())
+    {
+        let Text = Present::Text::Lines(&Safe(Description));
+        Lines.extend(
+            Text.Reflow(Beside.width as usize)
+                .iter()
+                .take(Rows as usize - 1)
+                .map(|Row| {
+                    Line::from(
+                        Row.iter()
+                            .map(|Part| Span::styled(Part.Text.clone(), Style(Role::Dim)))
+                            .collect::<Vec<_>>(),
+                    )
+                }),
+        );
+    }
+    Frame.render_widget(Paragraph::new(Lines), Beside);
+    Rows
+}
 fn Pane(Frame: &mut Frame, App: &mut App, Area: Rect, Focused: bool, View: &View) {
-    let Block = Bordered(ViewTitle(App, View), Focused);
+    let Block = PaneFrame(App, View, Focused);
     let Inner = Block.inner(Area);
     Frame.render_widget(Block, Area);
     match View {
-        View::Attention => {
-            if App.Session.is_none() {
-                Lobby(Frame, App, Inner, false);
-            } else {
-                let Lines = AttentionLines(App, Inner.height as usize, Inner.width as usize);
-                Frame.render_widget(Paragraph::new(Lines), Inner);
-            }
-        }
+        View::Lobby => Lobby(Frame, App, Inner, false),
+        View::Host => super::Overview::Draw(Frame, App, Inner, Focused),
         View::GatewayUsage => {
             let Width = Inner.width as usize;
             let Result = match &App.UsageView {
@@ -465,9 +499,26 @@ fn Pane(Frame: &mut Frame, App: &mut App, Area: Rect, Focused: bool, View: &View
                 return;
             };
             if matches!(View, View::Session { .. }) && Projection.Transcript.IsEmpty() {
-                // Nothing was said yet: the sky clock is at the top, the pane's own lines under it.
-                let Sky = super::SkyClock::Draw(Frame, App, Inner);
-                let Under = Below(Inner, usize::from(Sky + u16::from(Sky > 0)));
+                // Nothing was said yet: the sky clock is at the top, the
+                // persona under it, then the pane's own lines.
+                let Recipe = Projection.State.Snapshot()["Session"]["Recipe"]["Id"]
+                    .as_str()
+                    .map(str::to_owned);
+                let Card: u16 = if Recipe.is_some() && Inner.height >= 16 {
+                    9
+                } else {
+                    0
+                };
+                let Above = Rect {
+                    height: Inner.height - Card,
+                    ..Inner
+                };
+                let Sky = super::SkyClock::Draw(Frame, App, Above);
+                let mut Under = Below(Inner, usize::from(Sky + u16::from(Sky > 0)));
+                if let Some(Recipe) = Recipe.filter(|_| Card > 0) {
+                    let Taken = PersonaCard(Frame, App, Under, &Recipe);
+                    Under = Below(Under, usize::from(Taken + u16::from(Taken > 0)));
+                }
                 Frame.render_widget(Paragraph::new(Lines), Under);
                 return;
             }
