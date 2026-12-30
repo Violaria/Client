@@ -298,3 +298,49 @@ test('mobile viewing bounds overlapping reads, discards late frames and stops on
     stop();
   }
 });
+
+test('viewer reconnects only after transient failures and never retries a denied frame', async () => {
+  const { watchScreen } = await import('../src/features/devices/client.ts');
+  const { Failure } = await import('../src/protocol.ts');
+  const values = [];
+  let n = 0;
+  const api = {
+    async request() {
+      if (++n === 1) throw new Failure('Phone.Offline', 'No frame');
+      if (n === 2) return { BindingRevision: 3, Jpeg: '/9j/Ag==' };
+      throw new Failure('Phone.Denied', 'Unavailable');
+    },
+  };
+  const stop = watchScreen(
+    api,
+    'a'.repeat(64),
+    3,
+    () => values.push('show'),
+    () => values.push('stop'),
+    () => values.push('clear'),
+  );
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    assert.equal(n, 3);
+    assert.deepEqual(values, ['clear', 'show', 'stop']);
+  } finally {
+    stop();
+  }
+});
+
+test('closing a viewer cancels pending reconnect', async () => {
+  const { watchScreen } = await import('../src/features/devices/client.ts');
+  const { Failure } = await import('../src/protocol.ts');
+  let count = 0;
+  const api = {
+    async request() {
+      count++;
+      throw new Failure('Phone.Offline', 'No frame');
+    },
+  };
+  const stop = watchScreen(api, 'a'.repeat(64), 3, assert.fail, assert.fail);
+  await new Promise((resolve) => setImmediate(resolve));
+  stop();
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  assert.equal(count, 1);
+});

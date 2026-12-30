@@ -51,6 +51,8 @@ pub(super) struct Binding {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Configuration {
+    #[serde(default, skip_serializing_if = "Control::Input::Selection::Implicit")]
+    InputDriver: Control::Input::Selection,
     Device: String,
     Name: String,
     Target: String,
@@ -141,19 +143,22 @@ fn Duplicate() -> Failure {
 impl Binding {
     fn Trust(&self) -> String {
         let C = &self.Configuration;
+        let mut Fields = vec![
+            json!(self.Registration),
+            json!(C.Adapter),
+            json!(C.Applications),
+            if C.Shared {
+                json!("Shared")
+            } else {
+                json!(C.Isolated)
+            },
+            json!(C.RemoteHandoff),
+        ];
+        if !C.InputDriver.Implicit() {
+            Fields.push(json!({"InputDriver":C.InputDriver}));
+        }
         hex::encode(sha2::Sha256::digest(
-            json!([
-                self.Registration,
-                C.Adapter,
-                C.Applications,
-                if C.Shared {
-                    json!("Shared")
-                } else {
-                    json!(C.Isolated)
-                },
-                C.RemoteHandoff
-            ])
-            .to_string(),
+            serde_json::Value::Array(Fields).to_string(),
         ))
     }
 
@@ -337,6 +342,7 @@ pub(super) struct Connections {
 
 #[derive(Clone)]
 struct Link {
+    Trust: Option<String>,
     Transport: String,
     Id: String,
     Slot: Control::Slot,
@@ -352,8 +358,9 @@ impl Connections {
                 if let Some(Transport) = Transport {
                     let Link = Previous
                         .remove(&Report.Registration)
-                        .filter(|Prior| Prior.Transport == Transport)
+                        .filter(|Prior| Prior.Transport == Transport && Prior.Trust == Report.Trust)
                         .unwrap_or_else(|| Link {
+                            Trust: Report.Trust.clone(),
                             Transport,
                             Id: Uuid::new_v4().to_string(),
                             Slot: Default::default(),

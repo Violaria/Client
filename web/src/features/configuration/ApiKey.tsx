@@ -100,11 +100,15 @@ export function ApiKey({
       ) : !managed ? (
         <span className="muted">{t('apiKeyFile', { Name: reference })}</span>
       ) : (
-        status && (
+        status &&
+        (status.Ready || secretRef ? (
           <span className={`tag ${status.Ready ? 'good' : 'wait'}`}>
             {t(status.Ready ? 'apiKeySet' : 'apiKeyMissing')}
           </span>
-        )
+        ) : (
+          // An instance that refers to no key, such as a local service, uses none.
+          <span className="muted">{t('apiKeyNone')}</span>
+        ))
       )}
       {reference && writable && status && !editing && (
         <button type="button" onClick={() => setEditing(true)}>

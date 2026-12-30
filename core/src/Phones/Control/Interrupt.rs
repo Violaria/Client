@@ -9,6 +9,14 @@ pub(super) struct Guard<'a> {
     pub Policy: Option<&'a Controls::Controls>,
 }
 
+pub(super) fn Loading() -> DeviceFault {
+    Fault("Phone.Loading", "Wait for a fresh phone observation")
+}
+
+pub(super) fn Verification() -> DeviceFault {
+    Fault("Phone.Verification", "Verification requires human control")
+}
+
 impl Guard<'_> {
     fn Pause(&self) -> Outcome<()> {
         // Do not replace a concurrent human takeover or an existing pause.
@@ -39,10 +47,7 @@ impl Guard<'_> {
         match Reply.as_str() {
             Some("Verification") => {
                 self.Pause()?;
-                Err(Fault(
-                    "Phone.Verification",
-                    "Verification requires human control",
-                ))
+                Err(Verification())
             }
             Some("VerificationAfter") => {
                 self.Pause()?;
@@ -53,7 +58,7 @@ impl Guard<'_> {
                 self.Pause()?;
                 Err(Unknown())
             }
-            Some("Loading") => Err(Fault("Phone.Loading", "Wait for a fresh phone observation")),
+            Some("Loading") => Err(Loading()),
             _ => Ok(Reply),
         }
     }

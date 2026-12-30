@@ -135,6 +135,7 @@ async fn Register(
         Registration: Registration.clone(),
         Identity: Current.Identity,
         Configuration: Configuration {
+            InputDriver: Control::Input::Selection::default(),
             Device: Pick.Device,
             Name: Pick.Name,
             Target: Entry.Target,

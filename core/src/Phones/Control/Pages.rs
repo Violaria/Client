@@ -8,13 +8,9 @@ pub(super) fn CommandFor(Op: &PhoneOperation, Page: Option<Page>) -> Outcome<Val
     if Op.Action == PhoneAction::Launch {
         return Ok(json!({"Action":"Launch"}));
     }
-    let Page = Page
-        .filter(|Page| Page.Package == Op.Package && Page.View.Matches(Op.ObservationId.as_deref()))
-        .ok_or_else(Stale)?;
-    if Page.Visual.is_some() || Op.Gesture.is_some() {
-        return Err(Deny());
-    }
+    let Page = Page.ok_or_else(Stale)?;
     if Business::Restricted(&Op.Action) {
+        CheckControlPage(Op, &Page)?;
         if Page.Business.as_ref() != Some(&Op.Action) {
             return Err(Stale());
         }
@@ -23,8 +19,27 @@ pub(super) fn CommandFor(Op: &PhoneOperation, Page: Option<Page>) -> Outcome<Val
         }
         return Ok(json!({"Action":Op.Action,"Revision":Page.View.Revision}));
     }
-    if let Some(Kind) = Page.Business
-        && (Kind != PhoneAction::SendMessage || Op.Action != PhoneAction::Input)
+    if Op.Action != PhoneAction::Screenshot {
+        return Err(Deny());
+    }
+    let Target = Target(Op, &Page)?;
+    Ok(ControlCommand(Op, &Page.View.Revision, Target))
+}
+
+fn CheckControlPage(Op: &PhoneOperation, Page: &Page) -> Outcome<()> {
+    if Page.Package != Op.Package || !Page.View.Matches(Op.ObservationId.as_deref()) {
+        return Err(Stale());
+    }
+    if Page.Visual.is_some() || Op.Gesture.is_some() {
+        return Err(Deny());
+    }
+    Ok(())
+}
+
+pub(super) fn Target(Op: &PhoneOperation, Page: &Page) -> Outcome<Option<u64>> {
+    CheckControlPage(Op, Page)?;
+    if let Some(Kind) = &Page.Business
+        && (*Kind != PhoneAction::SendMessage || Op.Action != PhoneAction::Input)
     {
         return Err(Protected());
     }
@@ -33,19 +48,11 @@ pub(super) fn CommandFor(Op: &PhoneOperation, Page: Option<Page>) -> Outcome<Val
         .as_ref()
         .map(|Id| Page.View.Target(Id))
         .transpose()?;
-    if !matches!(
-        Op.Action,
-        PhoneAction::Screenshot
-            | PhoneAction::Tap
-            | PhoneAction::Swipe
-            | PhoneAction::Key
-            | PhoneAction::Input
-    ) {
-        return Err(Deny());
-    }
-    Ok(
-        json!({"Action":Op.Action,"Revision":Page.View.Revision,"Target":Target,"Direction":Op.Direction,"Key":Op.Key,"ContentId":Op.ContentId}),
-    )
+    Ok(Target)
+}
+
+pub(super) fn ControlCommand(Op: &PhoneOperation, Revision: &str, Target: Option<u64>) -> Value {
+    json!({"Action":Op.Action,"Revision":Revision,"Target":Target,"Direction":Op.Direction,"Key":Op.Key,"ContentId":Op.ContentId})
 }
 
 pub(super) async fn Observe(

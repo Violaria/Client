@@ -72,6 +72,9 @@ fn ResolvePending(State: &Path, Base: &Path, Id: &str, Decision: Decision) -> Ou
         }
     };
     let Applied = Decision == Decision::Applied;
+    if Prior.Fault.is_some() && Prior.Result.is_some() {
+        return Err(Unknown());
+    }
     if let Some(Fault) = Prior.Fault {
         if Fault.Unknown == Some(true) && Fault.Code == "Tool.EffectUnknown" {
             let Response = if Applied {
@@ -89,9 +92,17 @@ fn ResolvePending(State: &Path, Base: &Path, Id: &str, Decision: Decision) -> Ou
             };
             Ledger.Finish(Id, &Response).map_err(|_| Unknown())?;
         } else if Applied
+            || Fault.Unknown == Some(true)
             || !matches!(
                 Fault.Code.as_str(),
-                "Phone.Stale" | "Phone.Protected" | "Phone.NotApplied" | "Workspace.Offline"
+                "Phone.Stale"
+                    | "Phone.Protected"
+                    | "Phone.NotApplied"
+                    | "Workspace.Offline"
+                    | "Phone.Loading"
+                    | "Phone.Verification"
+                    | "Phone.Denied"
+                    | "Phone.Busy"
             )
         {
             return Err(Stale());
@@ -161,6 +172,48 @@ mod Tests {
             assert!(ResolvePending(State, &Base, &Id, Other).is_err());
             assert!(CheckStop(&Base).is_err());
             ResolvePending(State, &Base, &Id, Action).unwrap();
+        }
+    }
+    #[test]
+    fn KnownRefusalsAllowOnlyMatchingCleanupAndKeepVerificationPaused() {
+        for (Signal, Code) in [
+            ("Loading", "Phone.Loading"),
+            ("Verification", "Phone.Verification"),
+            ("Protected", "Phone.Protected"),
+        ] {
+            let Home = tempfile::tempdir().unwrap();
+            let State = Home.path();
+            let Base = Paths(State, "fixture");
+            let Id = "c".repeat(64);
+            let Guard = Interrupt::Guard {
+                Base: &Base,
+                Registration: "fixture",
+                Policy: None,
+            };
+            let Failure = if Signal == "Protected" {
+                Protected()
+            } else {
+                Guard.Inspect(json!(Signal)).unwrap_err()
+            };
+            assert_eq!(Failure.Code, Code);
+            let Ledger = Ledger::Open(State).unwrap();
+            let Marker = Pending::Begin(&Base, &Id).unwrap();
+            assert!(matches!(Ledger.Begin(&Id).unwrap(), Entry::Begun));
+            Ledger.Finish(&Id, &Reply(Err(Failure))).unwrap();
+            drop(Marker);
+            drop(Ledger);
+            assert_eq!(
+                Ledger::Open(State).unwrap().Recall(&Id).Fault.unwrap().Code,
+                Code
+            );
+            assert!(ResolvePending(State, &Base, &Id, Decision::Applied).is_err());
+            assert_eq!(PendingId(&Base).unwrap(), Id);
+            ResolvePending(State, &Base, &Id, Decision::NotApplied).unwrap();
+            assert!(!Base.with_extension("pending").exists());
+            assert_eq!(
+                Base.with_extension("hold").exists(),
+                Signal == "Verification"
+            );
         }
     }
 }

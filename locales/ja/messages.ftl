@@ -2330,6 +2330,7 @@ recipeOverridden = 上書き済み
 apiKey = API キー
 apiKeySet = 設定
 apiKeyMissing = 未設定
+apiKeyNone = なし
 apiKeyEnter = 設定
 apiKeyChange = 置換
 apiKeyPrompt = API キーを貼り付け

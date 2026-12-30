@@ -2178,6 +2178,7 @@ export interface MessageArgs {
   'apiKey': {  };
   'apiKeySet': {  };
   'apiKeyMissing': {  };
+  'apiKeyNone': {  };
   'apiKeyEnter': {  };
   'apiKeyChange': {  };
   'apiKeyPrompt': {  };

@@ -2311,6 +2311,7 @@ recipeOverridden = مُستبدل
 apiKey = مفتاح API
 apiKeySet = تعيين
 apiKeyMissing = غير مُعيّن
+apiKeyNone = لا يوجد
 apiKeyEnter = تعيين
 apiKeyChange = استبدال
 apiKeyPrompt = الصق مفتاح API

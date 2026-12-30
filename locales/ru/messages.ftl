@@ -2311,6 +2311,7 @@ recipeOverridden = Переопределено
 apiKey = Ключ API
 apiKeySet = Установить
 apiKeyMissing = Не установлен
+apiKeyNone = Нет
 apiKeyEnter = Установить
 apiKeyChange = Заменить
 apiKeyPrompt = Вставьте ключ API

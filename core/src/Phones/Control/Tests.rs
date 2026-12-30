@@ -164,9 +164,10 @@ fn RejectStaleDeadlinesPagesAndUnobservedTargets() {
             Targets: HashMap::from([("target".to_string(), 0)]),
         },
     };
-    assert_eq!(CommandFor(&Action, Some(View())).unwrap()["Target"], 0);
-    Action.Package = "org.example.other".into();
+    assert_eq!(Pages::Target(&Action, &View()).unwrap(), Some(0));
     assert!(CommandFor(&Action, Some(View())).is_err());
+    Action.Package = "org.example.other".into();
+    assert!(Pages::Target(&Action, &View()).is_err());
     Action.Package = Lab.into();
     Action.Action = PhoneAction::Screenshot;
     let Crop = CommandFor(&Action, Some(View())).unwrap();
@@ -218,15 +219,12 @@ fn VisualGesturesRequireASeparateFreshObservation() {
         })
     };
     let Screen = || View(Some(json!({"Area":0})));
-    assert!(Visual::Command(&Action, View(None), Some(&Policy)).is_err());
-    assert!(Visual::Command(&Action, Screen(), None).is_err());
-    assert!(CommandFor(&Action, Screen()).is_err());
-    assert_eq!(
-        Visual::Command(&Action, Screen(), Some(&Policy)).unwrap()["Gesture"]["Point"]["Y"],
-        50
-    );
+    assert!(Visual::Target(&Action, &View(None).unwrap(), Some(&Policy)).is_err());
+    assert!(Visual::Target(&Action, &Screen().unwrap(), None).is_err());
+    assert!(Pages::Target(&Action, &Screen().unwrap()).is_err());
+    assert!(Visual::Target(&Action, &Screen().unwrap(), Some(&Policy)).is_ok());
     Action.ObservationId = Some("old".into());
-    assert!(Visual::Command(&Action, Screen(), Some(&Policy)).is_err());
+    assert!(Visual::Target(&Action, &Screen().unwrap(), Some(&Policy)).is_err());
 }
 
 #[test]
@@ -252,8 +250,9 @@ fn ControlPointCannotBeRedirected() {
         Visual: Some(json!({"Area":0,"ControlPoint":{"X":121,"Y":240}})),
     };
     assert_eq!(
-        Visual::Command(&Action, Some(Page), Some(&Policy))
-            .unwrap_err()
+        Visual::Target(&Action, &Page, Some(&Policy))
+            .err()
+            .unwrap()
             .Code,
         "Phone.Stale"
     );

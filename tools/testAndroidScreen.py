@@ -1,4 +1,5 @@
 """Private display invariants with synthetic frames. No phone required."""
+
 import asyncio
 import io
 import json
@@ -53,6 +54,30 @@ class Display(unittest.IsolatedAsyncioTestCase):
         close.set()
         with self.assertRaises(ValueError):
             await stale
+
+    async def test_gap_only_falls_back_for_same_viewer(self):
+        video = screen.Video(screen.argparse.Namespace(profile='p', registration='r'))
+        for cause in (TimeoutError(), screen.VideoGap()):
+            video.next = AsyncMock(side_effect=cause)
+            with (
+                patch.object(screen, 'verified', return_value='a'),
+                patch.object(screen, 'capture', return_value=b'new') as read,
+            ):
+                self.assertEqual(await video.frame(), b'new')
+                read.assert_awaited_once_with('p', 'r')
+            with patch.object(screen, 'verified', side_effect=['a', 'b']), patch.object(screen, 'capture') as read:
+                self.assertIsNone(await video.frame())
+                read.assert_not_called()
+            with (
+                patch.object(screen, 'verified', side_effect=['a', 'a', 'b']),
+                patch.object(screen, 'capture', return_value=b'stale'),
+            ):
+                self.assertIsNone(await video.frame())
+        video.next = AsyncMock(side_effect=ValueError())
+        with patch.object(screen, 'verified', return_value='a'), patch.object(screen, 'capture') as read:
+            with self.assertRaises(ValueError):
+                await video.frame()
+            read.assert_not_called()
 
     async def test_rebind_discards_pixels(self):
         video = screen.Video(None)

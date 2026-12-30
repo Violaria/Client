@@ -2311,6 +2311,7 @@ recipeOverridden = अधिरोहितम्
 apiKey = API कुञ्जी
 apiKeySet = नियुक्तम्
 apiKeyMissing = न नियुक्तम्
+apiKeyNone = नास्ति
 apiKeyEnter = नियुक्तम्
 apiKeyChange = प्रतिस्थापयतु
 apiKeyPrompt = API कुञ्जीं लिपिबद्धम् कुरुत

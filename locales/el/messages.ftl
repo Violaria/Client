@@ -2311,6 +2311,7 @@ recipeOverridden = Υπερβαλλόμενη
 apiKey = Κλειδί API
 apiKeySet = Ορισμός
 apiKeyMissing = Δεν έχει οριστεί
+apiKeyNone = Κανένα
 apiKeyEnter = Ορισμός
 apiKeyChange = Αντικατάσταση
 apiKeyPrompt = Επικολλήστε το κλειδί API

@@ -95,24 +95,24 @@ pub(super) async fn Read(
     Ok(Result)
 }
 
-pub(super) fn Command(
+pub(super) fn Target<'a>(
     Op: &PhoneOperation,
-    Page: Option<Page>,
-    Policy: Option<&Controls::Controls>,
-) -> Outcome<Value> {
+    Page: &'a Page,
+    Policy: Option<&'a Controls::Controls>,
+) -> Outcome<(&'a Value, &'a Controls::Display)> {
     let Display = Display(Policy)?;
-    let Page = Page
-        .filter(|P| P.Package == Op.Package && P.View.Matches(Op.ObservationId.as_deref()))
-        .ok_or_else(Stale)?;
-    let Check = Page.Visual.ok_or_else(Stale)?;
+    if Page.Package != Op.Package || !Page.View.Matches(Op.ObservationId.as_deref()) {
+        return Err(Stale());
+    }
+    let Check = Page.Visual.as_ref().ok_or_else(Stale)?;
     if Op.Action == PhoneAction::Tap
         && let Some(Point) = Check.get("ControlPoint")
         && Op.Gesture.as_ref().is_none_or(|G| json!(G.Point) != *Point)
     {
         return Err(Stale());
     }
-    Ok(
-        json!({"Action":Op.Action,"Package":Op.Package,"Visual":Display.Areas,
-        "Check":Check,"LabelDigest":Check["LabelDigest"],"Gesture":Op.Gesture,"Key":Op.Key,"Revision":Page.View.Revision}),
-    )
+    if Op.Action != PhoneAction::Key && Op.Gesture.is_none() {
+        return Err(Deny());
+    }
+    Ok((Check, Display))
 }

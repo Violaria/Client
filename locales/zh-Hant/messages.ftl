@@ -2349,6 +2349,7 @@ recipeOverridden = 已覆寫
 apiKey = API 金鑰
 apiKeySet = 設定
 apiKeyMissing = 未設定
+apiKeyNone = 無
 apiKeyEnter = 設定
 apiKeyChange = 替換
 apiKeyPrompt = 貼上 API 金鑰

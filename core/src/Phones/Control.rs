@@ -4,6 +4,7 @@ mod Business;
 mod Operator;
 mod Review;
 pub use Review::{Decision, Reconcile, Review};
+pub(super) mod Input;
 mod Interrupt;
 mod Pages;
 mod Visual;
@@ -301,10 +302,30 @@ async fn Perform(
         return Err(Deny());
     }
     let Base = Paths(State, &Binding.Identity);
-    Operator::VerifyBinding(&Base, Request, &Binding.Trust())?;
+    let Trust = Binding.Trust();
+    if !Binding.Configuration.InputDriver.Implicit() && Request.BindingRevision.is_none() {
+        return Err(Stale());
+    }
+    Operator::VerifyBinding(&Base, Request, &Trust)?;
+    let Recheck = || {
+        let Latest = Resolve(State, Node, Request)?;
+        if Latest.Identity != Binding.Identity
+            || Latest.Configuration.Target != Binding.Configuration.Target
+            || Latest.Trust() != Trust
+            || !crate::DeviceStateLock(&Tracker.Links)
+                .get(&Request.Registration)
+                .is_some_and(|Link| {
+                    Link.Id == Request.ConnectionId && Link.Trust.as_ref() == Some(&Trust)
+                })
+        {
+            return Err(Stale());
+        }
+        Operator::VerifyBinding(&Base, Request, &Trust)?;
+        Fresh(Request)
+    };
     let Link = crate::DeviceStateLock(&Tracker.Links)
         .get(&Request.Registration)
-        .filter(|Link| Link.Id == Request.ConnectionId)
+        .filter(|Link| Link.Id == Request.ConnectionId && Link.Trust.as_ref() == Some(&Trust))
         .cloned()
         .ok_or_else(Stale)?;
     let mut Current = Link.Slot.0.try_lock().map_err(|_| Busy())?;
@@ -333,17 +354,10 @@ async fn Perform(
                 return Err(Error);
             }
         };
-        if !crate::DeviceStateLock(&Tracker.Links)
-            .get(&Request.Registration)
-            .is_some_and(|Link| Link.Id == Request.ConnectionId)
-        {
-            return Err(Stale());
-        }
-        Resolve(State, Node, Request)?;
-        Fresh(Request)?;
+        Recheck()?;
     }
     let Generation = Link.Slot.Apply(&mut Current, &Base, Request)?;
-    Operator::VerifyBinding(&Base, Request, &Binding.Trust())?;
+    Operator::VerifyBinding(&Base, Request, &Trust)?;
     if Request.Phase == "Acquire" {
         // Recheck the operator epoch under the physical lock.
         let (Transport, _) = Link.Transport.rsplit_once('/').ok_or_else(Stale)?;
@@ -384,9 +398,8 @@ async fn Perform(
             .Verify(&TransportId, &Op.Package)
             .await
             .map_err(|_| Protected())?;
-        Fresh(Request)?;
         CheckStop(&Base)?;
-        Resolve(State, Node, Request)?;
+        Recheck()?;
         format!("{}/.Bridge", Adapter.Bridge(&Op.Package))
     } else {
         TestBridge.to_string()
@@ -400,94 +413,120 @@ async fn Perform(
     let Held = Current.as_mut().ok_or_else(Stale)?;
     if Op.Action == PhoneAction::Observe {
         Held.Page = None;
-        if Op.Locate.is_some() {
-            let Result = Visual::Read(&TransportId, &Component, Op, Held, &Guard).await?;
-            CheckStop(&Base)?;
-            Fresh(Request)?;
-            Resolve(State, Node, Request)?;
-            if !crate::DeviceStateLock(&Tracker.Links)
-                .get(&Request.Registration)
-                .is_some_and(|Entry| Entry.Id == Request.ConnectionId)
-            {
-                return Err(Stale());
-            }
-            return Ok(Reply(Ok(Answer(Call, Result))));
+        let Result = if Op.Locate.is_some() {
+            Visual::Read(&TransportId, &Component, Op, Held, &Guard).await?
+        } else {
+            let Page = Observe(&TransportId, &Component, Op, Held, &Guard).await?;
+            json!({"Applied":false,"Verified":true,"Observation":Page})
+        };
+        if let Err(Error) = CheckStop(&Base).and_then(|()| Recheck()) {
+            Held.Page = None;
+            return Err(Error);
         }
-        let Page = Observe(&TransportId, &Component, Op, Held, &Guard).await?;
-        CheckStop(&Base)?;
-        Fresh(Request)?;
-        return Ok(Reply(Ok(Answer(
-            Call,
-            json!({"Applied":false,"Verified":true,"Observation":Page}),
-        ))));
+        return Ok(Reply(Ok(Answer(Call, Result))));
+    }
+    if Op.Action != PhoneAction::Screenshot
+        && Ledger.Recorded(&Call.Id).map_err(|_| Unknown())?.is_some()
+    {
+        // Recall is the only way to fetch an earlier receipt. Never consume a
+        // fresh observation or attribute an old success to a different request.
+        return Err(Stale());
     }
     let Page = Held.Page.take();
-    let mut Command = if Op.Gesture.is_some()
-        || (Op.Action == PhoneAction::Key && Page.as_ref().is_some_and(|P| P.Visual.is_some()))
-    {
-        Visual::Command(Op, Page, Controls)?
+    let Until = Page
+        .as_ref()
+        .filter(|_| Op.ObservationId.is_some())
+        .map(|P| P.View.Until);
+    let Transaction = matches!(Op.Action, PhoneAction::Checkout | PhoneAction::Bill);
+    let _Operator = Transaction.then(|| Lock(&Base, "operator")).transpose()?;
+    let mut Command;
+    let Issue: Input::Issue<'_> = if let Some(Kind) = Input::Kind::For(Op, Page.as_ref()) {
+        Input::Prepare(
+            Binding.Configuration.InputDriver.Driver(),
+            Input::Endpoint {
+                Transport: &TransportId,
+                Component: &Component,
+                Guard: &Guard,
+            },
+            Kind,
+            Op,
+            Page.as_ref(),
+        )?
     } else {
-        let mut Command = CommandFor(Op, Page)?;
+        Command = CommandFor(Op, Page)?;
         if let Some(Policy) = Controls {
             Policy
                 .Prepare(&Op.Package, &mut Command)
                 .map_err(|_| Deny())?;
         }
-        Command
+        Guard.Prepare(&mut Command);
+        if Op.Action == PhoneAction::Screenshot {
+            let Frame = Guard.Read(&TransportId, &Component, &Command).await?;
+            if Frame == "Stale" {
+                return Err(Stale());
+            }
+            let Pixels = Frame["Pixels"].as_str().ok_or_else(Protected)?;
+            let Result = json!({"Applied":false,"Verified":true,"Pixels":Pixels});
+            ValidateDocument("PhoneExecution", &Result).map_err(|_| Protected())?;
+            CheckStop(&Base)?;
+            Recheck()?;
+            return Ok(Reply(Ok(Answer(Call, Result))));
+        }
+        Box::pin(async {
+            let Result = if Transaction {
+                Business::Pause(&Base, Op, &Request.Registration, &TransportId, &Command).await
+            } else {
+                InvokeBridge(&TransportId, &Component, &Command)
+                    .await
+                    .and_then(|Reply| Guard.Inspect(Reply))
+            };
+            Input::Delivery::FromBridge(Result)
+        })
     };
-    Guard.Prepare(&mut Command);
-    let Transaction = matches!(Op.Action, PhoneAction::Checkout | PhoneAction::Bill);
-    // Never wait for an operator while holding the device slot.
-    let _Operator = Transaction.then(|| Lock(&Base, "operator")).transpose()?;
-    if Op.Action == PhoneAction::Screenshot {
-        // A crop is a one-shot read. Never cache it in the effect ledger.
-        let Frame = Guard.Read(&TransportId, &Component, &Command).await?;
-        if Frame == "Stale" {
-            return Err(Stale());
-        }
-        let Pixels = Frame["Pixels"].as_str().ok_or_else(Protected)?;
-        let Result = json!({"Applied":false,"Verified":true,"Pixels":Pixels});
-        ArmillaryProtocol::ValidateDocument("PhoneExecution", &Result).map_err(|_| Protected())?;
-        CheckStop(&Base)?;
-        Fresh(Request)?;
-        Resolve(State, Node, Request)?;
-        if !crate::DeviceStateLock(&Tracker.Links)
-            .get(&Request.Registration)
-            .is_some_and(|Entry| Entry.Id == Request.ConnectionId)
-        {
-            return Err(Stale());
-        }
-        return Ok(Reply(Ok(Answer(Call, Result))));
-    }
-    if let Some(Reply) = Ledger.Recorded(&Call.Id).map_err(|_| Deny())? {
-        return Ok(Reply);
-    }
-    let Pending = Pending::Begin(&Base, &Call.Id)?;
+    IssueOnce(
+        &Base,
+        Ledger,
+        Call,
+        || {
+            Recheck()?;
+            if !Held.Permit.Valid() || Until.is_some_and(|Deadline| Deadline <= Instant::now()) {
+                return Err(Stale());
+            }
+            Ok(())
+        },
+        Issue,
+    )
+    .await
+}
+
+async fn IssueOnce(
+    Base: &Path,
+    Ledger: &Ledger,
+    Call: &ToolCall,
+    Recheck: impl FnOnce() -> Outcome<()>,
+    Issue: Input::Issue<'_>,
+) -> Outcome<DeviceReply> {
+    CheckStop(Base)?;
+    let Pending = Pending::Begin(Base, &Call.Id)?;
     if let Entry::Known(Prior) = Ledger.Begin(&Call.Id).map_err(|_| Unknown())? {
         Pending.Finish()?;
         return Ok(*Prior);
     }
-    let Response = if !matches!(Base.with_extension("hold").try_exists(), Ok(false)) {
-        Reply(Err(Protected()))
-    } else {
-        let Result = if Transaction {
-            Business::Pause(&Base, Op, &Request.Registration, &TransportId, &Command).await
-        } else {
-            InvokeBridge(&TransportId, &Component, &Command)
-                .await
-                .and_then(|Reply| Guard.Inspect(Reply))
-        };
-        match Result {
-            Err(Error) if matches!(Error.Code.as_str(), "Phone.Verification" | "Phone.Loading") => {
-                Reply(Err(Error))
-            }
-            Ok(Value) if Value == "Done" => {
+    let Response = match Recheck() {
+        Err(Error) => Reply(Err(Error)),
+        Ok(()) if !matches!(Base.with_extension("hold").try_exists(), Ok(false)) => {
+            Reply(Err(Protected()))
+        }
+        Ok(()) => match Issue.await {
+            Input::Delivery::Verified => {
                 Reply(Ok(Answer(Call, json!({"Applied":true,"Verified":true}))))
             }
-            Ok(Value) if Value == "Stale" => Reply(Err(Stale())),
-            Ok(Value) if Value == "Protected" => Reply(Err(Protected())),
-            _ => return Err(Unknown()),
-        }
+            Input::Delivery::Stale => Reply(Err(Stale())),
+            Input::Delivery::Protected => Reply(Err(Protected())),
+            Input::Delivery::Loading => Reply(Err(Interrupt::Loading())),
+            Input::Delivery::Verification => Reply(Err(Interrupt::Verification())),
+            Input::Delivery::Unconfirmed => return Err(Unknown()),
+        },
     };
     Ledger.Finish(&Call.Id, &Response).map_err(|_| Unknown())?;
     Pending.Finish()?;

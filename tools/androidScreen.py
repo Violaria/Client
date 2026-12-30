@@ -91,6 +91,10 @@ async def verified(args):
     return entry, transport
 
 
+class VideoGap(ValueError):
+    """The decoder stopped without a fresh frame."""
+
+
 class Video:
     """One decoder per phone. Readers skip frames and never back up the decoder."""
 
@@ -115,7 +119,7 @@ class Video:
                 if self.latest and self.latest[0] >= start:
                     return self.latest[1]
                 await self.changed.wait()
-        raise ValueError()
+        raise VideoGap()
 
     def signal(self):
         self.changed.set()
@@ -128,31 +132,65 @@ class Video:
             if len(data) > 1024 * 1024:
                 raise ValueError()
             while (end := data.find(b'\xff\xd9')) >= 0:
-                frame = bytes(data[:end + 2])
-                del data[:end + 2]
+                frame = bytes(data[: end + 2])
+                del data[: end + 2]
                 if frame.startswith(b'\xff\xd8') and len(frame) <= 512 * 1024:
                     self.latest = time.monotonic(), frame
                     self.signal()
 
     async def run(self, binding):
         import websocket
+
         target = binding[0]['Configuration']['Target']
         url = 'ws://127.0.0.1:%d/?' % self.args.video_port + urlencode(
-            dict(action='proxy-adb', remote='tcp:8886', udid=target))
+            dict(action='proxy-adb', remote='tcp:8886', udid=target)
+        )
         ws = process = reader = None
         try:
-            ws = await asyncio.to_thread(websocket.create_connection, url, timeout=2,
-                                          http_no_proxy=['127.0.0.1'], redirect_limit=0)
+            ws = await asyncio.to_thread(
+                websocket.create_connection, url, timeout=2, http_no_proxy=['127.0.0.1'], redirect_limit=0
+            )
             await asyncio.to_thread(ws.recv)
             # scrcpy video parameters only. Input travels through the attested bridge.
-            await asyncio.to_thread(ws.send_binary, struct.pack(
-                '>Biibhhhhhhbbiii', 101, 3500000, 15, 1, 720, 1600, 0, 0, 0, 0, 0, -1, 0, 0, 0))
+            await asyncio.to_thread(
+                ws.send_binary,
+                struct.pack('>Biibhhhhhhbbiii', 101, 3500000, 15, 1, 720, 1600, 0, 0, 0, 0, 0, -1, 0, 0, 0),
+            )
             process = await asyncio.create_subprocess_exec(
-                'ffmpeg', '-nostdin', '-loglevel', 'error', '-threads', '1', '-flags', 'low_delay',
-                '-probesize', '32', '-analyzeduration', '0', '-f', 'h264', '-i', 'pipe:0', '-an',
-                '-fps_mode', 'passthrough', '-threads', '1', '-q:v', '6', '-vcodec', 'mjpeg',
-                '-flush_packets', '1', '-f', 'image2pipe', 'pipe:1',
-                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                'ffmpeg',
+                '-nostdin',
+                '-loglevel',
+                'error',
+                '-threads',
+                '1',
+                '-flags',
+                'low_delay',
+                '-probesize',
+                '32',
+                '-analyzeduration',
+                '0',
+                '-f',
+                'h264',
+                '-i',
+                'pipe:0',
+                '-an',
+                '-fps_mode',
+                'passthrough',
+                '-threads',
+                '1',
+                '-q:v',
+                '6',
+                '-vcodec',
+                'mjpeg',
+                '-flush_packets',
+                '1',
+                '-f',
+                'image2pipe',
+                'pipe:1',
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+            )
             reader = asyncio.create_task(self.decode(process.stdout))
             check = time.monotonic()
             while time.monotonic() < self.until and not reader.done():
@@ -182,7 +220,14 @@ class Video:
 
     async def frame(self):
         binding = await verified(self.args)
-        result = await self.next(binding)
+        # A static display may stop emitting H.264. Leave time for a
+        # verified one-shot read inside the Host's three-second budget.
+        try:
+            result = await asyncio.wait_for(self.next(binding), 0.85)
+        except (TimeoutError, VideoGap):
+            if binding != await verified(self.args):
+                return None
+            result = await capture(self.args.profile, self.args.registration)
         if binding == await verified(self.args):
             return result
 
@@ -209,16 +254,22 @@ def crop(frame, area):
         x, y, r, b = [area[k] for k in ('Left', 'Top', 'Right', 'Bottom')]
         if not (0 <= x < r <= 1000 and 0 <= y < b <= 1000):
             raise ValueError()
-        region = image.crop((image.width*x//1000, image.height*y//1000,
-                             image.width*r//1000, image.height*b//1000))
+        region = image.crop(
+            (image.width * x // 1000, image.height * y // 1000, image.width * r // 1000, image.height * b // 1000)
+        )
         output = io.BytesIO()
         region.save(output, 'JPEG', quality=85)
         if output.tell() > 512 * 1024:
             raise ValueError()
         sample = region.convert('L').resize((48, 96), Image.Resampling.BOX)
-        return json.dumps(dict(Frame=b64encode(output.getvalue()).decode(),
-                               Sample=b64encode(sample.tobytes()).decode(),
-                               Width=image.width, Height=image.height)).encode()
+        return json.dumps(
+            dict(
+                Frame=b64encode(output.getvalue()).decode(),
+                Sample=b64encode(sample.tobytes()).decode(),
+                Width=image.width,
+                Height=image.height,
+            )
+        ).encode()
 
 
 def prepare(path):
@@ -276,8 +327,7 @@ async def serve(args):
     async with await asyncio.start_unix_server(send, path=path, limit=1024) as server:
         if video:
             prepare(args.feed)
-            async with await asyncio.start_unix_server(
-                    lambda r, w: send(r, w, True), path=args.feed, limit=1024):
+            async with await asyncio.start_unix_server(lambda r, w: send(r, w, True), path=args.feed, limit=1024):
                 await server.serve_forever()
         else:
             await server.serve_forever()

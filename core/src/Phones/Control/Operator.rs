@@ -202,7 +202,11 @@ pub(super) async fn Dispatch(
             || Current.Configuration.Target != Binding.Configuration.Target
             || !crate::DeviceStateLock(&Tracker.Links)
                 .get(&Args.Registration)
-                .is_some_and(|Link| Link.Id == Args.ConnectionId && Link.Transport == Transport)
+                .is_some_and(|Link| {
+                    Link.Id == Args.ConnectionId
+                        && Link.Transport == Transport
+                        && Link.Trust.as_ref() == Some(&Binding.Trust())
+                })
         {
             return Err(Stale());
         }

@@ -2357,6 +2357,7 @@ recipeOverridden = 覆盖
 apiKey = API Key
 apiKeySet = 已设置
 apiKeyMissing = 未设置
+apiKeyNone = 无
 apiKeyEnter = 设置
 apiKeyChange = 更换
 apiKeyPrompt = 粘贴 API Key

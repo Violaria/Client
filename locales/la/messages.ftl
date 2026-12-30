@@ -2360,6 +2360,7 @@ recipeOverridden = Supersessum
 apiKey = Clavis API
 apiKeySet = Posita
 apiKeyMissing = Non posita
+apiKeyNone = Nulla
 apiKeyEnter = Pone
 apiKeyChange = Muta
 apiKeyPrompt = Clavem API insere

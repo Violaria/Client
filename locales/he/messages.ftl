@@ -2311,6 +2311,7 @@ recipeOverridden = מעוקב
 apiKey = מפתח API
 apiKeySet = הגדר
 apiKeyMissing = לא הוגדר
+apiKeyNone = אין
 apiKeyEnter = הגדר
 apiKeyChange = החלף
 apiKeyPrompt = הדבק את מפתח ה-API

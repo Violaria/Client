@@ -2311,6 +2311,7 @@ recipeOverridden = Sovrascritto
 apiKey = Chiave API
 apiKeySet = Imposta
 apiKeyMissing = Non impostata
+apiKeyNone = Nessuna
 apiKeyEnter = Imposta
 apiKeyChange = Sostituisci
 apiKeyPrompt = Incolla la chiave API

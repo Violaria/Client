@@ -345,17 +345,17 @@ mod Tests {
     #[test]
     fn PageButtonsRequireASeparateGrantAndMatchedActivity() {
         let mut Config: Controls=serde_json::from_value(json!({"Activity":"org.example.Main","Elements":[{"Id":"icon","Label":"Next","Role":"Button","Caption":"Next","Activity":"org.example.List","ParentId":"row"}],"Readouts":[{"Activity":"org.example.List","Anchors":["List"],"Fields":[{"Name":"Title","Pattern":"[A-Z]+"}]}]})).unwrap();
-        let app = |Actions: Value| {
+        let App = |Actions: Value| {
             serde_json::from_value(json!({"Package":"org.example","Actions":Actions})).unwrap()
         };
-        let allowed = app(json!(["Observe", "Tap"]));
-        Config.Check(&allowed).unwrap();
+        let Allowed = App(json!(["Observe", "Tap"]));
+        Config.Check(&Allowed).unwrap();
         for Actions in [
             json!(["Observe"]),
             json!(["Tap"]),
             json!(["Observe", "Tap", "Input"]),
         ] {
-            assert!(Config.Check(&app(Actions)).is_err());
+            assert!(Config.Check(&App(Actions)).is_err());
         }
         let mut Tap = json!({"Action":"Tap","Target":0});
         Config.Prepare("org.example", &mut Tap).unwrap();
@@ -366,9 +366,9 @@ mod Tests {
                 .is_err()
         );
         Config.Elements[0].Activity = Some("org.example.Unknown".into());
-        assert!(Config.Check(&allowed).is_err());
+        assert!(Config.Check(&Allowed).is_err());
         Config.Elements[0].Activity = None;
-        assert!(Config.Check(&allowed).is_err());
+        assert!(Config.Check(&Allowed).is_err());
     }
     #[test]
     fn PublicAliasesAndPresetInputsComeOnlyFromLocalPolicy() {

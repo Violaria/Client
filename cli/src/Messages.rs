@@ -2205,6 +2205,7 @@ Messages! {
     ApiKey => "apiKey",
     ApiKeySet => "apiKeySet",
     ApiKeyMissing => "apiKeyMissing",
+    ApiKeyNone => "apiKeyNone",
     ApiKeyEnter => "apiKeyEnter",
     ApiKeyChange => "apiKeyChange",
     ApiKeyPrompt => "apiKeyPrompt",

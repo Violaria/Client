@@ -14,10 +14,17 @@ export function LiveScreen({ api, id, revision, t }: { api: Api; id: string; rev
       setFrame(undefined);
       setFailed(false);
       if (document.hidden) return;
-      stop = watchScreen(api, id, revision, setFrame, () => {
-        setFrame(undefined);
-        setFailed(true);
-      });
+      stop = watchScreen(
+        api,
+        id,
+        revision,
+        setFrame,
+        () => {
+          setFrame(undefined);
+          setFailed(true);
+        },
+        () => setFrame(undefined),
+      );
     }
     resume();
     document.addEventListener('visibilitychange', resume);

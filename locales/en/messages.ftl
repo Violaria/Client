@@ -2360,6 +2360,7 @@ recipeOverridden = Overridden
 apiKey = API key
 apiKeySet = Set
 apiKeyMissing = Not set
+apiKeyNone = None
 apiKeyEnter = Set
 apiKeyChange = Replace
 apiKeyPrompt = Paste the API key

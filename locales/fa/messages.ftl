@@ -2311,6 +2311,7 @@ recipeOverridden = سرنگونی‌شده
 apiKey = کلید API
 apiKeySet = تنظیم
 apiKeyMissing = تنظیم نشده
+apiKeyNone = ندارد
 apiKeyEnter = تنظیم
 apiKeyChange = جایگزینی
 apiKeyPrompt = کلید API را جای‌گذاری کنید

@@ -170,14 +170,51 @@ export async function readScreen(api: Api, PhoneId: string, revision: number, si
   return 'data:image/jpeg;base64,' + frame.Jpeg;
 }
 
-// Keep at most two frames in flight. A slow earlier reply must not rewind
-// the picture and any failure must discard both outstanding requests.
 export function watchScreen(
   api: Api,
   phoneId: string,
   revision: number,
   show: (url: string) => void,
   fail: () => void,
+  clear: () => void = () => {},
+) {
+  let attempts = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stop: () => void;
+  function connect() {
+    stop = pollScreen(
+      api,
+      phoneId,
+      revision,
+      (frame) => {
+        attempts = 0;
+        show(frame);
+      },
+      (error) => {
+        if (error instanceof Failure && ['Phone.Offline', 'Connection.Failed'].includes(error.code) && attempts < 3) {
+          clear();
+          timer = setTimeout(connect, 250 * 2 ** attempts++);
+        } else {
+          fail();
+        }
+      },
+    );
+  }
+  connect();
+  return () => {
+    clearTimeout(timer);
+    stop();
+  };
+}
+
+// Keep at most two frames in flight. A slow earlier reply must not rewind
+// the picture and any failure must discard both outstanding requests.
+function pollScreen(
+  api: Api,
+  phoneId: string,
+  revision: number,
+  show: (url: string) => void,
+  fail: (error: unknown) => void,
 ) {
   const pending = new AbortController();
   const { signal } = pending;
@@ -208,10 +245,10 @@ export function watchScreen(
         shown = sequence;
         show(frame);
       }
-    } catch {
+    } catch (error) {
       if (signal.aborted) return;
       stop();
-      fail();
+      fail(error);
     } finally {
       outstanding--;
       schedule();
