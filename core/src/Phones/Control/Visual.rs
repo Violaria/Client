@@ -74,7 +74,7 @@ async fn Observe(
     };
     let mut Query = json!({"Action":"Observe","Package":Op.Package,"Visual":Display.Areas,"LabelDigest":Fingerprint});
     Guard.Prepare(&mut Query);
-    let Before = Guard.Read(Transport, Component, &Query).await?;
+    let Before = Guard.Place(Transport, Component, &Query).await?;
     let Revision = Before["Revision"]
         .as_str()
         .filter(|R| R.len() == 64 && R.bytes().all(|C| C.is_ascii_hexdigit()))

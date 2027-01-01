@@ -95,7 +95,7 @@ public final class Bridge extends Instrumentation {
             }
             Stage="Page";
             if (Request.has("Prompts")) Guard=new Interruption(UI,Package,Request.getJSONObject("Prompts"));
-            Result=Guard==null?Execute():Guard.Execute(this);
+            Result=Guard==null?Execute():Guard.Execute(this,Request.getString("Action").equals("Observe"));
         } catch (Interruption.Stop Signal) {
             Result=Issued?"VerificationUnknown":Signal.Status;
         } catch (Exception Error) {

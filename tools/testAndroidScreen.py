@@ -23,6 +23,27 @@ class Display(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             screen.crop(data.getvalue(), dict(area, Excluded=[[400, 0, 300, 1000]]))
 
+    async def test_identity_uses_the_fixed_node_query_on_the_selected_transport(self):
+        identity = 'a1' * 8
+        entry = dict(Configuration=dict(Target='phone'), Identity=screen.hashlib.sha256(identity.encode()).hexdigest())
+        listing = b'List of devices attached\nphone device usb:1 transport_id:7\n'
+        for reply, valid in [
+            (f'\n{identity}\nboot\n', True),
+            (f'\n{"b2" * 8}\nboot\n', False),
+            (f'{identity}\n', False),
+            ('\n\nboot\n', False),
+        ]:
+            with (
+                patch.object(screen, 'lookup', return_value=entry),
+                patch.object(screen, 'adb', AsyncMock(side_effect=[listing, reply.encode()])) as adb,
+            ):
+                if valid:
+                    self.assertEqual(await screen.verified(Mock()), (entry, '7'))
+                else:
+                    with self.assertRaises(ValueError):
+                        await screen.verified(Mock())
+                adb.assert_awaited_with('-t', '7', 'shell', screen.identify)
+
     def test_calibration_requires_current_surface_and_single_marker(self):
         from PIL import ImageDraw
 
@@ -201,8 +222,8 @@ class Display(unittest.IsolatedAsyncioTestCase):
             proc.stdout.readline.return_value = proc.stdin.write.call_args.args[0].strip() + b' ' + identity + b'\n'
             self.assertFalse(await proof.check(args))  # replay
             identity = b'aaaaaaaaaaaaaaaa'
-            proc.stdout.readline.side_effect = (
-                lambda: proc.stdin.write.call_args.args[0].strip() + b' ' + identity + b'\n'
+            proc.stdout.readline.side_effect = lambda: (
+                proc.stdin.write.call_args.args[0].strip() + b' ' + identity + b'\n'
             )
             self.assertFalse(await proof.check(args))  # other phone
             identity = b'0123456789abcdef'

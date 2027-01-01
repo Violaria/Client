@@ -99,6 +99,24 @@ impl Guard<'_> {
             })
     }
 
+    /// The first of two identical page reads only places the crop. Searching the
+    /// page for every prompt takes as long as the read itself, and the second
+    /// read still does so before a frame leaves the node. A refusal is read again
+    /// in full, so a verification page pauses the phone as before.
+    pub async fn Place(&self, Transport: &str, Component: &str, Query: &Value) -> Outcome<Value> {
+        let mut Plain = Query.clone();
+        let Searches = Plain
+            .as_object_mut()
+            .and_then(|Fields| Fields.remove("Prompts"))
+            .is_some();
+        match self.Read(Transport, Component, &Plain).await {
+            Err(Error) if Searches && Error.Code == "Phone.Protected" => {
+                self.Read(Transport, Component, Query).await
+            }
+            Result => Result,
+        }
+    }
+
     pub async fn Invoke(
         &self,
         Transport: &str,
@@ -223,5 +241,67 @@ mod Tests {
         }
         Own.Finish().unwrap();
         assert!(!Guard.InFlight());
+    }
+
+    // The stub logs each request and answers by the prompts it carries.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn PlacingACropSkipsPromptsUnlessThePageIsRefused() {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        use std::os::unix::fs::PermissionsExt;
+        const Marker: &str = "ARMILLARY_TEST_PROMPT_SEARCH";
+        const Name: &str =
+            "Phones::Control::Interrupt::Tests::PlacingACropSkipsPromptsUnlessThePageIsRefused";
+        if std::env::var_os(Marker).is_none() {
+            let Home = tempfile::tempdir().unwrap();
+            let Script = Home.path().join("adb");
+            let Key = hex::encode("Prompts");
+            std::fs::write(&Script, format!("#!/bin/sh\nhere=${{0%/*}}\ncase \"$*\" in\n*{Key}*) kind=full ;;\n*) kind=plain ;;\nesac\necho $kind >> $here/log\nread -r line < $here/$kind\necho \"INSTRUMENTATION_RESULT: Reply=$line\"\necho 'INSTRUMENTATION_CODE: -1'\n")).unwrap();
+            std::fs::set_permissions(Script, std::fs::Permissions::from_mode(0o700)).unwrap();
+            let Exit = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", Name])
+                .env(Marker, "1")
+                .env("PATH", Home.path())
+                .output()
+                .unwrap();
+            assert!(
+                Exit.status.success() && String::from_utf8_lossy(&Exit.stdout).contains("1 passed"),
+                "{}",
+                String::from_utf8_lossy(&Exit.stdout)
+            );
+            return;
+        }
+        let Home = PathBuf::from(std::env::var_os("PATH").unwrap());
+        let Base = Paths(&Home, "device");
+        let Guard = Guard {
+            Channel: Default::default(),
+            CallId: "",
+            Base: &Base,
+            Registration: "reg",
+            Policy: None,
+        };
+        let Answer = |Kind: &str, Reply: Value| {
+            std::fs::write(Home.join(Kind), STANDARD.encode(Reply.to_string()) + "\n").unwrap();
+        };
+        let Calls = || {
+            let Log = std::fs::read_to_string(Home.join("log")).unwrap();
+            std::fs::remove_file(Home.join("log")).unwrap();
+            Log.lines().map(str::to_owned).collect::<Vec<_>>()
+        };
+        let Query = json!({"Action":"Observe","Prompts":{"Verification":["Verify"]}});
+        Answer("plain", json!({"Revision":"a"}));
+        Answer("full", json!("Verification"));
+        let Placed = Guard.Place("1", "bridge", &Query).await.unwrap();
+        assert_eq!(Placed["Revision"], "a");
+        assert_eq!(Calls(), ["plain"]);
+        assert!(CheckStop(&Base).is_ok());
+        Answer("plain", json!("Blocked.Tree"));
+        let Error = Guard.Place("1", "bridge", &Query).await.unwrap_err();
+        assert_eq!(Error.Code, "Phone.Verification");
+        assert_eq!(Calls(), ["plain", "full"]);
+        assert!(CheckStop(&Base).is_err());
+        let Plain = json!({"Action":"Observe"});
+        assert!(Guard.Place("1", "bridge", &Plain).await.is_err());
+        assert_eq!(Calls(), ["plain"]);
     }
 }

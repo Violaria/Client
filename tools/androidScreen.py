@@ -21,6 +21,7 @@ from PIL import Image, ImageChops
 snapshot_interval = 0.1
 video_interval = 0.05
 max_parallel = 2
+identify = 'getprop ro.kernel.qemu; settings get secure android_id; cat /proc/sys/kernel/random/boot_id'
 
 
 async def adb(*args, limit=64 * 1024):
@@ -87,7 +88,8 @@ async def verified(args):
     rows = [line.split() for line in (await adb('devices', '-l')).decode().splitlines()]
     (row,) = [fields for fields in rows if fields[:2] == [target, 'device']]
     (transport,) = [field[13:] for field in row if re.fullmatch(r'transport_id:[0-9]+', field)]
-    identity = (await adb('-t', transport, 'exec-out', 'settings get secure android_id')).strip()
+    # The fixed query of the device node. A local helper may answer it from an open shell.
+    _, identity, _ = (await adb('-t', transport, 'shell', identify)).splitlines()
     if not re.fullmatch(b'[0-9a-fA-F]{16}', identity) or hashlib.sha256(identity).hexdigest() != entry['Identity']:
         raise ValueError()
     return entry, transport

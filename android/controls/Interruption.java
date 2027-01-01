@@ -53,27 +53,32 @@ final class Interruption {
         return false;
     }
 
-    void Check(boolean CheckLoading) throws Exception {
+    // Reports whether the application was in front and its page was searched.
+    boolean Check(boolean CheckLoading) throws Exception {
         AccessibilityNodeInfo Root=UI.getRootInActiveWindow();
-        if (Root==null || !Package.contentEquals(Root.getPackageName())) return;
+        if (Root==null || !Package.contentEquals(Root.getPackageName())) return false;
         CheckField(UI.findFocus(AccessibilityNodeInfo.FOCUS_INPUT));
         if (Match(Root,Verification)) throw new Stop("Verification");
         if (CheckLoading && Match(Root,Loading)) throw new Stop("Loading");
+        return true;
     }
 
-    Object Execute(Bridge Bridge) throws Exception {
-        Check(true);
+    Object Execute(Bridge Bridge, boolean Reading) throws Exception {
+        // A search visits the whole page once for each prompt. A read issues no
+        // input, so the search after it decides whether the result may leave. That
+        // search must still find the application the result describes.
+        if (!Reading) Check(true);
         Object Result;
         try {
             Result=Bridge.Execute();
         } catch (Stop Signal) {
             throw Signal;
         } catch (Exception Error) {
-            Check(false);
+            Check(Reading);
             throw Error;
         }
         try {
-            Check(!Bridge.Issued);
+            if (!Check(!Bridge.Issued) && Reading) throw new SecurityException();
         } catch (Stop Signal) {
             if (Bridge.Issued && "Done".equals(Result) && "Verification".equals(Signal.Status))
                 return "VerificationAfter";
