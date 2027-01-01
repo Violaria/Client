@@ -22,7 +22,6 @@ export const phoneActions = {
   Tap: 'phoneTap',
   Swipe: 'phoneSwipe',
   Key: 'phoneKey',
-  Screenshot: 'phoneScreenshot',
   Input: 'phoneInput',
   OpenChat: 'phoneOpenChat',
   SendMessage: 'phoneSendMessage',

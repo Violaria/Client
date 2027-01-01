@@ -13,6 +13,21 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// The IANA zone this client reports with an input: an IANA name in `TZ`, else
+/// the zone the system is set to.
+pub fn ClientTimeZone() -> Option<String> {
+    let Named = std::env::var("TZ").ok().and_then(|Value| {
+        let Value = Value.trim_start_matches(':');
+        let Name = Value
+            .rsplit_once("zoneinfo/")
+            .map_or(Value, |(_, Name)| Name);
+        (Name.contains('/') || Name == "UTC").then(|| Name.to_owned())
+    });
+    Named
+        .or_else(|| iana_time_zone::get_timezone().ok())
+        .filter(|Name| (1..=64).contains(&Name.len()))
+}
+
 pub fn BashScript(Input: &str) -> Option<&str> {
     Input
         .trim_start()
@@ -52,6 +67,7 @@ pub fn RunRequest(
             }
         };
         return Ok(RunRequest {
+            TimeZone: ClientTimeZone(),
             CompactionWindow: None,
             Controls: None,
             Input: "/compact".into(),
@@ -103,6 +119,7 @@ pub fn RunRequest(
         })
         .transpose()?;
     Ok(RunRequest {
+        TimeZone: ClientTimeZone(),
         CompactionWindow: None,
         // A retry keeps the control values of the Run it replaces.
         Controls: Prior

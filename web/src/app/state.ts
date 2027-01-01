@@ -1,5 +1,5 @@
 import { randomId } from '../id.ts';
-import { inputDraft, sameSkill } from '../features/conversation/skills.ts';
+import { clientTimeZone, inputDraft, sameSkill } from '../features/conversation/skills.ts';
 import { Failure, validate } from '../protocol.ts';
 import type { RunRequest, RunView, SessionInputRequest, SessionCronRequest } from '@armillary/protocol';
 export interface CronPending {
@@ -257,6 +257,7 @@ export class Submissions {
         throw new Failure('Submission.Pending', 'Retry the original submission before sending edited input');
       if (!pending) {
         if (!body) throw new Failure('Submission.Empty', 'No uncertain submission');
+        body = { ...body, ...clientTimeZone() };
         validate('RunRequest', body);
         pending = {
           schemaVersion: 1,

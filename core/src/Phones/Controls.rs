@@ -46,16 +46,38 @@ impl Prompts {
 #[serde(deny_unknown_fields)]
 pub(super) struct Display {
     pub(super) Socket: PathBuf,
+    #[serde(default = "FullScreen")]
     pub(super) Areas: Vec<Area>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Area {
+    #[serde(default)]
     Activity: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) Excluded: Vec<[u16; 4]>,
     Left: u16,
     Top: u16,
     Right: u16,
     Bottom: u16,
+}
+fn FullScreen() -> Vec<Area> {
+    vec![Area {
+        Activity: String::new(),
+        Left: 0,
+        Top: 0,
+        Right: 1000,
+        Bottom: 1000,
+        Excluded: vec![],
+    }]
+}
+impl Area {
+    pub(super) fn Size(&self, Width: u64, Height: u64) -> (u64, u64) {
+        (
+            Width * u64::from(self.Right) / 1000 - Width * u64::from(self.Left) / 1000,
+            Height * u64::from(self.Bottom) / 1000 - Height * u64::from(self.Top) / 1000,
+        )
+    }
 }
 impl Display {
     fn Valid(&self) -> bool {
@@ -64,7 +86,11 @@ impl Display {
             && (1..=16).contains(&self.Areas.len())
             && self.Areas.iter().all(|A| {
                 Seen.insert(&A.Activity)
-                    && !A.Activity.is_empty()
+                    && (!A.Activity.is_empty() || self.Areas.len() == 1)
+                    && A.Excluded.len() <= 32
+                    && A.Excluded
+                        .iter()
+                        .all(|&[L, T, R, B]| L < R && T < B && R <= 1000 && B <= 1000)
                     && A.Activity.len() <= 192
                     && A.Activity
                         .bytes()
@@ -88,8 +114,6 @@ struct Element {
     Activity: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     ParentId: Option<String>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    Capture: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -203,10 +227,6 @@ impl Controls {
             || (!Visual
                 && App.Actions.contains(&ArmillaryProtocol::PhoneAction::Input)
                 && (self.Inputs.is_empty() || !self.Elements.iter().any(|E| E.Role == "Field")))
-            || (App
-                .Actions
-                .contains(&ArmillaryProtocol::PhoneAction::Screenshot)
-                && !self.Elements.iter().any(|E| E.Capture))
         {
             return Err(Invalid());
         }
@@ -230,9 +250,7 @@ impl Controls {
                 || E.Caption.as_ref().is_some_and(|C| !Printable(C))
                 || (E.Role == "Button" && E.Caption.is_none())
                 || E.Activity.as_ref().is_some_and(|A| {
-                    E.Role != "Button"
-                        || E.Capture
-                        || !self.Readouts.iter().any(|P| &P.Activity == A)
+                    E.Role != "Button" || !self.Readouts.iter().any(|P| &P.Activity == A)
                 })
                 || E.ParentId.as_ref().is_some_and(|Id| {
                     E.Activity.is_none()
@@ -241,7 +259,6 @@ impl Controls {
                         || !Id.bytes().all(|B| B.is_ascii_alphanumeric() || B == b'_')
                 })
                 || (self.HasPageButtons() && E.Role == "Button" && E.Activity.is_none())
-                || (E.Capture && E.Role != "Button")
             {
                 return Err(Invalid());
             }
@@ -394,5 +411,25 @@ mod Tests {
         );
         Config.Elements.push(Config.Elements[0].clone());
         assert!(Config.Check(&App).is_err());
+    }
+}
+
+#[cfg(test)]
+mod DisplayTests {
+    use super::*;
+    #[test]
+    fn DefaultViewportAndExclusionsAreBounded() {
+        let Path = std::env::temp_dir().join("sample.sock");
+        let Base: Display = serde_json::from_value(serde_json::json!({"Socket":Path})).unwrap();
+        assert!(Base.Valid());
+        assert_eq!(Base.Areas[0].Size(216, 321), (216, 321));
+        let mut A = Base.clone();
+        A.Areas[0].Excluded = vec![[100, 200, 300, 400]];
+        assert!(A.Valid());
+        A.Areas[0].Excluded[0][2] = 1001;
+        assert!(!A.Valid());
+        let mut Ambiguous = Base.clone();
+        Ambiguous.Areas.extend(Base.Areas);
+        assert!(!Ambiguous.Valid());
     }
 }

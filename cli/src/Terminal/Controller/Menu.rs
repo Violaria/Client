@@ -38,6 +38,7 @@ impl App {
 
     pub(super) fn OpenCreation(&mut self) {
         self.FirstMessage = None;
+        self.CreationFromJump = matches!(self.Dialog, Dialog::Sessions);
         self.Dialog = Dialog::NewRecipe;
         self.Selected = 0;
         self.CreationRecipes.clear();

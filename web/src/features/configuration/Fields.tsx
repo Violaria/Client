@@ -221,6 +221,7 @@ const gatewayLabels = {
   Source: 'gatewayRateSource',
   PeriodSeconds: 'gatewayFieldPeriodSeconds',
   PeriodAnchorUnixMs: 'gatewayFieldPeriodAnchorUnixMs',
+  PhoneLocator: 'recipePhoneLocator',
   TimeZone: 'gatewayFieldTimeZone',
   Scope: 'gatewayFieldScope',
   Consumer: 'gatewayFieldConsumer',
@@ -240,6 +241,7 @@ function freeAlias(id: string, taken: Data) {
 }
 const recipeLabels = {
   Agents: 'agents',
+  TimeZone: 'gatewayFieldTimeZone',
   Reflection: 'recipeFieldReflection',
   Recipe: 'recipeFieldReflectionRecipe',
   Signals: 'recipeFieldSignals',
@@ -350,6 +352,12 @@ export function fieldLabel(key: string, t: Translate, kind?: Kind | 'gateway'): 
   return Object.hasOwn(labels, key) ? t(labels[key as keyof typeof labels]) : key;
 }
 /** A field name for display: a key without an interface name is an upstream parameter name, set in monospace. */
+/** The IANA zones this browser knows, UTC first. */
+function timeZones(): string[] {
+  const zones = Intl.supportedValuesOf('timeZone');
+  return zones.includes('UTC') ? zones : ['UTC', ...zones];
+}
+const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 function labelOf(key: string, t: Translate, kind?: Kind | 'gateway'): ReactNode {
   const name = fieldLabel(key, t, kind);
   return name === key && key ? <code className="field-key">{key}</code> : name;
@@ -722,12 +730,14 @@ function ShapeFields({
                   onClick={() =>
                     context.set(
                       [...path, key],
-                      initial(
-                        (Object.hasOwn(properties, key)
-                          ? properties[key]
-                          : (descriptor.additionalProperties ?? {})) as Schema,
-                        root,
-                      ),
+                      key === 'TimeZone'
+                        ? browserTimeZone()
+                        : initial(
+                            (Object.hasOwn(properties, key)
+                              ? properties[key]
+                              : (descriptor.additionalProperties ?? {})) as Schema,
+                            root,
+                          ),
                     )
                   }
                 >
@@ -902,6 +912,22 @@ function ShapeFields({
           {recipes.map((recipe) => (
             <option key={recipe} value={recipe}>
               {recipe}
+            </option>
+          ))}
+        </Select>
+      </label>
+    );
+  }
+  if (type === 'string' && typeof value === 'string' && path.at(-1) === 'TimeZone') {
+    const zones = timeZones();
+    return (
+      <label className="config-field" data-field={path.join('/')}>
+        {label}
+        <Select value={value} aria-invalid={invalid} onChange={(event) => context.set(path, event.target.value)}>
+          {!zones.includes(value) && <option value={value}>{value}</option>}
+          {zones.map((zone) => (
+            <option key={zone} value={zone}>
+              {zone}
             </option>
           ))}
         </Select>

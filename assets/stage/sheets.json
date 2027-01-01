@@ -7,20 +7,6 @@
     "detailed": false
   },
   {
-    "name": "StargazerDrawing",
-    "files": [
-      "stargazer.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "WizardDrawing",
-    "files": [
-      "wizard.png"
-    ],
-    "detailed": false
-  },
-  {
     "name": "OwlDrawing",
     "doc": "The tree with the owl in its crown, its eyes open and shut.",
     "files": [
@@ -36,41 +22,10 @@
     "detailed": false
   },
   {
-    "name": "RabbitDrawing",
-    "doc": "The rabbit facing right: sitting, sitting with an ear folded, and in a leap.",
-    "files": [
-      "rabbit.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "RabbitTwitchingDrawing",
-    "files": [
-      "rabbitTwitching.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "RabbitLeapingDrawing",
-    "files": [
-      "rabbitLeaping.png"
-    ],
-    "detailed": false
-  },
-  {
     "name": "UfoDrawing",
     "files": [
       "ufo.png"
     ],
-    "detailed": false
-  },
-  {
-    "name": "DragonFrames",
-    "doc": "The dragon flying to the right, its wing through a stroke: raised, lowered and raised again.",
-    "files": [
-      "dragon.png"
-    ],
-    "frames": 6,
     "detailed": false
   },
   {
@@ -88,66 +43,9 @@
     "detailed": false
   },
   {
-    "name": "SleighStretchedDrawing",
-    "doc": "Santa Claus in a sleigh drawn to the right by two reindeer, their legs stretched and gathered.",
-    "files": [
-      "sleighStretched.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "SleighGatheredDrawing",
-    "files": [
-      "sleighGathered.png"
-    ],
-    "detailed": false
-  },
-  {
     "name": "PumpkinLanternDrawing",
     "files": [
       "pumpkinLantern.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "BlackCatDrawing",
-    "files": [
-      "blackCat.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "BatsDrawing",
-    "files": [
-      "bats.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "GhostDrawing",
-    "files": [
-      "ghost.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "SkeletonDrawing",
-    "files": [
-      "skeleton.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "VampireDrawing",
-    "files": [
-      "vampire.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "WitchDrawing",
-    "files": [
-      "witch.png"
     ],
     "detailed": false
   },
@@ -157,15 +55,6 @@
       "lighthouse.png"
     ],
     "detailed": false
-  },
-  {
-    "name": "WindmillFrames",
-    "files": [
-      "windmill.png"
-    ],
-    "detailed": false,
-    "frames": 4,
-    "doc": "The windmill, its sails in the four places of a quarter turn."
   },
   {
     "name": "WhaleFrames",
@@ -180,69 +69,6 @@
     "name": "HotAirBalloonDrawing",
     "files": [
       "hotAirBalloon.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "MeteorShowerDrawing",
-    "files": [
-      "meteorShower.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "CatDrawing",
-    "files": [
-      "cat.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "DogDrawing",
-    "files": [
-      "dog.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "FireworksSmallDrawing",
-    "files": [
-      "fireworksSmall.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "FireworksDrawing",
-    "files": [
-      "fireworks.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "EasterRabbitDrawing",
-    "files": [
-      "easterRabbit.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "EasterRabbitTwitchingDrawing",
-    "files": [
-      "easterRabbitTwitching.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "EasterRabbitLeapingDrawing",
-    "files": [
-      "easterRabbitLeaping.png"
-    ],
-    "detailed": false
-  },
-  {
-    "name": "ClownDrawing",
-    "files": [
-      "clown.png"
     ],
     "detailed": false
   },

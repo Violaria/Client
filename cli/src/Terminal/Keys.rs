@@ -191,7 +191,7 @@ impl Keys {
             .collect::<Vec<_>>()
             .join(" · ")
     }
-    fn Primary(&self, Action: Action) -> Option<&str> {
+    pub(super) fn Primary(&self, Action: Action) -> Option<&str> {
         self.Entries
             .iter()
             .find(|Entry| Entry.3 == Action)

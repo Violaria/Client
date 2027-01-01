@@ -6,6 +6,11 @@
             <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
     </queries>
-    <application android:allowBackup="false" android:label="Armillary Controls"/>
+    <application android:allowBackup="false" android:label="Armillary Controls">
+        <activity android:name=".Calibration" android:exported="false" android:excludeFromRecents="true"
+            android:taskAffinity="org.armillary.controls.calibration" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"/>
+        <activity android:name=".Paste" android:exported="false" android:excludeFromRecents="true"
+            android:taskAffinity="org.armillary.controls.clip" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+    </application>
     <instrumentation android:name=".Bridge" android:targetPackage="org.armillary.controls"/>
 </manifest>

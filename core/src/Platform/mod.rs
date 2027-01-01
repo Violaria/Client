@@ -16,6 +16,8 @@ pub mod DeviceShells;
 pub mod Machine;
 pub(crate) mod Paths;
 pub mod Profile;
+#[cfg(any(target_os = "linux", windows))]
+pub(crate) mod Video;
 
 /// New state files are private from the first write. Windows inherits the profile ACL.
 pub fn PrivateFile() -> fs::OpenOptions {

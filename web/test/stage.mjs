@@ -1,21 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import {
-  HOURS,
-  cast,
-  chances,
-  sameDraft,
-  switched,
-  toned,
-  unknownNames,
-  witchChances,
-} from '../src/features/stage/cast.ts';
+import { HOURS, cast, chances, sameDraft, switched, toned, unknownNames } from '../src/features/stage/cast.ts';
 import { publish, settings } from '../src/features/stage/client.ts';
 import { translator } from '../src/l10n.ts';
 import { Failure, validate } from '../src/protocol.ts';
 
-const stored = { Version: 3, Without: ['Dragon'], MaxObjects: 2, EmptyPercent: 33 };
+const stored = { Version: 3, Without: ['Ufo'], MaxObjects: 2, EmptyPercent: 33 };
 
 test('the page reckons the chances of every figure as the client does, for each sample of figures kept away', () => {
   assert.ok(cast.Samples.length >= 4);
@@ -30,13 +21,12 @@ test('the page reckons the chances of every figure as the client does, for each 
         );
       });
     }
-    assert.deepEqual(witchChances(cast, away), sample.Witch);
   }
-  const dragon = cast.Figures.find((figure) => figure.Name === 'Dragon');
+  const ufo = cast.Figures.find((figure) => figure.Name === 'Ufo');
   const whale = cast.Figures.find((figure) => figure.Name === 'Whale');
-  assert.deepEqual(chances(cast, dragon, new Set(['Dragon'])), [0, 0, 0]);
+  assert.deepEqual(chances(cast, ufo, new Set(['Ufo'])), [0, 0, 0]);
   // The wonders that stay share the chance of the one kept away.
-  assert.ok(chances(cast, whale, new Set(['Dragon']))[2] > chances(cast, whale, new Set())[2]);
+  assert.ok(chances(cast, whale, new Set(['Ufo']))[2] > chances(cast, whale, new Set())[2]);
 });
 
 test('every figure of the cast has drawings in known tones and words in three languages', () => {
@@ -82,12 +72,12 @@ test('a light keeps its colour and another tone is dimmer before the night than 
   assert.equal(toned(cast, '.', cast.Skies.Night), null);
 });
 
-test('a switch keeps the names in the order of the cast and the names this cast does not have', () => {
-  const without = switched(cast, ['Phoenix', 'Whale'], 'Tree', false);
+test('a switch keeps the names in the order of the cast and the names this cast does not know, and drops retired ones', () => {
+  const without = switched(cast, ['Phoenix', 'Whale', 'Dragon'], 'Tree', false);
   assert.deepEqual(without, ['Tree', 'Whale', 'Phoenix']);
   assert.deepEqual(switched(cast, without, 'Whale', true), ['Tree', 'Phoenix']);
-  assert.deepEqual(unknownNames(cast, without), ['Phoenix']);
-  assert.ok(sameDraft(stored, { ...stored, Without: ['Dragon'] }));
+  assert.deepEqual(unknownNames(cast, [...without, 'Dragon']), ['Phoenix']);
+  assert.ok(sameDraft(stored, { ...stored, Without: ['Ufo'] }));
   assert.ok(!sameDraft(stored, { ...stored, EmptyPercent: 34 }));
   assert.ok(!sameDraft(stored, { ...stored, Without: [] }));
 });

@@ -98,6 +98,8 @@ export function VoiceBar({
   close: () => void;
 }) {
   const [choice, setChoice] = useState(remembered);
+  // Screen access is intentionally absent from remembered voice preferences.
+  const [sharing, setSharing] = useState<VoiceSettings['ScreenSpeed']>();
   const [bindings, setBindings] = useState<Data[] | null>(null);
   const [state, setState] = useState<State>('idle');
   const [speaking, setSpeaking] = useState(false);
@@ -105,6 +107,9 @@ export function VoiceBar({
   const [turns, setTurns] = useState<Turn[]>([]);
   const connection = useRef<VoiceConnection | null>(null);
 
+  useEffect(() => {
+    setSharing(undefined);
+  }, [api, session, choice.Mode, choice.Realtime]);
   useEffect(() => {
     const controller = new AbortController();
     void listed(api, 'CapabilityBindings', controller.signal)
@@ -134,11 +139,13 @@ export function VoiceBar({
     if (!ready) return;
     setTurns([]);
     setState('connecting');
-    connection.current = new VoiceConnection(session, ready, {
+    const startSettings = sharing && ready.Mode === 'Provider' ? { ...ready, ScreenSpeed: sharing } : ready;
+    connection.current = new VoiceConnection(session, startSettings, {
       frame,
       playing: setPlaying,
       closed: (failure) => {
         connection.current = null;
+        setSharing(undefined);
         setState('idle');
         setSpeaking(false);
         if (failure) report(failure);
@@ -194,6 +201,7 @@ export function VoiceBar({
         <Icon name={live ? 'stop' : 'mic'} />
       </button>
       <div className="voice-captions" aria-live="polite">
+        {live && sharing && <span className="voice-status">{t('voiceShareRequested')}</span>}
         {live && turns.length === 0 && <span className="voice-status">{status}</span>}
         {!live && !ready && bindings && <span className="voice-status">{t('voiceIncomplete')}</span>}
         {turns.map((turn) => (
@@ -246,6 +254,27 @@ export function VoiceBar({
             ) : (
               <>
                 {picker('Realtime', t('voiceRealtime'))}
+                <label className="voice-field">
+                  <span>{t('voiceShareScreen')}</span>
+                  <Select
+                    value={sharing ?? ''}
+                    aria-label={t('voiceShareScreen')}
+                    onChange={(event) =>
+                      setSharing(
+                        event.target.value === 'Fastest'
+                          ? 'Fastest'
+                          : event.target.value === 'Default'
+                            ? 'Default'
+                            : undefined,
+                      )
+                    }
+                  >
+                    <option value="">{t('settingsIdleOff')}</option>
+                    <option value="Default">{t('settingsControlDefault')}</option>
+                    <option value="Fastest">{t('voiceFastest')}</option>
+                  </Select>
+                  {sharing && <span>{t('voiceShareScope')}</span>}
+                </label>
                 <label className="voice-field">
                   <span>{t('voiceName')}</span>
                   <input

@@ -53,9 +53,7 @@ fn TheDrawingsAreWholeAndStandingOnesHaveWholeCellsForFeet() {
     }
     let Footed = Element::All
         .into_iter()
-        .filter(|Element| {
-            Element.Stands() && !matches!(Element, Element::Rabbit | Element::EasterRabbit)
-        })
+        .filter(|Element| Element.Stands())
         .flat_map(|Element| Element.Drawings());
     for Drawing in Footed {
         let Feet = Drawing.SampleRow(Drawing.Height() * 2 - 1).as_bytes();
@@ -67,23 +65,19 @@ fn TheDrawingsAreWholeAndStandingOnesHaveWholeCellsForFeet() {
     }
 }
 #[test]
-fn WhoStandsOnTheHorizonIsDrawnByLotAndOnePerformerAtMostIsThere() {
+fn WhoStandsOnTheHorizonIsDrawnByLotAndOneFigureAtMostIsThere() {
     let Stage = At(110, 19, 0.0, 7);
-    let Performers = [StargazerDrawing, WizardDrawing];
-    let mut Seen = [0usize; 4];
+    let mut Seen = [0usize; 3];
     let mut Bare = 0;
     for Slot in 0..400 {
         let Standing = Stage.Standing(7, Slot, Slot as f64 * SceneSeconds, NightTime, &[]);
         let OnStage = |Drawing: Drawing| Standing.iter().any(|Placed| Is(Placed, Drawing));
-        let Performing = Performers
-            .iter()
-            .filter(|Drawing| OnStage(**Drawing))
-            .count();
-        assert!(Performing <= 1);
-        Bare += usize::from(Performing == 0);
-        for (Count, Drawing) in
-            Seen.iter_mut()
-                .zip([StargazerDrawing, WizardDrawing, TreeDrawing, OwlDrawing])
+        // The tree, with or without the owl, or the lighthouse in its place.
+        assert!(Standing.len() <= 1);
+        Bare += usize::from(Standing.is_empty());
+        for (Count, Drawing) in Seen
+            .iter_mut()
+            .zip([TreeDrawing, OwlDrawing, LighthouseDrawing])
         {
             *Count += usize::from(OnStage(Drawing));
         }
@@ -99,11 +93,18 @@ fn WhoStandsOnTheHorizonIsDrawnByLotAndOnePerformerAtMostIsThere() {
         }
     }
     assert!(Seen.iter().all(|Count| *Count > 8), "{Seen:?}");
-    assert!(Bare > 20);
+    // Neither the tree nor a landmark stands in some stretches of time.
+    assert!(Bare > 10, "{Bare}");
     // Another seed draws other lots, and the same seed the same ones.
-    let Cast = |Seed: u64| -> Vec<usize> {
+    let Cast = |Seed: u64| -> Vec<Vec<i64>> {
         (0..40)
-            .map(|Slot| Stage.Standing(Seed, Slot, 0.0, NightTime, &[]).len())
+            .map(|Slot| {
+                Stage
+                    .Standing(Seed, Slot, 0.0, NightTime, &[])
+                    .iter()
+                    .map(|Placed| Placed.Left)
+                    .collect()
+            })
             .collect()
     };
     assert_eq!(Cast(7), Cast(7));
@@ -111,78 +112,34 @@ fn WhoStandsOnTheHorizonIsDrawnByLotAndOnePerformerAtMostIsThere() {
 }
 #[test]
 fn ALowOrNarrowPictureLeavesOutTheFiguresThatDoNotFit() {
-    // Eight rows of sky hold figures of at most four rows above the line.
+    // Eight rows of sky hold figures of at most four rows above the line: the pumpkin lantern
+    // of Halloween, but neither the tree nor the lighthouse.
     let Low = At(110, 8, 0.0, 7);
+    let Hallows = Time {
+        Festivals: Festivals::Only(Festival::Halloween),
+        ..NightTime
+    };
     let Cast: Vec<_> = (0..200)
-        .flat_map(|Slot| Low.Standing(7, Slot, 0.0, NightTime, &[]))
+        .flat_map(|Slot| Low.Standing(7, Slot, 0.0, Hallows, &[]))
         .collect();
-    assert!(Cast.iter().any(|Placed| Is(Placed, WizardDrawing)));
+    assert!(Cast.iter().any(|Placed| Is(Placed, PumpkinLanternDrawing)));
     assert!(Cast.iter().all(|Placed| Placed.Drawing.Height() / 2 <= 5));
     assert_eq!(
-        (WizardDrawing.Width() / 2, WizardDrawing.Height() / 2),
-        (4, 5)
+        (
+            PumpkinLanternDrawing.Width() / 2,
+            PumpkinLanternDrawing.Height() / 2
+        ),
+        (8, 4)
     );
-    assert!(Low.Fits(RabbitDrawing) && !Low.Fits(TreeDrawing));
+    assert!(Low.Fits(PumpkinLanternDrawing));
+    assert!(!Low.Fits(TreeDrawing) && !Low.Fits(LighthouseDrawing));
+    assert!((0..200).all(|Slot| Low.Standing(7, Slot, 0.0, NightTime, &[]).is_empty()));
     let Narrow = At(40, 12, 0.0, 7);
     for Slot in 0..200 {
         for Placed in Narrow.Standing(7, Slot, 0.0, NightTime, &[]) {
             assert!(Placed.Left >= 2 && Placed.Left + Placed.Wide() <= 78);
         }
     }
-}
-#[test]
-fn TheRabbitEntersFromAnEdgeHopsToAPlaceBesideTheFiguresAndRests() {
-    let (Stage, Slot) = SceneWhere(110, 19, |Standing| Standing.len() >= 2);
-    let Start = Slot as f64 * SceneSeconds;
-    let Standing = Stage.Standing(7, Slot, Start, NightTime, &[]);
-    let Spans: Vec<(i64, i64)> = Standing
-        .iter()
-        .map(|Placed| (Placed.Left / 2, (Placed.Left + Placed.Wide()) / 2))
-        .collect();
-    let Rabbit = |Since: f64| Stage.Rabbit(Element::Rabbit, 7, Slot, Start + Since, &Spans);
-    // It enters outside the picture.
-    let First = Rabbit(0.0);
-    assert!(First.Left + First.Wide() <= 0 || First.Left >= 220);
-    // In the first seconds it moves and leaves the ground in its leaps.
-    let Lefts: Vec<i64> = (0..40)
-        .map(|Tenth| Rabbit(f64::from(Tenth) * 0.1).Left)
-        .collect();
-    assert!(Lefts.windows(2).filter(|Pair| Pair[0] != Pair[1]).count() > 10);
-    assert!((0..40).any(|Tenth| Is(&Rabbit(f64::from(Tenth) * 0.1), RabbitLeapingDrawing)));
-    // The last seconds of each cycle it rests in one place, on whole cells, beside the figures.
-    for Cycle in 0..60 {
-        let Rests: Vec<Placed> = (0..40)
-            .map(|Tenth| {
-                Rabbit(f64::from(Cycle) * RabbitCycle + RabbitCycle - 4.5 + f64::from(Tenth) * 0.1)
-            })
-            .collect();
-        let Place = Rests[0].Left;
-        assert!(
-            Rests
-                .iter()
-                .all(|Rest| Rest.Left == Place && !Is(Rest, RabbitLeapingDrawing))
-        );
-        assert!(Place % 2 == 0 && Place >= 2 && Place + RabbitDrawing.Width() as i64 <= 218);
-        for (Left, Right) in &Spans {
-            assert!(
-                Place / 2 + ((RabbitDrawing.Width() / 2) as i64) < *Left || Place / 2 > *Right,
-                "cycle {Cycle}"
-            );
-        }
-        // An ear twitches during the rest.
-        if Cycle == 0 {
-            let Long: Vec<Placed> = (0..100)
-                .map(|Tenth| Rabbit(RabbitCycle - 10.0 + f64::from(Tenth) * 0.1))
-                .collect();
-            assert!(Long.iter().any(|Rest| Is(Rest, RabbitTwitchingDrawing)));
-            assert!(Long.iter().any(|Rest| Is(Rest, RabbitDrawing)));
-        }
-    }
-    // It turns to face the way it goes.
-    let Turned = (0..60)
-        .filter(|Cycle| Rabbit(f64::from(*Cycle) * RabbitCycle + 1.0).Mirrored)
-        .count();
-    assert!(Turned > 5 && Turned < 55);
 }
 #[test]
 fn CloudsDriftInTheUpperHalfOfTheSky() {
@@ -282,7 +239,7 @@ fn TheStageCoversTheSkyBehindItAndLeavesTheRestAsItIs() {
 #[test]
 fn OneWonderOfTheSkyAtMostIsThereAndItMoves() {
     let Stage = At(110, 19, 0.0, 7);
-    let Without = [Element::Whale, Element::HotAirBalloon];
+    let Without = [Element::HotAirBalloon];
     let Kind = |Placed: &Placed| {
         [IslandDrawing, UfoDrawing]
             .iter()
@@ -292,7 +249,7 @@ fn OneWonderOfTheSkyAtMostIsThereAndItMoves() {
     let mut Seen = [0usize; 3];
     let mut Slots = [0i64; 3];
     for Slot in 0..400 {
-        // Ten seconds into the stretch of time the dragon is in its first crossing.
+        // Ten seconds into the stretch of time the whale is in its first crossing.
         if let Some(Wonder) = Stage.Wonder(
             7,
             Slot,
@@ -302,8 +259,9 @@ fn OneWonderOfTheSkyAtMostIsThereAndItMoves() {
         ) {
             Seen[Kind(&Wonder)] += 1;
             Slots[Kind(&Wonder)] = Slot;
-            // A wonder is in the upper part of the sky.
-            assert!(Wonder.Top >= 1 && Wonder.Top + Wonder.Drawing.Height() as i64 <= 24);
+            // A wonder is in the upper part of the sky; the whale swims through most of it.
+            let Lowest = if Kind(&Wonder) == 2 { 34 } else { 24 };
+            assert!(Wonder.Top >= 1 && Wonder.Top + Wonder.Drawing.Height() as i64 <= Lowest);
         }
     }
     assert!(Seen.iter().all(|Count| *Count > 20), "{Seen:?}");
@@ -335,26 +293,21 @@ fn OneWonderOfTheSkyAtMostIsThereAndItMoves() {
     assert!((Ufo[3].0 - Ufo[2].0).abs() <= 1);
     assert_ne!(Ufo[5].0, Ufo[2].0);
     assert!((Ufo[4].0 - Ufo[2].0).abs() < (Ufo[5].0 - Ufo[2].0).abs());
-    // The dragon crosses the sky beating its wings, and is away until its next crossing.
+    // The whale crosses the sky beating its tail, and is away until its next crossing.
     let Start = Slots[2] as f64 * SceneSeconds;
-    let Dragon = |Second: f64| Stage.Wonder(7, Slots[2], Start + Second, NightTime, &Without);
-    let (Early, Late) = (Dragon(1.0).unwrap(), Dragon(39.0).unwrap());
+    let Whale = |Second: f64| Stage.Wonder(7, Slots[2], Start + Second, NightTime, &Without);
+    let (Early, Late) = (Whale(1.0).unwrap(), Whale(69.0).unwrap());
     assert_eq!(
         (Late.Left - Early.Left).signum(),
         if Early.Mirrored { -1 } else { 1 }
     );
     assert!((Late.Left - Early.Left).abs() > 200);
-    assert!(Is(&Dragon(0.1).unwrap(), DragonFrames[0]));
-    assert!(Is(&Dragon(0.5).unwrap(), DragonFrames[1]));
-    // It flies level, by whole cells, and of its drawing the wing alone moves.
+    assert!(Is(&Whale(0.1).unwrap(), WhaleFrames[0]));
+    assert!(Is(&Whale(0.5).unwrap(), WhaleFrames[1]));
+    // It swims level and by whole cells.
     assert_eq!((Early.Top, Early.Left % 2), (Late.Top, 0));
-    for Frame in &DragonFrames[1..] {
-        for (Row, First) in Frame.Rows.iter().zip(DragonFrames[0].Rows) {
-            assert_eq!(Row[34..], First[34..]);
-        }
-    }
-    assert!(Dragon(41.0).is_none());
-    assert!(Dragon(DragonEvery + 1.0).is_some());
+    assert!(Whale(WhaleFlight.Crossing + 1.0).is_none());
+    assert!(Whale(WhaleFlight.Every + 1.0).is_some());
 }
 #[test]
 fn TheRainbowStandsInTheDaylightAloneBehindTheFigures() {
@@ -450,33 +403,34 @@ fn TheRainbowStandsInTheDaylightAloneBehindTheFigures() {
 }
 #[test]
 fn AnElementThatIsKeptAwayIsNeverOnTheStage() {
-    let Without = [
-        Element::Tree,
-        Element::Wizard,
-        Element::Dragon,
-        Element::Whale,
-        Element::HotAirBalloon,
-    ];
+    let Without = [Element::Tree, Element::Whale, Element::HotAirBalloon];
     let Stage = At(110, 19, 0.0, 7);
-    let mut Performing = 0;
+    let Lighthouses = |Without: &[Element]| {
+        (0..400)
+            .filter(|Slot| {
+                let Moment = *Slot as f64 * SceneSeconds + 10.0;
+                let Standing = Stage.Standing(7, *Slot, Moment, NightTime, Without);
+                Standing.iter().any(|Placed| Is(Placed, LighthouseDrawing))
+            })
+            .count()
+    };
     for Slot in 0..400 {
         let Moment = Slot as f64 * SceneSeconds + 10.0;
         let Standing = Stage.Standing(7, Slot, Moment, NightTime, &Without);
-        for Kept in [TreeDrawing, WizardDrawing] {
+        // With the tree kept away the owl has no crown to sit in.
+        for Kept in [TreeDrawing, OwlDrawing, OwlBlinkingDrawing] {
             assert!(Standing.iter().all(|Placed| !Is(Placed, Kept)));
         }
-        let Performers = [StargazerDrawing];
-        Performing += usize::from(
-            Standing
-                .iter()
-                .any(|Placed| Performers.iter().any(|Drawing| Is(Placed, *Drawing))),
-        );
         if let Some(Wonder) = Stage.Wonder(7, Slot, Moment, NightTime, &Without) {
             assert!(Is(&Wonder, IslandDrawing) || Is(&Wonder, UfoDrawing));
         }
     }
-    // The performer that remains takes the turns of the one kept away.
-    assert!(Performing > 120);
+    // The lighthouse takes the turns of the tree kept away.
+    assert!(
+        Element::Lighthouse.Chance(NightTime, &Without)
+            > Element::Lighthouse.Chance(NightTime, &[])
+    );
+    assert!(Lighthouses(&Without) > Lighthouses(&[]) * 2);
     // With every element kept away the stage is empty, by day and at Christmas as well.
     let Festive = Time {
         Hours: Hours::Day,
@@ -582,18 +536,18 @@ fn TheLightsOfAFigureKeepTheirColourAndTheirQuarters() {
 fn TheFiguresHaveTheirOwnColoursDimmerByNight() {
     let (Night, Day) = ([20, 28, 84], [74, 112, 196]);
     let mut Stage = Stage::Empty(40, 12);
-    let Sleigh = Placed {
-        Drawing: SleighStretchedDrawing,
+    let Lighthouse = Placed {
+        Drawing: LighthouseDrawing,
         Left: 4,
         Top: 4,
         Mirrored: false,
     };
-    Stage.Lay(&Sleigh, true);
-    // The side of the sleigh has a red panel under the seat.
-    let Red = [153, 99, 97];
+    Stage.Lay(&Lighthouse, true);
+    // The tower of the lighthouse has a red band, lit on its left; a cell of that band is all red.
+    let Red = [205, 52, 56];
     let (ByNight, ByDay) = (
-        Stage.Over(6, 5, ' ', Night, Night, true),
-        Stage.Over(6, 5, ' ', Day, Day, true),
+        Stage.Over(4, 6, ' ', Night, Night, true),
+        Stage.Over(4, 6, ' ', Day, Day, true),
     );
     for Side in [ByNight, ByDay] {
         assert_eq!((Side.0, Side.1), (' ', Side.2));
@@ -602,8 +556,8 @@ fn TheFiguresHaveTheirOwnColoursDimmerByNight() {
     assert!(Light(ByDay.2) > Light(ByNight.2) + 40);
     assert!(ByNight.2[0] < Red[0]);
     // With 256 colours the red is the red itself, by its own entry.
-    let Coarse = Stage.Over(6, 5, ' ', Night, Night, false);
-    assert_eq!((Coarse.2, Entry(Coarse.2)), (Red, 131));
+    let Coarse = Stage.Over(4, 6, ' ', Night, Night, false);
+    assert_eq!((Coarse.2, Entry(Coarse.2)), (Red, 160));
     // Each colour of the drawings has an entry of its own, apart from those of the rainbow.
     for (Index, Tone) in ToneTable.iter().enumerate() {
         assert_eq!(Entry(Tone.Colour), Tone.Entry);
@@ -655,44 +609,41 @@ fn ThePartOfTheDayGivesEachElementItsChance() {
         SunAltitude: -6.0,
         Festivals: Festivals::default(),
     };
-    // How often each performer stands on the line in a thousand stretches of a time.
+    // How often each wonder is in the sky in a thousand stretches of time, ten seconds into each,
+    // when the whale is in its first crossing.
     let Cast = |Time: Time| -> Vec<usize> {
-        PerformerElements
+        Wonders
             .iter()
-            .map(|Performer| {
-                let Drawing = Performer.Drawings()[0];
+            .map(|Wonder| {
                 (0..1000)
                     .filter(|Slot| {
-                        let Standing = Stage.Standing(7, *Slot, 0.0, Time, &[]);
-                        Standing.iter().any(|Placed| Is(Placed, Drawing))
+                        let Moment = *Slot as f64 * SceneSeconds + 10.0;
+                        Stage
+                            .Wonder(7, *Slot, Moment, Time, &[])
+                            .is_some_and(|Placed| Wonder.Drawings().contains(&Placed.Drawing))
                     })
                     .count()
             })
             .collect()
     };
     let (ByDay, AtDusk, ByNight) = (Cast(Sunlit), Cast(Twilight), Cast(NightTime));
-    // The stargazer is the first of the performers: away by day, the more frequent by night.
-    assert_eq!(ByDay[0], 0);
-    assert!(AtDusk[0] > 80);
-    assert!(ByNight.iter().all(|Count| *Count <= ByNight[0]));
-    // The wizard is the second: the one performer of the day.
-    assert!(ByDay[1] > 200);
+    // The hot-air balloon is the last of the wonders: the more frequent by day, away by night.
+    assert!(ByDay.iter().all(|Count| *Count <= ByDay[3]));
+    assert_eq!(ByNight[3], 0);
+    // The UFO is the second: the more frequent by night.
+    assert!(ByNight.iter().all(|Count| *Count <= ByNight[1]));
     // The counts follow the chances the list of elements tells.
     for (Time, Counts) in [(Sunlit, &ByDay), (Twilight, &AtDusk), (NightTime, &ByNight)] {
-        for (Performer, Count) in PerformerElements.iter().zip(Counts) {
-            // A performer that would touch another figure is left out, so it stands a little less often.
-            let Chance = Performer.Chance(Time, &[]) * 1000.0;
+        for (Wonder, Count) in Wonders.iter().zip(Counts) {
+            let Chance = Wonder.Chance(Time, &[]) * 1000.0;
             assert!(
-                (*Count as f64) < Chance + 50.0 && (*Count as f64) > Chance * 0.6 - 20.0,
+                (*Count as f64 - Chance).abs() < 50.0,
                 "{} {Count} of {Chance}",
-                Performer.Name()
+                Wonder.Name()
             );
         }
-        let All: f64 = PerformerElements
-            .iter()
-            .map(|Performer| Performer.Chance(Time, &[]))
-            .sum();
-        assert!((All - 0.5).abs() < 1e-9);
+        let All: f64 = Wonders.iter().map(|Wonder| Wonder.Chance(Time, &[])).sum();
+        assert!((All - (1.0 - WonderNone)).abs() < 1e-9);
     }
     // The owl sits in the tree by night alone; the rainbow has a chance by day alone.
     let Owls = |Time: Time| {
@@ -715,18 +666,20 @@ fn ThePartOfTheDayGivesEachElementItsChance() {
     assert_eq!(Element::Rainbow.Chance(Twilight, &[]), 0.0);
     assert_eq!(Element::Rainbow.Chance(Sunlit, &[]), 0.08);
     // An element kept away has no chance, and leaves its share to the others of its kind.
-    let Without = [Element::Stargazer];
-    assert_eq!(Element::Stargazer.Chance(NightTime, &Without), 0.0);
-    assert!(Element::Wizard.Chance(NightTime, &Without) > Element::Wizard.Chance(NightTime, &[]));
+    let Without = [Element::Ufo];
+    assert_eq!(Element::Ufo.Chance(NightTime, &Without), 0.0);
+    assert!(Element::Island.Chance(NightTime, &Without) > Element::Island.Chance(NightTime, &[]));
     // A festival element has its chance on the days of its festival; there it takes the place of
-    // the tree, or of the wonders of the sky.
-    assert_eq!(Element::Santa.Chance(NightTime, &[]), 0.0);
-    assert_eq!(Element::Santa.Chance(Yule, &[]), 1.0);
+    // the tree and of the lighthouse, and leaves the wonders of the sky as they are.
+    assert_eq!(Element::ChristmasTree.Chance(NightTime, &[]), 0.0);
     assert_eq!(Element::ChristmasTree.Chance(Yule, &[]), 1.0);
     assert_eq!(Element::Tree.Chance(Yule, &[]), 0.0);
-    assert_eq!(Element::Dragon.Chance(Yule, &[]), 0.0);
+    assert_eq!(Element::Lighthouse.Chance(Yule, &[]), 0.0);
     assert_eq!(Element::Tree.Chance(Yule, &[Element::ChristmasTree]), 0.65);
-    assert!(Element::Dragon.Chance(Yule, &[Element::Santa]) > 0.1);
+    assert_eq!(
+        Element::Ufo.Chance(Yule, &[]),
+        Element::Ufo.Chance(NightTime, &[])
+    );
     // Every element is cast by the table or by a festival.
     for Element in Element::All {
         let Cast = Hours::All
@@ -736,10 +689,8 @@ fn ThePartOfTheDayGivesEachElementItsChance() {
     }
 }
 #[test]
-fn AtChristmasTheChristmasTreeStandsAndTheSleighCrossesTheSky() {
+fn AtChristmasTheChristmasTreeStandsInThePlaceOfTheTree() {
     let Stage = At(110, 19, 0.0, 7);
-    let Sleigh =
-        |Placed: &Placed| Is(Placed, SleighStretchedDrawing) || Is(Placed, SleighGatheredDrawing);
     for Slot in 0..200 {
         let Start = Slot as f64 * SceneSeconds;
         let Standing = Stage.Standing(7, Slot, Start, Yule, &[]);
@@ -749,25 +700,13 @@ fn AtChristmasTheChristmasTreeStandsAndTheSleighCrossesTheSky() {
                 .any(|Placed| Is(Placed, ChristmasTreeDrawing))
         );
         assert!(Standing.iter().all(|Placed| !Is(Placed, TreeDrawing)));
-        let Early = Stage.Wonder(7, Slot, Start + 1.0, Yule, &[]).unwrap();
-        let Late = Stage.Wonder(7, Slot, Start + 29.0, Yule, &[]).unwrap();
-        assert!(Sleigh(&Early) && Sleigh(&Late));
-        assert_eq!(
-            (Late.Left - Early.Left).signum(),
-            if Early.Mirrored { -1 } else { 1 }
-        );
-        assert!(Stage.Wonder(7, Slot, Start + 45.0, Yule, &[]).is_none());
-        // On another day neither is there.
+        assert!(Standing.iter().all(|Placed| !Is(Placed, LighthouseDrawing)));
+        // On another day it is not there.
         let Plain = Stage.Standing(7, Slot, Start, NightTime, &[]);
         assert!(Plain.iter().all(|Placed| !Is(Placed, ChristmasTreeDrawing)));
-        let Other = Stage.Wonder(7, Slot, Start + 1.0, NightTime, &[]);
-        assert!(Other.iter().all(|Placed| !Sleigh(Placed)));
     }
-    // The reindeer gallop: the two drawings take turns.
-    let Frame = |Second: f64| Stage.Wonder(7, 0, Second, Yule, &[]).unwrap();
-    assert!(Is(&Frame(0.1), SleighStretchedDrawing) && Is(&Frame(0.4), SleighGatheredDrawing));
-    // Kept away, they leave the stage to the tree and the wonders of other days.
-    let Without = [Element::ChristmasTree, Element::Santa];
+    // Kept away, it leaves the stage to the tree of other days.
+    let Without = [Element::ChristmasTree];
     let mut Trees = 0;
     for Slot in 0..200 {
         let Start = Slot as f64 * SceneSeconds;
@@ -782,40 +721,11 @@ fn AtChristmasTheChristmasTreeStandsAndTheSleighCrossesTheSky() {
             [TreeDrawing, OwlDrawing, OwlBlinkingDrawing].contains(&Placed.Drawing)
         };
         Trees += usize::from(Standing.iter().any(Tree));
-        let Wonder = Stage.Wonder(7, Slot, Start + 1.0, Yule, &Without);
-        assert!(Wonder.iter().all(|Placed| !Sleigh(Placed)));
     }
     assert!(Trees > 80);
     // The whole stage of a Christmas night shows the tree in its colours.
     let Whole = Stage::At(110, 19, 1.0, 7, Yule, &[], NoEmpty);
     assert!(Whole.Tones.iter().flatten().any(|Tone| *Tone != 0));
-}
-
-#[test]
-fn TheRestingRabbitSitsOnItsHaunchAndItsPawsWithSkyBetween() {
-    assert_eq!(
-        (RabbitDrawing.Width() / 2, RabbitDrawing.Height() / 2),
-        (5, 4)
-    );
-    for Fine in [true, false] {
-        for Element in [Element::Rabbit, Element::EasterRabbit] {
-            let Picture = Preview(Element, Fine);
-            // The rabbit is drawn in quarter blocks alone.
-            let Blocks = |Cell: &Cell| Cell.Glyph == '▁' || QuarterMarks.contains(&Cell.Glyph);
-            assert!(Picture.iter().flatten().all(Blocks));
-            let Line = Picture.last().unwrap();
-            assert!(
-                Line.iter()
-                    .all(|Cell| Cell.Glyph == '▁' && Cell.Fore == LineColour)
-            );
-            // On the line the haunch holds two cells and the paws one, with a cell of sky between.
-            let Fur = Toned(1, NightSky, Fine);
-            assert_eq!([Line[3].Ground, Line[4].Ground, Line[6].Ground], [Fur; 3]);
-            assert_eq!([Line[2].Ground, Line[5].Ground], [NightSky; 2]);
-            let Belly = &Picture[Picture.len() - 2][5];
-            assert_eq!((Belly.Glyph, Belly.Ground), (' ', Fur));
-        }
-    }
 }
 
 #[test]
@@ -849,84 +759,34 @@ fn HolidaysUseLocalDateAndTheOvernightFestivalsEndAtDawn() {
     assert_eq!(Easter(2029), (4, 1));
     let Overlap = Time::At(1_869_739_200.0, 20.0, 0.0);
     assert!(Overlap.Festivals.Has(Festival::Easter) && Overlap.Festivals.Has(Festival::AprilFools));
-    assert_eq!(Element::EasterRabbit.Chance(Overlap, &[]), 1.0);
-    assert_eq!(Element::Rabbit.Chance(Overlap, &[]), 0.0);
-    assert_eq!(Element::Clown.Chance(Overlap, &[]), 1.0);
-    assert_eq!(Element::Wizard.Chance(Overlap, &[]), 0.0);
+    // These festivals have no element of their own: the elements of other festivals stay away
+    // and the tree keeps its chance.
+    for Element in Element::All {
+        if Element.Festival().is_some() {
+            assert_eq!(Element.Chance(Overlap, &[]), 0.0, "{}", Element.Name());
+        }
+    }
+    assert_eq!(Element::Tree.Chance(Overlap, &[]), 0.65);
 }
 
 #[test]
-fn TheWitchIsCastIndependentlyOfTheWondersAndFollowsTheFestivalChances() {
-    let Stage = Stage::Empty(100, 18);
-    let Halloween = Time {
-        Hours: Hours::Night,
-        SunAltitude: -30.0,
-        Festivals: Festivals::Only(Festival::Halloween),
-    };
-    let Walpurgis = Time {
-        Hours: Hours::Twilight,
-        SunAltitude: -6.0,
-        Festivals: Festivals::Only(Festival::Walpurgis),
-    };
-    let Sampled = |Time| {
-        (0..2000)
-            .filter(|Slot| {
-                Stage
-                    .Witch(7, *Slot, *Slot as f64 * SceneSeconds + 8.0, Time, &[])
-                    .is_some()
-            })
-            .count()
-    };
-    assert_eq!(Element::Witch.Chance(Halloween, &[]), 0.8);
-    assert_eq!(Element::Witch.Chance(Walpurgis, &[]), 1.0);
-    assert_eq!(Element::Witch.Chance(NightTime, &[]), 0.03);
-    assert!((1510..1690).contains(&Sampled(Halloween)));
-    assert!((30..100).contains(&Sampled(NightTime)));
-    assert_eq!(Sampled(Walpurgis), 2000);
-    assert_eq!(Sampled(Sunlit), 0);
-    assert!(
-        Stage
-            .Witch(7, 0, 8.0, Walpurgis, &[Element::Witch])
-            .is_none()
-    );
-}
-
-#[test]
-fn HalloweenUsesItsLandmarkAndRosters() {
+fn HalloweenSetsThePumpkinLanternInThePlaceOfTheTree() {
     let Hallows = Time {
         Hours: Hours::Night,
         SunAltitude: -30.0,
         Festivals: Festivals::Only(Festival::Halloween),
     };
     assert_eq!(Element::PumpkinLantern.Chance(Hallows, &[]), 1.0);
-    assert_eq!(Element::BlackCat.Chance(Hallows, &[]), 1.0);
-    assert_eq!(Element::Cat.Chance(Hallows, &[]), 0.0);
-    assert_eq!(Element::Dragon.Chance(Hallows, &[]), 0.0);
-    assert_eq!(Element::Skeleton.Chance(Hallows, &[]), 0.4);
-    assert_eq!(Element::Ghost.Chance(NightTime, &[]), 0.0);
-    assert!(Element::Dragon.Chance(Hallows, &[Element::Bats, Element::Ghost]) > 0.0);
+    assert_eq!(Element::PumpkinLantern.Chance(NightTime, &[]), 0.0);
+    assert_eq!(Element::Tree.Chance(Hallows, &[]), 0.0);
+    assert_eq!(Element::Lighthouse.Chance(Hallows, &[]), 0.0);
+    assert_eq!(Element::ChristmasTree.Chance(Hallows, &[]), 0.0);
     let Stage = Stage::Empty(120, 20);
-    let Night = (0..100).map(|Slot| Stage.Standing(7, Slot, 10.0, Hallows, &[]));
-    assert!(
-        Night
-            .clone()
-            .all(|Cast| Cast.iter().any(|Place| Is(Place, PumpkinLanternDrawing)))
-    );
-    assert!(
-        Night
-            .clone()
-            .any(|Cast| Cast.iter().any(|Place| Is(Place, BlackCatDrawing)))
-    );
-    assert!(
-        Night
-            .clone()
-            .any(|Cast| Cast.iter().any(|Place| Is(Place, SkeletonDrawing)))
-    );
-    assert!(
-        Night
-            .into_iter()
-            .any(|Cast| Cast.iter().any(|Place| Is(Place, VampireDrawing)))
-    );
+    for Slot in 0..100 {
+        let Cast = Stage.Standing(7, Slot, 10.0, Hallows, &[]);
+        assert!(Cast.iter().any(|Place| Is(Place, PumpkinLanternDrawing)));
+        assert!(Cast.iter().all(|Place| !Is(Place, TreeDrawing)));
+    }
 }
 
 #[test]
@@ -965,10 +825,10 @@ fn OrdinaryRoundsAndHolidaysRespectTheObjectAllowance() {
 }
 
 #[test]
-fn AFestivalWitchKeepsAPositiveSlotEvenWhenOrdinaryScenesAreAlwaysEmpty() {
+fn AFestivalFigureKeepsItsPlaceEvenWhenOrdinaryScenesAreAlwaysEmpty() {
     let Stage = Stage::Empty(120, 20);
     let Night = Time {
-        Festivals: Festivals::Only(Festival::Walpurgis),
+        Festivals: Festivals::Only(Festival::Halloween),
         ..NightTime
     };
     let Limits = Limits {
@@ -981,7 +841,7 @@ fn AFestivalWitchKeepsAPositiveSlotEvenWhenOrdinaryScenesAreAlwaysEmpty() {
         assert!(matches!(
             Cast.as_slice(),
             [Candidate {
-                Priority: Priority::Witch,
+                Priority: Priority::Festival,
                 ..
             }]
         ));
@@ -1075,12 +935,7 @@ fn TheWhaleKeepsItsFrontStillAndSwimsByWholeCells() {
     // A sky too low for the whale has none.
     assert!(At(120, 9, 0.0, 7).Flying(7, 0, 5.0, &WhaleFlight).is_none());
     // As the one wonder that is allowed, it is in a sky of fifteen rows in some stretches of time.
-    let Others = [
-        Element::Island,
-        Element::Ufo,
-        Element::Dragon,
-        Element::HotAirBalloon,
-    ];
+    let Others = [Element::Island, Element::Ufo, Element::HotAirBalloon];
     let Low = At(120, 15, 0.0, 7);
     let Swimming = (0..200)
         .filter_map(|Slot| {
@@ -1095,34 +950,4 @@ fn TheWhaleKeepsItsFrontStillAndSwimsByWholeCells() {
         .filter(|Placed| WhaleFrames.contains(&Placed.Drawing))
         .count();
     assert!(Swimming > 40, "{Swimming}");
-}
-#[test]
-fn TheSailsOfTheWindmillTurnAndItsTowerStays() {
-    let Mill = |Placed: &Placed| WindmillFrames.contains(&Placed.Drawing);
-    let (Stage, Slot) = SceneWhere(110, 19, |Standing| Standing.iter().any(Mill));
-    let Start = Slot as f64 * SceneSeconds;
-    // In a quarter turn each drawing has its time, in order, at one place.
-    let Shown: Vec<_> = (0..WindmillFrames.len())
-        .map(|Beat| {
-            let Moment = Start + (Beat as f64 + 0.5) * WindmillBeat;
-            let Standing = Stage.Standing(7, Slot, Moment, NightTime, &[]);
-            Standing.into_iter().find(Mill).unwrap()
-        })
-        .collect();
-    assert!(Shown.iter().all(|Placed| Placed.Left == Shown[0].Left));
-    let Frames: std::collections::BTreeSet<_> = Shown
-        .iter()
-        .map(|Placed| {
-            WindmillFrames
-                .iter()
-                .position(|Frame| *Frame == Placed.Drawing)
-        })
-        .collect();
-    assert_eq!(Frames.len(), WindmillFrames.len());
-    // Under the reach of the sails the tower is the same in every drawing.
-    for Frame in &WindmillFrames[1..] {
-        assert_eq!(Frame.Rows[9..], WindmillFrames[0].Rows[9..]);
-        assert_ne!(Frame.Rows[..9], WindmillFrames[0].Rows[..9]);
-    }
-    assert!(Element::Windmill.Moves());
 }

@@ -17,17 +17,13 @@ const Sydney: Location = Location {
 fn Golden(Colour: Colour) -> bool {
     Colour[0] > 180 && Colour[0] > Colour[2] + 40
 }
-/// The cells that hold a star or a point of the Milky Way.
-fn PointCells(Picture: &Picture) -> Vec<(usize, usize, char)> {
-    let mut Found = Vec::new();
-    for (Row, Line) in Picture.iter().enumerate() {
-        for (Column, Cell) in Line.iter().enumerate() {
-            if matches!(Cell.Glyph, '✦' | '•' | '\u{2801}'..='\u{28FF}') {
-                Found.push((Row, Column, Cell.Glyph));
-            }
-        }
-    }
-    Found
+/// The pixels of the stars of a sky.
+fn StarPixels(Columns: usize, Rows: usize, Moment: Moment) -> Vec<(usize, usize)> {
+    Sky(Columns, Rows, Moment, &Geneva, false)
+        .Stars
+        .iter()
+        .map(|Star| (Star.X, Star.Y))
+        .collect()
 }
 #[test]
 fn TheHorizonIsTheLastLineAndTheObserverFacesTheSunsSideOfTheSky() {
@@ -40,8 +36,8 @@ fn TheHorizonIsTheLastLineAndTheObserverFacesTheSunsSideOfTheSky() {
             .iter()
             .all(|Cell| Cell.Glyph == '▁' && Cell.Fore == White)
     );
-    // The picture carries no text: stars, blocks of the Moon and the Sun, and the line of the horizon.
-    let Drawn = |Glyph: char| matches!(Glyph, ' ' | '✦' | '•' | '▁' | '\u{2580}'..='\u{259F}' | '\u{2801}'..='\u{28FF}');
+    // The picture carries no text: two pixels to a cell, the dots of the stars, and the line of the horizon.
+    let Drawn = |Glyph: char| matches!(Glyph, ' ' | '▀' | '▁' | '\u{2800}'..='\u{28FF}');
     assert!(North.iter().flatten().all(|Cell| Drawn(Cell.Glyph)));
     // North of the equator the middle of the picture is due south and east is on the left.
     let FacingSouth = View::New(80, 11, Moment, &Geneva);
@@ -60,16 +56,16 @@ fn TheHorizonIsTheLastLineAndTheObserverFacesTheSunsSideOfTheSky() {
 fn TheStarsReturnAfterASiderealDayAndStandStillWithoutFineLight() {
     // The Sun is far under the horizon and the Moon has not risen at either moment.
     let Moment = At(2026, 12, 6, 3, 0);
-    let First = PointCells(&Picture(80, 11, Moment, &Geneva, false));
-    let Later = PointCells(&Picture(80, 11, Moment + 86_164.090_5, &Geneva, false));
-    assert!(First.len() > 100);
-    // Sidereal time returns to within a thousandth of a degree; a point at the edge of its dot may move by one.
-    let Moved = First.iter().filter(|Cell| !Later.contains(Cell)).count();
+    let First = StarPixels(80, 11, Moment);
+    let Later = StarPixels(80, 11, Moment + 86_164.090_5);
+    assert!(First.len() > 50);
+    // Sidereal time returns to within a thousandth of a degree; a star at the edge of its pixel may move by one.
+    let Moved = First.iter().filter(|Pixel| !Later.contains(Pixel)).count();
     assert!(Moved <= 3, "{Moved} of {} moved", First.len());
     // Four hours later the same stars are elsewhere.
-    let Turned = PointCells(&Picture(80, 11, Moment + 4.0 * 3600.0, &Geneva, false));
-    assert!(First.iter().filter(|Cell| !Turned.contains(Cell)).count() > First.len() / 2);
-    // Without fine light the picture is the sky alone: the same moment draws the same picture.
+    let Turned = StarPixels(80, 11, Moment + 4.0 * 3600.0);
+    assert!(First.iter().filter(|Pixel| !Turned.contains(Pixel)).count() > First.len() / 2);
+    // Without fine light the air stands still: the same moment draws the same picture.
     let (Still, Again) = (
         Picture(80, 11, Moment, &Geneva, false),
         Picture(80, 11, Moment, &Geneva, false),
@@ -81,9 +77,13 @@ fn TheMoonUnderTheHorizonIsNotDrawnAndTheFullMoonIsAGoldDiscInItsLight() {
     // New Moon was on 2026-11-09 at 07:02 UTC; at this moment the Moon rises hours later.
     let Moment = At(2026, 12, 6, 3, 0);
     let Dark = Picture(80, 11, Moment, &Geneva, false);
-    assert!(Dark.iter().flatten().all(|Cell| !Golden(Cell.Ground)
-        && (Cell.Glyph == '▁' || !Golden(Cell.Fore) || Cell.Glyph != ' ')));
-    assert!(Dark[..11].iter().flatten().all(|Cell| Cell.Ground[2] < 140));
+    // Only a few bright stars are gold pixels.
+    let Stars = Dark
+        .iter()
+        .flatten()
+        .filter(|Cell| Golden(Cell.Ground))
+        .count();
+    assert!(Stars < 8, "{Stars} gold pixels");
     // The full Moon of 2026-12-24 in the evening sky is a gold disc with light around it.
     let Full = Picture(80, 11, At(2026, 12, 24, 22, 0), &Geneva, false);
     let Gold = Full
@@ -119,8 +119,6 @@ fn TheLitSideOfTheMoonIsTowardTheSun() {
 }
 fn Lights(Lit: f64) -> Lights {
     Lights {
-        Haze: vec![0.0; 40 * 20],
-        Columns: 40,
         Tall: 20,
         Up: 0.5,
         Across: 0.5,
@@ -134,8 +132,13 @@ fn Lights(Lit: f64) -> Lights {
     }
 }
 #[test]
-fn TheMoonLightsTheAirByItsLitShareAndTheMilkyWayLightsItsOwnPlace() {
-    let Brightness = |Colour: Colour| Colour.iter().map(|Value| u32::from(*Value)).sum::<u32>();
+fn TheMoonLightsTheAirByItsLitShareAndTheMilkyWayIsDrawnAsDots() {
+    let Brightness = |Light: Light| {
+        crate::Canvas::Shown(Light)
+            .iter()
+            .map(|Value| u32::from(*Value))
+            .sum::<u32>()
+    };
     let (Full, Crescent) = (Lights(1.0), Lights(0.05));
     // Beside the Moon the air is lighter under a full Moon; far from it the two skies agree closely.
     assert!(Brightness(Full.At(25, 6)) > Brightness(Crescent.At(25, 6)) + 60);
@@ -144,12 +147,36 @@ fn TheMoonLightsTheAirByItsLitShareAndTheMilkyWayLightsItsOwnPlace() {
     let mut Empty = Lights(0.0);
     Empty.Moon = None;
     assert!(Brightness(Empty.At(5, 19)) > Brightness(Empty.At(5, 0)));
-    // Points of the Milky Way lighten the ground where they are.
-    let mut Milky = Lights(0.0);
-    Milky.Moon = None;
-    Milky.Haze[3 * 40 + 30] = 2.0;
-    assert!(Brightness(Milky.At(30, 3)) > Brightness(Empty.At(30, 3)));
-    assert_eq!(Milky.At(5, 3), Empty.At(5, 3));
+    // The Milky Way leaves the air as it is and stands over it as dots of its own colour,
+    // in every cell of its own that holds no star.
+    let Nights: Vec<(Moment, Sky)> = (1..=12)
+        .map(|Month| {
+            let Moment = At(2026, Month, 1, 22, 0);
+            (Moment, Sky(80, 11, Moment, &Geneva, false))
+        })
+        .collect();
+    assert!(Nights.iter().any(|(_, Night)| !Night.Motes.is_empty()));
+    for (Moment, Night) in &Nights {
+        let Moment = *Moment;
+        let Air = Night.Frame(Moment).Cells();
+        let mut Dotted = Air.clone();
+        Night.Dot(&mut Dotted, Moment);
+        let Starred = |Column: usize, Row: usize| {
+            Night
+                .Stars
+                .iter()
+                .any(|Star| (Star.X, Star.Y / 2) == (Column, Row))
+        };
+        for &(Column, Row, Bit) in &Night.Motes {
+            let Shown = &Dotted[Row][Column];
+            if Starred(Column, Row) || Shown == &Air[Row][Column] {
+                continue;
+            }
+            assert_eq!(Shown.Fore, MoteColour);
+            assert!(('\u{2800}'..='\u{28FF}').contains(&Shown.Glyph));
+            assert_ne!((Shown.Glyph as u32 - 0x2800) as u8 & Bit, 0);
+        }
+    }
 }
 #[test]
 fn FineLightStirsLitAirAndEverySizeAndHourDraws() {
@@ -194,17 +221,29 @@ fn DaylightKeepsToBlueGoldAndSilverWhite() {
     // The disc of the Sun is pale gold, a few cells wide.
     let Disc = Sky().filter(|Cell| Golden(Cell.Ground)).count();
     assert!((2..=12).contains(&Disc), "{Disc} cells of the Sun");
-    // Everything else is the blue of the day turning to silver white near the Sun. No air is redder than it
-    // is green, which is what mauve and pink are; the edge of the disc is pale by a few values.
-    let Air: Vec<Colour> = Sky()
-        .map(|Cell| Cell.Ground)
-        .filter(|Ground| !Golden(*Ground))
+    // The halo can warm the air next to the disc. Away from it the air is blue or neutral.
+    let Centres: Vec<_> = Sky()
+        .enumerate()
+        .filter_map(|(Index, Cell)| Golden(Cell.Ground).then_some(Index))
         .collect();
-    let Tinted: Vec<&Colour> = Air
-        .iter()
-        .filter(|Ground| Ground[0] > Ground[1] + 8)
+    let Air: Vec<_> = Sky()
+        .enumerate()
+        .filter_map(|(Index, Cell)| {
+            let [Red, Green, Blue] = Cell.Ground;
+            if Red.saturating_sub(Green) > 8 {
+                assert!(
+                    Green > Blue
+                        && Centres
+                            .iter()
+                            .any(|Centre| (Index / 110).abs_diff(Centre / 110) <= 1
+                                && (Index % 110).abs_diff(Centre % 110) <= 2),
+                    "{Index} {:?}",
+                    Cell.Ground
+                );
+            }
+            (!Golden(Cell.Ground)).then_some(Cell.Ground)
+        })
         .collect();
-    assert!(Tinted.is_empty(), "{Tinted:?}");
     assert!(Air.iter().any(|Ground| Ground[0] > 130) && Air.iter().any(|Ground| Ground[0] < 90));
     // A crescent Moon by day: its dark side is close to the sky around it, its lit limb is gold.
     let Under = Lights(0.1);
@@ -229,93 +268,100 @@ fn DaylightKeepsToBlueGoldAndSilverWhite() {
     );
 }
 #[test]
-fn AStarRestsAndTwinklesAtItsOwnIntervalsAndTheRestKeepsItsColour() {
-    let Sky: Colour = [12, 16, 56];
-    let Cell = |Glyph: char, Fore: Colour| Cell {
-        Glyph,
-        Fore,
-        Ground: Sky,
+fn AStarRestsAndTwinklesAtItsOwnIntervals() {
+    let Star = |X: usize, Y: usize, Bright: bool| Star {
+        X,
+        Y,
+        Bit: DotBit(0, 0),
+        Colour: GoldColour,
+        Bright,
     };
-    let (Star, Mark, Brightest, MilkyWay) = (
-        Cell('\u{2802}', GoldColour),
-        Cell('•', GoldColour),
-        Cell('✦', PaleColour),
-        Cell('\u{2802}', Dust),
-    );
     // Ten minutes in tenths of a second.
     let Moments = || (0..6000).map(|Tenth| 1_796_526_000.0 + f64::from(Tenth) / 10.0);
-    let Seen = |Cell: &Cell, Column: usize, Row: usize, Fine: bool| -> Vec<Colour> {
-        Moments()
-            .map(|Moment| Twinkle(Cell, Column, Row, 20, Moment, Fine))
-            .collect()
+    let Seen =
+        |Star: &Star| -> Vec<f32> { Moments().map(|Moment| Twinkle(Star, 20, Moment)).collect() };
+    let Kinds = |Shares: &[f32]| {
+        let mut Kinds: Vec<u32> = Shares.iter().map(|Share| Share.to_bits()).collect();
+        Kinds.sort_unstable();
+        Kinds.dedup();
+        Kinds.len()
     };
-    let Kinds = |mut Colours: Vec<Colour>| {
-        Colours.sort_unstable();
-        Colours.dedup();
-        Colours
-    };
-    // A faint star is at rest nine tenths of the time and dims in two steps toward the sky.
-    let Faint = Seen(&Star, 7, 3, true);
-    let Resting = Faint.iter().filter(|Colour| **Colour == GoldColour).count();
+    // A faint star is at rest nine tenths of the time and dims, never out.
+    let Faint = Seen(&Star(7, 6, false));
+    let Resting = Faint.iter().filter(|Share| **Share == 1.0).count();
     assert!((5400..5950).contains(&Resting), "{Resting}");
-    assert!(
-        Faint
-            .iter()
-            .all(|Colour| Colour[0] <= GoldColour[0] && Colour[0] > Sky[0] + 60)
-    );
-    // Twinkles differ in depth; each has two steps.
-    let Levels = Kinds(Faint).len();
-    assert!((10..=150).contains(&Levels), "{Levels}");
+    assert!(Faint.iter().all(|Share| *Share <= 1.0 && *Share > 0.15));
+    // Twinkles differ in depth.
+    assert!((10..=150).contains(&Kinds(&Faint)), "{}", Kinds(&Faint));
     // A star near the horizon loses more of its light than one high in the sky.
-    let Dimmest = |Row: usize| {
-        Seen(&Star, 7, Row, true)
-            .iter()
-            .map(|Colour| Colour[0])
-            .min()
-    };
-    assert!(Dimmest(19) < Dimmest(0));
-    // A bright star twinkles more often, and at times flashes paler instead of dimming.
-    for (Bright, Paler) in [(Mark, PaleColour), (Brightest, White)] {
-        let Colours = Seen(&Bright, 30, 5, true);
-        let Rest = Colours
-            .iter()
-            .filter(|Colour| **Colour == Bright.Fore)
-            .count();
-        assert!((3600..5700).contains(&Rest), "{Rest}");
-        let Toward = |Colour: &Colour, Target: Colour| {
-            Colour[2].abs_diff(Target[2]) < Bright.Fore[2].abs_diff(Target[2])
-        };
-        assert!(Colours.iter().any(|Colour| Toward(Colour, Paler)));
-        assert!(Colours.iter().any(|Colour| Toward(Colour, Sky)));
-    }
+    let Dimmest = |Y: usize| Seen(&Star(7, Y, false)).into_iter().fold(1.0f32, f32::min);
+    assert!(Dimmest(39) < Dimmest(0));
+    // A bright star twinkles more often, and at times flashes brighter instead of dimming.
+    let Bright = Seen(&Star(30, 10, true));
+    let Rest = Bright.iter().filter(|Share| **Share == 1.0).count();
+    assert!((3600..5700).contains(&Rest), "{Rest}");
+    assert!(Bright.iter().any(|Share| *Share > 1.0) && Bright.iter().any(|Share| *Share < 1.0));
     // Two stars keep different times.
-    let Other = Seen(&Star, 31, 9, true);
-    let First = Seen(&Star, 7, 3, true);
-    let Together = First
+    let Other = Seen(&Star(31, 18, false));
+    let Apart = Faint
         .iter()
         .zip(&Other)
-        .filter(|(One, Two)| (**One == GoldColour) != (**Two == GoldColour));
-    assert!(Together.count() > 300);
-    // The Milky Way, the Moon and the horizon keep their colour.
-    for Still in [
-        MilkyWay,
-        Cell('▁', White),
-        Cell('▙', GoldColour),
-        Cell(' ', Sky),
-    ] {
-        assert_eq!(Kinds(Seen(&Still, 7, 3, true)), [Still.Fore]);
-        assert_eq!(Kinds(Seen(&Still, 7, 3, false)), [Still.Fore]);
-    }
-    // Without fine light a star steps to the next colour of the palette and back.
-    assert_eq!(Kinds(Seen(&Star, 7, 19, false)), [Dust, GoldColour]);
-    assert_eq!(
-        Kinds(Seen(&Mark, 30, 19, false)),
-        [Dust, GoldColour, PaleColour]
+        .filter(|(One, Two)| (**One == 1.0) != (**Two == 1.0));
+    assert!(Apart.count() > 300);
+}
+#[test]
+fn LightIsShownTwoPixelsToACellAndGlowsAroundItsSource() {
+    let Night = Linear([12, 16, 56]);
+    let mut Canvas = Canvas::New(9, 3, |_, _| Night);
+    // A star on the lower pixel of a cell: the upper pixel keeps the sky.
+    Canvas.Add(2, 1, [0.8; 3]);
+    // A glowing light lights its neighbours a little, more near than far.
+    Canvas.Shine(6, 3, [0.8; 3]);
+    let Cells = Canvas.Cells();
+    let Sky = crate::Canvas::Shown(Night);
+    assert_eq!((Cells[0][2].Glyph, Cells[0][2].Fore), ('▀', Sky));
+    assert!(Cells[0][2].Ground[0] > 200);
+    assert_eq!(Cells[0][0], Cell::Halves(Sky, Sky));
+    assert_eq!(Cells[0][0].Glyph, ' ');
+    let Near = Cells[1][7].Ground[0];
+    let Far = Cells[1][8].Ground[0];
+    assert!(Near > Sky[0] + 10 && Far < Near, "{Near} {Far}");
+    // An empty canvas shows nothing but the sky.
+    let Empty = Canvas::New(9, 3, |_, _| Night).Cells();
+    assert!(
+        Empty
+            .iter()
+            .flatten()
+            .all(|Cell| *Cell == Cell::Halves(Sky, Sky))
     );
-    assert_eq!(
-        Kinds(Seen(&Brightest, 30, 19, false)),
-        [White, GoldColour, PaleColour]
+}
+#[test]
+fn AtNightFirefliesAndAMeteorMoveAndByDayNeither() {
+    // The cells of a sky without its twinkling stars, against the same sky with the motion of the night stilled.
+    let Changed = |Sky: &Sky, Moment: Moment| -> usize {
+        let mut Quiet = Sky.clone();
+        Quiet.Stars.clear();
+        let mut Still = Quiet.clone();
+        Still.Night = 0.0;
+        let (Moving, Resting) = (Quiet.Cells(Moment), Still.Cells(Moment));
+        Moving
+            .iter()
+            .flatten()
+            .zip(Resting.iter().flatten())
+            .filter(|(One, Two)| One != Two)
+            .count()
+    };
+    let Night = Sky(120, 16, At(2026, 12, 6, 3, 0), &Geneva, false);
+    let Noon = Sky(120, 16, At(2026, 6, 30, 11, 35), &Geneva, false);
+    // Over a minute at night something moves at most moments; by day nothing does.
+    let Moments = || (0..600).map(|Tenth| At(2026, 12, 6, 3, 0) + f64::from(Tenth) / 10.0);
+    assert!(
+        Moments()
+            .filter(|Moment| Changed(&Night, *Moment) > 0)
+            .count()
+            > 300
     );
+    assert!(Moments().all(|Moment| Changed(&Noon, Moment) == 0));
 }
 #[test]
 fn TheEveningIsAmberAndTheMorningRoseAtTheHorizonOnTheSunsSide() {

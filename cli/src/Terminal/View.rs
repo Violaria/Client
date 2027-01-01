@@ -1721,6 +1721,7 @@ mod Tests {
         use crate::Terminal::Theme::Theme;
         let Temp = tempfile::tempdir().unwrap();
         let mut App = Fixture("en", Temp.path(), serde_json::json!([])).await;
+        App.Clock = || 1_796_526_000.0;
         for Depth in [Depth::Full, Depth::Indexed] {
             App.Depth = Depth;
             for (Index, Theme) in Theme::All.iter().enumerate() {
@@ -1728,7 +1729,7 @@ mod Tests {
                 let mut Terminal = Terminal::new(TestBackend::new(110, 30)).unwrap();
                 Terminal.draw(|Frame| Draw(Frame, &mut App)).unwrap();
                 let Buffer = Terminal.backend().buffer();
-                let Palette = Theme.Palette(Depth);
+                let Palette = Theme.PaletteAt(Depth, -20.0);
                 assert_eq!(Buffer[(0, 0)].fg, Palette.Accent);
                 assert_eq!(Buffer[(0, 0)].bg, Palette.Background);
                 assert_eq!(Buffer[(0, 29)].bg, Palette.Background);
@@ -1754,23 +1755,25 @@ mod Tests {
         )
         .await;
         App.Rebuild().unwrap();
+        App.Clock = || 1_796_526_000.0;
         for Depth in [crate::Present::Depth::Full, crate::Present::Depth::Indexed] {
             App.Depth = Depth;
             for Theme in Theme::All {
                 App.Theme = Theme;
-                let Colors = Theme.Palette(Depth);
+                let Colors = Theme.PaletteAt(Depth, -20.0);
                 let mut Terminal = Terminal::new(TestBackend::new(80, 30)).unwrap();
                 Terminal.draw(|Frame| Draw(Frame, &mut App)).unwrap();
                 let Buffer = Terminal.backend().buffer();
-                let Row = (0..30).find(|Y| Buffer[(1, *Y)].symbol() == "▏").unwrap();
+                // A three-column sidebar and the frame precede the transcript.
+                let Row = (0..30).find(|Y| Buffer[(4, *Y)].symbol() == "▏").unwrap();
                 assert_ne!(Colors.UserBackground, Colors.Background);
                 for Y in Row..Row + 3 {
-                    for X in 1..79 {
+                    for X in 4..79 {
                         assert_eq!(Buffer[(X, Y)].bg, Colors.UserBackground);
                     }
                 }
                 for Y in Row + 3..Row + 6 {
-                    assert_eq!(Buffer[(1, Y)].bg, Colors.Background);
+                    assert_eq!(Buffer[(4, Y)].bg, Colors.Background);
                 }
             }
         }
@@ -1813,7 +1816,7 @@ mod Tests {
             });
             assert!(First.ends_with(&Squeezed(&Host)), "{First}");
             // The panes start on the second line.
-            assert!(Rows[1].starts_with('◆'), "{}", Rows[1]);
+            assert!(Rows[1].contains("│ 1:1"), "{}", Rows[1]);
             // A narrow line gives up the Host and keeps the state.
             let Narrow = Squeezed(&Screen(&mut App, 44, 20)[0]);
             assert!(Narrow.contains("work") && !Narrow.contains("127.0.0.1"));
@@ -1844,7 +1847,7 @@ mod Tests {
         }
     }
     #[tokio::test]
-    async fn TheSessionListIsTheCommandLineTableWithOneSelectionMarkAndHelpListsEveryKey() {
+    async fn TheJumpListMarksOneSessionAndHelpListsEveryKey() {
         let Temp = tempfile::tempdir().unwrap();
         for Language in ["en", "zh-Hans", "la"] {
             let mut App = Fixture(Language, Temp.path(), serde_json::json!([])).await;
@@ -1863,25 +1866,36 @@ mod Tests {
             App.Selected = 1;
             App.Dialog = Dialog::Sessions;
             let Rows = Screen(&mut App, 110, 30);
-            let Header = Rows
+            let Jump = Squeezed(&Rows.join(""));
+            assert!(Jump.contains(&Squeezed(&Locale.T(M::JumpTitle))));
+            let First = Rows
                 .iter()
-                .position(|Row| Squeezed(Row).contains(&Squeezed(&Locale.T(M::ColumnWorkspace))))
-                .unwrap();
-            let (First, Second) = (&Rows[Header + 1], &Rows[Header + 2]);
+                .position(|Row| Row.contains("7c3576dc"))
+                .expect("First Session");
             assert!(
-                First.contains("7c3576dc") && Second.contains("140d76f7"),
+                Rows[First].contains("Agent") && Rows[First].contains("work"),
                 "{Rows:#?}"
             );
-            assert!(!First.contains('›') && Second.contains('›'));
-            // The state column starts at the same place in both rows.
-            let Column = |Row: &str, Mark| Row.chars().position(|Character| Character == Mark);
-            assert_eq!(Column(First, '●'), Column(Second, '○'));
-            assert!(Squeezed(&Rows.join("")).contains(&Squeezed(&Locale.T(M::TuiSessionKeys))));
-
-            // On a narrow screen a row is cut, not wrapped.
+            assert!(!Rows[First].contains('›'));
+            assert!(Rows[First + 1].contains("140d76f7") && Rows[First + 1].contains('›'));
+            assert_eq!(Jump.matches('›').count(), 1);
+            // Join the wrapped key legend inside the dialog, excluding its frame and the pane behind it.
+            let Legend = Rows[First + 2..]
+                .iter()
+                .take_while(|Row| !Row.contains('└'))
+                .filter_map(|Row| Row.split('│').nth(1))
+                .collect::<String>();
+            assert_eq!(Squeezed(&Legend), Squeezed(&Locale.T(M::TuiSessionKeys)));
+            // The selected title yields to the Recipe and workspace on a narrow screen.
+            App.Titles
+                .insert(App.Sessions[1].Id.clone(), "second ".repeat(20));
             let Narrow = Screen(&mut App, 60, 24);
             let Marked = Narrow.iter().position(|Row| Row.contains('›')).unwrap();
-            assert!(Narrow[Marked].contains("140d76f7") && Narrow[Marked].contains('…'));
+            assert!(
+                Narrow[Marked].contains("second") && Narrow[Marked].contains('…'),
+                "{Narrow:#?}"
+            );
+            assert!(Narrow[Marked].contains("Agent") && Narrow[Marked].contains("work"));
             assert!(Narrow[Marked - 1].contains("7c3576dc"), "{Narrow:#?}");
 
             App.Dialog = Dialog::Help;

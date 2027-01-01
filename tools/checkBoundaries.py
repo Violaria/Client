@@ -9,6 +9,7 @@ root = Path(__file__).resolve().parents[1]
 Allowed = {
     'ArmillaryClientCore',
     'ArmillaryCli',
+    'ArmillaryHid',
     'ArmillaryClientOrchestration',
     'ArmillaryProtocol',
     'ArmillaryKernel',

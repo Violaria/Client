@@ -75,6 +75,7 @@ fn DurableIntentIsPrivateExclusiveAndCannotBeOverwritten() {
         "Submission.Busy"
     );
     let Request = RunRequest {
+        TimeZone: None,
         CompactionWindow: None,
         Controls: None,
         Compaction: None,

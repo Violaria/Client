@@ -1031,7 +1031,6 @@ reviewMissing = अभावं
 reviewBefore = मोबाइल-उपकरणनियन्त्रणे प्रथम ID पश्यतु।
 reviewManual = वर्तमानं कुलं पश्यतु। व्यक्तिगतं निरन्तरतां प्राप्तुं ग्रहीतुं च।
 phoneKey = कुञ्जी
-phoneScreenshot = चित्रकम्
 phoneInput = इनपुट्
 recipeDevicesEach = प्रत्येकं उपकरणम्
 recipeDevicesListed = एतानि एव उपकरणानि
@@ -1085,6 +1084,7 @@ gatewayFieldLimits = सीमाः
 gatewayFieldLimit = सीमा
 gatewayFieldPeriodSeconds = कालः (से.)
 gatewayFieldPeriodAnchorUnixMs = काल-आधारः (Unix मिलि.)
+recipePhoneLocator = Phone locator vision binding alias
 gatewayFieldTimeZone = कालक्षेत्रम्
 gatewayFieldScope = विषयः
 gatewayFieldConsumer = उपभोक्ता
@@ -1895,33 +1895,15 @@ stageElement = आकृत्याः नाम
 stageElementName = { $Element ->
     [Tree] वृक्षः
     [Owl] उलूकः
-    [Rabbit] शशः
-    [Stargazer] नक्षत्रपश्यन्
-    [Wizard] महर्षिः
     [Cloud] मेघः
     [Island] भ्राम्यद्द्वीपः
     [Ufo] UFO
-    [Dragon] नಾಗः
     [Rainbow] इन्द्रधनुः
     [ChristmasTree] क्रिसमस्वृक्षः
-    [Santa] सन्ताक्लास् तथा पुच्छिकाः
     [PumpkinLantern] कन्दुकदीपः
-    [BlackCat] कृष्णविडालः
-    [Bats] किरटीः
-    [Ghost] प्रेतः
-    [Skeleton] अस्थिपिण्डः
-    [Vampire] राक्षसः
-    [Witch] वाड्गरूपिणी
     [Lighthouse] दीपस्तम्भः
-    [Windmill] वायवर्तिका
     [Whale] आकाशकपोतः
     [HotAirBalloon] उष्णवायुबालनः
-    [MeteorShower] उल्कावृष्टिः
-    [Cat] विटपः
-    [Dog] श्वानः
-    [Fireworks] नूतनवर्षाग्निज्वालनम्
-    [EasterRabbit] उत्सवखरगोष्ठः
-    [Clown] मूर्खनाटककारः
    *[other] { $Element }
     }
 columnStageElement = प्रतिमा
@@ -1953,7 +1935,6 @@ columnStageChance = उम्मीदवारसम्भावना (दि�
 stageChance = { $Day }% / { $Twilight }% / { $Night }%
 columnStageGroup = समूहः
 stageGroup = { $Group ->
-    [Performer] अभिनेता
     [Wonder] आकाशचमत्कारः
    *[Single] एकस्मिन्
     }
@@ -1975,15 +1956,14 @@ stageFestivalName = { $Festival ->
     [AprilFools] अप्रैल-मूर्खदिवसः
    *[None] अविद्यते
     }
-stageWitchChance = हैलोवीनदिने ब्रूमस्टिकव्याधिनिर्माणसम्भावना { $Halloween }% अस्ति, वाल्पुर्गिसरात्रे च { $Walpurgis }% अस्ति।
 stageCasting = आकाशमञ्चः प्रत्येकं { $Minutes } निमेषेषु तस्य कलाकारान् आहरति। उम्मीदवारसम्भावनाः खाली-आहरणे वस्तुसीमायाः च पूर्वम् प्रयुज्यन्ते।
 stageUsage = चित्राणि द्रष्टुं armillary stage show [NAME] उपयुञ्जतु। तस्य विन्यासान् अन्वेषितुं वा परिवर्तयितुं वा armillary stage configure उपयुञ्जतु।
 stageEnabled = पात्रं "{ $Element }" सक्रियम् अस्ति।
 stageDisabled = पात्रं "{ $Element }" निष्क्रियम् अस्ति।
 stageKeptByHost = Host आकाशमञ्चस्य विन्यासान् धारयति, एतत् संस्करणं { $Version }; ते अस्य Hostस्य सर्वेषां ग्राहकानां प्रति लागू भवन्ति।
 stageKeptByClient = अस्य ग्राहकस्य विन्यास-फाइलः आकाशमञ्चस्य विन्यासान् धारयति।
-stageTitle = आकाशमञ्चः
-stageSettingsHeading = आकाशमञ्चस्य विन्यासाः
+stageTitle = विश्रामपटलम्
+stageSettingsHeading = पटलविन्यासाः
 stageFigures = पात्राणि
 stagePending = आकाशमञ्चस्य विन्यासाः पठ्यमानाः सन्ति।
 stageVersion = एतानि संस्करणस्य { $Version } विन्यासाः सन्ति।

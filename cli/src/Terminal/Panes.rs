@@ -246,7 +246,29 @@ fn TabBar(Frame: &mut Frame, App: &App, Area: Rect) {
 /// how to return to the one selected last. Alone in its tab, the text stands
 /// one column in, as the frame of a pane would set it.
 fn Lobby(Frame: &mut Frame, App: &mut App, Area: Rect, Alone: bool) {
-    let mut Lines = vec![Line::from(App.Locale.T(M::TuiEmptyHelp))];
+    let mut Lines = Vec::new();
+    // Started in a folder of this device: the key that sends creates a Session there.
+    if let Some(Folder) = &App.Folder
+        && let Some(Key) = App.Keys.Primary(super::Keys::Action::Send)
+    {
+        // A folder without a name of its own is named by the last part of its path.
+        let Name = match &Folder.Name {
+            Some(Name) => Name.as_str(),
+            None => match Folder
+                .Path
+                .rsplit(['/', '\\'])
+                .find(|Part| !Part.is_empty())
+            {
+                Some(Last) => Last,
+                None => Folder.Path.as_str(),
+            },
+        };
+        Lines.push(Line::from(App.Locale.T(M::TuiFolderHelp {
+            Key,
+            Folder: &Safe(Name),
+        })));
+    }
+    Lines.push(Line::from(App.Locale.T(M::TuiEmptyHelp)));
     if App.LastSession.is_some() {
         Lines.push(Line::from(App.Locale.T(M::TuiReturnHelp)));
     }

@@ -871,6 +871,7 @@ pub fn Report(
         Disks: (!Hardware.Disks.is_empty()).then_some(Hardware.Disks),
         Programs,
         ShellAccess: Some(ShellAccess),
+        ScreenRegistration: crate::Screens::Node::Available(),
         Phones: None,
         PhoneDiscovery: None,
     }

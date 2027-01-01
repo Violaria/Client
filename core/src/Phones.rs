@@ -228,6 +228,9 @@ impl Binding {
 
 /// Both streams and lifetime are bounded even when the adb daemon hangs.
 async fn Adb(Arguments: &[&str]) -> Result<String> {
+    AdbWithin(Arguments, Duration::from_secs(LimitPhoneProbeSeconds)).await
+}
+async fn AdbWithin(Arguments: &[&str], Limit: Duration) -> Result<String> {
     let Work = async {
         let mut Child = tokio::process::Command::new("adb")
             .args(Arguments)
@@ -253,7 +256,7 @@ async fn Adb(Arguments: &[&str]) -> Result<String> {
         }
         String::from_utf8(Bytes).map_err(|_| Invalid())
     };
-    tokio::time::timeout(Duration::from_secs(LimitPhoneProbeSeconds), Work)
+    tokio::time::timeout(Limit, Work)
         .await
         .map_err(|_| Offline())?
 }
@@ -336,6 +339,7 @@ async fn Identify(
 #[derive(Default)]
 pub(super) struct Connections {
     Links: Mutex<HashMap<String, Link>>,
+    Runs: Control::Input::Runs,
     Discovery: Discovery::Offers,
     pub(super) Changed: tokio::sync::Notify,
 }
@@ -451,7 +455,7 @@ pub async fn Register(File: &Path) -> Result<String> {
         for App in &Binding.Configuration.Applications {
             Adapter
                 .For(&App.Package)?
-                .Verify(Transport, &App.Package)
+                .Verify(Transport, &App.Package, &mut Default::default())
                 .await?;
         }
     }
@@ -649,9 +653,9 @@ mod Tests {
 
     #[test]
     fn UsbControlRequiresExactPerPackagePolicies() {
-        let App = json!({"Package":"org.example.clock","Actions":["Launch","Tap","Observe","Screenshot","Key"]});
+        let App = json!({"Package":"org.example.clock","Actions":["Launch","Tap","Observe","Key"]});
         let Adapter = json!({"ApplicationSha256":"a".repeat(64),"BridgeSha256":"b".repeat(64),
-            "Controls":{"Activity":"org.example.Main","Back":"GoBack","Elements":[{"Id":"back","Caption":"Back","Label":"GoBack","Role":"Button","Capture":true}]}});
+            "Controls":{"Activity":"org.example.Main","Back":"GoBack","Elements":[{"Id":"back","Caption":"Back","Label":"GoBack","Role":"Button"}]}});
         let Config = json!({"Device":"Local","Name":"USB","Target":"test","Kind":"Usb","Shared":true,
             "Adapter":{"org.example.clock":Adapter,"org.example.second":Adapter},
             "Applications":[App,{"Package":"org.example.second","Actions":["Observe"]}]});
@@ -667,10 +671,6 @@ mod Tests {
         for (Path, Value) in [
             ("/Applications/1/Package", json!("org.example.other")),
             ("/Adapter/org.example.clock/Controls/Back", json!("Missing")),
-            (
-                "/Adapter/org.example.clock/Controls/Elements/0/Capture",
-                json!(false),
-            ),
             ("/Adapter/org.example.second/Controls", json!(null)),
             ("/Applications/0/Actions", json!(["SendMessage"])),
         ] {
@@ -739,7 +739,6 @@ mod Tests {
             ("/Adapter/ApplicationSha256", json!("bad")),
             ("/Applications/0/Package", json!(Control::Lab)),
             ("/Applications/0/Package", json!("org.example.bad;id")),
-            ("/Applications/0/Actions", json!(["Screenshot"])),
             ("/Applications/0/Actions", json!(["SendMessage"])),
             ("/Applications/0/Actions", json!(["Checkout"])),
             ("/Applications/0/Actions", json!(["Bill"])),

@@ -4,6 +4,8 @@ use super::*;
 use std::io::Write;
 
 pub(super) struct Guard<'a> {
+    pub Channel: Channel::Session,
+    pub CallId: &'a str,
     pub Base: &'a Path,
     pub Registration: &'a str,
     pub Policy: Option<&'a Controls::Controls>,
@@ -45,6 +47,7 @@ impl Guard<'_> {
 
     pub fn Inspect(&self, Reply: Value) -> Outcome<Value> {
         match Reply.as_str() {
+            Some(Value) if Value.starts_with("Blocked.") => Err(Channel::Blocked(Value)),
             Some("Verification") => {
                 self.Pause()?;
                 Err(Verification())
@@ -63,11 +66,46 @@ impl Guard<'_> {
         }
     }
 
+    // IssueOnce holds the device lock and has already recorded the action.
+    // Calibration may run only inside that exact dispatch.
+    pub fn InFlight(&self) -> bool {
+        !self.CallId.is_empty()
+            && !crate::Interaction::Interrupted(self.Base)
+            && std::fs::read_to_string(self.Base.with_extension("pending"))
+                .is_ok_and(|Active| Active == self.CallId)
+    }
+
+    pub async fn Calibrate(
+        &self,
+        Transport: &str,
+        Component: &str,
+        Command: &Value,
+    ) -> Outcome<Value> {
+        if Command["Action"] != "Calibrate" || !self.InFlight() {
+            return Err(Protected());
+        }
+        self.Read(Transport, Component, Command).await
+    }
+
     pub async fn Read(&self, Transport: &str, Component: &str, Command: &Value) -> Outcome<Value> {
-        CheckStop(self.Base)?;
-        let Reply = InvokeBridge(Transport, Component, Command)
+        self.Invoke(Transport, Component, Command)
             .await
-            .map_err(|_| Protected())?;
+            .map_err(|Error| {
+                if Error.Unknown == Some(true) {
+                    Protected()
+                } else {
+                    Error
+                }
+            })
+    }
+
+    pub async fn Invoke(
+        &self,
+        Transport: &str,
+        Component: &str,
+        Command: &Value,
+    ) -> Outcome<Value> {
+        let Reply = self.Channel.Invoke(Transport, Component, Command).await?;
         self.Inspect(Reply)
     }
 }
@@ -81,6 +119,8 @@ mod Tests {
         let Base = Paths(Home.path(), "device");
         let Before = Connection(&Base, "usb").unwrap();
         let Guard = Guard {
+            Channel: Default::default(),
+            CallId: "",
             Base: &Base,
             Registration: "reg",
             Policy: None,
@@ -112,6 +152,8 @@ mod Tests {
         let Home = tempfile::tempdir().unwrap();
         let Base = Paths(Home.path(), "device");
         let Guard = Guard {
+            Channel: Default::default(),
+            CallId: "",
             Base: &Base,
             Registration: "reg",
             Policy: None,
@@ -135,5 +177,51 @@ mod Tests {
             "action"
         );
         Pending.Finish().unwrap();
+    }
+
+    #[tokio::test]
+    async fn CalibrationIsScopedToItsOwnDispatchedAction() {
+        let Home = tempfile::tempdir().unwrap();
+        let Base = Paths(Home.path(), "input");
+        let Guard = Guard {
+            Channel: Default::default(),
+            Base: &Base,
+            Registration: "reg",
+            Policy: None,
+            CallId: "current",
+        };
+        assert!(!Guard.InFlight());
+        let Other = Pending::Begin(&Base, "other").unwrap();
+        assert!(!Guard.InFlight());
+        Other.Finish().unwrap();
+        let Own = Pending::Begin(&Base, Guard.CallId).unwrap();
+        assert!(Guard.InFlight());
+        assert!(CheckStop(&Base).is_err());
+        assert!(
+            Guard
+                .Read("", "", &json!({"Action":"Observe"}))
+                .await
+                .is_err()
+        );
+        assert!(
+            Guard
+                .Calibrate("", "", &json!({"Action":"Tap"}))
+                .await
+                .is_err()
+        );
+        for Marker in ["hold", "contact"] {
+            let Path = Base.with_extension(Marker);
+            std::fs::write(&Path, "busy").unwrap();
+            assert!(!Guard.InFlight());
+            assert!(
+                Guard
+                    .Calibrate("", "", &json!({"Action":"Calibrate"}))
+                    .await
+                    .is_err()
+            );
+            std::fs::remove_file(Path).unwrap();
+        }
+        Own.Finish().unwrap();
+        assert!(!Guard.InFlight());
     }
 }

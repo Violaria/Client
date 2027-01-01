@@ -5,7 +5,7 @@ import { listSandboxes } from '../src/features/sandboxes/client.ts';
 import { platformName, renameProblem, shownOrder } from '../src/features/devices/names.ts';
 
 const devices = [
-  { Id: 'a', Number: 3, Name: 'LILIES', Online: false },
+  { Id: 'a', Number: 3, Name: 'WORKSTATION', Online: false },
   { Id: 'b', Number: 1, Name: 'DESKTOP', Online: true },
   { Id: 'c', Number: 2, Name: 'DESKTOP-2', Online: false },
 ];
@@ -22,8 +22,8 @@ test('a device takes a name that no other device of the principal has', () => {
 test('an empty or unchanged name renames nothing', () => {
   assert.equal(renameProblem(devices, 'a', ''), 'empty');
   assert.equal(renameProblem(devices, 'a', '   '), 'empty');
-  assert.equal(renameProblem(devices, 'a', 'LILIES'), 'unchanged');
-  assert.equal(renameProblem(devices, 'a', ' LILIES '), 'unchanged');
+  assert.equal(renameProblem(devices, 'a', 'WORKSTATION'), 'unchanged');
+  assert.equal(renameProblem(devices, 'a', ' WORKSTATION '), 'unchanged');
 });
 
 test('platforms are spelled as their makers spell them', () => {
@@ -343,4 +343,80 @@ test('closing a viewer cancels pending reconnect', async () => {
   stop();
   await new Promise((resolve) => setTimeout(resolve, 350));
   assert.equal(count, 1);
+});
+
+test('independent viewing sends both revisions, ignores late frames and stops on a stale reply', async () => {
+  const { watchScreen } = await import('../src/features/devices/client.ts');
+  const { Failure } = await import('../src/protocol.ts');
+  const requests = [];
+  const shown = [];
+  let failures = 0;
+  const api = {
+    request(target, body, _, { signal }) {
+      assert.equal(target.path, '/Api/V3/Screens/Frame');
+      assert.deepEqual(body, { TargetId: 'screen-test', BindingRevision: 3, Revision: 7 });
+      return new Promise((resolve, reject) => requests.push({ resolve, reject, signal }));
+    },
+  };
+  const picture = {
+    Frame: { ObservationId: crypto.randomUUID(), Number: 2, Width: 73, Height: 37, Space: 'FramePixels' },
+    GeometryId: crypto.randomUUID(),
+    Changed: true,
+    Stable: false,
+    Jpeg: '/9j/Ag==',
+  };
+  const stop = watchScreen(
+    api,
+    'screen-test',
+    3,
+    (url) => shown.push(url),
+    () => failures++,
+    undefined,
+    7,
+  );
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    assert.equal(requests.length, 2);
+    requests[1].resolve(picture);
+    requests[0].resolve({ ...picture, Jpeg: '/9j/AQ==' });
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    assert.deepEqual(shown, ['data:image/jpeg;base64,/9j/Ag==']);
+    requests[2].reject(new Failure('Phone.Stale', 'Updated'));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(failures, 1);
+    assert.ok(requests.every((r) => r.signal.aborted));
+  } finally {
+    stop();
+  }
+});
+
+test('a single-action stop never substitutes a device version or retries a lost response', async () => {
+  const PhoneId = 'a'.repeat(64);
+  const Version = 'b'.repeat(64);
+  const ActionVersion = 'c'.repeat(64);
+  for (const phase of ['idle', 'legacy', 'lost-inspection', 'lost-stop', 'current']) {
+    const operations = [];
+    let sent = 0;
+    const api = {
+      async request(_, body) {
+        operations.push(body);
+        if (body.Operation === 'Inspect') {
+          if (phase === 'lost-inspection') throw new Error('lost');
+          if (phase === 'idle') return { PhoneId, State: 'Ready', Version };
+          if (phase === 'legacy') return { PhoneId, State: 'Busy', Version };
+          return { PhoneId, State: 'Busy', Version, ActionVersion };
+        }
+        if (phase === 'lost-stop') throw new Error('lost');
+        return { PhoneId, State: 'Review', Version };
+      },
+    };
+    const task = requestControl(api, PhoneId, 'Stop', new AbortController().signal, () => sent++);
+    if (phase.startsWith('lost-')) await assert.rejects(task);
+    else assert.equal((await task).State, phase === 'current' ? 'Review' : phase === 'legacy' ? 'Busy' : 'Ready');
+    const expected = [{ PhoneId, Operation: 'Inspect' }];
+    if (phase === 'current' || phase === 'lost-stop')
+      expected.push({ PhoneId, Operation: 'Stop', Version: ActionVersion });
+    assert.deepEqual(operations, expected);
+    assert.equal(sent, expected.length - 1);
+  }
 });

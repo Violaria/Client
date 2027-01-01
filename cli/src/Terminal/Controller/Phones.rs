@@ -87,6 +87,14 @@ impl Panel {
         let Take = ('t', "Takeover", M::HandoffTake);
         let Return = ('r', "Return", M::HandoffReturn);
         match self.Current.as_ref().map(|View| View.State.as_str()) {
+            Some("Busy")
+                if self
+                    .Current
+                    .as_ref()
+                    .is_some_and(|View| View.ActionVersion.is_some()) =>
+            {
+                vec![('s', "Stop", M::HandoffStopAction), Pause, Take]
+            }
             Some("Ready" | "Busy") => vec![Pause, Take],
             Some("Paused") => vec![Take, ('r', "Return", M::HandoffResume)],
             Some("Human") => vec![Return],
@@ -255,7 +263,13 @@ impl App {
                 .Current
                 .take()
                 .filter(|_| Operation != "Inspect")
-                .map(|View| View.Version),
+                .and_then(|View| {
+                    if Operation == "Stop" {
+                        View.ActionVersion
+                    } else {
+                        Some(View.Version)
+                    }
+                }),
         };
         let Id = Uuid::new_v4();
         Panel.Lost = false;
@@ -297,12 +311,20 @@ mod Tests {
             "Ready", "Busy", "Paused", "Human", "Local", "Review", "Returned",
         ] {
             Panel.Current = Some(PhoneHandoffView {
+                ActionVersion: (State == "Busy").then(|| "b".repeat(64)),
                 ScreenUrl: None,
                 Preview: None,
                 PhoneId: "p".into(),
                 State: State.into(),
                 Version: "a".repeat(64),
             });
+            assert_eq!(
+                Panel
+                    .Actions()
+                    .iter()
+                    .any(|(_, Operation, _)| *Operation == "Stop"),
+                State == "Busy"
+            );
             assert_eq!(
                 Panel.Actions().iter().any(|(_, Op, _)| *Op == "Return"),
                 matches!(State, "Paused" | "Human")

@@ -35,7 +35,7 @@ const SECTIONS = [
     icon: 'eye',
     label: 'mapCapability',
     full: 'recipeCapabilities',
-    fields: ['CapabilityBindings'],
+    fields: ['CapabilityBindings', 'PhoneLocator'],
   },
   {
     key: 'skills',
@@ -56,6 +56,7 @@ const SECTIONS = [
     fields: ['SourceMemory'],
   },
   { key: 'research', icon: 'search', label: 'recipeTabResearch', full: 'researchTitle', fields: ['Research'] },
+  { key: 'time', icon: 'clock', label: 'gatewayFieldTimeZone', full: 'gatewayFieldTimeZone', fields: ['TimeZone'] },
   { key: 'limits', icon: 'gauge', label: 'recipeTabLimits', full: 'recipeLimits', fields: ['Budget', 'Compaction'] },
 ] as const satisfies readonly { key: string; icon: IconName; label: string; full: string; fields: readonly string[] }[];
 type Section = (typeof SECTIONS)[number];
@@ -106,6 +107,7 @@ function summary(section: Section['key'], recipe: Data): string {
     agents: named(at(recipe, ['Agents', 'Bindings'])),
     memory: [...named(at(recipe, ['SourceMemory', 'Bindings']), 'Archive')],
     research: named(at(recipe, ['Research', 'Search'])),
+    time: id(['TimeZone']),
     limits: [
       ...number(['Budget', 'MaxTurns'], (value) => `${value}×`),
       ...number(['Budget', 'MaxOutputTokens'], tokens),

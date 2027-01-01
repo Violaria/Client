@@ -8,6 +8,7 @@ import type {
   DeviceView,
   PhoneHandoffView,
   PhoneScreenFrame,
+  ScreenPicture,
   PhoneHandoffRequest,
   Folder,
   FolderMode,
@@ -143,6 +144,16 @@ export async function requestControl(
   dispatch: () => void,
   current?: PhoneHandoffView,
 ): Promise<PhoneHandoffView> {
+  if (action === 'Stop') {
+    // Repeating inspection could select a later input. Inspect once, bind to
+    // that action only and never retry a stop after an ambiguous reply.
+    signal.throwIfAborted();
+    const view = await handoff(api, { PhoneId, Operation: 'Inspect' });
+    signal.throwIfAborted();
+    if (view.State !== 'Busy' || !view.ActionVersion) return view;
+    dispatch();
+    return handoff(api, { PhoneId, Operation: 'Stop', Version: view.ActionVersion });
+  }
   const view = action === 'Return' && current ? current : await inspectControl(api, PhoneId, signal);
   signal.throwIfAborted();
   const ready = view.State === 'Ready' || view.State === 'Busy';
@@ -170,6 +181,23 @@ export async function readScreen(api: Api, PhoneId: string, revision: number, si
   return 'data:image/jpeg;base64,' + frame.Jpeg;
 }
 
+export async function displayFrame(
+  api: Api,
+  TargetId: string,
+  BindingRevision: number,
+  Revision: number,
+  signal: AbortSignal,
+) {
+  const data = await api.request(
+    route('ReadScreenFrame'),
+    { TargetId, BindingRevision, Revision },
+    {},
+    { bytes: 710000, signal },
+  );
+  validate('ScreenPicture', data);
+  return 'data:image/jpeg;base64,' + (data as ScreenPicture).Jpeg;
+}
+
 export function watchScreen(
   api: Api,
   phoneId: string,
@@ -177,6 +205,7 @@ export function watchScreen(
   show: (url: string) => void,
   fail: () => void,
   clear: () => void = () => {},
+  configuration?: number,
 ) {
   let attempts = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -198,6 +227,7 @@ export function watchScreen(
           fail();
         }
       },
+      configuration,
     );
   }
   connect();
@@ -215,10 +245,11 @@ function pollScreen(
   revision: number,
   show: (url: string) => void,
   fail: (error: unknown) => void,
+  configuration?: number,
 ) {
   const pending = new AbortController();
   const { signal } = pending;
-  const interval = 100;
+  const interval = configuration === undefined ? 50 : 25;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let issued = 0;
   let shown = 0;
@@ -240,7 +271,10 @@ function pollScreen(
     due = performance.now() + interval;
     schedule();
     try {
-      const frame = await readScreen(api, phoneId, revision, signal);
+      const frame =
+        configuration === undefined
+          ? await readScreen(api, phoneId, revision, signal)
+          : await displayFrame(api, phoneId, revision, configuration, signal);
       if (!signal.aborted && sequence > shown) {
         shown = sequence;
         show(frame);

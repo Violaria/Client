@@ -914,7 +914,7 @@ impl App {
                         .ok_or_else(|| Failure::New("Terminal.State", "Missing selected recipe"))?;
                     Dialog::NewRecipe
                 }
-                Dialog::NewRecipe => Dialog::Sessions,
+                Dialog::NewRecipe if self.CreationFromJump => Dialog::Sessions,
                 Dialog::WorktreeRemove(_) => Dialog::Worktrees,
                 _ => Dialog::None,
             };
@@ -1244,6 +1244,9 @@ impl App {
                 }
                 if self.Selecting || self.Creating {
                     self.Notice = self.Locale.T(M::TuiBusy);
+                } else if self.Session.is_none() && self.Folder.is_some() {
+                    // Started in a folder: the lobby creates a Session there, with what was typed.
+                    self.Submit(false)?;
                 } else if self.Session.is_none() || self.Viewing() != self.Session.as_deref() {
                     self.OpenSessions();
                 } else if self.Pending && !self.Jobs.is_empty() {

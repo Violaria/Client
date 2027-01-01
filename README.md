@@ -195,8 +195,8 @@ Host 配置 `Jobs.ListPhonesDescription`，配方的 `Permissions.AllowedTools` 
 }
 ```
 
-3. 登记并连接后，在 Host 的 `Jobs.PhoneDescriptions` 为所需工具提供说明，例如 `{"PhoneLaunch":"启动计数器","PhoneObserve":"查看允许的控件","PhoneTap":"按计数按钮"}`。在新会话的配方中授权对应工具名、PhoneId、绑定修订、应用和动作。先观察，再使用本次返回的引用。网页「移动终端」或终端 `/phones` 可暂停、接管和交还。
-4. 只启用已实现、已审核的动作。配套桥只接收 Launch、Observe、Tap、Swipe、Input 和 Key 的授权子集。通用桥的局部截图另需授权。
+3. 登记并连接后，Host 提供内置手机工具说明。在新会话的配方中授权对应工具名、PhoneId、绑定修订、应用和动作。先观察，再使用本次返回的引用。网页「移动终端」或终端 `/phones` 可暂停、接管和交还。
+4. 只启用已实现、已审核的动作。配套桥只接收 Launch、Observe、Tap、Swipe、Input 和 Key 的授权子集。通用桥取图需单独授予视觉权限。
 
 桥开发者须实现与源码 `android/bridge/Bridge.java` 一致的受限请求格式。参数 Request 是十六进制编码的 UTF-8 JSON，Reply 为 Base64 编码的 UTF-8 JSON，成功结束码为 -1。Observe 返回 64 位十六进制 Revision 和 Elements 数组，每项包含 Role（Button、Field、List 或 Text）和布尔值 Enabled。模型只收到结构与短期引用。节点将引用还原为从零起算的 Target 序号，派发时带上 Revision。桥须在执行前核对当前前台、签名、页面、控件及动作，拒绝未知页面、敏感字段、业务提交和失效引用。Input 的 ContentId 只指向本地一次性内容。动作结果为 JSON 字符串 Done、Stale、Protected 或 Unknown。
 
@@ -259,7 +259,7 @@ GPU 一栏按设备上报的显存求和。这里采用单卡 [B300 的 275,040 
 
 | 接入路径 | 节点填写的地址示例 | 转发关系 |
 | --- | --- | --- |
-| 局域网直连 | `192.168.10.100:8643` | 直达 Armillarium 的设备监听端口 |
+| 局域网直连 | `192.0.2.42:8643` | 直达 Armillarium 的设备监听端口 |
 | IPv6 直连 | `[2001:db8::10]:8643` | 直达设备端口，IPv6 字面量用方括号包围 |
 | 公网 IP 或 DDNS | `203.0.113.55:18643` 或 `home.example:18643` | 路由器将公网 TCP 端口转发到内网设备端口 |
 | FRP 透传 | `vps.example:28643` | 内网侧主动连到 VPS，VPS 通过隧道转发 TCP |
@@ -276,9 +276,9 @@ GPU 一栏按设备上报的显存求和。这里采用单卡 [B300 的 275,040 
 以下命令使用发行版的 `arml` 入口。假设服务端已配置独立监听，节点已通过可信渠道取得 `host.json`，管理者已单独交付未使用的 `grant.json`。两份文件分别用于核验服务身份和兑换设备授权。
 
 ```sh
-arml --json device verify --endpoint 192.168.10.100:8643 --trust-file host.json
-arml device join --endpoint 192.168.10.100:8643 --trust-file host.json --pairing-file grant.json
-arml device connect --endpoint 192.168.10.100:8643
+arml --json device verify --endpoint 192.0.2.42:8643 --trust-file host.json
+arml device join --endpoint 192.0.2.42:8643 --trust-file host.json --pairing-file grant.json
+arml device connect --endpoint 192.0.2.42:8643
 ```
 
 先核验入口，再兑换一次性授权，最后建立持续连接。设备端不需要管理密钥。若兑换结果不明，应先在管理端核对登记状态。握手与凭据的使用范围见[设备协议](https://gitlab.rothmary.com/Armillary/Protocol/-/blob/main/README.md#身份核验与一次性配对)。
@@ -299,7 +299,7 @@ arml device connect --endpoint 192.168.10.100:8643
 
 ```sh
 arml device connect --endpoint wss://devices.example \
-  --from-endpoint 192.168.10.100:8643 --trust-file host.json
+  --from-endpoint 192.0.2.42:8643 --trust-file host.json
 ```
 
 [DeviceEndpoint](core/src/DeviceEndpoint) 负责独立连接和配对。[Member.rs](core/src/DeviceEndpoint/Member.rs) 负责设备成员请求。管理端签发授权和节点兑换授权使用不同入口。

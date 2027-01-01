@@ -168,7 +168,7 @@ public final class Bridge extends Instrumentation {
     private Page Current() throws Exception {
         Page View=new Page(Active());
         if(getContext().getContentResolver().call(
-            android.net.Uri.parse("content://org.armillary.fixture.crop"),"Check",View.Instance,null)==null)
+            android.net.Uri.parse("content://org.armillary.fixture.state"),"Check",View.Instance,null)==null)
             throw new SecurityException();
         return View;
     }
@@ -212,7 +212,7 @@ public final class Bridge extends Instrumentation {
         if(!Write && !Action.equals("Observe") && !Action.equals("Inspect")) return "Protected";
         Issued=Write;
         Bundle Reply=getContext().getContentResolver().call(
-            android.net.Uri.parse("content://org.armillary.fixture.crop"),"Business",Id,Args);
+            android.net.Uri.parse("content://org.armillary.fixture.state"),"Business",Id,Args);
         if(Reply==null) return Write ? "Unknown" : "Protected";
         if(Write) return Reply.getString("Result","Unknown");
         if(!Id.equals(BusinessId(Active(),0))) return "Stale";
@@ -252,16 +252,6 @@ public final class Bridge extends Instrumentation {
         if(!Node.refresh() || !Node.isEnabled() || !Node.isVisibleToUser() || Node.isPassword()) return "Stale";
         Control Kind=Control.Match(Node);
         if(Kind==null) return "Protected";
-        if(Action.equals("Screenshot")) {
-            if(!Kind.Button()) return "Protected";
-            String Label=String.valueOf(Node.getText());
-            Bundle Frame=getContext().getContentResolver().call(
-                android.net.Uri.parse("content://org.armillary.fixture.crop"),Label,View.Instance,null);
-            if(Frame==null || !Current().Revision.equals(View.Revision)) return "Stale";
-            byte[] Pixels=Frame.getByteArray("Pixels");
-            if(Pixels==null || Pixels.length!=8192) return "Protected";
-            return new JSONObject().put("Pixels",Base64.encodeToString(Pixels,Base64.NO_WRAP));
-        }
         int Method;
         Bundle Arguments=new Bundle();
         String Value=null;

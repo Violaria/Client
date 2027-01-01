@@ -1,6 +1,7 @@
 //! The physical lock is shared by all Host connections on the node. Only
 //! isolated enrollments with a checked application can invoke a bridge.
 mod Business;
+mod Channel;
 mod Operator;
 mod Review;
 pub use Review::{Decision, Reconcile, Review};
@@ -45,15 +46,26 @@ fn Unknown() -> DeviceFault {
 }
 
 #[derive(Clone, Default)]
-pub(super) struct Slot(Arc<tokio::sync::Mutex<Option<Lease>>>);
+pub(super) struct Slot {
+    Lease: Arc<tokio::sync::Mutex<Option<Lease>>>,
+    Action: Arc<std::sync::Mutex<Option<ActiveAction>>>,
+}
+
+struct ActiveAction {
+    Version: String,
+    Cancel: tokio::sync::oneshot::Sender<()>,
+}
 
 struct Lease {
+    Channel: Channel::Session,
+    Screen: Input::Connected,
     Permit: Permit,
     PhoneId: String,
     ConnectionId: String,
     Owner: String,
-
+    _Expiry: Option<tokio::sync::oneshot::Sender<()>>,
     Page: Option<Page>,
+    Proofs: Adapter::Proofs,
 }
 struct Page {
     Visual: Option<Value>,
@@ -86,16 +98,11 @@ fn CheckStop(Base: &Path) -> Outcome<()> {
 }
 
 pub(super) fn Status(Base: &Path) -> PhoneState {
-    if !matches!(Base.with_extension("hold").try_exists(), Ok(false)) {
-        PhoneState::Human
-    } else if let Ok(_Guard) = Lock(Base, "lock") {
-        if CheckStop(Base).is_ok() {
-            PhoneState::Connected
-        } else {
-            PhoneState::Human
-        }
-    } else {
-        PhoneState::Busy
+    let Idle = Lock(Base, "lock");
+    match (crate::Interaction::CheckStop(Base), Idle) {
+        (Ok(()), Ok(_)) => PhoneState::Connected,
+        (Err(Barrier::Protected), _) | (_, Ok(_)) => PhoneState::Human,
+        _ => PhoneState::Busy,
     }
 }
 
@@ -134,33 +141,83 @@ async fn Change(Base: &Path, Action: Handoff) -> Outcome<()> {
 
 fn Claim(Base: &Path, Request: &PhoneDispatch) -> Outcome<Lease> {
     Ok(Lease {
+        Channel: Default::default(),
+        Screen: Input::Connected::Default(),
         Permit: Permit::Acquire(Base, LeaseTime)?,
         Owner: Request.Owner.clone(),
         PhoneId: Request.PhoneId.clone(),
         ConnectionId: Request.ConnectionId.clone(),
-
+        _Expiry: None,
         Page: None,
+        Proofs: Default::default(),
     })
 }
 
 impl Slot {
-    fn Expire(&self, Generation: u64, Base: PathBuf) {
-        let Weak = Arc::downgrade(&self.0);
+    // The operator cannot wait for the lease mutex held by a running input.
+    // Each cancellation sender is valid only while its own receiver is alive.
+    fn ActionVersion(&self) -> Option<String> {
+        crate::DeviceStateLock(&self.Action)
+            .as_ref()
+            .filter(|Action| !Action.Cancel.is_closed())
+            .map(|Action| Action.Version.clone())
+    }
+
+    fn StopAction(&self, Version: &str) -> Outcome<()> {
+        let mut Current = crate::DeviceStateLock(&self.Action);
+        if Current
+            .as_ref()
+            .is_none_or(|Action| Action.Version != Version)
+        {
+            return Err(Stale());
+        }
+        Current
+            .take()
+            .ok_or_else(Stale)?
+            .Cancel
+            .send(())
+            .map_err(|_| Stale())
+    }
+
+    async fn RunAction(&self, Issue: Input::Issue<'_>) -> Input::Delivery {
+        let (Cancel, Stopped) = tokio::sync::oneshot::channel();
+        *crate::DeviceStateLock(&self.Action) = Some(ActiveAction {
+            Version: hex::encode(sha2::Sha256::digest(Uuid::new_v4().as_bytes())),
+            Cancel,
+        });
+        tokio::select! {
+            biased;
+            _ = Stopped => Input::Delivery::Unconfirmed,
+            Result = Issue => Result,
+        }
+    }
+
+    fn Expire(&self, Lease: &mut Lease, Base: &Path) {
+        let (Cancel, mut Released) = tokio::sync::oneshot::channel();
+        Lease._Expiry = Some(Cancel);
+        let Permit = &Lease.Permit;
+        let Weak = Arc::downgrade(&self.Lease);
+        let mut Stop = Permit.Subscribe(Base);
+        let mut Deadline = Permit.Until;
+        let Generation = Permit.Generation;
         tokio::spawn(async move {
             loop {
-                tokio::time::sleep(Duration::from_millis(200)).await;
+                tokio::select! {
+                    _=&mut Released=>return,
+                    _=Stop.changed()=>{},
+                    _=tokio::time::sleep_until(Deadline)=>{},
+                }
                 let Some(Shared) = Weak.upgrade() else { return };
                 let mut Guard = Shared.lock().await;
-                let Some(Held) = Guard
-                    .as_ref()
-                    .filter(|Held| Held.Permit.Generation == Generation)
+                let Some(Held) = Guard.as_ref().filter(|H| H.Permit.Generation == Generation)
                 else {
                     return;
                 };
-                if !Held.Permit.Valid() || CheckStop(&Base).is_err() {
+                if Stop.has_changed().is_err() || !Held.Permit.Valid() {
                     *Guard = None;
                     return;
                 }
+                Deadline = Held.Permit.Until;
             }
         });
     }
@@ -177,29 +234,33 @@ impl Slot {
             if Current.is_some() {
                 return Err(Busy());
             }
-            let Acquired = Claim(Base, Request)?;
+            let mut Acquired = Claim(Base, Request)?;
             let Id = Acquired.Permit.Generation;
+            self.Expire(&mut Acquired, Base);
             *Current = Some(Acquired);
-            self.Expire(Id, Base.to_owned());
             return Ok(Id);
         }
         let Held = Current
             .as_mut()
             .filter(|Lease| {
                 Lease.Owner == Request.Owner
-                    && Lease.PhoneId == Request.PhoneId
-                    && Lease.ConnectionId == Request.ConnectionId
-                    && Some(Lease.Permit.Generation) == Request.Generation
+                    && ArmillaryKernel::Screen::MatchesLease(
+                        Request,
+                        &Lease.PhoneId,
+                        &Lease.ConnectionId,
+                        Lease.Permit.Generation,
+                    )
             })
             .ok_or_else(Stale)?;
         let Id = Held.Permit.Generation;
         match Request.Phase.as_str() {
             "Release" => *Current = None,
-            "Renew" => {
+            "Renew" | "Execute" => {
                 CheckStop(Base)?;
-                Held.Permit.Until = Instant::now() + LeaseTime;
+                if Request.Phase == "Renew" {
+                    Held.Permit.Until = Instant::now() + LeaseTime;
+                }
             }
-            "Execute" => CheckStop(Base)?,
             _ => return Err(Deny()),
         }
         Ok(Id)
@@ -256,6 +317,13 @@ pub(super) async fn Dispatch(
     Tracker: &Connections,
     Call: ToolCall,
 ) -> DeviceReply {
+    if Call.Name == "ScreenInventory" {
+        return Reply(
+            Input::Inventory(State, Node, &Call.Arguments)
+                .await
+                .map(|Data| Answer(&Call, Data)),
+        );
+    }
     if !matches!(
         Call.Name.as_str(),
         "Phone" | "PhoneHandoff" | "PhoneDiscovery"
@@ -288,6 +356,67 @@ pub(super) async fn Dispatch(
     }
 }
 
+async fn VerifyTransport(Binding: &Binding, Base: &Path, Expected: &str) -> Outcome<String> {
+    let Listing = Adb(&["devices", "-l"]).await.map_err(|_| Stale())?;
+    let Observed = Probe(&Listing, &Binding.Configuration)
+        .await
+        .map_err(|_| Stale())?;
+    if Observed.Identity != Binding.Identity || Connection(Base, &Observed.Transport)? != Expected {
+        return Err(Stale());
+    }
+    Ok(Transport(&Listing, &Binding.Configuration.Target)
+        .map_err(|_| Stale())?
+        .to_owned())
+}
+fn Payload(Request: &PhoneDispatch) -> Outcome<Option<&PhoneOperation>> {
+    let (Target, Connection, Generation, Op) = match (&Request.Operation, &Request.Step) {
+        (Some(O), None) if O.Package == Request.Package && O.Action == Request.Action => {
+            (&O.PhoneId, &O.ConnectionId, O.Generation, Some(O))
+        }
+        (None, Some(S)) if Request.Screen.is_some() => {
+            use ArmillaryKernel::Screen;
+            Screen::Validate(S).map_err(|_| Deny())?;
+            if Screen::Permission(&S.Action).as_ref() != Some(&Request.Action)
+                || matches!(&S.Action,ArmillaryProtocol::ScreenAction::Open(A) if A.Application!=Request.Package)
+            {
+                return Err(Deny());
+            }
+            (&S.TargetId, &S.ConnectionId, S.Generation, None)
+        }
+        _ => return Err(Deny()),
+    };
+    if !ArmillaryKernel::Screen::MatchesLease(Request, Target, Connection, Generation) {
+        return Err(Stale());
+    }
+    Ok(Op)
+}
+// Each phase consumes this check once, under the physical lease. For writes
+// IssueOnce invokes it after the pending record is durable.
+fn VerifyCurrent(
+    State: &Path,
+    Node: &str,
+    Request: &PhoneDispatch,
+    Tracker: &Connections,
+    Binding: &Binding,
+    Base: &Path,
+    Trust: &str,
+) -> Outcome<()> {
+    // Trust covers the applications and their grants. Compare the snapshot
+    // after asynchronous work without walking the same permissions twice.
+    let Latest = EnrollmentFor(State, Node, &Request.Registration).ok_or_else(Stale)?;
+    if Latest.Identity != Binding.Identity
+        || Latest.Configuration.Target != Binding.Configuration.Target
+        || Latest.Trust() != Trust
+        || !crate::DeviceStateLock(&Tracker.Links)
+            .get(&Request.Registration)
+            .is_some_and(|L| L.Id == Request.ConnectionId && L.Trust.as_deref() == Some(Trust))
+    {
+        return Err(Stale());
+    }
+    Operator::VerifyBinding(Base, Request, Trust)?;
+    Fresh(Request)
+}
+
 async fn Perform(
     State: &Path,
     Ledger: &Ledger,
@@ -296,7 +425,6 @@ async fn Perform(
     Call: &ToolCall,
     Request: &PhoneDispatch,
 ) -> Outcome<DeviceReply> {
-    Fresh(Request)?;
     let Binding = Resolve(State, Node, Request)?;
     if Business::Restricted(&Request.Action) && Binding.Configuration.RemoteHandoff != Some(true) {
         return Err(Deny());
@@ -306,47 +434,18 @@ async fn Perform(
     if !Binding.Configuration.InputDriver.Implicit() && Request.BindingRevision.is_none() {
         return Err(Stale());
     }
-    Operator::VerifyBinding(&Base, Request, &Trust)?;
-    let Recheck = || {
-        let Latest = Resolve(State, Node, Request)?;
-        if Latest.Identity != Binding.Identity
-            || Latest.Configuration.Target != Binding.Configuration.Target
-            || Latest.Trust() != Trust
-            || !crate::DeviceStateLock(&Tracker.Links)
-                .get(&Request.Registration)
-                .is_some_and(|Link| {
-                    Link.Id == Request.ConnectionId && Link.Trust.as_ref() == Some(&Trust)
-                })
-        {
-            return Err(Stale());
-        }
-        Operator::VerifyBinding(&Base, Request, &Trust)?;
-        Fresh(Request)
-    };
+    let Recheck = || VerifyCurrent(State, Node, Request, Tracker, &Binding, &Base, &Trust);
     let Link = crate::DeviceStateLock(&Tracker.Links)
         .get(&Request.Registration)
-        .filter(|Link| Link.Id == Request.ConnectionId && Link.Trust.as_ref() == Some(&Trust))
         .cloned()
         .ok_or_else(Stale)?;
-    let mut Current = Link.Slot.0.try_lock().map_err(|_| Busy())?;
+    let mut Current = Link.Slot.Lease.try_lock().map_err(|_| Busy())?;
+    // Acquire the physical fence before probing the transport. The operator
+    // cannot advance the connection epoch while this fence is held.
+    let Generation = Link.Slot.Apply(&mut Current, &Base, Request)?;
     let mut TransportId = String::new();
     if Request.Phase != "Release" {
-        CheckStop(&Base)?;
-        let Verify = async {
-            let Listing = Adb(&["devices", "-l"]).await.map_err(|_| Stale())?;
-            let Observed = Probe(&Listing, &Binding.Configuration)
-                .await
-                .map_err(|_| Stale())?;
-            if Observed.Identity != Binding.Identity
-                || Connection(&Base, &Observed.Transport)? != Link.Transport
-            {
-                return Err(Stale());
-            }
-            Ok(Transport(&Listing, &Binding.Configuration.Target)
-                .map_err(|_| Stale())?
-                .to_owned())
-        };
-        TransportId = match Verify.await {
+        TransportId = match VerifyTransport(&Binding, &Base, &Link.Transport).await {
             Ok(Id) => Id,
             Err(Error) => {
                 *Current = None;
@@ -354,20 +453,37 @@ async fn Perform(
                 return Err(Error);
             }
         };
-        Recheck()?;
     }
-    let Generation = Link.Slot.Apply(&mut Current, &Base, Request)?;
-    Operator::VerifyBinding(&Base, Request, &Trust)?;
+    let Writing = Request.Phase == "Execute" && Request.Action != PhoneAction::Observe;
+    if !Writing
+        && Request.Phase != "Release"
+        && let Err(Error) = Recheck()
+    {
+        *Current = None;
+        return Err(Error);
+    }
     if Request.Phase == "Acquire" {
-        // Recheck the operator epoch under the physical lock.
-        let (Transport, _) = Link.Transport.rsplit_once('/').ok_or_else(Stale)?;
-        if Connection(&Base, Transport)? != Link.Transport {
-            *Current = None;
-            return Err(Stale());
+        let Held = Current.as_ref().ok_or_else(Stale)?;
+        let Session = Input::Connected::Open(
+            &Binding,
+            Request,
+            &Held.Permit,
+            &Base,
+            &TransportId,
+            &Tracker.Runs,
+        )
+        .await;
+        match Session {
+            Ok(Screen) => Current.as_mut().ok_or_else(Stale)?.Screen = Screen,
+            Err(Error) => {
+                *Current = None;
+                return Err(Error);
+            }
         }
     }
     if Request.Phase != "Execute" {
         let Control = PhoneControl {
+            Equipment: Current.as_ref().and_then(|L| L.Screen.Catalog.clone()),
             PhoneId: Request.PhoneId.clone(),
             ConnectionId: Request.ConnectionId.clone(),
             Generation,
@@ -375,59 +491,57 @@ async fn Perform(
         };
         return Ok(Reply(Ok(Answer(Call, json!(Control)))));
     }
-    let Op = Request
-        .Operation
-        .as_ref()
-        .filter(|Op| {
-            Op.PhoneId == Request.PhoneId
-                && Op.ConnectionId == Request.ConnectionId
-                && Op.Generation == Generation
-                && Op.Package == Request.Package
-                && Op.Action == Request.Action
-        })
-        .ok_or_else(Deny)?;
+    let Held = Current.as_mut().ok_or_else(Stale)?;
+    if Held.Screen.Config != Request.Screen {
+        return Err(Fault(
+            "Phone.Denied",
+            "Screen target configuration changed. Start another run.",
+        ));
+    }
+    let Legacy = Payload(Request)?;
     let Selected = Binding
         .Configuration
         .Adapter
         .as_ref()
-        .map(|Policies| Policies.For(&Op.Package))
+        .map(|Policies| Policies.For(&Request.Package))
         .transpose()
         .map_err(|_| Deny())?;
     let Component = if let Some(Adapter) = Selected {
         Adapter
-            .Verify(&TransportId, &Op.Package)
+            .Verify(&TransportId, &Request.Package, &mut Held.Proofs)
             .await
-            .map_err(|_| Protected())?;
-        CheckStop(&Base)?;
-        Recheck()?;
-        format!("{}/.Bridge", Adapter.Bridge(&Op.Package))
+            .map_err(|_| Channel::Blocked("Blocked.Identity"))?;
+        format!("{}/.Bridge", Adapter.Bridge(&Request.Package))
     } else {
         TestBridge.to_string()
     };
     let Controls = Selected.and_then(|A| A.Controls.as_ref());
     let Guard = Interrupt::Guard {
+        Channel: Held.Channel.clone(),
+        CallId: &Call.Id,
         Base: &Base,
         Registration: &Request.Registration,
         Policy: Controls,
     };
-    let Held = Current.as_mut().ok_or_else(Stale)?;
-    if Op.Action == PhoneAction::Observe {
+
+    Held.Screen.Admit(&Request.Action, Legacy)?;
+    if Request.Action == PhoneAction::Observe {
+        let Op = Legacy.ok_or_else(Deny)?;
         Held.Page = None;
-        let Result = if Op.Locate.is_some() {
+        Held.Screen.Frame = None;
+        let Result = if Op.Locate.is_some() || Op.Screen == Some(true) {
             Visual::Read(&TransportId, &Component, Op, Held, &Guard).await?
         } else {
             let Page = Observe(&TransportId, &Component, Op, Held, &Guard).await?;
             json!({"Applied":false,"Verified":true,"Observation":Page})
         };
-        if let Err(Error) = CheckStop(&Base).and_then(|()| Recheck()) {
+        if crate::Interaction::Interrupted(&Base) {
             Held.Page = None;
-            return Err(Error);
+            return Err(Protected());
         }
         return Ok(Reply(Ok(Answer(Call, Result))));
     }
-    if Op.Action != PhoneAction::Screenshot
-        && Ledger.Recorded(&Call.Id).map_err(|_| Unknown())?.is_some()
-    {
+    if Ledger.Recorded(&Call.Id).map_err(|_| Unknown())?.is_some() {
         // Recall is the only way to fetch an earlier receipt. Never consume a
         // fresh observation or attribute an old success to a different request.
         return Err(Stale());
@@ -435,55 +549,43 @@ async fn Perform(
     let Page = Held.Page.take();
     let Until = Page
         .as_ref()
-        .filter(|_| Op.ObservationId.is_some())
+        .filter(|_| Request.Step.is_some() || Legacy.is_some_and(|Op| Op.ObservationId.is_some()))
         .map(|P| P.View.Until);
-    let Transaction = matches!(Op.Action, PhoneAction::Checkout | PhoneAction::Bill);
+    let Transaction = matches!(Request.Action, PhoneAction::Checkout | PhoneAction::Bill);
     let _Operator = Transaction.then(|| Lock(&Base, "operator")).transpose()?;
     let mut Command;
-    let Issue: Input::Issue<'_> = if let Some(Kind) = Input::Kind::For(Op, Page.as_ref()) {
-        Input::Prepare(
-            Binding.Configuration.InputDriver.Driver(),
+    let Issue: Input::Issue<'_> = if Request.Step.is_some() || Input::Ordinary(&Request.Action) {
+        Held.Screen.Prepare(
             Input::Endpoint {
                 Transport: &TransportId,
                 Component: &Component,
                 Guard: &Guard,
             },
-            Kind,
-            Op,
+            match &Request.Step {
+                Some(S) => Input::Write::Step(&Request.Package, S),
+                None => Input::Write::Legacy(Legacy.ok_or_else(Deny)?),
+            },
             Page.as_ref(),
         )?
     } else {
+        let Op = Legacy.ok_or_else(Deny)?;
         Command = CommandFor(Op, Page)?;
         if let Some(Policy) = Controls {
             Policy
-                .Prepare(&Op.Package, &mut Command)
+                .Prepare(&Request.Package, &mut Command)
                 .map_err(|_| Deny())?;
         }
         Guard.Prepare(&mut Command);
-        if Op.Action == PhoneAction::Screenshot {
-            let Frame = Guard.Read(&TransportId, &Component, &Command).await?;
-            if Frame == "Stale" {
-                return Err(Stale());
-            }
-            let Pixels = Frame["Pixels"].as_str().ok_or_else(Protected)?;
-            let Result = json!({"Applied":false,"Verified":true,"Pixels":Pixels});
-            ValidateDocument("PhoneExecution", &Result).map_err(|_| Protected())?;
-            CheckStop(&Base)?;
-            Recheck()?;
-            return Ok(Reply(Ok(Answer(Call, Result))));
-        }
         Box::pin(async {
             let Result = if Transaction {
                 Business::Pause(&Base, Op, &Request.Registration, &TransportId, &Command).await
             } else {
-                InvokeBridge(&TransportId, &Component, &Command)
-                    .await
-                    .and_then(|Reply| Guard.Inspect(Reply))
+                Guard.Invoke(&TransportId, &Component, &Command).await
             };
             Input::Delivery::FromBridge(Result)
         })
     };
-    IssueOnce(
+    let Outcome = IssueOnce(
         &Base,
         Ledger,
         Call,
@@ -494,9 +596,18 @@ async fn Perform(
             }
             Ok(())
         },
-        Issue,
+        Box::pin(Link.Slot.RunAction(Issue)),
     )
-    .await
+    .await;
+    if Outcome
+        .as_ref()
+        .is_err_and(|Fault| Fault.Unknown == Some(true))
+    {
+        // Drop the physical owner before an operator can see a review receipt.
+        // IssueOnce keeps the unresolved ledger entry and its durable fence.
+        *Current = None;
+    }
+    Outcome
 }
 
 async fn IssueOnce(
@@ -506,7 +617,6 @@ async fn IssueOnce(
     Recheck: impl FnOnce() -> Outcome<()>,
     Issue: Input::Issue<'_>,
 ) -> Outcome<DeviceReply> {
-    CheckStop(Base)?;
     let Pending = Pending::Begin(Base, &Call.Id)?;
     if let Entry::Known(Prior) = Ledger.Begin(&Call.Id).map_err(|_| Unknown())? {
         Pending.Finish()?;
@@ -514,8 +624,8 @@ async fn IssueOnce(
     }
     let Response = match Recheck() {
         Err(Error) => Reply(Err(Error)),
-        Ok(()) if !matches!(Base.with_extension("hold").try_exists(), Ok(false)) => {
-            Reply(Err(Protected()))
+        Ok(()) if crate::Interaction::Interrupted(Base) => {
+            Reply(Err(Channel::Blocked("Blocked.Interrupted")))
         }
         Ok(()) => match Issue.await {
             Input::Delivery::Verified => {
@@ -523,6 +633,7 @@ async fn IssueOnce(
             }
             Input::Delivery::Stale => Reply(Err(Stale())),
             Input::Delivery::Protected => Reply(Err(Protected())),
+            Input::Delivery::Refused(Error) => Reply(Err(Error)),
             Input::Delivery::Loading => Reply(Err(Interrupt::Loading())),
             Input::Delivery::Verification => Reply(Err(Interrupt::Verification())),
             Input::Delivery::Unconfirmed => return Err(Unknown()),
@@ -539,21 +650,36 @@ async fn Bridge(Transport: &str, Command: &Value) -> Outcome<Value> {
     InvokeBridge(Transport, TestBridge, Command).await
 }
 
+fn BridgeTimeout(Command: &Value) -> Duration {
+    let Limit = Duration::from_secs(LimitPhoneProbeSeconds);
+    if Command["Paste"] == true || Command["Action"] == "Calibrate" {
+        Limit * 2
+    } else {
+        Limit
+    }
+}
+
 async fn InvokeBridge(Transport: &str, Component: &str, Command: &Value) -> Outcome<Value> {
     use base64::{Engine, engine::general_purpose::STANDARD};
     let Payload = hex::encode(Command.to_string().as_bytes());
-    let Text = Adb(&[
-        "-t",
-        Transport,
-        "shell",
-        "am",
-        "instrument",
-        "-w",
-        "-e",
-        "Request",
-        &Payload,
-        Component,
-    ])
+    // A private clipboard window has to return focus and then clear its
+    // own item. Both transitions are checked inside one bounded invocation.
+    let Limit = BridgeTimeout(Command);
+    let Text = AdbWithin(
+        &[
+            "-t",
+            Transport,
+            "shell",
+            "am",
+            "instrument",
+            "-w",
+            "-e",
+            "Request",
+            &Payload,
+            Component,
+        ],
+        Limit,
+    )
     .await
     .map_err(|_| Unknown())?;
     let mut Lines = Text

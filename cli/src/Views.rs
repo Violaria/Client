@@ -777,7 +777,6 @@ pub(crate) fn PhoneApp(Locale: &Locale, App: &ArmillaryProtocol::PhoneApplicatio
                 Swipe => M::PhoneSwipe,
                 Input => M::PhoneInput,
                 Key => M::PhoneKey,
-                Screenshot => M::PhoneScreenshot,
                 OpenChat => M::PhoneOpenChat,
                 SendMessage => M::PhoneSendMessage,
                 Checkout => M::PhoneCheckout,

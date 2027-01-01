@@ -7,6 +7,7 @@ pub mod Device;
 pub mod DeviceEndpoint;
 mod Interaction;
 pub mod Phones;
+pub mod Screens;
 pub use Platform::DeviceCapabilities;
 pub use Platform::DeviceShells;
 pub mod DeviceTransfers;

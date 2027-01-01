@@ -2,8 +2,8 @@
 //! stand on the horizon line, and clouds and wonders in the sky. The stage is a layer of its own:
 //! it is laid over a finished picture of the sky cell by cell and knows
 //! nothing of how that picture was made. Who is on the stage is drawn by lot
-//! for each stretch of time; the rabbit, the clouds, the wonders of the sky
-//! and the owl's eyes move.
+//! for each stretch of time; the clouds, the wonders of the sky and the
+//! owl's eyes move.
 use super::Drawings::*;
 use crate::Canvas::{Braille, Cell, Colour, DotBit, Mix, QuarterMarks};
 
@@ -24,39 +24,18 @@ const HeightMost: f64 = 0.6;
 /// Seconds one drawing of lots lasts.
 pub const SceneSeconds: f64 = 1800.0;
 pub use ArmillaryClientCore::ClientSettings::{MaxPercent, MaxSceneObjects, StageLimits as Limits};
-/// The rabbit: seconds between two resting places, cells and seconds of one
-/// hop, and the seconds it rests at least.
-const RabbitCycle: f64 = 18.0;
-const HopCells: f64 = 3.0;
-const HopSeconds: f64 = 0.5;
-const RestLeast: f64 = 5.0;
-/// Seconds between two twitches of an ear or blinks of an eye, and how long one lasts.
+/// Seconds between two blinks of the owl's eyes, and how long one lasts.
 const TwitchEvery: f64 = 4.0;
 const TwitchSeconds: f64 = 0.3;
 /// Cells a cloud drifts in a second: the slowest and the fastest.
 const Drift: (f64, f64) = (0.10, 0.28);
 /// The floating island rises and sinks one pixel in these seconds.
 const IslandBobSeconds: f64 = 9.0;
-/// The seconds a drawing of the windmill stays: four of them make a quarter turn of the sails.
-const WindmillBeat: f64 = 0.8;
 /// The UFO: seconds between two places it hovers at, seconds of the glide
 /// between them, and seconds of one sway while it hovers.
 const UfoCycle: f64 = 12.0;
 const UfoGlide: f64 = 3.5;
 const UfoSwaySeconds: f64 = 2.4;
-/// The dragon: seconds from one crossing of the sky to the next, seconds of a
-/// crossing and seconds a place of its wing stays. A wing beat of the other
-/// fliers, and one rise and fall of their flight.
-const DragonEvery: f64 = 90.0;
-const DragonCrossing: f64 = 40.0;
-const WingBeat: f64 = 0.45;
-const DragonSwell: f64 = 6.0;
-/// The sleigh at Christmas: the same, with the seconds of half a gallop.
-const SleighEvery: f64 = 60.0;
-const SleighCrossing: f64 = 30.0;
-const Gallop: f64 = 0.3;
-const SleighSwell: f64 = 8.0;
-/// The bands of the rainbow from the outer one inward, and their share in the air behind.
 const BandColours: [Colour; 5] = [
     [238, 92, 84],
     [244, 200, 88],
@@ -86,73 +65,37 @@ const LineColour: Colour = [232, 232, 238];
 pub enum Element {
     Tree,
     Owl,
-    Rabbit,
-    Stargazer,
-    Wizard,
     Cloud,
     Island,
     Ufo,
-    Dragon,
     Rainbow,
     ChristmasTree,
-    Santa,
     PumpkinLantern,
-    BlackCat,
-    Bats,
-    Ghost,
-    Skeleton,
-    Vampire,
-    Witch,
     Lighthouse,
-    Windmill,
     Whale,
     HotAirBalloon,
-    MeteorShower,
-    Cat,
-    Dog,
-    Fireworks,
-    EasterRabbit,
-    Clown,
 }
 impl Element {
     /// The names in the order of `All`.
-    pub const Names: [&'static str; 29] = ArmillaryClientCore::ClientSettings::StageElementNames;
-    pub const All: [Self; 29] = [
+    pub const Names: [&'static str; 11] = ArmillaryClientCore::ClientSettings::StageElementNames;
+    pub const All: [Self; 11] = [
         Self::Tree,
         Self::Owl,
-        Self::Rabbit,
-        Self::Stargazer,
-        Self::Wizard,
         Self::Cloud,
         Self::Island,
         Self::Ufo,
-        Self::Dragon,
         Self::Rainbow,
         Self::ChristmasTree,
-        Self::Santa,
         Self::PumpkinLantern,
-        Self::BlackCat,
-        Self::Bats,
-        Self::Ghost,
-        Self::Skeleton,
-        Self::Vampire,
-        Self::Witch,
         Self::Lighthouse,
-        Self::Windmill,
         Self::Whale,
         Self::HotAirBalloon,
-        Self::MeteorShower,
-        Self::Cat,
-        Self::Dog,
-        Self::Fireworks,
-        Self::EasterRabbit,
-        Self::Clown,
     ];
     pub fn Name(self) -> &'static str {
         Self::Names[self as usize]
     }
     /// Names of elements that left the cast; a settings file may still hold them.
-    pub const Retired: [&'static str; 3] =
+    pub const Retired: [&'static str; 21] =
         ArmillaryClientCore::ClientSettings::RetiredStageElements;
     pub fn Named(Name: &str) -> Option<Self> {
         Self::All.into_iter().find(|Element| Element.Name() == Name)
@@ -164,51 +107,26 @@ impl Element {
             Self::Cloud
                 | Self::Island
                 | Self::Ufo
-                | Self::Dragon
                 | Self::Rainbow
-                | Self::Santa
-                | Self::Bats
-                | Self::Ghost
-                | Self::Witch
                 | Self::Whale
                 | Self::HotAirBalloon
-                | Self::MeteorShower
-                | Self::Fireworks
         )
-    }
-    /// Whether the element is one of the performers, of whom one at most is on the stage.
-    pub fn Performs(self) -> bool {
-        PerformerElements.contains(&self)
-            || HalloweenPerformers.contains(&self)
-            || self == Self::Clown
     }
     /// Whether the element is one of the wonders of the sky, of which one at most is there.
     pub fn Wonders(self) -> bool {
-        Wonders.contains(&self) || HalloweenWonders.contains(&self)
+        Wonders.contains(&self)
     }
     /// The festival on whose days alone the element appears; none for an element of every day.
     pub fn Festival(self) -> Option<Festival> {
         match self {
-            Self::ChristmasTree | Self::Santa => Some(Festival::Christmas),
-            Self::PumpkinLantern
-            | Self::BlackCat
-            | Self::Bats
-            | Self::Ghost
-            | Self::Skeleton
-            | Self::Vampire => Some(Festival::Halloween),
-            Self::Fireworks => Some(Festival::NewYear),
-            Self::EasterRabbit => Some(Festival::Easter),
-            Self::Clown => Some(Festival::AprilFools),
+            Self::ChristmasTree => Some(Festival::Christmas),
+            Self::PumpkinLantern => Some(Festival::Halloween),
             _ => None,
         }
     }
     /// The flight of an element that crosses the sky at intervals.
     fn Flight(self) -> Option<&'static Flight> {
         match self {
-            Self::Dragon => Some(&DragonFlight),
-            Self::Santa => Some(&SleighFlight),
-            Self::Witch => Some(&WitchFlight),
-            Self::Bats => Some(&BatFlight),
             Self::Whale => Some(&WhaleFlight),
             _ => None,
         }
@@ -220,14 +138,6 @@ impl Element {
     fn Weight(self, Time: Time) -> f64 {
         if self == Self::Rainbow && Time.SunAltitude > RainbowSunMost {
             return 0.0;
-        }
-        if self == Self::Witch {
-            if Time.Festivals.Has(Festival::Walpurgis) {
-                return 1.0;
-            }
-            if Time.Festivals.Has(Festival::Halloween) {
-                return HalloweenWitchChance;
-            }
         }
         match self.Festival() {
             Some(Festival) if Time.Festivals.Has(Festival) => 1.0,
@@ -254,35 +164,11 @@ impl Element {
                 0.0
             }
         };
-        let InSlot = |Members: &[Element], Empty| {
-            if Members.contains(&self) {
-                Share(Members, Empty)
-            } else {
-                0.0
-            }
-        };
-        let ChosenPlace = |Seasonal: Element, Ordinary: f64| match Special(Seasonal, Time, Without)
-        {
-            Some(Element) => {
-                if self == Element {
-                    1.0
-                } else {
-                    0.0
-                }
-            }
-            None => Ordinary,
-        };
         match self {
-            Self::Tree
-            | Self::PumpkinLantern
-            | Self::ChristmasTree
-            | Self::Lighthouse
-            | Self::Windmill => {
+            Self::Tree | Self::PumpkinLantern | Self::ChristmasTree | Self::Lighthouse => {
                 let Ordinary = match self {
                     Self::Tree => Weight,
-                    Self::Lighthouse | Self::Windmill => {
-                        Share(&Landmarks, LandmarkNone) * TreeAbsent(Time, Without)
-                    }
+                    Self::Lighthouse => Share(&Landmarks, LandmarkNone) * TreeAbsent(Time, Without),
                     _ => 0.0,
                 };
                 match LandmarkSpecial(Time, Without) {
@@ -296,17 +182,7 @@ impl Element {
                     None => Ordinary,
                 }
             }
-            Self::Rabbit | Self::EasterRabbit => ChosenPlace(Self::EasterRabbit, Weight),
-            Self::Cat | Self::Dog | Self::BlackCat => {
-                ChosenPlace(Self::BlackCat, Share(&Companions, CompanionNone))
-            }
-            Element if Element.Performs() => ChosenPlace(
-                Self::Clown,
-                InSlot(PerformerRoster(Time, Without), PerformerNone(Time, Without)),
-            ),
-            Element if Element.Wonders() => {
-                ChosenPlace(Self::Santa, InSlot(WonderRoster(Time, Without), WonderNone))
-            }
+            Element if Element.Wonders() => Share(&Wonders, WonderNone),
             // The owl is there when the tree is.
             Self::Owl => Weight * Self::Tree.Chance(Time, Without),
             _ => Weight,
@@ -321,11 +197,7 @@ impl Element {
         if self.Moves() { "Moving" } else { "Still" }
     }
     pub fn Group(self) -> &'static str {
-        match (self.Performs(), self.Wonders()) {
-            (true, _) => "Performer",
-            (_, true) => "Wonder",
-            _ => "Single",
-        }
+        if self.Wonders() { "Wonder" } else { "Single" }
     }
     /// When the element appears: on the days of its festival, by day alone,
     /// by night alone, from twilight through the night, or at every hour.
@@ -362,22 +234,7 @@ impl Element {
     pub fn Moves(self) -> bool {
         matches!(
             self,
-            Self::Owl
-                | Self::Rabbit
-                | Self::Windmill
-                | Self::Cloud
-                | Self::Island
-                | Self::Ufo
-                | Self::Dragon
-                | Self::Santa
-                | Self::Witch
-                | Self::Bats
-                | Self::Ghost
-                | Self::Whale
-                | Self::HotAirBalloon
-                | Self::MeteorShower
-                | Self::Fireworks
-                | Self::EasterRabbit
+            Self::Owl | Self::Cloud | Self::Island | Self::Ufo | Self::Whale | Self::HotAirBalloon
         )
     }
     /// The drawings of the element, one for each pose; the rainbow is drawn from its radius.
@@ -385,103 +242,51 @@ impl Element {
         match self {
             Self::Tree => &[TreeDrawing],
             Self::Owl => &[OwlDrawing, OwlBlinkingDrawing],
-            Self::Rabbit => &[RabbitDrawing, RabbitTwitchingDrawing, RabbitLeapingDrawing],
-            Self::Stargazer => &[StargazerDrawing],
-            Self::Wizard => &[WizardDrawing],
             Self::Cloud => &CloudDrawings,
             Self::Island => &[IslandDrawing],
             Self::Ufo => &[UfoDrawing],
-            Self::Dragon => &DragonFrames,
             Self::Rainbow => &[],
             Self::ChristmasTree => &[ChristmasTreeDrawing],
-            Self::Santa => &[SleighStretchedDrawing, SleighGatheredDrawing],
             Self::PumpkinLantern => &[PumpkinLanternDrawing],
-            Self::BlackCat => &[BlackCatDrawing],
-            Self::Bats => &[BatsDrawing],
-            Self::Ghost => &[GhostDrawing],
-            Self::Skeleton => &[SkeletonDrawing],
-            Self::Vampire => &[VampireDrawing],
-            Self::Witch => &[WitchDrawing],
             Self::Lighthouse => &[LighthouseDrawing],
-            Self::Windmill => &WindmillFrames,
             Self::Whale => &WhaleFrames,
             Self::HotAirBalloon => &[HotAirBalloonDrawing],
-            Self::MeteorShower => &[MeteorShowerDrawing],
-            Self::Cat => &[CatDrawing],
-            Self::Dog => &[DogDrawing],
-            Self::Fireworks => &[FireworksSmallDrawing, FireworksDrawing],
-            Self::EasterRabbit => &[
-                EasterRabbitDrawing,
-                EasterRabbitTwitchingDrawing,
-                EasterRabbitLeapingDrawing,
-            ],
-            Self::Clown => &[ClownDrawing],
         }
     }
 }
-/// The performers, of whom one at most is on the stage, and the wonders of the sky, likewise.
-const PerformerElements: [Element; 2] = [Element::Stargazer, Element::Wizard];
-const Wonders: [Element; 5] = [
+/// The wonders of the sky, of which one at most is there, and the landmarks
+/// that stand where the tree is not.
+const Wonders: [Element; 4] = [
     Element::Island,
     Element::Ufo,
-    Element::Dragon,
     Element::Whale,
     Element::HotAirBalloon,
 ];
-const HalloweenPerformers: [Element; 2] = [Element::Skeleton, Element::Vampire];
-const HalloweenWonders: [Element; 2] = [Element::Bats, Element::Ghost];
-const Landmarks: [Element; 2] = [Element::Lighthouse, Element::Windmill];
-const Companions: [Element; 2] = [Element::Cat, Element::Dog];
+const Landmarks: [Element; 1] = [Element::Lighthouse];
 const LandmarkNone: f64 = 0.25;
-const CompanionNone: f64 = 0.68;
-const HalloweenWitchChance: f64 = 0.8;
-/// The chance that no performer stands on the line in a stretch of time, of
-/// the performers of every day and of those of Halloween, and that no wonder
-/// is in the sky.
-const NoPerformerShare: f64 = 0.5;
-const HalloweenPerformerNone: f64 = 0.2;
+/// The chance that no wonder is in the sky.
 const WonderNone: f64 = 0.55;
 /// What the time of day does to each element, in the order of
-/// `Element::All`: by day, in the twilight and by night. For a performer or a
-/// wonder of the sky the number is its weight among its kind; for another,
+/// `Element::All`: by day, in the twilight and by night. For a wonder of the
+/// sky or a landmark the number is its weight among its kind; for another,
 /// the chance that it is there in a stretch of time. An element of a festival
 /// is cast by its festival.
 const Casting: [[f64; 3]; Element::All.len()] = [
-    // The tree, the owl in it and the rabbit.
+    // The tree and the owl in it.
     [0.65, 0.65, 0.65],
     [0.0, 0.0, 0.7],
-    [0.6, 0.6, 0.4],
-    // The stargazer and the wizard.
-    [0.0, 1.0, 2.0],
-    [0.5, 1.0, 1.5],
     // The clouds: the chance of one at least.
     [0.7, 0.7, 0.7],
-    // The island, the UFO and the dragon.
+    // The island and the UFO.
     [1.0, 1.0, 1.0],
     [0.4, 1.0, 1.6],
-    [1.0, 1.0, 1.0],
     // The rainbow.
     [0.08, 0.0, 0.0],
-    // The Christmas tree and the sleigh.
-    [0.0, 0.0, 0.0],
-    [0.0, 0.0, 0.0],
-    [0.0; 3],         // Pumpkin Lantern
-    [0.0; 3],         // Black Cat
-    [0.0; 3],         // Bats
-    [0.0; 3],         // Ghost
-    [0.0; 3],         // Skeleton
-    [0.0; 3],         // Vampire
-    [0.0, 0.0, 0.03], // Witch
-    [0.6, 1.2, 1.8],  // Lighthouse
-    [1.8, 1.0, 0.4],  // Windmill
-    [0.6, 0.8, 0.7],  // Whale
-    [1.7, 0.8, 0.0],  // Hot-Air Balloon
-    [0.0, 0.0, 0.12], // Meteor Shower
-    [0.7, 1.2, 1.6],  // Cat
-    [1.3, 0.9, 0.5],  // Dog
-    [0.0; 3],         // Fireworks
-    [0.0; 3],         // Easter Rabbit
-    [0.0; 3],         // Clown
+    [0.0; 3],        // Christmas Tree
+    [0.0; 3],        // Pumpkin Lantern
+    [0.6, 1.2, 1.8], // Lighthouse
+    [0.6, 0.8, 0.7], // Whale
+    [1.7, 0.8, 0.0], // Hot-Air Balloon
 ];
 /// The one of `among` the lots give by the weights of the time, of those that
 /// are not kept away; none with the chance `none`.
@@ -530,45 +335,14 @@ fn TreeAbsent(Time: Time, Without: &[Element]) -> f64 {
     }
 }
 
-fn PerformerRoster(Time: Time, Without: &[Element]) -> &'static [Element] {
-    if HalloweenPerformers
-        .iter()
-        .any(|Element| Special(*Element, Time, Without).is_some())
-    {
-        &HalloweenPerformers
-    } else {
-        &PerformerElements
-    }
-}
-
-fn PerformerNone(Time: Time, Without: &[Element]) -> f64 {
-    if PerformerRoster(Time, Without) == HalloweenPerformers {
-        HalloweenPerformerNone
-    } else {
-        NoPerformerShare
-    }
-}
-
-fn WonderRoster(Time: Time, Without: &[Element]) -> &'static [Element] {
-    if HalloweenWonders
-        .iter()
-        .any(|Element| Special(*Element, Time, Without).is_some())
-    {
-        &HalloweenWonders
-    } else {
-        &Wonders
-    }
-}
 fn WonderElement(Seed: u64, Slot: i64, Time: Time, Without: &[Element]) -> Option<Element> {
-    Special(Element::Santa, Time, Without).or_else(|| {
-        Chosen(
-            WonderRoster(Time, Without),
-            Without,
-            Time,
-            WonderNone,
-            (Lot(Seed, Slot, 11), Lot(Seed, Slot, 12)),
-        )
-    })
+    Chosen(
+        &Wonders,
+        Without,
+        Time,
+        WonderNone,
+        (Lot(Seed, Slot, 11), Lot(Seed, Slot, 12)),
+    )
 }
 
 /// A flight across the sky at intervals: its drawings and the seconds each is
@@ -588,47 +362,6 @@ struct Flight {
 }
 /// The share of the sky's height the flights and the wonders keep to.
 const UpperSky: f64 = 0.5;
-/// The dragon flies level by whole cells; of its drawing the wing alone moves.
-const DragonFlight: Flight = Flight {
-    Frames: &DragonFrames,
-    Beat: WingBeat,
-    Every: DragonEvery,
-    Crossing: DragonCrossing,
-    Swell: DragonSwell,
-    Purpose: 300,
-    Reach: 0.65,
-    Steady: true,
-};
-const SleighFlight: Flight = Flight {
-    Frames: &[SleighStretchedDrawing, SleighGatheredDrawing],
-    Beat: Gallop,
-    Every: SleighEvery,
-    Crossing: SleighCrossing,
-    Swell: SleighSwell,
-    Purpose: 500,
-    Reach: UpperSky,
-    Steady: false,
-};
-const WitchFlight: Flight = Flight {
-    Frames: &[WitchDrawing, WitchDrawing],
-    Beat: 0.8,
-    Every: 25.0,
-    Crossing: 25.0,
-    Swell: 6.0,
-    Purpose: 2_000,
-    Reach: UpperSky,
-    Steady: false,
-};
-const BatFlight: Flight = Flight {
-    Frames: &[BatsDrawing, BatsDrawing],
-    Beat: 0.6,
-    Every: 25.0,
-    Crossing: 19.0,
-    Swell: 4.0,
-    Purpose: 3_000,
-    Reach: UpperSky,
-    Steady: false,
-};
 /// The whale swims slowly through most of the sky's height: a stroke of its
 /// tail takes twelve frames.
 const WhaleFlight: Flight = Flight {
@@ -643,9 +376,6 @@ const WhaleFlight: Flight = Flight {
 };
 /// The pose of the whale a preview shows.
 const WhalePose: [Drawing; 1] = [WhaleFrames[3]];
-const FireworkCycle: f64 = 5.5;
-const FireworkRise: f64 = 1.6;
-const MeteorCycle: f64 = 7.0;
 /// The part of the day by the altitude of the Sun: day with the Sun over
 /// `DayFrom` degrees, night with it under `NightUnder`, twilight between.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -846,7 +576,6 @@ impl Placed {
 /// The priority of a candidate when the picture cannot hold them all.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Priority {
-    Witch,
     Festival,
     Ordinary,
 }
@@ -880,7 +609,6 @@ enum SceneObject {
     Cloud(Placed),
     Standing(Placed),
     Figure(Option<Placed>),
-    Rabbit(Element),
 }
 
 struct Candidate {
@@ -928,15 +656,6 @@ impl Stage {
         let mut Stage = Self::Empty(Columns, Sky);
         let Slot = (Moment / SceneSeconds).floor() as i64;
         let Cast = Stage.Cast(Seed, Slot, Moment, Time, Without, Limits);
-        let Spans: Vec<_> = Cast
-            .iter()
-            .filter_map(|Candidate| match &Candidate.Object {
-                SceneObject::Standing(Placed) => {
-                    Some((Placed.Left / 2, (Placed.Left + Placed.Wide()) / 2))
-                }
-                _ => None,
-            })
-            .collect();
         for Candidate in Cast {
             match Candidate.Object {
                 SceneObject::Rainbow => {
@@ -951,10 +670,6 @@ impl Stage {
                     Stage.Lay(&Figure, true)
                 }
                 SceneObject::Figure(None) => {}
-                SceneObject::Rabbit(Figure) => {
-                    let Placed = Stage.Rabbit(Figure, Seed, Slot, Moment, &Spans);
-                    Stage.Lay(&Placed, true);
-                }
             }
         }
         Stage
@@ -1000,40 +715,12 @@ impl Stage {
                 SceneObject::Figure(self.PlaceWonder(Wonder, Seed, Slot, Moment)),
             );
         }
-        if let Some(Witch) = self.Witch(Seed, Slot, Moment, Time, Without) {
-            Push(Priority::Witch, SceneObject::Figure(Some(Witch)));
-        }
-        let Since = Moment - Slot as f64 * SceneSeconds;
-        if Allowed(Element::MeteorShower)
-            && Lot(Seed, Slot, 34) < Element::MeteorShower.Weight(Time)
-        {
-            Push(
-                Priority::Ordinary,
-                SceneObject::Figure(self.Meteors(Seed, Slot, Since)),
-            );
-        }
-        if Special(Element::Fireworks, Time, Without).is_some() {
-            for Burst in 0..3 {
-                Push(
-                    Priority::Festival,
-                    SceneObject::Figure(self.Firework(Seed, Slot, Since, Burst)),
-                );
-            }
-        }
         let Standing = self.Standing(Seed, Slot, Moment, Time, Without);
         for Placed in Standing {
             Push(
                 Priority::OfDrawing(Placed.Drawing, Time),
                 SceneObject::Standing(Placed),
             );
-        }
-        let Figure = Special(Element::EasterRabbit, Time, Without).or_else(|| {
-            (Allowed(Element::Rabbit) && Lot(Seed, Slot, 8) < Element::Rabbit.Weight(Time))
-                .then_some(Element::Rabbit)
-        });
-        if let Some(Figure) = Figure.filter(|Element| self.Fits(Element.Drawings()[0])) {
-            // Reserve the rabbit's slot before placing it beside the selected standing figures.
-            Push(Priority::Of(Figure), SceneObject::Rabbit(Figure));
         }
 
         Candidates.sort_unstable_by(|Left, Right| {
@@ -1074,8 +761,8 @@ impl Stage {
         }
     }
     /// Who stands on the horizon in this stretch of time: a tree, by night
-    /// with an owl in it, and one of the stargazer and the wizard, each
-    /// by lot. A figure that would touch one already standing stays away.
+    /// with an owl in it, or the lighthouse in its place, by lot; on the
+    /// days of a festival its own figure there instead.
     fn Standing(
         &self,
         Seed: u64,
@@ -1107,49 +794,12 @@ impl Stage {
         if let Some(Element) = Landmark {
             let Blinking =
                 (Moment + 60.0 * Lot(Seed, Slot, 7)).rem_euclid(TwitchEvery * 1.7) < TwitchSeconds;
-            // The sails of the windmill turn: its drawings take turns.
-            let Turned = (Moment / WindmillBeat)
-                .floor()
-                .rem_euclid(WindmillFrames.len() as f64);
             let Drawing = match Element {
                 Element::Tree if Owl && Blinking => OwlBlinkingDrawing,
                 Element::Tree if Owl => OwlDrawing,
-                Element::Windmill => WindmillFrames[Turned as usize],
                 Element => Element.Drawings()[0],
             };
             Wanted.push((Drawing, Grove, false));
-        }
-        let Lots = (Lot(Seed, Slot, 4), Lot(Seed, Slot, 17));
-        let Performer = Special(Element::Clown, Time, Without)
-            .or_else(|| {
-                Chosen(
-                    PerformerRoster(Time, Without),
-                    Without,
-                    Time,
-                    PerformerNone(Time, Without),
-                    Lots,
-                )
-            })
-            .map(|Element| Element.Drawings()[0]);
-        if let Some(Drawing) = Performer {
-            // The performer faces the middle of the picture.
-            Wanted.push((Drawing, Side(0.66 + 0.16 * Lot(Seed, Slot, 5)), !Turned));
-        }
-        let Companion = Special(Element::BlackCat, Time, Without).or_else(|| {
-            Chosen(
-                &Companions,
-                Without,
-                Time,
-                CompanionNone,
-                (Lot(Seed, Slot, 37), Lot(Seed, Slot, 38)),
-            )
-        });
-        if let Some(Element) = Companion {
-            Wanted.push((
-                Element.Drawings()[0],
-                Side(0.88 + 0.10 * Lot(Seed, Slot, 39)),
-                !Turned,
-            ));
         }
         let mut Standing: Vec<Placed> = Vec::new();
         for (Drawing, Share, Mirrored) in Wanted {
@@ -1274,7 +924,7 @@ impl Stage {
         let Room = self.Room(Drawing)?;
         let Free = self.Columns.checked_sub(Wide + 2)?;
         match Wonder {
-            Element::Island | Element::Ghost | Element::HotAirBalloon => {
+            Element::Island | Element::HotAirBalloon => {
                 let Left = 1 + (Lot(Seed, Slot, 13) * Free as f64) as i64;
                 let Row = 1 + (Lot(Seed, Slot, 14) * Room as f64) as i64;
                 let Bob = (Since / IslandBobSeconds * std::f64::consts::TAU)
@@ -1323,57 +973,6 @@ impl Stage {
             }
             Wonder => self.Flying(Seed, Slot, Since, Wonder.Flight()?),
         }
-    }
-    fn Witch(
-        &self,
-        Seed: u64,
-        Slot: i64,
-        Moment: f64,
-        Time: Time,
-        Without: &[Element],
-    ) -> Option<Placed> {
-        let Since = Moment - Slot as f64 * SceneSeconds;
-        if Lot(Seed, Slot, 40) >= Element::Witch.Chance(Time, Without) {
-            return None;
-        }
-        self.Flying(Seed, Slot, Since, Element::Witch.Flight()?)
-    }
-    fn Firework(&self, Seed: u64, Slot: i64, Since: f64, Burst: u8) -> Option<Placed> {
-        let Clock = Since + f64::from(Burst) * FireworkCycle / 3.0;
-        let Cycle = (Clock / FireworkCycle).floor() as u64;
-        let Within = Clock.rem_euclid(FireworkCycle);
-        let Drawing = if Within < FireworkRise {
-            FireworksSmallDrawing
-        } else {
-            FireworksDrawing
-        };
-        let Room = self.Room(Drawing)?;
-        let Lane = self.Columns / 3;
-        let Spread = Lane.saturating_sub(Drawing.Width() / 2);
-        let Purpose = 5_000 + Cycle * 6 + u64::from(Burst) * 2;
-        let Left = (usize::from(Burst) * Lane * 2) as i64
-            + (Lot(Seed, Slot, Purpose) * Spread as f64 * 2.0) as i64;
-        let Top = (Lot(Seed, Slot, Purpose + 1) * (Room + 1) as f64 * 2.0) as i64;
-        Some(Placed {
-            Drawing,
-            Left,
-            Top,
-            Mirrored: Burst % 2 == 1,
-        })
-    }
-    fn Meteors(&self, Seed: u64, Slot: i64, Since: f64) -> Option<Placed> {
-        let Room = self.Room(MeteorShowerDrawing)?;
-        let Cycle = (Since / MeteorCycle).floor() as u64;
-        let Phase = Since.rem_euclid(MeteorCycle) / MeteorCycle;
-        let Width = self.Columns as f64 * 2.0;
-        let Across = ((Lot(Seed, Slot, 6_000 + Cycle) + Phase) * Width).rem_euclid(Width);
-        let Top = (Phase * Room as f64 * 2.0) as i64;
-        Some(Placed {
-            Drawing: MeteorShowerDrawing,
-            Left: Across as i64,
-            Top,
-            Mirrored: false,
-        })
     }
     /// The outer radius of the rainbow in a picture of this size, in cell widths.
     fn Radius(&self) -> f64 {
@@ -1429,90 +1028,6 @@ impl Stage {
             Band => BandColours[Band as usize - 1],
         });
         Reduced(Colours, 0)
-    }
-    /// A resting place of the rabbit: a first column drawn by lot, moved beside a figure it would stand in.
-    fn Rest(&self, Wide: i64, Seed: u64, Slot: i64, Cycle: i64, Spans: &[(i64, i64)]) -> i64 {
-        let Most = self.Columns as i64 - Wide - 1;
-        let mut Place = 1 + (Lot(Seed, Slot, 100 + Cycle as u64) * (Most - 1) as f64) as i64;
-        for (Left, Right) in Spans {
-            if Place + Wide + 1 > *Left && Place < Right + 1 {
-                // The nearer side that has room.
-                let (Before, After) = (Left - Wide - 1, Right + 1);
-                let Nearer = (Place - Before).abs() <= (After - Place).abs();
-                Place = if (Nearer && Before >= 1) || After > Most {
-                    Before
-                } else {
-                    After
-                };
-            }
-        }
-        Place.clamp(1, Most)
-    }
-    /// The rabbit at this moment: resting, an ear twitching now and then, or
-    /// hopping to its next resting place. It enters from an edge.
-    fn Rabbit(
-        &self,
-        Element: Element,
-        Seed: u64,
-        Slot: i64,
-        Moment: f64,
-        Spans: &[(i64, i64)],
-    ) -> Placed {
-        let Since = Moment - Slot as f64 * SceneSeconds;
-        let Cycle = (Since / RabbitCycle).floor() as i64;
-        let Within = Since - Cycle as f64 * RabbitCycle;
-        let [Sitting, Twitch, Leaping] = Element.Drawings() else {
-            unreachable!("Three rabbit poses")
-        };
-        let Wide = Sitting.Width() as i64 / 2;
-        let From = if Cycle == 0 {
-            if Lot(Seed, Slot, 99) < 0.5 {
-                -Wide
-            } else {
-                self.Columns as i64
-            }
-        } else {
-            self.Rest(Wide, Seed, Slot, Cycle - 1, Spans)
-        };
-        let To = self.Rest(Wide, Seed, Slot, Cycle, Spans);
-        let Way = (To - From) as f64;
-        let Hops = (Way.abs() / HopCells).ceil().max(1.0);
-        let Hop = HopSeconds.min((RabbitCycle - RestLeast) / Hops);
-        // It faces the way it last went.
-        let Mirrored = Way < 0.0;
-        if Within >= Hops * Hop {
-            let Twitching =
-                (Within + 9.0 * Lot(Seed, Slot, 98)).rem_euclid(TwitchEvery) < TwitchSeconds;
-            let Drawing = if Twitching { *Twitch } else { *Sitting };
-            return Placed {
-                Drawing,
-                Left: To * 2,
-                Top: self.Footed(Drawing),
-                Mirrored,
-            };
-        }
-        let (Done, Phase) = ((Within / Hop).floor(), (Within / Hop).fract());
-        let Step = Way / Hops;
-        if !(0.15..0.85).contains(&Phase) {
-            // On the ground between two leaps.
-            let Landed = From as f64 + Step * (Done + Phase.round());
-            return Placed {
-                Drawing: *Sitting,
-                Left: Landed.round() as i64 * 2,
-                Top: self.Footed(*Sitting),
-                Mirrored,
-            };
-        }
-        let Flown = (Phase - 0.15) / 0.7;
-        let Across = From as f64 + Step * (Done + Flown);
-        // The leap rises one pixel, two at its height.
-        let Lift = if (0.3..0.7).contains(&Flown) { 2 } else { 1 };
-        Placed {
-            Drawing: *Leaping,
-            Left: (Across * 2.0).round() as i64,
-            Top: self.Footed(*Leaping) - Lift,
-            Mirrored,
-        }
     }
     /// Marks the quarters a drawing covers, and for a figure the ink of its dots.
     fn Lay(&mut self, Placed: &Placed, Figure: bool) {
@@ -1750,8 +1265,6 @@ pub fn Preview(Element: Element, Fine: bool) -> Vec<Vec<Cell>> {
     // A figure whose drawings are the frames of one motion is shown in one of them.
     let Drawings: &[Drawing] = match Element {
         Element::Whale => &WhalePose,
-        Element::Dragon => &DragonFrames[..1],
-        Element::Windmill => &WindmillFrames[..1],
         Element => Element.Drawings(),
     };
     let (Sky, mut Stage) = if Element == Element::Rainbow {
@@ -1773,13 +1286,7 @@ pub fn Preview(Element: Element, Fine: bool) -> Vec<Vec<Cell>> {
     let mut Left = 2;
     for Drawing in Drawings {
         let Top = if Element.Stands() {
-            let Lift = if *Drawing == RabbitLeapingDrawing || *Drawing == EasterRabbitLeapingDrawing
-            {
-                2
-            } else {
-                0
-            };
-            Stage.Footed(*Drawing) - Lift
+            Stage.Footed(*Drawing)
         } else {
             2
         };

@@ -103,17 +103,19 @@ function FullImage({ url, t, close }: { url: string; t: Translate; close: () => 
   );
 }
 /** A local address for the bytes of `artifact` while the component shows it. */
-function useArtifactUrl(
+export function useArtifactUrl(
   api: Api,
   session: string,
-  artifact: ArtifactRef,
+  artifact: ArtifactRef | undefined,
   enabled: boolean,
   report: (error: unknown) => void,
 ) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (!enabled) return;
+    setUrl(null);
+    setFailed(false);
+    if (!enabled || !artifact) return;
     let mediaUrl: string | undefined;
     let cancelled = false;
     void api
@@ -133,7 +135,7 @@ function useArtifactUrl(
       cancelled = true;
       if (mediaUrl) URL.revokeObjectURL(mediaUrl);
     };
-  }, [api, artifact.Id, enabled, report, session]);
+  }, [api, artifact?.Id, enabled, report, session]);
   return { url, failed };
 }
 

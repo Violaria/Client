@@ -12,9 +12,11 @@ import { word } from '../gateway/usage.ts';
 import { services } from '../configuration/services.ts';
 import { instanceName } from '../configuration/instanceName.ts';
 import type { ServiceIdentity } from '@armillary/protocol';
-import { ATTENTION_PAGE_BYTES, readAttention } from '../workbench/attention.ts';
+import { ATTENTION_PAGE_BYTES, markOutcomesSeen, readAttention } from '../workbench/attention.ts';
 import { Activity } from '../workbench/Activity.tsx';
 import { sessionActivity } from '../workbench/activity.ts';
+import { needsPerson } from '../workbench/priority.ts';
+import type { AttentionKind } from '@armillary/protocol';
 import { instanceHealth, localAttention, loginOrigin, PEER_LIMIT, Peer, readHostHealth, sessionUrl } from './client.ts';
 import type { AttentionSource } from './client.ts';
 import { Vacant, Waiting } from '../../app/Placeholder.tsx';
@@ -82,6 +84,7 @@ const address = (origin: string) => origin.replace(/^[a-z]+:\/\//, '');
 
 /** A Host by its name and connection, with what its Sessions want; its address and ID under the name. */
 function HostBand({
+  report,
   source,
   origin,
   host,
@@ -93,6 +96,7 @@ function HostBand({
   facts,
   tools,
 }: {
+  report: Report;
   source: AttentionSource;
   origin: string;
   host: Pick<Api, 'hostId' | 'displayName'>;
@@ -109,8 +113,26 @@ function HostBand({
   const feed = useFeed(source, read);
   const name = host.displayName ?? t('hostUnnamed');
   const items = feed.items;
-  const sessions = sessionActivity(items).length;
+  // What waits for the person is listed; outcomes stand as counts by kind, listed when their count is chosen.
+  const waiting = items.filter((item) => needsPerson(item.Kind));
+  const counts = new Map<AttentionKind, number>();
+  for (const row of sessionActivity(items)) counts.set(row.Kind, (counts.get(row.Kind) ?? 0) + 1);
+  const kinds = OUTCOME_KINDS.filter((kind) => counts.has(kind));
+  const [listed, setListed] = useState<AttentionKind | null>(null);
+  const shown = listed && counts.has(listed) ? listed : null;
+  // Completions and failures of every Session are marked seen through the latest of each.
+  const seeAll = api ? () => markOutcomesSeen(api, items, report) : undefined;
+  const seeable = items.some((item) => item.Kind === 'Completed' || item.Kind === 'Failed');
   const state = read ? feed.state : 'hostReadUnavailable';
+  const activity = (list: readonly AttentionItem[]) => (
+    <Activity
+      items={list}
+      api={api}
+      t={t}
+      open={open && (({ Subject: subject }) => subject.SessionId && open(subject.SessionId))}
+      href={open ? undefined : ({ Subject: subject }) => subject.SessionId && sessionUrl(origin, subject.SessionId)}
+    />
+  );
   return (
     <section className="host-band" aria-label={name}>
       <div className="host-band-head">
@@ -122,9 +144,11 @@ function HostBand({
           <span className="host-band-state" data-state={state}>
             {t(state)}
           </span>
-          {state === 'connected' && (
-            <span className="host-band-count" data-count={sessions || undefined}>
-              {t('hostActivityCount', { Count: sessions, CountText: String(sessions) })}
+          {state === 'connected' && waiting.length > 0 && (
+            <span className="host-band-count" data-count={waiting.length}>
+              {[...new Set(waiting.map((item) => item.Kind))]
+                .map((kind) => `${t('attentionKind', { Kind: kind })} ${counts.get(kind) ?? 0}`)
+                .join(' · ')}
             </span>
           )}
         </div>
@@ -151,18 +175,37 @@ function HostBand({
         </div>
       </div>
       {feed.error && <p role="alert">{errorText(t, feed.error, origin)}</p>}
-      {items.length > 0 && (
-        <Activity
-          items={items}
-          api={api}
-          t={t}
-          open={open && (({ Subject: subject }) => subject.SessionId && open(subject.SessionId))}
-          href={open ? undefined : ({ Subject: subject }) => subject.SessionId && sessionUrl(origin, subject.SessionId)}
-        />
+      {waiting.length > 0 && activity(waiting)}
+      {kinds.length > 0 && (
+        <div className="host-outcomes">
+          {kinds.map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              className="host-outcome"
+              data-kind={kind}
+              aria-pressed={shown === kind}
+              onClick={() => setListed(shown === kind ? null : kind)}
+            >
+              <span className="activity-mark" aria-hidden="true" />
+              {t('attentionKind', { Kind: kind })}
+              <b>{counts.get(kind)}</b>
+            </button>
+          ))}
+          {seeAll && seeable && (
+            <button type="button" className="host-outcomes-seen" onClick={seeAll}>
+              {t('attentionSeenAll')}
+            </button>
+          )}
+        </div>
       )}
+      {shown && activity(items.filter((item) => item.Kind === shown))}
     </section>
   );
 }
+
+/** The kinds that report how a Run ended, in the order the overview counts them. */
+const OUTCOME_KINDS: AttentionKind[] = ['Failed', 'Interrupted', 'Completed'];
 
 /** At most this many pages of instance readings are read. */
 const INSTANCE_PAGES = 20;
@@ -438,6 +481,7 @@ export function Hosts({
   return (
     <main className="hosts" hidden={!visible}>
       <HostBand
+        report={report}
         source={source}
         origin={location.origin}
         host={api}
@@ -482,6 +526,7 @@ export function Hosts({
       <Instances health={health} t={t} />
       {peers.map((peer) => (
         <HostBand
+          report={report}
           key={peer.origin}
           source={peer}
           origin={peer.origin}

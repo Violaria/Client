@@ -466,7 +466,7 @@ mod Tests {
         Trust["HostId"] = Vector["Proof"]["Host"]["HostId"].clone();
         Saved {
             Profile: DeviceEndpointProfile {
-                Address: DeviceEndpointAddress::Parse("192.168.10.100:8643").unwrap(),
+                Address: DeviceEndpointAddress::Parse("192.0.2.42:8643").unwrap(),
                 Trust: serde_json::from_value(Trust).unwrap(),
             },
             Credential: "only-for-tests".into(),

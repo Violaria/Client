@@ -358,7 +358,8 @@ export class Api {
       response = await fetch(target.path, {
         method: target.method,
         // Chromium otherwise queues overlapping frames behind the same HTTP cache entry.
-        cache: target.operation === 'ReadPhoneScreen' ? 'no-store' : undefined,
+        cache:
+          target.operation === 'ReadPhoneScreen' || target.operation === 'ReadScreenFrame' ? 'no-store' : undefined,
         headers,
         body: body instanceof Blob ? body : body === undefined ? undefined : JSON.stringify(body),
         credentials: 'same-origin',

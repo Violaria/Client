@@ -13,8 +13,33 @@ pub(crate) enum Barrier {
     Stale,
 }
 type Outcome<T> = Result<T, Barrier>;
+// Returning one domain acknowledges only the stop in force before verification.
+// A second stop during handoff therefore always wins, even across process restarts.
+pub(crate) fn StopEpoch(Base: &Path) -> Outcome<Option<String>> {
+    let File = Base.with_file_name("screen-stop.epoch");
+    match std::fs::read_to_string(File) {
+        Ok(Id) if Uuid::parse_str(&Id).is_ok() => Ok(Some(Id)),
+        Err(E) if E.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        _ => Err(Barrier::Denied),
+    }
+}
+pub(crate) fn Interrupted(Base: &Path) -> bool {
+    match StopEpoch(Base) {
+        Err(_) => return true,
+        Ok(Some(Id))
+            if !std::fs::read_to_string(Base.with_extension("resumed"))
+                .is_ok_and(|Ack| Ack == Id) =>
+        {
+            return true;
+        }
+        _ => {}
+    }
+    ["hold", "contact"]
+        .iter()
+        .any(|Suffix| !matches!(Base.with_extension(Suffix).try_exists(), Ok(false)))
+}
 pub(crate) fn CheckStop(Base: &Path) -> Outcome<()> {
-    if !matches!(Base.with_extension("hold").try_exists(), Ok(false)) {
+    if Interrupted(Base) {
         return Err(Barrier::Protected);
     }
     if !matches!(Base.with_extension("pending").try_exists(), Ok(false)) {
@@ -23,13 +48,17 @@ pub(crate) fn CheckStop(Base: &Path) -> Outcome<()> {
     Ok(())
 }
 
-pub(crate) fn Lock(Base: &Path, Suffix: &str) -> Outcome<File> {
-    let Lock = crate::Platform::PrivateFile()
+fn LockFile(Base: &Path, Suffix: &str) -> Outcome<File> {
+    crate::Platform::PrivateFile()
         .create(true)
         .truncate(false)
         .read(true)
         .open(Base.with_extension(Suffix))
-        .map_err(|_| Barrier::Denied)?;
+        .map_err(|_| Barrier::Denied)
+}
+
+pub(crate) fn Lock(Base: &Path, Suffix: &str) -> Outcome<File> {
+    let Lock = LockFile(Base, Suffix)?;
     Lock.try_lock().map_err(|_| Barrier::Busy)?;
     Ok(Lock)
 }
@@ -41,12 +70,28 @@ pub enum Handoff {
     Return,
 }
 
+pub(crate) async fn WaitIdle(Base: &Path) -> Outcome<File> {
+    // Keep one descriptor across retries. Reopening it on every event would
+    // generate our own close notifications while another owner still holds it.
+    let Lock = LockFile(Base, "lock")?;
+    let Acquire = |Lock: &File, _: &Path| match Lock.try_lock() {
+        Ok(()) => Ok(true),
+        Err(std::fs::TryLockError::WouldBlock) => Ok(false),
+        Err(std::fs::TryLockError::Error(Error)) => Err(Error),
+    };
+    tokio::time::timeout(Duration::from_secs(8), Until(Base, Lock, Acquire))
+        .await
+        .map_err(|_| Barrier::Busy)?
+        .map_err(|_| Barrier::Denied)
+}
+
 pub(crate) async fn ChangeLocked<E: From<Barrier>, F: Future<Output = Result<(), E>>>(
     Base: &Path,
     Action: Handoff,
     Registration: Option<&str>,
     Verify: impl FnOnce() -> F,
 ) -> Result<(), E> {
+    let Stop = StopEpoch(Base)?;
     let Hold = Base.with_extension("hold");
     let Mark = |State: &str| {
         let Value = match Registration {
@@ -65,21 +110,11 @@ pub(crate) async fn ChangeLocked<E: From<Barrier>, F: Future<Output = Result<(),
         if Action == Handoff::Pause {
             return Ok(());
         }
-    } else if !Hold.try_exists().map_err(|_| Barrier::Denied)? {
+    } else if !Interrupted(Base) {
         return Err(Barrier::Denied.into());
     }
     // The hold fences new work before waiting for any in-flight call.
-    let _Idle = tokio::time::timeout(Duration::from_secs(8), async {
-        loop {
-            match Lock(Base, "lock") {
-                Ok(File) => return Ok(File),
-                Err(Barrier::Busy) => tokio::time::sleep(Duration::from_millis(75)).await,
-                Err(E) => return Err(E),
-            }
-        }
-    })
-    .await
-    .map_err(|_| Barrier::Busy)??;
+    let _Idle = WaitIdle(Base).await?;
     if !matches!(Base.with_extension("pending").try_exists(), Ok(false)) {
         return Err(Barrier::Pending.into());
     }
@@ -88,19 +123,89 @@ pub(crate) async fn ChangeLocked<E: From<Barrier>, F: Future<Output = Result<(),
         Mark("Human")?;
         return Ok(());
     }
+    let _Observer = Lock(Base, "observer")?;
     // All old connection IDs are invalid even if a delayed Acquire arrives.
     crate::Durable::ReplaceFile(
         &Base.with_extension("epoch"),
         Uuid::new_v4().to_string().as_bytes(),
     )
     .map_err(|_| Barrier::Denied)?;
-    std::fs::remove_file(Hold).map_err(|_| Barrier::Denied)?;
+    // A crashed contact observer leaves a fence. Only an explicit return,
+    // with no active sensor and no pending write, may retire it.
+    if Base
+        .with_extension("contact")
+        .try_exists()
+        .map_err(|_| Barrier::Denied)?
+    {
+        std::fs::remove_file(Base.with_extension("contact")).map_err(|_| Barrier::Denied)?;
+    }
+    if Hold.try_exists().map_err(|_| Barrier::Denied)? {
+        std::fs::remove_file(Hold).map_err(|_| Barrier::Denied)?;
+    }
+    if let Some(Id) = Stop {
+        crate::Durable::ReplaceFile(&Base.with_extension("resumed"), Id.as_bytes())
+            .map_err(|_| Barrier::Denied)?;
+    }
     crate::Durable::SyncDirectory(Base.parent().ok_or(Barrier::Denied)?)
         .map_err(|_| Barrier::Denied)?;
     Ok(())
 }
 
+// One cancellation notification per physical lease. The holder and the
+// input helper keep separate lock descriptors, but observe the same stop.
+type Stop = tokio::sync::watch::Receiver<()>;
+
+#[cfg(target_os = "linux")]
+async fn Until<State: Send + 'static>(
+    Base: &Path,
+    Value: State,
+    Ready: fn(&State, &Path) -> std::io::Result<bool>,
+) -> std::io::Result<State> {
+    use rustix::fs::inotify::{self, CreateFlags as Create, WatchFlags as Watch};
+    let Fd = inotify::init(Create::CLOEXEC | Create::NONBLOCK)?;
+    let Parent = Base.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
+    inotify::add_watch(
+        &Fd,
+        Parent,
+        Watch::CREATE | Watch::MOVED_TO | Watch::DELETE | Watch::CLOSE_WRITE,
+    )?;
+    use rustix::event::{PollFd, PollFlags, poll};
+    use std::os::unix::net::UnixStream;
+    let (Shutdown, Reader) = UnixStream::pair()?;
+    let Root = Base.to_owned();
+    let Watch = tokio::task::spawn_blocking(move || -> std::io::Result<State> {
+        // Dropping the async subscriber closes the socket and wakes poll.
+        let mut Events = [
+            PollFd::new(&Fd, PollFlags::IN),
+            PollFd::new(&Reader, PollFlags::IN),
+        ];
+        while !Ready(&Value, &Root)? {
+            poll(&mut Events, None)?;
+            if !Events[1].revents().is_empty() || Events[0].revents() != PollFlags::IN {
+                return Err(std::io::ErrorKind::Interrupted.into());
+            }
+            rustix::io::read(&Fd, &mut [0u8; 4096])?;
+        }
+        Ok(Value)
+    });
+    let Result = Watch.await?;
+    drop(Shutdown);
+    Result
+}
+
+#[cfg(not(target_os = "linux"))]
+async fn Until<State: Send + 'static>(
+    Base: &Path,
+    Value: State,
+    Ready: fn(&State, &Path) -> std::io::Result<bool>,
+) -> std::io::Result<State> {
+    while !Ready(&Value, Base)? {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    Ok(Value)
+}
 pub(crate) struct Permit {
+    Stop: std::sync::OnceLock<Stop>,
     _Lock: File,
     pub Generation: u64,
     pub Until: Instant,
@@ -123,10 +228,27 @@ impl Permit {
             .map_err(|_| Barrier::Denied)?;
 
         Ok(Self {
+            Stop: std::sync::OnceLock::new(),
             _Lock: Lock,
             Generation,
             Until: Instant::now() + Life,
         })
+    }
+    pub(crate) fn Subscribe(&self, Base: &Path) -> Stop {
+        self.Stop
+            .get_or_init(|| {
+                let (Tx, Rx) = tokio::sync::watch::channel(());
+                let Root = Base.to_owned();
+                tokio::spawn(async move {
+                    // Closing the channel signals both a stop and any watcher failure.
+                    tokio::select! { _=Tx.closed()=>{}, _=Until(&Root, (), |_, Path| Ok(Interrupted(Path)))=>{} }
+                });
+                Rx
+            })
+            .clone()
+    }
+    pub(crate) fn Retain(&self) -> std::io::Result<File> {
+        self._Lock.try_clone()
     }
     pub fn Valid(&self) -> bool {
         self.Until > Instant::now()
@@ -184,6 +306,26 @@ impl Pending {
 #[cfg(test)]
 mod Tests {
     use super::*;
+
+    #[tokio::test]
+    async fn OnlyTheLastLeaseDescriptorReleasesTheWaiter() {
+        let Home = tempfile::tempdir().unwrap();
+        let Base = Home.path().join("context");
+        let Held = Permit::Acquire(&Base, Duration::from_secs(10)).unwrap();
+        let Worker = Held.Retain().unwrap();
+        let Waiting = WaitIdle(&Base);
+        tokio::pin!(Waiting);
+        let Brief = Duration::from_millis(15);
+        assert!(tokio::time::timeout(Brief, &mut Waiting).await.is_err());
+        std::fs::write(Base.with_extension("unrelated"), []).unwrap();
+        drop(Held);
+        assert!(tokio::time::timeout(Brief, &mut Waiting).await.is_err());
+        drop(Worker);
+        let Released = Waiting.await.unwrap();
+        assert!(Lock(&Base, "lock").is_err());
+        drop(Released);
+        assert!(WaitIdle(&Base).await.is_ok());
+    }
 
     #[test]
     fn DroppedEffectSurvivesRestartAndBlocksTheNextGeneration() {

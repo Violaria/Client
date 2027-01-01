@@ -1031,7 +1031,6 @@ reviewMissing = ناموجود
 reviewBefore = ابتدا ID را در کنترل دستگاه موبایل بررسی کنید.
 reviewManual = مجموع فعلی را بررسی کنید. برای ادامه حضوری تحویل بگیرید.
 phoneKey = کلید
-phoneScreenshot = تصویر صفحه
 phoneInput = ورودی
 recipeDevicesEach = هر دستگاه
 recipeDevicesListed = فقط این دستگاه‌ها
@@ -1085,6 +1084,7 @@ gatewayFieldLimits = محدودیت‌ها
 gatewayFieldLimit = محدودیت
 gatewayFieldPeriodSeconds = دوره (ثانیه)
 gatewayFieldPeriodAnchorUnixMs = لنگر دوره (Unix میلی‌ثانیه)
+recipePhoneLocator = نام مستعار بینایی برای مکان‌یابی در صفحهٔ گوشی
 gatewayFieldTimeZone = منطقه زمانی
 gatewayFieldScope = دامنه
 gatewayFieldConsumer = مصرف‌کننده
@@ -1895,33 +1895,15 @@ stageElement = نام شکل
 stageElementName = { $Element ->
     [Tree] درخت
     [Owl] جغد
-    [Rabbit] خرگوش
-    [Stargazer] ستاره‌شناس
-    [Wizard] جادوگر
     [Cloud] ابر
     [Island] جزیره شناور
     [Ufo] UFO
-    [Dragon] اژدها
     [Rainbow] رنگین‌کمان
     [ChristmasTree] درخت کریسمس
-    [Santa] سانتا کلوز و گوزن‌های سرخ‌پوست
     [PumpkinLantern] فانوس کدو تنبل
-    [BlackCat] گربه سیاه
-    [Bats] خفاش‌ها
-    [Ghost] شبح
-    [Skeleton] اسکلت
-    [Vampire] خون‌آشام
-    [Witch] جادوگر جارو
     [Lighthouse] فانوس دریایی
-    [Windmill] آسیاب بادی
     [Whale] نهنگ آسمانی
     [HotAirBalloon] بادکنک هوای گرم
-    [MeteorShower] بارش شهاب
-    [Cat] گربه
-    [Dog] سگ
-    [Fireworks] آتش‌بازی سال نو
-    [EasterRabbit] خرگوش عید پاک
-    [Clown] دلقک
    *[other] { $Element }
     }
 columnStageElement = شکل
@@ -1953,7 +1935,6 @@ columnStageChance = شانس نامزد (روز / غروب / شب)
 stageChance = { $Day }% / { $Twilight }% / { $Night }%
 columnStageGroup = گروه
 stageGroup = { $Group ->
-    [Performer] مجری
     [Wonder] معجزه آسمان
    *[Single] تنها
     }
@@ -1975,15 +1956,14 @@ stageFestivalName = { $Festival ->
     [AprilFools] روز دروغ
    *[None] هیچ
     }
-stageWitchChance = شانس پرتاب جادوگر جارو در هالووین { $Halloween }٪ و در شب والپورگیس { $Walpurgis }٪ است.
 stageCasting = صحنه هر { $Minutes } دقیقه بازیگران خود را انتخاب می‌کند. شانس نامزدها قبل از قرعه‌کشی خالی و محدودیت شیء اعمال می‌شود.
 stageUsage = از armillary stage show [NAME] برای مشاهدهٔ نمودارها استفاده کنید. از armillary stage configure برای بررسی یا تغییر تنظیمات آن استفاده کنید.
 stageEnabled = شخصیت "{ $Element }" فعال شد.
 stageDisabled = شخصیت "{ $Element }" غیرفعال شد.
 stageKeptByHost = هاست تنظیمات صحنه را نگه می‌دارد، اکنون در نسخهٔ { $Version }؛ این تنظیمات برای هر کلاینت این هاست اعمال می‌شوند.
 stageKeptByClient = فایل تنظیمات این کلاینت تنظیمات صحنه را نگه می‌دارد.
-stageTitle = صحنهٔ آسمان
-stageSettingsHeading = تنظیمات صحنه
+stageTitle = صفحهٔ انتظار
+stageSettingsHeading = تنظیمات صفحه
 stageFigures = شخصیت‌ها
 stagePending = در حال خواندن تنظیمات صحنه.
 stageVersion = این‌ها تنظیمات نسخهٔ { $Version } هستند.

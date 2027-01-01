@@ -1031,7 +1031,6 @@ reviewMissing = חסר
 reviewBefore = בדוק את ID בשליטה במכשיר נייד קודם.
 reviewManual = בדוק את הסכום הנוכחי. המשך באופן ידני.
 phoneKey = מפתח
-phoneScreenshot = צילום מסך
 phoneInput = קלט
 recipeDevicesEach = כל מכשיר
 recipeDevicesListed = רק המכשירים הללו
@@ -1085,6 +1084,7 @@ gatewayFieldLimits = מגבלות
 gatewayFieldLimit = מגבלה
 gatewayFieldPeriodSeconds = מחזור (שניות)
 gatewayFieldPeriodAnchorUnixMs = עוגן מחזור (Unix ms)
+recipePhoneLocator = כינוי לזיהוי מיקום במסך הטלפון
 gatewayFieldTimeZone = אזור זמן
 gatewayFieldScope = היקף
 gatewayFieldConsumer = צרכן
@@ -1895,33 +1895,15 @@ stageElement = שם הדמות
 stageElementName = { $Element ->
     [Tree] עץ
     [Owl] ינשוף
-    [Rabbit] ארנב
-    [Stargazer] כוכבין
-    [Wizard] קוסם
     [Cloud] ענן
     [Island] אי צף
     [Ufo] UFO
-    [Dragon] דרקון
     [Rainbow] קשת בענן
     [ChristmasTree] עץ חג המולד
-    [Santa] סנטה קלוז ואיילים
     [PumpkinLantern] פנס דלעת
-    [BlackCat] חתול שחור
-    [Bats] עטלפים
-    [Ghost] רוח רפאים
-    [Skeleton] שלד
-    [Vampire] ערפד
-    [Witch] מטאטא מכשפה
     [Lighthouse] מגדלור
-    [Windmill] טחנת רוח
     [Whale] לווייתן שמיים
     [HotAirBalloon] בלון אוויר חם
-    [MeteorShower] מטר מטאורים
-    [Cat] חתול
-    [Dog] כלב
-    [Fireworks] זיקוקי דינור לשנה החדשה
-    [EasterRabbit] ארנב פסחא
-    [Clown] ליצן
    *[other] { $Element }
     }
 columnStageElement = דמות
@@ -1953,7 +1935,6 @@ columnStageChance = סיכוי מועמד (יום / שקיעה / לילה)
 stageChance = { $Day }% / { $Twilight }% / { $Night }%
 columnStageGroup = קבוצה
 stageGroup = { $Group ->
-    [Performer] מבצע
     [Wonder] נס שמיים
    *[Single] לבד
     }
@@ -1975,15 +1956,14 @@ stageFestivalName = { $Festival ->
     [AprilFools] יום הפראים
    *[None] אף אחד
     }
-stageWitchChance = סיכוי הקסם של מכשפת המטאטא הוא { $Halloween }% בליל כל הקדושים ו-{ $Walpurgis }% בליל ולפורגיס.
 stageCasting = הבמת השמיים ממשילה את שחקניה בכל { $Minutes } דקות. סיכויי המועמדים חלים לפני הגרלת הריק ומגבלת האובייקטים.
 stageUsage = השתמש ב-armillary stage show [NAME] לתצוגת הדמויות. השתמש ב-armillary stage configure לבדיקה או שינוי ההגדרות שלה.
 stageEnabled = הדמות "{ $Element }" מופעלת.
 stageDisabled = הדמות "{ $Element }" מושבתת.
 stageKeptByHost = השרת שומר על הגדרות הבמת, כעת בגרסה { $Version }; הן חלות על כל לקוח של שרת זה.
 stageKeptByClient = קובץ ההגדרות של הלקוח הזה שומר על הגדרות הבמת.
-stageTitle = במת השמיים
-stageSettingsHeading = הגדרות הבמת
+stageTitle = מסך המתנה
+stageSettingsHeading = הגדרות המסך
 stageFigures = דמויות
 stagePending = הגדרות הבמת נקראות כעת.
 stageVersion = אלו הן הגדרות של גרסה { $Version }.

@@ -1031,7 +1031,6 @@ reviewMissing = مفقود
 reviewBefore = تحقق من ID في التحكم بالجهاز المحمول أولاً.
 reviewManual = تحقق من المجموع الحالي. استلم العملية للمتابعة شخصياً.
 phoneKey = مفتاح
-phoneScreenshot = لقطة شاشة
 phoneInput = إدخال
 recipeDevicesEach = كل جهاز
 recipeDevicesListed = هذه الأجهزة فقط
@@ -1085,6 +1084,7 @@ gatewayFieldLimits = الحدود
 gatewayFieldLimit = الحد
 gatewayFieldPeriodSeconds = الفترة (ثانية)
 gatewayFieldPeriodAnchorUnixMs = مرجع الفترة (Unix مللي ثانية)
+recipePhoneLocator = الاسم المستعار للرؤية لتحديد الموضع على شاشة الهاتف
 gatewayFieldTimeZone = المنطقة الزمنية
 gatewayFieldScope = النطاق
 gatewayFieldConsumer = المستهلك
@@ -1895,33 +1895,15 @@ stageElement = اسم الشكل
 stageElementName = { $Element ->
     [Tree] شجرة
     [Owl] بومة
-    [Rabbit] أرنب
-    [Stargazer] راصد النجوم
-    [Wizard] ساحر
     [Cloud] سحابة
     [Island] جزيرة عائمة
     [Ufo] UFO
-    [Dragon] تنين
     [Rainbow] قوس قزح
     [ChristmasTree] شجرة عيد الميلاد
-    [Santa] سانتا كلوز والرنة
     [PumpkinLantern] مصباح اليقطين
-    [BlackCat] قطة سوداء
-    [Bats] خفافيش
-    [Ghost] شبح
-    [Skeleton] هيكل عظمي
-    [Vampire] فريسة
-    [Witch] سحّارة على عصا
     [Lighthouse] منارة
-    [Windmill] طاحونة رياح
     [Whale] حوت سماء
     [HotAirBalloon] بالون هواء ساخن
-    [MeteorShower] شهاب متساقط
-    [Cat] قطة
-    [Dog] كلب
-    [Fireworks] ألعاب نارية لرأس السنة
-    [EasterRabbit] أرنب عيد الفصح
-    [Clown] مهرج
    *[other] { $Element }
     }
 columnStageElement = شكل
@@ -1953,7 +1935,6 @@ columnStageChance = فرصة الظهور (نهار / شفق / ليل)
 stageChance = { $Day }% / { $Twilight }% / { $Night }%
 columnStageGroup = مجموعة
 stageGroup = { $Group ->
-    [Performer] فنان
     [Wonder] عجائب السماء
    *[Single] وحيد
     }
@@ -1975,15 +1956,14 @@ stageFestivalName = { $Festival ->
     [AprilFools] يوم الكذبة
    *[None] لا شيء
     }
-stageWitchChance = احتمال ظهور ساحرة على عصا تطير هو { $Halloween }% في ليلة كل القديسين و{ $Walpurgis }% في ليلة فالبورغيس.
 stageCasting = يتم اختيار طاقم العمل للمشهد كل { $Minutes } دقيقة. تنطبق احتمالات المرشحين قبل السحب الفارغ وحد الكائنات.
 stageUsage = استخدم armillary stage show [NAME] لعرض الأشكال. استخدم armillary stage configure لفحص أو تغيير إعداداته.
 stageEnabled = تمكين الشخصية "{ $Element }".
 stageDisabled = تعطيل الشخصية "{ $Element }".
 stageKeptByHost = يحتفظ الخادم بإعدادات المشهد، وهي الآن في الإصدار { $Version }؛ وتنطبق على كل عميل لهذا الخادم.
 stageKeptByClient = يحافظ ملف الإعدادات الخاص بهذا العميل على إعدادات المشهد.
-stageTitle = مشهد السماء
-stageSettingsHeading = إعدادات المشهد
+stageTitle = شاشة الانتظار
+stageSettingsHeading = إعدادات الشاشة
 stageFigures = الشخصيات
 stagePending = جاري قراءة إعدادات المشهد.
 stageVersion = هذه هي إعدادات الإصدار { $Version }.

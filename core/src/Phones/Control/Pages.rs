@@ -19,11 +19,7 @@ pub(super) fn CommandFor(Op: &PhoneOperation, Page: Option<Page>) -> Outcome<Val
         }
         return Ok(json!({"Action":Op.Action,"Revision":Page.View.Revision}));
     }
-    if Op.Action != PhoneAction::Screenshot {
-        return Err(Deny());
-    }
-    let Target = Target(Op, &Page)?;
-    Ok(ControlCommand(Op, &Page.View.Revision, Target))
+    Err(Deny())
 }
 
 fn CheckControlPage(Op: &PhoneOperation, Page: &Page) -> Outcome<()> {

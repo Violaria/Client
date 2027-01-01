@@ -52,10 +52,12 @@ impl Palette {
     };
 }
 
+type Swatch = (u32, u8);
+
 /// The sky clock's three times of day for the Armillary theme: the Sun's
 /// altitude in degrees from which each holds, its accent and its message
 /// background, each with the 256-colour entry that plays its part.
-const SkyKeys: [(f64, (u32, u8), (u32, u8)); 3] = [
+const SkyKeys: [(f64, Swatch, Swatch); 3] = [
     // Night: silver blue.
     (-14.0, (0xb8c8e6, 153), (0x283044, 236)),
     // Twilight: dusk rose.
@@ -90,7 +92,7 @@ fn SkyColours(Altitude: f64, Depth: Depth) -> (Color, Color) {
         let [_, R, G, B] = Rgb.to_be_bytes();
         [R, G, B]
     };
-    let Pick = |(FromRgb, FromIndex): (u32, u8), (ToRgb, ToIndex): (u32, u8)| match Depth {
+    let Pick = |(FromRgb, FromIndex): Swatch, (ToRgb, ToIndex): Swatch| match Depth {
         Depth::Full => {
             let [R, G, B] = crate::Canvas::Mix(Bytes(FromRgb), Bytes(ToRgb), Share as f32);
             Color::Rgb(R, G, B)

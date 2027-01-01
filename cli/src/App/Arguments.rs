@@ -692,7 +692,7 @@ mod GrammarTests {
         for (Arguments, Expected) in [
             (&["List"][..], StageOperation::List),
             (&["Show"], StageOperation::Show),
-            (&["Show", "Dragon"], StageOperation::Show),
+            (&["Show", "Whale"], StageOperation::Show),
             (&["Enable", "Rainbow"], StageOperation::Enable),
             (&["Disable", "Ufo"], StageOperation::Disable),
         ] {

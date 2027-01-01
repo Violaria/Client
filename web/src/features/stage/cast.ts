@@ -33,14 +33,14 @@ export interface Cast {
   Skies: Record<Hours, Colour>;
   Line: Colour;
   Dimming: { AirShare: number; NightShare: number; LightFrom: number };
-  Witch: { Halloween: number; Walpurgis: number };
+  /** Names of figures that left the cast; settings may still hold them. */
+  Retired: readonly string[];
   Tree: string;
   Tones: readonly { Pixel: string; Colour: Colour; Light: boolean }[];
   Figures: readonly Figure[];
   Samples: readonly {
     Without: readonly string[];
     Chances: Record<string, readonly number[]>;
-    Witch: { Halloween: number; Walpurgis: number };
   }[];
 }
 /** The cast of the client release this page was built with, written by the client's own casting. */
@@ -77,17 +77,15 @@ export function chances(all: Cast, figure: Figure, away: ReadonlySet<string>): n
   return HOURS.map((_, hours) => chance(all, figure, hours, away));
 }
 
-/** The chances of the witch on her two festivals. */
-export function witchChances(all: Cast, away: ReadonlySet<string>): { Halloween: number; Walpurgis: number } {
-  return away.has('Witch') ? { Halloween: 0, Walpurgis: 0 } : all.Witch;
-}
-
-/** The names of `without` this cast does not have. */
+/** The names of `without` this cast neither has nor has retired. */
 export function unknownNames(all: Cast, without: readonly string[]): string[] {
-  return without.filter((name) => !named(all, name));
+  return without.filter((name) => !named(all, name) && !all.Retired.includes(name));
 }
 
-/** The settings with one figure enabled or kept away: the cast's names in its order, then the names it does not have. */
+/**
+ * The settings with one figure enabled or kept away: the cast's names in its order, then the names it does not know.
+ * Names of retired figures are dropped.
+ */
 export function switched(all: Cast, without: readonly string[], name: string, enabled: boolean): string[] {
   const away = new Set(without);
   if (enabled) away.delete(name);

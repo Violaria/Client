@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { StageSettings } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
-import { HOURS, cast, chances, sameDraft, switched, toned, unknownNames, witchChances } from './cast.ts';
+import { HOURS, cast, chances, sameDraft, switched, toned, unknownNames } from './cast.ts';
 import type { Draft, Figure, Hours } from './cast.ts';
 import { publish, settings } from './client.ts';
 import { toast } from '../../app/Toast.tsx';
@@ -197,7 +197,6 @@ export function Stage({ api, t, report }: { api: Api; t: Translate; report: (err
   const dirty = Boolean(stored && draft && !sameDraft(stored, draft));
   const locked = !canWrite || busy || !draft;
   const strangers = unknownNames(cast, draft?.Without ?? []);
-  const witch = witchChances(cast, away);
   const change = (next: Partial<Draft>) => {
     setDraft((current) => (current ? { ...current, ...next } : current));
   };
@@ -273,7 +272,6 @@ export function Stage({ api, t, report }: { api: Api; t: Translate; report: (err
           </div>
         )}
         <p>{t('stageCasting', { Minutes: String(cast.SceneSeconds / 60) })}</p>
-        <p>{t('stageWitchChance', { Halloween: percent(witch.Halloween), Walpurgis: percent(witch.Walpurgis) })}</p>
         {strangers.length > 0 && <p>{t('stageUnknownNames', { Names: strangers.join(', ') })}</p>}
       </section>
       <section hidden={view !== 'gallery'}>

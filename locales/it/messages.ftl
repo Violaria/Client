@@ -1031,7 +1031,6 @@ reviewMissing = Mancante
 reviewBefore = Verificare prima il ID nel Controllo dispositivi mobili.
 reviewManual = Verificare il totale corrente. Prendere il controllo per continuare di persona.
 phoneKey = Chiave
-phoneScreenshot = Screenshot
 phoneInput = Immissione
 recipeDevicesEach = Ogni dispositivo
 recipeDevicesListed = Solo questi dispositivi
@@ -1085,6 +1084,7 @@ gatewayFieldLimits = Limiti
 gatewayFieldLimit = Limite
 gatewayFieldPeriodSeconds = Periodo (s)
 gatewayFieldPeriodAnchorUnixMs = Ancora periodo (Unix ms)
+recipePhoneLocator = Alias visivo per la localizzazione sul telefono
 gatewayFieldTimeZone = Fuso orario
 gatewayFieldScope = Ambito
 gatewayFieldConsumer = Consumatore
@@ -1895,33 +1895,15 @@ stageElement = Nome della figura
 stageElementName = { $Element ->
     [Tree] Albero
     [Owl] Gufo
-    [Rabbit] Coniglio
-    [Stargazer] Astronomo
-    [Wizard] Mago
     [Cloud] Nuvola
     [Island] Isola fluttuante
     [Ufo] UFO
-    [Dragon] Drago
     [Rainbow] Arcobaleno
     [ChristmasTree] Albero di Natale
-    [Santa] Babbo Natale e renne
     [PumpkinLantern] Lanterna di zucca
-    [BlackCat] Gatto nero
-    [Bats] Pipistrelli
-    [Ghost] Fantasma
-    [Skeleton] Scheletro
-    [Vampire] Vampiro
-    [Witch] Strega sulla scopa
     [Lighthouse] Faro
-    [Windmill] Mulino a vento
     [Whale] Balena celeste
     [HotAirBalloon] Montgolfiera
-    [MeteorShower] Pioggia di meteoriti
-    [Cat] Gatto
-    [Dog] Cane
-    [Fireworks] Fuochi d'artificio di Capodanno
-    [EasterRabbit] Coniglietto di Pasqua
-    [Clown] Paggio
    *[other] { $Element }
     }
 columnStageElement = Figura
@@ -1953,7 +1935,6 @@ columnStageChance = Probabilità candidata (Giorno / Crepuscolo / Notte)
 stageChance = { $Day }% / { $Twilight }% / { $Night }%
 columnStageGroup = Gruppo
 stageGroup = { $Group ->
-    [Performer] Esecutore
     [Wonder] Meraviglia del cielo
    *[Single] Da solo
     }
@@ -1975,15 +1956,14 @@ stageFestivalName = { $Festival ->
     [AprilFools] Pesce d'aprile
    *[None] Nessuno
     }
-stageWitchChance = La probabilità che la Strega con la Scopa lanci un incantesimo è { $Halloween }% ad Halloween e { $Walpurgis }% nella Notte di Valpurga.
 stageCasting = Il Cast della Scena viene estratto ogni { $Minutes } minuti. Le probabilità dei candidati si applicano prima dell'estrazione vuota e del limite degli oggetti.
 stageUsage = Usa armillary stage show [NAME] per visualizzare le Figure. Usa armillary stage configure per ispezionare o modificare le sue impostazioni.
 stageEnabled = Figura "{ $Element }" abilitata.
 stageDisabled = Figura "{ $Element }" disabilitata.
 stageKeptByHost = L'Host mantiene le impostazioni della scena, ora alla versione { $Version }; esse si applicano a ogni client di questo Host.
 stageKeptByClient = Il file delle impostazioni di questo client mantiene le impostazioni della scena.
-stageTitle = Scena celeste
-stageSettingsHeading = Impostazioni della Scena
+stageTitle = Schermata di attesa
+stageSettingsHeading = Impostazioni della schermata
 stageFigures = Figure
 stagePending = Le impostazioni della scena sono in fase di lettura.
 stageVersion = Queste sono le impostazioni della versione { $Version }.

@@ -1023,7 +1023,7 @@ mod CredentialTests {
         let (_Directory, Path) = KeyFile();
         for Server in [
             "http://armillary.example",
-            "http://192.168.0.10:8642",
+            "http://192.0.2.42:8642",
             "http://[2001:db8::1]:8642",
             "http://localhost.example",
         ] {

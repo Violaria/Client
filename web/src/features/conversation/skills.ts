@@ -23,6 +23,11 @@ export function skillInput(input: string, snapshot: SkillSource): { Input: strin
     throw new Failure('Skill.Command', 'Unavailable skill command; use // for literal text');
   return { Input: input, Skill: skill };
 }
+/** The IANA zone this browser's system is set to, reported with every input. */
+export function clientTimeZone(): { TimeZone?: string } {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return zone && zone.length <= 64 ? { TimeZone: zone } : {};
+}
 export function inputDraft(input: string, skill?: SkillInvocation): string {
   const start = input.length - input.trimStart().length;
   return !skill && input.slice(start).startsWith('/') ? input.slice(0, start) + '/' + input.slice(start) : input;

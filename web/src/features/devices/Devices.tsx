@@ -11,6 +11,7 @@ import type {
   TransferView,
 } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
+import { useDeviceScreens } from './Displays.tsx';
 import { confirmAction } from '../../app/Confirm.tsx';
 import { EditorActions } from '../../app/EditorActions.tsx';
 import { Icon, Menu, type IconName } from '../../app/Menu.tsx';
@@ -56,13 +57,11 @@ const readOnly = () => {};
 
 /** The devices of the signed-in principal with their folders: their details, names and icons, and forgetting devices and folders. */
 export function Devices({
-  openPhones,
   api,
   t,
   report,
   changed,
 }: {
-  openPhones?: () => void;
   api: Api;
   t: Translate;
   report: (error: unknown) => void;
@@ -76,6 +75,7 @@ export function Devices({
     [transfers, setTransfers] = useState<TransferView[]>([]);
   const [links, setLinks] = useState<{ api: Api; report: DeviceConnections }>();
   const [pairing, setPairing] = useState<Api>();
+  const screens = useDeviceScreens(api, t, items, report);
   const current = useRef(api);
   const load = useCallback(
     /** `explain` gives its own text to a refusal that this page can say more about than the fault's code. */
@@ -209,9 +209,10 @@ export function Devices({
     <main className="devices" aria-busy={busy}>
       <header className="devices-head">
         <h1>{t('deviceNoun')}</h1>
-        {openPhones && (
-          <button className="icon-button" onClick={openPhones} aria-label={t('phoneNoun')} title={t('phoneNoun')}>
-            <Icon name="tablet" />
+        {screens.add && (
+          <button type="button" className="head-action head-secondary" onClick={() => screens.add?.()}>
+            <Icon name="plus" />
+            {t('screenAdd')}
           </button>
         )}
         {api.holds('Sessions:Read') && (
@@ -255,12 +256,15 @@ export function Devices({
           <Icon name="refresh" />
         </button>
       </header>
+      {screens.notice}
       {items && (
         <div className="device-gallery">
           {shownOrder(items).map((device) => (
             <Card
               key={device.Id}
               device={device}
+              screens={screens.forDevice(device.Id)}
+              addScreen={screens.add && device.Membership !== 'Revoked' ? () => screens.add?.(device.Id) : undefined}
               transfers={transfers.filter(
                 (transfer) => transfer.From.Device === device.Id || transfer.To.Device === device.Id,
               )}
@@ -277,6 +281,7 @@ export function Devices({
               nameMount={(folder, name) => void nameMount(folder, name)}
             />
           ))}
+          {screens.records}
           {cards.map((device) => (
             <Card
               key={device.Id}
@@ -321,6 +326,7 @@ export function Devices({
           choose={readOnly}
         />
       )}
+      {screens.dialog}
       {shownDevice && (
         <DeviceDetails
           key={shownDevice.Id}
@@ -338,6 +344,8 @@ export function Devices({
 
 function Card({
   device,
+  screens,
+  addScreen,
   transfers,
   t,
   manages,
@@ -352,6 +360,8 @@ function Card({
   nameMount,
 }: {
   device: DeviceView;
+  screens?: React.ReactNode;
+  addScreen?: (() => void) | undefined;
   /** The running transfers this device sends or receives. */
   transfers: TransferView[];
   t: Translate;
@@ -431,26 +441,30 @@ function Card({
             </button>
           </small>
         </span>
-        {manages && (
+        {(manages || addScreen) && (
           <EditorActions
             t={t}
             items={[
-              ...(device.Membership === 'Revoked'
+              addScreen && { label: t('screenAdd'), icon: 'desktop', select: addScreen },
+              ...(!manages
                 ? []
-                : [
-                    {
-                      label: t('deviceRevokeAction'),
-                      icon: 'key' as const,
-                      danger: true,
-                      disabled: !writes,
-                      select: revoke,
-                    },
-                  ]),
-              { label: t('deviceDelete'), icon: 'trash', danger: true, disabled: !writes, select: forget },
+                : device.Membership === 'Revoked'
+                  ? []
+                  : [
+                      {
+                        label: t('deviceRevokeAction'),
+                        icon: 'key' as const,
+                        danger: true,
+                        disabled: !writes,
+                        select: revoke,
+                      },
+                    ]),
+              manages && { label: t('deviceDelete'), icon: 'trash', danger: true, disabled: !writes, select: forget },
             ]}
           />
         )}
       </header>
+      {screens}
       <ul className="device-specs">
         <ComputeRows capabilities={capabilities} t={t} />
       </ul>

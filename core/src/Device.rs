@@ -525,6 +525,9 @@ fn ForHost(
     if Meta.is_some_and(|Meta| !crate::Registry::Feature::DeviceSystems.ProvidedBy(Meta)) {
         Report.System = None;
     }
+    if Meta.is_some_and(|Meta| !crate::Registry::Feature::DeviceScreens.ProvidedBy(Meta)) {
+        Report.ScreenRegistration = None;
+    }
     Report
 }
 /// What one connection has reported to its Host.
@@ -534,6 +537,7 @@ pub(crate) struct Reported {
     /// Whether the Host takes the system of a device. A Host reached over a
     /// dedicated endpoint does not describe itself; when it refuses the
     /// field, the reports of the connection go without it.
+    Screens: std::sync::atomic::AtomicBool,
     Systems: std::sync::atomic::AtomicBool,
 }
 impl Reported {
@@ -541,6 +545,10 @@ impl Reported {
         let Meta = Device.Discover().await.ok();
         Self {
             Sent: Mutex::new(None),
+            Screens: std::sync::atomic::AtomicBool::new(
+                Meta.as_ref()
+                    .is_none_or(|Meta| crate::Registry::Feature::DeviceScreens.ProvidedBy(Meta)),
+            ),
             Systems: std::sync::atomic::AtomicBool::new(
                 Meta.is_none_or(|Meta| crate::Registry::Feature::DeviceSystems.ProvidedBy(&Meta)),
             ),
@@ -553,6 +561,11 @@ async fn Renew(Device: &Client, Id: &str, Reported: &Reported) -> Result<DeviceV
     use std::sync::atomic::Ordering::Relaxed;
     let mut Report = Some(Capabilities(StateHome()?).await?);
     loop {
+        if !Reported.Screens.load(Relaxed)
+            && let Some(Report) = Report.as_mut()
+        {
+            Report.ScreenRegistration = None;
+        }
         if !Reported.Systems.load(Relaxed)
             && let Some(Report) = Report.as_mut()
         {
@@ -574,6 +587,16 @@ async fn Renew(Device: &Client, Id: &str, Reported: &Reported) -> Result<DeviceV
             )
             .await
         {
+            Err(Error)
+                if Error.Code == "Request.Invalid"
+                    && Lease
+                        .Capabilities
+                        .as_ref()
+                        .is_some_and(|Report| Report.ScreenRegistration.is_some()) =>
+            {
+                Reported.Screens.store(false, Relaxed);
+                continue;
+            }
             Err(Error)
                 if Error.Code == "Request.Invalid"
                     && Lease
@@ -1125,19 +1148,48 @@ impl Worker {
             let Id = Call.Id.clone();
             let Recorded = Call.Kind == DeviceCallKind::Recall
                 || (Call.Kind == DeviceCallKind::Invoke && Call.Preview.is_some());
+            let Screen = Call.Kind == DeviceCallKind::Screen;
             let Reply = Worker.Perform(Call, Cancel).await;
             if Recorded {
                 // A Recall during execution shares this answer. After execution
                 // the new stream can read the receipt even if delivery is stuck.
                 Worker.Running().remove(&Id);
             }
-            Worker.Answer(&Id, &Reply).await;
+            if Screen {
+                // A frame belongs only to this live request. Never queue it for reconnect.
+                drop(tokio::time::timeout(Retry, Worker.Answer(&Id, &Reply)).await);
+            } else {
+                Worker.Answer(&Id, &Reply).await;
+            }
             if !Recorded {
                 Worker.Running().remove(&Id);
             }
         });
     }
     async fn Perform(&self, Request: DeviceCall, Cancel: Arc<Notify>) -> DeviceReply {
+        if Request.Kind == DeviceCallKind::Screen {
+            let Member = crate::DeviceStateLock(&self.Member)
+                .as_ref()
+                .map(|(Id, _)| Id.clone());
+            if let (Some(Device), Some(Call)) = (Member, Request.Call.as_ref())
+                && Request.Id == Call.Id
+                && Request.Path.is_none()
+                && Request.Preview.is_none()
+                && Request.Project.is_none()
+                && let Some(Result) = tokio::select! {
+                    _ = Cancel.notified() => None,
+                    Reply = crate::Screens::Node::Execute(&Device, Call) => Some(Reply),
+                }
+            {
+                return FolderWorkspace::Reply(
+                    Result.map(|Content| FolderWorkspace::Answer(Call, Content)),
+                );
+            }
+            return FolderWorkspace::Reply(Err(FolderWorkspace::Fault(
+                "Phone.Offline",
+                "Screen unavailable",
+            )));
+        }
         if Request.Kind == DeviceCallKind::SandboxExport {
             #[cfg(target_os = "linux")]
             if let (Some(Root), Some(Call)) = (&Request.Path, &Request.Call)

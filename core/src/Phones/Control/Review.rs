@@ -186,6 +186,8 @@ mod Tests {
             let Base = Paths(State, "fixture");
             let Id = "c".repeat(64);
             let Guard = Interrupt::Guard {
+                Channel: Default::default(),
+                CallId: "",
                 Base: &Base,
                 Registration: "fixture",
                 Policy: None,

@@ -218,6 +218,7 @@ const codeMessages: Record<string, FaultMessage> = {
   'Trigger.Uncertain': 'triggerPending',
   'Workbench.Layout': 'workbenchLayoutError',
 
+  'Approval.ReviewPending': 'approvalReviewPending',
   'Approval.PreviewMismatch': 'approvalPreviewError',
   'Auth.ScopeMissing': 'authScopeMissing',
   'Auth.KeyInvalid': 'authKeyEnded',

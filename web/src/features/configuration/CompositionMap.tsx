@@ -135,6 +135,12 @@ function band(p: Point[], w0: number, w1: number, bow = 0): string {
   const fmt = ([x, y]: Point) => `${x.toFixed(1)} ${y.toFixed(1)}`;
   return `M${left.map(fmt).join('L')}L${right.reverse().map(fmt).join('L')}Z`;
 }
+/** About how many pixels `text` takes at the map's 12 px type. */
+function measure(text: string): number {
+  let used = 0;
+  for (let i = 0; i < text.length; i++) used += text.charCodeAt(i) > 0x2e80 ? 12 : 6.6;
+  return used;
+}
 /** Shortens text to about `width` pixels at the map's 12 px type. */
 function fit(text: string, width: number): string {
   let used = 0;
@@ -145,10 +151,148 @@ function fit(text: string, width: number): string {
   return text;
 }
 
-const W = 1000;
-const BODY = { x: W / 2, width: 320, height: 84 };
+const BODY_SIZE = { width: 320, height: 84 };
+/** The narrowest drawing in viewBox units; a narrower map scales the drawing down instead. */
+const LEAST_WIDTH = 560;
+/** Card geometry: the head with the card's title, then one line per entry. */
+const HEAD = 30;
+const LINE = 24;
+const FOOT = 8;
+const CARD_MIN = 150;
+const CARD_MOST = 300;
+/** Space between cards in a band, and between the wrapped rows of a band. */
+const GAP_X = 24;
+const GAP_Y = 32;
+/** Instance chips on the shelves. */
+const CHIP = { min: 120, most: 210, height: 42, gap: 10, pad: 10, label: 22 };
 /** How far the map may be zoomed out and in. */
 const ZOOM = { least: 0.4, most: 4, step: 1.25 };
+
+type Size = { w: number; h: number };
+type Box = Size & { x: number; y: number; row: number };
+/** One entry of a card: what it shows, the focus it sets and the configuration it opens. */
+interface Entry {
+  key: string;
+  text: string;
+  detail?: string;
+  focus: string;
+  opens?: Reference;
+  missing?: boolean;
+  faint?: boolean;
+  own?: boolean;
+}
+interface Card extends Size {
+  key: string;
+  /** The focus the head sets: a kind of part, or an instance. */
+  focus: string;
+  title: string;
+  count?: number;
+  /** The driver of an instance card, beside its name. */
+  badge?: string;
+  instance?: string;
+  entries: Entry[];
+}
+
+/** Lays boxes out in centred rows no wider than `max`, in order; `centre` moves one box to the middle of the first row. */
+function rowsOf(sizes: Size[], max: number, centre?: number): number[][] {
+  const rows: number[][] = [];
+  let row: number[] = [];
+  let used = 0;
+  sizes.forEach((size, i) => {
+    if (row.length && used + GAP_X + size.w > max) {
+      rows.push(row);
+      row = [];
+      used = 0;
+    }
+    used += (row.length ? GAP_X : 0) + size.w;
+    row.push(i);
+  });
+  if (row.length) rows.push(row);
+  const first = rows[0];
+  if (centre !== undefined && first?.includes(centre)) {
+    first.splice(first.indexOf(centre), 1);
+    first.splice(Math.floor(first.length / 2), 0, centre);
+  }
+  return rows;
+}
+/**
+ * Places the rows around the centre line `cx`, starting at `top`. Downward rows hang from their top edge;
+ * upward rows stack from the bottom of the band, the first row lowest, each box standing on its row's base.
+ */
+function place(rows: number[][], sizes: Size[], cx: number, top: number, upward = false) {
+  const heights = rows.map((row) => Math.max(...row.map((i) => sizes[i]!.h)));
+  const height = heights.reduce((sum, h) => sum + h, 0) + GAP_Y * Math.max(rows.length - 1, 0);
+  const boxes: Box[] = [];
+  let edge = upward ? top + height : top;
+  rows.forEach((row, r) => {
+    const width = row.reduce((sum, i) => sum + sizes[i]!.w, 0) + GAP_X * (row.length - 1);
+    let x = cx - width / 2;
+    for (const i of row) {
+      const size = sizes[i]!;
+      boxes[i] = { ...size, x, y: upward ? edge - size.h : edge, row: r };
+      x += size.w + GAP_X;
+    }
+    edge += (upward ? -1 : 1) * (heights[r]! + GAP_Y);
+  });
+  return { boxes, height, heights, top, upward };
+}
+type Band = ReturnType<typeof place>;
+/**
+ * A tentacle from `root` on the body to a card of `band`. A card behind the band's first row is reached through
+ * the gap between two cards of that row nearest it, so that the tentacle passes no other card; `offset` keeps
+ * tentacles sharing a gap apart.
+ */
+function routed(root: Point, box: Box, band: Band, lane: number | undefined, w0: number, w1: number): string {
+  const sign = band.upward ? -1 : 1;
+  const face = band.upward ? box.y + box.h : box.y;
+  if (!box.row || lane === undefined) return tentacle(root, [box.x + box.w / 2, face], w0, w1, 0);
+  const near = band.upward ? band.top + band.height : band.top;
+  const far = near + sign * band.heights[0]!;
+  const middle = w1;
+  const end: Point = [Math.min(box.x + box.w - 16, Math.max(box.x + 16, lane)), face];
+  return [
+    tentacle(root, [lane, near - sign * 2], w0, middle, 0),
+    band_([lane, near - sign * 2], [lane, far + sign * 4], middle),
+    tentacle([lane, far + sign * 4], end, middle, w1, 0),
+  ].join(' ');
+}
+const band_ = (from: Point, to: Point, width: number) =>
+  band([from, [from[0], from[1] + (to[1] - from[1]) / 3], [to[0], to[1] - (to[1] - from[1]) / 3], to], width, width);
+/** For each card behind the first row, the gap of the first row its tentacle passes through. */
+function lanes(band: Band): (number | undefined)[] {
+  const first = band.boxes.filter((b) => b.row === 0).sort((a, b) => a.x - b.x);
+  if (!first.length) return [];
+  const gaps = [
+    first[0]!.x - GAP_X / 2,
+    ...first.slice(1).map((b, i) => (first[i]!.x + first[i]!.w + b.x) / 2),
+    first.at(-1)!.x + first.at(-1)!.w + GAP_X / 2,
+  ];
+  const chosen = band.boxes.map((box) =>
+    box.row
+      ? gaps.reduce((best, g) => (Math.abs(g - (box.x + box.w / 2)) < Math.abs(best - (box.x + box.w / 2)) ? g : best))
+      : undefined,
+  );
+  // Tentacles through one gap stand side by side, in the order of the cards they reach.
+  for (const gap of new Set(chosen)) {
+    if (gap === undefined) continue;
+    const sharing = band.boxes
+      .map((box, i) => ({ box, i }))
+      .filter(({ i }) => chosen[i] === gap)
+      .sort((a, b) => a.box.x - b.box.x);
+    sharing.forEach(({ i }, k) => (chosen[i] = gap + (k - (sharing.length - 1) / 2) * 7));
+  }
+  return chosen;
+}
+const cardHeight = (entries: number) => HEAD + entries * LINE + FOOT;
+const cardWidth = (title: string, count: number | undefined, entries: Entry[]) =>
+  Math.min(
+    CARD_MOST,
+    Math.max(
+      CARD_MIN,
+      measure(title) + 40 + (count ? 28 : 0),
+      ...entries.map((e) => measure(e.text) + (e.detail ? measure(e.detail) * 0.875 + 18 : 0) + 30),
+    ),
+  );
 
 export function CompositionMap({
   api,
@@ -164,10 +308,22 @@ export function CompositionMap({
   open: (ref: Reference) => void;
 }) {
   const [focus, setFocus] = useState<string | null>(null);
+  const svg = useRef<SVGSVGElement>(null);
+  // The drawing is as wide as the map, one unit to a pixel: a wider window holds more cards per row.
+  const [W, setW] = useState(1000);
+  useEffect(() => {
+    const element = svg.current;
+    if (!element) return;
+    const measure = () => setW(Math.max(LEAST_WIDTH, Math.round(element.getBoundingClientRect().width)));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const map = useMemo(() => compose(recipe, configs), [recipe, configs]);
   const instances = map.shelves.flatMap((s) => s.instances);
   const savedInstances = (configs.Instances ?? []) as Data[];
-  // The primary model's own instance stands above it; the shelves below hold the instances the other parts reach.
+  // The primary model's own instance heads the upstream band; the shelves below hold the instances the parts reach.
   const upstream = instances.find((n) => n.id === map.body.instance);
   const lowerShelves = map.shelves
     .map((shelf) => ({
@@ -177,11 +333,29 @@ export function CompositionMap({
     .filter((shelf) => shelf.instances.length);
   const lower = lowerShelves.flatMap((s) => s.instances);
   // Zoom and pan: the view transform applied to the whole drawing, in viewBox units.
-  const svg = useRef<SVGSVGElement>(null);
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const drag = useRef<{ x: number; y: number; from: typeof view; moved: boolean } | null>(null);
   const calls = useCalls(api);
-  const health = useHealth(api, instances);
+  // Route instances off the shelves are probed too, so every upstream card shows its health.
+  const routeNodes = useMemo(() => {
+    const saved = newestInstances(savedInstances);
+    const ids = new Set(map.body.alternatives.flatMap((a) => (a.instance ? [a.instance] : [])));
+    return [...ids]
+      .filter((id) => !instances.some((x) => x.id === id) && saved.has(id))
+      .map((id): InstanceNode => {
+        const item = saved.get(id)!;
+        return {
+          id,
+          name: id,
+          revision: Number(item.Revision),
+          driver: String(item.Driver ?? ''),
+          endpoint: '',
+          group: '',
+        };
+      });
+  }, [map, configs]);
+  const probed = [...instances, ...routeNodes];
+  const health = useHealth(api, probed);
   const count = (target?: Target) => (target && calls ? (calls.counts.get(targetKey(target)) ?? 0) : 0);
   const callText = (target?: Target) =>
     target && calls
@@ -194,83 +368,236 @@ export function CompositionMap({
           .join(' · ')
       : undefined;
 
-  // Positions: arms on one row, or two staggered rows when crowded.
-  const n = map.arms.length;
-  const column = (i: number) => i;
-  const single = (W - 40) / (n + 1) >= 72;
-  const armBox = Math.min(140, ((W - 40) / (n + 1)) * (single ? 1 : 2) - 8);
-  const margin = armBox / 2 + 12;
-  const spacing = n > 1 ? (W - 2 * margin) / (n - 1) : 0;
-  const armAt = (i: number): Point => [
-    n > 1 ? margin + spacing * column(i) : BODY.x,
-    ARM_Y + (single ? 0 : column(i) % 2 ? 30 : -30),
-  ];
-  const gap = 28;
-  const gaps = gap * (lowerShelves.length - 1);
-  const flatSlot = (W - 40 - gaps) / Math.max(lower.length, 1);
-  // A crowded row alternates its chips above and below the shelf line, so each chip spans two slots;
-  // the slot then leaves room for the half chip that reaches past each end of the row.
-  const tiered = flatSlot < 130;
-  const chipSlot = tiered ? (W - 40 - gaps + 26) / (lower.length + 1) : flatSlot;
-  const chip = Math.min(170, tiered ? chipSlot * 2 - 26 : chipSlot - 10);
-  const overhang = Math.max(0, (chip - chipSlot) / 2);
-  const tier = tiered ? 24 : 0;
-  // Top to bottom: the primary model's instance, the primary model, what the Recipe uses, the instances it reaches.
-  const TOP_Y = 40;
-  const TOP_CHIP = 180;
-  // The upstream row: the primary model's instance in the middle, the routes a Session may switch to beside it.
-  const upstreamRow = [...(upstream ? ['Upstream'] : []), ...map.body.alternatives.map((a) => `route:${a.route}`)];
-  const middle = Math.floor((upstreamRow.length - 1) / 2);
-  const topOrder = upstreamRow.map((_, i) => (i === 0 ? middle : i <= middle ? i - 1 : i));
-  const topStep = Math.min(TOP_CHIP + 20, (W - 40) / Math.max(upstreamRow.length, 1));
-  const topChip = Math.min(TOP_CHIP, topStep - 16);
-  const topAt = (i: number): Point => [
-    BODY.x + (topOrder[i]! - (upstreamRow.length - 1) / 2) * topStep + (upstreamRow.length === 1 ? 70 : 0),
-    TOP_Y,
-  ];
-  const bodyTop = upstreamRow.length ? TOP_Y + 21 + 90 : 20;
+  // Instances off the shelves (a switchable route's) show their saved name.
+  const nameOf = (id: string) =>
+    instances.find((x) => x.id === id)?.name ??
+    instanceName(newestInstances(savedInstances).get(id) ?? { Id: id }).label;
+  const providerToolText = (name: string) => {
+    const key = nativeToolKey(name);
+    return key ? t(key) : name;
+  };
+  // Provider tools show by name, joined; other arms by their alias.
+  const armLabel = (arm: Arm) =>
+    arm.kind === 'providerTools'
+      ? (arm.providerTools ?? []).map((tool) => providerToolText(tool.name)).join('、')
+      : arm.label;
+
+  // The upstream band: one card per instance, listing the routes the primary model is called or switched through.
+  const upstreamCards = (() => {
+    const byInstance = new Map<string, Entry[]>();
+    const add = (instance: string | undefined, entry: Entry) => {
+      const key = instance ?? '';
+      byInstance.set(key, [...(byInstance.get(key) ?? []), entry]);
+    };
+    if (map.body.instance)
+      add(map.body.instance, {
+        key: 'own',
+        text: map.body.route ?? map.body.binding ?? t('mapPrimary'),
+        detail: map.body.model,
+        focus: 'body',
+        own: true,
+      });
+    for (const a of map.body.alternatives)
+      add(a.instance, {
+        key: `route:${a.route}`,
+        text: a.route,
+        detail: a.model,
+        focus: `route:${a.route}`,
+        missing: a.missing,
+      });
+    return [...byInstance].map(([instance, entries]): Card => {
+      const title = instance ? nameOf(instance) : t('mapMissing');
+      const node = instances.find((x) => x.id === instance);
+      const badge = node
+        ? driverName(node.driver)
+        : instance
+          ? instanceName(newestInstances(savedInstances).get(instance) ?? { Id: instance }).badge
+          : undefined;
+      return {
+        key: `up:${instance}`,
+        focus: instance ? `instance:${instance}` : '',
+        title,
+        instance: instance || undefined,
+        badge,
+        entries,
+        w: Math.max(cardWidth(title, undefined, entries), measure(title) + measure(badge ?? '') * 0.9 + 56),
+        h: cardHeight(entries.length),
+      };
+    });
+  })();
+  // The part band: one card per kind of part, one line per part (per tool group, per provider tool).
+  const kindCards = (() => {
+    const cards = new Map<ArmKind, { arms: Arm[]; entries: Entry[] }>();
+    for (const arm of map.arms) {
+      const card = cards.get(arm.kind) ?? { arms: [], entries: [] };
+      cards.set(arm.kind, card);
+      card.arms.push(arm);
+      const base = { focus: arm.key, opens: arm.opens, missing: arm.missing };
+      if (arm.kind === 'tools' && arm.tools?.length)
+        card.entries.push(
+          ...arm.tools.map((g) => ({
+            ...base,
+            key: `${arm.key}:${g.group}`,
+            text: t(groupKeys[g.group]),
+            detail: String(g.names.length),
+          })),
+        );
+      else if (arm.kind === 'providerTools' && arm.providerTools?.length)
+        card.entries.push(
+          ...arm.providerTools.map((tool) => ({
+            ...base,
+            key: `${arm.key}:${tool.name}`,
+            text: providerToolText(tool.name),
+            faint: !tool.granted,
+          })),
+        );
+      else card.entries.push({ ...base, key: arm.key, text: armLabel(arm), detail: arm.binding?.model });
+    }
+    return [...cards].map(([kind, { arms, entries }]) => {
+      const title = t(kindKeys[kind]);
+      const total =
+        kind === 'tools'
+          ? arms.reduce((sum, a) => sum + (a.tools ?? []).reduce((s, g) => s + g.names.length, 0), 0)
+          : entries.length;
+      const shown = total > 1 ? total : undefined;
+      return {
+        card: {
+          key: `kind:${kind}`,
+          focus: `kind:${kind}`,
+          title,
+          count: shown,
+          entries,
+          w: cardWidth(title, shown, entries),
+          h: cardHeight(entries.length),
+        } satisfies Card,
+        arms,
+      };
+    });
+  })();
+
+  // Bands, top to bottom: upstream cards, the body, part cards, shelves of instances.
+  const BODY = { x: W / 2, ...BODY_SIZE };
+  const max = W - 40;
+  const TOP = 24;
+  // Cards whose parts reach an instance stand in the last row, nearest the shelves, so their lines cross no card;
+  // when all cards fit one row, those stand in its middle.
+  const reaching = (c: (typeof kindCards)[number]) =>
+    c.arms.some((a) => a.instance && lower.some((n) => n.id === a.instance));
+  const plain = kindCards.filter((c) => !reaching(c));
+  const reach = kindCards.filter(reaching);
+  const armCards =
+    rowsOf(
+      [...plain, ...reach].map((c) => c.card),
+      max,
+    ).length > 1
+      ? [...plain, ...reach]
+      : [...plain.slice(0, Math.ceil(plain.length / 2)), ...reach, ...plain.slice(Math.ceil(plain.length / 2))];
+  const up = place(rowsOf(upstreamCards, max, upstreamCards.length ? 0 : undefined), upstreamCards, BODY.x, TOP, true);
+  const bodyTop = upstreamCards.length ? TOP + up.height + 72 : 24;
   const bodyBottom = bodyTop + BODY.height;
-  const ARM_Y = bodyBottom + 146;
-  const SHELF_Y = ARM_Y + 180;
-  const used = chipSlot * lower.length + gaps;
-  const placed = new Map<string, Point>();
-  const left = Math.min(Math.max(20 + overhang, BODY.x - used / 2), W - 20 - overhang - used);
-  const shelves = lowerShelves.map((shelf, s) => {
-    const before = lowerShelves.slice(0, s).reduce((sum, x) => sum + x.instances.length, 0);
-    const start = left + before * chipSlot + s * gap;
-    shelf.instances.forEach((node, i) =>
-      placed.set(node.id, [start + chipSlot * (i + 0.5), SHELF_Y + ((before + i) % 2 ? tier : -tier)]),
-    );
-    return { shelf, start, end: start + chipSlot * shelf.instances.length };
+  const armTop = bodyBottom + 84;
+  const upLanes = lanes(up);
+  const parts = place(
+    rowsOf(
+      armCards.map((c) => c.card),
+      max,
+    ),
+    armCards.map((c) => c.card),
+    BODY.x,
+    armTop,
+  );
+  const armBottom = armTop + parts.height;
+  const armLanes = lanes(parts);
+  // Each shelf is a tray of instance chips under its group's name.
+  const chipWidth = (node: InstanceNode) =>
+    Math.min(CHIP.most, Math.max(CHIP.min, measure(node.name) + 40, measure(driverName(node.driver)) * 0.875 + 28));
+  const trays = lowerShelves.map((shelf) => ({
+    w:
+      shelf.instances.reduce((sum, n) => sum + chipWidth(n), 0) +
+      CHIP.gap * (shelf.instances.length - 1) +
+      2 * CHIP.pad,
+    h: CHIP.label + CHIP.height + CHIP.pad,
+  }));
+  const shelfTop = armBottom + 96;
+  const shelfBand = place(rowsOf(trays, max), trays, BODY.x, shelfTop);
+  const chips = new Map<string, Box>();
+  lowerShelves.forEach((shelf, s) => {
+    const tray = shelfBand.boxes[s]!;
+    let x = tray.x + CHIP.pad;
+    for (const node of shelf.instances) {
+      const w = chipWidth(node);
+      chips.set(node.id, { x, y: tray.y + CHIP.label, w, h: CHIP.height, row: 0 });
+      x += w + CHIP.gap;
+    }
   });
-  const spread = Math.min(BODY.width - 70, (n + 1) * 24);
-  const rootAt = (i: number): Point => [
-    n > 1 ? BODY.x - spread / 2 + (spread * column(i)) / (n - 1) : BODY.x,
-    bodyBottom - 6,
+  const height = lower.length ? shelfTop + shelfBand.height + 24 : armCards.length ? armBottom + 28 : bodyBottom + 40;
+
+  // Where a tentacle leaves the body: spread along its edge in the order of the cards it reaches.
+  const rootAt = (x: number, edge: number, reach: number): Point => [
+    BODY.x + (reach ? ((x - BODY.x) / reach) * ((BODY.width - 90) / 2) : 0),
+    edge,
   ];
+  const centreOf = (box: Box) => box.x + box.w / 2;
+  const upReach = Math.max(0, ...up.boxes.map((b) => Math.abs(centreOf(b) - BODY.x)));
+  const armReach = Math.max(0, ...parts.boxes.map((b) => Math.abs(centreOf(b) - BODY.x)));
+  // A part reaching an instance leaves its card's foot and lands on the chip's head, both spread in x order.
+  const reaches = armCards.flatMap(({ card, arms }, c) => {
+    const box = parts.boxes[c]!;
+    const going = arms
+      .filter((arm) => arm.instance && chips.has(arm.instance))
+      .sort((a, b) => centreOf(chips.get(a.instance!)!) - centreOf(chips.get(b.instance!)!));
+    return going.map((arm, k) => ({
+      arm,
+      card: card.key,
+      from: [box.x + (box.w * (k + 1)) / (going.length + 1), box.y + box.h] as Point,
+    }));
+  });
+  const landing = new Map<string, number>();
+  for (const id of chips.keys()) {
+    const coming = reaches.filter((r) => r.arm.instance === id).sort((a, b) => a.from[0] - b.from[0]);
+    coming.forEach((r, j) => landing.set(r.arm.key, (j - (coming.length - 1) / 2) * 10));
+  }
 
   // A focused node lights its whole path: body, tentacle and instance.
   const focusedArm = map.arms.find((a) => a.key === focus);
+  const focusedKind = focus?.startsWith('kind:') ? focus.slice('kind:'.length) : undefined;
   const focusedInstance = focus?.startsWith('instance:') ? focus.slice('instance:'.length) : undefined;
+  const focusedRoute = map.body.alternatives.find((a) => `route:${a.route}` === focus);
   // Provider tools run at the primary model's instance, so they light together.
   const providerFocus = focusedArm?.kind === 'providerTools';
-  const lit = (key: string) => {
-    if (!focus || focus === key) return true;
-    if (key === 'providerTools') return focusedInstance === map.body.instance;
-    if (key.startsWith('route:')) return focus === 'body';
-    if (key === 'body' && focus.startsWith('route:')) return true;
-    if (key === 'body') return !!focusedArm || focusedInstance === map.body.instance;
-    if (key === 'stalk') return focus === 'body' || providerFocus || focusedInstance === map.body.instance;
-    if (key.startsWith('instance:')) {
-      const id = key.slice('instance:'.length);
-      return focusedArm?.instance === id || ((focus === 'body' || providerFocus) && map.body.instance === id);
-    }
-    return !!focusedInstance && map.arms.find((a) => a.key === key)?.instance === focusedInstance;
+  const armLit = (arm: Arm) =>
+    !focus ||
+    focus === arm.key ||
+    focusedKind === arm.kind ||
+    (!!focusedInstance &&
+      (arm.instance === focusedInstance || (arm.kind === 'providerTools' && focusedInstance === map.body.instance)));
+  const entryLit = (entry: Entry, card: Card) => {
+    if (!focus || focus === entry.focus) return true;
+    if (card.instance && focusedInstance === card.instance) return true;
+    if (entry.own) return bodyLit;
+    if (entry.focus.startsWith('route:')) return focus === 'body';
+    const arm = map.arms.find((a) => a.key === entry.focus);
+    return !!arm && armLit(arm);
   };
-  const described = focus === 'body' ? undefined : map.arms.find((a) => a.key === focus);
-  const describedInstance = focus?.startsWith('instance:')
-    ? instances.find((x) => `instance:${x.id}` === focus)
-    : undefined;
+  const upLit = (card: Card) =>
+    !focus ||
+    (!!card.instance && focusedInstance === card.instance) ||
+    card.entries.some((e) => focus === e.focus) ||
+    (card.instance === map.body.instance && (focus === 'body' || providerFocus || !!focusedArm || !!focusedKind));
+  const bodyLit =
+    !focus ||
+    focus === 'body' ||
+    !!focusedArm ||
+    !!focusedKind ||
+    !!focusedRoute ||
+    focusedInstance === map.body.instance;
+  const instanceLit = (id: string) =>
+    !focus ||
+    focus === `instance:${id}` ||
+    map.arms.some((a) => a.instance === id && (focus === a.key || focusedKind === a.kind)) ||
+    ((focus === 'body' || providerFocus) && map.body.instance === id);
+  const described = map.arms.find((a) => a.key === focus);
+  const describedInstance = focusedInstance ? instances.find((x) => x.id === focusedInstance) : undefined;
   const select = (ref?: Reference) => ref && open(ref);
   const press = (ref?: Reference) => (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -286,19 +613,6 @@ export function CompositionMap({
         ? id
         : instanceText(id, savedInstances);
   };
-  // Instances off the shelves (a switchable route's) show their saved name.
-  const nameOf = (id: string) =>
-    instances.find((x) => x.id === id)?.name ??
-    instanceName(newestInstances(savedInstances).get(id) ?? { Id: id }).label;
-  const providerToolText = (name: string) => {
-    const key = nativeToolKey(name);
-    return key ? t(key) : name;
-  };
-  // Provider tools show by name, joined; other arms by their alias.
-  const armLabel = (arm: Arm) =>
-    arm.kind === 'providerTools'
-      ? (arm.providerTools ?? []).map((tool) => providerToolText(tool.name)).join('、')
-      : arm.label;
   const caption = (() => {
     if (focus === 'body')
       return [
@@ -329,17 +643,14 @@ export function CompositionMap({
         ),
         described.missing ? t('mapMissing') : undefined,
       ];
-    if (focus?.startsWith('route:')) {
-      const alternative = map.body.alternatives.find((a) => `route:${a.route}` === focus);
-      if (alternative)
-        return [
-          t('mapRouteSwitchable'),
-          alternative.route,
-          alternative.model,
-          instanceLine(alternative.instance),
-          alternative.missing ? t('mapMissing') : undefined,
-        ];
-    }
+    if (focusedRoute)
+      return [
+        t('mapRouteSwitchable'),
+        focusedRoute.route,
+        focusedRoute.model,
+        instanceLine(focusedRoute.instance),
+        focusedRoute.missing ? t('mapMissing') : undefined,
+      ];
     if (describedInstance)
       return [
         describedInstance.id,
@@ -348,10 +659,10 @@ export function CompositionMap({
         describedInstance.group,
         t(healthKeys[health[describedInstance.id] ?? 'untested']),
       ];
+    if (focusedInstance) return [instanceLine(focusedInstance)];
     return [];
   })().filter((x): x is string => !!x);
 
-  const height = lower.length ? SHELF_Y + 70 + tier : n ? ARM_Y + (single ? 0 : 30) + 40 : bodyBottom + 70;
   /** The viewBox units per screen pixel. */
   const unit = () => {
     const box = svg.current?.getBoundingClientRect();
@@ -376,7 +687,7 @@ export function CompositionMap({
     };
     element.addEventListener('wheel', wheel, { passive: false });
     return () => element.removeEventListener('wheel', wheel);
-  }, [height]);
+  }, [height, W]);
   const grab = (event: PointerEvent<SVGSVGElement>) => {
     if (event.button !== 0) return;
     drag.current = { x: event.clientX, y: event.clientY, from: view, moved: false };
@@ -396,6 +707,70 @@ export function CompositionMap({
     // A drag that moved ends without opening the node it started on.
     if (drag.current?.moved) setTimeout(() => (drag.current = null));
     else drag.current = null;
+  };
+  const hover = (key: string) => ({
+    onMouseEnter: () => setFocus(key),
+    onFocus: () => setFocus(key),
+  });
+  /** A card: its head, then one line per entry; a line that opens a configuration is a button. */
+  const healthOf = (id: string): Health | undefined =>
+    probed.some((x) => x.id === id) ? (health[id] ?? 'untested') : undefined;
+  const card = (c: Card, box: Box, lit: boolean, className: string) => {
+    const state = c.instance ? healthOf(c.instance) : undefined;
+    return (
+      <g
+        key={c.key}
+        className={`map-card ${className}${lit ? '' : ' dim'}`}
+        transform={`translate(${box.x} ${box.y})`}
+        onMouseLeave={() => setFocus(null)}
+        onBlur={() => setFocus(null)}
+      >
+        <rect className="frame" width={c.w} height={c.h} rx={10} />
+        <g className="head" {...(c.focus ? hover(c.focus) : {})}>
+          <rect className="hit" width={c.w} height={HEAD} rx={10} />
+          {state && <circle className={`map-health ${state}`} cx={14} cy={HEAD / 2 + 1} r={4} />}
+          <text className="title" x={state ? 26 : 12} y={HEAD / 2 + 5}>
+            {fit(c.title, c.w - (state ? 38 : 24) - (c.count ? 30 : 0) - (c.badge ? measure(c.badge) * 0.9 + 10 : 0))}
+          </text>
+          {c.badge && (
+            <text className="count" x={c.w - 12} y={HEAD / 2 + 5} textAnchor="end">
+              {c.badge}
+            </text>
+          )}
+          {c.count !== undefined && (
+            <text className="count" x={c.w - 12} y={HEAD / 2 + 5} textAnchor="end">
+              {c.count}
+            </text>
+          )}
+          <line x1={10} x2={c.w - 10} y1={HEAD - 0.5} y2={HEAD - 0.5} />
+        </g>
+        {c.entries.map((e, i) => {
+          const detail = e.detail ? fit(e.detail, Math.max(40, c.w * 0.45)) : undefined;
+          const room = c.w - 24 - (detail ? measure(detail) * 0.875 + 14 : 0);
+          return (
+            <g
+              key={e.key}
+              className={`map-entry${e.opens ? ' opens' : ''}${e.missing ? ' missing' : ''}${e.faint ? ' faint' : ''}${e.own ? ' own' : ''}${entryLit(e, c) ? '' : ' dim'}${focus === e.focus ? ' on' : ''}`}
+              transform={`translate(0 ${HEAD + i * LINE})`}
+              {...hover(e.focus)}
+              {...(e.opens
+                ? { role: 'button', tabIndex: 0, onClick: () => select(e.opens), onKeyDown: press(e.opens) }
+                : {})}
+            >
+              <rect className="hit" x={4} y={2} width={c.w - 8} height={LINE - 2} rx={6} />
+              <text className="name" x={12} y={LINE / 2 + 5}>
+                {fit(e.text, room)}
+              </text>
+              {detail && (
+                <text className="detail" x={c.w - 12} y={LINE / 2 + 5} textAnchor="end">
+                  {detail}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </g>
+    );
   };
   return (
     <section className="composition-map" aria-label={t('mapTitle')}>
@@ -439,114 +814,81 @@ export function CompositionMap({
           </radialGradient>
         </defs>
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
-          {shelves.map(({ shelf, start }, s) => (
-            <g key={shelf.group} className="map-shelf">
-              <text x={start - (s === 0 ? overhang : 0) + 4} y={SHELF_Y - 34 - tier}>
-                {shelf.group}
-              </text>
-            </g>
-          ))}
-          {map.body.alternatives.map((alternative, i) => {
-            const at = topAt(i + (upstream ? 1 : 0));
-            const key = `route:${alternative.route}`;
+          {lowerShelves.map((shelf, s) => {
+            const tray = shelfBand.boxes[s]!;
             return (
-              <g
-                key={key}
-                className={`map-route${alternative.missing ? ' missing' : ''}${lit(key) ? '' : ' dim'}`}
-                onMouseEnter={() => setFocus(key)}
-                onFocus={() => setFocus(key)}
-                onMouseLeave={() => setFocus(null)}
-                onBlur={() => setFocus(null)}
-              >
-                <path
-                  className="map-arm switch"
-                  d={tentacle(
-                    [BODY.x + (at[0] - BODY.x) * 0.3, bodyTop + 8],
-                    [at[0], at[1] + 21],
-                    2.4,
-                    1,
-                    (at[0] < BODY.x ? -1 : 1) * 8,
-                  )}
-                />
-                <g transform={`translate(${at[0] - topChip / 2} ${at[1] - 20})`}>
-                  <rect width={topChip} height={42} rx={8} />
-                  <text className="name" x={12} y={19}>
-                    {fit(alternative.route, topChip - 24)}
-                  </text>
-                  <text className="detail" x={12} y={34}>
-                    {fit(
-                      [alternative.model, alternative.instance && nameOf(alternative.instance)]
-                        .filter(Boolean)
-                        .join(' · ') || t('mapMissing'),
-                      topChip - 24,
-                    )}
-                  </text>
-                </g>
+              <g key={shelf.group} className="map-shelf" transform={`translate(${tray.x} ${tray.y})`}>
+                <rect width={tray.w} height={tray.h} rx={12} />
+                <text x={CHIP.pad + 2} y={15}>
+                  {shelf.group}
+                </text>
               </g>
             );
           })}
-          {upstream && (
-            <path
-              className={`map-arm primary${lit('stalk') ? '' : ' dim'}`}
-              d={tentacle(
-                [BODY.x, bodyTop + 6],
-                [topAt(0)[0], TOP_Y + 21],
-                armWidth(count(map.body.target)) * 1.6,
-                Math.max(1, armWidth(count(map.body.target)) * 0.5),
-                -12,
-              )}
-            />
-          )}
-          {map.arms.map((arm, i) => {
-            const at = armAt(i);
-            const width = arm.kind === 'agent' ? 1.5 : armWidth(count(arm.target));
-            const end = arm.instance ? placed.get(arm.instance) : undefined;
-            const bow = (at[0] < BODY.x ? -1 : 1) * Math.min(18, Math.abs(at[0] - BODY.x) / 14);
-            const tone = arm.missing ? ' missing' : '';
+          {/* Tentacles first, beneath every card. */}
+          {upstreamCards.map((c, i) => {
+            const box = up.boxes[i]!;
+            const end: Point = [centreOf(box), box.y + box.h];
+            const primary = !!map.body.instance && c.instance === map.body.instance;
+            const width = primary ? armWidth(count(map.body.target)) : 1.6;
             return (
-              <g
-                key={arm.key}
-                className={`map-limb${lit(arm.key) ? '' : ' dim'}`}
-                onMouseEnter={() => setFocus(arm.key)}
-                onFocus={() => setFocus(arm.key)}
-                onMouseLeave={() => setFocus(null)}
-                onBlur={() => setFocus(null)}
-              >
-                <path
-                  className={`map-arm${tone}`}
-                  d={tentacle(rootAt(i), [at[0], at[1] - 20], width * 1.6, Math.max(1, width * 0.5), bow)}
-                />
-                {end && (
-                  <path
-                    className={`map-arm reach${tone}`}
-                    d={tentacle([at[0], at[1] + 20], [end[0], end[1] - 20], Math.max(1, width * 0.5), 1, 0)}
-                  />
+              <path
+                key={c.key}
+                className={`map-arm ${primary ? 'primary' : 'switch'}${upLit(c) ? '' : ' dim'}${focus && upLit(c) ? ' on' : ''}`}
+                d={routed(
+                  rootAt(upLanes[i] ?? end[0], bodyTop + 6, upReach),
+                  box,
+                  up,
+                  upLanes[i],
+                  width * 1.6,
+                  Math.max(1, width * 0.5),
                 )}
-                <g
-                  className={`map-node${arm.opens ? ' opens' : ''}${tone}`}
-                  transform={`translate(${at[0] - armBox / 2} ${at[1] - 20})`}
-                  {...(arm.opens
-                    ? { role: 'button', tabIndex: 0, onClick: () => select(arm.opens), onKeyDown: press(arm.opens) }
-                    : {})}
-                >
-                  <rect width={armBox} height={40} rx={10} />
-                  <text className="kind" x={8} y={15}>
-                    {fit(t(kindKeys[arm.kind]), armBox - 16)}
-                  </text>
-                  <text className="name" x={8} y={31}>
-                    {fit(armLabel(arm), armBox - 16)}
-                  </text>
-                </g>
-              </g>
+              />
             );
           })}
+          {armCards.map(({ card: c, arms }, i) => {
+            const box = parts.boxes[i]!;
+            const end: Point = [centreOf(box), box.y];
+            const width = armWidth(arms.reduce((sum, a) => sum + (a.kind === 'agent' ? 0 : count(a.target)), 0));
+            const lit = arms.some(armLit);
+            const on = !!focus && (focusedKind === arms[0]!.kind || arms.some((a) => a.key === focus));
+            return (
+              <path
+                key={c.key}
+                className={`map-arm${arms.every((a) => a.missing) ? ' missing' : ''}${lit ? '' : ' dim'}${on ? ' on' : ''}`}
+                d={routed(
+                  rootAt(armLanes[i] ?? end[0], bodyBottom - 6, armReach),
+                  box,
+                  parts,
+                  armLanes[i],
+                  width * 1.6,
+                  Math.max(1, width * 0.5),
+                )}
+              />
+            );
+          })}
+          {reaches.map(({ arm, from }) => {
+            const chip = chips.get(arm.instance!)!;
+            const to: Point = [centreOf(chip) + (landing.get(arm.key) ?? 0), chip.y];
+            const lit = armLit(arm) && (!focus || focus !== 'body');
+            return (
+              <path
+                key={`reach:${arm.key}`}
+                className={`map-arm reach${arm.missing ? ' missing' : ''}${lit ? '' : ' dim'}${focus && lit ? ' on' : ''}`}
+                d={tentacle(from, to, 1.6, 1, 0)}
+              />
+            );
+          })}
+          {upstreamCards.map((c, i) =>
+            card(c, up.boxes[i]!, upLit(c), `routes${c.instance === map.body.instance ? ' own' : ''}`),
+          )}
+          {armCards.map(({ card: c, arms }, i) => card(c, parts.boxes[i]!, arms.some(armLit), 'parts'))}
           <g
-            className={`map-body${map.body.missing ? ' missing' : ''}${lit('body') ? '' : ' dim'}`}
+            className={`map-body${map.body.missing ? ' missing' : ''}${bodyLit ? '' : ' dim'}`}
             transform={`translate(${BODY.x - BODY.width / 2} ${bodyTop})`}
-            onMouseEnter={() => setFocus('body')}
-            onFocus={() => setFocus('body')}
             onMouseLeave={() => setFocus(null)}
             onBlur={() => setFocus(null)}
+            {...hover('body')}
             {...(map.body.binding
               ? {
                   role: 'button',
@@ -572,28 +914,25 @@ export function CompositionMap({
               )}
             </text>
           </g>
-          {[
-            ...lower.map((node) => ({ node, at: placed.get(node.id)!, width: chip, key: node.id })),
-            ...(upstream ? [{ node: upstream, at: topAt(0), width: topChip, key: 'Upstream' }] : []),
-          ].map(({ node, at: [x, y], width: chip, key }) => {
+          {lower.map((node) => {
+            const { x, y, w } = chips.get(node.id)!;
             const state = health[node.id] ?? 'untested';
             return (
               <g
-                key={key}
-                className={`map-instance${lit(`instance:${node.id}`) ? '' : ' dim'}`}
-                transform={`translate(${x - chip / 2} ${y - 20})`}
-                onMouseEnter={() => setFocus(`instance:${node.id}`)}
-                onFocus={() => setFocus(`instance:${node.id}`)}
+                key={node.id}
+                className={`map-instance${instanceLit(node.id) ? '' : ' dim'}`}
+                transform={`translate(${x} ${y})`}
                 onMouseLeave={() => setFocus(null)}
                 onBlur={() => setFocus(null)}
+                {...hover(`instance:${node.id}`)}
               >
-                <rect width={chip} height={42} rx={8} />
+                <rect width={w} height={CHIP.height} rx={8} />
                 <circle className={`map-health ${state}`} cx={14} cy={15} r={4} />
                 <text className="name" x={26} y={19}>
-                  {fit(node.name, chip - 34)}
+                  {fit(node.name, w - 34)}
                 </text>
                 <text className="detail" x={12} y={34}>
-                  {fit(driverName(node.driver), chip - 20)}
+                  {fit(driverName(node.driver), w - 20)}
                 </text>
               </g>
             );

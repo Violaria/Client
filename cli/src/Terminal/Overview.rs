@@ -69,6 +69,61 @@ pub(super) fn Draw(Frame: &mut Frame, App: &mut App, Area: Rect, Focused: bool) 
     Frame.render_widget(Paragraph::new(Lines), Area);
 }
 
+fn Usage(App: &App, Text: &mut Text) {
+    let Locale = &App.Locale;
+    let Readings = &App.Readings;
+    match &Readings.Today {
+        Some(Ok(Today)) => {
+            Text.Heading(Locale.T(M::OverviewUsage));
+            let mut Row = vec![
+                Plain("  "),
+                Plain(Locale.T(M::OverviewToday {
+                    Calls: &Today.Calls.to_string(),
+                    Input: &Tokens(Today.InputTokens),
+                    Output: &Tokens(Today.OutputTokens),
+                })),
+            ];
+            for (Currency, Amount) in &Today.Costs {
+                Row.push(Span(
+                    format!(" · {}", Money(*Amount, Currency)),
+                    Role::Accent,
+                ));
+            }
+            Text.Row(Row);
+        }
+        Some(Failed) => {
+            Text.Heading(Locale.T(M::OverviewUsage));
+            Text.Rows(Fault(App, Failed));
+        }
+        None => {}
+    }
+    match &Readings.Budgets {
+        Some(Ok(Budgets)) if !Budgets.is_empty() => {
+            Text.Heading(Locale.T(M::OverviewBudgets));
+            for Budget in Budgets {
+                let Low = Budget.Remaining < Budget.Amount * 0.1;
+                Text.Row(vec![
+                    Plain("  "),
+                    Span(
+                        Locale.T(M::OverviewBudget {
+                            Name: &format!("{}/{}", Budget.Group, Budget.Limit),
+                            Used: &Money(Budget.Used, &Budget.Currency),
+                            Limit: &Money(Budget.Amount, &Budget.Currency),
+                            Remaining: &Money(Budget.Remaining, &Budget.Currency),
+                        }),
+                        if Low { Role::Warn } else { Role::Plain },
+                    ),
+                ]);
+            }
+        }
+        Some(Ok(_)) | None => {}
+        Some(Failed) => {
+            Text.Heading(Locale.T(M::OverviewBudgets));
+            Text.Rows(Fault(App, Failed));
+        }
+    }
+}
+
 fn Overview(App: &App, Width: usize) -> Text {
     let Locale = &App.Locale;
     let Readings = &App.Readings;
@@ -142,56 +197,7 @@ fn Overview(App: &App, Width: usize) -> Text {
         }
         None => {}
     }
-    match &Readings.Today {
-        Some(Ok(Today)) => {
-            Text.Heading(Locale.T(M::OverviewUsage));
-            let mut Row = vec![
-                Plain("  "),
-                Plain(Locale.T(M::OverviewToday {
-                    Calls: &Today.Calls.to_string(),
-                    Input: &Tokens(Today.InputTokens),
-                    Output: &Tokens(Today.OutputTokens),
-                })),
-            ];
-            for (Currency, Amount) in &Today.Costs {
-                Row.push(Span(
-                    format!(" · {}", Money(*Amount, Currency)),
-                    Role::Accent,
-                ));
-            }
-            Text.Row(Row);
-        }
-        Some(Failed) => {
-            Text.Heading(Locale.T(M::OverviewUsage));
-            Text.Rows(Fault(App, Failed));
-        }
-        None => {}
-    }
-    match &Readings.Budgets {
-        Some(Ok(Budgets)) if !Budgets.is_empty() => {
-            Text.Heading(Locale.T(M::OverviewBudgets));
-            for Budget in Budgets {
-                let Low = Budget.Remaining < Budget.Amount * 0.1;
-                Text.Row(vec![
-                    Plain("  "),
-                    Span(
-                        Locale.T(M::OverviewBudget {
-                            Name: &format!("{}/{}", Budget.Group, Budget.Limit),
-                            Used: &Money(Budget.Used, &Budget.Currency),
-                            Limit: &Money(Budget.Amount, &Budget.Currency),
-                            Remaining: &Money(Budget.Remaining, &Budget.Currency),
-                        }),
-                        if Low { Role::Warn } else { Role::Plain },
-                    ),
-                ]);
-            }
-        }
-        Some(Ok(_)) | None => {}
-        Some(Failed) => {
-            Text.Heading(Locale.T(M::OverviewBudgets));
-            Text.Rows(Fault(App, Failed));
-        }
-    }
+    Usage(App, &mut Text);
     // The devices in the sidebar's order, the server first.
     let Places = App.Places();
     let mut Devices: Vec<(Option<&String>, bool, u64)> = Vec::new();

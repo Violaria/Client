@@ -1031,7 +1031,6 @@ reviewMissing = Vanwa
 reviewBefore = Yesta á tyasta ID mí túrë vanta tammaron.
 reviewManual = Á tyasta i sí ilqua. Á mapa i túrë ar immo á lelya.
 phoneKey = Latyávë
-phoneScreenshot = Cenandilë
 phoneInput = Mittengwi
 recipeDevicesEach = Ilya tamma
 recipeDevicesListed = Er sinë tammar
@@ -1085,6 +1084,7 @@ gatewayFieldLimits = Lanyar
 gatewayFieldLimit = Lanya
 gatewayFieldPeriodSeconds = Lúmecorma (s)
 gatewayFieldPeriodAnchorUnixMs = Yesta lúmecormo (Unix ms)
+recipePhoneLocator = Phone locator vision binding alias
 gatewayFieldTimeZone = Lúmenórë
 gatewayFieldScope = Nórë
 gatewayFieldConsumer = Yútar
@@ -1895,33 +1895,15 @@ stageElement = Essë emmava
 stageElementName = { $Element ->
     [Tree] Alda
     [Owl] Húmë
-    [Rabbit] Lopo
-    [Stargazer] Elentirmo
-    [Wizard] Istar
     [Cloud] Fanya
     [Island] Lútala tol
     [Ufo] UFO
-    [Dragon] Lócë
     [Rainbow] Ilweran
     [ChristmasTree] Alda Hristomerendo
-    [Santa] Atar Hristomerendo ar losseroccor
     [PumpkinLantern] Calma yávëo
-    [BlackCat] Morimíro
-    [Bats] Quingatelcor
-    [Ghost] Fairë
-    [Skeleton] Axohosta
-    [Vampire] Sercasúcamo
-    [Witch] Curuni salquenen
     [Lighthouse] Mindon cala
-    [Windmill] Súremallë
     [Whale] Menelhalatir
     [HotAirBalloon] Lútala úrëvessa
-    [MeteorShower] Elenrossë
-    [Cat] Míro
-    [Dog] Huo
-    [Fireworks] Calmar Vinya Loava
-    [EasterRabbit] Lopo Erukyermëo
-    [Clown] Tyaliëmo
    *[other] { $Element }
     }
 columnStageElement = Emma
@@ -1953,7 +1935,6 @@ columnStageChance = Indo cilmiëo (aurë / undómë / lómë)
 stageChance = { $Day }% / { $Twilight }% / { $Night }%
 columnStageGroup = Homar
 stageGroup = { $Group ->
-    [Performer] Tyaliëmo
     [Wonder] Meneltaurë
    *[Single] Erya
     }
@@ -1975,7 +1956,6 @@ stageFestivalName = { $Festival ->
     [AprilFools] Ré Tyaliëo
    *[None] Mun
     }
-stageWitchChance = Indo cilmiëo i curuniva { $Halloween }% Halloween ar { $Walpurgis }% i lómissë Walpurgis.
 stageCasting = I meneltal cilë emmar ilya { $Minutes } lúmellon. I cilmier tulir nó lusta lúmë ar i lanya natiéva.
 stageUsage = Á yuhta armillary stage show [NAME] an cenë i emmar. Á yuhta armillary stage configure an tyasta hya vista i tulmar.
 stageEnabled = Emma “{ $Element }” cuina.

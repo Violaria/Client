@@ -1031,7 +1031,6 @@ reviewMissing = Λείπει
 reviewBefore = Ελέγξτε πρώτα το ID στον Έλεγχο Κινητών Συσκευών.
 reviewManual = Ελέγξτε το τρέχον σύνολο. Αναλάβετε χειροκίνητα για να συνεχίσετε.
 phoneKey = Κλειδί
-phoneScreenshot = Στιγμιότυπο οθόνης
 phoneInput = Εισαγωγή
 recipeDevicesEach = Κάθε συσκευή
 recipeDevicesListed = Μόνο αυτές οι συσκευές
@@ -1085,6 +1084,7 @@ gatewayFieldLimits = Όρια
 gatewayFieldLimit = Όριο
 gatewayFieldPeriodSeconds = Περίοδος (δευτ.)
 gatewayFieldPeriodAnchorUnixMs = Άγκυρα περιόδου (Unix ms)
+recipePhoneLocator = Ψευδώνυμο όρασης για εντοπισμό στην οθόνη
 gatewayFieldTimeZone = Ζώνη ώρας
 gatewayFieldScope = Πεδίο εφαρμογής
 gatewayFieldConsumer = Καταναλωτής
@@ -1895,33 +1895,15 @@ stageElement = Όνομα του σχήματος
 stageElementName = { $Element ->
     [Tree] Δέντρο
     [Owl] Κουκουβάγια
-    [Rabbit] Λαγό
-    [Stargazer] Αστροπαρατηρητής
-    [Wizard] Μάγος
     [Cloud] Σύννεφο
     [Island] Πλωτό νησί
     [Ufo] UFO
-    [Dragon] Δράκος
     [Rainbow] Ιριδα
     [ChristmasTree] Χριστουγεννιάτικο δέντρο
-    [Santa] Άγιος Βασίλης και τάρανδοι
     [PumpkinLantern] Λαμπάδι κολοκύθας
-    [BlackCat] Μαύρη γάτα
-    [Bats] Νυχτερίδες
-    [Ghost] Φάντασμα
-    [Skeleton] Σκελετός
-    [Vampire] Βαμπίρ
-    [Witch] Μαγισσάρα
     [Lighthouse] Φάρος
-    [Windmill] Ανεμόμυλος
     [Whale] Ουράνος Κήτος
     [HotAirBalloon] Αερόστατο
-    [MeteorShower] Βροχή μετεώρων
-    [Cat] Γάτα
-    [Dog] Σκύλος
-    [Fireworks] Πυροτεχνήματα Πρωτοχρονιάς
-    [EasterRabbit] Πασχαλινός Λαγός
-    [Clown] Κλόουν
    *[other] { $Element }
     }
 columnStageElement = Σχήμα
@@ -1953,7 +1935,6 @@ columnStageChance = Πιθανότητα υποψηφιότητας (Ημέρα 
 stageChance = { $Day }% / { $Twilight }% / { $Night }%
 columnStageGroup = Ομάδα
 stageGroup = { $Group ->
-    [Performer] Ερμηνευτής
     [Wonder] Θαύμα του ουρανού
    *[Single] Μόνος
     }
@@ -1975,15 +1956,14 @@ stageFestivalName = { $Festival ->
     [AprilFools] Πρωταπριλιά
    *[None] Κανένα
     }
-stageWitchChance = Η πιθανότητα να εμφανιστεί η μάγισσα με τη σκούπα είναι { $Halloween }% την Αποκριά και { $Walpurgis }% τη Νύχτα της Βαλπούργης.
 stageCasting = Η Σκηνή επιλέγει τους ηθοποιούς της κάθε { $Minutes } λεπτά. Οι πιθανότητες υποψηφιοτήτων ισχύουν πριν από την κλήρωση κενών και το όριο αντικειμένων.
 stageUsage = Χρησιμοποιήστε το armillary stage show [NAME] για προβολή των σχημάτων. Χρησιμοποιήστε το armillary stage configure για επιθεώρηση ή αλλαγή των ρυθμίσεών του.
 stageEnabled = Η μορφή "{ $Element }" ενεργοποιήθηκε.
 stageDisabled = Η μορφή "{ $Element }" απενεργοποιήθηκε.
 stageKeptByHost = Ο Host διατηρεί τις ρυθμίσεις της σκηνής, τώρα στην έκδοση { $Version }; ισχύουν για κάθε πελάτη αυτού του Host.
 stageKeptByClient = Το αρχείο ρυθμίσεων αυτού του πελάτη διατηρεί τις ρυθμίσεις της σκηνής.
-stageTitle = Ουράνια σκηνή
-stageSettingsHeading = Ρυθμίσεις Σκηνής
+stageTitle = Οθόνη αναμονής
+stageSettingsHeading = Ρυθμίσεις οθόνης
 stageFigures = Μορφές
 stagePending = Γίνεται ανάγνωση των ρυθμίσεων της σκηνής.
 stageVersion = Αυτές είναι οι ρυθμίσεις της έκδοσης { $Version }.

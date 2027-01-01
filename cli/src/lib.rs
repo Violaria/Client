@@ -209,6 +209,7 @@ const CodeText: &[(&str, FaultText)] = &[
         Message::RecipeEditorCatalogError
     }),
     ("Approval.Stale", |_| Message::TuiNoApproval),
+    ("Approval.ReviewPending", |_| Message::ApprovalReviewPending),
     ("Approval.PreviewMismatch", |_| {
         Message::ApprovalPreviewError
     }),

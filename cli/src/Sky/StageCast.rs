@@ -16,31 +16,15 @@ const RainbowSky: (usize, usize) = (64, 16);
 
 /// The groups of which one member at most is on the stage, each with the
 /// chance that none of it is.
-const Slots: [(&[Element], f64); 6] = [
-    (&PerformerElements, NoPerformerShare),
-    (&HalloweenPerformers, HalloweenPerformerNone),
-    (&Wonders, WonderNone),
-    (&HalloweenWonders, WonderNone),
-    (&Landmarks, LandmarkNone),
-    (&Companions, CompanionNone),
-];
+const Slots: [(&[Element], f64); 2] = [(&Wonders, WonderNone), (&Landmarks, LandmarkNone)];
 /// The lists of figures kept away for which the file states the chances, so
 /// that the page's own reckoning is tested against this one.
-const Samples: [&[Element]; 6] = [
+const Samples: [&[Element]; 5] = [
     &[],
-    &[Element::Dragon],
+    &[Element::Ufo],
     &[Element::Tree],
-    &[Element::Stargazer, Element::Wizard],
+    &[Element::Lighthouse, Element::Island],
     &[
-        Element::Stargazer,
-        Element::Lighthouse,
-        Element::Cat,
-        Element::Bats,
-        Element::Skeleton,
-        Element::Witch,
-    ],
-    &[
-        Element::Windmill,
         Element::Tree,
         Element::Ufo,
         Element::Island,
@@ -59,11 +43,6 @@ fn Seconds(Element: Element) -> Vec<f64> {
     match Element {
         _ if Count < 2 => vec![0.0; Count],
         Element::Owl => vec![TwitchEvery * 1.7 - TwitchSeconds, TwitchSeconds],
-        Element::Rabbit | Element::EasterRabbit => {
-            vec![TwitchEvery - TwitchSeconds, TwitchSeconds, HopSeconds]
-        }
-        Element::Fireworks => vec![FireworkRise, FireworkCycle - FireworkRise],
-        Element::Windmill => vec![WindmillBeat; Count],
         Element => match Element.Flight() {
             Some(Flight) => vec![Flight.Beat; Count],
             None => vec![ShapeSeconds; Count],
@@ -132,18 +111,9 @@ fn Sample(Away: &[Element]) -> Value {
         .into_iter()
         .map(|Element| (Element.Name().to_owned(), json!(Element.Chances(Away))))
         .collect();
-    let Witch = |Festival| {
-        let Time = Time {
-            Hours: Hours::Night,
-            Festivals: Festivals::Only(Festival),
-            ..Time::default()
-        };
-        Element::Witch.Chance(Time, Away)
-    };
     json!({
         "Without": Names(Away),
         "Chances": Chances,
-        "Witch": {"Halloween": Witch(Festival::Halloween), "Walpurgis": Witch(Festival::Walpurgis)},
     })
 }
 
@@ -173,13 +143,7 @@ fn Cast() -> Value {
         },
         "Line": LineColour,
         "Dimming": {"AirShare": AirShare, "NightShare": NightShare, "LightFrom": LightFrom},
-        "Witch": {
-            "Halloween": HalloweenWitchChance,
-            "Walpurgis": Element::Witch.Weight(Time {
-                Festivals: Festivals::Only(Festival::Walpurgis),
-                ..Time::default()
-            }),
-        },
+        "Retired": Element::Retired,
         "Tree": Element::Tree.Name(),
         "Tones": Tones,
         "Figures": Element::All.map(Figure),

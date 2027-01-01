@@ -63,6 +63,7 @@ impl Conversation {
         }
         let (Input, Skill) = SkillInput::Input(Input, Some(self.Snapshot()))?;
         Ok(SessionInputRequest {
+            TimeZone: ArmillaryClientCore::Submission::ClientTimeZone(),
             CompactionWindow: None,
             WhenOnline,
             Input,

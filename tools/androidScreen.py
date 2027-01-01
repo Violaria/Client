@@ -8,16 +8,18 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import struct
-from base64 import b64encode
+from base64 import b64encode, b64decode
 from urllib.parse import urlencode
 import subprocess
 import time
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 
-frame_interval = 0.1
+snapshot_interval = 0.1
+video_interval = 0.05
 max_parallel = 2
 
 
@@ -91,6 +93,104 @@ async def verified(args):
     return entry, transport
 
 
+class ViewerProof:
+    """Check a fresh nonce on the original transport after each viewer frame."""
+
+    def __init__(self, binding):
+        self.binding = binding
+        self.process = None
+        self.lock = asyncio.Lock()
+        self.closed = False
+        self.oneshot = False
+
+    def connected(self):
+        return not self.oneshot and not self.closed and self.process is not None and self.process.returncode is None
+
+    async def close(self):
+        self.closed = True
+        async with self.lock:
+            if self.process:
+                self.process.stdin.close()
+                if self.process.returncode is None:
+                    try:
+                        self.process.kill()
+                    except ProcessLookupError:
+                        pass
+                await self.process.wait()
+
+    async def check(self, args):
+        entry, transport = self.binding
+        async with self.lock:
+            if self.closed:
+                return False
+            if self.oneshot:
+                return self.binding == await verified(args)
+            first = self.process is None
+            if first:
+                self.process = await asyncio.create_subprocess_exec(
+                    'adb',
+                    '-t',
+                    transport,
+                    'shell',
+                    '-T',
+                    'while read n; do echo "$n $(settings get secure android_id)"; done',
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    limit=128,
+                )
+            nonce = secrets.token_hex(16).encode()
+            try:
+                async with asyncio.timeout(1):
+                    self.process.stdin.write(nonce + b'\n')
+                    await self.process.stdin.drain()
+                    reply = await self.process.stdout.readline()
+            except (BrokenPipeError, ConnectionResetError):
+                reply = b''
+            if not reply and first:
+                # Some ADB wrappers have no stdin. Only a full independent
+                # check can authorize such a read. Never reuse a lost channel.
+                self.oneshot = True
+                return self.binding == await verified(args)
+            if not re.fullmatch(nonce + rb' [0-9a-fA-F]{16}\n', reply):
+                return False
+            identity = reply.split()[1]
+            return (
+                self.connected()
+                and hashlib.sha256(identity).hexdigest() == entry['Identity']
+                and entry == await asyncio.to_thread(lookup, args.profile, args.registration)
+            )
+
+
+class Stability:
+    """Count only fresh samples of the permitted viewport. Bound gradual drift too."""
+
+    minimum = 0.300
+    limit = 3.0
+
+    def __init__(self):
+        self.previous = self.anchor = None
+        self.since = None
+
+    def update(self, now, data):
+        grid = b64decode(data['Sample'], validate=True)
+        if len(grid) != 48 * 96:
+            raise ValueError()
+        size = data['Width'], data['Height']
+
+        def quiet(old):
+            if not old or size != old[0]:
+                return False
+            delta = [abs(a - b) for a, b in zip(grid, old[1])]
+            return sum(delta) <= len(grid) * 2 and sum(d > 18 for d in delta) * 100 <= len(grid)
+
+        if not quiet(self.previous) or not quiet(self.anchor):
+            self.since = now
+            self.anchor = size, grid
+        self.previous = size, grid
+        return now - self.since >= self.minimum
+
+
 class VideoGap(ValueError):
     """The decoder stopped without a fresh frame."""
 
@@ -100,9 +200,10 @@ class Video:
 
     def __init__(self, args):
         self.args = args
-        self.worker = self.latest = self.binding = None
+        self.worker = self.latest = self.binding = self.proof = None
         self.changed = asyncio.Event()
         self.until = 0
+        self.viewer = asyncio.Lock()
         self.lock = asyncio.Lock()
 
     async def next(self, binding):
@@ -112,6 +213,7 @@ class Video:
             self.until = time.monotonic() + 5
             if not self.worker or self.worker.done():
                 self.binding = binding
+                self.proof = ViewerProof(binding)
                 self.worker = asyncio.create_task(self.run(binding))
         start = time.monotonic()
         async with asyncio.timeout(3):
@@ -138,6 +240,21 @@ class Video:
                     self.latest = time.monotonic(), frame
                     self.signal()
 
+    async def monitor(self, binding):
+        while True:
+            await asyncio.sleep(1)
+            if await verified(self.args) != binding:
+                return
+
+    async def pump(self, ws, pipe):
+        while time.monotonic() < self.until:
+            message = await asyncio.to_thread(ws.recv)
+            if not message:
+                return
+            if isinstance(message, bytes) and message.startswith(b'\0\0\0\1'):
+                pipe.write(message)
+                await asyncio.wait_for(pipe.drain(), 1)
+
     async def run(self, binding):
         import websocket
 
@@ -145,7 +262,8 @@ class Video:
         url = 'ws://127.0.0.1:%d/?' % self.args.video_port + urlencode(
             dict(action='proxy-adb', remote='tcp:8886', udid=target)
         )
-        ws = process = reader = None
+        ws = process = None
+        tasks = []
         try:
             ws = await asyncio.to_thread(
                 websocket.create_connection, url, timeout=2, http_no_proxy=['127.0.0.1'], redirect_limit=0
@@ -154,7 +272,7 @@ class Video:
             # scrcpy video parameters only. Input travels through the attested bridge.
             await asyncio.to_thread(
                 ws.send_binary,
-                struct.pack('>Biibhhhhhhbbiii', 101, 3500000, 15, 1, 720, 1600, 0, 0, 0, 0, 0, -1, 0, 0, 0),
+                struct.pack('>Biibhhhhhhbbiii', 101, 3500000, 30, 1, 720, 1600, 0, 0, 0, 0, 0, -1, 0, 0, 0),
             )
             process = await asyncio.create_subprocess_exec(
                 'ffmpeg',
@@ -191,45 +309,89 @@ class Video:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
             )
-            reader = asyncio.create_task(self.decode(process.stdout))
-            check = time.monotonic()
-            while time.monotonic() < self.until and not reader.done():
-                message = await asyncio.to_thread(ws.recv)
-                if not message:
-                    break
-                if time.monotonic() >= check:
-                    if await verified(self.args) != binding:
-                        break
-                    check = time.monotonic() + 1
-                if isinstance(message, bytes) and message.startswith(b'\0\0\0\1'):
-                    process.stdin.write(message)
-                    await asyncio.wait_for(process.stdin.drain(), 1)
+            if await verified(self.args) != binding:
+                return
+            tasks = [
+                asyncio.create_task(self.decode(process.stdout)),
+                asyncio.create_task(self.pump(ws, process.stdin)),
+                asyncio.create_task(self.monitor(binding)),
+            ]
+            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         except (OSError, ValueError, KeyError, TypeError, websocket.WebSocketException):
             pass
         finally:
-            self.latest = None
-            self.binding = None
+            proof, self.proof = self.proof, None
+            self.latest = self.binding = None
             self.signal()
+            for task in tasks:
+                task.cancel()
             if ws:
                 ws.shutdown()
             if process:
                 process.stdin.close()
                 if process.returncode is None:
-                    process.kill()
-                await asyncio.gather(reader, process.wait(), return_exceptions=True)
+                    try:
+                        process.kill()
+                    except ProcessLookupError:
+                        pass
+            await asyncio.gather(*tasks, return_exceptions=True)
+            if process:
+                await process.communicate()
+            await proof.close()
 
     async def frame(self):
-        binding = await verified(self.args)
+        proof = self.proof
+        if proof and proof.connected():
+            binding = proof.binding
+            if binding[0] != await asyncio.to_thread(lookup, self.args.profile, self.args.registration):
+                return None
+        else:
+            binding = await verified(self.args)
         # A static display may stop emitting H.264. Leave time for a
         # verified one-shot read inside the Host's three-second budget.
         try:
-            result = await asyncio.wait_for(self.next(binding), 0.85)
+            async with asyncio.timeout(0.85):
+                # Distinct pending reads must see distinct decoder ticks.
+                async with self.viewer:
+                    result = await self.next(binding)
         except (TimeoutError, VideoGap):
             if binding != await verified(self.args):
                 return None
             result = await capture(self.args.profile, self.args.registration)
-        if binding == await verified(self.args):
-            return result
+            if binding == await verified(self.args):
+                return result
+            return None
+        proof = self.proof
+        if not proof or proof.binding != binding:
+            return None
+        try:
+            if await proof.check(self.args) and proof is self.proof:
+                return result
+        except (OSError, ValueError, TimeoutError):
+            pass
+        if proof is self.proof:
+            self.worker.cancel()
+
+    async def settled(self, binding, area):
+        initial = time.monotonic()
+        window = Stability()
+        result = None
+        stable = False
+        try:
+            async with asyncio.timeout(window.limit):
+                while True:
+                    frame = await self.next(binding)
+                    observed = time.monotonic()
+                    current = json.loads(await asyncio.to_thread(crop, frame, area))
+                    stable = window.update(observed, current)
+                    result = current
+                    if stable:
+                        break
+        except TimeoutError:
+            if result is None or self.binding != binding:
+                raise
+        result.update(Stable=stable, SettledMs=min(3000, round((time.monotonic() - initial) * 1000)))
+        return json.dumps(result).encode()
 
     async def subscribe(self, reader, writer):
         binding = await verified(self.args)
@@ -239,12 +401,58 @@ class Video:
                 frame = await self.next(binding)
                 writer.write(struct.pack('>I', len(frame)) + frame)
                 await asyncio.wait_for(writer.drain(), 1)
+        elif request['Mode'] == 'Calibration' and request['Transport'] == binding[1]:
+            async with asyncio.timeout(3):
+                while not reader.at_eof():
+                    frame = await self.next(binding)
+                    point = await asyncio.to_thread(marker, frame, request['Challenge'], request['Count'])
+                    if point is None:
+                        continue
+                    if binding == await verified(self.args):
+                        writer.write(json.dumps(point).encode())
+                        await writer.drain()
+                    return
         elif request['Mode'] == 'Frame' and request['Transport'] == binding[1]:
-            frame = await self.next(binding)
-            data = await asyncio.to_thread(crop, frame, request['Area'])
+            data = await self.settled(binding, request['Area'])
             if binding == await verified(self.args):
                 writer.write(data)
                 await asyncio.wait_for(writer.drain(), 1)
+
+
+def marker(frame, challenge, count):
+    """Decode only the transient blank surface, never export its pixels."""
+    if type(challenge) is not int or not 0 < challenge < 2**32 or type(count) is not int or not 0 <= count <= 5:
+        raise ValueError()
+    with Image.open(io.BytesIO(frame), formats=['JPEG']) as image:
+        w, h = image.size
+        if w * h > 4000000 or min(w, h) < 164 or image.mode != 'RGB':
+            raise ValueError()
+        code = challenge << 3 | count
+
+        def row(y):
+            for i in range(35):
+                r, g, b = image.getpixel(((2 * i + 7) * w // 82, y))
+                if b < 155 or (min(r, g) < 165 if code >> i & 1 else r > 90 or g > 135):
+                    return False
+            return True
+
+        if not row(h // 3) and not row(2 * h // 3):
+            return None
+        red, green, blue = image.split()
+        mask = ImageChops.subtract(red, ImageChops.lighter(green, blue)).point(lambda n: 255 if n >= 125 else 0)
+        box = mask.getbbox()
+        data = dict(Width=w, Height=h)
+        if not count:
+            return data if not box else None
+        if not box:
+            return None
+        x, y, r, b = box
+        diameter = min(w, h) / 19
+        if not all(0.7 * diameter <= d <= 1.3 * diameter for d in [r - x, b - y]):
+            return None
+        if mask.crop(box).histogram()[255] < diameter**2 * 0.45:
+            return None
+        return dict(data, X2=x + r, Y2=y + b)
 
 
 def crop(frame, area):
@@ -257,11 +465,26 @@ def crop(frame, area):
         region = image.crop(
             (image.width * x // 1000, image.height * y // 1000, image.width * r // 1000, image.height * b // 1000)
         )
+        # Keep the comparison grid local. Redact before encoding any model image.
+        sample = region.convert('L').resize((48, 96), Image.Resampling.BOX)
+        excluded = area.get('Excluded', [])
+        if not isinstance(excluded, list) or len(excluded) > 48:
+            raise ValueError()
+        for left, top, right, bottom in excluded:
+            if not (0 <= left < right <= 1000 and 0 <= top < bottom <= 1000):
+                raise ValueError()
+            x0, y0 = image.width * x // 1000, image.height * y // 1000
+            rect = (
+                image.width * left // 1000 - x0,
+                image.height * top // 1000 - y0,
+                (image.width * right + 999) // 1000 - x0,
+                (image.height * bottom + 999) // 1000 - y0,
+            )
+            region.paste(0, rect)
         output = io.BytesIO()
         region.save(output, 'JPEG', quality=85)
         if output.tell() > 512 * 1024:
             raise ValueError()
-        sample = region.convert('L').resize((48, 96), Image.Resampling.BOX)
         return json.dumps(
             dict(
                 Frame=b64encode(output.getvalue()).decode(),
@@ -284,6 +507,7 @@ async def serve(args):
     path = args.socket
     prepare(path)
     video = Video(args) if args.video_port else None
+    frame_interval = video_interval if video else snapshot_interval
     active = []
     clients = 0
     next_capture = 0
@@ -297,7 +521,7 @@ async def serve(args):
         now = time.monotonic()
         # Coalesce simultaneous viewers. A second request may start while
         # the previous PNG is in transit. Never prefetch without a reader.
-        if active and (len(active) >= max_parallel or now < next_capture - frame_interval / 2):
+        if active and (len(active) >= max_parallel or (not video and now < next_capture - frame_interval / 2)):
             return active[-1]
         start = max(now, next_capture)
         next_capture = start + frame_interval

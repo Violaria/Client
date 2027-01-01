@@ -12,7 +12,7 @@ use crate::{
     Present::{Depth, Dim, Plain, Role, Span, Table, Text},
     Sky::{
         Scene,
-        StageRendering::{self, Element, Festival, Festivals, Hours, Limits, Time},
+        StageRendering::{self, Element, Festival, Limits, Time},
     },
     Transport::{Failure, Result},
 };
@@ -50,16 +50,6 @@ fn FestivalNames(Locale: &Locale, Time: Time) -> String {
     }
 }
 
-fn WitchChance(Hours: Hours, Festival: Festival, Away: &[Element]) -> f64 {
-    Element::Witch.Chance(
-        Time {
-            Hours,
-            Festivals: Festivals::Only(Festival),
-            ..Time::default()
-        },
-        Away,
-    )
-}
 fn State(Enabled: bool) -> &'static str {
     if Enabled { "Enabled" } else { "Disabled" }
 }
@@ -217,22 +207,10 @@ fn List(Locale: &Locale, Settings: &Settings, Now: Time) -> Text {
     Text.Table(&Table, crate::Output::Columns());
     let Minutes = (StageRendering::SceneSeconds / 60.0).to_string();
     let Festivals = FestivalNames(Locale, Now);
-    let Halloween = format!(
-        "{:.0}",
-        100.0 * WitchChance(Hours::Night, Festival::Halloween, &Away)
-    );
-    let Walpurgis = format!(
-        "{:.0}",
-        100.0 * WitchChance(Hours::Night, Festival::Walpurgis, &Away)
-    );
     Text.Blank()
         .Line(Locale.T(M::StageNow {
             Hours: Now.Hours.Name(),
             Festival: &Festivals,
-        }))
-        .Line(Locale.T(M::StageWitchChance {
-            Halloween: &Halloween,
-            Walpurgis: &Walpurgis,
         }))
         .Line(Locale.T(M::StageCasting { Minutes: &Minutes }))
         .Line(LimitsText(Locale, Settings.StageLimits))
@@ -266,10 +244,6 @@ fn Listed(Settings: &Settings, Now: Time) -> serde_json::Value {
             "Hours": Now.Hours.Name(),
             "Festival": Now.Festivals.Iter().next().map(Festival::Name),
             "Festivals": Now.Festivals.Iter().map(Festival::Name).collect::<Vec<_>>(),
-        },
-        "WitchFestivalChance": {
-            "Halloween": WitchChance(Hours::Night, Festival::Halloween, &Away),
-            "Walpurgis": WitchChance(Hours::Night, Festival::Walpurgis, &Away),
         },
     })
 }
@@ -399,6 +373,7 @@ pub(super) async fn Execute(
 #[cfg(test)]
 mod Tests {
     use super::*;
+    use crate::Sky::StageRendering::{Festivals, Hours};
     #[test]
     fn TheStageOfTheHostIsSeenInPlaceOfTheSettingsFileAndANameOfAnotherClientStays() {
         let mut Settings = Settings {
@@ -412,12 +387,12 @@ mod Tests {
         assert_eq!(Own.StageLimits.EmptyPercent, 10);
         let Kept = StageSettings {
             Version: 4,
-            Without: vec!["Phoenix".into(), "Dragon".into()],
+            Without: vec!["Phoenix".into(), "Ufo".into()],
             MaxObjects: 1,
             EmptyPercent: 45,
         };
         let mut Shared = Seen(&Settings, Some(&Kept));
-        assert_eq!(Shared.StageElementsKeptAway(), [Element::Dragon]);
+        assert_eq!(Shared.StageElementsKeptAway(), [Element::Ufo]);
         assert_eq!(
             (
                 Shared.StageLimits.MaxObjects,
@@ -428,8 +403,8 @@ mod Tests {
         // The settings of the file are as they were.
         assert_eq!(Settings.StageWithout, ["Owl"]);
         With(&mut Shared, Element::Whale, false);
-        assert_eq!(Shared.StageWithout, ["Dragon", "Whale", "Phoenix"]);
-        With(&mut Shared, Element::Dragon, true);
+        assert_eq!(Shared.StageWithout, ["Ufo", "Whale", "Phoenix"]);
+        With(&mut Shared, Element::Ufo, true);
         assert_eq!(Shared.StageWithout, ["Whale", "Phoenix"]);
         let Zh = Locale::New("zh-Hans");
         assert!(Keeper(&Zh, Some(4)).contains("第 4 版"));
@@ -451,13 +426,13 @@ mod Tests {
             assert!(All.contains(Element.Name()), "{}", Element.Name());
         }
         for Shown in [
-            "魔法师",
+            "灯塔",
             "浮空岛",
-            "圣诞老人",
+            "圣诞树",
             "圣诞节（12 月 24 日至 25 日）",
-            "晨昏与夜晚",
-            // The stargazer's chances by day, in the twilight and by night.
-            "0%／25%／29%",
+            "夜晚",
+            // The lighthouse's chances by day, in the twilight and by night.
+            "26%／26%／26%",
             "100%／100%／100%",
             "观测地当前时段：夜晚；当日节日：圣诞节。",
             "地平线",

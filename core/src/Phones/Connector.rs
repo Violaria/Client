@@ -52,13 +52,23 @@ pub async fn Serve(Node: &str, Socket: &Path) -> Result<()> {
     }
     let Listener = UnixListener::bind(Socket).map_err(FileError)?;
     std::fs::set_permissions(Socket, std::fs::Permissions::from_mode(0o600)).map_err(FileError)?;
-    loop {
-        let (Stream, _) = Listener.accept().await.map_err(FileError)?;
-        if Stream.peer_cred().is_ok_and(|Peer| Peer.uid() == Uid) {
-            // End all live claims with the stream. A new stream gets new connection ids.
-            ServeStream(Stream, &State, Node).await?;
+    let Connections = async {
+        loop {
+            let (Stream, _) = Listener.accept().await.map_err(FileError)?;
+            if Stream.peer_cred().is_ok_and(|Peer| Peer.uid() == Uid) {
+                // End all live claims with the stream. A new stream gets new connection ids.
+                ServeStream(Stream, &State, Node).await?;
+            }
         }
+    };
+    #[cfg(target_os = "linux")]
+    tokio::select! {
+        biased;
+        Result=crate::Screens::Emergency::Monitor(&State)=>Result.map_err(FileError),
+        Result=Connections=>Result,
     }
+    #[cfg(not(target_os = "linux"))]
+    Connections.await
 }
 
 async fn Inventory(State: &Path, Node: &str, Tracker: &Connections) -> Result<Event> {

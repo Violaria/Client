@@ -1,5 +1,5 @@
 [workspace]
-members = ["cli", "core", "orchestration"]
+members = ["cli", "core", "orchestration", "hid"]
 exclude = ["vendor/armillaryProtocolRust", "vendor/armillaryKernel"]
 resolver = "3"
 [workspace.lints.rust]

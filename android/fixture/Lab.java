@@ -12,11 +12,11 @@ public final class Lab extends Activity {
 
     @Override public void onResume() {
         super.onResume();
-        Crop.Foreground = this;
+        FixtureState.Foreground = this;
     }
 
     @Override public void onPause() {
-        if (Crop.Foreground == this) Crop.Foreground = null;
+        if (FixtureState.Foreground == this) FixtureState.Foreground = null;
         super.onPause();
     }
     private TextView Status;

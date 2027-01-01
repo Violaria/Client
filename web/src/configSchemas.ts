@@ -856,6 +856,17 @@ export const configDefinitions: Record<string, unknown> = {
             "$ref": "#/$defs/ProjectFileRequest"
           }
         ]
+      },
+      "TimeZone": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "The IANA time zone this Recipe works in, such as America/New_York. The current-time tool uses it before the zone the person reports."
+      },
+      "PhoneLocator": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+        "description": "Optional alias in CapabilityBindings for locating a visible phone target when the control tree has no match."
       }
     },
     "required": [
@@ -1797,7 +1808,7 @@ export const configDefinitions: Record<string, unknown> = {
           "$ref": "#/$defs/PhoneAction"
         },
         "minItems": 1,
-        "maxItems": 11,
+        "maxItems": 10,
         "uniqueItems": true
       }
     },
@@ -1811,7 +1822,6 @@ export const configDefinitions: Record<string, unknown> = {
     "type": "string",
     "enum": [
       "Observe",
-      "Screenshot",
       "Launch",
       "Tap",
       "Swipe",
@@ -3520,6 +3530,17 @@ export const configDefinitions: Record<string, unknown> = {
       },
       "Display": {
         "$ref": "#/$defs/RecipeDisplay"
+      },
+      "TimeZone": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "The IANA time zone this Recipe works in, such as America/New_York. The current-time tool uses it before the zone the person reports."
+      },
+      "PhoneLocator": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+        "description": "Optional alias in CapabilityBindings for locating a visible phone target when the control tree has no match."
       }
     },
     "required": [

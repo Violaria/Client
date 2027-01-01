@@ -18,7 +18,7 @@ Each interface language adds its column to this table when its catalog is starte
 | Branch | Branch | 分支 | Ramus | Branche | Branch | Rama | Branch | Ramo | Ramo | Ветка | Κλάδος | 分支 | ブランチ | فرع | ענף | شاخه | शाखा | Olba |
 | Sandbox | Sandbox | 沙箱 | Harena clausa | Bac à sable | Sandbox | Entorno aislado | Ambiente isolado | Ambiente isolado | Ambiente isolato | Песочница | Απομονωμένο περιβάλλον | 沙箱 | サンドボックス | بيئة معزولة | סביבה מבודדת | محیط ایزوله | पृथक्कृतक्षेत्रम् | Varinórë |
 | Sky clock | Sky clock | 星空时钟 | Horologium caeleste | Horloge céleste | Sternenuhr | Reloj celeste | Relógio celeste | Relógio celeste | Orologio celeste | Звёздные часы | Αστρικό ρολόι | 星空時鐘 | 星空時計 | ساعة السماء | שעון השמיים | ساعت آسمان | नक्षत्रघटी | Elenlúmë |
-| Stage | Stage | 星空舞台 | Scaena caelestis | Scène céleste | Himmelsbühne | Escena celeste | Cenário celeste | Cenário celeste | Scena celeste | Небесная сцена | Ουράνια σκηνή | 星空舞台 | 星空ステージ | مشهد السماء | במת השמיים | صحنهٔ آسمان | आकाशमञ्चः | Meneltal |
+| Idle screen | Idle screen | 待机画面 | Imago otii | Écran de veille | Ruhebildschirm | Pantalla de reposo | Tela de espera | Ecrã de espera | Schermata di attesa | Экран ожидания | Οθόνη αναμονής | 待機畫面 | 待機画面 | شاشة الانتظار | מסך המתנה | صفحهٔ انتظار | विश्रामपटलम् | Meneltal |
 | Observing location | Observing location | 观测位置 | Locus observationis | Lieu d’observation | Beobachtungsort | Lugar de observación | Local de observação | Local de observação | Luogo di osservazione | Место наблюдения | Τόπος παρατήρησης | 觀測位置 | 観測地点 | موقع الرصد | אתר תצפית | محل رصد | निरीक्षणस्थानम् | Tirista |
 
 Latin is an authored interface language. Numeric selectors `[1]` / `[other]` are

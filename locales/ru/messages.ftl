@@ -1031,7 +1031,6 @@ reviewMissing = Отсутствует
 reviewBefore = Сначала проверьте ID в управлении мобильными устройствами.
 reviewManual = Проверьте текущую сумму. Передайте управление для продолжения лично.
 phoneKey = Ключ
-phoneScreenshot = Снимок экрана
 phoneInput = Ввод
 recipeDevicesEach = Каждое устройство
 recipeDevicesListed = Только эти устройства
@@ -1085,6 +1084,7 @@ gatewayFieldLimits = Лимиты
 gatewayFieldLimit = Лимит
 gatewayFieldPeriodSeconds = Период (с)
 gatewayFieldPeriodAnchorUnixMs = Якорь периода (Unix мс)
+recipePhoneLocator = Псевдоним модели поиска на экране телефона
 gatewayFieldTimeZone = Часовой пояс
 gatewayFieldScope = Область действия
 gatewayFieldConsumer = Потребитель
@@ -1895,33 +1895,15 @@ stageElement = Название фигуры
 stageElementName = { $Element ->
     [Tree] Дерево
     [Owl] Сова
-    [Rabbit] Кролик
-    [Stargazer] Наблюдатель звёзд
-    [Wizard] Волшебник
     [Cloud] Облако
     [Island] Летающий остров
     [Ufo] UFO
-    [Dragon] Дракон
     [Rainbow] Радуга
     [ChristmasTree] Рождественская ёлка
-    [Santa] Санта-Клаус и олени
     [PumpkinLantern] Тыквенный фонарь
-    [BlackCat] Чёрная кошка
-    [Bats] Летучие мыши
-    [Ghost] Призрак
-    [Skeleton] Скелет
-    [Vampire] Вампир
-    [Witch] Ведьма на метле
     [Lighthouse] Маяк
-    [Windmill] Ветряная мельница
     [Whale] Небесный кит
     [HotAirBalloon] Воздушный шар
-    [MeteorShower] Метеорный дождь
-    [Cat] Кошка
-    [Dog] Собака
-    [Fireworks] Новогодние фейерверки
-    [EasterRabbit] Пасхальный кролик
-    [Clown] Клоун
    *[other] { $Element }
     }
 columnStageElement = Фигура
@@ -1953,7 +1935,6 @@ columnStageChance = Вероятность появления (день / сум
 stageChance = { $Day }% / { $Twilight }% / { $Night }%
 columnStageGroup = Группа
 stageGroup = { $Group ->
-    [Performer] Исполнитель
     [Wonder] Чудо небес
    *[Single] Одиночно
     }
@@ -1975,15 +1956,14 @@ stageFestivalName = { $Festival ->
     [AprilFools] День смеха
    *[None] Нет
     }
-stageWitchChance = Шанс появления ведьмы на метле составляет { $Halloween }% в Хэллоуин и { $Walpurgis }% в ночь Валпургии.
 stageCasting = Кастинг сцены проводится каждые { $Minutes } минут. Вероятности кандидатов применяются до пустого розыгрыша и ограничения объектов.
 stageUsage = Используйте armillary stage show [NAME] для просмотра фигур. Используйте armillary stage configure для проверки или изменения настроек.
 stageEnabled = Фигура "{ $Element }" включена.
 stageDisabled = Фигура "{ $Element }" отключена.
 stageKeptByHost = Хост сохраняет настройки сцены, теперь версии { $Version }; они применяются к каждому клиенту этого хоста.
 stageKeptByClient = Файл настроек этого клиента сохраняет настройки сцены.
-stageTitle = Небесная сцена
-stageSettingsHeading = Настройки сцены
+stageTitle = Экран ожидания
+stageSettingsHeading = Настройки экрана
 stageFigures = Фигуры
 stagePending = Настройки сцены загружаются.
 stageVersion = Это настройки версии { $Version }.

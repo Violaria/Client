@@ -1,5 +1,5 @@
 import { randomId } from '../../id.ts';
-import { inputDraft, sameSkill } from './skills.ts';
+import { clientTimeZone, inputDraft, sameSkill } from './skills.ts';
 import type { SessionInput, SessionInputRequest } from '@armillary/protocol';
 import { ClientState } from '../../app/state.ts';
 import type { Exclusive, InputPending } from '../../app/state.ts';
@@ -38,6 +38,7 @@ export class InputSubmissions {
         throw new Failure('Submission.Pending', 'Retry the original queue request');
       if (!pending) {
         if (!body) throw new Failure('Submission.Empty', 'No queued submission');
+        body = { ...body, ...clientTimeZone() };
         validate('SessionInputRequest', body);
         pending = {
           SchemaVersion: 1,

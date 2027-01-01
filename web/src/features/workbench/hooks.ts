@@ -2,12 +2,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AttentionEvent, AttentionItem } from '@armillary/protocol';
 import { Api, supports } from '../../api.ts';
-import { route } from '../../routes.ts';
 import { Failure } from '../../protocol.ts';
 import { priority } from './priority.ts';
 import { after, remaining, restored, shown } from './tabs.ts';
 import { Notices, decide } from './notification.ts';
-import { ATTENTION_PAGE_BYTES, readAttention } from './attention.ts';
+import { ATTENTION_PAGE_BYTES, markOutcomesSeen, markSessionSeen, readAttention } from './attention.ts';
 
 type Report = (error: unknown) => void;
 /** The pause before the attention list is read again after its stream ended with a fault. */
@@ -102,7 +101,7 @@ export function useAttention(api: Api, enabled: boolean, viewing: string | null,
   const available = enabled && supports(api, 'AttentionView') && api.holds('Sessions:Read');
   const markSeen = useCallback(
     (session: string, cursor: string) => {
-      api.request(route('MarkSessionSeen', { SessionId: session }), { Cursor: cursor }).catch(report);
+      markSessionSeen(api, session, cursor).catch(report);
     },
     [api, report],
   );
@@ -167,15 +166,8 @@ export function useAttention(api: Api, enabled: boolean, viewing: string | null,
   }, [viewing, items, markSeen]);
   /** Marks the outcomes of every Session seen. */
   const seeAll = useCallback(() => {
-    const latest = new Map<string, bigint>();
-    for (const { Kind: kind, Subject: subject, SessionSequence: sessionSequence } of current.current) {
-      if ((kind !== 'Completed' && kind !== 'Failed') || !subject.SessionId || sessionSequence === undefined) continue;
-      const sequence = BigInt(sessionSequence);
-      const other = latest.get(subject.SessionId);
-      if (other === undefined || sequence > other) latest.set(subject.SessionId, sequence);
-    }
-    for (const [session, sequence] of latest) markSeen(session, String(sequence));
-  }, [markSeen]);
+    markOutcomesSeen(api, current.current, report);
+  }, [api, report]);
   const dismiss = useCallback(() => {
     notices.dismiss(Date.now());
     setTick((tick) => tick + 1);

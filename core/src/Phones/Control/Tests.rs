@@ -1,8 +1,9 @@
 use super::*;
 
-fn Request() -> PhoneDispatch {
+pub(super) fn Request() -> PhoneDispatch {
     PhoneDispatch {
         BindingRevision: None,
+        Screen: None,
         PhoneId: "one".into(),
         Registration: Uuid::new_v4().to_string(),
         ConnectionId: Uuid::new_v4().to_string(),
@@ -10,6 +11,7 @@ fn Request() -> PhoneDispatch {
         Package: Lab.into(),
         Action: PhoneAction::Observe,
         Operation: None,
+        Step: None,
         Phase: "Acquire".into(),
         Generation: None,
         DeadlineMs: chrono::Utc::now().timestamp_millis() as u64 + 10_000,
@@ -23,14 +25,14 @@ async fn TwoPhonesRunIndependentlyButHostsAndOwnersCannotShare() {
     let B = Paths(Home.path(), "b");
     let First = Slot::default();
     let Second = Slot::default();
-    let mut Owner = First.0.lock().await;
-    let mut Other = Second.0.lock().await;
+    let mut Owner = First.Lease.lock().await;
+    let mut Other = Second.Lease.lock().await;
     let mut Call = Request();
     let mut OtherApp = Request();
     OtherApp.Package = "org.example.other".into();
     OtherApp.Owner = "another".into();
     let Id = First.Apply(&mut Owner, &A, &Call).unwrap();
-    assert!(First.0.try_lock().is_err());
+    assert!(First.Lease.try_lock().is_err());
     assert_eq!(
         First.Apply(&mut Owner, &A, &Request()).unwrap_err().Code,
         "Phone.Busy"
@@ -95,7 +97,7 @@ async fn HandoffFencesOldCallsAndRequiresFreshObservation() {
     let Stream = Slot::default();
     let mut Call = Request();
     let Id = Stream
-        .Apply(&mut *Stream.0.lock().await, &Base, &Call)
+        .Apply(&mut *Stream.Lease.lock().await, &Base, &Call)
         .unwrap();
     Call.Generation = Some(Id);
     Call.Phase = "Execute".into();
@@ -103,15 +105,15 @@ async fn HandoffFencesOldCallsAndRequiresFreshObservation() {
     assert_eq!(Status(&Base), PhoneState::Human);
     assert!(
         Stream
-            .Apply(&mut *Stream.0.lock().await, &Base, &Call)
+            .Apply(&mut *Stream.Lease.lock().await, &Base, &Call)
             .is_err()
     );
     Change(&Base, Handoff::Takeover).await.unwrap();
-    assert!(Stream.0.lock().await.is_none());
+    assert!(Stream.Lease.lock().await.is_none());
     assert!(Claim(&Base, &Request()).is_err());
     Change(&Base, Handoff::Return).await.unwrap();
     assert_ne!(Old, Connection(&Base, "boot/3").unwrap());
-    let mut Held = Stream.0.lock().await;
+    let mut Held = Stream.Lease.lock().await;
     assert!(Stream.Apply(&mut Held, &Base, &Request()).unwrap() > Id);
     assert!(Held.as_ref().unwrap().Page.is_none());
     assert_eq!(
@@ -169,10 +171,6 @@ fn RejectStaleDeadlinesPagesAndUnobservedTargets() {
     Action.Package = "org.example.other".into();
     assert!(Pages::Target(&Action, &View()).is_err());
     Action.Package = Lab.into();
-    Action.Action = PhoneAction::Screenshot;
-    let Crop = CommandFor(&Action, Some(View())).unwrap();
-    assert_eq!(Crop["Action"], "Screenshot");
-    assert_eq!(Crop["Target"], 0);
     assert!(CommandFor(&Action, None).is_err());
     assert!(
         CommandFor(
@@ -256,4 +254,28 @@ fn ControlPointCannotBeRedirected() {
             .Code,
         "Phone.Stale"
     );
+}
+
+#[tokio::test]
+async fn StopIsBoundToOneActiveDispatchAndNeverReused() {
+    let Slot = Slot::default();
+    assert!(Slot.ActionVersion().is_none());
+    let Ready = Slot.RunAction(Box::pin(async { Input::Delivery::Verified }));
+    assert!(matches!(Ready.await, Input::Delivery::Verified));
+    assert!(Slot.ActionVersion().is_none());
+    let mut Previous = String::new();
+    for _ in 0..2 {
+        let Action = Slot.RunAction(Box::pin(std::future::pending()));
+        tokio::pin!(Action);
+        assert!(futures_util::poll!(&mut Action).is_pending());
+        let Version = Slot.ActionVersion().unwrap();
+        assert_ne!(Version, Previous);
+        assert_eq!(Slot.StopAction(&Previous).unwrap_err().Code, "Phone.Stale");
+        assert_eq!(Slot.ActionVersion().unwrap(), Version);
+        Slot.StopAction(&Version).unwrap();
+        assert!(matches!(Action.await, Input::Delivery::Unconfirmed));
+        assert!(Slot.ActionVersion().is_none());
+        assert!(Slot.StopAction(&Version).is_err());
+        Previous = Version;
+    }
 }

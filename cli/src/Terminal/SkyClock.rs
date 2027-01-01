@@ -2,11 +2,11 @@
 //! lobby and at the top of the pane of a Session without messages.
 use super::Controller::App;
 use crate::{
-    Canvas::Colour,
+    Canvas::{Colour, Dithered},
     Present::Depth,
     Sky::{
         Ephemeris::Moment,
-        Scene::{self, Picture},
+        Scene::{self, Sky},
         StageRendering::{self, Stage},
     },
 };
@@ -18,13 +18,13 @@ use ratatui::{
 };
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// The smallest area that shows a picture, and the largest picture.
+/// The smallest area that shows a picture, and the widest picture.
 const ColumnsLeast: u16 = 40;
 pub(super) const RowsLeast: u16 = 8;
 const ColumnsMost: u16 = 200;
-const SkyRowsMost: u16 = 30;
-/// Rows of sky for each column of width.
-const RowsByColumns: f64 = 0.15;
+/// Columns of width for each row of sky at the most: a cell is twice as
+/// high as it is wide, so the picture is at most as high as it is wide.
+const ColumnsByRow: u16 = 2;
 /// The line under the sky: the horizon.
 const LinesUnder: u16 = 1;
 /// Pictures kept at once: one for each pane size in sight.
@@ -33,11 +33,11 @@ const KeptMost: usize = 8;
 /// quarter of a degree in a minute, less than a dot.
 const CoarseStep: i64 = 60;
 
-/// The pictures of the current second, by the size they were drawn for.
+/// The skies of the current second, by the size they were drawn for.
 #[derive(Default)]
 pub struct Kept {
     Second: i64,
-    Pictures: Vec<((usize, usize), Picture)>,
+    Pictures: Vec<((usize, usize), Sky)>,
 }
 /// The system clock in seconds since the Unix epoch; a clock set before the
 /// epoch reads as negative.
@@ -79,16 +79,17 @@ fn LowLightTone(Glyph: char, Fore: Colour, Ground: Colour, Staged: bool) -> (Col
     )
 }
 
-/// Where the picture goes in an area: at its top, as wide as the area allows,
-/// as high as its width asks for. None when the area is too small.
+/// Where the picture goes in an area: at its top, as wide as the area allows
+/// and as high as it allows, up to a square. The sky shows where nothing is
+/// said yet, at the start and while the terminal waits, and takes the room
+/// it is given; a terminal that changes its size gets a picture of the new
+/// size at the next frame. None when the area is too small.
 fn Place(Area: Rect) -> Option<Rect> {
     if Area.width < ColumnsLeast || Area.height < RowsLeast {
         return None;
     }
     let Width = Area.width.min(ColumnsMost);
-    let Sky = ((f64::from(Width) * RowsByColumns).round() as u16)
-        .min(SkyRowsMost)
-        .min(Area.height - LinesUnder);
+    let Sky = (Width / ColumnsByRow).min(Area.height - LinesUnder);
     let Height = Sky + LinesUnder;
     Some(Rect {
         x: Area.x + (Area.width - Width) / 2,
@@ -97,38 +98,47 @@ fn Place(Area: Rect) -> Option<Rect> {
         height: Height,
     })
 }
-/// Paints the kept picture of the sky with its stars twinkling, and the
-/// stage of this moment in front of it.
+/// Paints the kept sky at this moment, with its stars twinkling and the
+/// motion of the night, and the stage of this moment in front of it.
 fn Paint(
     Buffer: &mut Buffer,
     Place: Rect,
-    Picture: &Picture,
+    Sky: &Sky,
     Moment: Moment,
     Depth: Depth,
     LowSun: bool,
     Stage: Option<&Stage>,
 ) {
     let Fine = Depth == Depth::Full;
-    let Rows = Picture.len();
+    let Picture = Sky.Cells(Moment);
     for (Row, Line) in Picture.iter().enumerate() {
         for (Column, Cell) in Line.iter().enumerate() {
             if let Some(Target) = Buffer.cell_mut((Place.x + Column as u16, Place.y + Row as u16)) {
-                let OriginalFore = Scene::Twinkle(Cell, Column, Row, Rows, Moment, Fine);
                 let (Glyph, Fore, Ground) = match Stage {
                     Some(Stage) => {
-                        Stage.Over(Column, Row, Cell.Glyph, OriginalFore, Cell.Ground, Fine)
+                        Stage.Over(Column, Row, Cell.Glyph, Cell.Fore, Cell.Ground, Fine)
                     }
-                    None => (Cell.Glyph, OriginalFore, Cell.Ground),
+                    None => (Cell.Glyph, Cell.Fore, Cell.Ground),
                 };
+                let Staged = (Glyph, Fore, Ground) != (Cell.Glyph, Cell.Fore, Cell.Ground);
                 let (Ink, Paper) = match Depth {
                     Depth::Full => {
                         let Rgb = |[R, G, B]: Colour| Color::Rgb(R, G, B);
                         (Rgb(Fore), Rgb(Ground))
                     }
-                    Depth::Indexed if LowSun => {
-                        let Untouched = (Cell.Glyph, OriginalFore, Cell.Ground);
-                        LowLightTone(Glyph, Fore, Ground, (Glyph, Fore, Ground) != Untouched)
+                    // The sky's pixels take their entries through the dither.
+                    Depth::Indexed if !Staged => {
+                        let Upper =
+                            |Colour| Color::Indexed(Dithered(Colour, Column, Row * 2, LowSun));
+                        let Lower =
+                            |Colour| Color::Indexed(Dithered(Colour, Column, Row * 2 + 1, LowSun));
+                        match Glyph {
+                            '▁' => (Color::Indexed(249), Lower(Ground)),
+                            ' ' => (Lower(Ground), Lower(Ground)),
+                            _ => (Upper(Fore), Lower(Ground)),
+                        }
                     }
+                    Depth::Indexed if LowSun => LowLightTone(Glyph, Fore, Ground, true),
                     Depth::Indexed => (
                         Color::Indexed(StageRendering::Entry(Fore)),
                         Color::Indexed(StageRendering::Entry(Ground)),
@@ -164,10 +174,10 @@ pub(super) fn Draw(Frame: &mut Frame, App: &mut App, Area: Rect) -> u16 {
         if App.Sky.Pictures.len() == KeptMost {
             App.Sky.Pictures.remove(0);
         }
-        let Picture = Scene::Picture(Size.0, Size.1, Second as f64, &App.Location, Fine);
-        App.Sky.Pictures.push((Size, Picture));
+        let Sky = Scene::Sky(Size.0, Size.1, Second as f64, &App.Location, Fine);
+        App.Sky.Pictures.push((Size, Sky));
     }
-    let (_, Picture) = App
+    let (_, Sky) = App
         .Sky
         .Pictures
         .iter()
@@ -189,7 +199,7 @@ pub(super) fn Draw(Frame: &mut Frame, App: &mut App, Area: Rect) -> u16 {
     Paint(
         Frame.buffer_mut(),
         Place,
-        Picture,
+        Sky,
         Moment,
         Depth,
         !Fine && Scene::LowSun(Scene::SunAltitude(Second as f64, &App.Location)),

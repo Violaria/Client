@@ -647,8 +647,11 @@ nav {
   grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
   gap: 2rem;
   padding: 2rem;
-  max-width: 1300px;
   margin: auto;
+}
+/* A configuration page is a workbench: it fills the window, and its map and lists use the width. */
+.desk:has(.configuration) {
+  max-width: none;
 }
 .configuration form {
   display: grid;
@@ -1376,6 +1379,44 @@ nav button {
 }
 .host-band-count[data-count] {
   color: var(--accent);
+}
+/* Outcomes of the Host's Sessions, counted by kind; a count lists its Sessions below. */
+.host-outcomes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+.host-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.host-outcome b {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.host-outcome[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.host-outcome .activity-mark {
+  margin: 0;
+}
+.host-outcome:is([data-kind='Failed'], [data-kind='Interrupted']) .activity-mark {
+  background: var(--bad);
+}
+.host-outcomes-seen {
+  margin-inline-start: auto;
+  font-size: 0.82rem;
 }
 .host-band-facts {
   grid-area: facts;
@@ -6853,10 +6894,68 @@ dialog.memory-dialog[open] {
 .map-health.unreachable {
   fill: var(--bad);
 }
-.map-shelf line {
+/* Cards: the upstream instances with their routes above the body, the kinds of part below it. */
+.map-card {
+  transition: opacity 0.18s ease;
+}
+.map-card rect.frame {
+  fill: var(--raised);
   stroke: var(--line-strong);
-  stroke-width: 2;
-  stroke-linecap: round;
+}
+.map-card.own rect.frame {
+  stroke: color-mix(in srgb, var(--accent) 55%, var(--line-strong));
+}
+.map-card rect.hit {
+  fill: transparent;
+}
+.map-card .head line {
+  stroke: var(--line);
+}
+.composition-map .map-card text.title {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.composition-map .map-card.routes text.title {
+  fill: var(--ink);
+  letter-spacing: 0;
+}
+.composition-map .map-card text.count {
+  fill: var(--faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.map-entry {
+  transition: opacity 0.18s ease;
+}
+.map-entry:hover rect.hit,
+.map-entry.on rect.hit {
+  fill: var(--hover);
+}
+.map-entry.opens {
+  cursor: pointer;
+}
+.map-entry.opens:focus-visible {
+  outline: none;
+}
+.map-entry.opens:focus-visible rect.hit {
+  stroke: var(--accent);
+}
+.composition-map .map-entry.own text.name {
+  fill: var(--accent);
+  font-weight: 600;
+}
+.composition-map .map-entry.missing text.name {
+  fill: var(--bad);
+}
+.composition-map .map-entry.faint text.name {
+  fill: var(--faint);
+}
+.map-shelf rect {
+  fill: color-mix(in srgb, var(--well) 70%, transparent);
+  stroke: var(--line);
+  stroke-dasharray: 3 3;
 }
 .composition-map .map-shelf text {
   fill: var(--muted);
@@ -7052,6 +7151,10 @@ dialog.memory-dialog[open] {
 }
 .map-route:hover .map-arm.switch {
   opacity: 0.9;
+}
+/* Tentacles are drawn beneath every chip, so the focused part lights its own. */
+.map-arm.on {
+  opacity: 0.95;
 }
 
 /* An instance's name heads its page, above its indicator tiles. */
@@ -7811,7 +7914,7 @@ dialog.artifact-full {
   background: var(--hover);
   color: var(--ink);
 }
-.chip > span {
+.chip > span:not(.recipe-avatar) {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -10364,6 +10467,12 @@ dialog.confirm-dialog::backdrop {
 .recipe-part > .config-group {
   margin: 0;
   gap: 1.5rem 1rem;
+}
+/* Forms and prompt rows pair a name with its settings, so they keep a width the eye can follow;
+   tile grids and the map take the whole page. */
+.recipe-part > .config-group,
+.recipe-part > .prompt-slots {
+  max-width: 72rem;
 }
 /* The part is the group: its fields stand on the panel itself. */
 .recipe-part > .config-group > .config-property > .config-group[data-depth='1'] {

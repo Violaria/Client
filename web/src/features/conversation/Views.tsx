@@ -5,6 +5,9 @@ import type { VoiceCut } from '../../protocol.ts';
 import { Artifacts, Attachments } from '../capabilities/Artifacts.tsx';
 import { ruleLabel, type RuleScope } from '../permissions/client.ts';
 import type { Message, ApprovalView, ContentBlock, ToolDefinition, ToolResult } from '@armillary/protocol';
+import { ReviewButton } from './ReviewButton.tsx';
+import { ScreenGuide } from './ScreenGuide.tsx';
+import { screenTiming } from './screenTiming.ts';
 import { toolLabel, toolSubject } from './tools.ts';
 import { Dialogue, personal } from './Dialogue.tsx';
 import { Markdown } from './Markdown.tsx';
@@ -85,12 +88,19 @@ function ToolEvent({
 }) {
   const name = call?.ToolCall?.Name ?? result?.Name ?? '';
   const subject = toolSubject(call?.ToolCall?.Arguments);
+  const timing = screenTiming(result, t);
   const state = result ? (result.IsError ? 'Failed' : 'Completed') : 'Running';
   const row = (
     <>
       <span className="tool-mark" aria-hidden="true" />
       <span className="event-label">{toolLabel(tools, name, t)}</span>
-      {subject && <code className="tool-subject">{subject}</code>}
+      {timing ? (
+        <code className="tool-subject" title={timing.hint} aria-label={timing.hint + ' ' + timing.label}>
+          {timing.label}
+        </code>
+      ) : (
+        subject && <code className="tool-subject">{subject}</code>
+      )}
       {automatic && <span className="tool-automatic">{t('approvalAutomatic')}</span>}
       <span className="tool-state">{stateText(t, state)}</span>
     </>
@@ -181,40 +191,42 @@ export function MessageView({
       )}
       {ordered.map((b, i) =>
         (inspect || calls) && (b.ToolCall || b.ToolResult) ? (
-          <ToolEvent
-            key={i}
-            call={b.ToolCall ? b : undefined}
-            result={outcome(b)}
-            tools={tools}
-            t={t}
-            automatic={!!b.ToolCall && !!automatic?.has(b.ToolCall.Id)}
-            inspect={
-              inspect &&
-              (() => {
-                const result = b.ToolCall && outcome(b);
-                inspect(result ? [b, { Kind: 'ToolResult', ToolResult: result } as ContentBlock] : [b]);
-              })
-            }
-          >
-            {outcome(b)?.Receipt ? (
-              <ToolReceiptView
-                receipt={outcome(b)!.Receipt!}
-                content={outcome(b)!.Content}
-                t={t}
-                api={api}
-                session={session}
-                report={report}
-              />
-            ) : passagesOf(outcome(b)?.Content) ? (
-              <Passages found={passagesOf(outcome(b)!.Content)!} t={t} />
-            ) : readOf(outcome(b)?.Content) ? (
-              <ReadLines read={readOf(outcome(b)!.Content)!} t={t} />
-            ) : mailOf(outcome(b)?.Content) ? (
-              <MailView result={mailOf(outcome(b)!.Content)!} t={t} />
-            ) : (
-              <pre>{JSON.stringify(outcome(b)?.Content ?? b.ToolCall?.Arguments, null, 2)}</pre>
-            )}
-          </ToolEvent>
+          <Fragment key={i}>
+            <ToolEvent
+              call={b.ToolCall ? b : undefined}
+              result={outcome(b)}
+              tools={tools}
+              t={t}
+              automatic={!!b.ToolCall && !!automatic?.has(b.ToolCall.Id)}
+              inspect={
+                inspect &&
+                (() => {
+                  const result = b.ToolCall && outcome(b);
+                  inspect(result ? [b, { Kind: 'ToolResult', ToolResult: result } as ContentBlock] : [b]);
+                })
+              }
+            >
+              {outcome(b)?.Receipt ? (
+                <ToolReceiptView
+                  receipt={outcome(b)!.Receipt!}
+                  content={outcome(b)!.Content}
+                  t={t}
+                  api={api}
+                  session={session}
+                  report={report}
+                />
+              ) : passagesOf(outcome(b)?.Content) ? (
+                <Passages found={passagesOf(outcome(b)!.Content)!} t={t} />
+              ) : readOf(outcome(b)?.Content) ? (
+                <ReadLines read={readOf(outcome(b)!.Content)!} t={t} />
+              ) : mailOf(outcome(b)?.Content) ? (
+                <MailView result={mailOf(outcome(b)!.Content)!} t={t} />
+              ) : (
+                <pre>{JSON.stringify(outcome(b)?.Content ?? b.ToolCall?.Arguments, null, 2)}</pre>
+              )}
+            </ToolEvent>
+            <ScreenGuide result={outcome(b)} api={api} session={session} report={report} t={t} />
+          </Fragment>
         ) : b.NativeTool ? (
           <NativeToolView key={i} activity={b.NativeTool} t={t} />
         ) : b.Kind === 'Reasoning' ? (
@@ -401,7 +413,8 @@ export function Approval({
   remember: boolean;
 }) {
   const [deciding, setDeciding] = useState(false);
-  const rules = remember ? approval.SuggestedRules : undefined;
+  const review = approval.Preview?.Kind === 'Phone' && approval.Preview.Phone.Action === 'SendMessage';
+  const rules = remember && !review ? approval.SuggestedRules : undefined;
   const settle = (decision: string, scope?: RuleScope) => {
     setDeciding(true);
     void decide(decision, scope).finally(() => setDeciding(false));
@@ -452,9 +465,18 @@ export function Approval({
         )}
       </div>
       <div className="actions">
-        <button className="primary" disabled={deciding} onClick={() => settle('Approve')}>
-          {t('allow')}
-        </button>
+        {review ? (
+          <ReviewButton
+            key={approval.Id + '/' + approval.Preview?.Digest}
+            disabled={deciding}
+            t={t}
+            approve={() => settle('Approve')}
+          />
+        ) : (
+          <button className="primary" disabled={deciding} onClick={() => settle('Approve')}>
+            {t('allow')}
+          </button>
+        )}
         <button disabled={deciding} onClick={() => settle('Deny')}>
           {t('deny')}
         </button>

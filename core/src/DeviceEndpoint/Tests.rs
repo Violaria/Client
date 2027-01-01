@@ -16,7 +16,7 @@ fn Vector() -> (
     let mut Keys = Vector["PublicKeys"].clone();
     Keys["HostId"] = Vector["Proof"]["Host"]["HostId"].clone();
     let Profile = DeviceEndpointProfile {
-        Address: DeviceEndpointAddress::Parse("192.168.10.100:8643").unwrap(),
+        Address: DeviceEndpointAddress::Parse("192.0.2.42:8643").unwrap(),
         Trust: serde_json::from_value(Keys).unwrap(),
     };
     let mut Binding = [0; 32];

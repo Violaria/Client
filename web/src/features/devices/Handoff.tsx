@@ -4,9 +4,11 @@ import type { PhoneReview } from '@armillary/protocol';
 import { phoneActions } from './phones.ts';
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
+import { toast } from '../../app/Toast.tsx';
 import { Icon } from '../../app/Menu.tsx';
 import { LiveScreen } from './LiveScreen.tsx';
 import { DialogHead } from './DialogParts.tsx';
+import { screenKeys } from './screenKeys.ts';
 import { requestControl } from './client.ts';
 
 const labels = {
@@ -19,6 +21,7 @@ const labels = {
 } as const;
 
 type Action = PhoneHandoffRequest['Operation'] | 'Resume';
+type Task = { signal: AbortController; background: boolean; done: Promise<void> };
 export type HandoffMenu = { open: (action: 'Pause' | 'Resume' | 'Inspect') => void };
 
 export function Handoff({
@@ -47,8 +50,9 @@ export function Handoff({
   const [loaded, setLoaded] = useState<string>();
   const [returning, setReturning] = useState(false);
   const [watching, setWatching] = useState(false);
+  const shortcut = useRef(screenKeys());
   const [busy, setBusy] = useState(false);
-  const pending = useRef<AbortController | null>(null);
+  const pending = useRef<Task | null>(null);
   const [uncertain, setUncertain] = useState(false);
   const view = result?.api === api ? result.view : undefined;
   const state = view?.State;
@@ -61,40 +65,56 @@ export function Handoff({
   // Returned acknowledges one operation. Read the new connection before
   // offering controls again. The original request must never be repeated.
   useEffect(() => {
-    if (state === 'Returned') void run('Inspect', true);
+    if (state === 'Returned') run('Inspect', true);
   }, [api, phone.PhoneId, state]);
   function open(action: Action) {
-    if (!control || pending.current) return;
+    if (!control || (pending.current && !pending.current.background)) return;
     if (!dialog.current?.open) dialog.current?.showModal();
-    void run(action);
+    run(action);
   }
   useImperativeHandle(ref, () => ({ open }));
+  function show() {
+    shortcut.current = screenKeys();
+    setWatching(true);
+    dialog.current?.showModal();
+  }
   function reset() {
+    shortcut.current = screenKeys();
     setWatching(false);
     setReturning(false);
     setLoaded(undefined);
-    pending.current?.abort();
+    pending.current?.signal.abort();
     pending.current = null;
     setBusy(false);
     setResult(undefined);
     setUncertain(false);
   }
-  useEffect(() => () => pending.current?.abort(), [api, phone.PhoneId]);
+  useEffect(() => () => pending.current?.signal.abort(), [api, phone.PhoneId]);
   useEffect(() => {
     if (!screen) {
       setLoaded(undefined);
       return;
     }
-    const timer = window.setInterval(() => void run('Inspect', true), 5000);
+    const timer = window.setInterval(() => run('Inspect', true), 5000);
     return () => window.clearInterval(timer);
   }, [api, screen, phone.PhoneId]);
-  async function run(action: Action, background = false) {
-    if (pending.current || !control) return;
-    const task = new AbortController();
+  // An operator's click replaces a background inspection. Its request still
+  // has to finish first, so that an older state cannot be recorded afterwards.
+  function run(action: Action, background = false) {
+    const earlier = pending.current;
+    if (!control || (earlier && (background || !earlier.background))) return;
+    const task: Task = { signal: new AbortController(), background, done: Promise.resolve() };
     pending.current = task;
+    earlier?.signal.abort();
+    if (!background) setBusy(true);
+    task.done = perform(task, action, earlier?.done);
+  }
+  async function perform(entry: Task, action: Action, earlier?: Promise<void>) {
+    const { signal: task, background } = entry;
     let sent = false;
     try {
-      if (!background) setBusy(true);
+      await earlier;
+      task.signal.throwIfAborted();
       const next = await requestControl(
         api,
         phone.PhoneId,
@@ -112,6 +132,9 @@ export function Handoff({
         view,
       );
       if (task.signal.aborted || !dialog.current?.open) return;
+      if (action === 'Stop' && !sent && (next.State === 'Ready' || next.State === 'Busy')) {
+        toast(t('handoffNoAction'), 'info');
+      }
       setWatching(false);
       setUncertain(false);
       setReturning(next.State === 'Returned');
@@ -130,7 +153,7 @@ export function Handoff({
       setUncertain(sent);
       setReturning(false);
     } finally {
-      if (pending.current === task) {
+      if (pending.current === entry) {
         pending.current = null;
         setBusy(false);
       } else if (sent) changed();
@@ -138,6 +161,24 @@ export function Handoff({
   }
   const ready = state === 'Ready' || state === 'Busy';
   const live = watch && (watching || ready || state === 'Paused' || (screen && loaded !== screen)) && !view?.Preview;
+  const canPause = !!live && control && !human && !review && !screen && (watching || ready);
+  const pause = canPause && (
+    <>
+      <button type="button" className="quiet" disabled={busy} onClick={() => open('Stop')}>
+        {t('handoffStopAction')}
+      </button>
+      <button
+        type="button"
+        className="quiet"
+        disabled={busy}
+        aria-keyshortcuts="Control+Space"
+        title={t('handoffPauseKeys')}
+        onClick={() => open('Pause')}
+      >
+        {t('handoffPause')}
+      </button>
+    </>
+  );
   const stage = screen || live || returning;
   const primary = human || review ? 'Inspect' : 'Takeover';
   const title = t(review ? 'status' : human ? 'phoneControl' : 'handoffTake');
@@ -147,12 +188,25 @@ export function Handoff({
         <button
           type="button"
           className="chip mobile-access mobile-watch"
-          title={t('phoneWatch')}
-          aria-label={t('phoneWatch') + ' · ' + phone.Name}
-          onClick={() => {
-            setWatching(true);
-            dialog.current?.showModal();
+          title={t('phoneWatch') + ' (Ctrl+Space)'}
+          aria-keyshortcuts="Control+Space"
+          onKeyDown={(event) => {
+            if (
+              event.ctrlKey &&
+              event.code === 'Space' &&
+              !event.repeat &&
+              !event.nativeEvent.isComposing &&
+              !event.altKey &&
+              !event.shiftKey &&
+              !event.metaKey &&
+              !event.defaultPrevented
+            ) {
+              event.preventDefault();
+              show();
+            }
           }}
+          aria-label={t('phoneWatch') + ' · ' + phone.Name}
+          onClick={show}
         >
           <Icon name="eye" />
         </button>
@@ -170,6 +224,17 @@ export function Handoff({
       )}
       <dialog
         onClose={reset}
+        onKeyDown={(event) => {
+          if (!live || screen || !dialog.current?.open) return;
+          const action = shortcut.current(event.nativeEvent, performance.now());
+          if (!action || (!canPause && action !== 'Toggle')) return;
+          event.preventDefault();
+          if (busy || (pending.current && !pending.current.background)) return;
+          if (action === 'Pause' || action === 'Toggle') {
+            if (canPause) open('Pause');
+            else dialog.current.close();
+          }
+        }}
         ref={dialog}
         className={stage ? 'device-dialog mobile-screen' : 'device-dialog'}
         aria-label={t(watching ? 'phoneWatch' : 'handoffTitle')}
@@ -177,7 +242,19 @@ export function Handoff({
         <DialogHead icon={watching ? 'eye' : 'link'} title={phone.Name} t={t} close={() => dialog.current?.close()} />
         {stage ? (
           <div className="mobile-stage" aria-busy={returning || (!!screen && loaded !== screen)}>
-            {live && watch && <LiveScreen api={api} id={phone.PhoneId} revision={watch} t={t} />}
+            {live && watch && (
+              <LiveScreen
+                api={api}
+                id={phone.PhoneId}
+                revision={watch}
+                t={t}
+                take={
+                  control && !human && !review && !busy && !screen && (watching || ready)
+                    ? () => open('Takeover')
+                    : undefined
+                }
+              />
+            )}
             {returning && (
               <div className="mobile-live" role="status">
                 {t('loading')}
@@ -209,6 +286,7 @@ export function Handoff({
         {watching ? (
           control && (
             <div className="device-dialog-foot">
+              {pause}
               <button type="button" className="head-action" disabled={busy} onClick={() => open(primary)}>
                 {title}
               </button>
@@ -216,6 +294,7 @@ export function Handoff({
           )
         ) : (
           <div className="device-dialog-foot">
+            {pause}
             {!returning && !screen && !busy && (!live || !!view?.Preview) && (
               <button type="button" className="quiet" onClick={() => open('Inspect')}>
                 {t('refresh')}

@@ -365,6 +365,8 @@ pub(crate) struct App {
     pub DraftKind: Option<usize>,
     DraftEpoch: u64,
     CreationEpoch: u64,
+    /// Whether the creation dialog was opened from the jump list, which Esc returns to.
+    CreationFromJump: bool,
     Creating: bool,
     pub Capabilities: Option<Value>,
     /// The `SessionSettingsView` the settings dialog read.
@@ -575,6 +577,7 @@ impl App {
             DraftKind: None,
             DraftEpoch: 0,
             CreationEpoch: 0,
+            CreationFromJump: false,
             Creating: false,
             Capabilities: None,
             SettingsView: None,
@@ -778,7 +781,24 @@ impl App {
                 self.Persist()?;
             }
         }
-        match Reply.Request {
+        self.ApplyReply(Reply.Request, Result)
+    }
+
+    fn ForkReply(&mut self, Open: bool, Reply: Value) -> Result<()> {
+        let Id = crate::Wire::Text(&Reply, "Session")?;
+        self.Notice = match Reply.get("PromptError").and_then(Value::as_str) {
+            Some(Code) => self.Locale.T(M::ForkPromptError { Id, Code }),
+            None if Open => {
+                self.ChooseSession(Id.to_owned());
+                String::new()
+            }
+            None => self.Locale.T(M::ForkCreated { Id }),
+        };
+        Ok(())
+    }
+
+    fn ApplyReply(&mut self, Request: Request, Result: Result<Value>) -> Result<()> {
+        match Request {
             Request::Phones(Id, List) => {
                 if let Dialog::Phones(Panel) = &mut self.Dialog {
                     Panel.Reply(Id, List, Result)?;
@@ -906,18 +926,7 @@ impl App {
                 }
             }
             Request::Labelled => self.LabelledReply(&Result?)?,
-            Request::Fork(Open) => {
-                let Reply = Result?;
-                let Id = crate::Wire::Text(&Reply, "Session")?;
-                self.Notice = match Reply.get("PromptError").and_then(Value::as_str) {
-                    Some(Code) => self.Locale.T(M::ForkPromptError { Id, Code }),
-                    None if Open => {
-                        self.ChooseSession(Id.to_owned());
-                        String::new()
-                    }
-                    None => self.Locale.T(M::ForkCreated { Id }),
-                };
-            }
+            Request::Fork(Open) => self.ForkReply(Open, Result?)?,
             Request::ModelChoices(Session) => self.ModelChoices(&Session, Result?)?,
             Request::Archived(Session) => {
                 Result?;
@@ -1196,10 +1205,8 @@ impl App {
         self.ListWorkspaces();
         self.ListRecipes();
         self.ListSessions();
+        // The interface opens on the lobby and its sky; a Session is created when asked for.
         self.Enter(Session);
-        if Session.is_none() && self.Folder.is_some() {
-            self.OpenCreation();
-        }
         self.WorkbenchChanged()?;
         loop {
             if let Err(Error) = self.Rebuild() {

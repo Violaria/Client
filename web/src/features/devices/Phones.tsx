@@ -11,6 +11,7 @@ import { Copyable, DialogHead } from './DialogParts.tsx';
 import { Handoff, type HandoffMenu } from './Handoff.tsx';
 import { directory, change, type Change } from './phoneDirectory.ts';
 import { PhoneEnrollment } from './PhoneEnrollment.tsx';
+import { ScreenSettings } from './ScreenSettings.tsx';
 import './phoneDirectory.css';
 
 export function Phones({
@@ -284,6 +285,7 @@ function Terminal({
   refresh: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [settings, setSettings] = useState(false);
   const show = () => dialog.current?.showModal();
   const p = r.Phone;
   const control = directoryControl(r, data.Enabled);
@@ -375,6 +377,12 @@ function Terminal({
                   <Icon name="details" />
                   {t('phoneInfo')}
                 </button>
+                {data.Manage && supports(api, 'ScreenTargets') && (
+                  <button type="button" disabled={!online || busy} onClick={() => setSettings(true)}>
+                    <Icon name="device" />
+                    {t('screenSettings')}
+                  </button>
+                )}
                 {canControl && !human && control !== 'Local' && control !== 'Review' && (
                   <button type="button" onClick={() => menu.current?.open(control === 'Paused' ? 'Resume' : 'Pause')}>
                     <Icon name={control === 'Paused' ? 'run' : 'pause'} />
@@ -396,6 +404,16 @@ function Terminal({
         )}
       </div>
 
+      {settings && (
+        <ScreenSettings
+          key={r.BindingRevision}
+          api={api}
+          t={t}
+          target={{ TargetId: r.Phone.PhoneId, BindingRevision: r.BindingRevision, Name: r.Phone.Name }}
+          close={() => setSettings(false)}
+          editable={online && !busy && !review && good}
+        />
+      )}
       <dialog
         ref={dialog}
         className="device-dialog mobile-info"

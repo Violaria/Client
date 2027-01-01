@@ -49,38 +49,7 @@ pub fn MailHeads(Message: &Value, Locale: &Locale) -> Vec<String> {
 /// absent optional preview, or the prepared plan of a Job kind without one.
 pub fn Preview(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
     if Value["Kind"] == "Phone" {
-        let Phone = &Value["Phone"];
-        let Action = Locale.T(match Text(Phone, "Action")? {
-            "Launch" => M::PhoneLaunch,
-            "Observe" => M::PhoneObserve,
-            "Tap" => M::PhoneTap,
-            "Swipe" => M::PhoneSwipe,
-            "Key" => M::PhoneKey,
-            "Input" => M::PhoneInput,
-            "OpenChat" => M::PhoneOpenChat,
-            "SendMessage" => M::PhoneSendMessage,
-            "Checkout" => M::PhoneCheckout,
-            "Bill" => M::PhoneBill,
-            "Screenshot" => M::PhoneScreenshot,
-            _ => {
-                return Err(crate::Transport::Failure::New(
-                    "Protocol.Invalid",
-                    "Unexpected phone action",
-                ));
-            }
-        });
-        let mut Output = Locale.T(M::DevicePhonePreview {
-            Action: &Action,
-            Package: OptionalText(Phone, "Package"),
-            Phone: OptionalText(Phone, "PhoneId"),
-        });
-        if let Some(Id) = Phone["ReviewId"].as_str() {
-            Output.push_str(&format!("\n{}  {Id}", Locale.T(M::ReviewId)));
-            if matches!(Phone["Action"].as_str(), Some("OpenChat" | "SendMessage")) {
-                Output.push_str(&format!("\n{}", Locale.T(M::ReviewBefore)));
-            }
-        }
-        return Ok(Some(Output));
+        return PhonePreview(&Value["Phone"], Locale).map(Some);
     }
     if Value["Kind"] == "Mail" {
         let Mail = &Value["Mail"];
@@ -274,7 +243,39 @@ pub fn Preview(Value: &Value, Locale: &Locale) -> Result<Option<String>> {
         Text(Change, "Diff")?
     )))
 }
-/// The preview a receipt carries; every receipt kind requires one of its own kind.
+fn PhonePreview(Phone: &Value, Locale: &Locale) -> Result<String> {
+    let Action = Locale.T(match Text(Phone, "Action")? {
+        "Launch" => M::PhoneLaunch,
+        "Observe" => M::PhoneObserve,
+        "Tap" => M::PhoneTap,
+        "Swipe" => M::PhoneSwipe,
+        "Key" => M::PhoneKey,
+        "Input" => M::PhoneInput,
+        "OpenChat" => M::PhoneOpenChat,
+        "SendMessage" => M::PhoneSendMessage,
+        "Checkout" => M::PhoneCheckout,
+        "Bill" => M::PhoneBill,
+        _ => {
+            return Err(crate::Transport::Failure::New(
+                "Protocol.Invalid",
+                "Unexpected phone action",
+            ));
+        }
+    });
+    let mut Output = Locale.T(M::DevicePhonePreview {
+        Action: &Action,
+        Package: OptionalText(Phone, "Package"),
+        Phone: OptionalText(Phone, "PhoneId"),
+    });
+    if let Some(Id) = Phone["ReviewId"].as_str() {
+        Output.push_str(&format!("\n{}  {Id}", Locale.T(M::ReviewId)));
+        if matches!(Phone["Action"].as_str(), Some("OpenChat" | "SendMessage")) {
+            Output.push_str(&format!("\n{}", Locale.T(M::ReviewBefore)));
+        }
+    }
+    Ok(Output)
+}
+
 /// A command that a device runs as its operator.
 fn HostCommand(Command: &Value, Locale: &Locale) -> Result<String> {
     let mut Line = vec![Text(Command, "Program")?.to_owned()];
@@ -298,6 +299,7 @@ fn HostCommand(Command: &Value, Locale: &Locale) -> Result<String> {
         Command["TimeoutSeconds"],
     ))
 }
+/// The preview a receipt carries; every receipt kind requires one of its own kind.
 fn ReceiptPreview(Value: &Value, Locale: &Locale) -> Result<String> {
     Preview(Value, Locale)?.ok_or_else(|| {
         crate::Transport::Failure::New("Protocol.Invalid", "Receipt carries no tool preview")

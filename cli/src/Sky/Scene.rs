@@ -5,15 +5,18 @@
 //! one south of it faces north, so that the Sun, the Moon and the planets
 //! cross the picture. The picture carries no text.
 //!
-//! What is drawn is restrained: gold points for the stars and the Milky Way,
-//! a gold Moon, one white line. What makes the picture is computed: the
-//! colour of the air at each half cell, from the lights that are in the sky.
+//! The picture is light on a canvas of half-cell pixels: the colour of the
+//! air at each pixel, from the lights that are in the sky; a gold Moon; one
+//! white line. Over the air every star and the Milky Way stand as fine dots,
+//! a few to a cell: the brightest stars pale, the bright ones gold, the
+//! others gold, white and pale blue. At night fireflies drift as dots over
+//! the horizon and now and then a meteor crosses the sky.
 use super::{
     Catalogue,
     Ephemeris::{self, Moment, Place},
     Location,
 };
-use crate::Canvas::{Canvas, Cell, Colour, Light, Linear, Mix, Shown};
+use crate::Canvas::{Blend, Braille, Canvas, Cell, Colour, DotBit, Light, Linear, Mix, Scaled};
 
 /// The sky far from any light, and near the horizon.
 const DeepColour: Colour = [11, 14, 50];
@@ -21,8 +24,6 @@ const BlueColour: Colour = [22, 30, 90];
 /// The sky under the Sun.
 const DayColour: Colour = [74, 112, 196];
 const GoldColour: Colour = [238, 198, 96];
-/// The points of the Milky Way, and a star while it twinkles.
-const Dust: Colour = [202, 164, 80];
 /// The lit limb of the Moon and the brightest stars.
 const PaleColour: Colour = [255, 240, 204];
 const White: Colour = [232, 232, 238];
@@ -59,26 +60,46 @@ const TwilightDim: f64 = 0.25;
 const MoonGlowByDay: f64 = 0.3;
 const MoonShadeByDay: f64 = 0.12;
 
-/// Degrees of azimuth across the picture, and of altitude it is given room for.
+/// Degrees of azimuth across the picture at the most and at the least, and
+/// of altitude from the horizon to its top. A tall picture shows less of
+/// the horizon, so that a degree stays about as wide as it is high.
 const AcrossSeconds: f64 = 240.0;
+const AcrossLeast: f64 = 120.0;
 const AltitudeMost: f64 = 80.0;
 /// A star lower than this is not drawn; a point of the Milky Way needs more.
 const StarFloor: f64 = 0.8;
 const MoteFloor: f64 = 2.0;
 /// Stars drawn per cell of the picture at night.
-const StarsPerCell: f64 = 0.15;
-/// The share of the stars that stays with the Sun up.
+const StarsPerCell: f64 = 0.12;
+/// The share of the stars that stays with the Sun up, and the share of its
+/// light each of them loses.
 const StarsByDay: f64 = 0.12;
+const StarsFadeByDay: f64 = 0.9;
 /// Points of the Milky Way per dot where it is densest, and the density of
 /// the embedded table there in points per square degree.
 const MotesPerDot: f64 = 0.85;
 const TablePeak: f64 = 1.3;
-/// Magnitudes under which a star is a four-pointed star, and a round point.
-const BrightestShare: f64 = 0.9;
-const BrightShare: f64 = 2.2;
-/// The Moon's radius in cell widths, as a share of the rows and at least.
+/// The colour of a point of the Milky Way.
+const MoteColour: Colour = [138, 146, 190];
+/// Stars brighter than these magnitudes are dots of gold and of pale white.
+const GoldStar: f64 = 2.2;
+const PaleStar: f64 = 0.9;
+/// Dots fainter than this magnitude take the dim colour of their kind.
+const DimDot: f64 = 3.6;
+/// The colours of the dots, bright and dim, and the share of the dots that
+/// takes each: gold, white and pale blue.
+const DotTints: [(Colour, Colour, f64); 3] = [
+    ([238, 198, 96], [196, 160, 82], 0.5),
+    ([238, 236, 228], [170, 172, 190], 0.35),
+    ([186, 206, 252], [128, 146, 200], 0.15),
+];
+/// Two pixels whose colours differ by no more than this, summed over the
+/// channels, are one ground for dots.
+const DotGroundApart: u16 = 12;
+/// The Moon's radius in pixels, as a share of the rows, at least and at most.
 const MoonByRows: f64 = 0.3;
 const MoonLeast: f64 = 2.4;
+const MoonMost: f64 = 8.0;
 const SunRadius: f64 = 1.9;
 /// The share by which a slow noise changes lit air, and its periods in cell
 /// widths, half cell heights and seconds.
@@ -97,8 +118,23 @@ const TwinkleLevels: (f64, f64) = (2.0, 4.0);
 const TwinkleDepths: (f64, f64) = (0.45, 0.8);
 /// The least share of that loss a twinkle reaches; twinkles differ.
 const TwinkleLeast: f64 = 0.6;
-/// How far a bright star goes toward a paler colour when it flashes.
-const TwinkleFlash: f64 = 0.7;
+/// The share of light a bright star gains when it flashes.
+const TwinkleFlash: f64 = 0.8;
+/// Magnitudes under which a star twinkles as a bright one.
+const BrightShare: f64 = 2.2;
+
+/// Fireflies per column of the picture, the pixels over the horizon they
+/// keep to, and their colour at the height of their light.
+const FirefliesPerColumn: f64 = 1.0 / 22.0;
+const FireflyHeight: f64 = 5.0;
+const FireflyColour: Colour = [232, 255, 122];
+/// The seconds of a meteor's turn, the share of turns that pass without one,
+/// the seconds one crosses for, and the pixels of its trail.
+const MeteorTurn: f64 = 11.0;
+const MeteorSkipped: f64 = 0.25;
+const MeteorCrossing: f64 = 0.9;
+const MeteorTrail: usize = 14;
+const MeteorColour: Colour = [255, 246, 226];
 
 /// The picture: the rows of the sky, then the horizon line.
 pub type Picture = Vec<Vec<Cell>>;
@@ -113,23 +149,29 @@ struct View {
     North: bool,
     Columns: usize,
     Rows: usize,
-    /// Dots per degree of azimuth and of altitude.
+    /// Degrees of azimuth across the picture.
+    Span: f64,
+    /// Pixels per degree of azimuth and of altitude.
     Across: f64,
     Up: f64,
 }
 impl View {
     fn New(Columns: usize, Rows: usize, Moment: Moment, Location: &Location) -> Self {
         let North = Location.Latitude < 0.0;
-        let Across = (Columns * 2) as f64 / AcrossSeconds;
+        let Up = (Rows * 2) as f64 / AltitudeMost;
+        let Span = (Columns as f64 / Up).clamp(AcrossLeast, AcrossSeconds);
+        // The middle of the picture is due south, or due north.
+        let Middle = if North { 360.0 } else { 180.0 };
         Self {
             SiderealTime: Ephemeris::SiderealTime(Moment, Location.Longitude),
             Latitude: Location.Latitude.to_radians(),
-            Left: if North { 240.0 } else { 60.0 },
+            Left: (Middle - Span / 2.0).rem_euclid(360.0),
             North,
             Columns,
             Rows,
-            Across,
-            Up: Across.min((Rows * 4) as f64 / AltitudeMost),
+            Span,
+            Across: Columns as f64 / Span,
+            Up,
         }
     }
     /// Altitude and azimuth (from north through east) of an equatorial place, in degrees.
@@ -159,27 +201,26 @@ impl View {
             Offset - 360.0
         }
     }
-    /// The dot of an equatorial place that is over `floor` degrees and in view.
-    fn Dot(&self, RightAscension: f64, Declination: f64, Floor: f64) -> Option<(usize, usize)> {
+    /// Where an equatorial place over `floor` degrees and in view falls, in
+    /// pixels from the left and from the top.
+    fn Spot(&self, RightAscension: f64, Declination: f64, Floor: f64) -> Option<(f64, f64)> {
         let (Altitude, Azimuth) = self.Horizontal(RightAscension, Declination);
         let Offset = self.Offset(Azimuth);
-        if Altitude < Floor || !(0.0..AcrossSeconds).contains(&Offset) {
+        if Altitude < Floor || !(0.0..self.Span).contains(&Offset) {
             return None;
         }
-        let (X, Y) = (
-            (Offset * self.Across) as usize,
-            (Altitude * self.Up) as usize,
-        );
-        (X < self.Columns * 2 && Y < self.Rows * 4).then(|| (X, self.Rows * 4 - 1 - Y))
+        let Tall = (self.Rows * 2) as f64;
+        let (X, Y) = (Offset * self.Across, Tall - Altitude * self.Up);
+        (X < self.Columns as f64 && (0.0..Tall).contains(&Y)).then_some((X, Y))
     }
-    /// A place in view as cell widths from the left and half cell heights from the top.
+    /// A place in view in pixels from the left and from the top, and its altitude.
     fn Point(&self, Place: &Place) -> Option<(f64, f64, f64)> {
         let (Altitude, Azimuth) = self.Horizontal(Place.RightAscension, Place.Declination);
         let Offset = self.Offset(Azimuth);
-        (Altitude > 0.0 && (0.0..AcrossSeconds).contains(&Offset)).then(|| {
+        (Altitude > 0.0 && (0.0..self.Span).contains(&Offset)).then(|| {
             (
-                Offset * self.Across / 2.0,
-                ((self.Rows * 4) as f64 - Altitude * self.Up) / 2.0,
+                Offset * self.Across,
+                (self.Rows * 2) as f64 - Altitude * self.Up,
                 Altitude,
             )
         })
@@ -269,9 +310,6 @@ impl Twilight {
 }
 /// The lights of the sky at the moment, and the light they give a point.
 struct Lights {
-    /// Points of the Milky Way per half-cell pixel, blurred.
-    Haze: Vec<f64>,
-    Columns: usize,
     Tall: usize,
     Up: f64,
     Across: f64,
@@ -288,14 +326,12 @@ struct Lights {
     Second: Option<i64>,
 }
 impl Lights {
-    /// The colour of the air at a half-cell pixel.
-    fn At(&self, X: usize, Y: usize) -> Colour {
+    /// The light of the air at a pixel.
+    fn At(&self, X: usize, Y: usize) -> Light {
         let (CentreX, CentreY) = (X as f64 + 0.5, Y as f64 + 0.5);
-        let Altitude = ((self.Tall as f64 - CentreY) * 2.0 / self.Up).max(0.0);
+        let Altitude = ((self.Tall as f64 - CentreY) / self.Up).max(0.0);
         // The air is thicker near the horizon.
         let mut Silver = 0.05 * (-Altitude / 10.0).exp();
-        let Haze = self.Haze[Y.min(self.Tall - 1) * self.Columns + X];
-        Silver += 0.26 * (1.0 - self.Day) * (Haze / 2.6).min(1.0).powf(1.3);
         if let Some((MoonX, MoonY, Body, Lit)) = self.Moon {
             let Away = ((CentreX - MoonX).hypot(CentreY - MoonY) - Body).max(0.0) / Body;
             let Glow = 0.55 * (-Away / 0.55).exp()
@@ -305,7 +341,7 @@ impl Lights {
             Silver += (0.25 + 0.75 * Lit) * Glow * Daylight;
         }
         if self.Dusk > 0.0 {
-            let Reach = (30.0 + 40.0 * self.Dusk) * self.Across / 2.0;
+            let Reach = (30.0 + 40.0 * self.Dusk) * self.Across;
             let Beside = (-((CentreX - self.SunAcross) / Reach).powi(2)).exp();
             Silver += 0.42 * self.Dusk * Beside * (-Altitude / (4.0 + 12.0 * self.Dusk)).exp();
         }
@@ -327,81 +363,114 @@ impl Lights {
             DayColour,
             (self.Day * (0.9 - 0.68 * Twilight)) as f32,
         ));
-        let Beside = (CentreX - self.SunAcross) / (self.Across / 2.0);
+        let Beside = (CentreX - self.SunAcross) / self.Across;
         let Turn = self
             .Twilight
             .as_ref()
             .map(|Twilight| Twilight.Turn(Altitude, Beside));
-        Shown([0, 1, 2].map(|Channel| {
+        [0, 1, 2].map(|Channel| {
             let mut Air = Base[Channel] + Silver as f32 * SilverLight[Channel];
             if let Some((Toward, Share)) = Turn {
                 Air += Share * (Toward[Channel] - Air);
             }
             Air + Glare * (SunGlow[Channel] - Air)
-        }))
+        })
     }
 }
-/// A box blur of the Milky Way points, twice, over five pixels across and three up.
-fn Blurred(Haze: Vec<f64>, Columns: usize, Tall: usize) -> Vec<f64> {
-    let Once = |Haze: &[f64]| -> Vec<f64> {
-        (0..Tall * Columns)
-            .map(|Index| {
-                let (X, Y) = (Index % Columns, Index / Columns);
-                let mut Sum = 0.0;
-                for NearY in Y.saturating_sub(1)..(Y + 2).min(Tall) {
-                    for NearX in X.saturating_sub(2)..(X + 3).min(Columns) {
-                        Sum += Haze[NearY * Columns + NearX];
-                    }
-                }
-                Sum / 15.0
-            })
-            .collect()
+/// A star of the picture: its column and the pixel row it is in, the
+/// Braille bit of its dot, its colour at rest, and whether it twinkles as a
+/// bright star.
+#[derive(Clone, Copy, Debug)]
+pub struct Star {
+    pub X: usize,
+    pub Y: usize,
+    pub Bit: u8,
+    pub Colour: Colour,
+    pub Bright: bool,
+}
+/// The tint of a lot among shares that add to one.
+fn Drawn<T: Copy>(Lot: f64, Tints: &[(T, f64)]) -> T {
+    let mut Below = 0.0;
+    Tints
+        .iter()
+        .find(|(_, Part)| {
+            Below += Part;
+            Lot < Below
+        })
+        .map_or(Tints[0].0, |(Tint, _)| *Tint)
+}
+/// The cell of a spot in pixels, and the Braille bit of the dot it falls on.
+fn DotOf(X: f64, Y: f64) -> (usize, usize, u8) {
+    let (Column, Row) = (X as usize, (Y / 2.0) as usize);
+    let Across = (((X - Column as f64) * 2.0) as usize).min(1);
+    let Down = (((Y / 2.0 - Row as f64) * 4.0) as usize).min(3);
+    (Column, Row, DotBit(Across, Down))
+}
+/// A star of a magnitude where it falls: a dot of pale white, of gold, or
+/// of gold, white or pale blue at random.
+fn StarOf(Index: usize, Magnitude: f64, X: f64, Y: f64) -> Star {
+    let (Column, _, Bit) = DotOf(X, Y);
+    let Colour = if Magnitude < PaleStar {
+        PaleColour
+    } else if Magnitude < GoldStar {
+        GoldColour
+    } else {
+        let Tints = DotTints.map(|(Lit, Dim, Part)| ((Lit, Dim), Part));
+        let (Lit, Dim) = Drawn(Lattice(Index as i64, 7, 11), &Tints);
+        if Magnitude < DimDot { Lit } else { Dim }
     };
-    Once(&Once(&Haze))
+    Star {
+        X: Column,
+        Y: Y as usize,
+        Bit,
+        Colour,
+        Bright: Magnitude < BrightShare,
+    }
 }
-/// What stands at a cell: dots of one colour, or a character.
-enum Drawn {
-    Dot(usize, usize, Colour),
-    Mark(usize, usize, char, Colour),
-}
-/// The stars and Milky Way points of the picture, and the Milky Way counted per half-cell pixel.
-fn Points(View: &View, Night: f64) -> (Vec<Drawn>, Vec<f64>) {
-    let (Columns, Tall) = (View.Columns, View.Rows * 2);
-    let mut Drawn = Vec::new();
-    let mut Haze = vec![0.0; Columns * Tall];
-    let Keep = (MotesPerDot * View.Across * View.Up / TablePeak).min(1.0);
+/// The stars of the picture, brightest first, and the dots of the Milky Way
+/// as cells and Braille bits.
+fn Points(View: &View, Night: f64) -> (Vec<Star>, Vec<(usize, usize, u8)>) {
+    let mut Motes = Vec::new();
+    // A dot is half a pixel each way.
+    let Keep = (MotesPerDot * 4.0 * View.Across * View.Up / TablePeak).min(1.0);
     for Mote in Catalogue::MilkyWay() {
-        if let Some((X, Y)) = View.Dot(Mote.RightAscension, Mote.Declination, MoteFloor) {
-            Haze[Y / 2 * Columns + X / 2] += 1.0 / Keep.max(0.2);
-            if Mote.Weight < Keep * Night {
-                Drawn.push(Drawn::Dot(X, Y, Dust));
-            }
+        if Mote.Weight >= Keep * Night {
+            continue;
+        }
+        if let Some((X, Y)) = View.Spot(Mote.RightAscension, Mote.Declination, MoteFloor) {
+            Motes.push(DotOf(X, Y));
         }
     }
-    let Most = ((Columns * View.Rows) as f64
+    let Most = ((View.Columns * View.Rows) as f64
         * StarsPerCell
         * (StarsByDay + (1.0 - StarsByDay) * Night)) as usize;
-    let Visible = Catalogue::Stars().iter().filter_map(|Star| {
-        Some((
-            Star,
-            View.Dot(Star.RightAscension, Star.Declination, StarFloor)?,
-        ))
-    });
-    for (Star, (X, Y)) in Visible.take(Most) {
-        if Star.Magnitude < BrightestShare {
-            Drawn.push(Drawn::Mark(X / 2, Y / 4, '✦', PaleColour));
-        } else if Star.Magnitude < BrightShare {
-            Drawn.push(Drawn::Mark(X / 2, Y / 4, '•', GoldColour));
-        } else {
-            Drawn.push(Drawn::Dot(X, Y, GoldColour));
+    let mut Taken = std::collections::HashSet::new();
+    let Stars = Catalogue::Stars()
+        .iter()
+        .enumerate()
+        .filter_map(|(Index, Star)| {
+            let (X, Y) = View.Spot(Star.RightAscension, Star.Declination, StarFloor)?;
+            let Star = StarOf(Index, Star.Magnitude, X, Y);
+            // A brighter star already holds the dot.
+            Taken.insert((Star.X, Star.Y / 2, Star.Bit)).then_some(Star)
+        })
+        .take(Most)
+        .collect();
+    (Stars, Motes)
+}
+/// The share of a pixel inside a disc, from four by four samples.
+fn Covered(X: i64, Y: i64, CentreX: f64, CentreY: f64, Radius: f64) -> f32 {
+    let mut Inside = 0;
+    for Sample in 0..16 {
+        let (SampleX, SampleY) = (
+            X as f64 + (f64::from(Sample % 4) + 0.5) / 4.0,
+            Y as f64 + (f64::from(Sample / 4) + 0.5) / 4.0,
+        );
+        if (SampleX - CentreX).hypot(SampleY - CentreY) <= Radius {
+            Inside += 1;
         }
     }
-    (Drawn, Haze)
-}
-/// The cells a disc may touch along one axis, where a cell is `scale` units.
-fn Reach(Centre: f64, Radius: f64, Scale: f64) -> std::ops::Range<usize> {
-    ((Centre - Radius) / Scale - 1.0).max(0.0) as usize
-        ..((Centre + Radius) / Scale + 2.0).max(0.0) as usize
+    Inside as f32 / 16.0
 }
 /// Whether a point of the Moon's disc is lit: `across` and `down` from its
 /// centre, `body` its radius, `phase` the Moon's elongation in degrees. The
@@ -412,79 +481,75 @@ fn Sunlit(Across: f64, Down: f64, Body: f64, Phase: f64, North: bool) -> bool {
     let Terminator = (Body * Body - Down * Down).max(0.0).sqrt() * Phase.to_radians().cos();
     Toward * Across > Terminator
 }
+/// The seas of the Moon as it faces an observer in the north: centres and
+/// radii as shares of its radius, and how much each darkens.
+const Seas: [(f64, f64, f64, f32); 4] = [
+    (-0.32, -0.30, 0.34, 0.20),
+    (0.22, -0.28, 0.24, 0.18),
+    (0.34, 0.06, 0.26, 0.16),
+    (-0.18, 0.40, 0.22, 0.12),
+];
+/// Moons with a radius under this many pixels show no seas.
+const SeasFrom: f64 = 4.0;
 /// Draws the Moon: its dark side a shade against its own light, its lit part
-/// gold with a pale limb. By day and in the twilight the dark side is nearly the sky.
+/// gold with a pale limb and its seas, which glows. By day and in the
+/// twilight the dark side is nearly the sky.
 fn DrawMoon(Canvas: &mut Canvas, Moon: (f64, f64, f64), Phase: f64, North: bool, Day: f64) {
     let (MoonX, MoonY, Body) = Moon;
-    // No star shows through the Moon.
-    for Row in 0..Canvas.Rows() {
-        for Column in 0..Canvas.Columns() {
-            if (Column as f64 + 0.5 - MoonX).hypot((Row * 2) as f64 + 1.0 - MoonY) <= Body + 0.3 {
-                Canvas.Clear(Column, Row);
+    let Shade = Linear(Mix(DeepColour, BlueColour, 0.3));
+    let Depth = (0.8 * (1.0 - (1.0 - MoonShadeByDay) * Day)) as f32;
+    let Glow = (1.0 - 0.7 * Day) as f32 * 0.25;
+    let (Gold, Pale) = (Linear(GoldColour), Linear(PaleColour));
+    let Flip = if North { -1.0 } else { 1.0 };
+    for Y in (MoonY - Body - 1.0).floor() as i64..=(MoonY + Body + 1.0).ceil() as i64 {
+        for X in (MoonX - Body - 1.0).floor() as i64..=(MoonX + Body + 1.0).ceil() as i64 {
+            let Share = Covered(X, Y, MoonX, MoonY, Body);
+            if Share == 0.0 {
+                continue;
+            }
+            let (Across, Down) = (X as f64 + 0.5 - MoonX, Y as f64 + 0.5 - MoonY);
+            let Distance = (Across * Across + Down * Down) / (Body * Body);
+            if Sunlit(Across, Down, Body, Phase, North) {
+                let mut Light = Blend(Gold, Pale, (0.2 + 0.6 * Distance.powi(2)) as f32);
+                if Body >= SeasFrom {
+                    for (SeaX, SeaY, Radius, Dark) in Seas {
+                        let Away = (Across / Body - SeaX * Flip).hypot(Down / Body - SeaY * Flip);
+                        if Away < Radius {
+                            Light = Scaled(Light, 1.0 - Dark);
+                        }
+                    }
+                }
+                Canvas.Cover(X, Y, Light, Share);
+                Canvas.Glow(X, Y, Scaled(Light, Glow * Share));
+            } else {
+                Canvas.Cover(X, Y, Shade, Depth * Share);
             }
         }
     }
-    let Shade = Mix(DeepColour, BlueColour, 0.3);
-    let Depth = (0.8 * (1.0 - (1.0 - MoonShadeByDay) * Day)) as f32;
-    Canvas.Patch(
-        Reach(MoonX, Body, 1.0),
-        Reach(MoonY, Body, 2.0),
-        |X, Y, Under| {
-            let (Across, Down) = (f64::from(X) - MoonX, f64::from(Y) - MoonY);
-            let Distance = Across * Across + Down * Down;
-            if Distance > Body * Body {
-                Under
-            } else if Sunlit(Across, Down, Body, Phase, North) {
-                Mix(
-                    GoldColour,
-                    PaleColour,
-                    (0.2 + 0.6 * (Distance / (Body * Body)).powi(2)) as f32,
-                )
-            } else {
-                Mix(Under, Shade, Depth)
-            }
-        },
-    );
 }
 fn DrawSun(Canvas: &mut Canvas, SunX: f64, SunY: f64) {
-    Canvas.Patch(
-        Reach(SunX, SunRadius, 1.0),
-        Reach(SunY, SunRadius, 2.0),
-        |X, Y, Under| {
-            let Distance = (f64::from(X) - SunX).hypot(f64::from(Y) - SunY);
-            if Distance < SunRadius {
-                Mix(Under, PaleColour, (2.4 - Distance) as f32)
-            } else {
-                Under
+    let Pale = Linear(PaleColour);
+    for Y in (SunY - SunRadius - 1.0).floor() as i64..=(SunY + SunRadius + 1.0).ceil() as i64 {
+        for X in (SunX - SunRadius - 1.0).floor() as i64..=(SunX + SunRadius + 1.0).ceil() as i64 {
+            let Share = Covered(X, Y, SunX, SunY, SunRadius);
+            if Share > 0.0 {
+                Canvas.Cover(X, Y, Pale, Share);
+                Canvas.Glow(X, Y, Scaled(Pale, 0.5 * Share));
             }
-        },
-    );
-}
-/// The colour of a cell's character at a moment. A star rests at its colour
-/// and twinkles for a moment at intervals of its own: it dims toward the sky
-/// behind it, more deeply near the horizon where its light crosses more air,
-/// and a bright star at times flashes paler instead. The Milky Way, the Moon
-/// and the horizon keep their colour. With `fine` light a twinkle passes
-/// through levels; without it a star steps to the next colour of the palette.
-pub fn Twinkle(
-    Cell: &Cell,
-    Column: usize,
-    Row: usize,
-    Rows: usize,
-    Moment: Moment,
-    Fine: bool,
-) -> Colour {
-    let Bright = matches!(Cell.Glyph, '✦' | '•');
-    let Star = Bright || (matches!(Cell.Glyph, '\u{2801}'..='\u{28FF}') && Cell.Fore == GoldColour);
-    if !Star {
-        return Cell.Fore;
+        }
     }
-    let ((Least, Most, Lasting), Levels) = if Bright {
+}
+/// The share of its light a star has at a moment. A star rests at its light
+/// and twinkles for a moment at intervals of its own: it dims, more deeply
+/// near the horizon where its light crosses more air, and a bright star at
+/// times flashes brighter instead.
+pub fn Twinkle(Star: &Star, Rows: usize, Moment: Moment) -> f32 {
+    let ((Least, Most, Lasting), Levels) = if Star.Bright {
         (TwinkleBright, TwinkleLevels.1)
     } else {
         (TwinkleFaint, TwinkleLevels.0)
     };
-    let (Place, Down) = (Column as i64, Row as i64);
+    let (Place, Down) = (Star.X as i64, Star.Y as i64);
     let Interval = Least + (Most - Least) * Lattice(Place, Down, 1);
     let Turn = Moment / Interval + Lattice(Place, Down, 2);
     let Count = Turn.floor();
@@ -492,31 +557,17 @@ pub fn Twinkle(
     let Within = 1.0 - (1.0 - (Turn - Count)) * Interval / Lasting;
     let Level = ((std::f64::consts::PI * Within.max(0.0)).sin() * Levels).round() / Levels;
     if Level <= 0.0 {
-        return Cell.Fore;
+        return 1.0;
     }
     let Count = Count as i64;
-    let Flash = Bright && Lattice(Place, Down, Count.wrapping_mul(2).wrapping_add(3)) > 0.5;
-    let Paler = if Cell.Fore == PaleColour {
-        White
-    } else {
-        PaleColour
-    };
-    if !Fine {
-        return match (Level > 0.5, Flash) {
-            (false, _) => Cell.Fore,
-            (true, true) => Paler,
-            (true, false) if Cell.Fore == PaleColour => GoldColour,
-            (true, false) => Dust,
-        };
+    if Star.Bright && Lattice(Place, Down, Count.wrapping_mul(2).wrapping_add(3)) > 0.5 {
+        return (1.0 + TwinkleFlash * Level) as f32;
     }
-    if Flash {
-        return Mix(Cell.Fore, Paler, (TwinkleFlash * Level) as f32);
-    }
-    let Low = (Row + 1) as f64 / Rows as f64;
+    let Low = (Star.Y + 1) as f64 / (Rows * 2) as f64;
     let Depth = TwinkleDepths.0 + (TwinkleDepths.1 - TwinkleDepths.0) * Low;
     let Reach = TwinkleLeast
         + (1.0 - TwinkleLeast) * Lattice(Place, Down, Count.wrapping_mul(2).wrapping_add(4));
-    Mix(Cell.Fore, Cell.Ground, (Depth * Reach * Level) as f32)
+    (1.0 - Depth * Reach * Level) as f32
 }
 /// Degrees of the Sun over the horizon of a place at a moment.
 pub fn SunAltitude(Moment: Moment, Location: &Location) -> f64 {
@@ -552,16 +603,188 @@ pub fn LowSkyEntry(Colour: Colour) -> u8 {
     }
 }
 
+/// The sky of a moment, drawn once and shown at each frame with its stars
+/// twinkling and the motion of the night.
+#[derive(Clone)]
+pub struct Sky {
+    /// The air, the Moon and the Sun, with their glow.
+    Base: Canvas,
+    pub Stars: Vec<Star>,
+    /// The dots of the Milky Way: cells and Braille bits.
+    Motes: Vec<(usize, usize, u8)>,
+    /// The ground of the horizon line.
+    Horizon: Vec<Colour>,
+    /// 1 in the night, 0 with the Sun up; the motion of the night follows it.
+    Night: f64,
+    /// The share of their light the stars keep in the light of the day.
+    Starlight: f32,
+}
+/// The light of a firefly's slow pulse at a moment, 0..=1.
+fn Pulse(Index: i64, Moment: Moment) -> f64 {
+    let Period = 3.0 + 3.0 * Lattice(Index, 3, 17);
+    let Phase = (Moment / Period + Lattice(Index, 5, 19)).fract();
+    let Rise = (std::f64::consts::TAU * Phase).sin().max(0.0);
+    Rise * Rise
+}
+impl Sky {
+    pub fn Columns(&self) -> usize {
+        self.Base.Columns()
+    }
+    pub fn Rows(&self) -> usize {
+        self.Base.Rows()
+    }
+    /// The canvas of the sky at a moment within the time it was drawn for:
+    /// at night with a meteor.
+    pub fn Frame(&self, Moment: Moment) -> Canvas {
+        let mut Canvas = self.Base.clone();
+        if self.Night > 0.0 {
+            self.Meteor(&mut Canvas, Moment);
+        }
+        Canvas
+    }
+    /// Lays the fireflies as dots over the cells of air, each brightening
+    /// and fading out of the air at its own pace.
+    fn Fireflies(&self, Cells: &mut [Vec<Cell>], Moment: Moment) {
+        let (Width, Height) = (self.Columns() as f64, (self.Rows() * 2) as f64);
+        let Count = (Width * FirefliesPerColumn).round() as i64;
+        for Index in 0..Count {
+            let Home = Width * (Index as f64 + Lattice(Index, 1, 13)) / Count as f64;
+            let Wander = Moment / (14.0 + 10.0 * Lattice(Index, 2, 13));
+            let X = Home + 3.0 * (Wander + 6.0 * Lattice(Index, 4, 13)).sin();
+            let Rise = 0.5 + 0.5 * (Wander * 1.3 + 6.0 * Lattice(Index, 6, 13)).sin();
+            let Y = Height - 0.5 - FireflyHeight * Rise;
+            let Share = (Pulse(Index, Moment) * self.Night) as f32;
+            if Share <= 0.05 {
+                continue;
+            }
+            let (Column, Row, Bit) = DotOf(X.rem_euclid(Width), Y);
+            let Some(Ground) = Air(Cells, Column, Row) else {
+                continue;
+            };
+            Cells[Row][Column] = Cell {
+                Glyph: Braille(Bit),
+                Fore: Mix(Ground, FireflyColour, Share),
+                Ground,
+            };
+        }
+    }
+    fn Meteor(&self, Canvas: &mut Canvas, Moment: Moment) {
+        // A meteor crosses at a moment of its turn drawn by lot.
+        let Turn = (Moment / MeteorTurn).floor() as i64;
+        let Start = Turn as f64 * MeteorTurn + (MeteorTurn - MeteorCrossing) * Lattice(Turn, 9, 23);
+        let Since = Moment - Start;
+        if !(0.0..MeteorCrossing).contains(&Since) || Lattice(Turn, 8, 23) < MeteorSkipped {
+            return;
+        }
+        let (Width, Height) = (Canvas.Width() as f64, Canvas.Height() as f64);
+        let FromX = Width * (0.15 + 0.7 * Lattice(Turn, 10, 23));
+        let FromY = Height * 0.08 * (1.0 + 2.0 * Lattice(Turn, 11, 23));
+        let Leftward = Lattice(Turn, 12, 23) < 0.5;
+        let Length = Width.min(Height * 2.0) * 0.45;
+        let (StepX, StepY) = (if Leftward { -0.88 } else { 0.88 }, 0.47);
+        let Share = Since / MeteorCrossing;
+        let Head = Length * Share;
+        let Fade = (1.0 - Share).min(Share * 4.0).min(1.0) as f32;
+        let Colour = Linear(MeteorColour);
+        for Back in 0..MeteorTrail {
+            let Along = Head - Back as f64 * 0.8;
+            if Along < 0.0 {
+                break;
+            }
+            let (X, Y) = (FromX + StepX * Along, FromY + StepY * Along);
+            let Light = Fade * (1.0 - Back as f32 / MeteorTrail as f32).powi(2);
+            let Light = Scaled(Colour, Light * self.Night as f32);
+            if Back == 0 {
+                Canvas.Shine(X.round() as i64, Y.round() as i64, Scaled(Light, 1.2));
+            } else {
+                Canvas.Add(X.round() as i64, Y.round() as i64, Light);
+            }
+        }
+    }
+    /// The horizon: a thin white line at the foot of the sky.
+    pub fn Horizon(&self) -> Vec<Cell> {
+        self.Horizon
+            .iter()
+            .map(|Ground| Cell {
+                Glyph: '▁',
+                Fore: White,
+                Ground: *Ground,
+            })
+            .collect()
+    }
+    /// The cells of a frame: the rows of the sky with the stars over its air,
+    /// then the horizon line.
+    pub fn Cells(&self, Moment: Moment) -> Picture {
+        let mut Cells = self.Frame(Moment).Cells();
+        self.Dot(&mut Cells, Moment);
+        if self.Night > 0.0 {
+            self.Fireflies(&mut Cells, Moment);
+        }
+        Cells.push(self.Horizon());
+        Cells
+    }
+    /// Lays the stars and the Milky Way as dots on the cells of air. A cell
+    /// takes the colour of its brightest star, or of the Milky Way where it
+    /// has none; a star at the dim of a twinkle turns toward the air, a
+    /// bright star's flash toward white. A cell whose two pixels differ, at
+    /// the Moon or the Sun, keeps its pixels.
+    fn Dot(&self, Cells: &mut [Vec<Cell>], Moment: Moment) {
+        let Rows = self.Rows();
+        let mut Dots: std::collections::HashMap<(usize, usize), (u8, Colour, Option<f32>)> =
+            std::collections::HashMap::new();
+        for &(Column, Row, Bit) in &self.Motes {
+            Dots.entry((Column, Row)).or_insert((0, MoteColour, None)).0 |= Bit;
+        }
+        // The stars come brightest first: the first in a cell gives its colour.
+        for Star in &self.Stars {
+            let Dot = Dots
+                .entry((Star.X, Star.Y / 2))
+                .or_insert((0, Star.Colour, None));
+            Dot.0 |= Star.Bit;
+            if Dot.2.is_none() {
+                (Dot.1, Dot.2) = (
+                    Star.Colour,
+                    Some(Twinkle(Star, Rows, Moment) * self.Starlight),
+                );
+            }
+        }
+        for ((Column, Row), (Bits, Colour, Share)) in Dots {
+            let Some(Ground) = Air(Cells, Column, Row) else {
+                continue;
+            };
+            // A Milky Way dot keeps its colour.
+            let Fore = match Share {
+                Some(Share) if Share > 1.0 => Mix(
+                    Colour,
+                    White,
+                    ((Share - 1.0) / TwinkleFlash as f32).min(1.0),
+                ),
+                Some(Share) => Mix(Ground, Colour, Share),
+                None => Colour,
+            };
+            Cells[Row][Column] = Cell {
+                Glyph: Braille(Bits),
+                Fore,
+                Ground,
+            };
+        }
+    }
+}
+
+/// The colour of a cell's air for dots: the mean of its two pixels, when
+/// they differ by no more than `DotGroundApart`.
+fn Air(Cells: &[Vec<Cell>], Column: usize, Row: usize) -> Option<Colour> {
+    let (Upper, Lower) = Cells.get(Row)?.get(Column)?.Pixels()?;
+    let Apart: u16 = (0..3)
+        .map(|Channel| u16::from(Upper[Channel].abs_diff(Lower[Channel])))
+        .sum();
+    (Apart <= DotGroundApart).then(|| Mix(Upper, Lower, 0.5))
+}
+
 /// The sky clock of `rows` rows of sky and one horizon line. With `fine`
 /// light the lit air stirs; without, the picture changes only as the sky
 /// moves.
-pub fn Picture(
-    Columns: usize,
-    Rows: usize,
-    Moment: Moment,
-    Location: &Location,
-    Fine: bool,
-) -> Picture {
+pub fn Sky(Columns: usize, Rows: usize, Moment: Moment, Location: &Location, Fine: bool) -> Sky {
     let View = View::New(Columns, Rows, Moment, Location);
     let (Sun, Moon) = (Ephemeris::Sun(Moment), Ephemeris::Moon(Moment));
     let Phase = Ephemeris::Elongation(&Sun, &Moon);
@@ -574,36 +797,50 @@ pub fn Picture(
     let Fading = Twilight
         .as_ref()
         .map_or(Day, |Twilight| Day.max(Twilight.Share));
-    let (Drawn, Haze) = Points(&View, 1.0 - Day);
+    let (Stars, Motes) = Points(&View, 1.0 - Day);
     let Tall = Rows * 2;
-    let Body = (Rows as f64 * MoonByRows).max(MoonLeast);
-    // The whole disc stays over the horizon.
-    let MoonPlace = View
-        .Point(&Moon)
-        .map(|(X, Y, _)| (X, Y.min(Tall as f64 - Body - 0.5), Body));
-    let SunPlace = View.Point(&Sun).map(|(X, Y, _)| (X, Y));
+    let Body = (Rows as f64 * MoonByRows).clamp(MoonLeast, MoonMost);
+    // A whole disc stays in the picture: over the horizon and within its
+    // edges, the Moon's and the Sun's alike.
+    let Within = |X: f64, Y: f64, Radius: f64| {
+        let Margin = Radius + 0.5;
+        let Columns = Columns as f64;
+        (
+            X.clamp(
+                Margin.min(Columns / 2.0),
+                (Columns - Margin).max(Columns / 2.0),
+            ),
+            Y.clamp(Margin, (Tall as f64 - Margin).max(Margin)),
+        )
+    };
+    let MoonPlace = View.Point(&Moon).map(|(X, Y, _)| {
+        let (X, Y) = Within(X, Y, Body);
+        (X, Y, Body)
+    });
+    let SunPlace = View.Point(&Sun).map(|(X, Y, _)| Within(X, Y, SunRadius));
     let Lights = Lights {
-        Haze: Blurred(Haze, Columns, Tall),
-        Columns,
         Tall,
         Up: View.Up,
         Across: View.Across,
         Moon: MoonPlace.map(|(X, Y, Body)| (X, Y, Body, (1.0 - Phase.to_radians().cos()) / 2.0)),
         Sun: SunPlace,
-        SunAcross: View.Offset(SunAzimuth) * View.Across / 2.0,
+        SunAcross: View.Offset(SunAzimuth) * View.Across,
         Day,
         Dusk,
         Twilight,
         Second: Fine.then_some(Moment.floor() as i64),
     };
     let mut Canvas = Canvas::New(Columns, Rows, |X, Y| Lights.At(X, Y));
-    for Item in Drawn {
-        match Item {
-            Drawn::Dot(X, Y, Colour) => Canvas.Dot(X, Y, Colour),
-            // A brighter star already stands at a cell that is marked.
-            Drawn::Mark(Column, Row, _, _) if Canvas.Marked(Column, Row) => {}
-            Drawn::Mark(Column, Row, Glyph, Colour) => Canvas.Mark(Column, Row, Glyph, Colour),
-        }
+    let (mut Stars, mut Motes) = (Stars, Motes);
+    // No star and no point of the Milky Way shows through the Moon or the Sun.
+    let Discs = [
+        MoonPlace,
+        SunPlace.map(|(SunX, SunY)| (SunX, SunY, SunRadius)),
+    ];
+    for (CentreX, CentreY, Radius) in Discs.into_iter().flatten() {
+        let Clear = |X: f64, Y: f64| (X - CentreX).hypot(Y - CentreY) > Radius + 0.8;
+        Stars.retain(|Star| Clear(Star.X as f64 + 0.5, Star.Y as f64 + 0.5));
+        Motes.retain(|&(Column, Row, _)| Clear(Column as f64 + 0.5, (Row * 2) as f64 + 1.0));
     }
     if let Some(Moon) = MoonPlace {
         DrawMoon(&mut Canvas, Moon, Phase, View.North, Fading);
@@ -611,18 +848,27 @@ pub fn Picture(
     if let Some((SunX, SunY)) = SunPlace {
         DrawSun(&mut Canvas, SunX, SunY);
     }
-    let mut Cells = Canvas.Cells();
-    // The horizon: a thin white line at the foot of the sky.
-    Cells.push(
-        (0..Columns)
-            .map(|Column| Cell {
-                Glyph: '▁',
-                Fore: White,
-                Ground: Lights.At(Column, Tall - 1),
-            })
-            .collect(),
-    );
-    Cells
+    let Horizon = (0..Columns)
+        .map(|Column| crate::Canvas::Shown(Lights.At(Column, Tall - 1)))
+        .collect();
+    Sky {
+        Base: Canvas,
+        Stars,
+        Motes,
+        Horizon,
+        Night: Eased(-SunAltitude, 6.0, 10.0),
+        Starlight: (1.0 - StarsFadeByDay * Day) as f32,
+    }
+}
+/// The cells of the sky clock at a moment.
+pub fn Picture(
+    Columns: usize,
+    Rows: usize,
+    Moment: Moment,
+    Location: &Location,
+    Fine: bool,
+) -> Picture {
+    Sky(Columns, Rows, Moment, Location, Fine).Cells(Moment)
 }
 
 #[cfg(test)]

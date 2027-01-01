@@ -228,6 +228,7 @@ tuiIdle = Paratum
 tuiObservationStopped = Observatio cessavit; /session select ID eam iterum aperit.
 tuiPrivateState = Repositorium adumbrationis vel historiae non praesto est aut ab alio terminali tenetur.
 herdrReportError = Status interfaciei ad herdr nuntiari non potuit. Nuntiatio in hoc cursu desiit.
+tuiFolderHelp = { $Key } Sessionem in { $Folder } crea; verba prius scripta primus eius nuntius fiunt
 tuiEmptyHelp = F2 Sessionem Continua · F2 Deinde Ctrl+N Sessionem Crea
 tuiReturnHelp = Utere /session select . ut ad sessionem novissime electam redeas.
 tuiHistory = Historia colloquii
@@ -247,6 +248,7 @@ fileUnchanged = Immutata
 previewDigest = Summa cryptographica praemonstrationis ostensae
 fileVersionConflict = Fasciculus mutatus est. Eum iterum inspice et novam mutationem para.
 fileEditMatch = Textus substituendus non semel exacte inventus est. Fasciculum inspice et substitutionem accuratius defini.
+approvalReviewPending = Singula recense et exspecta dum tempus praefinitum transeat antequam approbes.
 approvalPreviewError = Approbatio praemonstrationem mutationis ostensam confirmare debet.
 
 toolGlob = Fasciculos invenire
@@ -1067,7 +1069,6 @@ reviewMissing = Deest
 reviewBefore = Notam in moderatione terminalis mobilis prius inspice.
 reviewManual = Summam recognosce. Rege terminale mobile ut ipse pergas.
 phoneKey = Clavis
-phoneScreenshot = Imago scrinii
 phoneInput = Inscribe
 recipeDevicesEach = Quaeque machina
 recipeDevicesListed = Hae solae machinae
@@ -1122,6 +1123,7 @@ gatewayFieldLimits = Limites
 gatewayFieldLimit = Limes
 gatewayFieldPeriodSeconds = Periodus (s)
 gatewayFieldPeriodAnchorUnixMs = Initium periodi (Unix ms)
+recipePhoneLocator = Nomen visionis ad locum in telephono inveniendum
 gatewayFieldTimeZone = Zona horaria
 gatewayFieldScope = Ambitus
 gatewayFieldConsumer = Consumens
@@ -1891,7 +1893,7 @@ recipePeers = Quarum Recipe Sessionibus Sessiones huius Recipe scribere possint
 recipePeersEvery = Omnes Recipe
 recipePeersOwn = Haec Recipe
 commandLocation = Locus Observationis
-saveLocation = Locum observationis horologii caelestis servare
+saveLocation = Locum observationis imaginis otii servare
 locationSaved = Locus observationis servatus est.
 locationCurrent = Locus observationis: latitudo { $Latitude }°, longitudo { $Longitude }°. Utere /location LATITUDO LONGITUDO ad eum statuendum, ut /location 39.9 116.4.
 locationInvalid = Da latitudinem a -90 ad 90 et longitudinem a -180 ad 180, ut /location 39.9 116.4.
@@ -1921,12 +1923,12 @@ skyLongitude = Long. { $Degrees }° { $Side ->
     [East] Or.
    *[West] Occ.
     }
-commandStage = Figurae Horologii Caelestis
-listStage = Figuras horologii caelestis et statum cuiusque enumerare
+commandStage = Figurae Imaginis Otii
+listStage = Figuras imaginis otii et statum cuiusque enumerare
 showStage = Imagines figurarum ostendere
 enableStage = Figuram unam admittere
 disableStage = Figuram unam removere
-configureStage = Constitue Numerum Maximum Figurarum et Probabilitatem Scaenae Vacuae
+configureStage = Constitue Numerum Maximum Figurarum et Probabilitatem Imaginis Vacuae
 stageMaxObjects = Maximus Numerus Figurarum in Imagine (0–2)
 stageEmptyPercent = Probabilitas Ordinaria Scaenae Vacuae (0–100)
 stageLimits = Ad { $Maximum } Figuras in Imagine. Probabilitas Ordinaria Scaenae Vacuae { $Empty }% Est.
@@ -1934,33 +1936,15 @@ stageElement = Nomen figurae
 stageElementName = { $Element ->
     [Tree] Arbor
     [Owl] Bubo
-    [Rabbit] Lepus
-    [Stargazer] Speculator stellarum
-    [Wizard] Magus
     [Cloud] Nubes
     [Island] Insula volans
     [Ufo] UFO
-    [Dragon] Draco
     [Rainbow] Arcus caelestis
     [ChristmasTree] Arbor natalicia
-    [Santa] Sanctus Nicolaus cum tarandris
     [PumpkinLantern] Lucerna Cucurbitae
-    [BlackCat] Feles Nigra
-    [Bats] Vespertiliones
-    [Ghost] Larva
-    [Skeleton] Ossa Humana
-    [Vampire] Vampyrus
-    [Witch] Saga Scopis Vecta
     [Lighthouse] Pharus
-    [Windmill] Mola Ventaria
     [Whale] Balaena Caeli
     [HotAirBalloon] Globus Aerostaticus
-    [MeteorShower] Imber Meteororum
-    [Cat] Feles
-    [Dog] Canis
-    [Fireworks] Ignes Anni Novi
-    [EasterRabbit] Cuniculus Paschalis
-    [Clown] Scurra
    *[other] { $Element }
     }
 columnStageElement = Figura
@@ -1992,7 +1976,6 @@ columnStageChance = Probabilitas Sortis (Dies / Crepusculum / Nox)
 stageChance = { $Day }% / { $Twilight }% / { $Night }%
 columnStageGroup = Ordo
 stageGroup = { $Group ->
-    [Performer] Artifex
     [Wonder] Mirabile caeli
    *[Single] Singularis
     }
@@ -2014,21 +1997,20 @@ stageFestivalName = { $Festival ->
     [AprilFools] Dies Stultorum
    *[None] Nullum
     }
-stageWitchChance = Saga Scopis Vecta in Vigilia Omnium Sanctorum { $Halloween }% et in Nocte Walpurgis { $Walpurgis }% apparet.
 stageCasting = Sors Figurarum Singulis { $Minutes } Minutis Ducitur. Probabilitates Ante Sortem Scaenae Vacuae et Limitem Numeri Computantur.
-stageUsage = Utere armillary stage show [NOMEN] ut Imagines Videas. Utere armillary stage configure ut Configurationem Inspicias vel Mutes.
+stageUsage = Utere armillary stage show [NOMEN] ut Imagines Videas. Utere armillary stage configure ut Configurationem Imaginis Otii Inspicias vel Mutes.
 stageEnabled = Figura «{ $Element }» admissa est.
 stageDisabled = Figura «{ $Element }» remota est.
-stageKeptByHost = Host configurationem scaenae servat, nunc versionis { $Version }, quae omnibus clientibus huius Hospitis valet.
-stageKeptByClient = Tabula configurationis huius clientis configurationem scaenae servat.
-stageTitle = Scaena caelestis
-stageSettingsHeading = Configuratio scaenae
+stageKeptByHost = Host configurationem imaginis otii servat, nunc versionis { $Version }, quae omnibus clientibus huius Hospitis valet.
+stageKeptByClient = Tabula configurationis huius clientis configurationem imaginis otii servat.
+stageTitle = Imago otii
+stageSettingsHeading = Configuratio imaginis
 stageFigures = Figurae
-stagePending = Configuratio scaenae legitur.
+stagePending = Configuratio imaginis otii legitur.
 stageVersion = Haec est configurationis versio { $Version }.
 stageUnsaved = Haec pagina mutationes nondum servatas continet.
-stageSaved = Configuratio scaenae ut versio { $Version } servata est.
-stageConflict = Configuratio scaenae alibi mutata est. Pagina nunc versionem { $Version } Hospitis ostendit, et mutationes huius paginae nondum servatae abiectae sunt.
+stageSaved = Configuratio imaginis otii ut versio { $Version } servata est.
+stageConflict = Configuratio imaginis otii alibi mutata est. Pagina nunc versionem { $Version } Hospitis ostendit, et mutationes huius paginae nondum servatae abiectae sunt.
 stageReadOnly = Haec Clavis configurationem legere potest. Commutatoria et limites huius paginae legenda ostenduntur.
 stageUnknownNames = Configuratio nomina figurarum continet quae haec pagina non habet: { $Names }. Servando haec nomina integra manent.
 stageDiscard = Mutationes abicere
@@ -2745,6 +2727,8 @@ handoffConfirm = Agens pergat?
 handoffKeys = ↑/↓ Elige · Enter Inspice · Esc Redi
 handoffResume = Perge
 handoffQueryFailed = Status non patet
+handoffStopAction = Actionem siste
+handoffNoAction = Nulla actio sisti potest.
 handoffPause = Siste
 handoffTake = Rege
 handoffReturn = Finem regendi fac
@@ -3142,6 +3126,97 @@ phoneInfo = Singula Terminalis
 phonePermissions = Permissa
 phoneApps = Applicationes
 phoneIdentifier = ID Terminalis
+deviceRecordKind = Sine cliente
+deviceForgetRecord = Computatrum { $Name } dele?
+screenAdd = Adde ostentorium
+screenAddFor = Adde ostentorium ad { $Name }
+screenDrop = Dele ostentorium
+screenDropConfirm = Dele ostentorium { $Name } et optiones eius?
+screenOwner = Computatrum
+screenNewComputer = Computatrum sine cliente
+screenComputerName = Nomen computatri
+screenDefaultName = Ostentorium { $Number }
+screenCapturedBy = Per { $Name } captum
+screenNodeOffline = { $Name } abest
+screenPendingNotice = Ostentorium { $Name } nondum ad computatrum pertinet.
+screenAssignOwner = Assigna
+deviceScreenSettings = Optiones ostentorii
+deviceScreenName = Nomen ostentorii
+deviceScreenSaved = Ostentorium servatum.
+deviceScreenSourceGone = Fons ostentorii nunc deest.
+deviceScreenNoSource = Nullum instrumentum capiendi inventum
+screenNoSource = Nullus fons praesto est.
+screenVideoMode = Modus Capturae
+screenReadOnly = Visus Tantum
+screenSettings = Scopus imaginis
+screenName = Nomen scopi
+screenSource = Fons imaginis
+screenInput = Modus imperandi
+screenExtra = Facultates additae
+screenFieldMore = Plura
+screenFieldDistribution = Distributio morae
+screenFieldUniform = Aequalis
+screenFieldShort = Morae breviores
+screenFieldFrameRetention = Imago servanda
+screenFieldSession = Serva in sessione
+screenFieldTransient = Semel tantum (sine indice qui imagine addita eget)
+screenFieldGuideColor = Color signorum
+screenFieldAmber = Sucineus
+screenFieldBlue = Caeruleus
+screenFieldCrimson = Purpureus
+screenFieldShowGuide = Ostende ductum
+screenFieldDiagram = Schema locorum
+screenFieldHideGuide = Cela ductum
+screenFieldHoldMs = Duratio pressus (ms)
+screenFieldKeyGapMs = Intervallum clavium (ms)
+screenFieldButtonGapMs = Intervallum bullarum et rotae (ms)
+screenFieldAuto = Secundum celeritatem
+screenFieldClickRadius = Radius tactus (px)
+screenFieldMaximumOffset = Distantia maxima (px)
+screenFieldTrajectory = Motus
+screenFieldSmooth = Crescens et decrescens
+screenFieldDirect = Linearis 1∶1
+screenFieldDecelerate = Decrescens
+screenFieldAbsolute = Absolutus
+screenFieldMotionSpeed = Celeritas motus
+screenFieldMotionTimeoutMs = Tempus motus maximum (ms)
+screenFieldPrecision = Error loci admissus (px)
+screenFieldWheelMode = Modus rotae
+screenFieldManual = Gradatim
+screenFieldWatchdogMs = Mora discessionis (ms)
+screenFieldSpeed = Celeritas
+screenFieldRelaxed = Lenta
+screenFieldBalanced = Media
+screenFieldFast = Celer
+screenFieldContacts = Contactus
+screenFieldTouchRange = Finis coordinatarum tactus
+screenFieldInputMethod = Textus inserendus
+screenFieldControlTree = Loca instrumentorum
+screenFieldConsumerKeys = Claves systematis
+screenFieldBack = Retro
+screenFieldHome = Domus
+screenFieldVolumeUp = Sonum auge
+screenFieldVolumeDown = Sonum minue
+screenFieldCalibrationPending = Tactus metiendus
+screenFieldCalibrationFeedback = Responsum tactus in imagine
+screenFieldCalibrationErrors = Ultimi quinque errores (puncta imaginis)
+screenFieldCalibrationLimit = Error maximus (puncta imaginis)
+screenFieldCalibrationFailed = Mensura defecit, tactus interdictus
+screenFieldKeyboardKeys = Claves simul pressae
+screenFieldLayouts = Ordines clavium
+screenFieldRelativeRange = Finis motus relativi
+screenFieldAbsoluteRange = Finis coordinatarum absolutarum
+screenFieldButtons = Claves indicis
+screenFieldWheel = Rota
+screenFieldResetTimeoutMs = Mora relaxationis (ms)
+screenFieldPositionFeedback = Locus confirmandus
+screenFieldClipboard = Tabula temporaria
+screenFieldLedReadback = Status luminis
+screenPick = Partem elige
+screenMissing = Vide an fons imaginis, modus imperandi et facultates additae praesto sint.
+screenBusy = Exspecta dum instrumentum vacet antequam configurationem mutes.
+screenConflict = Servari non potuit. Iterum quaere et configurationem inspice.
+screenSaved = Scopus imaginis servatus est.
 phoneSetup = Terminale Mobile Coniunge
 phoneDisabled = Instrumenta Terminalium Mobilium Inactiva
 phoneUpgrade = Hospitem Renova
@@ -3336,3 +3411,34 @@ projectFilesCustom = Plicae nominatae
 projectFilesOff = Nullae
 projectFileNames = Nomina plicarum
 projectFileAncestors = Etiam plicas superiores lege
+screenOperatorTouch = Tactu instrumenti imperium cape
+screenIdleMs = Mora ante restitutionem (ms)
+voiceShareScreen = Imagines concessas cum hoc exemplari vocis communica
+voiceFastest = Celerrime
+voiceShareScope = Hac tantum conexione imagines ex applicationibus huic exemplari concessis accipiuntur.
+voiceShareRequested = Communicatio imaginum petita
+screenUnsettled = Nondum stabilis
+screenTimeObserve = Tempus ad inspiciendum et inveniendum
+screenTimeTap = Tempus ab imagine probata ad petitionem, deinde ad actum probatum
+screenFieldOperationMode = Modus agendi
+screenFieldDrive = Agere
+screenFieldGuide = Ducere
+screenFieldDryRun = Simulare
+screenFieldBackground = In recessu agere
+screenFieldStepLimit = Numerus maximus graduum
+screenFieldTimeLimitSeconds = Tempus maximum (s)
+screenFieldLoopUse = { $steps }/{ $limit } gradus, { $seconds }/{ $total } s
+screenFieldLoopHalf = Dimidium consumptum
+screenFieldLoopLimit = Finis attactus
+screenFieldLoopEnd = Finitum
+screenFieldPreviewOnly = Simulatio sine actu
+handoffPauseKeys = Actiones in hoc instrumento siste (Ctrl+Space vel bis Esc intra secundum)
+screenStepMove = Indicem movere
+screenStepDoubleClick = Bis premere
+screenStepDrag = Trahere
+screenStepLongPress = Diu premere
+screenStepScroll = Volvere
+screenStepTouch = Tangere
+screenStepWait = Exspectare
+screenStepSay = Explicare
+screenStepDone = Finire

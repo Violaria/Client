@@ -218,6 +218,7 @@ tuiIdle = 就緒
 tuiObservationStopped = 觀測已停止；/session select ID 重新載入。
 tuiPrivateState = 草稿/歷史記錄儲存空間不可用或由其他終端機佔用。
 herdrReportError = 向 herdr 回報介面狀態失敗。本次執行的回報已停止。
+tuiFolderHelp = { $Key } 在 { $Folder } 中建立工作階段；先輸入的文字成為第一則訊息
 tuiEmptyHelp = F2 繼續工作階段 · F2 然後 Ctrl+N 建立工作階段
 tuiReturnHelp = 使用 /session select . 返回上次選取的工作階段。
 tuiHistory = 對話歷史記錄
@@ -1057,7 +1058,6 @@ reviewMissing = 遺漏
 reviewBefore = 請先在行動裝置控制中檢查 ID。
 reviewManual = 確認目前總額。接管並繼續親自處理。
 phoneKey = 金鑰
-phoneScreenshot = 螢幕截圖
 phoneInput = 輸入
 recipeDevicesEach = 每個裝置
 recipeDevicesListed = 僅這些裝置
@@ -1112,6 +1112,7 @@ gatewayFieldLimits = 限制
 gatewayFieldLimit = 限制值
 gatewayFieldPeriodSeconds = 週期（秒）
 gatewayFieldPeriodAnchorUnixMs = 週期錨點 (Unix 毫秒)
+recipePhoneLocator = 手機定位用的視覺能力別名
 gatewayFieldTimeZone = 時區
 gatewayFieldScope = 範圍
 gatewayFieldConsumer = 消費者
@@ -1880,7 +1881,7 @@ recipePeers = 此配方的工作階段可寫入之配方的工作階段
 recipePeersEvery = 所有配方
 recipePeersOwn = 此配方
 commandLocation = 觀測位置
-saveLocation = 儲存星空時鐘的觀測位置
+saveLocation = 儲存待機畫面的觀測位置
 locationSaved = 觀測位置已儲存。
 locationCurrent = 觀測位置：緯度 { $Latitude }°，經度 { $Longitude }°。使用 /location LATITUDE LONGITUDE 進行設定，例如 /location 39.9 116.4。
 locationInvalid = 請提供介於 -90 至 90 的緯度與介於 -180 至 180 的經度，例如 /location 39.9 116.4。
@@ -1910,12 +1911,12 @@ skyLongitude = { $Degrees }° { $Side ->
     [East] 東
    *[West] 西
     }
-commandStage = 星空時鐘圖案
-listStage = 列出星空時鐘的圖案及其啟用狀態
+commandStage = 待機畫面的景物
+listStage = 列出待機畫面的景物及其啟用狀態
 showStage = 顯示圖案的繪製內容
 enableStage = 啟用單一圖案
 disableStage = 停用單一圖案
-configureStage = 設定星空舞臺物件上限與空轉機率
+configureStage = 設定待機畫面的景物上限與空景機率
 stageMaxObjects = 每張圖片最大物件數（0–2）
 stageEmptyPercent = 一般空轉機率（0–100）
 stageLimits = 每張圖片最多 { $Maximum } 個物件。一般空轉機率為 { $Empty }%。
@@ -1923,33 +1924,15 @@ stageElement = 圖案名稱
 stageElementName = { $Element ->
     [Tree] 樹
     [Owl] 貓頭鷹
-    [Rabbit] 兔子
-    [Stargazer] 觀星者
-    [Wizard] 巫師
     [Cloud] 雲朵
     [Island] 浮島
     [Ufo] UFO
-    [Dragon] 龍
     [Rainbow] 彩虹
     [ChristmasTree] 聖誕樹
-    [Santa] 聖誕老人與馴鹿
     [PumpkinLantern] 南瓜燈
-    [BlackCat] 黑貓
-    [Bats] 蝙蝠
-    [Ghost] 幽靈
-    [Skeleton] 骷髏
-    [Vampire] 吸血鬼
-    [Witch] 掃帚女巫
     [Lighthouse] 燈塔
-    [Windmill] 風車
     [Whale] 天空鯨魚
     [HotAirBalloon] 熱氣球
-    [MeteorShower] 流星雨
-    [Cat] 貓
-    [Dog] 狗
-    [Fireworks] 新年煙火
-    [EasterRabbit] 復活節兔子
-    [Clown] 小丑
    *[other] { $Element }
     }
 columnStageElement = 人物
@@ -1981,7 +1964,6 @@ columnStageChance = 候選機率（白天／黃昏／夜晚）
 stageChance = { $Day }% / { $Twilight }% / { $Night }%
 columnStageGroup = 群組
 stageGroup = { $Group ->
-    [Performer] 表演者
     [Wonder] 天空奇觀
    *[Single] 單獨
     }
@@ -2003,21 +1985,20 @@ stageFestivalName = { $Festival ->
     [AprilFools] 愚人節
    *[None] 無
     }
-stageWitchChance = 萬聖節的掃帚女巫施法機率為 { $Halloween }%，華普格吉斯之夜為 { $Walpurgis }%。
 stageCasting = 舞臺每 { $Minutes } 分鐘抽取一次演員。候選機率在空抽和物件限制之前套用。
-stageUsage = 使用 armillary stage show [NAME] 檢檢視表。使用 armillary stage configure 檢查或變更其設定。
+stageUsage = 使用 armillary stage show [名稱] 檢視圖樣，使用 armillary stage configure 檢視或變更待機畫面設定。
 stageEnabled = 人物 "{ $Element }" 已啟用。
 stageDisabled = 人物 "{ $Element }" 已停用。
-stageKeptByHost = 伺服器保留舞臺設定，目前為版本 { $Version }；適用於此伺服器的所有使用者端。
-stageKeptByClient = 此使用者端的設定檔案保留舞臺設定。
-stageTitle = 星空舞臺
-stageSettingsHeading = 舞臺設定
+stageKeptByHost = 待機畫面設定保存在 Host，目前為第 { $Version } 版，對連線此 Host 的全部用戶端生效。
+stageKeptByClient = 待機畫面設定保存在本用戶端的設定檔。
+stageTitle = 待機畫面
+stageSettingsHeading = 畫面設定
 stageFigures = 人物
-stagePending = 正在讀取舞臺設定。
+stagePending = 正在讀取待機畫面設定。
 stageVersion = 這是版本 { $Version } 的設定。
 stageUnsaved = 此頁面包含尚未儲存的變更。
-stageSaved = 舞臺設定已儲存為版本 { $Version }。
-stageConflict = 舞臺設定已在別處變更。此頁面現在顯示伺服器的版本 { $Version }，且此頁面的未儲存變更已遭捨棄。
+stageSaved = 待機畫面設定已儲存為第 { $Version } 版。
+stageConflict = 待機畫面設定已在別處變更。頁面現顯示 Host 上的第 { $Version } 版設定，本頁未儲存的變更已捨棄。
 stageReadOnly = 此金鑰可讀取組態。此頁面上的切換開關和限制僅供讀取顯示。
 stageUnknownNames = 設定中包含此頁面所無的人物名稱：{ $Names }。儲存時會保留這些名稱不變。
 stageDiscard = 捨棄變更

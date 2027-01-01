@@ -9,10 +9,15 @@ import org.json.JSONObject;
 // Scoped to one page traversal. The accessibility tree, labels and node IDs
 // stay on the phone. Only the point and the opaque page revision leave it.
 final class Target {
+    static final class Rejected extends SecurityException {
+        final String Reason;
+        Rejected(String Reason) { this.Reason=Reason; }
+    }
     private final String Digest;
     private final Rect Viewport;
     private AccessibilityNodeInfo Match;
     private Rect Bounds;
+    private final java.util.ArrayList<AccessibilityNodeInfo> Controls=new java.util.ArrayList<>();
     private final MessageDigest Labels;
 
     Target(String Digest,Rect Viewport) throws Exception {
@@ -33,7 +38,9 @@ final class Target {
     }
 
     void Consider(AccessibilityNodeInfo Node,Rect Area) {
-        if (Digest.isEmpty() || !Node.isVisibleToUser() || !Rect.intersects(Area,Viewport)) return;
+        if (!Node.isVisibleToUser() || !Rect.intersects(Area,Viewport)) return;
+        if (Node.isClickable() || Node.isEditable() || Node.isLongClickable()) Controls.add(Node);
+        if (Digest.isEmpty()) return;
         if (Digest.length()!=64) throw new SecurityException();
         if (!Matches(Node.getText()) && !Matches(Node.getContentDescription())) return;
         if (!Viewport.contains(Area) || Area.isEmpty()) throw new SecurityException();
@@ -83,11 +90,44 @@ final class Target {
         return Point;
     }
 
-    void Validate(JSONObject Gesture) throws Exception {
-        if (Match==null) return;
-        JSONObject Expected=Position();
+    private static org.json.JSONArray Box(Rect R) {
+        return new org.json.JSONArray().put(R.left).put(R.top).put(R.right).put(R.bottom);
+    }
+
+    JSONObject Geometry(android.graphics.Point Size) throws Exception {
+        JSONObject Map=new JSONObject().put("Width",Size.x).put("Height",Size.y).put("Viewport",Box(Viewport));
+        if (Bounds!=null) Map.put("Target",Box(Bounds));
+        return Map;
+    }
+
+    // Verify the original anchor separately from the sampled physical point.
+    // Hidden, disabled and overlapping targets never become a jitter fallback.
+    int[] Validate(JSONObject Gesture,JSONObject Landing) throws Exception {
         JSONObject Actual=Gesture.getJSONObject("Point");
-        if (Actual.getInt("X")!=Expected.getInt("X") || Actual.getInt("Y")!=Expected.getInt("Y"))
-            throw new SecurityException();
+        if (Match!=null) {
+            JSONObject Expected=Position();
+            if (Actual.getInt("X")!=Expected.getInt("X") || Actual.getInt("Y")!=Expected.getInt("Y"))
+                throw new SecurityException();
+        }
+        int[] Anchor=Visual.Point(Viewport,Actual);
+        int X=Landing==null?Anchor[0]:Landing.getInt("X");
+        int Y=Landing==null?Anchor[1]:Landing.getInt("Y");
+        if (!Viewport.contains(X,Y)) throw new Rejected("Bounds");
+        int Radius=3;
+        if (Bounds!=null) {
+            Radius=Math.min(Math.min(Anchor[0]-Bounds.left,Bounds.right-1-Anchor[0]),
+                Math.min(Anchor[1]-Bounds.top,Bounds.bottom-1-Anchor[1]))-2;
+        }
+        if (Math.hypot((double)X-Anchor[0],(double)Y-Anchor[1])>Radius) throw new Rejected("Radius");
+        for (AccessibilityNodeInfo Other:Controls) {
+            if (Other.equals(Match)) continue;
+            Rect Area=new Rect();
+            Other.getBoundsInScreen(Area);
+            boolean WasInside=Area.contains(Anchor[0],Anchor[1]);
+            boolean NowInside=Area.contains(X,Y);
+            if (WasInside!=NowInside || (NowInside && (Match!=null || !Other.isEnabled())))
+                throw new Rejected("Overlap");
+        }
+        return new int[]{X,Y};
     }
 }

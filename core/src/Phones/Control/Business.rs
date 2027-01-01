@@ -77,6 +77,7 @@ mod Tests {
             Direction: None,
             Gesture: None,
             Locate: None,
+            Screen: None,
             Key: None,
         };
         let Page = |Viewed| {

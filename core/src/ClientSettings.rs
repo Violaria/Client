@@ -50,30 +50,36 @@ impl StageLimits {
     }
 }
 
-pub const StageElementNames: [&str; 29] = [
+pub const StageElementNames: [&str; 11] = [
     "Tree",
     "Owl",
-    "Rabbit",
-    "Stargazer",
-    "Wizard",
     "Cloud",
     "Island",
     "Ufo",
-    "Dragon",
     "Rainbow",
     "ChristmasTree",
-    "Santa",
     "PumpkinLantern",
+    "Lighthouse",
+    "Whale",
+    "HotAirBalloon",
+];
+/// Names of elements that left the cast; settings may still hold them.
+pub const RetiredStageElements: [&str; 21] = [
+    "Pianist",
+    "Painter",
+    "Astronaut",
+    "Rabbit",
+    "Stargazer",
+    "Wizard",
+    "Dragon",
+    "Santa",
     "BlackCat",
     "Bats",
     "Ghost",
     "Skeleton",
     "Vampire",
     "Witch",
-    "Lighthouse",
     "Windmill",
-    "Whale",
-    "HotAirBalloon",
     "MeteorShower",
     "Cat",
     "Dog",
@@ -81,7 +87,6 @@ pub const StageElementNames: [&str; 29] = [
     "EasterRabbit",
     "Clown",
 ];
-pub const RetiredStageElements: [&str; 3] = ["Pianist", "Painter", "Astronaut"];
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct McpIdentitySettings {

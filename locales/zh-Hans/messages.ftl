@@ -225,6 +225,7 @@ tuiIdle = 就绪
 tuiObservationStopped = 观察已停止，可用 /session select ID 重新加载。
 tuiPrivateState = 草稿／历史存储不可用，或另一终端正在编辑此会话。
 herdrReportError = 向 herdr 上报界面状态失败，本次运行已停止上报。
+tuiFolderHelp = { $Key } 在 { $Folder } 中新建会话；先输入的文字成为第一条消息
 tuiEmptyHelp = F2 继续会话 · F2 后按 Ctrl+N 新建会话
 tuiReturnHelp = 使用 /session select . 返回上次选择的会话。
 tuiHistory = 会话历史
@@ -244,6 +245,7 @@ fileUnchanged = 内容未变
 previewDigest = 所显示预览的摘要
 fileVersionConflict = 文件已被修改。请重新检查文件，再生成修改。
 fileEditMatch = 待替换内容未恰好匹配一次。请检查文件并缩小替换范围。
+approvalReviewPending = 请核对操作内容，等倒计时结束后再批准。
 approvalPreviewError = 批准操作必须确认当前显示的修改预览。
 
 toolGlob = 查找文件
@@ -1064,7 +1066,6 @@ reviewMissing = 未提供
 reviewBefore = 请先在移动终端控制中核对编号。
 reviewManual = 请核对最新金额。接管后由本人处理。
 phoneKey = 按键
-phoneScreenshot = 截图
 phoneInput = 输入
 recipeDevicesEach = 每台设备
 recipeDevicesListed = 只用下列设备
@@ -1119,6 +1120,7 @@ gatewayFieldLimits = 限额
 gatewayFieldLimit = 上限
 gatewayFieldPeriodSeconds = 周期（秒）
 gatewayFieldPeriodAnchorUnixMs = 周期起点（Unix 毫秒）
+recipePhoneLocator = 手机定位用的视觉能力别名
 gatewayFieldTimeZone = 时区
 gatewayFieldScope = 范围
 gatewayFieldConsumer = 调用方
@@ -1888,7 +1890,7 @@ recipePeers = 本 Recipe 的会话可以写信给哪些 Recipe 的会话
 recipePeersEvery = 所有 Recipe
 recipePeersOwn = 本 Recipe
 commandLocation = 观测位置
-saveLocation = 保存星空时钟的观测位置
+saveLocation = 保存待机画面的观测位置
 locationSaved = 已保存观测位置。
 locationCurrent = 观测位置：纬度 { $Latitude }°，经度 { $Longitude }°。使用 /location 纬度 经度 设置，例如 /location 39.9 116.4。
 locationInvalid = 请输入 -90 至 90 的纬度和 -180 至 180 的经度，例如 /location 39.9 116.4。
@@ -1918,12 +1920,12 @@ skyLongitude = { $Side ->
     [East] 东经
    *[West] 西经
     } { $Degrees }°
-commandStage = 星空时钟的景物
-listStage = 列出星空时钟的景物及其启用状态
+commandStage = 待机画面的景物
+listStage = 列出待机画面的景物及其启用状态
 showStage = 显示景物的图样
 enableStage = 启用一种景物
 disableStage = 停用一种景物
-configureStage = 配置星空舞台的景物上限和空景概率
+configureStage = 配置待机画面的景物上限和空景概率
 stageMaxObjects = 每幅画面的景物上限（0–2）
 stageEmptyPercent = 普通时段的空景概率（0–100）
 stageLimits = 每幅至多 { $Maximum } 个景物。普通时段的空景抽签概率为 { $Empty }%。
@@ -1931,33 +1933,15 @@ stageElement = 景物名称
 stageElementName = { $Element ->
     [Tree] 大树
     [Owl] 猫头鹰
-    [Rabbit] 兔子
-    [Stargazer] 观星者
-    [Wizard] 魔法师
     [Cloud] 云
     [Island] 浮空岛
     [Ufo] UFO
-    [Dragon] 巨龙
     [Rainbow] 彩虹
     [ChristmasTree] 圣诞树
-    [Santa] 圣诞老人与驯鹿
     [PumpkinLantern] 南瓜灯
-    [BlackCat] 黑猫
-    [Bats] 蝙蝠
-    [Ghost] 幽灵
-    [Skeleton] 骷髅
-    [Vampire] 吸血鬼
-    [Witch] 骑扫把的女巫
     [Lighthouse] 灯塔
-    [Windmill] 风车
     [Whale] 星空鲸
     [HotAirBalloon] 热气球
-    [MeteorShower] 流星雨
-    [Cat] 猫
-    [Dog] 狗
-    [Fireworks] 新年烟花
-    [EasterRabbit] 复活节兔子
-    [Clown] 小丑
    *[other] { $Element }
     }
 columnStageElement = 景物
@@ -1989,7 +1973,6 @@ columnStageChance = 候选概率（白昼／晨昏／夜晚）
 stageChance = { $Day }%／{ $Twilight }%／{ $Night }%
 columnStageGroup = 组别
 stageGroup = { $Group ->
-    [Performer] 演出者
     [Wonder] 空中奇景
    *[Single] 单独
     }
@@ -2011,21 +1994,20 @@ stageFestivalName = { $Festival ->
     [AprilFools] 愚人节
    *[None] 无
     }
-stageWitchChance = 骑扫把的女巫在万圣节的出现概率为 { $Halloween }%，在瓦尔普吉斯之夜为 { $Walpurgis }%。
 stageCasting = 景物每 { $Minutes } 分钟抽签一次。候选概率在空景抽签和数量限制之前计算。
-stageUsage = 使用 armillary stage show [名称] 查看图样，使用 armillary stage configure 查看或修改舞台配置。
+stageUsage = 使用 armillary stage show [名称] 查看图样，使用 armillary stage configure 查看或修改待机画面设置。
 stageEnabled = 已启用景物「{ $Element }」。
 stageDisabled = 已停用景物「{ $Element }」。
-stageKeptByHost = 舞台设置保存在 Host，当前为第 { $Version } 版，对连接此 Host 的全部客户端生效。
-stageKeptByClient = 舞台设置保存在本客户端的设置文件。
-stageTitle = 星空舞台
-stageSettingsHeading = 舞台设置
+stageKeptByHost = 待机画面设置保存在 Host，当前为第 { $Version } 版，对连接此 Host 的全部客户端生效。
+stageKeptByClient = 待机画面设置保存在本客户端的设置文件。
+stageTitle = 待机画面
+stageSettingsHeading = 画面设置
 stageFigures = 景物
-stagePending = 正在读取舞台设置。
+stagePending = 正在读取待机画面设置。
 stageVersion = 当前为第 { $Version } 版设置。
 stageUnsaved = 页面上有尚未保存的改动。
-stageSaved = 舞台设置已保存为第 { $Version } 版。
-stageConflict = 舞台设置已在别处修改。页面现显示 Host 上的第 { $Version } 版设置，本页未保存的改动已放弃。
+stageSaved = 待机画面设置已保存为第 { $Version } 版。
+stageConflict = 待机画面设置已在别处修改。页面现显示 Host 上的第 { $Version } 版设置，本页未保存的改动已放弃。
 stageReadOnly = 当前 Key 的权限为读取配置，本页的开关和上限仅供查看。
 stageUnknownNames = 设置中包含本页面未收录的景物名称：{ $Names }。保存时这些名称保持原样。
 stageDiscard = 放弃改动
@@ -2742,6 +2724,8 @@ handoffConfirm = 允许 Agent 继续操作？
 handoffKeys = ↑/↓ 选择 · Enter 查询 · Esc 返回
 handoffResume = 恢复
 handoffQueryFailed = 暂时无法读取状态
+handoffStopAction = 停止当前动作
+handoffNoAction = 没有可停止的动作。
 handoffPause = 暂停
 handoffTake = 接管
 handoffReturn = 结束接管
@@ -3138,6 +3122,97 @@ phoneInfo = 终端详情
 phonePermissions = 权限
 phoneApps = 应用
 phoneIdentifier = 终端 ID
+deviceRecordKind = 未装客户端
+deviceForgetRecord = 删除电脑「{ $Name }」？
+screenAdd = 添加屏幕
+screenAddFor = 为 { $Name } 添加屏幕
+screenDrop = 删除屏幕
+screenDropConfirm = 删除屏幕「{ $Name }」及其设置？
+screenOwner = 所属电脑
+screenNewComputer = 未装客户端的电脑
+screenComputerName = 电脑名称
+screenDefaultName = 屏幕 { $Number }
+screenCapturedBy = 经 { $Name } 采集
+screenNodeOffline = { $Name } 离线
+screenPendingNotice = 屏幕「{ $Name }」尚未指定所属电脑。
+screenAssignOwner = 指定
+deviceScreenSettings = 屏幕设置
+deviceScreenName = 屏幕名称
+deviceScreenSaved = 已保存屏幕。
+deviceScreenSourceGone = 原画面来源当前不可用。
+deviceScreenNoSource = 没有发现采集设备
+screenNoSource = 没有可用的画面来源。请检查设备连接、访问权限及其他屏幕绑定。
+screenVideoMode = 采集模式
+screenReadOnly = 仅观看
+screenSettings = 屏幕目标
+screenName = 目标名称
+screenSource = 画面来源
+screenInput = 输入方式
+screenExtra = 附加能力
+screenFieldMore = 更多设置
+screenFieldDistribution = 延时分布
+screenFieldUniform = 均匀
+screenFieldShort = 偏向短延时
+screenFieldFrameRetention = 单帧留存
+screenFieldSession = 随会话保存
+screenFieldTransient = 仅本次使用（不支持需要图片附件的定位器）
+screenFieldGuideColor = 引导标记颜色
+screenFieldAmber = 琥珀色
+screenFieldBlue = 蓝色
+screenFieldCrimson = 绯红色
+screenFieldShowGuide = 查看引导图
+screenFieldDiagram = 位置示意图
+screenFieldHideGuide = 隐藏引导图
+screenFieldHoldMs = 按住时长（毫秒）
+screenFieldKeyGapMs = 按键间隔（毫秒）
+screenFieldButtonGapMs = 按钮与滚轮间隔（毫秒）
+screenFieldAuto = 跟随动作速度
+screenFieldClickRadius = 点击偏移半径（像素）
+screenFieldMaximumOffset = 最大偏移（像素）
+screenFieldTrajectory = 移动方式
+screenFieldSmooth = 先加速后减速
+screenFieldDirect = 线性 1∶1
+screenFieldDecelerate = 匀减速
+screenFieldAbsolute = 绝对定位
+screenFieldMotionSpeed = 移动速度
+screenFieldMotionTimeoutMs = 移动时限（毫秒）
+screenFieldPrecision = 定位容差（像素）
+screenFieldWheelMode = 滚轮方式
+screenFieldManual = 逐格
+screenFieldWatchdogMs = 失联复位时限（毫秒）
+screenFieldSpeed = 动作速度
+screenFieldRelaxed = 舒缓
+screenFieldBalanced = 适中
+screenFieldFast = 快速
+screenFieldContacts = 触点数
+screenFieldTouchRange = 触摸坐标上限
+screenFieldInputMethod = 文字输入
+screenFieldControlTree = 控件定位
+screenFieldConsumerKeys = 系统按键
+screenFieldBack = 返回
+screenFieldHome = 主页
+screenFieldVolumeUp = 调高音量
+screenFieldVolumeDown = 调低音量
+screenFieldCalibrationPending = 触摸待校准
+screenFieldCalibrationFeedback = 视频触点反馈
+screenFieldCalibrationErrors = 上次五点误差（设备像素）
+screenFieldCalibrationLimit = 允许误差（设备像素）
+screenFieldCalibrationFailed = 校准未通过，触摸已停用
+screenFieldKeyboardKeys = 同时按键数
+screenFieldLayouts = 键盘布局
+screenFieldRelativeRange = 相对移动上限
+screenFieldAbsoluteRange = 绝对坐标上限
+screenFieldButtons = 指针按键数
+screenFieldWheel = 滚轮
+screenFieldResetTimeoutMs = 失联释放时间（毫秒）
+screenFieldPositionFeedback = 可核对位置
+screenFieldClipboard = 剪贴板
+screenFieldLedReadback = 指示灯读回
+screenPick = 请选择
+screenMissing = 请检查画面来源、输入方式和附加能力是否可用。
+screenBusy = 终端空闲后可修改配置。
+screenConflict = 未能保存。请重新扫描并核对配置。
+screenSaved = 已保存屏幕目标。
 phoneSetup = 接入移动终端
 phoneDisabled = 移动终端工具未启用
 phoneUpgrade = 请升级 Host
@@ -3332,3 +3407,34 @@ projectFilesCustom = 指定文件
 projectFilesOff = 不读取
 projectFileNames = 文件名
 projectFileAncestors = 同时读取上级目录
+screenOperatorTouch = 触碰设备时接管
+screenIdleMs = 停手后交还（毫秒）
+voiceShareScreen = 向当前语音模型共享授权画面
+voiceFastest = 最快
+voiceShareScope = 仅本次连接可接收画面，且限于已授权给此模型的应用。
+voiceShareRequested = 已请求共享画面
+screenUnsettled = 未稳定
+screenTimeObserve = 观察并定位目标耗时
+screenTimeTap = 从主机核对画面到收到点击请求，再加上执行并核对点击的耗时
+screenFieldOperationMode = 执行模式
+screenFieldDrive = 直接操作
+screenFieldGuide = 指导
+screenFieldDryRun = 试运行
+screenFieldBackground = 后台操作
+screenFieldStepLimit = 最多步数
+screenFieldTimeLimitSeconds = 最长时间（秒）
+screenFieldLoopUse = 已用 { $steps }/{ $limit } 步，{ $seconds }/{ $total } 秒
+screenFieldLoopHalf = 已用过半
+screenFieldLoopLimit = 已达上限
+screenFieldLoopEnd = 已结束
+screenFieldPreviewOnly = 仅预览，未输入
+handoffPauseKeys = 暂停此设备上的操作（Ctrl+Space 或一秒内连按两次 Esc）
+screenStepMove = 移动指针
+screenStepDoubleClick = 双击
+screenStepDrag = 拖动
+screenStepLongPress = 长按
+screenStepScroll = 滚动
+screenStepTouch = 触摸
+screenStepWait = 等待
+screenStepSay = 说明
+screenStepDone = 结束操作

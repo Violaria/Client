@@ -1031,7 +1031,6 @@ reviewMissing = Fehlend
 reviewBefore = Prüfen Sie zuerst den ID in der mobilen Geräteverwaltung.
 reviewManual = Überprüfen Sie die aktuelle Gesamtsumme. Übernehmen Sie, um fortzufahren.
 phoneKey = Schlüssel
-phoneScreenshot = Bildschirmfoto
 phoneInput = Eingabe
 recipeDevicesEach = Jedes Gerät
 recipeDevicesListed = Nur diese Geräte
@@ -1085,6 +1084,7 @@ gatewayFieldLimits = Grenzwerte
 gatewayFieldLimit = Grenzwert
 gatewayFieldPeriodSeconds = Zeitraum (s)
 gatewayFieldPeriodAnchorUnixMs = Zeitraum-Anker (Unix ms)
+recipePhoneLocator = Alias für die visuelle Ortung auf dem Telefon
 gatewayFieldTimeZone = Zeitzone
 gatewayFieldScope = Umfang
 gatewayFieldConsumer = Verbraucher
@@ -1895,33 +1895,15 @@ stageElement = Name der Figur
 stageElementName = { $Element ->
     [Tree] Baum
     [Owl] Eule
-    [Rabbit] Hase
-    [Stargazer] Sternenforscher
-    [Wizard] Zauberer
     [Cloud] Wolke
     [Island] Schwebende Insel
     [Ufo] UFO
-    [Dragon] Drache
     [Rainbow] Regenbogen
     [ChristmasTree] Weihnachtsbaum
-    [Santa] Santa Claus und Rentiere
     [PumpkinLantern] Kürbislaterne
-    [BlackCat] Schwarze Katze
-    [Bats] Fledermäuse
-    [Ghost] Geist
-    [Skeleton] Skelett
-    [Vampire] Vampir
-    [Witch] Besenhexe
     [Lighthouse] Leuchtturm
-    [Windmill] Windmühle
     [Whale] Himmelswal
     [HotAirBalloon] Heißluftballon
-    [MeteorShower] Meteorregen
-    [Cat] Katze
-    [Dog] Hund
-    [Fireworks] Silvesterfeuerwerk
-    [EasterRabbit] Osterhase
-    [Clown] Clown
    *[other] { $Element }
     }
 columnStageElement = Figur
@@ -1953,7 +1935,6 @@ columnStageChance = Kandidatenwahrscheinlichkeit (Tag / Dämmerung / Nacht)
 stageChance = { $Day }% / { $Twilight }% / { $Night }%
 columnStageGroup = Gruppe
 stageGroup = { $Group ->
-    [Performer] Darsteller
     [Wonder] Wunder des Himmels
    *[Single] Allein
     }
@@ -1975,15 +1956,14 @@ stageFestivalName = { $Festival ->
     [AprilFools] 1. April
    *[None] Keine
     }
-stageWitchChance = Die Chance auf Besenhexe beträgt { $Halloween }% an Halloween und { $Walpurgis }% am Walpurgisnacht.
 stageCasting = Die Bühne zieht ihre Figuren alle { $Minutes } Minuten. Kandidaten-Chancen gelten vor der Leer-Ziehung und dem Objekt-Limit.
 stageUsage = Verwenden Sie armillary stage show [NAME], um die Figuren anzuzeigen. Verwenden Sie armillary stage configure, um die Einstellungen zu prüfen oder zu ändern.
 stageEnabled = Figur „{ $Element }" aktiviert.
 stageDisabled = Figur „{ $Element }" deaktiviert.
 stageKeptByHost = Der Host behält die Bühneneinstellungen, jetzt in Version { $Version }; sie gelten für jeden Client dieses Hosts.
 stageKeptByClient = Die Einstellungsdatei dieses Clients behält die Bühneneinstellungen.
-stageTitle = Himmelsbühne
-stageSettingsHeading = Bühneneinstellungen
+stageTitle = Ruhebildschirm
+stageSettingsHeading = Bildschirmeinstellungen
 stageFigures = Figuren
 stagePending = Die Buhneneinstellungen werden gelesen.
 stageVersion = Dies sind die Einstellungen von Version { $Version }.

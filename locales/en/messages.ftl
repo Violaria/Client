@@ -228,6 +228,7 @@ tuiIdle = Ready
 tuiObservationStopped = Observation stopped; /session select ID reloads it.
 tuiPrivateState = Draft/history storage is unavailable or held by another terminal.
 herdrReportError = Reporting the interface state to herdr failed. Reporting has stopped for this run.
+tuiFolderHelp = { $Key } Create a Session in { $Folder }; text typed first becomes its first message
 tuiEmptyHelp = F2 Continue a Session · F2 Then Ctrl+N Create a Session
 tuiReturnHelp = Use /session select . to return to the session selected last.
 tuiHistory = Conversation history
@@ -247,6 +248,7 @@ fileUnchanged = Unchanged
 previewDigest = Digest of the displayed preview
 fileVersionConflict = The file changed. Inspect it again and prepare a new change.
 fileEditMatch = The edit did not match exactly once. Inspect the file and refine the replacement.
+approvalReviewPending = Review the details and wait for the countdown to finish before approving.
 approvalPreviewError = This approval must acknowledge the displayed change preview.
 
 toolGlob = Find files
@@ -1067,7 +1069,6 @@ reviewMissing = Missing
 reviewBefore = Check the ID in Mobile Device Control First.
 reviewManual = Check the current total. Take over to continue in person.
 phoneKey = Key
-phoneScreenshot = Screenshot
 phoneInput = Input
 recipeDevicesEach = Each device
 recipeDevicesListed = Only these devices
@@ -1122,6 +1123,7 @@ gatewayFieldLimits = Limits
 gatewayFieldLimit = Limit
 gatewayFieldPeriodSeconds = Period (s)
 gatewayFieldPeriodAnchorUnixMs = Period anchor (Unix ms)
+recipePhoneLocator = Phone locator vision binding alias
 gatewayFieldTimeZone = Time zone
 gatewayFieldScope = Scope
 gatewayFieldConsumer = Consumer
@@ -1891,7 +1893,7 @@ recipePeers = Recipes whose Sessions this Recipe's Sessions may write to
 recipePeersEvery = Every Recipe
 recipePeersOwn = This Recipe
 commandLocation = Observing Location
-saveLocation = Save the observing location of the sky clock
+saveLocation = Save the observing location of the idle screen
 locationSaved = Observing location saved.
 locationCurrent = Observing location: latitude { $Latitude }°, longitude { $Longitude }°. Use /location LATITUDE LONGITUDE to set it, such as /location 39.9 116.4.
 locationInvalid = Give a latitude from -90 to 90 and a longitude from -180 to 180, such as /location 39.9 116.4.
@@ -1921,12 +1923,12 @@ skyLongitude = { $Degrees }° { $Side ->
     [East] E
    *[West] W
     }
-commandStage = Figures of the Sky Clock
-listStage = List the figures of the sky clock and whether each is enabled
+commandStage = Figures of the Idle Screen
+listStage = List the figures of the idle screen and whether each is enabled
 showStage = Show the drawings of the figures
 enableStage = Enable one figure
 disableStage = Disable one figure
-configureStage = Configure the Stage Object Limit and Empty-Round Chance
+configureStage = Configure the Idle Screen Object Limit and Empty-Round Chance
 stageMaxObjects = Maximum Objects per Picture (0–2)
 stageEmptyPercent = Ordinary Empty-Round Chance (0–100)
 stageLimits = Up to { $Maximum } Objects per Picture. The Ordinary Empty-Round Chance Is { $Empty }%.
@@ -1934,33 +1936,15 @@ stageElement = Name of the figure
 stageElementName = { $Element ->
     [Tree] Tree
     [Owl] Owl
-    [Rabbit] Rabbit
-    [Stargazer] Stargazer
-    [Wizard] Wizard
     [Cloud] Cloud
     [Island] Floating island
     [Ufo] UFO
-    [Dragon] Dragon
     [Rainbow] Rainbow
     [ChristmasTree] Christmas tree
-    [Santa] Santa Claus and reindeer
     [PumpkinLantern] Pumpkin Lantern
-    [BlackCat] Black Cat
-    [Bats] Bats
-    [Ghost] Ghost
-    [Skeleton] Skeleton
-    [Vampire] Vampire
-    [Witch] Broomstick Witch
     [Lighthouse] Lighthouse
-    [Windmill] Windmill
     [Whale] Sky Whale
     [HotAirBalloon] Hot-Air Balloon
-    [MeteorShower] Meteor Shower
-    [Cat] Cat
-    [Dog] Dog
-    [Fireworks] New Year Fireworks
-    [EasterRabbit] Easter Rabbit
-    [Clown] Clown
    *[other] { $Element }
     }
 columnStageElement = Figure
@@ -1992,7 +1976,6 @@ columnStageChance = Candidate Chance (Day / Twilight / Night)
 stageChance = { $Day }% / { $Twilight }% / { $Night }%
 columnStageGroup = Group
 stageGroup = { $Group ->
-    [Performer] Performer
     [Wonder] Wonder of the sky
    *[Single] Alone
     }
@@ -2014,21 +1997,20 @@ stageFestivalName = { $Festival ->
     [AprilFools] April Fools’ Day
    *[None] None
     }
-stageWitchChance = Broomstick Witch Casting Chance Is { $Halloween }% on Halloween and { $Walpurgis }% on Walpurgis Night.
 stageCasting = The Stage Draws Its Cast Every { $Minutes } Minutes. Candidate Chances Apply Before the Empty Draw and the Object Limit.
-stageUsage = Use armillary stage show [NAME] to View the Figures. Use armillary stage configure to Inspect or Change Its Settings.
+stageUsage = Use armillary stage show [NAME] to View the Figures. Use armillary stage configure to Inspect or Change the Idle Screen Settings.
 stageEnabled = Figure "{ $Element }" enabled.
 stageDisabled = Figure "{ $Element }" disabled.
-stageKeptByHost = The Host keeps the stage settings, now in version { $Version }; they apply to every client of this Host.
-stageKeptByClient = The settings file of this client keeps the stage settings.
-stageTitle = Stage
-stageSettingsHeading = Stage Settings
+stageKeptByHost = The Host keeps the idle screen settings, now in version { $Version }; they apply to every client of this Host.
+stageKeptByClient = The settings file of this client keeps the idle screen settings.
+stageTitle = Idle Screen
+stageSettingsHeading = Screen Settings
 stageFigures = Figures
-stagePending = The stage settings are being read.
+stagePending = The idle screen settings are being read.
 stageVersion = These are the settings of version { $Version }.
 stageUnsaved = This page holds changes that have not been saved.
-stageSaved = The stage settings have been saved as version { $Version }.
-stageConflict = The stage settings were changed elsewhere. The page now shows version { $Version } of the Host, and the unsaved changes of this page have been discarded.
+stageSaved = The idle screen settings have been saved as version { $Version }.
+stageConflict = The idle screen settings were changed elsewhere. The page now shows version { $Version } of the Host, and the unsaved changes of this page have been discarded.
 stageReadOnly = This Key may read the configuration. The switches and the limits on this page are shown for reading.
 stageUnknownNames = The settings hold names of figures this page does not have: { $Names }. Saving keeps these names as they are.
 stageDiscard = Discard Changes
@@ -2745,6 +2727,8 @@ handoffConfirm = Allow the agent to resume?
 handoffKeys = ↑/↓ Select · Enter Inspect · Esc Back
 handoffResume = Resume
 handoffQueryFailed = Status unavailable
+handoffStopAction = Stop action
+handoffNoAction = There is no active input to stop.
 handoffPause = Pause
 handoffTake = Take over
 handoffReturn = End takeover
@@ -3142,6 +3126,97 @@ phoneInfo = Device Details
 phonePermissions = Permissions
 phoneApps = Apps
 phoneIdentifier = Device ID
+deviceRecordKind = No client
+deviceForgetRecord = Remove the computer { $Name }?
+screenAdd = Add screen
+screenAddFor = Add a screen to { $Name }
+screenDrop = Remove screen
+screenDropConfirm = Remove the screen { $Name } and its settings?
+screenOwner = Computer
+screenNewComputer = Computer without a client
+screenComputerName = Computer name
+screenDefaultName = Screen { $Number }
+screenCapturedBy = Captured by { $Name }
+screenNodeOffline = { $Name } offline
+screenPendingNotice = The screen { $Name } belongs to no computer yet.
+screenAssignOwner = Assign
+deviceScreenSettings = Screen settings
+deviceScreenName = Screen name
+deviceScreenSaved = Screen saved.
+deviceScreenSourceGone = The screen’s source is not available now.
+deviceScreenNoSource = No capture devices found
+screenNoSource = No available sources. Check the connection, permissions and other screen assignments.
+screenVideoMode = Capture Mode
+screenReadOnly = View Only
+screenSettings = Screen target
+screenName = Target name
+screenSource = Picture source
+screenInput = Input backend
+screenExtra = Additional capabilities
+screenFieldMore = More settings
+screenFieldDistribution = Delay distribution
+screenFieldUniform = Uniform
+screenFieldShort = Prefer shorter delays
+screenFieldFrameRetention = Still frame retention
+screenFieldSession = Keep with the session
+screenFieldTransient = Use once (excludes locators requiring an attachment)
+screenFieldGuideColor = Guide color
+screenFieldAmber = Amber
+screenFieldBlue = Blue
+screenFieldCrimson = Crimson
+screenFieldShowGuide = Show guide
+screenFieldDiagram = Position diagram
+screenFieldHideGuide = Hide guide
+screenFieldHoldMs = Hold time (ms)
+screenFieldKeyGapMs = Key interval (ms)
+screenFieldButtonGapMs = Button and wheel interval (ms)
+screenFieldAuto = Use input speed
+screenFieldClickRadius = Click radius (px)
+screenFieldMaximumOffset = Maximum offset (px)
+screenFieldTrajectory = Movement
+screenFieldSmooth = Ease in and out
+screenFieldDirect = Linear 1∶1
+screenFieldDecelerate = Decelerate
+screenFieldAbsolute = Absolute
+screenFieldMotionSpeed = Movement speed
+screenFieldMotionTimeoutMs = Movement timeout (ms)
+screenFieldPrecision = Position tolerance (px)
+screenFieldWheelMode = Wheel mode
+screenFieldManual = One step at a time
+screenFieldWatchdogMs = Disconnect timeout (ms)
+screenFieldSpeed = Input speed
+screenFieldRelaxed = Relaxed
+screenFieldBalanced = Balanced
+screenFieldFast = Fast
+screenFieldContacts = Contacts
+screenFieldTouchRange = Touch coordinate limit
+screenFieldInputMethod = Text input
+screenFieldControlTree = Control locations
+screenFieldConsumerKeys = System keys
+screenFieldBack = Back
+screenFieldHome = Home
+screenFieldVolumeUp = Volume up
+screenFieldVolumeDown = Volume down
+screenFieldCalibrationPending = Touch calibration required
+screenFieldCalibrationFeedback = Video touch feedback
+screenFieldCalibrationErrors = Last five errors (device pixels)
+screenFieldCalibrationLimit = Error limit (device pixels)
+screenFieldCalibrationFailed = Calibration failed, touch disabled
+screenFieldKeyboardKeys = Simultaneous keys
+screenFieldLayouts = Keyboard layouts
+screenFieldRelativeRange = Relative movement limit
+screenFieldAbsoluteRange = Absolute coordinate limit
+screenFieldButtons = Pointer buttons
+screenFieldWheel = Scroll wheel
+screenFieldResetTimeoutMs = Release timeout (ms)
+screenFieldPositionFeedback = Position feedback
+screenFieldClipboard = Clipboard
+screenFieldLedReadback = Indicator feedback
+screenPick = Choose a component
+screenMissing = Check the availability of the picture source, input and additional capabilities.
+screenBusy = Wait until the terminal is idle to edit this configuration.
+screenConflict = Could not save. Scan again and check the configuration.
+screenSaved = Screen target saved.
 phoneSetup = Connect a Mobile Device
 phoneDisabled = Mobile Device Tools Disabled
 phoneUpgrade = Update the Host
@@ -3336,3 +3411,34 @@ projectFilesCustom = Named files
 projectFilesOff = None
 projectFileNames = File names
 projectFileAncestors = Also read parent folders
+screenOperatorTouch = Take over by touching the device
+screenIdleMs = Return after inactivity (ms)
+voiceShareScreen = Share authorized views with this voice model
+voiceFastest = Fastest
+voiceShareScope = Only this connection can receive frames from apps approved for this model.
+voiceShareRequested = Screen sharing requested
+screenUnsettled = Unsettled
+screenTimeObserve = Time to observe and locate the target
+screenTimeTap = Time from the verified frame to the tap request, plus time to verify the action
+screenFieldOperationMode = Operation mode
+screenFieldDrive = Drive
+screenFieldGuide = Guide
+screenFieldDryRun = Dry run
+screenFieldBackground = Background
+screenFieldStepLimit = Step limit
+screenFieldTimeLimitSeconds = Time limit (seconds)
+screenFieldLoopUse = { $steps }/{ $limit } steps, { $seconds }/{ $total } s
+screenFieldLoopHalf = Half used
+screenFieldLoopLimit = Limit reached
+screenFieldLoopEnd = Finished
+screenFieldPreviewOnly = Preview only, no input
+handoffPauseKeys = Pause actions on this device (Ctrl+Space or Esc twice within one second)
+screenStepMove = Move pointer
+screenStepDoubleClick = Double-click
+screenStepDrag = Drag
+screenStepLongPress = Long press
+screenStepScroll = Scroll
+screenStepTouch = Touch
+screenStepWait = Wait
+screenStepSay = Explain
+screenStepDone = Finish

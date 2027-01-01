@@ -1048,7 +1048,6 @@ reviewMissing = 未検出
 reviewBefore = まずモバイルデバイスコントロールでIDを確認してください。
 reviewManual = 現在の合計を確認し、対面で引き継いで続行します。
 phoneKey = キー
-phoneScreenshot = スクリーンショット
 phoneInput = 入力
 recipeDevicesEach = 各デバイス
 recipeDevicesListed = 指定されたデバイスのみ
@@ -1103,6 +1102,7 @@ gatewayFieldLimits = 制限
 gatewayFieldLimit = 制限値
 gatewayFieldPeriodSeconds = 期間（秒）
 gatewayFieldPeriodAnchorUnixMs = 期間基準 (Unix ms)
+recipePhoneLocator = スマホ画面の位置検出に使う視覚機能の別名
 gatewayFieldTimeZone = タイムゾーン
 gatewayFieldScope = スコープ
 gatewayFieldConsumer = 消費者
@@ -1914,33 +1914,15 @@ stageElement = 図形の名前
 stageElementName = { $Element ->
     [Tree] 木
     [Owl] フクロウ
-    [Rabbit] ウサギ
-    [Stargazer] 星見人
-    [Wizard] 魔法使い
     [Cloud] 雲
     [Island] 浮遊島
     [Ufo] UFO
-    [Dragon] ドラゴン
     [Rainbow] 虹
     [ChristmasTree] クリスマスツリー
-    [Santa] サンタクロースとトナカイ
     [PumpkinLantern] パンプキンランタン
-    [BlackCat] 黒猫
-    [Bats] コウモリ
-    [Ghost] ゴースト
-    [Skeleton] スケルトン
-    [Vampire] ヴァンパイア
-    [Witch] ほうき星の魔女
     [Lighthouse] 灯台
-    [Windmill] 風車
     [Whale] 空のクジラ
     [HotAirBalloon] 気球
-    [MeteorShower] 流星群
-    [Cat] 猫
-    [Dog] 犬
-    [Fireworks] 正月の花火
-    [EasterRabbit] イースターのウサギ
-    [Clown] 道化師
    *[other] { $Element }
     }
 columnStageElement = 図形
@@ -1972,7 +1954,6 @@ columnStageChance = 出現確率（昼／夕暮れ／夜）
 stageChance = { $Day }% / { $Twilight }% / { $Night }%
 columnStageGroup = グループ
 stageGroup = { $Group ->
-    [Performer] 出演者
     [Wonder] 天空の奇跡
    *[Single] 単独
     }
@@ -1994,15 +1975,14 @@ stageFestivalName = { $Festival ->
     [AprilFools] エイプリルフール
    *[None] なし
     }
-stageWitchChance = ハロウィンでは{ $Halloween }%、ヴァルプルギスの夜では{ $Walpurgis }%の確率で箒 witch が登場します。
 stageCasting = ステージは{ $Minutes }分ごとにキャストを選出します。候補者の確率は、空枠抽選と対象数制限の前に適用されます。
 stageUsage = 図を表示するにはarmillary stage show [NAME]を使用します。設定を確認・変更するにはarmillary stage configureを使用します。
 stageEnabled = フィギュア「{ $Element }」を有効にしました。
 stageDisabled = フィギュア「{ $Element }」を無効にしました。
 stageKeptByHost = ホストがステージ設定を保持しています（現在バージョン{ $Version }）。このホストのすべてのクライアントに適用されます。
 stageKeptByClient = このクライアントの設定ファイルがステージ設定を保持しています。
-stageTitle = 星空ステージ
-stageSettingsHeading = ステージ設定
+stageTitle = 待機画面
+stageSettingsHeading = 画面設定
 stageFigures = フィギュア
 stagePending = ステージ設定を読み込み中です。
 stageVersion = これはバージョン{ $Version }の設定です。

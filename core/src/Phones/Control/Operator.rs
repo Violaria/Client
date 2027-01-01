@@ -36,6 +36,8 @@ fn Inspect(Base: &Path, Args: &Packet) -> Outcome<View> {
             }
             _ => "Local",
         }
+    } else if crate::Interaction::Interrupted(Base) {
+        "Paused"
     } else if Idle.is_some() {
         "Ready"
     } else {
@@ -48,12 +50,15 @@ fn Inspect(Base: &Path, Args: &Packet) -> Outcome<View> {
             Args.ConnectionId,
             State,
             Hold,
+            Read(Base, "contact")?,
             Read(Base, "generation")?,
+            crate::Interaction::StopEpoch(Base)?,
             Read(Base, "epoch")?
         ])
         .to_string(),
     ));
     Ok(View {
+        ActionVersion: None,
         ScreenUrl: None,
         Preview: None,
         PhoneId: Args.Request.PhoneId.clone(),
@@ -99,7 +104,10 @@ async fn Transaction(
     if Current.State != "Paused" {
         return Ok(None);
     }
-    let Marker = Read(Base, "hold")?.ok_or_else(Stale)?;
+    let Some(Marker) = Read(Base, "hold")? else {
+        // Contact pauses do not carry a transaction marker.
+        return Ok(None);
+    };
     let mut Fields = Marker.split(':');
     if Fields.next() != Some(Args.Registration.as_str()) {
         return Err(Stale());
@@ -118,14 +126,14 @@ async fn Transaction(
     Ok(Some(Current.Version.clone()))
 }
 
-async fn MessageView(
+async fn MessageView<F: Future<Output = Outcome<String>>>(
     LiveSlot: &Slot,
-    Transport: &str,
+    Verify: impl FnOnce() -> F,
     Args: &Packet,
     Current: &mut View,
     Binding: &Binding,
 ) -> Outcome<()> {
-    let Ok(mut Guard) = LiveSlot.0.try_lock() else {
+    let Ok(mut Guard) = LiveSlot.Lease.try_lock() else {
         return Ok(());
     };
     let Some(Held) = Guard.as_mut().filter(|H| {
@@ -154,7 +162,8 @@ async fn MessageView(
     }
     Page.Viewed = false;
     // Invalidating a message must not disable the operator's pause button.
-    let Ok((View, Revision)) = Business::Read(Transport, Kind, &Page.View.Id).await else {
+    let Read = async { Business::Read(&Verify().await?, Kind, &Page.View.Id).await };
+    let Ok((View, Revision)) = Read.await else {
         Held.Page = None;
         return Ok(());
     };
@@ -189,28 +198,38 @@ pub(super) async fn Dispatch(
     };
     let Binding = Resolve()?;
     let Base = Paths(State, &Binding.Identity);
+    // The connection the operator inspected, as last confirmed by a probe.
+    // This check never waits for the phone, so a pause can rely on it alone.
+    let Linked = || {
+        let Current = Resolve()?;
+        if Current.Trust() != Binding.Trust()
+            || Current.Identity != Binding.Identity
+            || Current.Configuration.Target != Binding.Configuration.Target
+        {
+            return Err(Stale());
+        }
+        let Link = crate::DeviceStateLock(&Tracker.Links)
+            .get(&Args.Registration)
+            .filter(|Link| {
+                Link.Id == Args.ConnectionId
+                    && Link.Trust.as_ref() == Some(&Binding.Trust())
+                    && CurrentEpoch(&Base, &Link.Transport)
+            })
+            .cloned()
+            .ok_or_else(Stale)?;
+        Deadline(&Args)?;
+        Ok(Link)
+    };
     let Verify = || async {
         let Listing = Adb(&["devices", "-l"]).await.map_err(|_| Stale())?;
         let Observed = Probe(&Listing, &Binding.Configuration)
             .await
             .map_err(|_| Stale())?;
-        let Transport = Connection(&Base, &Observed.Transport)?;
-        let Current = Resolve()?;
-        if Current.Trust() != Binding.Trust()
-            || Observed.Identity != Binding.Identity
-            || Current.Identity != Binding.Identity
-            || Current.Configuration.Target != Binding.Configuration.Target
-            || !crate::DeviceStateLock(&Tracker.Links)
-                .get(&Args.Registration)
-                .is_some_and(|Link| {
-                    Link.Id == Args.ConnectionId
-                        && Link.Transport == Transport
-                        && Link.Trust.as_ref() == Some(&Binding.Trust())
-                })
+        if Observed.Identity != Binding.Identity
+            || Linked()?.Transport != Connection(&Base, &Observed.Transport)?
         {
             return Err(Stale());
         }
-        Deadline(&Args)?;
         Ok(Observed
             .Transport
             .rsplit_once('/')
@@ -218,9 +237,9 @@ pub(super) async fn Dispatch(
             .1
             .to_string())
     };
-    let _Operator = Lock(&Base, "operator")?;
-    let Transport = Verify().await?;
+    let Operator = Turn(&Base).await?;
     if let Some(Action) = Args.Fence.as_deref() {
+        Verify().await?;
         if Args.Request.Operation != "Inspect" {
             return Err(Deny());
         }
@@ -240,24 +259,55 @@ pub(super) async fn Dispatch(
             PhoneId: Args.Request.PhoneId,
             State: "Ready".into(),
             Version: Binding.Trust(),
+            ActionVersion: None,
             ScreenUrl: None,
             Preview: None,
         });
     }
+    let Link = Linked()?;
     let mut Current = Inspect(&Base, &Args)?;
-    let Version = Transaction(&Base, &Transport, &Args, &mut Current).await?;
-    if Current.State == "Busy" && Args.Request.Operation == "Inspect" {
-        let LiveSlot = crate::DeviceStateLock(&Tracker.Links)
-            .get(&Args.Registration)
-            .filter(|L| L.Id == Args.ConnectionId)
-            .map(|L| L.Slot.clone())
-            .ok_or_else(Stale)?;
-        MessageView(&LiveSlot, &Transport, &Args, &mut Current, &Binding).await?;
-    }
-    Deadline(&Args)?;
-    let Some(Action) = Transition(&Args, &Current)? else {
+    if Args.Request.Operation == "Inspect" {
+        // Reading the phone can take seconds. Leave the turn to a transition
+        // and report only a state that is still current afterwards.
+        drop(Operator);
+        let Before = Current.Version.clone();
+        if Current.State == "Busy" {
+            Current.ActionVersion = Link.Slot.ActionVersion();
+            if Current.ActionVersion.is_none() {
+                MessageView(&Link.Slot, Verify, &Args, &mut Current, &Binding).await?;
+            }
+        } else if Current.State != "Ready" {
+            let Transport = Verify().await?;
+            Transaction(&Base, &Transport, &Args, &mut Current).await?;
+        }
+        if Current.Preview.is_some() || !matches!(Current.State.as_str(), "Ready" | "Busy") {
+            let _Operator = Turn(&Base).await?;
+            Linked()?;
+            if Inspect(&Base, &Args)?.Version != Before {
+                return Err(Stale());
+            }
+        }
         return Ok(Current);
+    }
+    if Args.Request.Operation == "Stop" && Current.State == "Busy" {
+        Link.Slot
+            .StopAction(Args.Request.Version.as_deref().ok_or_else(Stale)?)?;
+        // The input helper may retain the physical lock beyond cancellation.
+        // A pause issued meanwhile must not wait for that release.
+        drop(Operator);
+        drop(crate::Interaction::WaitIdle(&Base).await?);
+        return Inspect(&Base, &Args);
+    }
+    // While an agent can still act, the hold is written before the phone is
+    // asked anything. An unreachable phone must not keep its input running.
+    let Version = if Current.State == "Paused" {
+        let Transport = Verify().await?;
+        Transaction(&Base, &Transport, &Args, &mut Current).await?
+    } else {
+        None
     };
+    Deadline(&Args)?;
+    let Action = Transition(&Args, &Current)?.ok_or_else(Deny)?;
     let Confirm = || async {
         let Transport = Verify().await?;
         if Version.is_some() {
@@ -280,6 +330,27 @@ pub(super) async fn Dispatch(
         Next.State = "Returned".into();
     }
     Ok(Next)
+}
+
+// A link names the epoch in which it was probed. A return replaces the epoch.
+fn CurrentEpoch(Base: &Path, Transport: &str) -> bool {
+    Transport
+        .rsplit_once('/')
+        .is_some_and(|(Probed, _)| Connection(Base, Probed).is_ok_and(|Now| Now == Transport))
+}
+
+// Operators on several pages take short turns. Only a transition that waits
+// for the phone keeps the turn long enough for another operator to see Busy.
+async fn Turn(Base: &Path) -> Outcome<File> {
+    let Until = Instant::now() + Duration::from_secs(1);
+    loop {
+        match Lock(Base, "operator") {
+            Err(Error) if Error.Code == "Phone.Busy" && Instant::now() < Until => {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            Result => return Result,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -348,6 +419,136 @@ mod Tests {
         assert_eq!(Inspect(Base, &Args).unwrap().State, "Local");
         Change(Base, Handoff::Return).await.unwrap();
         assert_eq!(Inspect(Base, &Args).unwrap().State, "Ready");
+    }
+}
+
+#[cfg(test)]
+mod Unreachable {
+    use super::*;
+
+    // The enrolled target has no transport, so every probe of it fails.
+    struct Bench {
+        Home: tempfile::TempDir,
+        Entry: Binding,
+        Tracker: Connections,
+        Connection: String,
+    }
+    impl Bench {
+        fn New() -> Self {
+            let Home = tempfile::tempdir().unwrap();
+            let Entry: Binding = serde_json::from_value(json!({
+                "Identity":"unplugged","Registration":Uuid::new_v4().to_string(),
+                "Configuration":{"Device":"lab","Name":"Lab","Target":"emulator-1","Kind":"Emulator",
+                    "Isolated":true,"RemoteHandoff":true,
+                    "Applications":[{"Package":Lab,"Actions":["Observe","Tap"]}]}
+            }))
+            .unwrap();
+            WithProfile(Home.path(), |P| {
+                P.Phones.push(Entry.clone());
+                ((), true)
+            })
+            .unwrap();
+            let mut Bench = Self {
+                Home,
+                Entry,
+                Tracker: Default::default(),
+                Connection: String::new(),
+            };
+            Bench.Connection = Bench.Connect();
+            Bench
+        }
+        fn Base(&self) -> PathBuf {
+            Paths(self.Home.path(), &self.Entry.Identity)
+        }
+        fn Connect(&self) -> String {
+            let Key = Connection(&self.Base(), "boot/7").unwrap();
+            self.Tracker.Refresh(vec![(
+                self.Entry.Report(PhoneState::Connected, None),
+                Some(Key),
+            )])[0]
+                .ConnectionId
+                .clone()
+                .unwrap()
+        }
+        async fn Send(&self, Operation: &str, Version: Option<&str>) -> Outcome<View> {
+            let mut Request = json!({"PhoneId":"a".repeat(64),"Operation":Operation});
+            if let Some(Version) = Version {
+                Request["Version"] = json!(Version);
+            }
+            let Packet = json!({"Registration":self.Entry.Registration,"ConnectionId":self.Connection,
+                "DeadlineMs":chrono::Utc::now().timestamp_millis() + 15_000,"Request":Request});
+            Dispatch(self.Home.path(), "lab", &self.Tracker, &Packet).await
+        }
+    }
+
+    #[tokio::test]
+    async fn PauseAndTakeoverStopTheAgentWithoutReachingThePhone() {
+        for Operation in ["Pause", "Takeover"] {
+            let Bench = Bench::New();
+            let Permit = Permit::Acquire(&Bench.Base(), LeaseTime).unwrap();
+            let mut Stop = Permit.Subscribe(&Bench.Base());
+            let Busy = Bench.Send("Inspect", None).await.unwrap();
+            assert_eq!(Busy.State, "Busy");
+            let Agent = async {
+                assert!(Stop.changed().await.is_err());
+                drop(Permit);
+            };
+            let (Reply, ()) = tokio::time::timeout(Duration::from_secs(3), async {
+                tokio::join!(Bench.Send(Operation, Some(&Busy.Version)), Agent)
+            })
+            .await
+            .unwrap();
+            // A takeover still needs the phone itself before a person may act.
+            match Operation {
+                "Pause" => assert_eq!(Reply.unwrap().State, "Paused"),
+                _ => assert_eq!(Reply.unwrap_err().Code, "Phone.Stale"),
+            }
+            let Hold = std::fs::read_to_string(Bench.Base().with_extension("hold")).unwrap();
+            assert!(Hold.starts_with(&format!("{}:Pause:", Bench.Entry.Registration)));
+            assert!(Permit::Acquire(&Bench.Base(), LeaseTime).is_err());
+        }
+    }
+
+    #[tokio::test]
+    async fn PauseStillRequiresTheInspectedConnectionAndVersion() {
+        let mut Bench = Bench::New();
+        let Ready = Bench.Send("Inspect", None).await.unwrap();
+        assert_eq!(Ready.State, "Ready");
+        assert_eq!(
+            Bench
+                .Send("Pause", Some(&"0".repeat(64)))
+                .await
+                .unwrap_err()
+                .Code,
+            "Phone.Stale"
+        );
+        let Current = std::mem::replace(&mut Bench.Connection, Uuid::new_v4().to_string());
+        assert!(Bench.Send("Pause", Some(&Ready.Version)).await.is_err());
+        Bench.Connection = Current;
+        // A return elsewhere starts a new epoch before the next heartbeat.
+        Change(&Bench.Base(), Handoff::Pause).await.unwrap();
+        Change(&Bench.Base(), Handoff::Return).await.unwrap();
+        assert!(Bench.Send("Inspect", None).await.is_err());
+        assert!(!Bench.Base().with_extension("hold").exists());
+        Bench.Connection = Bench.Connect();
+        let Ready = Bench.Send("Inspect", None).await.unwrap();
+        Bench.Send("Pause", Some(&Ready.Version)).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn OperatorsOnSeveralPagesWaitForAShortTurn() {
+        let Bench = Bench::New();
+        let Views = futures_util::future::join_all((0..8).map(|_| Bench.Send("Inspect", None)));
+        for View in Views.await {
+            assert!(matches!(View.unwrap().State.as_str(), "Ready" | "Busy"));
+        }
+        let Other = Lock(&Bench.Base(), "operator").unwrap();
+        let Release = async {
+            tokio::time::sleep(Duration::from_millis(60)).await;
+            drop(Other);
+        };
+        let (Reply, ()) = tokio::join!(Bench.Send("Inspect", None), Release);
+        Reply.unwrap();
     }
 }
 

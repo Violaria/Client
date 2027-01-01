@@ -35,6 +35,7 @@ import { ConfirmHost, confirmAction } from './Confirm.tsx';
 import { Hosts } from '../features/hosts/Hosts.tsx';
 import { Editors } from '../features/configuration/editor.ts';
 import { Inputs } from '../features/conversation/Inputs.tsx';
+import { voiceShortcut } from '../features/voice/shortcuts.ts';
 import { VoiceBar } from '../features/voice/Voice.tsx';
 import { Candidates } from '../features/conversation/Candidates.tsx';
 import { Api, supports } from '../api.ts';
@@ -327,6 +328,18 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
   const [talking, setTalking] = useState(false);
   const voiceable =
     snapshot.Session.State === 'Active' && api.holds('Configuration:Read') && api.holds('Gateway:Read') && !talking;
+  useEffect(() => {
+    if (!voiceable && !talking) return;
+    const handle = voiceShortcut();
+    const key = (event: KeyboardEvent) => {
+      if (document.hidden || document.querySelector('dialog[open], [role="menu"], [role="listbox"]')) return;
+      if (!handle(event, talking, performance.now())) return;
+      event.preventDefault();
+      setTalking(!talking);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [talking, voiceable]);
   const files = useMemo(() => changedFiles(snapshot.Messages), [snapshot.Messages]);
   return (
     <>
@@ -597,7 +610,8 @@ function Composer({ api, app, snapshot, online, talk }: Session & { online: bool
               type="button"
               className="icon-button quiet"
               aria-label={t('voiceConversation')}
-              title={t('voiceConversation')}
+              aria-keyshortcuts="Control+Alt+V"
+              title={t('voiceConversation') + ' (Ctrl+Alt+V)'}
               onClick={talk}
             >
               <Icon name="mic" />
@@ -803,7 +817,7 @@ function Page({
   ) : page === 'phones' ? (
     <Phones api={api} t={t} openPermissions={openPermissions} report={report} />
   ) : page === 'devices' ? (
-    <Devices openPhones={() => setTab('phones')} api={api} t={t} report={report} changed={refresh} />
+    <Devices api={api} t={t} report={report} changed={refresh} />
   ) : page === 'sandboxes' ? (
     <Sandboxes
       api={api}
