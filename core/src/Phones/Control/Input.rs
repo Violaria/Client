@@ -18,7 +18,6 @@ mod Launcher;
 mod Paste;
 mod Picture;
 mod Registry;
-mod Touch;
 use ArmillaryProtocol::{ScreenAction, ScreenStep};
 pub(in crate::Phones) use Registry::Runs;
 pub(super) use Registry::{Connected, Inventory};

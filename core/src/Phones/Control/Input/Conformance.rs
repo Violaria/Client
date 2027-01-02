@@ -156,7 +156,7 @@ impl Driver for Peripheral {
             .Translate(|E| match E {
                 Event::KeyName(Name) => Ok(json!(["Key", Name])),
                 Event::KeyCode(Code) => Ok(json!(["Code", Code])),
-                Event::Character(Byte) => Ok(json!(["Byte", Byte])),
+                Event::Character(Letter) => Ok(json!(["Byte", *Letter as u32])),
                 Event::Position {
                     At,
                     Mode: crate::Screens::Positioning::Relative,

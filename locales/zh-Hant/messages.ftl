@@ -1162,6 +1162,7 @@ modelTagRerank = 重排
 modelTagRetrieve = 知識庫
 modelTagOcr = OCR
 modelTagDescribe = 影像描述
+modelTagListen = 聽音描述
 modelTagTranscribe = ASR
 modelTagSynthesize = TTS
 modelTagConvertVoice = RVC

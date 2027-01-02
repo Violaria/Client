@@ -202,6 +202,8 @@ pub enum DeviceOperation {
     RemoveProgram,
     Programs,
     TransferPort,
+    InputModules,
+    SetInputModule,
     AddAddress,
     RemoveAddress,
     Addresses,
@@ -1992,6 +1994,13 @@ pub const Commands: &[CommandSpec] = &[
     ),
     Command(
         "Mcp",
+        "Serve",
+        || M::McpServe,
+        &[Positional("Recipe", || M::Recipe).Required(), Workspace],
+        Operation::Module(Module::Mcp),
+    ),
+    Command(
+        "Mcp",
         "Setup",
         || M::IdentitySetup,
         &[
@@ -2547,6 +2556,27 @@ pub const Commands: &[CommandSpec] = &[
         || M::DeviceTransferPort,
         &[Positional("Port", || M::DeviceTransferPortValue)],
         Operation::Device(DeviceOperation::TransferPort),
+    ),
+    Command(
+        "Device",
+        "InputModules",
+        || M::DeviceInputModules,
+        &[],
+        Operation::Device(DeviceOperation::InputModules),
+    ),
+    Command(
+        "Device",
+        "SetInputModule",
+        || M::DeviceSetInputModule,
+        &[
+            Positional("Port", || M::DeviceInputModulePort).Required(),
+            Option("Baud", || M::DeviceInputModuleBaud).Choice(&["9600", "115200"]),
+            Option("UsbId", || M::DeviceInputModuleUsbId),
+            Option("Manufacturer", || M::DeviceInputModuleText),
+            Option("Product", || M::DeviceInputModuleText),
+            Option("Serial", || M::DeviceInputModuleText),
+        ],
+        Operation::Device(DeviceOperation::SetInputModule),
     ),
     Command(
         "Device",

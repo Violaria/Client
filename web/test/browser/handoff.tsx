@@ -22,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
     watch={undefined}
     control
     changed={() => {}}
+    report={() => {}}
     t={t}
   />,
 );

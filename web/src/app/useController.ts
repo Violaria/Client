@@ -15,6 +15,7 @@ import type {
   RecipeContract,
   DriverCatalog,
   DeviceIcon,
+  ScreenPicturesCleared,
 } from '@armillary/protocol';
 import { model as modelContract, recipes as recipeCatalog, controlValues } from '../features/models/client.ts';
 import { Api, supports } from '../api.ts';
@@ -32,6 +33,7 @@ import type { AttachedFile } from '../features/conversation/Attaching.tsx';
 import { activeTab, tabFromLocation } from './Navigation.tsx';
 import { committed, extended, held, streamedText, type Streams } from '../features/conversation/streaming.ts';
 import { coalesced } from './coalesce.ts';
+import { toast } from './Toast.tsx';
 import { eventEffect, modelDelta, sessionLost, loginRefused } from './events.ts';
 import { confirmAction } from './Confirm.tsx';
 export const terminal = new Set(['Completed', 'Cancelled', 'Failed', 'Interrupted', 'ReconcileRequired']);
@@ -879,6 +881,14 @@ export function useController(api: Api) {
       await refresh();
     });
   }
+  /** Deletes the pictures of phones and computer screens the Session kept. */
+  const clearPictures = (session: SessionView) =>
+    action(async () => {
+      const cleared = (await api.request(
+        route('ClearScreenPictures', { SessionId: session.Id }),
+      )) as ScreenPicturesCleared;
+      toast(t('screenPicturesCleared', { Count: cleared.Count }));
+    });
   const cancel = (run: string) =>
     action(async () => {
       await api.request(route('CancelRun', { RunId: run }));
@@ -960,6 +970,7 @@ export function useController(api: Api) {
     send,
     lifecycle,
     cancel,
+    clearPictures,
     decide,
     active,
     editDraft,

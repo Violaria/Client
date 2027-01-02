@@ -44,12 +44,27 @@ rustix = { version = "1", features = ["process", "fs", "event"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 tokio-linux-video = "0.1.1"
+wayland-client = "0.31.15"
+wayland-protocols = { version = "0.32.13", features = ["client", "unstable"] }
+wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
+x11rb = { version = "0.14.0", features = ["randr"] }
+zbus = { version = "5.19", default-features = false, features = ["blocking-api", "tokio"] }
 
-[target.'cfg(any(target_os = "linux", windows))'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "macos", windows))'.dependencies]
 image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-graphics = "0.25.0"
+screencapturekit = { version = "12.0.2", features = ["macos_14_0"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", features = ["Media_Capture_Frames","Media_MediaProperties","Graphics_Imaging","Storage_Streams","Foundation_Collections"] }
+windows-capture = "2.1.0"
+winsafe = { version = "0.1.0", features = ["user"] }
+wasapi = "0.29.0"
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }

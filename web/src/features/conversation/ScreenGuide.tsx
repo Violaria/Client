@@ -1,14 +1,25 @@
-import { useId, useState } from 'react';
-import type { ToolResult } from '@armillary/protocol';
+import { useCallback, useId, useState } from 'react';
+import type { ToolCall, ToolResult } from '@armillary/protocol';
 import type { Translate } from '../../l10n.ts';
 import type { Api } from '../../api.ts';
+import { Failure } from '../../protocol.ts';
 import { useArtifactUrl } from '../capabilities/Artifacts.tsx';
-import { screenGuide, screenTiming } from './screenTiming.ts';
+import { screenGuide, screenShown, screenTiming, screenUse } from './screenTiming.ts';
 
 type Props = { t: Translate; api: Api; session: string; report: (error: unknown) => void };
-export function ScreenGuide({ result, ...props }: Props & { result?: ToolResult }) {
+/** A Session's pictures can be deleted while its record stays. */
+function useUnlessDeleted(report: (error: unknown) => void) {
+  return useCallback(
+    (error: unknown) => {
+      if (!(error instanceof Failure && error.code === 'Artifact.NotFound')) report(error);
+    },
+    [report],
+  );
+}
+
+export function ScreenGuide({ call, result, ...props }: Props & { call?: ToolCall; result?: ToolResult }) {
   const guide = screenGuide(result);
-  const label = guide && screenTiming(result, props.t)?.label;
+  const label = guide && (screenUse(call, result, props.t) ?? screenTiming(result, props.t))?.label;
   if (!guide || !label || !result) return null;
   return (
     <Plan
@@ -17,6 +28,27 @@ export function ScreenGuide({ result, ...props }: Props & { result?: ToolResult 
       label={label}
       {...props}
     />
+  );
+}
+
+/** The picture of a computer's screen that the model received with this answer. */
+export function ScreenShown({ result, t, api, session, report }: Props & { result?: ToolResult }) {
+  const [open, show] = useState(false);
+  const picture = screenShown(result);
+  const { url, failed } = useArtifactUrl(api, session, picture, open, useUnlessDeleted(report));
+  if (!picture) return null;
+  return (
+    <div>
+      <button type="button" className="quiet" aria-expanded={open} onClick={() => show(!open)}>
+        {t(open ? 'screenShownHide' : 'phoneWatch')}
+      </button>
+      {open && failed && <small>{t('screenPictureGone')}</small>}
+      {open && !failed && (
+        <figure className="screen-shown">
+          {url ? <img src={url} alt={t('phoneWatch')} /> : <span className="late">{t('loading')}</span>}
+        </figure>
+      )}
+    </div>
   );
 }
 
@@ -31,7 +63,7 @@ function Plan({
   const [open, show] = useState(false);
   const marker = useId();
   const { w, h, picture, color, paths } = guide;
-  const { url, failed } = useArtifactUrl(api, session, picture, open, report);
+  const { url, failed } = useArtifactUrl(api, session, picture, open, useUnlessDeleted(report));
   const radius = Math.min(w, h) * 0.038;
   return (
     <div>

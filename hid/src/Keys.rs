@@ -93,40 +93,40 @@ fn Named(Name: &str) -> Result<Key> {
         return Virtual(96 + N);
     }
     Virtual(match Name.as_str() {
-        "CTRL" | "LEFTCTRL" => 17,
+        "CTRL" | "CONTROL" | "LEFTCTRL" => 17,
         "RIGHTCTRL" => 163,
         "SHIFT" | "LEFTSHIFT" => 16,
         "RIGHTSHIFT" => 161,
-        "ALT" | "LEFTALT" => 18,
+        "ALT" | "OPTION" | "LEFTALT" => 18,
         "RIGHTALT" => 165,
-        "WIN" | "LEFTWIN" | "META" => 91,
+        "WIN" | "WINDOWS" | "LEFTWIN" | "META" | "SUPER" | "CMD" => 91,
         "RIGHTWIN" => 92,
         "TAB" => 9,
         "SPACE" => 32,
-        "ENTER" => 13,
+        "ENTER" | "RETURN" => 13,
         "CAPSLOCK" => 20,
         "BACKSPACE" => 8,
         "ESC" | "ESCAPE" => 27,
-        "INSERT" => 45,
-        "DELETE" => 46,
-        "PAGEUP" => 33,
-        "PAGEDOWN" => 34,
+        "INSERT" | "INS" => 45,
+        "DELETE" | "DEL" => 46,
+        "PAGEUP" | "PGUP" => 33,
+        "PAGEDOWN" | "PGDN" => 34,
         "END" => 35,
-        "KEYBOARDHOME" => 36,
-        "LEFT" => 37,
-        "RIGHT" => 39,
-        "UP" => 38,
-        "DOWN" => 40,
+        "HOME" | "KEYBOARDHOME" => 36,
+        "LEFT" | "ARROWLEFT" => 37,
+        "RIGHT" | "ARROWRIGHT" => 39,
+        "UP" | "ARROWUP" => 38,
+        "DOWN" | "ARROWDOWN" => 40,
         "NUMLOCK" => 144,
         "SCROLLLOCK" => 145,
         "PAUSE" => 19,
         "PRINTSCREEN" => 44,
-        "APPS" => 93,
+        "APPS" | "MENU" => 93,
         "VOLUMEUP" => 175,
         "VOLUMEDOWN" => 174,
         "MUTE" => 173,
         "BACK" => 166,
-        "HOME" => 172,
+        "BROWSERHOME" => 172,
         "PLAYPAUSE" => 179,
         "NEXTTRACK" => 176,
         "PREVIOUSTRACK" => 177,
@@ -208,7 +208,12 @@ mod Tests {
             Code(36).unwrap().Encode().unwrap().1,
             [0, 0, 74, 0, 0, 0, 0, 0]
         );
-        for Invalid in ["Ctrl++A", "Ctrl+Ctrl", "Alt+Home", "UNKNOWN", "A+A"] {
+        // The key of the keyboard, not the home page of a browser.
+        for Name in ["Home", "KeyboardHome"] {
+            assert!(Chord(Name).unwrap() == Code(36).unwrap());
+        }
+        assert!(Chord("Control+Return").unwrap() == Chord("Ctrl+Enter").unwrap());
+        for Invalid in ["Ctrl++A", "Ctrl+Ctrl", "Alt+BrowserHome", "UNKNOWN", "A+A"] {
             assert!(Chord(Invalid).is_err());
         }
     }

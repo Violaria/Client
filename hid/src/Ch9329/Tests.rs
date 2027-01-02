@@ -5,11 +5,8 @@ use super::*;
 #[ignore = "explicitly select a connected serial HID by its local stable ID"]
 fn ReadOnlyProbe() {
     let Name = std::env::var("ARMILLARY_TEST_SERIAL").unwrap();
-    let mut Endpoint = Port::Candidates()
-        .unwrap()
-        .into_iter()
-        .find(|Entry| Entry.Port == Name)
-        .unwrap();
+    let Link = std::path::Path::new("/dev/serial/by-id").join(Name);
+    let mut Endpoint = Port::Bridge::At(&Link).unwrap().Port;
     Endpoint.Baud = std::env::var("ARMILLARY_TEST_BAUD")
         .unwrap()
         .parse()
@@ -49,6 +46,7 @@ struct Emulator {
     Faults: VecDeque<Vec<u8>>,
     Input: VecDeque<u8>,
     Offline: bool,
+    Written: Option<Vec<u8>>,
     Version: u8,
 }
 #[derive(Clone, Default)]
@@ -95,7 +93,11 @@ impl Write for Wire {
                     let mut Settings = [0; 50];
                     Settings[..7].copy_from_slice(&[128, 128, 0, 0, 0, 37, 128]);
                     Settings[49] = 42;
-                    Response(0x88, &Settings)
+                    Response(0x88, State.Written.as_deref().unwrap_or(&Settings))
+                }
+                9 => {
+                    State.Written = Some(Data[5..55].to_vec());
+                    Response(0x89, &[0])
                 }
                 10 => Response(0x8a, &[Data[5], 2, b'A', b'B']),
                 Code => Response(Code | 0x80, &[0]),
@@ -311,6 +313,7 @@ fn ConfigurationUsesCorrectByteOrdersAndLeavesReservedBytesIntact() {
     Module
         .Configure(FastBaud, Some((0x1234, 0x5678)), &[Descriptor::Product])
         .unwrap();
+    assert_eq!(Module.Identity().unwrap(), (0x1234, 0x5678));
     Module.SetDescription(Descriptor::Product, "AB").unwrap();
     assert_eq!(Module.Description(Descriptor::Product).unwrap(), b"AB");
     Module.Reset().unwrap();
@@ -318,14 +321,14 @@ fn ConfigurationUsesCorrectByteOrdersAndLeavesReservedBytesIntact() {
     let Frames = &State.Requests;
     assert_eq!(
         Frames.iter().map(|Frame| Frame[3]).collect::<Vec<_>>(),
-        [8, 9, 11, 10, 15]
+        [8, 9, 8, 11, 10, 15]
     );
     let Payload = &Frames[1][5..55];
     assert_eq!(Payload[..7], [0, 0, 0, 0, 1, 0xc2, 0]);
     assert_eq!(Payload[11..15], [0x34, 0x12, 0x78, 0x56]);
     assert_eq!(Payload[36], 0x82);
     assert_eq!(Payload[49], 42);
-    assert_eq!(Frames[2][5..9], [1, 2, b'A', b'B']);
+    assert_eq!(Frames[3][5..9], [1, 2, b'A', b'B']);
 }
 
 #[test]
@@ -362,7 +365,7 @@ fn HeartbeatLossPipeClosureAndReceiverRemovalReleaseTheChord() {
         }
         let Limit = Duration::from_millis(20);
         let Start = std::time::Instant::now();
-        let Error = Service::Serve(&mut Owner, Reader, Limit, || Ok(())).unwrap_err();
+        let Error = Service::Serve(&mut Owner, Reader, Limit, |_| Ok(())).unwrap_err();
         assert_eq!(Error.kind(), Failure);
         if Failure == ErrorKind::TimedOut {
             assert!(Start.elapsed() >= Limit);

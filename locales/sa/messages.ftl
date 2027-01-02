@@ -1134,6 +1134,7 @@ modelTagRerank = पुनरवतरणम्
 modelTagRetrieve = ज्ञानकोशः
 modelTagOcr = OCR
 modelTagDescribe = चित्रविवरणम्
+modelTagListen = ध्वनिविवरणम्
 modelTagTranscribe = ASR
 modelTagSynthesize = TTS
 modelTagConvertVoice = RVC

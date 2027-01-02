@@ -1134,6 +1134,7 @@ modelTagRerank = Enrangë
 modelTagRetrieve = Istaparma
 modelTagOcr = OCR
 modelTagDescribe = Nyalë emmava
+modelTagListen = Nyalë lammava
 modelTagTranscribe = ASR
 modelTagSynthesize = TTS
 modelTagConvertVoice = RVC

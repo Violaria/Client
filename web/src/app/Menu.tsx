@@ -33,6 +33,7 @@ const icons = {
   session: 'M3 3h14v11H8l-5 3z M6 7h8 M6 10h5',
   device: 'M3 4.5h14v9H3z M7 16.5h6 M10 13.5v3',
   server: 'M3.5 4h13v5h-13z M3.5 11h13v5h-13z M6.5 6.5h.01 M6.5 13.5h.01',
+  keyboard: 'M2 5.5h16v9H2z M5 8.5h.01 M8 8.5h.01 M11 8.5h.01 M14.5 8.5h.01 M5 11.5h.01 M7.5 11.5h5 M15 11.5h.01',
   desktop: 'M2 4.5h10v7.5H2z M5 15.5h4 M7 12v3.5 M14 3.5h4v12h-4z M15.5 6h1 M16 12.75h.01',
   htpc: 'M2.5 3.5h15v10h-15z M7 16.5h6 M10 13.5v3 M8.5 6.25v4.5l3.75-2.25z',
   bastion: 'M10 2.5l6 2.25v4.75c0 3.9-2.6 6.7-6 8-3.4-1.3-6-4.1-6-8V4.75z M7.5 7.75l2 1.75-2 1.75 M10.75 11.75h2',
@@ -70,6 +71,8 @@ const icons = {
   disk: 'M4 3h12v14H4z M10 5.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7 M10 9h.01 M7 15h.01 M13 15h.01',
   ethernet: 'M3.5 4.5h13v8h-3v2.5h-7v-2.5h-3z M7 7.5v2 M9 7.5v2 M11 7.5v2 M13 7.5v2',
   wireless: 'M2.5 8a10.5 10.5 0 0 1 15 0 M5 10.8a7 7 0 0 1 10 0 M7.6 13.5a3.4 3.4 0 0 1 4.8 0 M10 16h.01',
+  pin: 'M7 3h6 M8 3v5l-2.5 3h9L12 8V3 M10 11v6',
+  bell: 'M10 3a4.5 4.5 0 0 0-4.5 4.5V11L4 14h12l-1.5-3V7.5A4.5 4.5 0 0 0 10 3z M8.5 16.5h3',
   clock: 'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14 M10 6v4l2.5 2',
   file: 'M6 3h6l3 3v11H5V3z M12 3v3h3',
   run: 'M7 4.5l8 5.5-8 5.5z',
@@ -140,9 +143,12 @@ export function Menu({
     // Once its width is known, it moves back inside the window.
     const fit = (event: Event) => {
       if ((event as ToggleEvent).newState !== 'open') return;
-      const over = opened.getBoundingClientRect().right - (innerWidth - 8);
+      const { left, right } = opened.getBoundingClientRect();
+      const over = right - (innerWidth - 8);
       if (over > 0 && opened.style.left !== 'auto')
         opened.style.left = `${Math.max(8, parseFloat(opened.style.left) - over)}px`;
+      if (left < 8 && opened.style.right !== 'auto')
+        opened.style.right = `${Math.max(8, parseFloat(opened.style.right) - (8 - left))}px`;
     };
     opened.addEventListener('beforetoggle', place);
     opened.addEventListener('toggle', fit);

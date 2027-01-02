@@ -3,6 +3,7 @@
 mod Catalog;
 mod ClientApi;
 pub(crate) mod Desk;
+mod DeviceServe;
 mod Jobs;
 mod ProjectBuddy;
 pub(crate) mod ProjectEditor;
@@ -12,6 +13,7 @@ pub(super) mod ProjectServe;
 pub(super) mod ProjectTasks;
 mod Resources;
 mod Sessions;
+mod Stdio;
 use super::{
     Arguments::{Number, Value},
     Commands::{CommandSpec, Find, Operation},

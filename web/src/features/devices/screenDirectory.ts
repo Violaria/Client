@@ -9,8 +9,12 @@ import type {
   ScreenAssignment,
   ScreenTargets,
   ScreenDevice,
+  ScreenInput,
+  ScreenInputOrder,
+  ScreenInputRef,
+  ScreenInputState,
 } from '@armillary/protocol';
-import type { Api } from '../../api.ts';
+import { supports, type Api } from '../../api.ts';
 import { route } from '../../routes.ts';
 import { validate } from '../../protocol.ts';
 
@@ -38,6 +42,25 @@ export function available(items: ScreenOffering[], draft: ScreenConfiguration) {
   return (
     matches('Source', draft.Source) && matches('Input', draft.Input) && draft.Extras.every((x) => matches('Extra', x))
   );
+}
+
+/** What a computer shows or takes by itself, without hardware beside it. It serves that computer alone. */
+export const builtIn = (item: ScreenOffering) =>
+  item.Capabilities.some(({ Name }) => Name === 'DesktopArea' || Name === 'SystemDesktop');
+/** The choices of one computer: what it offers itself, then the hardware each device holds. */
+export function grouped<Item extends { node: DeviceView }>(
+  list: Item[],
+  offer: (item: Item) => ScreenOffering,
+  computer: string,
+) {
+  const usable = list.filter((item) => !builtIn(offer(item)) || item.node.Id === computer);
+  const own = usable.filter((item) => builtIn(offer(item)));
+  const nodes = [...new Set(usable.map((item) => item.node))];
+  const groups = [
+    { node: undefined, items: own },
+    ...nodes.map((node) => ({ node, items: usable.filter((item) => item.node === node && !own.includes(item)) })),
+  ];
+  return groups.filter((group) => group.items.length > 0);
 }
 
 /** A picture source one paired device offers, with the input it is combined with there. */
@@ -92,6 +115,9 @@ export async function saveScreen(api: Api, draft: ScreenConfiguration) {
   return saved;
 }
 
+/** Whether the signed-in principal manages the screens of computers. */
+export const screensManaged = (api: Api) =>
+  api.holds('Devices:Join') && api.holds('Phones:Read') && api.holds('Phones:Manage') && supports(api, 'DeviceScreens');
 export async function targets(api: Api) {
   const data = await api.request(route('ListScreenTargets'));
   validate('ScreenTargets', data);
@@ -137,4 +163,51 @@ export async function register(api: Api, Name: string) {
 }
 export async function forgetRecord(api: Api, DeviceId: string) {
   validate('ScreenDeviceRef', await api.request(route('ForgetScreenDevice'), { DeviceId }));
+}
+
+/** A keyboard and mouse module one paired device offers. */
+export interface ModuleChoice {
+  node: DeviceView;
+  module: ScreenOffering;
+}
+
+/** The modules no other computer uses. An input without capabilities is the watch-only entry. */
+export function moduleChoices(node: DeviceView, items: ScreenOffering[], inputs: ScreenInput[], computer: string) {
+  const taken = new Set(
+    inputs.filter((item) => item.NodeId === node.Id && item.DeviceId !== computer).map((item) => partId(item.Input)),
+  );
+  return items
+    .filter((item) => item.Role === 'Input' && item.Capabilities.length > 0 && !taken.has(partId(item)))
+    .filter((item) => !builtIn(item) || node.Id === computer)
+    .map((module): ModuleChoice => ({ node, module }));
+}
+/** A module on another maker's serial bridge names it in the title and is for a person to pick. */
+export const recognized = ({ module }: ModuleChoice) => !module.Title.includes(' · ');
+const inputRef = ({ DeviceId, Revision }: ScreenInput): ScreenInputRef => ({ DeviceId, Revision });
+export async function assignInput(api: Api, input: ScreenInput) {
+  validate('ScreenInput', input);
+  const data = await api.request(route('AssignScreenInput'), input);
+  validate('ScreenInput', data);
+  const saved = data as ScreenInput;
+  if (saved.DeviceId !== input.DeviceId || saved.NodeId !== input.NodeId || saved.Revision !== input.Revision + 1)
+    throw new Error();
+}
+export async function removeInput(api: Api, input: ScreenInput) {
+  validate('ScreenInputRef', await api.request(route('RemoveScreenInput'), inputRef(input)));
+}
+export async function inputState(api: Api, input: ScreenInput) {
+  const data = await api.request(route('ReadScreenInput'), inputRef(input));
+  validate('ScreenInputState', data);
+  return data as ScreenInputState;
+}
+export async function orderInput(api: Api, input: ScreenInput, Order: ScreenInputOrder) {
+  const data = await api.request(route('ControlScreenInput'), { Target: inputRef(input), Order });
+  validate('ScreenInputState', data);
+  return data as ScreenInputState;
+}
+export async function calibrate(api: Api, input: ScreenInput) {
+  // The Host ends a measurement after 50 seconds.
+  const data = await api.request(route('CalibrateScreens'), inputRef(input), {}, { wait: 55_000 });
+  validate('ScreenTargets', data);
+  return data as ScreenTargets;
 }

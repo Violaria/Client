@@ -1134,6 +1134,7 @@ modelTagRerank = Reclasificación
 modelTagRetrieve = Base de conocimientos
 modelTagOcr = OCR
 modelTagDescribe = Descripción de imagen
+modelTagListen = Descripción de audio
 modelTagTranscribe = ASR
 modelTagSynthesize = TTS
 modelTagConvertVoice = RVC

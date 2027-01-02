@@ -162,6 +162,15 @@ impl<Stream: Read + Write> Module<Stream> {
         Ok(Info)
     }
 
+    /// The USB vendor and product ID the computer sees.
+    pub fn Identity(&mut self) -> Result<(u16, u16)> {
+        let Settings = self.Parameters()?;
+        Ok((
+            u16::from_le_bytes([Settings[11], Settings[12]]),
+            u16::from_le_bytes([Settings[13], Settings[14]]),
+        ))
+    }
+
     // Persistent settings are deliberately separate from discovery and input.
     // Leave reserved fields untouched. Changes require reset and re-verification.
     pub fn Configure(

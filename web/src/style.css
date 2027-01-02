@@ -12091,6 +12091,14 @@ button.device-mark:hover {
   height: 1rem;
   margin: 0;
 }
+.recipe-devices .tool-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+.recipe-devices .tool-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .recipe-devices .tool-mark[aria-pressed='true'] {
   color: var(--run);
 }
@@ -13740,4 +13748,13 @@ dialog.device-dialog[open] {
 }
 :root:is([data-theme='twilight'], [data-theme='aurora'], [data-theme='dawn']) .session-desk .session-home {
   background: var(--sheet);
+}
+.screen-shown {
+  max-width: 34rem;
+  margin: 0.4rem 0;
+}
+.screen-shown img {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
 }

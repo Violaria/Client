@@ -68,6 +68,7 @@ pub fn RunRequest(
         };
         return Ok(RunRequest {
             TimeZone: ClientTimeZone(),
+            Driven: None,
             CompactionWindow: None,
             Controls: None,
             Input: "/compact".into(),
@@ -120,6 +121,7 @@ pub fn RunRequest(
         .transpose()?;
     Ok(RunRequest {
         TimeZone: ClientTimeZone(),
+        Driven: None,
         CompactionWindow: None,
         // A retry keeps the control values of the Run it replaces.
         Controls: Prior

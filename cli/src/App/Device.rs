@@ -359,6 +359,12 @@ pub(super) async fn Execute(
         }
         return Ok(());
     }
+    if matches!(
+        Operation,
+        DeviceOperation::InputModules | DeviceOperation::SetInputModule
+    ) {
+        return Modules(Operation, Arguments, Locale, JsonMode).await;
+    }
     if Operation == DeviceOperation::AddAddress {
         let Address = Device::RegisterAddress(super::Arguments::Value(Arguments, "Address")?)?;
         if JsonMode {
@@ -576,6 +582,8 @@ async fn Manage(
         | DeviceOperation::RemoveProgram
         | DeviceOperation::Programs
         | DeviceOperation::TransferPort
+        | DeviceOperation::InputModules
+        | DeviceOperation::SetInputModule
         | DeviceOperation::AddAddress
         | DeviceOperation::RemoveAddress
         | DeviceOperation::Addresses
@@ -585,6 +593,61 @@ async fn Manage(
         | DeviceOperation::PhoneServe
         | DeviceOperation::Mounts => Ok(()),
     }
+}
+
+/// The serial keyboard and mouse modules of this machine, after a change to
+/// one of them when the command asks for it.
+async fn Modules(
+    Operation: DeviceOperation,
+    Arguments: &ArgMatches,
+    Locale: &Locale,
+    JsonMode: bool,
+) -> Result<()> {
+    use ArmillaryClientCore::Platform::InputModules::{Change, Configure, List};
+    let Found = if Operation == DeviceOperation::SetInputModule {
+        let Given = |Name: &str| Arguments.get_one::<String>(Name).cloned();
+        let Change = Change {
+            Baud: Given("Baud").and_then(|Baud| Baud.parse().ok()),
+            UsbId: Given("UsbId"),
+            Manufacturer: Given("Manufacturer"),
+            Product: Given("Product"),
+            Serial: Given("Serial"),
+        };
+        vec![Configure(super::Arguments::Value(Arguments, "Port")?, Change).await?]
+    } else {
+        List().await?
+    };
+    if JsonMode {
+        Output::Line(json!({ "Modules": Found }));
+        return Ok(());
+    }
+    if Found.is_empty() {
+        Output::Line(Locale.T(M::DeviceInputModulesNone));
+    }
+    for Module in &Found {
+        let mut Text = Text::default();
+        Text.Row(vec![Span(Module.Port.clone(), Role::Strong)]);
+        let Detail = match (&Module.Settings, &Module.Error) {
+            (Some(Settings), _) => [
+                format!("{} baud", Settings.Baud),
+                Settings.UsbId.clone(),
+                Settings.Manufacturer.clone(),
+                Settings.Product.clone(),
+                Settings.Serial.clone(),
+            ]
+            .into_iter()
+            .filter(|Part| !Part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · "),
+            (None, Some(Error)) => Error.clone(),
+            (None, None) => String::new(),
+        };
+        if !Detail.is_empty() {
+            Text.Row(vec![Dim(format!("  {Detail}"))]);
+        }
+        Output::Show(&Text);
+    }
+    Ok(())
 }
 
 /// Lists the programs this device offers and whether the Host allows each.

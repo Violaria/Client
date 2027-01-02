@@ -329,6 +329,8 @@ arml device connect --endpoint wss://devices.example \
 
 Rust 端使用 [rust-toolchain.toml](rust-toolchain.toml) 固定的工具链和 Python 3。网页构建使用 Node.js 22.18 以上版本及 npm。仓内包含 Protocol 和 Kernel 的固定制品。
 
+在 Mac 上构建需要 Xcode（macOS 14 以上的 SDK）。Intel 机型另设 `MACOSX_DEPLOYMENT_TARGET=14.0`。
+
 ```sh
 python3 tools/checkBoundaries.py
 cargo test --workspace --locked

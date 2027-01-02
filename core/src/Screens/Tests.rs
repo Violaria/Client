@@ -510,3 +510,23 @@ async fn CancelledOrTimedOutPlaybackAbortsOnlyTheAcquiredOutput() {
     assert_eq!(Out.0.load(SeqCst), 0);
     assert_eq!(Operator.0.load(SeqCst), 7);
 }
+
+#[test]
+fn OnlyEqualTitlesNameTheirPlace() {
+    let Item = |Title: &str, Place: &str| {
+        let Offer = Offer {
+            Endpoint: Place.into(),
+            Title: Title.into(),
+            Capabilities: Capabilities::default(),
+            Parameters: vec![],
+        };
+        (Offer, Some(Place.to_owned()))
+    };
+    let Offers = Distinguish(vec![
+        Item("Card", "USB 2-5"),
+        Item("Card", "USB 2-6"),
+        Item("Lens", "USB 1-1"),
+    ]);
+    let Titles: Vec<_> = Offers.iter().map(|Offer| Offer.Title.as_str()).collect();
+    assert_eq!(Titles, ["Card (USB 2-5)", "Card (USB 2-6)", "Lens"]);
+}

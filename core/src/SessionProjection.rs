@@ -64,6 +64,33 @@ impl SessionModel {
     pub fn ActiveRun(&self) -> Option<&Run> {
         self.Runs.iter().find(|Run| Run.Active())
     }
+    /// Whether the work since the person's last message uses a phone or a
+    /// computer's screen.
+    pub fn OperatesDevice(&self) -> bool {
+        UsesDevice(&self.Messages) || self.Tools.values().any(|Call| DeviceTool(&Call.Name))
+    }
+}
+fn DeviceTool(Name: &str) -> bool {
+    Name.starts_with("Phone") || Name.starts_with("Screen")
+}
+fn UsesDevice(Messages: &[Message]) -> bool {
+    Messages
+        .iter()
+        .rev()
+        .take_while(|Message| {
+            Message.Role != "User"
+                || Message
+                    .Blocks
+                    .iter()
+                    .any(|Block| Block.ToolResult.is_some())
+        })
+        .flat_map(|Message| &Message.Blocks)
+        .any(|Block| {
+            Block
+                .ToolCall
+                .as_ref()
+                .is_some_and(|Call| DeviceTool(&Call.Name))
+        })
 }
 pub struct SessionState {
     Position: Projection,
@@ -312,5 +339,26 @@ impl SessionState {
             self.Rendering.take();
         }
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod Tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn WorkOnADeviceIsToldByItsCallsSinceTheLastMessage() {
+        let Said = json!({"Id":"1","Role":"User","Blocks":[{"Kind":"Text","Text":"go"}]});
+        let Call = |Name: &str| {
+            json!({"Id":"2","Role":"Assistant","Blocks":[
+                {"Kind":"ToolCall","ToolCall":{"Id":"c","Name":Name,"Arguments":{}}}]})
+        };
+        let Uses =
+            |Messages: Value| UsesDevice(&serde_json::from_value::<Vec<_>>(Messages).unwrap());
+        assert!(Uses(json!([Said, Call("ScreenOperate")])));
+        assert!(Uses(json!([Said, Call("PhoneObserve")])));
+        assert!(!Uses(json!([Said, Call("Bash")])));
+        assert!(!Uses(json!([Said, Call("ScreenOperate"), Said])));
     }
 }

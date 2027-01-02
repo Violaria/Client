@@ -1,5 +1,6 @@
-import type { ToolResult } from '@armillary/protocol';
+import type { ArtifactRef, ToolCall, ToolResult } from '@armillary/protocol';
 import type { Translate } from '../../l10n.ts';
+import { allowanceOf } from '../devices/screenTimes.ts';
 
 function measured(n: unknown): n is number {
   return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
@@ -35,58 +36,67 @@ function plannedAction(data: Record<string, unknown>, t: Translate) {
     : measured(data.DurationMs)
       ? data.DurationMs + (measured(data.MaximumMs) ? '–' + data.MaximumMs : '') + ' ms'
       : undefined;
-  return [t(match[1]), line, duration].filter(Boolean).join(' ');
+  // What the model says is the whole of this step. Typed text stays out.
+  const said = data.Kind === 'Say' && typeof data.Text === 'string' ? data.Text : undefined;
+  return [t(match[1]), line, duration, said].filter(Boolean).join(' ');
+}
+
+/** How much of its limit a run has used, and whether that ends it. */
+function loopUse(value: unknown, t: Translate) {
+  const mode = value as Record<string, unknown> | undefined;
+  if (
+    !mode ||
+    !measured(mode.Steps) ||
+    !measured(mode.StepLimit) ||
+    !mode.StepLimit ||
+    mode.Steps > mode.StepLimit ||
+    !measured(mode.UsedMs) ||
+    !measured(mode.LimitMs) ||
+    !mode.LimitMs
+  )
+    return;
+  const prefix =
+    mode.Mode === 'Guide'
+      ? t('screenFieldGuide')
+      : mode.Mode === 'DryRun'
+        ? t('screenFieldDryRun')
+        : mode.Mode === 'Background'
+          ? t('screenFieldBackground')
+          : mode.Mode === 'Drive'
+            ? t('screenFieldDrive')
+            : undefined;
+  if (!prefix) return;
+  const detail = t('screenFieldLoopUse', {
+    steps: String(mode.Steps),
+    limit: String(mode.StepLimit),
+    seconds: String(Math.floor(mode.UsedMs / 1000)),
+    total: String(mode.LimitMs / 1000),
+  });
+  const state =
+    mode.Ended === true
+      ? t('screenFieldLoopEnd')
+      : mode.Exhausted === true
+        ? t('screenFieldLoopLimit')
+        : mode.Half === true
+          ? t('screenFieldLoopHalf')
+          : '';
+  return [prefix, state, detail].filter(Boolean).join(' · ');
 }
 
 export function screenTiming(result: ToolResult | undefined, t: Translate) {
   if (
     !result ||
     result.IsError ||
-    !['PhoneObserve', 'PhoneTap', 'PhoneSwipe', 'PhoneKey', 'PhoneInput', 'ScreenStep'].includes(result.Name)
+    !['PhoneObserve', 'PhoneTap', 'PhoneDelete', 'PhoneSwipe', 'PhoneKey', 'PhoneInput', 'ScreenStep'].includes(
+      result.Name,
+    )
   )
     return;
   const screen = (result.Content as { Screen?: Record<string, unknown> } | null)?.Screen;
   if (!screen || !measured(screen.Number)) return;
-  const mode = screen.Loop as Record<string, unknown> | undefined;
-  let frame = '#' + screen.Number;
-  if (
-    mode &&
-    measured(mode.Steps) &&
-    measured(mode.StepLimit) &&
-    mode.StepLimit > 0 &&
-    mode.Steps <= mode.StepLimit &&
-    measured(mode.UsedMs) &&
-    measured(mode.LimitMs) &&
-    mode.LimitMs > 0
-  ) {
-    const prefix =
-      mode.Mode === 'Guide'
-        ? t('screenFieldGuide')
-        : mode.Mode === 'DryRun'
-          ? t('screenFieldDryRun')
-          : mode.Mode === 'Background'
-            ? t('screenFieldBackground')
-            : mode.Mode === 'Drive'
-              ? t('screenFieldDrive')
-              : undefined;
-    if (prefix) {
-      const detail = t('screenFieldLoopUse', {
-        steps: String(mode.Steps),
-        limit: String(mode.StepLimit),
-        seconds: String(Math.floor(mode.UsedMs / 1000)),
-        total: String(mode.LimitMs / 1000),
-      });
-      const state =
-        mode.Ended === true
-          ? t('screenFieldLoopEnd')
-          : mode.Exhausted === true
-            ? t('screenFieldLoopLimit')
-            : mode.Half === true
-              ? t('screenFieldLoopHalf')
-              : '';
-      frame = [prefix, state, detail, frame].filter(Boolean).join(' · ');
-    }
-  }
+  let frame = [loopUse(screen.Loop, t), allowanceOf(result.Content, t), '#' + screen.Number]
+    .filter(Boolean)
+    .join(' · ');
   if (result.Name === 'ScreenStep') {
     const data = result.Content as Record<string, unknown>;
     const action = plannedAction(data, t);
@@ -102,20 +112,75 @@ export function screenTiming(result: ToolResult | undefined, t: Translate) {
   if (result.Name !== 'PhoneObserve' && measured(screen.FrameToCallMs) && measured(screen.ActionMs)) {
     return {
       label: frame + ' · ' + screen.FrameToCallMs + ' + ' + screen.ActionMs + ' ms',
-      hint: t(result.Name === 'PhoneTap' ? 'screenTimeTap' : 'commandDuration'),
+      hint: t(result.Name === 'PhoneTap' || result.Name === 'PhoneDelete' ? 'screenTimeTap' : 'commandDuration'),
     };
   }
 }
 
+function operates(tool: string | undefined) {
+  return tool === 'ScreenOperate' || tool === 'ScreenDelete';
+}
+
+/** One step on a computer's screen: the requested action and the use of the limit. Typed text stays out. */
+export function screenUse(
+  call: Pick<ToolCall, 'Name' | 'Arguments'> | undefined,
+  result: ToolResult | undefined,
+  t: Translate,
+) {
+  if (call?.Name === 'ScreenObserve') {
+    const { Width, Height } = (result?.Content ?? {}) as Record<string, unknown>;
+    if (!measured(Width) || !measured(Height)) return;
+    const size = Width + ' × ' + Height;
+    return { label: [size, allowanceOf(result?.Content, t)].filter(Boolean).join(' · '), hint: t('phoneWatch') };
+  }
+  if (!operates(call?.Name)) return;
+  const action = (call?.Arguments as Record<string, unknown> | null)?.Action;
+  const content = result && !result.IsError ? (result.Content as Record<string, unknown> | null) : undefined;
+  const planned =
+    typeof action === 'object' && action ? plannedAction(action as Record<string, unknown>, t) : undefined;
+  const pressed = (action as Record<string, unknown> | undefined)?.Name;
+  const key = typeof pressed === 'string' && /^[A-Za-z0-9+]{1,40}$/.test(pressed) ? pressed : undefined;
+  const label = [
+    content?.Preview === true ? t('screenFieldPreviewOnly') : undefined,
+    [planned, key].filter(Boolean).join(' '),
+    loopUse(content?.Loop, t),
+    allowanceOf(content, t),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return label ? { label, hint: t('screenStepRequested') } : undefined;
+}
+
+export function screenShown(result?: ToolResult): ArtifactRef | undefined {
+  if (!result || result.IsError || (result.Name !== 'ScreenObserve' && !operates(result.Name))) return;
+  const picture = (result.Content as { Picture?: ArtifactRef } | null)?.Picture;
+  const origin = (picture?.Metadata as { Origin?: string } | null | undefined)?.Origin;
+  return picture?.MediaType === 'image/jpeg' && typeof picture.Id === 'string' && origin === result.Name
+    ? picture
+    : undefined;
+}
+
 type Mark = { x: number; y: number };
-export function screenGuide(result?: ToolResult) {
-  if (!result || result.IsError || result.Name !== 'ScreenStep') return;
+/** A computer's step names its action apart from the answer. Both forms carry the same marks. */
+function previewed(result: ToolResult) {
   const data = result.Content as Record<string, unknown> | null;
-  if (!data || data.Preview !== true || data.Applied !== false || (data.Mode !== 'Guide' && data.Mode !== 'DryRun'))
-    return;
+  if (!data || data.Preview !== true || (data.Mode !== 'Guide' && data.Mode !== 'DryRun')) return;
+  if (operates(result.Name))
+    return data.Delivered === false && typeof data.Action === 'object' && data.Action
+      ? { ...(data.Action as Record<string, unknown>), ...data }
+      : undefined;
   const screen = data.Screen as Record<string, unknown> | undefined;
   const frame = data.Frame as Record<string, unknown> | undefined;
-  if (!frame || !screen || !measured(frame.Number) || frame.Number !== screen.Number) return;
+  return result.Name === 'ScreenStep' && data.Applied === false && frame && screen && frame.Number === screen.Number
+    ? data
+    : undefined;
+}
+export function screenGuide(result?: ToolResult) {
+  if (!result || result.IsError) return;
+  const data: Record<string, unknown> | undefined = previewed(result);
+  if (!data) return;
+  const frame = data.Frame as Record<string, unknown> | undefined;
+  if (!frame || !measured(frame.Number)) return;
   const { Width: w, Height: h } = frame;
   if (!measured(w) || !measured(h) || !w || !h || w > 16384 || h > 16384) return;
   function pixel(value: unknown): Mark | undefined {
@@ -139,12 +204,14 @@ export function screenGuide(result?: ToolResult) {
     paths.push({ start, end });
   }
   const color = data.GuideColor === 'Blue' ? '#329aff' : data.GuideColor === 'Crimson' ? '#f53c60' : '#ffb322';
-  const picture = data.Picture as import('@armillary/protocol').ArtifactRef | undefined;
+  const picture = data.Picture as ArtifactRef | undefined;
   if (
     picture &&
     (picture.MediaType !== 'image/jpeg' ||
       typeof picture.Id !== 'string' ||
-      (picture.Metadata as { Origin?: string } | null)?.Origin !== 'PhoneObserve')
+      !(operates(result.Name) ? ['ScreenObserve', 'ScreenOperate', 'ScreenDelete'] : ['PhoneObserve']).includes(
+        (picture.Metadata as { Origin?: string } | null)?.Origin ?? '',
+      ))
   )
     return;
   return { w, h, color, paths, picture, number: frame.Number };

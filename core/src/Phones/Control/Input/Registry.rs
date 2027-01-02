@@ -30,7 +30,7 @@ pub(super) fn Builtins() -> Drivers {
     Registry {
         Sources: vec![&Picture],
         Inputs: vec![&Android::Bridge, &Accessory::Factory],
-        Extras: vec![&Tree, &Paste::Paste, &Touch::Sensor, &Launcher::Launcher],
+        Extras: vec![&Tree, &Paste::Paste, &Launcher::Launcher],
     }
 }
 
@@ -108,7 +108,6 @@ pub(in crate::Phones::Control) struct Connected {
     pub(super) Limits: Option<Counter>,
     Providers: Vec<(Method, &'static dyn Driver)>,
     Extras: Vec<Extra>,
-    _Monitors: Vec<tokio::sync::oneshot::Sender<()>>,
     pub Config: Option<ScreenConfiguration>,
     pub(super) Number: u64,
     pub(super) Equipment: Option<Equipment>,
@@ -122,7 +121,6 @@ impl Connected {
             Input: Some(Box::new(Android::Bridge)),
             Limits: None,
             Extras: vec![&Tree],
-            _Monitors: vec![],
             Number: 0,
             Mapping: Default::default(),
             Providers: Vec::new(),
@@ -140,7 +138,6 @@ impl Connected {
         Request: &PhoneDispatch,
         Permit: &Permit,
         Base: &Path,
-        Transport: &str,
         Book: &Runs,
     ) -> Outcome<Self> {
         let Some(Config) = &Request.Screen else {
@@ -171,16 +168,6 @@ impl Connected {
         let Selected = Registry
             .Compose::<Binding>(&Listing.Catalog, Config)
             .map_err(|_| Stale())?;
-        let mut Monitors = Vec::new();
-        for (Extra, Choice) in Selected.Extras.iter().zip(&Config.Extras) {
-            if let Some(Stop) = Extra
-                .Monitor(Choice, Transport, Base)
-                .await
-                .map_err(|_| Unavailable("Extra"))?
-            {
-                Monitors.push(Stop);
-            }
-        }
         let mut Policy = LoopPolicy::Read(&Config.Input).map_err(|_| Deny())?;
         Policy.Revision = Config.Revision;
         let Limits = Book.Get(Request, Policy.clone())?;
@@ -202,7 +189,6 @@ impl Connected {
         Ok(Self {
             Limits: Some(Limits),
             Source: *Selected.Source,
-            _Monitors: Monitors,
             Input,
             Extras: Selected.Extras.into_iter().copied().collect(),
             Config: Some(Config.clone()),

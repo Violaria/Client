@@ -1,13 +1,14 @@
 //! Linux nodes enumerate and sample their own streaming interfaces.
 use super::*;
 use crate::Screens::Motion::Geometry;
+use futures_util::FutureExt;
+use std::collections::BTreeSet;
 use std::{
     os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
 };
-pub(super) const Driver: &str = "V4L2";
 use tokio_linux_video::{
-    Device,
+    Device as Input,
     types::{
         BufferType, CapabilityFlag, CaptureParm, ContentType, FourCc, Fract, FrmSizeDiscrete, In,
         Mmap, PixFormat,
@@ -15,7 +16,7 @@ use tokio_linux_video::{
 };
 const CaptureType: BufferType = BufferType::VideoCapture;
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Mode {
+pub(crate) struct Mode {
     Encoding: FourCc,
     Width: u32,
     Height: u32,
@@ -26,7 +27,7 @@ impl Mode {
         f64::from(self.Interval.denominator()) / f64::from(self.Interval.numerator())
     }
     /// One name per size and rate. `Rank` keeps the preferred encoding for it.
-    pub(super) fn Name(self) -> String {
+    fn Name(self) -> String {
         format!(
             "{} × {} · {} fps",
             self.Width,
@@ -44,28 +45,46 @@ impl Mode {
     }
 }
 #[derive(Clone)]
-pub(super) struct Port {
+pub(crate) struct Port {
     Link: PathBuf,
     Inode: u64,
-    pub(super) Endpoint: String,
-    pub(super) Title: Option<String>,
+    Endpoint: String,
+    Title: Option<String>,
+    Place: Option<String>,
 }
 impl Port {
-    pub(super) fn Present(&self) -> bool {
+    fn Plugged(&self) -> bool {
         self.Link
             .metadata()
             .is_ok_and(|Info| Info.ino() == self.Inode)
     }
-    async fn Open(&self) -> io::Result<Device> {
-        let Device = Device::open(&self.Link).await?;
+    fn Recorders(&self) -> Option<Vec<tokio::process::Command>> {
+        let Node = self.Link.canonicalize().ok()?;
+        let Device = Path::new("/sys/class/video4linux")
+            .join(Node.file_name()?)
+            .join("device")
+            .canonicalize()
+            .ok()?;
+        let Name = SoundCard(&Device)?;
+        let mut Plain = tokio::process::Command::new("arecord");
+        Plain.args(["-q", "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "2"]);
+        Plain.args(["-D", &Name]);
+        let mut Other = tokio::process::Command::new("ffmpeg");
+        Other.args(["-nostdin", "-loglevel", "quiet", "-f", "alsa"]);
+        Other.args(["-channels", "2", "-sample_rate", "48000", "-i", &Name]);
+        Other.args(["-f", "s16le", "-"]);
+        Some(vec![Plain, Other])
+    }
+    async fn Open(&self) -> io::Result<Input> {
+        let Device = Input::open(&self.Link).await?;
         use std::os::fd::AsRawFd;
         let Opened = std::fs::metadata(format!("/proc/self/fd/{}", Device.as_raw_fd()))?;
-        if Opened.ino() != self.Inode || !self.Present() {
+        if Opened.ino() != self.Inode || !self.Plugged() {
             return Err(io::ErrorKind::NotFound.into());
         }
         Ok(Device)
     }
-    pub(super) async fn Modes(&self) -> io::Result<Vec<Mode>> {
+    async fn Offers(&self) -> io::Result<Vec<Mode>> {
         let Device = self.Open().await?;
         let Report = Device.capabilities().await?;
         let Flags = if Report.capabilities().contains(CapabilityFlag::DeviceCaps) {
@@ -115,6 +134,33 @@ impl Port {
         Ok(Rank(Choices))
     }
 }
+/// The name ALSA gives the recording side of an adapter. A USB adapter has its
+/// sound on another interface of the same device.
+fn SoundCard(Device: &Path) -> Option<String> {
+    let Within = |Folder: &Path| -> Vec<PathBuf> {
+        let Entries = std::fs::read_dir(Folder).into_iter().flatten().flatten();
+        let mut Paths: Vec<_> = Entries.map(|Entry| Entry.path()).collect();
+        Paths.sort();
+        Paths
+    };
+    let mut Parts = vec![Device.to_owned()];
+    if let Some(Whole) = Device
+        .parent()
+        .filter(|Whole| Whole.join("idVendor").exists())
+    {
+        Parts.extend(Within(Whole));
+    }
+    Parts
+        .iter()
+        .flat_map(|Part| Within(&Part.join("sound")))
+        .flat_map(|Card| Within(&Card))
+        .find_map(|Stream| {
+            let Name = Stream.file_name()?.to_str()?.strip_prefix("pcmC")?;
+            let (Card, Number) = Name.strip_suffix('c')?.split_once('D')?;
+            let Digits = |Text: &str| !Text.is_empty() && Text.bytes().all(|B| B.is_ascii_digit());
+            (Digits(Card) && Digits(Number)).then(|| format!("plughw:{Card},{Number}"))
+        })
+}
 fn Rank(mut Modes: Vec<Mode>) -> Vec<Mode> {
     Modes.sort_by_key(|Mode| {
         let Area = Mode.Width * Mode.Height;
@@ -136,43 +182,84 @@ fn Rank(mut Modes: Vec<Mode>) -> Vec<Mode> {
         .take(64)
         .collect()
 }
-pub(super) async fn Ports() -> Vec<Port> {
-    // Prefer a stable by-id link. A port link is useful for identical adapters.
-    let Root = Path::new("/dev").join("v4l");
-    let mut Seen = BTreeSet::new();
-    let mut Ports = Vec::new();
-    for Kind in ["by-id", "by-path"] {
-        let Ok(Entries) = std::fs::read_dir(Root.join(Kind)) else {
-            continue;
-        };
-        for Entry in Entries.flatten() {
-            let Link = Entry.path();
-            let Ok(Info) = Link.metadata() else { continue };
-            if !Link.is_symlink() || !Seen.insert(Info.rdev()) {
-                continue;
-            }
-            let Endpoint = format!("{:x}", Sha256::digest(Link.as_os_str().as_encoded_bytes()));
-            let Title = Link.canonicalize().ok().and_then(|Node| {
+async fn Ports() -> Vec<Port> {
+    let Links = match super::super::UsbLinks::Links("v4l", "video4linux") {
+        Ok(Links) => Links,
+        Err(Error) => {
+            crate::Diagnostic(format_args!(
+                "Video sources unavailable ({:?})",
+                Error.kind()
+            ));
+            return vec![];
+        }
+    };
+    let mut Ports: Vec<_> = Links
+        .into_iter()
+        .filter_map(|Link| {
+            let Info = Link.Path.metadata().ok()?;
+            let Title = Link.Path.canonicalize().ok().and_then(|Node| {
                 let Name = Node.file_name()?.to_owned();
                 std::fs::read_to_string(Path::new("/sys/class/video4linux").join(Name).join("name"))
                     .ok()
             });
-            Ports.push(Port {
-                Link,
+            Some(Port {
+                Endpoint: format!(
+                    "{:x}",
+                    Sha256::digest(Link.Path.as_os_str().as_encoded_bytes())
+                ),
                 Inode: Info.ino(),
-                Endpoint,
+                Link: Link.Path,
+                Place: Link.Place.map(|Place| format!("USB {Place}")),
                 Title,
-            });
-        }
-    }
+            })
+        })
+        .collect();
     Ports.sort_by(|Left, Right| Left.Endpoint.cmp(&Right.Endpoint));
     Ports
 }
-pub(super) async fn Run(
+impl Device for Port {
+    const Driver: &'static str = "V4L2";
+    type Mode = Mode;
+    fn Ports() -> impl Future<Output = Vec<Self>> + Send {
+        Ports()
+    }
+    fn Endpoint(&self) -> &str {
+        &self.Endpoint
+    }
+    fn Title(&self) -> Option<String> {
+        self.Title.clone()
+    }
+    fn Place(&self) -> Option<String> {
+        self.Place.clone()
+    }
+    async fn Modes(&self) -> io::Result<Option<Vec<Mode>>> {
+        self.Offers().await.map(Some)
+    }
+    fn Name(Mode: &Mode) -> String {
+        Mode.Name()
+    }
+    fn Present(&self) -> bool {
+        self.Plugged()
+    }
+    /// Records the sound card that is part of the same adapter.
+    fn Sound(&self) -> Option<Vec<tokio::process::Command>> {
+        self.Recorders()
+    }
+    async fn Run(
+        self,
+        Mode: Option<Mode>,
+        Demand: watch::Receiver<Wanted>,
+        Publisher: &mut Publisher,
+    ) -> io::Result<()> {
+        let Mode = Mode.ok_or(io::ErrorKind::InvalidInput)?;
+        Run(self, Mode, Demand, Publisher).await
+    }
+}
+async fn Run(
     Port: Port,
     Mode: Mode,
-    mut Demand: watch::Receiver<Instant>,
-    Sender: &watch::Sender<Option<Arc<VideoFrame<Picture>>>>,
+    mut Demand: watch::Receiver<Wanted>,
+    Publisher: &mut Publisher,
 ) -> io::Result<()> {
     let Device = Port.Open().await?;
     let mut Format = Device.format(CaptureType).await?;
@@ -203,36 +290,38 @@ pub(super) async fn Run(
     let Stream = Device.stream::<In, Mmap>(ContentType::Video, 4)?;
     let GeometryId = Uuid::new_v4();
     let Geometry = Mode.Geometry(GeometryId);
-    let mut History = History::default();
     let mut Warm = 2;
     loop {
-        let Buffer = tokio::select! {
+        let mut Buffer = tokio::select! {
             Read=timeout(Idle,Stream.next())=>Read.map_err(|_|io::ErrorKind::TimedOut)??,
             _=Demand.wait_for(|_|false)=>break,
         };
-        if Demand.borrow().elapsed() >= Idle || !Port.Present() {
+        // Frames queue up while one is decoded. Only the newest shows the screen now.
+        while let Some(Newer) = Stream.next().now_or_never() {
+            Buffer = Newer?;
+        }
+        if Demand.borrow().Unused() || !Port.Plugged() {
             break;
         }
         if Warm > 0 {
             Warm -= 1;
             continue;
         }
-        let Frame =
-            Decode(Mode, Stride, Buffer.lock().as_ref()).ok_or(io::ErrorKind::InvalidData)?;
-        drop(Buffer);
-        Publish(
-            Sender,
-            &mut History,
+        let Asked = Demand.borrow().Readable;
+        let Bytes = Buffer.lock();
+        Publisher.Publish(
             GeometryId,
-            Geometry.Width,
-            Geometry.Height,
-            &Frame,
+            (Geometry.Width, Geometry.Height),
+            Asked,
+            |Limit| {
+                Decode(Mode, Stride, Limit, Bytes.as_ref())
+                    .ok_or_else(|| io::ErrorKind::InvalidData.into())
+            },
         )?;
     }
     Ok(())
 }
-fn Decode(Mode: Mode, Stride: usize, Bytes: &[u8]) -> Option<RgbImage> {
-    let (Width, Height) = Fit(Mode.Width, Mode.Height);
+fn Decode(Mode: Mode, Stride: usize, Limit: u32, Bytes: &[u8]) -> Option<RgbImage> {
     if Mode.Encoding == FourCc::Mjpeg {
         let Reader =
             image::ImageReader::with_format(std::io::Cursor::new(Bytes), image::ImageFormat::Jpeg);
@@ -240,7 +329,12 @@ fn Decode(Mode: Mode, Stride: usize, Bytes: &[u8]) -> Option<RgbImage> {
             return None;
         }
         let Image = image::load_from_memory_with_format(Bytes, image::ImageFormat::Jpeg).ok()?;
-        return Some(Image.thumbnail_exact(Width, Height).to_rgb8());
+        let (Width, Height) = Fit(Mode.Width, Mode.Height, Limit);
+        return Some(if Limit == Preview {
+            Image.thumbnail_exact(Width, Height).to_rgb8()
+        } else {
+            Reduced(Image.to_rgb8(), Width, Height)
+        });
     }
     let Rows = Mode.Height as usize;
     let Minimum = Mode.Width as usize
@@ -262,9 +356,8 @@ fn Decode(Mode: Mode, Stride: usize, Bytes: &[u8]) -> Option<RgbImage> {
     {
         return None;
     }
-    Some(RgbImage::from_fn(Width, Height, |Column, Row| {
-        let Left = (Column * Mode.Width / Width) as usize;
-        let Top = (Row * Mode.Height / Height) as usize;
+    Some(Scaled(Mode.Width, Mode.Height, Limit, |Left, Top| {
+        let (Left, Top) = (Left as usize, Top as usize);
         let Offset = Stride * Top;
         if Mode.Encoding == FourCc::Bgr24 {
             let Index = Offset + Left * 3;
@@ -317,12 +410,12 @@ mod Tests {
         let Frame = RgbImage::new(Mode.Width, Mode.Height);
         let Bytes = STANDARD.decode(Encode(&Frame).unwrap()).unwrap();
         assert_eq!(
-            Decode(Mode, 0, &Bytes).unwrap().dimensions(),
+            Decode(Mode, 0, Preview, &Bytes).unwrap().dimensions(),
             Frame.dimensions()
         );
-        assert!(Decode(Mode, 0, &Bytes[..8]).is_none());
+        assert!(Decode(Mode, 0, Preview, &Bytes[..8]).is_none());
         Mode.Width += 2;
-        assert!(Decode(Mode, 0, &Bytes).is_none());
+        assert!(Decode(Mode, 0, Preview, &Bytes).is_none());
     }
     #[test]
     fn PackedAndPlanarFramesRejectTruncationAndRespectPadding() {
@@ -333,15 +426,18 @@ mod Tests {
         ] {
             let Mode = Fixture(Encoding);
             let Bytes = vec![128; Stride * Rows];
-            assert!(Decode(Mode, Stride, &Bytes[1..]).is_none());
-            assert_eq!(Decode(Mode, Stride, &Bytes).unwrap().dimensions(), (48, 36));
+            assert!(Decode(Mode, Stride, Preview, &Bytes[1..]).is_none());
+            assert_eq!(
+                Decode(Mode, Stride, Preview, &Bytes).unwrap().dimensions(),
+                (48, 36)
+            );
         }
         let Original = RgbImage::new(48, 36);
         let Jpeg = STANDARD.decode(Encode(&Original).unwrap()).unwrap();
         let mut Mode = Fixture(FourCc::Mjpeg);
-        assert_eq!(Decode(Mode, 0, &Jpeg).unwrap(), Original);
+        assert_eq!(Decode(Mode, 0, Preview, &Jpeg).unwrap(), Original);
         Mode.Width += 2;
-        assert!(Decode(Mode, 0, &Jpeg).is_none());
+        assert!(Decode(Mode, 0, Preview, &Jpeg).is_none());
     }
     #[test]
     fn CalibrationRequiresTheSameStreamAndRaster() {
@@ -381,7 +477,7 @@ mod Tests {
             .into_iter()
             .find(|Item| Item.Endpoint == Port.Endpoint)
             .unwrap();
-        let Modes = CapturePort.Modes().await.unwrap();
+        let Modes = CapturePort.Offers().await.unwrap();
         assert_eq!(
             Parameter.Choices,
             Modes.iter().map(|Mode| Mode.Name()).collect::<Vec<_>>()
@@ -397,12 +493,18 @@ mod Tests {
             let Mode = Native.Name();
             Component.Settings.insert(Parameter.Name.clone(), Mode);
             let Start = Instant::now();
-            let First = Source.Sample(Some(&Component), ()).await.unwrap();
+            let First = Source
+                .Sample(Some(&Component), Detail::Preview)
+                .await
+                .unwrap();
             let Startup = Start.elapsed();
             let Start = Instant::now();
             let mut Last = First.Number;
             for _ in 0..65 {
-                let Next = Source.Sample(Some(&Component), ()).await.unwrap();
+                let Next = Source
+                    .Sample(Some(&Component), Detail::Preview)
+                    .await
+                    .unwrap();
                 assert_eq!(First.Picture.GeometryId, Next.Picture.GeometryId);
                 assert!(Next.Number > Last);
                 Last = Next.Number;

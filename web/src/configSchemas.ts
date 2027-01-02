@@ -1731,7 +1731,7 @@ export const configDefinitions: Record<string, unknown> = {
           "$ref": "#/$defs/DeviceAbility"
         },
         "uniqueItems": true,
-        "maxItems": 3
+        "maxItems": 5
       },
       "Phones": {
         "type": "array",
@@ -1766,9 +1766,11 @@ export const configDefinitions: Record<string, unknown> = {
     "enum": [
       "Commands",
       "Transfer",
-      "Shell"
+      "Shell",
+      "Watch",
+      "Operate"
     ],
-    "description": "What a Recipe's Sessions may do with a device beyond seeing it."
+    "description": "What a Recipe's Sessions may do with a device beyond seeing it. Watch and Operate concern the screens of a computer and hold only where the grant names that computer; Operate needs Watch."
   },
   "PhoneGrant": {
     "type": "object",

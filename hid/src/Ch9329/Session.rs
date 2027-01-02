@@ -90,7 +90,7 @@ fn Encode(Report: Report, ButtonsMask: u8) -> Result<Command> {
                 Held: Buttons != 0,
             })
         }
-        Report::Touch { .. } => Err(ErrorKind::Unsupported.into()),
+        Report::Touch { .. } | Report::Character(_) => Err(ErrorKind::Unsupported.into()),
     }
 }
 

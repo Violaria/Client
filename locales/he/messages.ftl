@@ -1134,6 +1134,7 @@ modelTagRerank = דירוג מחדש
 modelTagRetrieve = בסיס ידע
 modelTagOcr = OCR
 modelTagDescribe = תיאור תמונה
+modelTagListen = תיאור שמע
 modelTagTranscribe = ASR
 modelTagSynthesize = TTS
 modelTagConvertVoice = RVC

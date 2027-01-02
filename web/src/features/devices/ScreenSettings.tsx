@@ -54,8 +54,6 @@ const fields = [
   ['Contacts', 'screenFieldContacts'],
   ['TouchRange', 'screenFieldTouchRange'],
   ['InputMethod', 'screenFieldInputMethod'],
-  ['OperatorTouch', 'screenOperatorTouch'],
-  ['IdleMs', 'screenIdleMs'],
   ['ControlTree', 'screenFieldControlTree'],
   ['ConsumerKeys', 'screenFieldConsumerKeys'],
   ['Back', 'screenFieldBack'],
@@ -95,7 +93,7 @@ function description(t: Translate, item: ScreenOffering) {
     return label + ' ' + value;
   }).join(' · ');
 }
-function Properties({
+export function Properties({
   t,
   item,
   part,

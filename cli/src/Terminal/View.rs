@@ -1192,6 +1192,7 @@ fn HelpBody(App: &App) -> Body {
     Rows.Heading(Locale.T(M::Commands));
     for CommandRows in [
         M::TuiHelpCommands,
+        M::TuiHelpEscape,
         M::InputCommands,
         M::CronCommands,
         M::WorktreeCommands,

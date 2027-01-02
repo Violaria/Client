@@ -20,6 +20,7 @@ import {
   assign,
   component,
   discover,
+  grouped,
   forgetRecord,
   partId,
   register,
@@ -87,7 +88,8 @@ export function DisplaySettings({
       if (!active) return;
       const list = results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
       found(list);
-      const first = initialPicture(list, current, pending);
+      const offered = grouped(list, (item) => item.source, computer).flatMap((group) => group.items);
+      const first = initialPicture(offered, current, pending);
       if (first) choosePicture(first, current?.Configuration.Source.Settings);
       else pick('');
     });
@@ -95,7 +97,9 @@ export function DisplaySettings({
       active = false;
     };
   }, [api, attempt]);
-  const choice = choices?.find((item) => key(item.node.Id, item.source) === picked);
+  const groups = grouped(choices ?? [], (item) => item.source, computer);
+  const usable = groups.flatMap((group) => group.items);
+  const choice = usable.find((item) => key(item.node.Id, item.source) === picked);
   function choosePicture(item: Choice, kept?: Record<string, string>) {
     pick(key(item.node.Id, item.source));
     set({ ...component(item.source).Settings, ...kept });
@@ -157,7 +161,6 @@ export function DisplaySettings({
     : owner && ownerName
       ? t('screenAddFor', { Name: ownerName })
       : t('screenAdd');
-  const groups = nodes.filter((node) => choices?.some((item) => item.node === node));
   return (
     <dialog
       ref={dialog}
@@ -216,7 +219,7 @@ export function DisplaySettings({
             </span>
             <Select
               value={choice ? picked : ''}
-              disabled={!choices?.length}
+              disabled={!usable.length}
               onChange={(event) => {
                 const item = choices?.find((entry) => key(entry.node.Id, entry.source) === event.target.value);
                 if (item) choosePicture(item);
@@ -224,24 +227,24 @@ export function DisplaySettings({
             >
               {!choice && (
                 <option value="" disabled>
-                  {t(!choices ? 'loading' : choices.length ? 'screenPick' : 'deviceScreenNoSource')}
+                  {t(!choices ? 'loading' : usable.length ? 'screenPick' : 'deviceScreenNoSource')}
                 </option>
               )}
-              {groups.map((node) => {
-                const own = choices!.filter((item) => item.node === node);
-                return (
-                  <optgroup key={node.Id} label={node.Name}>
-                    {own.map((item) => (
-                      <option key={key(node.Id, item.source)} value={key(node.Id, item.source)}>
-                        {item.source.Title}
-                        {own.filter((other) => other.source.Title === item.source.Title).length > 1
-                          ? ' · ' + item.source.Endpoint.slice(0, 6)
-                          : ''}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
+              {groups.map(({ node, items }) => (
+                <optgroup
+                  key={node?.Id ?? ''}
+                  label={node ? t('screenByHardware', { Name: node.Name }) : t('screenBySoftware')}
+                >
+                  {items.map((item) => (
+                    <option key={key(item.node.Id, item.source)} value={key(item.node.Id, item.source)}>
+                      {item.source.Title}
+                      {items.filter((other) => other.source.Title === item.source.Title).length > 1
+                        ? ' · ' + item.source.Endpoint.slice(0, 6)
+                        : ''}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
             </Select>
           </label>
           {choice?.source.Parameters.map((parameter) => (

@@ -7,6 +7,7 @@ pub mod Ch9329;
 mod Descriptors;
 pub mod Keys;
 pub mod Service;
+pub mod Software;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Device {
@@ -71,6 +72,8 @@ pub enum Report {
     Consumer {
         Usage: u16,
     },
+    /// One character, whatever the keyboard layout and the input method are.
+    Character(char),
 }
 
 fn Invalid() -> Error {
@@ -105,7 +108,7 @@ impl Report {
                 Data.push(Wheel as u8);
                 Ok((Device::Pointer, Data, Buttons != 0))
             }
-            Self::AbsolutePointer { .. } => Err(ErrorKind::Unsupported.into()),
+            Self::AbsolutePointer { .. } | Self::Character(_) => Err(ErrorKind::Unsupported.into()),
             Self::Touch { Fingers } => {
                 let mut Data = Vec::with_capacity(13);
                 for (Index, Finger) in Fingers.iter().enumerate() {

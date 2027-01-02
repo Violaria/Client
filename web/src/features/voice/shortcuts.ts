@@ -1,3 +1,5 @@
+import type { Message } from '@armillary/protocol';
+
 // One instance belongs to a single Session. A held key is never two presses.
 export function voiceShortcut() {
   let previous: number | undefined;
@@ -12,4 +14,17 @@ export function voiceShortcut() {
     previous = now;
     return false;
   };
+}
+
+/** Whether the work since the person's last message uses a phone or a computer's screen. */
+export function operating(messages: readonly Message[]): boolean {
+  const from = messages.findLastIndex(
+    ({ Role, Blocks }) => Role === 'User' && !Blocks.some((block) => block.ToolResult),
+  );
+  return usedDevice(messages.slice(from + 1));
+}
+
+/** Whether any of these messages used a phone or a computer's screen. */
+export function usedDevice(messages: readonly Message[]): boolean {
+  return messages.some(({ Blocks }) => Blocks.some(({ ToolCall: call }) => call && /^(Phone|Screen)/.test(call.Name)));
 }

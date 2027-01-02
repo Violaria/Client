@@ -11,12 +11,24 @@ use std::io::ErrorKind;
 use std::process::Stdio;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
+pub(crate) mod Clipboard;
 pub mod DeviceCapabilities;
 pub mod DeviceShells;
+pub mod Helpers;
+pub mod InputModules;
 pub mod Machine;
 pub(crate) mod Paths;
+#[cfg(target_os = "linux")]
+pub(crate) mod Portal;
 pub mod Profile;
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(target_os = "linux")]
+pub(crate) mod Serial;
+pub(crate) mod Sound;
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+pub(crate) mod SystemInput;
+#[cfg(target_os = "linux")]
+pub(crate) mod UsbLinks;
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
 pub(crate) mod Video;
 
 /// New state files are private from the first write. Windows inherits the profile ACL.

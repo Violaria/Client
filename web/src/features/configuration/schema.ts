@@ -25,6 +25,8 @@ export interface Catalog {
   research?: ResearchCapabilities | null;
   /** The devices a recipe can be given. */
   devices?: DeviceView[];
+  /** The computer screens, and the computers known only by name. */
+  screens?: import('@armillary/protocol').ScreenTargets;
   phones?: import('@armillary/protocol').PhoneResource[];
 }
 export function base(kind: Kind): Schemas {

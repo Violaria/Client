@@ -83,6 +83,7 @@ fn DurableIntentIsPrivateExclusiveAndCannotBeOverwritten() {
         Workflow: None,
         Input: "Original".into(),
         AttemptOf: None,
+        Driven: None,
         Attachments: None,
     };
     let Saved = Store.Prepare(Request.clone(), None).unwrap();

@@ -1152,6 +1152,7 @@ modelTagRerank = 再ランク付け
 modelTagRetrieve = ナレッジベース
 modelTagOcr = OCR
 modelTagDescribe = 画像説明
+modelTagListen = 音声説明
 modelTagTranscribe = ASR
 modelTagSynthesize = TTS
 modelTagConvertVoice = RVC

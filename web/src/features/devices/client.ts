@@ -1,4 +1,5 @@
 import type {
+  DeviceWorkEnded,
   DeviceConnections,
   DevicePairingIssued,
   DevicePairingIssue,
@@ -9,6 +10,8 @@ import type {
   PhoneHandoffView,
   PhoneScreenFrame,
   ScreenPicture,
+  ScreenTime,
+  ScreenTimeUpdate,
   PhoneHandoffRequest,
   Folder,
   FolderMode,
@@ -25,6 +28,20 @@ export async function updateDevice(api: Api, id: string, change: DeviceUpdate): 
   const value = await api.request(route('UpdateDevice', { DeviceId: id }), change);
   validate('DeviceView', value);
   return value as DeviceView;
+}
+
+/** How long voice and device work lasted, with the allowances set for them. */
+export async function readScreenTime(api: Api): Promise<ScreenTime> {
+  const value = await api.request(route('ScreenTime'));
+  validate('ScreenTime', value);
+  return value as ScreenTime;
+}
+
+/** Sets the allowances; answers them as the Host now holds them. */
+export async function publishScreenTime(api: Api, update: ScreenTimeUpdate): Promise<ScreenTime> {
+  const value = await api.request(route('PublishScreenTime'), update);
+  validate('ScreenTime', value);
+  return value as ScreenTime;
 }
 
 /** Revokes the credential of device `id`; answers the device as the Host now holds it. */
@@ -198,12 +215,18 @@ export async function displayFrame(
   return 'data:image/jpeg;base64,' + (data as ScreenPicture).Jpeg;
 }
 
+/** Ends the runs that use a phone or a computer, and the voice of their Sessions. Says whether there was one. */
+export async function endWork(api: Api, id: string): Promise<boolean> {
+  const ended = (await api.request(route('EndDeviceWork', { DeviceId: id }))) as DeviceWorkEnded;
+  return ended.Runs.length > 0;
+}
+
 export function watchScreen(
   api: Api,
   phoneId: string,
   revision: number,
   show: (url: string) => void,
-  fail: () => void,
+  fail: (error: unknown) => void,
   clear: () => void = () => {},
   configuration?: number,
 ) {
@@ -224,7 +247,7 @@ export function watchScreen(
           clear();
           timer = setTimeout(connect, 250 * 2 ** attempts++);
         } else {
-          fail();
+          fail(error);
         }
       },
       configuration,

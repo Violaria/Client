@@ -1178,7 +1178,7 @@ impl Worker {
                 && Request.Project.is_none()
                 && let Some(Result) = tokio::select! {
                     _ = Cancel.notified() => None,
-                    Reply = crate::Screens::Node::Execute(&Device, Call) => Some(Reply),
+                    Reply = crate::Screens::Node::Execute(&Device, &self.State, Call) => Some(Reply),
                 }
             {
                 return FolderWorkspace::Reply(

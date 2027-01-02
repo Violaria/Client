@@ -2,6 +2,7 @@ import { services } from './services.ts';
 import { capabilities } from '../research/client.ts';
 import { list, send, type Page } from '../gateway/client.ts';
 import { directory as listPhones } from '../devices/phoneDirectory.ts';
+import { screensManaged, targets as listScreens } from '../devices/screenDirectory.ts';
 import { devices as listDevices } from '../folders/folders.ts';
 import { ConfigurationKinds, type DriverCatalog, type WorkflowNodeList } from '@armillary/protocol';
 import { supports, type Api, type Feature } from '../../api.ts';
@@ -41,7 +42,7 @@ async function gatewayRoutes(api: Api, signal: AbortSignal) {
 }
 
 export async function loadCatalog(api: Api, instances: boolean, signal: AbortSignal): Promise<Catalog> {
-  const [directory, drivers, nodes, research, devices, phones, routes, tools, ...lists] = await Promise.all([
+  const [directory, drivers, nodes, research, devices, phones, screens, routes, tools, ...lists] = await Promise.all([
     instances ? services(api) : undefined,
     api.request(route('ListDrivers'), undefined, {}, { signal }),
     !instances && supports(api, 'WorkflowComposition')
@@ -54,6 +55,7 @@ export async function loadCatalog(api: Api, instances: boolean, signal: AbortSig
           .then((d) => d.Items)
           .catch(() => undefined)
       : undefined,
+    !instances && screensManaged(api) ? listScreens(api).catch(() => undefined) : undefined,
     gatewayRoutes(api, signal),
     instances ? [] : api.request(route('ToolDefinitions'), undefined, {}, { signal }),
     ...kinds.map((kind) => {
@@ -78,5 +80,6 @@ export async function loadCatalog(api: Api, instances: boolean, signal: AbortSig
     routes,
     devices,
     phones,
+    screens,
   };
 }

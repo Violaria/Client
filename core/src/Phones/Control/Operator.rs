@@ -50,7 +50,6 @@ fn Inspect(Base: &Path, Args: &Packet) -> Outcome<View> {
             Args.ConnectionId,
             State,
             Hold,
-            Read(Base, "contact")?,
             Read(Base, "generation")?,
             crate::Interaction::StopEpoch(Base)?,
             Read(Base, "epoch")?

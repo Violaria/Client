@@ -10,7 +10,7 @@ import type {
   DeviceView,
   TransferView,
 } from '@armillary/protocol';
-import type { Api } from '../../api.ts';
+import { supports, type Api } from '../../api.ts';
 import { useDeviceScreens } from './Displays.tsx';
 import { confirmAction } from '../../app/Confirm.tsx';
 import { EditorActions } from '../../app/EditorActions.tsx';
@@ -22,6 +22,7 @@ import { devices } from '../folders/folders.ts';
 import { Distance } from '../inspector/parts.tsx';
 
 import { Pairing } from './Pairing.tsx';
+import { ScreenTime } from './ScreenTime.tsx';
 import { Copyable, DialogHead } from './DialogParts.tsx';
 import { DeviceMark } from './DeviceMark.tsx';
 import { Vacant } from '../../app/Placeholder.tsx';
@@ -75,6 +76,7 @@ export function Devices({
     [transfers, setTransfers] = useState<TransferView[]>([]);
   const [links, setLinks] = useState<{ api: Api; report: DeviceConnections }>();
   const [pairing, setPairing] = useState<Api>();
+  const [timing, setTiming] = useState(false);
   const screens = useDeviceScreens(api, t, items, report);
   const current = useRef(api);
   const load = useCallback(
@@ -210,9 +212,15 @@ export function Devices({
       <header className="devices-head">
         <h1>{t('deviceNoun')}</h1>
         {screens.add && (
-          <button type="button" className="head-action head-secondary" onClick={() => screens.add?.()}>
-            <Icon name="plus" />
-            {t('screenAdd')}
+          <button
+            type="button"
+            className="head-action head-secondary"
+            title={t('screenAdd')}
+            aria-label={t('screenAdd')}
+            onClick={() => screens.add?.()}
+          >
+            <Icon name="desktop" />
+            <span className="wide-only">{t('screenAdd')}</span>
           </button>
         )}
         {api.holds('Sessions:Read') && (
@@ -235,6 +243,17 @@ export function Devices({
             }}
           >
             <Icon name="link" />
+          </button>
+        )}
+        {supports(api, 'ScreenTime') && api.holds('Sessions:Read') && (
+          <button
+            type="button"
+            className="icon-button"
+            title={t('screenTime')}
+            aria-label={t('screenTime')}
+            onClick={() => setTiming(true)}
+          >
+            <Icon name="clock" />
           </button>
         )}
         {api.holds('Devices:Join') && (
@@ -265,6 +284,7 @@ export function Devices({
               device={device}
               screens={screens.forDevice(device.Id)}
               addScreen={screens.add && device.Membership !== 'Revoked' ? () => screens.add?.(device.Id) : undefined}
+              addInput={device.Membership !== 'Revoked' ? screens.addInput(device.Id) : undefined}
               transfers={transfers.filter(
                 (transfer) => transfer.From.Device === device.Id || transfer.To.Device === device.Id,
               )}
@@ -327,6 +347,7 @@ export function Devices({
         />
       )}
       {screens.dialog}
+      {timing && <ScreenTime api={api} t={t} report={report} close={() => setTiming(false)} />}
       {shownDevice && (
         <DeviceDetails
           key={shownDevice.Id}
@@ -346,6 +367,7 @@ function Card({
   device,
   screens,
   addScreen,
+  addInput,
   transfers,
   t,
   manages,
@@ -362,6 +384,7 @@ function Card({
   device: DeviceView;
   screens?: React.ReactNode;
   addScreen?: (() => void) | undefined;
+  addInput?: (() => void) | undefined;
   /** The running transfers this device sends or receives. */
   transfers: TransferView[];
   t: Translate;
@@ -446,6 +469,7 @@ function Card({
             t={t}
             items={[
               addScreen && { label: t('screenAdd'), icon: 'desktop', select: addScreen },
+              addInput && { label: t('deviceInputAdd'), icon: 'keyboard', select: addInput },
               ...(!manages
                 ? []
                 : device.Membership === 'Revoked'

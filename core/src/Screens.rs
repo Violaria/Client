@@ -8,15 +8,21 @@ use futures_util::future::BoxFuture;
 
 #[cfg(target_os = "linux")]
 pub(crate) mod Emergency;
+pub(crate) mod Helper;
 pub mod Motion;
 pub(crate) mod Node;
+mod Operation;
+mod Placement;
 pub mod Playback;
 mod Session;
 mod Timing;
+mod Walk;
 pub use Session::{Blocked, Session as Loop};
 pub use Timing::Timing as MotionPolicy;
 
-pub use ArmillaryKernel::Screen::{Capabilities, Equipment, Method, Missing, Positioning};
+pub use ArmillaryKernel::Screen::{
+    Capabilities, DesktopPart, Equipment, Method, Missing, Positioning,
+};
 pub trait Discovery<Context>: Send + Sync {
     fn Id(&self) -> &'static str;
     fn Discover<'a>(&'a self, Context: &'a Context) -> BoxFuture<'a, Vec<Offer>>;
@@ -27,7 +33,22 @@ pub struct Offer {
     pub Capabilities: Capabilities,
     pub Parameters: Vec<ArmillaryProtocol::ScreenParameter>,
 }
+/// Adds the place to titles that would otherwise read the same.
+pub(crate) fn Distinguish(Offers: Vec<(Offer, Option<String>)>) -> Vec<Offer> {
+    let mut Count: std::collections::BTreeMap<String, usize> = Default::default();
+    for (Offer, _) in &Offers {
+        *Count.entry(Offer.Title.clone()).or_default() += 1;
+    }
+    let Told = |(mut Offer, Place): (Offer, Option<String>)| {
+        if let Some(Place) = Place.filter(|_| Count[&Offer.Title] > 1) {
+            Offer.Title = format!("{} ({Place})", Offer.Title);
+        }
+        Offer
+    };
+    Offers.into_iter().map(Told).collect()
+}
 
+#[derive(Clone)]
 pub struct VideoFrame<Image> {
     pub Number: u64,
     pub Width: u32,
@@ -44,6 +65,14 @@ pub trait PictureSource<Context, Query>: Discovery<Context> {
         Selection: Option<&'a ScreenComponent>,
         Query: Query,
     ) -> BoxFuture<'a, Result<VideoFrame<Self::Image>, Missing>>;
+    /// Programs that write what the source plays to their output, as 48 kHz
+    /// stereo in 16 bits. The first one installed is used.
+    fn Sound<'a>(
+        &'a self,
+        _Selection: &'a ScreenComponent,
+    ) -> BoxFuture<'a, Result<Vec<tokio::process::Command>, Missing>> {
+        Box::pin(async { Err(Missing::Sound) })
+    }
 }
 /// A worker may outlive a cancelled request. Keep the exact lease locked
 /// until its owner has positively confirmed release, including on takeover.
@@ -116,16 +145,6 @@ pub trait InputBackend<Context>: Discovery<Context> {
 pub trait TargetExtras<Context, Query>: Discovery<Context> {
     type Answer;
     type Error;
-    /// Dropping the sender stops this lease's subscription. A transient hold
-    /// already in progress remains active until the operator is idle.
-    fn Monitor<'a>(
-        &'a self,
-        _Selection: &'a ScreenComponent,
-        _Transport: &'a str,
-        _Base: &'a std::path::Path,
-    ) -> BoxFuture<'a, Result<Option<tokio::sync::oneshot::Sender<()>>, Self::Error>> {
-        Box::pin(async { Ok(None) })
-    }
     fn Read<'a>(
         &'a self,
         Selection: Option<&'a ScreenComponent>,

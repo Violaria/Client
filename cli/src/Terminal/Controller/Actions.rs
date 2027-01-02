@@ -787,6 +787,24 @@ impl App {
             }
         });
     }
+    /// Escape twice within a second ends a Run that uses a phone or computer.
+    fn EndDeviceWork(&mut self) {
+        let Now = Instant::now();
+        let Last = self.EscapedAt.take();
+        if !matches!(self.Dialog, Dialog::None) {
+            return;
+        }
+        let Twice = Last.is_some_and(|Last| Now.duration_since(Last) <= Duration::from_secs(1));
+        if !Twice {
+            self.EscapedAt = Some(Now);
+        } else if self.ActiveRun().is_some()
+            && self
+                .Conversation()
+                .is_ok_and(|Conversation| Conversation.Model().OperatesDevice())
+        {
+            self.Cancel();
+        }
+    }
     fn Cancel(&mut self) {
         if let Some(Id) = self
             .ActiveRun()
@@ -884,6 +902,7 @@ impl App {
             return Ok(false);
         }
         if Key.code == KeyCode::Esc && Key.modifiers.is_empty() {
+            self.EndDeviceWork();
             self.HideSuggestions = true;
             self.MenuSelection = None;
             self.DialogScroll = 0;

@@ -18,6 +18,8 @@ pub struct Timing {
     pub Speed: u16,
     pub Precision: u16,
     pub TimeoutMs: u32,
+    /// Time between two places of a path.
+    pub EveryMs: u32,
 }
 
 const Intervals: &[&str] = &[
@@ -129,6 +131,7 @@ impl Timing {
             Speed,
             Precision: Number("Precision", 0)?,
             TimeoutMs: Number("MotionTimeoutMs", 10000)?.into(),
+            EveryMs: 16,
         })
     }
     pub fn Unconfigured() -> Result<Self, Missing> {
@@ -184,7 +187,7 @@ impl Timing {
             Curve::Fast => Duration.div_ceil(8),
             // One major-axis pixel per report, within the requested time budget.
             Curve::Linear => Pixels.max(1).min(Duration),
-            _ => Duration.div_ceil(16),
+            _ => Duration.div_ceil(self.EveryMs),
         };
         let Start = Pixel { X: 0, Y: 0 };
         let End = Pixel { X: 10000, Y: 0 };

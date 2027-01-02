@@ -9,7 +9,7 @@ import { Icon } from '../../app/Menu.tsx';
 import { LiveScreen } from './LiveScreen.tsx';
 import { DialogHead } from './DialogParts.tsx';
 import { screenKeys } from './screenKeys.ts';
-import { requestControl } from './client.ts';
+import { endWork, requestControl } from './client.ts';
 
 const labels = {
   Busy: 'devicePhoneBusy',
@@ -32,6 +32,7 @@ export function Handoff({
   phone,
   t,
   changed,
+  report,
   watch,
   control,
 }: {
@@ -42,6 +43,7 @@ export function Handoff({
   watch: number | undefined;
   control: boolean;
   changed: () => void;
+  report: (error: unknown) => void;
   phone: PhoneView;
   t: Translate;
 }) {
@@ -159,6 +161,16 @@ export function Handoff({
       } else if (sent) changed();
     }
   }
+  function end() {
+    setBusy(true);
+    endWork(api, phone.PhoneId)
+      .then((ended) => toast(t(ended ? 'deviceWorkEnded' : 'deviceWorkNone'), ended ? undefined : 'info'))
+      .catch(report)
+      .finally(() => {
+        setBusy(false);
+        changed();
+      });
+  }
   const ready = state === 'Ready' || state === 'Busy';
   const live = watch && (watching || ready || state === 'Paused' || (screen && loaded !== screen)) && !view?.Preview;
   const canPause = !!live && control && !human && !review && !screen && (watching || ready);
@@ -176,6 +188,9 @@ export function Handoff({
         onClick={() => open('Pause')}
       >
         {t('handoffPause')}
+      </button>
+      <button type="button" className="quiet danger" disabled={busy} title={t('deviceWorkEndHint')} onClick={end}>
+        {t('deviceWorkEnd')}
       </button>
     </>
   );

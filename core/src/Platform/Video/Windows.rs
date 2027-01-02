@@ -1,6 +1,7 @@
 //! WinRT enumerates source metadata without opening a camera. Only the selected
 //! color stream is initialized, with no audio or filesystem access.
 use super::*;
+use std::collections::BTreeSet;
 use windows::{
     Foundation::TypedEventHandler,
     Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap},
@@ -18,22 +19,21 @@ use windows::{
     Storage::Streams::{Buffer, DataReader},
 };
 
-pub(super) const Driver: &str = "MediaCapture";
 #[derive(Clone)]
-pub(super) struct Port {
-    pub(super) Endpoint: String,
-    pub(super) Title: Option<String>,
+pub(crate) struct Port {
+    Endpoint: String,
+    Title: Option<String>,
     Group: MediaFrameSourceGroup,
     Info: MediaFrameSourceInfo,
     Connected: Arc<std::sync::atomic::AtomicBool>,
 }
-pub(super) struct Mode {
+pub(crate) struct Mode {
     Width: u32,
     Height: u32,
     Rate: f64,
 }
 impl Mode {
-    pub(super) fn Name(&self) -> String {
+    fn Name(&self) -> String {
         if self.Width == 0 {
             return "Auto".into();
         }
@@ -45,7 +45,7 @@ impl Mode {
         )
     }
 }
-pub(super) async fn Ports() -> Vec<Port> {
+async fn Ports() -> Vec<Port> {
     let mut Found = Vec::new();
     let Ok(Query) = MediaFrameSourceGroup::FindAllAsync() else {
         return Found;
@@ -82,10 +82,7 @@ pub(super) async fn Ports() -> Vec<Port> {
     Found
 }
 impl Port {
-    pub(super) fn Present(&self) -> bool {
-        self.Connected.load(Ordering::Acquire)
-    }
-    pub(super) async fn Modes(&self) -> io::Result<Vec<Mode>> {
+    async fn Offers(&self) -> io::Result<Vec<Mode>> {
         // Some USB class drivers expose profiles only after initialization.
         let mut Modes = vec![Mode {
             Width: 0,
@@ -114,7 +111,7 @@ impl Port {
         Ok(Modes)
     }
 }
-fn Raster(Bitmap: &SoftwareBitmap, Width: u32, Height: u32) -> io::Result<RgbImage> {
+fn Raster(Bitmap: &SoftwareBitmap, Width: u32, Height: u32, Limit: u32) -> io::Result<RgbImage> {
     if !Valid(Width, Height) || Bitmap.BitmapPixelFormat()? != BitmapPixelFormat::Bgra8 {
         return Err(io::ErrorKind::InvalidData.into());
     }
@@ -126,13 +123,52 @@ fn Raster(Bitmap: &SoftwareBitmap, Width: u32, Height: u32) -> io::Result<RgbIma
     }
     let mut Bytes = vec![0; Length as usize];
     DataReader::FromBuffer(&Buffer)?.ReadBytes(&mut Bytes)?;
-    PackedPixels(Width, Height, &Bytes)
+    PackedPixels(Width, Height, Limit, &Bytes)
 }
-pub(super) async fn Run(
+impl Device for Port {
+    const Driver: &'static str = "MediaCapture";
+    type Mode = Mode;
+    fn Ports() -> impl Future<Output = Vec<Self>> + Send {
+        Ports()
+    }
+    fn Endpoint(&self) -> &str {
+        &self.Endpoint
+    }
+    fn Title(&self) -> Option<String> {
+        self.Title.clone()
+    }
+    /// The endpoint already tells equal adapters apart; the port has no short name.
+    fn Place(&self) -> Option<String> {
+        None
+    }
+    async fn Modes(&self) -> io::Result<Option<Vec<Mode>>> {
+        self.Offers().await.map(Some)
+    }
+    fn Name(Mode: &Mode) -> String {
+        Mode.Name()
+    }
+    fn Present(&self) -> bool {
+        self.Connected.load(Ordering::Acquire)
+    }
+    /// A capture device on this system gives pictures only.
+    fn Sound(&self) -> Option<Vec<tokio::process::Command>> {
+        None
+    }
+    async fn Run(
+        self,
+        Mode: Option<Mode>,
+        Demand: watch::Receiver<Wanted>,
+        Publisher: &mut Publisher,
+    ) -> io::Result<()> {
+        let Mode = Mode.ok_or(io::ErrorKind::InvalidInput)?;
+        Run(self, Mode, Demand, Publisher).await
+    }
+}
+async fn Run(
     Port: Port,
     Mode: Mode,
-    mut Demand: watch::Receiver<Instant>,
-    Sender: &Pictures,
+    mut Demand: watch::Receiver<Wanted>,
+    Publisher: &mut Publisher,
 ) -> io::Result<()> {
     let Settings = MediaCaptureInitializationSettings::new()?;
     Settings.SetStreamingCaptureMode(StreamingCaptureMode::Video)?;
@@ -172,7 +208,6 @@ pub(super) async fn Run(
     if Reader.StartAsync()?.await? != MediaFrameReaderStartStatus::Success {
         return Err(io::ErrorKind::NotConnected.into());
     }
-    let mut History = History::default();
     let Geometry = Uuid::new_v4();
     let mut Size = None;
     let Result: io::Result<()> = async {
@@ -181,7 +216,7 @@ pub(super) async fn Run(
                 Read=timeout(Idle, Ready.notified())=>Read.map_err(|_|io::ErrorKind::TimedOut)?,
                 _=Demand.wait_for(|_|false)=>break,
             }
-            if Demand.borrow().elapsed() >= Idle {
+            if Demand.borrow().Unused() {
                 break;
             }
             let Frame = Reader.TryAcquireLatestFrame()?;
@@ -192,9 +227,11 @@ pub(super) async fn Run(
             {
                 return Err(io::ErrorKind::InvalidData.into());
             }
-            let Image = Raster(&Bitmap, Width, Height)?;
+            let Asked = Demand.borrow().Readable;
+            Publisher.Publish(Geometry, (Width, Height), Asked, |Limit| {
+                Raster(&Bitmap, Width, Height, Limit)
+            })?;
             Frame.Close()?;
-            Publish(Sender, &mut History, Geometry, Width, Height, &Image)?;
         }
         Ok(())
     }

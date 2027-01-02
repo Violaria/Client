@@ -4,12 +4,13 @@ use ArmillaryHid::{
     Output,
 };
 
-use std::{
-    io::{self, BufRead, Read, Write},
-    sync::mpsc,
-};
+use std::io;
 
-use ArmillaryHid::{Maximum, Reset, Service::Serve, Target};
+use ArmillaryHid::{
+    Reset,
+    Service::{Answer, Reply, Requests, Serve},
+    Target,
+};
 // The original private USB request remains valid for existing nodes.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
@@ -17,21 +18,8 @@ pub enum Destination {
     Usb(Target),
     Serial(Endpoint),
 }
-fn ReadLine() -> io::Result<Vec<u8>> {
-    let mut Data = Vec::new();
-    io::stdin()
-        .lock()
-        .take(Maximum)
-        .read_until(b'\n', &mut Data)?;
-    if Data.last() != Some(&b'\n') {
-        return Err(io::ErrorKind::UnexpectedEof.into());
-    }
-    Ok(Data)
-}
 fn Ack() -> io::Result<()> {
-    let mut Out = io::stdout().lock();
-    Out.write_all(b"OK\n")?;
-    Out.flush()
+    Reply(Answer::Done)
 }
 pub fn Run() -> io::Result<()> {
     let Args: Vec<_> = std::env::args().skip(1).collect();
@@ -40,14 +28,7 @@ pub fn Run() -> io::Result<()> {
         [Arg, Ms] if Arg == "--supervise" => return crate::Supervision::Launch(Ms),
         _ => {}
     }
-    let (Tx, Rx) = mpsc::sync_channel(1);
-    std::thread::spawn(move || {
-        while let Ok(Data) = ReadLine() {
-            if Tx.send(Data).is_err() {
-                break;
-            }
-        }
-    });
+    let Rx = Requests();
     let Next = || Rx.recv_timeout(Reset).map_err(|_| io::ErrorKind::TimedOut);
     let Target: Destination = serde_json::from_slice(&Next()?)?;
     let (Limit, Managed) = match Args.as_slice() {
@@ -92,7 +73,7 @@ pub fn Run() -> io::Result<()> {
             (Box::new(Device), Guard)
         }
     };
-    let Result = Serve(Device.as_mut(), Rx, Limit, Ack);
+    let Result = Serve(Device.as_mut(), Rx, Limit, Reply);
     Device.Close()?;
     // Only an explicit, acknowledged Close disarms ExecStopPost. A timeout
     // or a broken control pipe still requires recovery after local release.
@@ -111,6 +92,7 @@ mod Tests {
     use std::{
         cell::RefCell,
         rc::Rc,
+        sync::mpsc,
         time::{Duration, Instant},
     };
     struct Wire(Rc<RefCell<Vec<Vec<u8>>>>);
@@ -138,7 +120,7 @@ mod Tests {
             }
             let Limit = Duration::from_millis(30);
             let Start = Instant::now();
-            let Error = Serve(&mut Here, Rx, Limit, || Ok(())).unwrap_err();
+            let Error = Serve(&mut Here, Rx, Limit, |_| Ok(())).unwrap_err();
             drop(Here);
             if Lost {
                 assert_eq!(Error.kind(), io::ErrorKind::UnexpectedEof)

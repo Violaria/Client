@@ -95,7 +95,7 @@ async fn RoundTrip(Receiver: Option<String>, External: bool) {
     let Part = |Driver: &str| json!({"Driver":Driver,"Endpoint":B.Registration,"Settings":{}});
     let mut Input = Part(Driver);
     Input["Settings"] = json!({"ClickRadius":"12","MaximumOffset":"12"});
-    let Extras = Extras(Physical, External, &Part);
+    let Extras = Extras(Physical, &Part);
     Request.Screen = Some(
         serde_json::from_value(
             json!({"TargetId":Request.PhoneId,"Revision":1,"BindingRevision":1,"Name":"Lab",
@@ -112,16 +112,9 @@ async fn RoundTrip(Receiver: Option<String>, External: bool) {
         Policy: Some(&Policy),
     };
     let mut Held = Claim(&Base, &Request).unwrap();
-    Held.Screen = Connected::Open(
-        &B,
-        &Request,
-        &Held.Permit,
-        &Base,
-        &Transport,
-        &Runs::default(),
-    )
-    .await
-    .unwrap();
+    Held.Screen = Connected::Open(&B, &Request, &Held.Permit, &Base, &Runs::default())
+        .await
+        .unwrap();
     let Endpoint = || Endpoint {
         Transport: &Transport,
         Component,
@@ -377,13 +370,10 @@ async fn CheckTransport(Physical: bool) -> String {
     Transport
 }
 
-fn Extras(Physical: bool, External: bool, Part: &impl Fn(&str) -> Value) -> Vec<Value> {
+fn Extras(Physical: bool, Part: &impl Fn(&str) -> Value) -> Vec<Value> {
     let mut Extras = vec![Part(Picture::Tree.Id()), Part(Paste::Paste.Id())];
     if !Physical {
         Extras.push(Part(Launcher::Launcher.Id()));
-    }
-    if External && std::env::var_os("ARMILLARY_LAB_OPERATOR_TOUCH").is_some() {
-        Extras.push(Part(Touch::Sensor.Id()));
     }
     Extras
 }

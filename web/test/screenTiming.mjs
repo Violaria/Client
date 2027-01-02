@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { screenGuide, screenTiming } from '../src/features/conversation/screenTiming.ts';
+import { screenGuide, screenShown, screenTiming, screenUse } from '../src/features/conversation/screenTiming.ts';
 test('only display measured intervals of successful screen operations', () => {
   const t = (key) => key;
   const Screen = { Number: 7, ObservationMs: 408, Stable: false, FrameToCallMs: 360, ActionMs: 95 };
@@ -36,7 +36,7 @@ test('usage distinguishes preview, half, exhaustion and the explicit end of a lo
   assert.doesNotMatch(screenTiming(op, t).label, /unrecognized|screenFieldLoopEnd/);
 });
 
-test('a preview summarizes geometry without echoing model-supplied text', () => {
+test('a preview summarizes geometry and shows what the model says, never what it types', () => {
   const label = (Kind) =>
     screenTiming(
       {
@@ -54,7 +54,8 @@ test('a preview summarizes geometry without echoing model-supplied text', () => 
       (key) => key,
     ).label;
   assert.match(label('Drag'), /screenStepDrag \(1, 5\) → \(6, 2\) 600 ms/);
-  for (const kind of ['Type', 'Say', 'private']) assert.doesNotMatch(label(kind), /private/);
+  for (const kind of ['Type', 'private']) assert.doesNotMatch(label(kind), /private/);
+  assert.match(label('Say'), /screenStepSay .*private/);
 });
 
 test('guide geometry is bound to one observed frame, never text or live input', () => {
@@ -108,4 +109,46 @@ test('a wait shows the sampled duration after execution and the requested range 
     ).label;
   assert.match(wait({ Preview: true }), /30–70 ms/);
   assert.match(wait({ WaitMs: 53 }), /53 ms/);
+});
+
+test('a step on a computer names the request and never the typed text', () => {
+  const t = (key) => key;
+  const Loop = { Mode: 'Drive', Steps: 2, StepLimit: 256, UsedMs: 950, LimitMs: 600000 };
+  const Picture = { Id: 'x', MediaType: 'image/jpeg', Metadata: { Origin: 'ScreenOperate' } };
+  const result = { Name: 'ScreenOperate', Content: { Delivered: true, Loop, Picture } };
+  const call = (Action) => ({ Name: 'ScreenOperate', Arguments: { Screen: 's', Action } });
+  const click = screenUse(call({ Kind: 'Click', Point: { X: 3, Y: 4 } }), result, t).label;
+  assert.match(click, /^phoneTap \(3, 4\) · screenFieldDrive/);
+  assert.doesNotMatch(screenUse(call({ Kind: 'Type', Text: 'private' }), undefined, t).label, /private/);
+  assert.equal(screenUse({ Name: 'Read', Arguments: {} }, result, t), undefined);
+
+  assert.match(screenUse(call({ Kind: 'Key', Name: 'Win+R' }), result, t).label, /^phoneKey Win\+R · /);
+  const seen = { Name: 'ScreenObserve', Content: { Width: 1568, Height: 882 } };
+  assert.equal(screenUse({ Name: 'ScreenObserve', Arguments: {} }, seen, t).label, '1568 × 882');
+
+  assert.equal(screenShown(result), Picture);
+  assert.equal(screenShown({ ...result, IsError: true }), undefined);
+  assert.equal(screenShown({ ...result, Name: 'ScreenObserve' }), undefined);
+});
+
+test('a preview on a computer is marked on the picture the step refers to', () => {
+  const Picture = { Id: 'kept', MediaType: 'image/jpeg', Metadata: { Origin: 'ScreenObserve' } };
+  const Content = {
+    Delivered: false,
+    Preview: true,
+    Mode: 'Guide',
+    GuideColor: 'Crimson',
+    Frame: { Number: 3, Width: 400, Height: 200 },
+    Picture,
+    Action: { Kind: 'Drag', Point: { X: 1, Y: 2 }, End: { X: 9, Y: 8 } },
+  };
+  const plan = (extra) => screenGuide({ Name: 'ScreenOperate', Content: { ...Content, ...extra } });
+  const found = plan({});
+  assert.deepEqual(found.paths, [{ start: { x: 1.5, y: 2.5 }, end: { x: 9.5, y: 8.5 } }]);
+  assert.equal(found.picture, Picture);
+  assert.equal(found.color, '#f53c60');
+  assert.equal(plan({ Delivered: true }), undefined);
+  assert.equal(plan({ Mode: 'Drive' }), undefined);
+  assert.equal(plan({ Action: { Kind: 'Key', Name: 'Enter' } }), undefined);
+  assert.equal(plan({ Picture: { ...Picture, Metadata: { Origin: 'PhoneObserve' } } }), undefined);
 });

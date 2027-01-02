@@ -1134,6 +1134,7 @@ modelTagRerank = Переранжирование
 modelTagRetrieve = База знаний
 modelTagOcr = OCR
 modelTagDescribe = Описание изображения
+modelTagListen = Описание звука
 modelTagTranscribe = ASR
 modelTagSynthesize = TTS
 modelTagConvertVoice = RVC

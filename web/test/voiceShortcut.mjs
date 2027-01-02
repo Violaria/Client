@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { voiceShortcut } from '../src/features/voice/shortcuts.ts';
+import { operating, voiceShortcut } from '../src/features/voice/shortcuts.ts';
 test('voice shortcuts require deliberate presses in the same session', () => {
   const handle = voiceShortcut();
   const key = { key: 'Escape' };
@@ -15,4 +15,14 @@ test('voice shortcuts require deliberate presses in the same session', () => {
   assert.equal(handle(toggle, false, 2300), true);
   assert.equal(handle({ ...toggle, isComposing: true }, true, 2400), false);
   assert.equal(handle({ ...toggle, getModifierState: () => true }, true, 2500), false);
+});
+
+test('work on a device is told from other work by its calls since the last message', () => {
+  const said = { Role: 'User', Blocks: [{ Text: 'go' }] };
+  const call = (Name) => ({ Role: 'Assistant', Blocks: [{ ToolCall: { Id: '1', Name, Arguments: {} } }] });
+  const answer = { Role: 'User', Blocks: [{ ToolResult: { CallId: '1' } }] };
+  assert.equal(operating([said, call('ScreenOperate'), answer]), true);
+  assert.equal(operating([said, call('PhoneObserve')]), true);
+  assert.equal(operating([said, call('Bash'), answer]), false);
+  assert.equal(operating([said, call('ScreenOperate'), answer, said, call('Read')]), false);
 });

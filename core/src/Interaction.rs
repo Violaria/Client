@@ -34,9 +34,7 @@ pub(crate) fn Interrupted(Base: &Path) -> bool {
         }
         _ => {}
     }
-    ["hold", "contact"]
-        .iter()
-        .any(|Suffix| !matches!(Base.with_extension(Suffix).try_exists(), Ok(false)))
+    !matches!(Base.with_extension("hold").try_exists(), Ok(false))
 }
 pub(crate) fn CheckStop(Base: &Path) -> Outcome<()> {
     if Interrupted(Base) {
@@ -59,8 +57,19 @@ fn LockFile(Base: &Path, Suffix: &str) -> Outcome<File> {
 
 pub(crate) fn Lock(Base: &Path, Suffix: &str) -> Outcome<File> {
     let Lock = LockFile(Base, Suffix)?;
-    Lock.try_lock().map_err(|_| Barrier::Busy)?;
-    Ok(Lock)
+    // A process being started shares every open lock until its program loads,
+    // so a lock just released can look held for a moment.
+    for Attempt in 0..=10 {
+        match Lock.try_lock() {
+            Ok(()) => return Ok(Lock),
+            Err(std::fs::TryLockError::Error(_)) => return Err(Barrier::Denied),
+            Err(std::fs::TryLockError::WouldBlock) if Attempt < 10 => {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            Err(std::fs::TryLockError::WouldBlock) => {}
+        }
+    }
+    Err(Barrier::Busy)
 }
 
 #[derive(Clone, Copy, PartialEq, serde::Serialize)]
@@ -123,22 +132,12 @@ pub(crate) async fn ChangeLocked<E: From<Barrier>, F: Future<Output = Result<(),
         Mark("Human")?;
         return Ok(());
     }
-    let _Observer = Lock(Base, "observer")?;
     // All old connection IDs are invalid even if a delayed Acquire arrives.
     crate::Durable::ReplaceFile(
         &Base.with_extension("epoch"),
         Uuid::new_v4().to_string().as_bytes(),
     )
     .map_err(|_| Barrier::Denied)?;
-    // A crashed contact observer leaves a fence. Only an explicit return,
-    // with no active sensor and no pending write, may retire it.
-    if Base
-        .with_extension("contact")
-        .try_exists()
-        .map_err(|_| Barrier::Denied)?
-    {
-        std::fs::remove_file(Base.with_extension("contact")).map_err(|_| Barrier::Denied)?;
-    }
     if Hold.try_exists().map_err(|_| Barrier::Denied)? {
         std::fs::remove_file(Hold).map_err(|_| Barrier::Denied)?;
     }
@@ -179,8 +178,15 @@ async fn Until<State: Send + 'static>(
             PollFd::new(&Fd, PollFlags::IN),
             PollFd::new(&Reader, PollFlags::IN),
         ];
+        // A closing file is announced just before its lock is let go, so what an
+        // event is about may come true a moment later, without another event.
+        let Moment = Duration::from_millis(10).try_into().ok();
+        let mut Again = None;
         while !Ready(&Value, &Root)? {
-            poll(&mut Events, None)?;
+            if poll(&mut Events, Again.take())? == 0 {
+                continue;
+            }
+            Again = Moment.as_ref();
             if !Events[1].revents().is_empty() || Events[0].revents() != PollFlags::IN {
                 return Err(std::io::ErrorKind::Interrupted.into());
             }

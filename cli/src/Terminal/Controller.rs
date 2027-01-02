@@ -358,6 +358,8 @@ pub(crate) struct App {
     pub MenuQuery: String,
     pub MenuSelection: Option<usize>,
     pub HideSuggestions: bool,
+    /// When Escape was last pressed outside a dialog.
+    EscapedAt: Option<Instant>,
     pub CreationRecipes: Vec<RecipeSelection>,
     pub CreationFaces: Vec<RecipeFace>,
     pub CreationWorkspaces: Vec<String>,
@@ -570,6 +572,7 @@ impl App {
             MenuQuery: String::new(),
             MenuSelection: None,
             HideSuggestions: false,
+            EscapedAt: None,
             CreationRecipes: Vec::new(),
             CreationFaces: Vec::new(),
             CreationWorkspaces: Vec::new(),

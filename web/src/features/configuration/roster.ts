@@ -44,6 +44,7 @@ const tagNames: Record<string, Key> = {
   'Text.Retrieve': 'modelTagRetrieve',
   'Vision.Ocr': 'modelTagOcr',
   'Vision.Describe': 'modelTagDescribe',
+  'Audio.Describe': 'modelTagListen',
   'Audio.Transcribe': 'modelTagTranscribe',
   'Audio.Synthesize': 'modelTagSynthesize',
   'Audio.ConvertVoice': 'modelTagConvertVoice',

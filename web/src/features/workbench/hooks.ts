@@ -121,7 +121,7 @@ export function useAttention(api: Api, enabled: boolean, viewing: string | null,
         publish(rest);
         notices.retire(event.ItemId, now);
       }
-      const decision = decide(event, viewingRef.current);
+      const decision = decide(event, document.hidden ? null : viewingRef.current);
       if (decision.notify && event.Item) notices.push(event.Item, now);
       const session = event.Item?.Subject.SessionId;
       if (decision.markSeen !== null && session !== undefined) markSeen(session, decision.markSeen);

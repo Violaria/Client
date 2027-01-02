@@ -48,6 +48,14 @@ pub(super) async fn Execute(Invocation: &Invocation<'_>, Module: Module) -> Resu
             &crate::PermissionRules::Execute(Client, Noun).await?,
             views::PermissionRules,
         )?,
+        Module::Mcp if Invocation.Command.Verb == "Serve" => {
+            super::DeviceServe::Run(
+                Client,
+                Invocation.Text("Recipe")?,
+                Invocation.Text("Workspace")?,
+            )
+            .await?;
+        }
         Module::Mcp => Invocation.Show(&crate::Mcp::Execute(Client, Noun).await?, views::Mcp)?,
         Module::Gateway => Invocation.Show(
             &crate::Gateway::Execute(Client, Noun).await?,

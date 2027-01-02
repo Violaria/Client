@@ -2,18 +2,21 @@
 //! observation, application policy, pending marker and verified receipt.
 use super::*;
 use crate::Screens::Playback::{self, Event};
-use crate::Screens::{Capabilities, Discovery, InputBackend, Missing, Offer, Ownership};
-use ArmillaryHid::{Keys, Report, Request, Target as Receiver};
-use ArmillaryProtocol::ScreenComponent;
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    process::{Child, ChildStdin, ChildStdout, Command},
-    sync::{mpsc, oneshot},
-    time::timeout,
+use crate::Screens::{
+    Capabilities, Discovery,
+    Helper::{Owner, Pipe, Receiver, Startup},
+    InputBackend, Missing, Offer, Ownership,
 };
+#[cfg(test)]
+use ArmillaryHid::Request;
+use ArmillaryHid::{Keys, Report, Target as Receiver};
+use ArmillaryProtocol::ScreenComponent;
+use tokio::sync::mpsc;
+#[cfg(test)]
+#[cfg(unix)]
+use tokio::time::timeout;
 
 pub(super) struct Factory;
-const Startup: Duration = Duration::from_secs(3);
 const Settings: [(&str, &str, &[&str]); 4] = [
     ("ReplyTimeoutMs", "140", &["100", "140", "200"]),
     ("CalibrationTimeoutMs", "7000", &["6000", "7000", "8000"]),
@@ -54,84 +57,21 @@ fn Locate(Serial: &str) -> Result<Receiver> {
     Found.ok_or(Missing::Target)
 }
 
-struct Pipe {
-    Child: Child,
-    Writer: ChildStdin,
-    Reader: ChildStdout,
-    Watchdog: Duration,
-    Reply: Duration,
-}
-impl Pipe {
-    async fn Open(B: &Binding, Choice: Option<&ScreenComponent>) -> Result<Self> {
-        let Serial = B.Configuration.Target.clone();
-        let Target = tokio::task::spawn_blocking(move || Locate(&Serial))
-            .await
-            .map_err(|_| Missing::Input)??;
-        let mut Command = Command::new("ArmillaryHid");
-        let Watchdog = if let Some(Choice) = Choice {
-            let Timeout = match Choice.Settings.get("WatchdogMs") {
-                Some(Value) => {
-                    ArmillaryHid::Watchdog(Value).map_err(|_| Missing::InvalidConfiguration)?
-                }
-                None => ArmillaryHid::Reset,
-            };
-            Command
-                .arg("--supervise")
-                .arg(Timeout.as_millis().to_string());
-            Timeout
-        } else {
-            Command.arg("--probe");
-            ArmillaryHid::Reset
-        };
-        let mut Child = Command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|_| Missing::Input)?;
-        let Writer = Child.stdin.take().ok_or(Missing::Input)?;
-        let Reader = Child.stdout.take().ok_or(Missing::Input)?;
-        let mut Pipe = Self {
-            Child,
-            Watchdog,
-            Reply: ReplyTime(Choice),
-            Reader,
-            Writer,
-        };
-        Pipe.Exchange(&Target, Startup).await?;
-        Ok(Pipe)
-    }
-    async fn Exchange(&mut self, R: &impl Serialize, Limit: Duration) -> Result<()> {
-        let mut Bytes = serde_json::to_vec(R).map_err(|_| Missing::Input)?;
-        Bytes.push(b'\n');
-        let Work = async {
-            self.Writer
-                .write_all(&Bytes)
-                .await
-                .map_err(|_| Missing::Input)?;
-            let mut Ack = [0; 3];
-            self.Reader
-                .read_exact(&mut Ack)
-                .await
-                .map_err(|_| Missing::Input)?;
-            if &Ack != b"OK\n" {
-                return Err(Missing::Input);
+async fn Connect(B: &Binding, Choice: Option<&ScreenComponent>) -> Result<Pipe> {
+    let Serial = B.Configuration.Target.clone();
+    let Target = tokio::task::spawn_blocking(move || Locate(&Serial))
+        .await
+        .map_err(|_| Missing::Input)??;
+    let Watchdog = match Choice {
+        Some(Choice) => Some(match Choice.Settings.get("WatchdogMs") {
+            Some(Value) => {
+                ArmillaryHid::Watchdog(Value).map_err(|_| Missing::InvalidConfiguration)?
             }
-            Ok(())
-        };
-        timeout(Limit, Work).await.map_err(|_| Missing::Input)?
-    }
-    async fn Wait(mut self) -> Result<()> {
-        drop(self.Writer);
-        if timeout(Startup, self.Child.wait())
-            .await
-            .is_ok_and(|Exit| Exit.is_ok_and(|E| E.success()))
-        {
-            Ok(())
-        } else {
-            Err(Missing::Input)
-        }
-    }
+            None => ArmillaryHid::Reset,
+        }),
+        None => None,
+    };
+    Pipe::Open(Receiver(Watchdog), &Target, Watchdog, ReplyTime(Choice)).await
 }
 
 const ContactLimit: u8 = 2;
@@ -161,7 +101,7 @@ impl Discovery<Binding> for Factory {
             {
                 return vec![];
             }
-            let Ok(Probe) = Pipe::Open(B, None).await else {
+            let Ok(Probe) = Connect(B, None).await else {
                 return vec![];
             };
             if Probe.Wait().await.is_err() {
@@ -188,59 +128,11 @@ impl Discovery<Binding> for Factory {
     }
 }
 
-struct Owner {
-    Reply: Duration,
-    Queue: mpsc::Sender<(Request, oneshot::Sender<()>)>,
-}
-impl Owner {
-    async fn Run(
-        mut Pipe: Pipe,
-        Ownership: &Ownership,
-        mut Queue: mpsc::Receiver<(Request, oneshot::Sender<()>)>,
-    ) -> Result<()> {
-        let Stop = Ownership.Stopped();
-        tokio::pin!(Stop);
-        let mut Heartbeat = tokio::time::interval(Pipe.Watchdog / 4);
-        loop {
-            tokio::select! {
-                biased;
-                _=&mut Stop=>break,
-                _=Heartbeat.tick()=>Pipe.Exchange(&Request::Heartbeat, Pipe.Reply).await?,
-                Event=Queue.recv()=>match Event {
-                Some((Event, Reply)) => {
-                    if Reply.is_closed() {
-                        break;
-                    }
-                    Pipe.Exchange(&Event, Pipe.Reply).await?;
-                    if Reply.send(()).is_err() {
-                        break;
-                    }
-                }
-                None => break,
-                }
-            }
-        }
-        Queue.close();
-        Pipe.Exchange(&Request::Close, Startup).await?;
-        Pipe.Wait().await
-    }
-    async fn Send(&self, Event: Request) -> Result<()> {
-        let (Reply, Wait) = oneshot::channel();
-        self.Queue
-            .try_send((Event, Reply))
-            .map_err(|_| Missing::Input)?;
-        timeout(self.Reply, Wait)
-            .await
-            .map_err(|_| Missing::Input)?
-            .map_err(|_| Missing::Input)
-    }
-}
-
 impl InputBackend<Binding> for Factory {
     type Session = Box<dyn Driver>;
     #[cfg(test)]
     fn Fixture(&self) -> (Capabilities, Self::Session) {
-        let (Queue, mut Rx) = mpsc::channel::<(Request, oneshot::Sender<()>)>(2);
+        let (Queue, mut Rx) = mpsc::channel::<crate::Screens::Helper::Order>(2);
         if let Ok(Probe) = Conformance::Trace.try_with(Arc::clone) {
             tokio::spawn(async move {
                 while let Some((Request, Reply)) = Rx.recv().await {
@@ -249,7 +141,7 @@ impl InputBackend<Binding> for Factory {
                         Request::Release => Probe.Release(),
                         _ => {}
                     }
-                    if Reply.send(()).is_err() {
+                    if Reply.send(Ok(())).is_err() {
                         break;
                     }
                 }
@@ -273,7 +165,7 @@ impl InputBackend<Binding> for Factory {
             if Ownership.Cancelled() {
                 return Err(Missing::Input);
             }
-            let Pipe = Pipe::Open(B, Some(Choice)).await?;
+            let Pipe = Connect(B, Some(Choice)).await?;
             let (Queue, Receiver) = mpsc::channel(2);
             // On every error the receiver is dropped, all waiters fail and
             // closing stdin requests unconditional release from the owner.
@@ -287,27 +179,6 @@ impl InputBackend<Binding> for Factory {
                 Reply: ReplyTime(Some(Choice)),
             }) as Box<dyn Driver>)
         })
-    }
-}
-
-impl Playback::Output<Report> for Owner {
-    fn Send<'a>(&'a self, Value: Option<&'a Report>) -> BoxFuture<'a, Result<()>> {
-        Box::pin(async move {
-            self.Send(match Value {
-                Some(Report) => Request::Send(*Report),
-                None => Request::Release,
-            })
-            .await
-        })
-    }
-    fn Stopped(&self) -> BoxFuture<'_, ()> {
-        Box::pin(self.Queue.closed())
-    }
-    fn Abort(&self) {
-        let (Tx, Rx) = oneshot::channel();
-        // A cancelled reply forces the owner to close and unregister.
-        drop(Rx);
-        drop(self.Queue.try_send((Request::Release, Tx)));
     }
 }
 
@@ -332,7 +203,7 @@ fn Encode(Event: &Event) -> Result<Report> {
     match Event {
         Event::KeyName(Name) if Name == "Back" => Keys::Chord(Name).map_err(|_| Missing::Keyboard),
 
-        Event::Character(Byte) => Keys::Ascii(&char::from(*Byte).to_string())
+        Event::Character(Letter) => Keys::Ascii(&Letter.to_string())
             .map_err(|_| Missing::Keyboard)?
             .pop()
             .ok_or(Missing::Keyboard),
@@ -419,6 +290,7 @@ impl Driver for Owner {
 mod Tests {
     use super::*;
     use std::path::Path;
+    use tokio::process::Command;
 
     async fn Helper(Record: &Path, Fail: bool) -> Pipe {
         let mut Child = Command::new("sh")

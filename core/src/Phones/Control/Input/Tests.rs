@@ -357,7 +357,7 @@ async fn PhoneOnlyCycle() {
             .Input
             .Settings
             .insert("OperationMode".into(), Mode.into());
-        let mut Screen = Connected::Open(&B, &Preview, &Permit, &Base, "sample", &Runs::default())
+        let mut Screen = Connected::Open(&B, &Preview, &Permit, &Base, &Runs::default())
             .await
             .unwrap();
         assert!(Screen.Input.is_none());
@@ -375,7 +375,7 @@ async fn PhoneOnlyCycle() {
             assert!(Screen.Admit(&Op.Action, Some(&Op)).is_err());
         }
     }
-    let mut Connected = Connected::Open(&B, &Request, &Permit, &Base, "sample", &Runs::default())
+    let mut Connected = Connected::Open(&B, &Request, &Permit, &Base, &Runs::default())
         .await
         .unwrap();
     let Guard = Interrupt::Guard {
@@ -466,7 +466,7 @@ async fn LaunchCycle(
         )
         .unwrap(),
     );
-    let mut Current = super::Connected::Open(B, &Launch, Permit, Base, "sample", &Runs::default())
+    let mut Current = super::Connected::Open(B, &Launch, Permit, Base, &Runs::default())
         .await
         .unwrap();
     for (Support, Fresh) in [(false, true), (true, false), (true, true)] {

@@ -231,6 +231,8 @@ const codeMessages: Record<string, FaultMessage> = {
   'Budget.LegacyAttempt': 'budgetLegacyAttempt',
   'Config.NameConflict': 'recipeNameTaken',
   'Config.RevisionConflict': 'configConflict',
+  'ScreenTime.RevisionConflict': 'configConflict',
+  'ScreenTime.Exhausted': 'screenTimeExhausted',
   'Device.NameTaken': 'deviceNameTakenError',
   'Folder.InUse': 'folderInUseError',
   'Exec.Changed': 'commandChanged',

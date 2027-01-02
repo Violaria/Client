@@ -156,6 +156,7 @@ export function Phones({
         <section className="mobile-list">
           {data.Items.map((r) => (
             <Terminal
+              report={report}
               key={r.Phone.PhoneId + '-' + r.BindingRevision}
               api={api}
               t={t}
@@ -274,6 +275,7 @@ function Terminal({
   busy,
   retire,
   refresh,
+  report,
 }: {
   r: PhoneResource;
   api: Api;
@@ -283,6 +285,7 @@ function Terminal({
   busy: boolean;
   retire: () => void;
   refresh: () => void;
+  report: (error: unknown) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [settings, setSettings] = useState(false);
@@ -363,6 +366,7 @@ function Terminal({
               phone={p}
               t={t}
               changed={refresh}
+              report={report}
             />
           )}
         </div>

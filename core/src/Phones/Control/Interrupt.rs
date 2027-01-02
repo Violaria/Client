@@ -227,18 +227,16 @@ mod Tests {
                 .await
                 .is_err()
         );
-        for Marker in ["hold", "contact"] {
-            let Path = Base.with_extension(Marker);
-            std::fs::write(&Path, "busy").unwrap();
-            assert!(!Guard.InFlight());
-            assert!(
-                Guard
-                    .Calibrate("", "", &json!({"Action":"Calibrate"}))
-                    .await
-                    .is_err()
-            );
-            std::fs::remove_file(Path).unwrap();
-        }
+        let Path = Base.with_extension("hold");
+        std::fs::write(&Path, "busy").unwrap();
+        assert!(!Guard.InFlight());
+        assert!(
+            Guard
+                .Calibrate("", "", &json!({"Action":"Calibrate"}))
+                .await
+                .is_err()
+        );
+        std::fs::remove_file(Path).unwrap();
         Own.Finish().unwrap();
         assert!(!Guard.InFlight());
     }

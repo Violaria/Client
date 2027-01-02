@@ -1134,6 +1134,7 @@ modelTagRerank = مرتب‌سازی مجدد
 modelTagRetrieve = پایگاه دانش
 modelTagOcr = OCR
 modelTagDescribe = توصیف تصویر
+modelTagListen = توصیف صدا
 modelTagTranscribe = ASR
 modelTagSynthesize = TTS
 modelTagConvertVoice = RVC

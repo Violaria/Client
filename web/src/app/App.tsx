@@ -35,7 +35,7 @@ import { ConfirmHost, confirmAction } from './Confirm.tsx';
 import { Hosts } from '../features/hosts/Hosts.tsx';
 import { Editors } from '../features/configuration/editor.ts';
 import { Inputs } from '../features/conversation/Inputs.tsx';
-import { voiceShortcut } from '../features/voice/shortcuts.ts';
+import { operating, usedDevice, voiceShortcut } from '../features/voice/shortcuts.ts';
 import { VoiceBar } from '../features/voice/Voice.tsx';
 import { Candidates } from '../features/conversation/Candidates.tsx';
 import { Api, supports } from '../api.ts';
@@ -280,6 +280,17 @@ function SessionHeader({
                     {session.Archived ? t('restoreSession') : t('archiveSession')}
                   </button>
                 )}
+                {supports(api, 'ScreenTime') && usedDevice(snapshot.Messages) && (
+                  <button
+                    disabled={app.busy}
+                    onClick={async () => {
+                      if (await confirmAction(t('screenPicturesConfirm', { Name: name }), t('screenPicturesClear')))
+                        void app.clearPictures(session);
+                    }}
+                  >
+                    {t('screenPicturesClear')}
+                  </button>
+                )}
                 <button
                   className="danger"
                   disabled={app.busy}
@@ -326,6 +337,11 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
   const inspector = useRef<InspectorHandle>(null);
   const [inspecting, setInspecting] = useState(false);
   const [talking, setTalking] = useState(false);
+  // Escape twice ends the voice and the work it was steering on a phone or computer.
+  const end = useRef(() => {});
+  end.current = () => {
+    if (app.active && operating(snapshot.Messages)) void app.cancel(app.active.Id);
+  };
   const voiceable =
     snapshot.Session.State === 'Active' && api.holds('Configuration:Read') && api.holds('Gateway:Read') && !talking;
   useEffect(() => {
@@ -336,6 +352,7 @@ function SessionContent(props: Session & { positions: ReadingPositions }) {
       if (!handle(event, talking, performance.now())) return;
       event.preventDefault();
       setTalking(!talking);
+      if (event.key === 'Escape') end.current();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);

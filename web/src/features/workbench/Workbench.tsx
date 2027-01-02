@@ -1,12 +1,14 @@
 /** The Sessions being worked on, one tab each, and the notice the Protocol rule gives. */
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AttentionItem } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { Icon } from '../../app/Menu.tsx';
+import { toast } from '../../app/Toast.tsx';
 import { PolarChart } from '../../app/PolarChart.tsx';
 import { useSessionTitle } from '../../app/sessionTitle.ts';
 import { Activity } from './Activity.tsx';
+import { askable, say } from './browserNotice.ts';
 import { useAttention, type Tabs } from './hooks.ts';
 import { priority } from './priority.ts';
 import { HOME } from './tabs.ts';
@@ -82,6 +84,12 @@ function Notice({
   const box = useRef<HTMLElement>(null);
   const { title: current, fallback } = naming(session);
   const title = useSessionTitle(api, session || undefined, box, current);
+  const [asking, setAsking] = useState(askable);
+  const allow = async () => {
+    const allowed = (await Notification.requestPermission()) === 'granted';
+    setAsking(askable());
+    toast(t(allowed ? 'notifyAllowed' : 'notifyRefused'), allowed ? undefined : 'info');
+  };
   return (
     <aside ref={box} className="session-notice" role="status">
       <button type="button" onClick={open}>
@@ -90,6 +98,17 @@ function Notice({
         <span>{title || fallback}</span>
         {waiting > 0 && <small>+{waiting}</small>}
       </button>
+      {asking && (
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={t('notifyAllow')}
+          title={t('notifyAllow')}
+          onClick={() => void allow()}
+        >
+          <Icon name="bell" />
+        </button>
+      )}
       <button type="button" className="icon-button" aria-label={t('dismiss')} title={t('dismiss')} onClick={dismiss}>
         <Icon name="close" />
       </button>
@@ -134,6 +153,14 @@ export function Workbench({
   // The Session list marks what completed; the home page lists what needs the person or went wrong.
   const urgent = attention.items.filter((item) => priority(item.Kind) > 1);
   const { notice } = attention;
+  const notify = useRef<() => void>(undefined);
+  notify.current = () => {
+    if (!notice) return;
+    const { title, fallback } = naming(notice.Subject.SessionId ?? '');
+    const kind = t('attentionKind', { Kind: notice.Kind });
+    say(title || fallback || kind, kind, notice.Id, () => open(notice));
+  };
+  useEffect(() => notify.current?.(), [notice?.Id]);
   return (
     <div className="workbench">
       {tabs.list.length > 1 && (

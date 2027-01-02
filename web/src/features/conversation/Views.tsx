@@ -6,8 +6,8 @@ import { Artifacts, Attachments } from '../capabilities/Artifacts.tsx';
 import { ruleLabel, type RuleScope } from '../permissions/client.ts';
 import type { Message, ApprovalView, ContentBlock, ToolDefinition, ToolResult } from '@armillary/protocol';
 import { ReviewButton } from './ReviewButton.tsx';
-import { ScreenGuide } from './ScreenGuide.tsx';
-import { screenTiming } from './screenTiming.ts';
+import { ScreenGuide, ScreenShown } from './ScreenGuide.tsx';
+import { screenTiming, screenUse } from './screenTiming.ts';
 import { toolLabel, toolSubject } from './tools.ts';
 import { Dialogue, personal } from './Dialogue.tsx';
 import { Markdown } from './Markdown.tsx';
@@ -88,7 +88,7 @@ function ToolEvent({
 }) {
   const name = call?.ToolCall?.Name ?? result?.Name ?? '';
   const subject = toolSubject(call?.ToolCall?.Arguments);
-  const timing = screenTiming(result, t);
+  const timing = screenUse(call?.ToolCall, result, t) ?? screenTiming(result, t);
   const state = result ? (result.IsError ? 'Failed' : 'Completed') : 'Running';
   const row = (
     <>
@@ -225,7 +225,8 @@ export function MessageView({
                 <pre>{JSON.stringify(outcome(b)?.Content ?? b.ToolCall?.Arguments, null, 2)}</pre>
               )}
             </ToolEvent>
-            <ScreenGuide result={outcome(b)} api={api} session={session} report={report} t={t} />
+            <ScreenGuide call={b.ToolCall} result={outcome(b)} api={api} session={session} report={report} t={t} />
+            <ScreenShown result={outcome(b)} api={api} session={session} report={report} t={t} />
           </Fragment>
         ) : b.NativeTool ? (
           <NativeToolView key={i} activity={b.NativeTool} t={t} />
@@ -413,7 +414,8 @@ export function Approval({
   remember: boolean;
 }) {
   const [deciding, setDeciding] = useState(false);
-  const review = approval.Preview?.Kind === 'Phone' && approval.Preview.Phone.Action === 'SendMessage';
+  const deletes = /^(Phone|Screen)Delete$/.test(approval.Call.Name);
+  const review = deletes || (approval.Preview?.Kind === 'Phone' && approval.Preview.Phone.Action === 'SendMessage');
   const rules = remember && !review ? approval.SuggestedRules : undefined;
   const settle = (decision: string, scope?: RuleScope) => {
     setDeciding(true);
@@ -432,7 +434,12 @@ export function Approval({
   const call = JSON.stringify(approval.Call.Arguments, null, 2);
   // What the evidence below already names.
   const named = approval.Preview?.Kind === 'FileChange' || approval.Preview?.Kind === 'Command';
-  const subject = named ? undefined : toolSubject(approval.Call.Arguments);
+  const item = (approval.Call.Arguments as { Item?: unknown } | null)?.Item;
+  const subject = named
+    ? undefined
+    : deletes && typeof item === 'string'
+      ? t('approvalDeletes', { Item: item })
+      : toolSubject(approval.Call.Arguments);
   return (
     <section className="approval tool-decision" aria-label={t('approve')}>
       <h3>

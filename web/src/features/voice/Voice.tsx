@@ -1,6 +1,6 @@
 /** The voice bar of a Session: speak with the Session and hear its replies, through the local pipeline or a provider realtime model. */
 import { useEffect, useRef, useState } from 'react';
-import type { VoiceHostFrame, VoiceMode, VoiceSettings } from '@armillary/protocol';
+import type { ScreenTimeUse, VoiceHostFrame, VoiceMode, VoiceSettings } from '@armillary/protocol';
 import type { Api } from '../../api.ts';
 import type { Translate } from '../../l10n.ts';
 import { Icon, Menu } from '../../app/Menu.tsx';
@@ -8,6 +8,7 @@ import { Select } from '../../app/Select.tsx';
 import { Segments } from '../inspector/parts.tsx';
 import { listed } from '../configuration/publishing.ts';
 import type { Data } from '../configuration/editor.ts';
+import { allowanceLeft } from '../devices/screenTimes.ts';
 import { VoiceConnection } from './voiceClient.ts';
 import './voice.css';
 
@@ -17,18 +18,22 @@ interface Choice {
   Transcribe?: string;
   Synthesize?: string;
   ConvertVoice?: string;
+  Decide?: string;
   Language: string;
   Realtime?: string;
   Voice?: string;
   Instructions?: string;
+  /** Whether the realtime model may hand work to the Recipe; on unless turned off. */
+  Delegate?: boolean;
 }
 const STORE = 'armillary.voice';
 const LANGUAGES = ['auto', 'zh', 'en', 'ja', 'ko'] as const;
-type Slot = 'Transcribe' | 'Synthesize' | 'ConvertVoice' | 'Realtime';
+type Slot = 'Transcribe' | 'Synthesize' | 'ConvertVoice' | 'Decide' | 'Realtime';
 const CAPABILITY: Record<Slot, string> = {
   Transcribe: 'Audio.Transcribe',
   Synthesize: 'Audio.Synthesize',
   ConvertVoice: 'Audio.ConvertVoice',
+  Decide: 'Text.Decide',
   Realtime: 'Audio.Realtime',
 };
 
@@ -54,6 +59,7 @@ function settings(choice: Choice, bindings: readonly Data[]): VoiceSettings | nu
     return {
       Mode: 'Provider',
       Realtime,
+      Delegate: choice.Delegate !== false,
       ...(choice.Voice?.trim() ? { Voice: choice.Voice.trim() } : {}),
       ...(choice.Instructions?.trim() ? { Instructions: choice.Instructions.trim() } : {}),
     };
@@ -62,11 +68,13 @@ function settings(choice: Choice, bindings: readonly Data[]): VoiceSettings | nu
   const Synthesize = ref('Synthesize');
   if (!Transcribe || !Synthesize) return null;
   const ConvertVoice = ref('ConvertVoice');
+  const Decide = ref('Decide');
   return {
     Mode: 'Pipeline',
     Transcribe,
     Synthesize,
     ...(ConvertVoice ? { ConvertVoice } : {}),
+    ...(Decide ? { Decide } : {}),
     Language: choice.Language as VoiceSettings['Language'],
   };
 }
@@ -80,6 +88,8 @@ interface Turn {
   heard: string;
   reply: string;
   cut?: number;
+  /** What was said started no work: it was meant for someone else, or stopped the work. */
+  passed?: boolean;
 }
 
 type State = 'idle' | 'connecting' | 'listening';
@@ -105,6 +115,7 @@ export function VoiceBar({
   const [speaking, setSpeaking] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [allowed, setAllowed] = useState<ScreenTimeUse>();
   const connection = useRef<VoiceConnection | null>(null);
 
   useEffect(() => {
@@ -130,14 +141,18 @@ export function VoiceBar({
   const frame = (frame: VoiceHostFrame) => {
     const turn = frame.Turn ?? 0;
     if (frame.Type === 'Ready') setState('listening');
+    if (frame.Type === 'Allowance') setAllowed(frame.Allowance);
     if (frame.Type === 'Speech') setSpeaking(!!frame.Speaking);
     if (frame.Type === 'Heard') update(turn, (old) => ({ ...old, heard: frame.Text ?? '' }));
     if (frame.Type === 'Reply') update(turn, (old) => ({ ...old, reply: old.reply + (frame.Text ?? '') }));
+    if (frame.Type === 'TurnEnded' && !frame.RunId)
+      update(turn, (old) => ({ ...old, passed: !!old.heard && !old.reply }));
     if (frame.Type === 'Interrupted') update(turn, (old) => ({ ...old, cut: frame.HeardMilliseconds ?? 0 }));
   };
   const start = () => {
     if (!ready) return;
     setTurns([]);
+    setAllowed(undefined);
     setState('connecting');
     const startSettings = sharing && ready.Mode === 'Provider' ? { ...ready, ScreenSpeed: sharing } : ready;
     connection.current = new VoiceConnection(session, startSettings, {
@@ -162,7 +177,7 @@ export function VoiceBar({
           {String(item.Id)}
         </option>
       ));
-  const picker = (slot: Slot, label: string, optional = false) => (
+  const picker = (slot: Slot, label: string, none?: string) => (
     <label className="voice-field">
       <span>{label}</span>
       <Select
@@ -170,8 +185,8 @@ export function VoiceBar({
         onChange={(event) => choose({ [slot]: event.target.value || undefined })}
         aria-label={label}
       >
-        <option value="" disabled={!optional}>
-          {optional ? t('voiceConvertNone') : t('voiceSelectBinding')}
+        <option value="" disabled={!none}>
+          {none ?? t('voiceSelectBinding')}
         </option>
         {options(slot)}
       </Select>
@@ -203,11 +218,13 @@ export function VoiceBar({
       <div className="voice-captions" aria-live="polite">
         {live && sharing && <span className="voice-status">{t('voiceShareRequested')}</span>}
         {live && turns.length === 0 && <span className="voice-status">{status}</span>}
+        {allowanceLeft(allowed, t) && <span className="voice-status warning">{allowanceLeft(allowed, t)}</span>}
         {!live && !ready && bindings && <span className="voice-status">{t('voiceIncomplete')}</span>}
         {turns.map((turn) => (
           <p key={turn.turn}>
             {turn.heard && <q className="voice-heard">{turn.heard}</q>}
             {turn.reply && <span className="voice-reply">{turn.reply}</span>}
+            {turn.passed && <span className="voice-status">{t('voicePassed')}</span>}
             {turn.cut !== undefined && (
               <span className="voice-cut">{t('voiceCut', { Seconds: (turn.cut / 1000).toFixed(1) })}</span>
             )}
@@ -235,7 +252,8 @@ export function VoiceBar({
               <>
                 {picker('Transcribe', t('voiceTranscribe'))}
                 {picker('Synthesize', t('voiceSynthesize'))}
-                {picker('ConvertVoice', t('voiceConvert'), true)}
+                {picker('ConvertVoice', t('voiceConvert'), t('voiceConvertNone'))}
+                {picker('Decide', t('voiceDecide'), t('voiceDecideNone'))}
                 <label className="voice-field">
                   <span>{t('voiceLanguage')}</span>
                   <Select
@@ -254,6 +272,14 @@ export function VoiceBar({
             ) : (
               <>
                 {picker('Realtime', t('voiceRealtime'))}
+                <label className="voice-switch">
+                  <input
+                    type="checkbox"
+                    checked={choice.Delegate !== false}
+                    onChange={(event) => choose({ Delegate: event.target.checked })}
+                  />
+                  <span>{t('voiceDelegate')}</span>
+                </label>
                 <label className="voice-field">
                   <span>{t('voiceShareScreen')}</span>
                   <Select

@@ -17,7 +17,7 @@ pub enum Event {
     Contacts(Vec<Pixel>),
     KeyName(String),
     KeyCode(u8),
-    Character(u8),
+    Character(char),
     Text(Method, String),
     Release,
     Open(String),
@@ -123,6 +123,8 @@ impl Sequence {
         let Start = |Point: &ScreenPoint, Result: &mut Self| -> Result<(), Missing> {
             if Method != Method::Position(Positioning::Touch) {
                 Result.Events.push(Pointer(Point)?);
+                let Pause = Policy.Random(Policy.BetweenButtons)?;
+                Result.Events.push(Event::Delay(Pause.into()));
             }
             Ok(())
         };
@@ -198,13 +200,13 @@ impl Sequence {
                 Result.Press(Event, Hold()?);
             }
             Type(A) if Method == Method::Keyboard => {
-                for (I, Byte) in A.Text.bytes().enumerate() {
+                for (I, Letter) in A.Text.chars().enumerate() {
                     if I > 0 {
                         Result
                             .Events
                             .push(Event::Delay(Policy.Random(Policy.BetweenKeys)?.into()));
                     }
-                    Result.Press(Event::Character(Byte), Hold()?);
+                    Result.Press(Event::Character(Letter), Hold()?);
                 }
             }
             Type(A) => Result.Events.push(Event::Text(Method, A.Text.clone())),
@@ -228,14 +230,24 @@ impl Sequence {
         &self,
         Convert: impl Fn(&Event) -> Result<T, Missing>,
     ) -> Result<Vec<Command<T>>, Missing> {
-        self.Events
-            .iter()
-            .map(|E| match E {
-                Event::Delay(Ms) => Ok(Command::Delay(Duration::from_millis((*Ms).into()))),
-                Event::Release => Ok(Command::Release),
-                _ => Convert(E).map(Command::Send),
-            })
-            .collect()
+        self.Expand(|E| Ok(vec![Command::Send(Convert(E)?)]))
+    }
+    /// The same for a transport that needs several reports for one event.
+    pub fn Expand<T>(
+        &self,
+        Convert: impl Fn(&Event) -> Result<Vec<Command<T>>, Missing>,
+    ) -> Result<Vec<Command<T>>, Missing> {
+        let mut Commands = Vec::with_capacity(self.Events.len());
+        for E in &self.Events {
+            match E {
+                Event::Delay(Ms) => {
+                    Commands.push(Command::Delay(Duration::from_millis((*Ms).into())));
+                }
+                Event::Release => Commands.push(Command::Release),
+                _ => Commands.extend(Convert(E)?),
+            }
+        }
+        Ok(Commands)
     }
 }
 
@@ -243,6 +255,8 @@ pub enum Command<T> {
     Send(T),
     Release,
     Delay(Duration),
+    /// Lets this much time pass since the last report was handed over.
+    Pace(Duration),
 }
 pub trait Output<T>: Sync {
     fn Send<'a>(&'a self, Event: Option<&'a T>) -> BoxFuture<'a, Result<(), Missing>>;
@@ -268,6 +282,7 @@ pub async fn Play<T: Sync>(
 ) -> Result<(), Missing> {
     let mut Lease = Guard(Out, false);
     let Work = async {
+        let mut Last = tokio::time::Instant::now();
         for Cmd in Commands {
             if tokio::time::Instant::now() >= Until {
                 return Err(Missing::Timeout);
@@ -279,8 +294,10 @@ pub async fn Play<T: Sync>(
                 Command::Delay(Time) => tokio::time::sleep(*Time).await,
                 Command::Send(Value) => {
                     Lease.1 = true;
+                    Last = tokio::time::Instant::now();
                     Out.Send(Some(Value)).await?;
                 }
+                Command::Pace(Time) => tokio::time::sleep_until(Last + *Time).await,
                 Command::Release => {
                     Out.Send(None).await?;
                     Lease.1 = false;

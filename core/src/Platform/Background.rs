@@ -112,7 +112,78 @@ pub fn StartupAt(On: bool, Endpoint: Option<&str>) -> Result<()> {
     }
     Ran(&mut Command)
 }
-#[cfg(not(windows))]
+/// What the system is told to keep running while the person is signed in.
+#[cfg(any(test, target_os = "macos"))]
+fn Agent(Program: &Path, Endpoint: Option<&str>) -> String {
+    let Plain = |Text: &str| {
+        Text.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    };
+    let Program = Program.to_string_lossy();
+    let mut Line = vec![&*Program, "device", "connect"];
+    // A refused device address is not tried again and again.
+    let Keep = match Endpoint {
+        Some(Address) => {
+            Line.extend(["--endpoint", Address]);
+            "<dict><key>Crashed</key><true/></dict>"
+        }
+        None => "<true/>",
+    };
+    let Line: String = Line
+        .into_iter()
+        .map(|Word| format!("<string>{}</string>", Plain(Word)))
+        .collect();
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>{AgentName}</string>
+<key>ProgramArguments</key><array>{Line}</array>
+<key>RunAtLoad</key><true/>
+<key>KeepAlive</key>{Keep}
+<key>ThrottleInterval</key><integer>5</integer>
+<key>LimitLoadToSessionType</key><string>Aqua</string>
+<key>ProcessType</key><string>Interactive</string>
+</dict></plist>
+"#
+    )
+}
+#[cfg(any(test, target_os = "macos"))]
+const AgentName: &str = "armillary-device";
+#[cfg(target_os = "macos")]
+pub fn StartupAt(On: bool, Endpoint: Option<&str>) -> Result<()> {
+    EndpointArguments(Endpoint)?;
+    let Failed = |Error: std::io::Error| Failure::New("Device.Startup", Error.to_string());
+    let Home =
+        std::env::var_os("HOME").ok_or_else(|| Failure::New("File.Home", "No home directory"))?;
+    let Folder = Path::new(&Home).join("Library/LaunchAgents");
+    let File = Folder.join(format!("{AgentName}.plist"));
+    let Seat = format!("gui/{}", rustix::process::getuid().as_raw());
+    let Launchctl = || std::process::Command::new("/bin/launchctl");
+    let End = || Ran(Launchctl().args(["bootout", &format!("{Seat}/{AgentName}")]));
+    if On {
+        let Program = std::env::current_exe().map_err(Failed)?;
+        std::fs::create_dir_all(&Folder).map_err(Failed)?;
+        std::fs::write(&File, Agent(&Program, Endpoint)).map_err(Failed)?;
+        // One that runs already would keep its earlier settings.
+        drop(End());
+        // The system takes a moment to let go of it.
+        let Begin = || Ran(Launchctl().args(["bootstrap", &Seat]).arg(&File));
+        for _ in 0..20 {
+            if Begin().is_ok() {
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        Begin()
+    } else {
+        let Ended = End();
+        std::fs::remove_file(&File).map_err(Failed)?;
+        Ended
+    }
+}
+#[cfg(not(any(target_os = "macos", windows)))]
 pub fn StartupAt(On: bool, Endpoint: Option<&str>) -> Result<()> {
     let Extra = EndpointArguments(Endpoint)?;
     let Failed = |Error: std::io::Error| Failure::New("Device.Startup", Error.to_string());
@@ -144,5 +215,23 @@ pub fn StartupAt(On: bool, Endpoint: Option<&str>) -> Result<()> {
     } else {
         Ran(Systemctl().args(["disable", "--now", UnitName]))?;
         std::fs::remove_file(Directory.join(UnitName)).map_err(Failed)
+    }
+}
+
+#[cfg(test)]
+mod Tests {
+    use super::*;
+    #[test]
+    fn AMacIsToldToKeepTheConnection() {
+        let Text = Agent(Path::new("/Users/a & b/arml"), None);
+        assert!(Text.contains(
+            "<array><string>/Users/a &amp; b/arml</string><string>device</string><string>connect</string></array>"
+        ));
+        assert!(Text.contains("<key>KeepAlive</key><true/>"));
+        let Text = Agent(Path::new("/arml"), Some("armillary://x?a=1&b=2"));
+        assert!(
+            Text.contains("<string>--endpoint</string><string>armillary://x?a=1&amp;b=2</string>")
+        );
+        assert!(Text.contains("<key>Crashed</key><true/>"));
     }
 }
